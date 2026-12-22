@@ -16,7 +16,10 @@ import { createDatabase } from "./db/client.js";
 import { BybitAdapter } from "./data/bybit-adapter.js";
 import { CandleStore } from "./data/candle-store.js";
 import { LiveStream } from "./data/live-stream.js";
+import { SymbolSearchService } from "./data/symbol-search-service.js";
 import { YahooAdapter } from "./data/yahoo-adapter.js";
+import { LayoutService } from "./workspace/layout-service.js";
+import { WatchlistService } from "./workspace/watchlist-service.js";
 
 const SHUTDOWN_TIMEOUT_MS = 5_000;
 
@@ -34,14 +37,18 @@ async function start(): Promise<void> {
     hostname: config.bybitHostname,
     httpsProxy: config.httpsProxy,
   });
+  const yahoo = new YahooAdapter();
   const authService = new AuthService(db, config.jwtSecret);
-  const candleStore = new CandleStore(db, bybit, new YahooAdapter());
+  const candleStore = new CandleStore(db, bybit, yahoo);
   const liveStream = new LiveStream(bybit);
 
   const server = createApiServer({
     authService,
     candleStore,
     liveStream,
+    layoutService: new LayoutService(db),
+    watchlistService: new WatchlistService(db),
+    symbolSearchService: new SymbolSearchService(bybit, yahoo),
     jwtSecret: config.jwtSecret,
   });
 

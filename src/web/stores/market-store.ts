@@ -1,55 +1,70 @@
-// Market data state (Pinia): candle series for the two Phase 1 panels and
-// the live BTCUSDT stream. The WebSocket itself is imperative (like the chart)
-// and lives outside reactivity; only its messages enter the store.
+// Market data state (Pinia): candle series per pane and the live crypto
+// streams. Series are cached by (source, symbol, timeframe); the WebSocket
+// itself is imperative (like the chart) and lives outside reactivity -- only
+// its messages enter the store. Phase 2 generalised the Phase 1 two-panel
+// store to any set of layout panes.
 
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
 import type { CandleSeriesResponse, StreamServerMessage } from "../../shared/api-types.js";
 import type { Candle } from "../../shared/candle.js";
+import type { PaneState } from "../../shared/layout.js";
 import { getJson } from "../api/http-client";
 
 export type StreamState = "idle" | "connecting" | "live" | "closed";
 
-const CRYPTO_SYMBOL = "BTCUSDT";
-const CRYPTO_TIMEFRAME = "1m";
-const STOCK_SYMBOL = "AAPL";
+const HISTORY_LIMIT = 500;
+
+function seriesKey(pane: PaneState): string {
+  return `${pane.source}|${pane.symbolId}|${pane.timeframe}`;
+}
+
+function streamKey(symbolId: string, timeframe: string): string {
+  return `${symbolId}|${timeframe}`;
+}
 
 export const useMarketStore = defineStore("market", () => {
-  const _cryptoCandles = ref<readonly Candle[]>([]);
-  const _stockCandles = ref<readonly Candle[]>([]);
-  const _liveCandle = ref<Candle | undefined>(undefined);
+  const _series = ref<ReadonlyMap<string, readonly Candle[]>>(new Map());
+  const _live = ref<ReadonlyMap<string, Candle>>(new Map());
   const _streamState = ref<StreamState>("idle");
   const _error = ref<string | undefined>(undefined);
 
   let _socket: WebSocket | undefined;
+  const _wantedStreams = new Set<string>();
 
-  const cryptoCandles = computed(() => _cryptoCandles.value);
-  const stockCandles = computed(() => _stockCandles.value);
-  const liveCandle = computed(() => _liveCandle.value);
   const streamState = computed(() => _streamState.value);
   const error = computed(() => _error.value);
 
-  async function loadCrypto(token: string): Promise<void> {
-    const path = `/api/candles/crypto?symbolId=${CRYPTO_SYMBOL}&timeframe=${CRYPTO_TIMEFRAME}&limit=500`;
+  function seriesFor(pane: PaneState): readonly Candle[] {
+    return _series.value.get(seriesKey(pane)) ?? [];
+  }
+
+  function liveFor(pane: PaneState): Candle | undefined {
+    if (pane.source !== "bybit") {
+      return undefined;
+    }
+    return _live.value.get(streamKey(pane.symbolId, pane.timeframe));
+  }
+
+  /** Fetch (once) and cache the history series a pane displays. */
+  async function loadSeries(token: string, pane: PaneState): Promise<void> {
+    const key = seriesKey(pane);
+    if (_series.value.has(key)) {
+      return;
+    }
+    const path =
+      pane.source === "bybit"
+        ? `/api/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
+        : `/api/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}`;
     const result = await getJson<CandleSeriesResponse>(path, token);
     if (!result.ok) {
       _error.value = result.error.message;
       return;
     }
-    _cryptoCandles.value = result.value.candles;
-  }
-
-  async function loadStock(token: string): Promise<void> {
-    const result = await getJson<CandleSeriesResponse>(
-      `/api/candles/stock?symbolId=${STOCK_SYMBOL}`,
-      token,
-    );
-    if (!result.ok) {
-      _error.value = result.error.message;
-      return;
-    }
-    _stockCandles.value = result.value.candles;
+    const next = new Map(_series.value);
+    next.set(key, result.value.candles);
+    _series.value = next;
   }
 
   function connectStream(token: string): void {
@@ -61,16 +76,20 @@ export const useMarketStore = defineStore("market", () => {
     );
     _socket = socket;
     socket.addEventListener("open", () => {
-      socket.send(
-        JSON.stringify({ type: "subscribe", symbolId: CRYPTO_SYMBOL, timeframe: CRYPTO_TIMEFRAME }),
-      );
+      for (const key of _wantedStreams) {
+        _sendSubscribe(socket, key);
+      }
     });
     socket.addEventListener("message", (event: MessageEvent<string>) => {
       try {
         const message = JSON.parse(event.data) as StreamServerMessage;
         if (message.type === "candle") {
-          _liveCandle.value = message.candle;
+          const next = new Map(_live.value);
+          next.set(streamKey(message.candle.symbolId, message.candle.timeframe), message.candle);
+          _live.value = next;
           _streamState.value = "live";
+        } else {
+          _error.value = message.detail;
         }
       } catch {
         // A malformed frame is ignored; the stream stays up.
@@ -88,18 +107,52 @@ export const useMarketStore = defineStore("market", () => {
       _socket.close();
       _socket = undefined;
     }
-    _streamState.value = "idle";
+    if (_streamState.value !== "idle") {
+      _streamState.value = "idle";
+    }
+  }
+
+  /**
+   * Align the socket's subscriptions with the crypto panes on screen:
+   * subscribe what is new, unsubscribe what no pane needs anymore.
+   */
+  function syncStreams(panes: readonly PaneState[]): void {
+    const wanted = new Set<string>();
+    for (const pane of panes) {
+      if (pane.source === "bybit") {
+        wanted.add(streamKey(pane.symbolId, pane.timeframe));
+      }
+    }
+    for (const key of wanted) {
+      if (!_wantedStreams.has(key) && _socket?.readyState === WebSocket.OPEN) {
+        _sendSubscribe(_socket, key);
+      }
+    }
+    for (const key of _wantedStreams) {
+      if (!wanted.has(key) && _socket?.readyState === WebSocket.OPEN) {
+        const [symbolId, timeframe] = key.split("|") as [string, string];
+        _socket.send(JSON.stringify({ type: "unsubscribe", symbolId, timeframe }));
+      }
+    }
+    _wantedStreams.clear();
+    for (const key of wanted) {
+      _wantedStreams.add(key);
+    }
+  }
+
+  function _sendSubscribe(socket: WebSocket, key: string): void {
+    const [symbolId, timeframe] = key.split("|") as [string, string];
+    socket.send(JSON.stringify({ type: "subscribe", symbolId, timeframe }));
   }
 
   return {
-    cryptoCandles,
-    stockCandles,
-    liveCandle,
     streamState,
     error,
-    loadCrypto,
-    loadStock,
+    seriesFor,
+    liveFor,
+    loadSeries,
     connectStream,
     disconnectStream,
+    syncStreams,
   };
 });

@@ -49,10 +49,13 @@ describe("checkSanity", () => {
 });
 
 describe("timeframeMs", () => {
-  it("maps the Phase 1 timeframes and rejects unknown ones", () => {
+  it("maps the supported timeframes and rejects unknown ones", () => {
     expect(timeframeMs("1m")).toBe(60_000);
+    expect(timeframeMs("15m")).toBe(900_000);
     expect(timeframeMs("1h")).toBe(3_600_000);
+    // Phase 2 widened the set: 15m and 4h joined the Phase 1 timeframes.
+    expect(timeframeMs("4h")).toBe(14_400_000);
     expect(timeframeMs("1d")).toBe(86_400_000);
-    expect(timeframeMs("4h")).toBeUndefined();
+    expect(timeframeMs("7m")).toBeUndefined();
   });
 });

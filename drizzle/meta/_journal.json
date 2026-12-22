@@ -8,6 +8,13 @@
       "when": 1797975822348,
       "tag": "0000_init_user_candle",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797976477695,
+      "tag": "0001_violet_punisher",
+      "breakpoints": true
     }
   ]
 }

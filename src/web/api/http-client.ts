@@ -54,3 +54,22 @@ export function postJson<T>(
 ): Promise<Result<T, Error>> {
   return request<T>(path, { method: "POST", body: JSON.stringify(body) }, token);
 }
+
+export function putJson<T>(path: string, body: unknown, token: string): Promise<Result<T, Error>> {
+  return request<T>(path, { method: "PUT", body: JSON.stringify(body) }, token);
+}
+
+/** DELETE with a 204 (empty) success body. */
+export async function deleteJson(path: string, token: string): Promise<Result<void, Error>> {
+  const headers: Record<string, string> = { authorization: `Bearer ${token}` };
+  let response: Response;
+  try {
+    response = await fetch(path, { method: "DELETE", headers });
+  } catch (error) {
+    return err(error instanceof Error ? error : new Error("network request failed"));
+  }
+  if (!response.ok) {
+    return err(await parseProblem(response));
+  }
+  return ok(undefined);
+}

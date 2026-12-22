@@ -10,22 +10,32 @@ import { WebSocketServer } from "ws";
 import type {
   AuthRequest,
   CandleSeriesResponse,
-  StreamSubscribeMessage,
+  LayoutListResponse,
+  SaveLayoutRequest,
+  StreamClientMessage,
+  SymbolSearchResponse,
+  WatchlistResponse,
 } from "../../shared/api-types.js";
+import { CRYPTO_TIMEFRAMES, parseSymbolRef, SYMBOL_ID_PATTERN } from "../../shared/candle.js";
+import { parseLayoutState } from "../../shared/layout.js";
 import type { AuthService } from "../auth/auth-service.js";
 import { verifyAccessToken } from "../auth/token.js";
 import type { CandleStore } from "../data/candle-store.js";
 import type { LiveStream } from "../data/live-stream.js";
+import type { SymbolSearchService } from "../data/symbol-search-service.js";
 import { HttpProblem, problemFromUnknown, type ProblemDetails } from "../errors.js";
+import type { LayoutService } from "../workspace/layout-service.js";
+import type { WatchlistService } from "../workspace/watchlist-service.js";
 
 const MAX_BODY_BYTES = 16_384;
-const SYMBOL_PATTERN = /^[A-Z0-9.]{1,15}$/;
-const CRYPTO_TIMEFRAMES = new Set(["1m", "1h", "1d"]);
 
 export interface ApiDependencies {
   readonly authService: AuthService;
   readonly candleStore: CandleStore;
   readonly liveStream: LiveStream;
+  readonly layoutService: LayoutService;
+  readonly watchlistService: WatchlistService;
+  readonly symbolSearchService: SymbolSearchService;
   readonly jwtSecret: string;
 }
 
@@ -86,10 +96,36 @@ async function requireUserId(deps: ApiDependencies, req: IncomingMessage): Promi
 
 function readSymbolId(url: URL): string {
   const symbolId = url.searchParams.get("symbolId") ?? "";
-  if (!SYMBOL_PATTERN.test(symbolId)) {
+  if (!SYMBOL_ID_PATTERN.test(symbolId)) {
     throw new HttpProblem(400, "Invalid Symbol", "Query parameter symbolId is missing or invalid.");
   }
   return symbolId;
+}
+
+function readSaveLayoutRequest(body: unknown): SaveLayoutRequest {
+  if (typeof body !== "object" || body === null) {
+    throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with name and state.");
+  }
+  const record = body as Record<string, unknown>;
+  const name = record["name"];
+  if (typeof name !== "string") {
+    throw new HttpProblem(400, "Invalid Body", "Field name must be a string.");
+  }
+  const state = parseLayoutState(record["state"]);
+  if (!state) {
+    throw new HttpProblem(
+      400,
+      "Invalid Layout State",
+      "The layout state does not match the layout contract.",
+    );
+  }
+  return { name, state };
+}
+
+/** Parse a positive integer path id; undefined when the segment is not one. */
+function readPathId(segment: string | undefined): number | undefined {
+  const id = Number(segment);
+  return Number.isInteger(id) && id >= 1 ? id : undefined;
 }
 
 async function handleRequest(deps: ApiDependencies, req: IncomingMessage, res: ServerResponse) {
@@ -131,8 +167,12 @@ async function handleRequest(deps: ApiDependencies, req: IncomingMessage, res: S
     await requireUserId(deps, req);
     const symbolId = readSymbolId(url);
     const timeframe = url.searchParams.get("timeframe") ?? "1h";
-    if (!CRYPTO_TIMEFRAMES.has(timeframe)) {
-      throw new HttpProblem(400, "Invalid Timeframe", "timeframe must be one of 1m, 1h, 1d.");
+    if (!CRYPTO_TIMEFRAMES.includes(timeframe)) {
+      throw new HttpProblem(
+        400,
+        "Invalid Timeframe",
+        `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
+      );
     }
     const limitRaw = Number(url.searchParams.get("limit") ?? "500");
     const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 1000 ? limitRaw : 500;
@@ -154,6 +194,104 @@ async function handleRequest(deps: ApiDependencies, req: IncomingMessage, res: S
     }
     const body: CandleSeriesResponse = { symbolId, timeframe: "1d", candles: result.value };
     sendJson(res, 200, body);
+    return;
+  }
+
+  if (method === "GET" && path === "/api/symbols/search") {
+    await requireUserId(deps, req);
+    const query = (url.searchParams.get("q") ?? "").trim();
+    if (query.length < 1 || query.length > 32) {
+      throw new HttpProblem(400, "Invalid Query", "Query parameter q must be 1 to 32 characters.");
+    }
+    const result = await deps.symbolSearchService.search(query);
+    if (!result.ok) {
+      throw new HttpProblem(502, "Upstream Unavailable", "No symbol source answered.");
+    }
+    const body: SymbolSearchResponse = { results: result.value };
+    sendJson(res, 200, body);
+    return;
+  }
+
+  if (method === "GET" && path === "/api/layouts") {
+    const userId = await requireUserId(deps, req);
+    const body: LayoutListResponse = { layouts: await deps.layoutService.list(userId) };
+    sendJson(res, 200, body);
+    return;
+  }
+
+  if (method === "POST" && path === "/api/layouts") {
+    const userId = await requireUserId(deps, req);
+    const request = readSaveLayoutRequest(await readJsonBody(req));
+    const result = await deps.layoutService.create(userId, request.name, request.state);
+    if (!result.ok) {
+      sendProblem(res, result.error.toProblem());
+      return;
+    }
+    sendJson(res, 201, result.value);
+    return;
+  }
+
+  const layoutId = readPathId(path.split("/")[3]);
+  if (method === "PUT" && path.startsWith("/api/layouts/") && layoutId !== undefined) {
+    const userId = await requireUserId(deps, req);
+    const request = readSaveLayoutRequest(await readJsonBody(req));
+    const result = await deps.layoutService.update(userId, layoutId, request.name, request.state);
+    if (!result.ok) {
+      sendProblem(res, result.error.toProblem());
+      return;
+    }
+    sendJson(res, 200, result.value);
+    return;
+  }
+
+  if (method === "DELETE" && path.startsWith("/api/layouts/") && layoutId !== undefined) {
+    const userId = await requireUserId(deps, req);
+    const result = await deps.layoutService.remove(userId, layoutId);
+    if (!result.ok) {
+      sendProblem(res, result.error.toProblem());
+      return;
+    }
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  if (method === "GET" && path === "/api/watchlist") {
+    const userId = await requireUserId(deps, req);
+    const body: WatchlistResponse = { items: await deps.watchlistService.list(userId) };
+    sendJson(res, 200, body);
+    return;
+  }
+
+  if (method === "POST" && path === "/api/watchlist") {
+    const userId = await requireUserId(deps, req);
+    const ref = parseSymbolRef(await readJsonBody(req));
+    if (!ref) {
+      throw new HttpProblem(
+        400,
+        "Invalid Body",
+        "Expected a JSON object with a valid symbolId and source.",
+      );
+    }
+    const result = await deps.watchlistService.add(userId, ref);
+    if (!result.ok) {
+      sendProblem(res, result.error.toProblem());
+      return;
+    }
+    sendJson(res, 201, result.value);
+    return;
+  }
+
+  const watchlistId = readPathId(path.split("/")[3]);
+  if (method === "DELETE" && path.startsWith("/api/watchlist/") && watchlistId !== undefined) {
+    const userId = await requireUserId(deps, req);
+    const result = await deps.watchlistService.remove(userId, watchlistId);
+    if (!result.ok) {
+      sendProblem(res, result.error.toProblem());
+      return;
+    }
+    res.writeHead(204);
+    res.end();
     return;
   }
 
@@ -184,9 +322,11 @@ export function createApiServer(deps: ApiDependencies): Server {
         streamServer.handleUpgrade(req, socket, head, (ws) => {
           ws.on("message", (data) => {
             try {
-              const message = JSON.parse(data.toString()) as StreamSubscribeMessage;
+              const message = JSON.parse(data.toString()) as StreamClientMessage;
               if (message.type === "subscribe") {
                 deps.liveStream.subscribe(ws, message.symbolId, message.timeframe);
+              } else if (message.type === "unsubscribe") {
+                deps.liveStream.unsubscribe(ws, message.symbolId, message.timeframe);
               }
             } catch {
               // A malformed frame is ignored; the socket stays usable.

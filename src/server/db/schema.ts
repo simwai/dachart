@@ -46,5 +46,47 @@ export const candle = sqliteTable(
   ],
 );
 
+export const layout = sqliteTable(
+  "layout",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => user.id),
+    name: text("name").notNull(),
+    /** The layout state as JSON; validated against the shared layout contract. */
+    state: text("state").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    index("idx_layout_user_id").on(table.userId),
+    uniqueIndex("idx_layout_user_id_name").on(table.userId, table.name),
+  ],
+);
+
+export const watchlistItem = sqliteTable(
+  "watchlist_item",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => user.id),
+    symbolId: text("symbol_id").notNull(),
+    source: text("source").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    index("idx_watchlist_item_user_id").on(table.userId),
+    uniqueIndex("idx_watchlist_item_user_id_symbol_id_source").on(
+      table.userId,
+      table.symbolId,
+      table.source,
+    ),
+  ],
+);
+
 export type UserRow = typeof user.$inferSelect;
 export type CandleRow = typeof candle.$inferSelect;
+export type LayoutRow = typeof layout.$inferSelect;
+export type WatchlistItemRow = typeof watchlistItem.$inferSelect;

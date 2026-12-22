@@ -1,21 +1,46 @@
-/* DaChart theme tokens (SPEC design): dark-first, quiet neutral surfaces,
-   Simon's cyan/magenta signal language as the identity accents.
-   All theme values live in CSS variables; components never hard-code them. */
+@import "tailwindcss";
+
+/* DaChart theme tokens (SPEC design, palette decision 2026-12-22):
+   deep charcoal / near-black neutrals, desaturated soft-teal and dusty-rose
+   candle colours, and ONE accent -- muted desaturated violet -- for active
+   states, primary lines and highlights. No cyan, no neon, nothing saturated
+   in the chrome. All theme values live in these CSS variables; components
+   never hard-code them. The Tailwind theme below maps the same variables so
+   utility classes and scoped styles share one source of truth. */
 
 :root {
-  --color-bg: #0b0e13;
-  --color-surface: #12161d;
-  --color-surface-muted: #171c25;
-  --color-border: #232a35;
-  --color-text: #e6eaf0;
-  --color-muted: #8b94a3;
-  --color-long: #22d3ee;
-  --color-short: #e879f9;
-  --color-danger: #f87171;
+  --color-bg: #0b0c0e;
+  --color-surface: #121316;
+  --color-surface-muted: #1a1b1f;
+  --color-border: #26282e;
+  --color-text: #e3e1dc;
+  --color-muted: #8f8c96;
+  --color-long: #5ca89d;
+  --color-short: #c58b93;
+  --color-accent: #9a8ac6;
+  --color-accent-ink: #17141f;
+  --color-danger: #be6a62;
   --font-body: "Inter", "Onest", "Roboto", system-ui, sans-serif;
   --font-mono: "Consolas", "Cascadia Code", "Fira Code", monospace;
   --radius-card: 10px;
   --spacing-unit: 8px;
+}
+
+@theme inline {
+  --color-app: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-surface-muted: var(--color-surface-muted);
+  --color-border: var(--color-border);
+  --color-fg: var(--color-text);
+  --color-muted: var(--color-muted);
+  --color-long: var(--color-long);
+  --color-short: var(--color-short);
+  --color-accent: var(--color-accent);
+  --color-accent-ink: var(--color-accent-ink);
+  --color-danger: var(--color-danger);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
+  --radius-card: var(--radius-card);
 }
 
 * {

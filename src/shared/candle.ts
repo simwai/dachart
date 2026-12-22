@@ -92,16 +92,52 @@ export function checkSanity(candles: readonly Candle[], nowMs: number): SanityRe
   };
 }
 
-/** Duration of one bar in milliseconds for the timeframes Phase 1 supports. */
+/** Duration of one bar in milliseconds for the supported timeframes. */
 export function timeframeMs(timeframe: string): number | undefined {
   switch (timeframe) {
     case "1m":
       return 60_000;
+    case "15m":
+      return 900_000;
     case "1h":
       return 3_600_000;
+    case "4h":
+      return 14_400_000;
     case "1d":
       return 86_400_000;
     default:
       return undefined;
   }
+}
+
+/** Timeframes the crypto adapter serves (Phase 2 widened the Phase 1 set). */
+export const CRYPTO_TIMEFRAMES: readonly string[] = ["1m", "15m", "1h", "4h", "1d"];
+
+/** The one timeframe the stock adapter serves. */
+export const STOCK_TIMEFRAME = "1d";
+
+/** Symbol ids are exchange tickers: upper-case letters, digits, dots. */
+export const SYMBOL_ID_PATTERN = /^[A-Z0-9.]{1,15}$/;
+
+/** A reference to one tradable symbol on one source. */
+export interface SymbolRef {
+  readonly symbolId: string;
+  readonly source: CandleSource;
+}
+
+/** Narrow an unknown value into a symbol reference; undefined when invalid. */
+export function parseSymbolRef(value: unknown): SymbolRef | undefined {
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  const record = value as Record<string, unknown>;
+  const symbolId = record["symbolId"];
+  const source = record["source"];
+  if (typeof symbolId !== "string" || !SYMBOL_ID_PATTERN.test(symbolId)) {
+    return undefined;
+  }
+  if (source !== "bybit" && source !== "yahoo") {
+    return undefined;
+  }
+  return { symbolId, source };
 }

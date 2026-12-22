@@ -27,6 +27,11 @@ export default tseslint.config(
       "vue/max-attributes-per-line": "off",
       "vue/singleline-html-element-content-newline": "off",
       "vue/html-self-closing": "off",
+      // Indentation and closing-bracket placement are formatting too; the
+      // data window's nested spans (Phase 2) are where Prettier and these
+      // two rules first disagreed.
+      "vue/html-indent": "off",
+      "vue/html-closing-bracket-newline": "off",
       // Optional props are typed via defineProps (STACK-frontend); Vue 3.5
       // handles them natively, so the legacy default-prop rule does not apply.
       "vue/require-default-prop": "off",
