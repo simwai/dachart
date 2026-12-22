@@ -15,6 +15,13 @@
       "when": 1797976477695,
       "tag": "0001_violet_punisher",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797977974579,
+      "tag": "0002_careful_zombie",
+      "breakpoints": true
     }
   ]
 }

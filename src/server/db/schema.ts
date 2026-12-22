@@ -86,7 +86,27 @@ export const watchlistItem = sqliteTable(
   ],
 );
 
+export const script = sqliteTable(
+  "script",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => user.id),
+    name: text("name").notNull(),
+    /** The Pine source, stored verbatim; the engine validates it, not the API. */
+    source: text("source").notNull(),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    index("idx_script_user_id").on(table.userId),
+    uniqueIndex("idx_script_user_id_name").on(table.userId, table.name),
+  ],
+);
+
 export type UserRow = typeof user.$inferSelect;
 export type CandleRow = typeof candle.$inferSelect;
 export type LayoutRow = typeof layout.$inferSelect;
 export type WatchlistItemRow = typeof watchlistItem.$inferSelect;
+export type ScriptRow = typeof script.$inferSelect;

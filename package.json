@@ -10,6 +10,7 @@
     "https-proxy-agent": "^7.0.6",
     "jose": "^6.3.1",
     "lightweight-charts": "^5.4.0",
+    "openpinescript": "0.2.2",
     "pinia": "^4.1.1",
     "super-result": "^1.4.7",
     "tailwindcss": "^4.3.5",

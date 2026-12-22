@@ -12,6 +12,8 @@ import type {
   CandleSeriesResponse,
   LayoutListResponse,
   SaveLayoutRequest,
+  SaveScriptRequest,
+  ScriptListResponse,
   StreamClientMessage,
   SymbolSearchResponse,
   WatchlistResponse,
@@ -25,9 +27,12 @@ import type { LiveStream } from "../data/live-stream.js";
 import type { SymbolSearchService } from "../data/symbol-search-service.js";
 import { HttpProblem, problemFromUnknown, type ProblemDetails } from "../errors.js";
 import type { LayoutService } from "../workspace/layout-service.js";
+import { MAX_SCRIPT_SOURCE_LENGTH, type ScriptService } from "../workspace/script-service.js";
 import type { WatchlistService } from "../workspace/watchlist-service.js";
 
 const MAX_BODY_BYTES = 16_384;
+/** Script bodies carry a whole Pine source; they get their own ceiling. */
+const MAX_SCRIPT_BODY_BYTES = MAX_SCRIPT_SOURCE_LENGTH + 65_536;
 
 export interface ApiDependencies {
   readonly authService: AuthService;
@@ -35,6 +40,7 @@ export interface ApiDependencies {
   readonly liveStream: LiveStream;
   readonly layoutService: LayoutService;
   readonly watchlistService: WatchlistService;
+  readonly scriptService: ScriptService;
   readonly symbolSearchService: SymbolSearchService;
   readonly jwtSecret: string;
 }
@@ -50,13 +56,16 @@ function sendProblem(res: ServerResponse, problem: ProblemDetails): void {
   res.end(JSON.stringify(problem));
 }
 
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+async function readJsonBody(
+  req: IncomingMessage,
+  maxBytes: number = MAX_BODY_BYTES,
+): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) {
+    if (size > maxBytes) {
       throw new HttpProblem(413, "Body Too Large", "The request body exceeds the size limit.");
     }
     chunks.push(buffer);
@@ -120,6 +129,19 @@ function readSaveLayoutRequest(body: unknown): SaveLayoutRequest {
     );
   }
   return { name, state };
+}
+
+function readSaveScriptRequest(body: unknown): SaveScriptRequest {
+  if (typeof body !== "object" || body === null) {
+    throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with name and source.");
+  }
+  const record = body as Record<string, unknown>;
+  const name = record["name"];
+  const source = record["source"];
+  if (typeof name !== "string" || typeof source !== "string") {
+    throw new HttpProblem(400, "Invalid Body", "Fields name and source must be strings.");
+  }
+  return { name, source };
 }
 
 /** Parse a positive integer path id; undefined when the segment is not one. */
@@ -247,6 +269,50 @@ async function handleRequest(deps: ApiDependencies, req: IncomingMessage, res: S
   if (method === "DELETE" && path.startsWith("/api/layouts/") && layoutId !== undefined) {
     const userId = await requireUserId(deps, req);
     const result = await deps.layoutService.remove(userId, layoutId);
+    if (!result.ok) {
+      sendProblem(res, result.error.toProblem());
+      return;
+    }
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  if (method === "GET" && path === "/api/scripts") {
+    const userId = await requireUserId(deps, req);
+    const body: ScriptListResponse = { scripts: await deps.scriptService.list(userId) };
+    sendJson(res, 200, body);
+    return;
+  }
+
+  if (method === "POST" && path === "/api/scripts") {
+    const userId = await requireUserId(deps, req);
+    const request = readSaveScriptRequest(await readJsonBody(req, MAX_SCRIPT_BODY_BYTES));
+    const result = await deps.scriptService.create(userId, request.name, request.source);
+    if (!result.ok) {
+      sendProblem(res, result.error.toProblem());
+      return;
+    }
+    sendJson(res, 201, result.value);
+    return;
+  }
+
+  const scriptId = readPathId(path.split("/")[3]);
+  if (method === "PUT" && path.startsWith("/api/scripts/") && scriptId !== undefined) {
+    const userId = await requireUserId(deps, req);
+    const request = readSaveScriptRequest(await readJsonBody(req, MAX_SCRIPT_BODY_BYTES));
+    const result = await deps.scriptService.update(userId, scriptId, request.name, request.source);
+    if (!result.ok) {
+      sendProblem(res, result.error.toProblem());
+      return;
+    }
+    sendJson(res, 200, result.value);
+    return;
+  }
+
+  if (method === "DELETE" && path.startsWith("/api/scripts/") && scriptId !== undefined) {
+    const userId = await requireUserId(deps, req);
+    const result = await deps.scriptService.remove(userId, scriptId);
     if (!result.ok) {
       sendProblem(res, result.error.toProblem());
       return;

@@ -91,6 +91,25 @@ export interface SymbolSearchResponse {
   readonly results: readonly SymbolHit[];
 }
 
+/** A saved Pine script as the API returns it, source included. */
+export interface ScriptView {
+  readonly id: number;
+  readonly name: string;
+  readonly source: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface ScriptListResponse {
+  readonly scripts: readonly ScriptView[];
+}
+
+/** Body for creating a script and for replacing one in full. */
+export interface SaveScriptRequest {
+  readonly name: string;
+  readonly source: string;
+}
+
 /** Message the server pushes for every live candle update. */
 export interface StreamCandleMessage {
   readonly type: "candle";

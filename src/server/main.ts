@@ -19,6 +19,7 @@ import { LiveStream } from "./data/live-stream.js";
 import { SymbolSearchService } from "./data/symbol-search-service.js";
 import { YahooAdapter } from "./data/yahoo-adapter.js";
 import { LayoutService } from "./workspace/layout-service.js";
+import { ScriptService } from "./workspace/script-service.js";
 import { WatchlistService } from "./workspace/watchlist-service.js";
 
 const SHUTDOWN_TIMEOUT_MS = 5_000;
@@ -48,6 +49,7 @@ async function start(): Promise<void> {
     liveStream,
     layoutService: new LayoutService(db),
     watchlistService: new WatchlistService(db),
+    scriptService: new ScriptService(db),
     symbolSearchService: new SymbolSearchService(bybit, yahoo),
     jwtSecret: config.jwtSecret,
   });

@@ -5,18 +5,24 @@
 // Clicking the pane makes it the active one -- the watchlist loads into it.
 
 import { PhChartBar, PhChartLineUp, PhMagnifyingGlass, PhX } from "@phosphor-icons/vue";
+import type { LogicalRange } from "lightweight-charts";
 import { computed, onMounted, ref, watch } from "vue";
 
 import type { SymbolHit } from "../../shared/api-types.js";
 import { CRYPTO_TIMEFRAMES, type Candle } from "../../shared/candle.js";
 import { toHeikinAshi } from "../../shared/heikin-ashi.js";
 import type { ChartType, PaneState } from "../../shared/layout.js";
+import { CHART_THEME } from "../chart-theme";
+import { buildGraphicsItems } from "../pine/script-graphics";
 import { useAuthStore } from "../stores/auth-store";
 import { useLayoutStore } from "../stores/layout-store";
 import { useMarketStore } from "../stores/market-store";
+import { usePineStore } from "../stores/pine-store";
 import AppButton from "./app-button.vue";
-import CandleChart, { type HoverBar } from "./candle-chart.vue";
+import CandleChart, { type HoverBar, type TradeMarker } from "./candle-chart.vue";
 import DataWindow from "./data-window.vue";
+import StrategyTester from "./strategy-tester.vue";
+import SubPaneChart from "./sub-pane-chart.vue";
 import SymbolSearch from "./symbol-search.vue";
 
 interface Props {
@@ -32,9 +38,13 @@ const emit = defineEmits<{ activate: [] }>();
 const auth = useAuthStore();
 const layout = useLayoutStore();
 const market = useMarketStore();
+const pine = usePineStore();
 
 const _searchOpen = ref(false);
 const _hover = ref<HoverBar | undefined>(undefined);
+const _mainChart = ref<InstanceType<typeof CandleChart> | undefined>(undefined);
+const _subChart = ref<InstanceType<typeof SubPaneChart> | undefined>(undefined);
+let _syncingRange = false;
 
 const _raw = computed(() => market.seriesFor(props.pane));
 const _rawLive = computed(() => market.liveFor(props.pane));
@@ -79,6 +89,102 @@ const _isLive = computed(
 );
 
 const _chartHeight = computed(() => (layout.panes.length <= 2 ? 340 : 280));
+
+// --- Pine layer (only on the pane the last run targeted) ---
+
+const _pineResult = computed(() =>
+  pine.resultPane === props.index && pine.status !== "idle" ? pine.result : undefined,
+);
+
+const _mainSeries = computed(
+  () => _pineResult.value?.series.filter((s) => s.pane === "main") ?? [],
+);
+const _subSeries = computed(() => _pineResult.value?.series.filter((s) => s.pane === "sub") ?? []);
+const _runCandles = computed(() => pine.runCandles);
+const _barTimes = computed(() => _runCandles.value.map((candle) => candle.time / 1000));
+
+const _mainGraphics = computed(() => {
+  const result = _pineResult.value;
+  if (!result) {
+    return undefined;
+  }
+  return buildGraphicsItems(
+    result.meta?.overlay ? result.drawings : [],
+    result.fills,
+    _mainSeries.value,
+    _runCandles.value,
+  );
+});
+
+const _subGraphics = computed(() => {
+  const result = _pineResult.value;
+  if (!result) {
+    return undefined;
+  }
+  return buildGraphicsItems(
+    result.meta?.overlay ? [] : result.drawings,
+    result.fills,
+    _subSeries.value,
+    _runCandles.value,
+  );
+});
+
+const _hasSubPane = computed(
+  () => _subSeries.value.length > 0 || (_subGraphics.value?.items.length ?? 0) > 0,
+);
+
+const _tradeMarkers = computed<readonly TradeMarker[]>(() => {
+  const result = _pineResult.value;
+  if (!result || result.meta?.kind !== "strategy") {
+    return [];
+  }
+  const markers: TradeMarker[] = [];
+  for (const trade of result.trades) {
+    markers.push({
+      timeMs: trade.entryTimeMs,
+      position: trade.direction === "long" ? "belowBar" : "aboveBar",
+      shape: trade.direction === "long" ? "arrowUp" : "arrowDown",
+      color: trade.direction === "long" ? CHART_THEME.up : CHART_THEME.down,
+      text: trade.entryId ?? "Entry",
+    });
+    markers.push({
+      timeMs: trade.exitTimeMs,
+      position: trade.direction === "long" ? "aboveBar" : "belowBar",
+      shape: trade.direction === "long" ? "arrowDown" : "arrowUp",
+      color: trade.direction === "long" ? CHART_THEME.up : CHART_THEME.down,
+      text: trade.exitId ?? "Exit",
+    });
+  }
+  const open = result.openPosition;
+  if (open?.entryTimeMs !== undefined) {
+    markers.push({
+      timeMs: open.entryTimeMs,
+      position: open.size > 0 ? "belowBar" : "aboveBar",
+      shape: open.size > 0 ? "arrowUp" : "arrowDown",
+      color: open.size > 0 ? CHART_THEME.up : CHART_THEME.down,
+      text: "Open",
+    });
+  }
+  return markers;
+});
+
+function onMainRange(range: LogicalRange | null): void {
+  if (_syncingRange) {
+    return;
+  }
+  _syncingRange = true;
+  _subChart.value?.applyRange(range);
+  _syncingRange = false;
+}
+
+function onSubRange(range: LogicalRange | null): void {
+  if (_syncingRange) {
+    return;
+  }
+  _syncingRange = true;
+  _mainChart.value?.applyRange(range);
+  _syncingRange = false;
+}
 
 function _load(): void {
   const token = auth.accessToken;
@@ -182,11 +288,32 @@ function onSelectSymbol(hit: SymbolHit): void {
       />
     </header>
     <DataWindow :bar="_windowBar" />
+    <p v-if="_pineResult?.meta" class="text-[11px] text-muted" data-testid="pane-script-title">
+      Pine: {{ _pineResult.meta.title }}
+      <span v-if="pine.status === 'running'">— running…</span>
+    </p>
     <CandleChart
+      ref="_mainChart"
       :candles="_display"
       :live-candle="_displayLive"
       :height="_chartHeight"
+      :plot-series="_pineResult ? _mainSeries : undefined"
+      :plot-candles="_pineResult ? _runCandles : undefined"
+      :graphics-items="_mainGraphics?.items"
+      :graphics-bar-times="_barTimes"
+      :trade-markers="_tradeMarkers"
       @crosshair="_hover = $event"
+      @range-change="onMainRange"
     />
+    <SubPaneChart
+      v-if="_hasSubPane"
+      ref="_subChart"
+      :series="_subSeries"
+      :candles="_runCandles"
+      :graphics-items="_subGraphics?.items"
+      :graphics-bar-times="_barTimes"
+      @range-change="onSubRange"
+    />
+    <StrategyTester v-if="_pineResult?.meta?.kind === 'strategy'" :result="_pineResult" />
   </section>
 </template>
