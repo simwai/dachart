@@ -1,0 +1,51 @@
+{
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@node-rs/argon2": "^2.2.2",
+    "ccxt": "^4.5.0",
+    "drizzle-orm": "^0.45.4",
+    "http-proxy-agent": "^7.0.2",
+    "https-proxy-agent": "^7.0.6",
+    "jose": "^6.3.1",
+    "lightweight-charts": "^5.4.0",
+    "pinia": "^4.1.1",
+    "super-result": "^1.4.7",
+    "vue": "^3.5.48",
+    "ws": "^8.18.3",
+    "yahoo-finance2": "^4.0.6"
+  },
+  "description": "DaChart -- private TradingView-style workstation (Phase 1: skeleton, auth, data layer, first live chart).",
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.18.1",
+    "@vitejs/plugin-vue": "^6.0.3",
+    "@vue/devtools-api": "^8.2.1",
+    "drizzle-kit": "^0.31.8",
+    "eslint": "^9.39.2",
+    "eslint-plugin-vue": "^10.6.2",
+    "prettier": "^3.7.4",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.50.0",
+    "vite": "^7.3.0",
+    "vitest": "^4.0.16",
+    "vue-eslint-parser": "^10.5.1",
+    "vue-tsc": "^3.2.1"
+  },
+  "name": "dachart",
+  "private": true,
+  "scripts": {
+    "build:server": "tsc -p tsconfig.json",
+    "build:web": "vite build",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "dev:server": "tsx watch src/server/main.ts",
+    "dev:web": "vite",
+    "format": "prettier --write .",
+    "lint": "eslint . && prettier --check .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && vue-tsc --noEmit -p tsconfig.web.json"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

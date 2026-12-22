@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "jsx": "preserve",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "paths": { "@/*": ["./src/web/*"] },
+    "types": []
+  },
+  "extends": "./tsconfig.base.json",
+  "include": ["src/web", "src/shared", "vite.config.ts"]
+}

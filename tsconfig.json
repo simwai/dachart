@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "declaration": false,
+    "lib": ["ES2022"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "outDir": "dist-server",
+    "rootDir": "src",
+    "sourceMap": false,
+    "types": ["node"]
+  },
+  "extends": "./tsconfig.base.json",
+  "include": ["src/server", "src/shared"]
+}

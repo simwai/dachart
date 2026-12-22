@@ -1,0 +1,44 @@
+/* DaChart theme tokens (SPEC design): dark-first, quiet neutral surfaces,
+   Simon's cyan/magenta signal language as the identity accents.
+   All theme values live in CSS variables; components never hard-code them. */
+
+:root {
+  --color-bg: #0b0e13;
+  --color-surface: #12161d;
+  --color-surface-muted: #171c25;
+  --color-border: #232a35;
+  --color-text: #e6eaf0;
+  --color-muted: #8b94a3;
+  --color-long: #22d3ee;
+  --color-short: #e879f9;
+  --color-danger: #f87171;
+  --font-body: "Inter", "Onest", "Roboto", system-ui, sans-serif;
+  --font-mono: "Consolas", "Cascadia Code", "Fira Code", monospace;
+  --radius-card: 10px;
+  --spacing-unit: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+}
