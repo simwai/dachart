@@ -1,10 +1,13 @@
-// HTTP API on the Node standard library (stdlib before a framework
-// dependency -- the route surface is five endpoints). All errors render as
-// RFC 7807 problem+json; data endpoints sit behind the JWT bearer check
-// (authn before any resource access, 12-api-architecture).
+// HTTP API on Hono, served through the @hono/node-server adapter. All
+// errors render as RFC 7807 problem+json; data endpoints sit behind the
+// JWT bearer check (authn before any resource access,
+// 12-api-architecture).
 
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type Server } from "node:http";
+import type { Duplex } from "node:stream";
 
+import { getRequestListener } from "@hono/node-server";
+import { Hono, type Context } from "hono";
 import { WebSocketServer } from "ws";
 
 import {
@@ -55,30 +58,41 @@ export interface ApiDependencies {
   readonly jwtSecret: string;
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  const payload = JSON.stringify(body);
-  res.writeHead(status, { "content-type": "application/json" });
-  res.end(payload);
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
 }
 
-function sendProblem(res: ServerResponse, problem: ProblemDetails): void {
-  res.writeHead(problem.status, { "content-type": "application/problem+json" });
-  res.end(JSON.stringify(problem));
+function problemResponse(problem: ProblemDetails): Response {
+  return new Response(JSON.stringify(problem), {
+    status: problem.status,
+    headers: { "content-type": "application/problem+json" },
+  });
 }
 
-async function readJsonBody(
-  req: IncomingMessage,
-  maxBytes: number = MAX_BODY_BYTES,
-): Promise<unknown> {
-  const chunks: Buffer[] = [];
+function notFoundProblem(c: Context): HttpProblem {
+  return new HttpProblem(404, "Not Found", `No route for ${c.req.method} ${c.req.path}.`);
+}
+
+async function readJsonBody(c: Context, maxBytes: number = MAX_BODY_BYTES): Promise<unknown> {
+  const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of req) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-    size += buffer.length;
-    if (size > maxBytes) {
-      throw new HttpProblem(413, "Body Too Large", "The request body exceeds the size limit.");
+  const reader = c.req.raw.body?.getReader();
+  if (reader !== undefined) {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      size += value.byteLength;
+      if (size > maxBytes) {
+        void reader.cancel();
+        throw new HttpProblem(413, "Body Too Large", "The request body exceeds the size limit.");
+      }
+      chunks.push(value);
     }
-    chunks.push(buffer);
   }
   const text = Buffer.concat(chunks).toString("utf8");
   try {
@@ -99,9 +113,9 @@ function readAuthRequest(body: unknown): AuthRequest {
   return parsed.data;
 }
 
-async function requireUserId(deps: ApiDependencies, req: IncomingMessage): Promise<number> {
-  const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) {
+async function requireUserId(deps: ApiDependencies, c: Context): Promise<number> {
+  const header = c.req.header("authorization");
+  if (header === undefined || !header.startsWith("Bearer ")) {
     throw new HttpProblem(401, "Missing Token", "An Authorization bearer token is required.");
   }
   const verified = await verifyAccessToken(deps.jwtSecret, header.slice("Bearer ".length));
@@ -111,8 +125,8 @@ async function requireUserId(deps: ApiDependencies, req: IncomingMessage): Promi
   return verified.value;
 }
 
-function readSymbolId(url: URL): string {
-  const symbolId = url.searchParams.get("symbolId") ?? "";
+function readSymbolId(c: Context): string {
+  const symbolId = c.req.query("symbolId") ?? "";
   if (!SYMBOL_ID_PATTERN.test(symbolId)) {
     throw new HttpProblem(400, "Invalid Symbol", "Query parameter symbolId is missing or invalid.");
   }
@@ -169,45 +183,45 @@ function readPathId(segment: string | undefined): number | undefined {
   return Number.isInteger(id) && id >= 1 ? id : undefined;
 }
 
-async function handleRequest(deps: ApiDependencies, req: IncomingMessage, res: ServerResponse) {
-  const url = new URL(req.url ?? "/", "http://localhost");
-  const path = url.pathname;
-  const method = req.method ?? "GET";
+function createApp(deps: ApiDependencies): Hono {
+  const app = new Hono();
 
-  if (method === "GET" && path === "/api/health") {
-    sendJson(res, 200, { status: "ok" });
-    return;
-  }
+  app.onError((error) => problemResponse(problemFromUnknown(error)));
+  app.notFound((c) => problemResponse(notFoundProblem(c).toProblem()));
 
-  if (method === "POST" && (path === "/api/auth/register" || path === "/api/auth/login")) {
-    const credentials = readAuthRequest(await readJsonBody(req));
-    const result =
-      path === "/api/auth/register"
-        ? await deps.authService.register(credentials.email, credentials.password)
-        : await deps.authService.login(credentials.email, credentials.password);
+  app.get("/api/health", () => jsonResponse(200, { status: "ok" }));
+
+  app.post("/api/auth/register", async (c) => {
+    const credentials = readAuthRequest(await readJsonBody(c));
+    const result = await deps.authService.register(credentials.email, credentials.password);
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
-    sendJson(res, path === "/api/auth/register" ? 201 : 200, result.value);
-    return;
-  }
+    return jsonResponse(201, result.value);
+  });
 
-  if (method === "GET" && path === "/api/auth/me") {
-    const userId = await requireUserId(deps, req);
+  app.post("/api/auth/login", async (c) => {
+    const credentials = readAuthRequest(await readJsonBody(c));
+    const result = await deps.authService.login(credentials.email, credentials.password);
+    if (!result.ok) {
+      return problemResponse(result.error.toProblem());
+    }
+    return jsonResponse(200, result.value);
+  });
+
+  app.get("/api/auth/me", async (c) => {
+    const userId = await requireUserId(deps, c);
     const result = await deps.authService.me(userId);
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
-    sendJson(res, 200, result.value);
-    return;
-  }
+    return jsonResponse(200, result.value);
+  });
 
-  if (method === "GET" && path === "/api/candles/crypto") {
-    await requireUserId(deps, req);
-    const symbolId = readSymbolId(url);
-    const timeframe = url.searchParams.get("timeframe") ?? "1h";
+  app.get("/api/candles/crypto", async (c) => {
+    await requireUserId(deps, c);
+    const symbolId = readSymbolId(c);
+    const timeframe = c.req.query("timeframe") ?? "1h";
     if (!CRYPTO_TIMEFRAMES.includes(timeframe)) {
       throw new HttpProblem(
         400,
@@ -215,32 +229,30 @@ async function handleRequest(deps: ApiDependencies, req: IncomingMessage, res: S
         `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
       );
     }
-    const limitRaw = Number(url.searchParams.get("limit") ?? "500");
+    const limitRaw = Number(c.req.query("limit") ?? "500");
     const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 1000 ? limitRaw : 500;
     const result = await deps.candleStore.cryptoHistory(symbolId, timeframe, limit);
     if (!result.ok) {
       throw new HttpProblem(502, "Upstream Unavailable", "The crypto data source did not answer.");
     }
     const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value };
-    sendJson(res, 200, body);
-    return;
-  }
+    return jsonResponse(200, body);
+  });
 
-  if (method === "GET" && path === "/api/candles/stock") {
-    await requireUserId(deps, req);
-    const symbolId = readSymbolId(url);
+  app.get("/api/candles/stock", async (c) => {
+    await requireUserId(deps, c);
+    const symbolId = readSymbolId(c);
     const result = await deps.candleStore.stockDailyHistory(symbolId);
     if (!result.ok) {
       throw new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer.");
     }
     const body: CandleSeriesResponse = { symbolId, timeframe: "1d", candles: result.value };
-    sendJson(res, 200, body);
-    return;
-  }
+    return jsonResponse(200, body);
+  });
 
-  if (method === "GET" && path === "/api/symbols/search") {
-    await requireUserId(deps, req);
-    const query = (url.searchParams.get("q") ?? "").trim();
+  app.get("/api/symbols/search", async (c) => {
+    await requireUserId(deps, c);
+    const query = (c.req.query("q") ?? "").trim();
     if (query.length < 1 || query.length > 32) {
       throw new HttpProblem(400, "Invalid Query", "Query parameter q must be 1 to 32 characters.");
     }
@@ -249,147 +261,135 @@ async function handleRequest(deps: ApiDependencies, req: IncomingMessage, res: S
       throw new HttpProblem(502, "Upstream Unavailable", "No symbol source answered.");
     }
     const body: SymbolSearchResponse = { results: result.value };
-    sendJson(res, 200, body);
-    return;
-  }
+    return jsonResponse(200, body);
+  });
 
-  if (method === "GET" && path === "/api/layouts") {
-    const userId = await requireUserId(deps, req);
+  app.get("/api/layouts", async (c) => {
+    const userId = await requireUserId(deps, c);
     const body: LayoutListResponse = { layouts: await deps.layoutService.list(userId) };
-    sendJson(res, 200, body);
-    return;
-  }
+    return jsonResponse(200, body);
+  });
 
-  if (method === "POST" && path === "/api/layouts") {
-    const userId = await requireUserId(deps, req);
-    const request = readSaveLayoutRequest(await readJsonBody(req));
+  app.post("/api/layouts", async (c) => {
+    const userId = await requireUserId(deps, c);
+    const request = readSaveLayoutRequest(await readJsonBody(c));
     const result = await deps.layoutService.create(userId, request.name, request.state);
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
-    sendJson(res, 201, result.value);
-    return;
-  }
+    return jsonResponse(201, result.value);
+  });
 
-  const drawingsLayoutId = readPathId(path.split("/")[3]);
-  const isDrawingsPath = path.split("/").length === 5 && path.split("/")[4] === "drawings";
-  if (
-    method === "GET" &&
-    path.startsWith("/api/layouts/") &&
-    isDrawingsPath &&
-    drawingsLayoutId !== undefined
-  ) {
-    const userId = await requireUserId(deps, req);
-    const result = await deps.drawingService.get(userId, drawingsLayoutId);
+  app.get("/api/layouts/:id/drawings", async (c) => {
+    const layoutId = readPathId(c.req.param("id"));
+    if (layoutId === undefined) {
+      throw notFoundProblem(c);
+    }
+    const userId = await requireUserId(deps, c);
+    const result = await deps.drawingService.get(userId, layoutId);
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
     const body: DrawingsResponse = result.value;
-    sendJson(res, 200, body);
-    return;
-  }
+    return jsonResponse(200, body);
+  });
 
-  if (
-    method === "PUT" &&
-    path.startsWith("/api/layouts/") &&
-    isDrawingsPath &&
-    drawingsLayoutId !== undefined
-  ) {
-    const userId = await requireUserId(deps, req);
-    const request = readSaveDrawingsRequest(await readJsonBody(req, MAX_DRAWINGS_BODY_BYTES));
-    const result = await deps.drawingService.replace(userId, drawingsLayoutId, {
+  app.put("/api/layouts/:id/drawings", async (c) => {
+    const layoutId = readPathId(c.req.param("id"));
+    if (layoutId === undefined) {
+      throw notFoundProblem(c);
+    }
+    const userId = await requireUserId(deps, c);
+    const request = readSaveDrawingsRequest(await readJsonBody(c, MAX_DRAWINGS_BODY_BYTES));
+    const result = await deps.drawingService.replace(userId, layoutId, {
       drawings: request.drawings,
     });
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
     const body: DrawingsResponse = result.value;
-    sendJson(res, 200, body);
-    return;
-  }
+    return jsonResponse(200, body);
+  });
 
-  const layoutId = readPathId(path.split("/")[3]);
-  if (method === "PUT" && path.startsWith("/api/layouts/") && layoutId !== undefined) {
-    const userId = await requireUserId(deps, req);
-    const request = readSaveLayoutRequest(await readJsonBody(req));
+  app.put("/api/layouts/:id", async (c) => {
+    const layoutId = readPathId(c.req.param("id"));
+    if (layoutId === undefined) {
+      throw notFoundProblem(c);
+    }
+    const userId = await requireUserId(deps, c);
+    const request = readSaveLayoutRequest(await readJsonBody(c));
     const result = await deps.layoutService.update(userId, layoutId, request.name, request.state);
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
-    sendJson(res, 200, result.value);
-    return;
-  }
+    return jsonResponse(200, result.value);
+  });
 
-  if (method === "DELETE" && path.startsWith("/api/layouts/") && layoutId !== undefined) {
-    const userId = await requireUserId(deps, req);
+  app.delete("/api/layouts/:id", async (c) => {
+    const layoutId = readPathId(c.req.param("id"));
+    if (layoutId === undefined) {
+      throw notFoundProblem(c);
+    }
+    const userId = await requireUserId(deps, c);
     const result = await deps.layoutService.remove(userId, layoutId);
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
-    res.writeHead(204);
-    res.end();
-    return;
-  }
+    return new Response(null, { status: 204 });
+  });
 
-  if (method === "GET" && path === "/api/scripts") {
-    const userId = await requireUserId(deps, req);
+  app.get("/api/scripts", async (c) => {
+    const userId = await requireUserId(deps, c);
     const body: ScriptListResponse = { scripts: await deps.scriptService.list(userId) };
-    sendJson(res, 200, body);
-    return;
-  }
+    return jsonResponse(200, body);
+  });
 
-  if (method === "POST" && path === "/api/scripts") {
-    const userId = await requireUserId(deps, req);
-    const request = readSaveScriptRequest(await readJsonBody(req, MAX_SCRIPT_BODY_BYTES));
+  app.post("/api/scripts", async (c) => {
+    const userId = await requireUserId(deps, c);
+    const request = readSaveScriptRequest(await readJsonBody(c, MAX_SCRIPT_BODY_BYTES));
     const result = await deps.scriptService.create(userId, request.name, request.source);
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
-    sendJson(res, 201, result.value);
-    return;
-  }
+    return jsonResponse(201, result.value);
+  });
 
-  const scriptId = readPathId(path.split("/")[3]);
-  if (method === "PUT" && path.startsWith("/api/scripts/") && scriptId !== undefined) {
-    const userId = await requireUserId(deps, req);
-    const request = readSaveScriptRequest(await readJsonBody(req, MAX_SCRIPT_BODY_BYTES));
+  app.put("/api/scripts/:id", async (c) => {
+    const scriptId = readPathId(c.req.param("id"));
+    if (scriptId === undefined) {
+      throw notFoundProblem(c);
+    }
+    const userId = await requireUserId(deps, c);
+    const request = readSaveScriptRequest(await readJsonBody(c, MAX_SCRIPT_BODY_BYTES));
     const result = await deps.scriptService.update(userId, scriptId, request.name, request.source);
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
-    sendJson(res, 200, result.value);
-    return;
-  }
+    return jsonResponse(200, result.value);
+  });
 
-  if (method === "DELETE" && path.startsWith("/api/scripts/") && scriptId !== undefined) {
-    const userId = await requireUserId(deps, req);
+  app.delete("/api/scripts/:id", async (c) => {
+    const scriptId = readPathId(c.req.param("id"));
+    if (scriptId === undefined) {
+      throw notFoundProblem(c);
+    }
+    const userId = await requireUserId(deps, c);
     const result = await deps.scriptService.remove(userId, scriptId);
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
-    res.writeHead(204);
-    res.end();
-    return;
-  }
+    return new Response(null, { status: 204 });
+  });
 
-  if (method === "GET" && path === "/api/watchlist") {
-    const userId = await requireUserId(deps, req);
+  app.get("/api/watchlist", async (c) => {
+    const userId = await requireUserId(deps, c);
     const body: WatchlistResponse = { items: await deps.watchlistService.list(userId) };
-    sendJson(res, 200, body);
-    return;
-  }
+    return jsonResponse(200, body);
+  });
 
-  if (method === "POST" && path === "/api/watchlist") {
-    const userId = await requireUserId(deps, req);
-    const ref = addWatchlistItemRequestSchema.safeParse(await readJsonBody(req));
+  app.post("/api/watchlist", async (c) => {
+    const userId = await requireUserId(deps, c);
+    const ref = addWatchlistItemRequestSchema.safeParse(await readJsonBody(c));
     if (!ref.success) {
       throw new HttpProblem(
         400,
@@ -399,68 +399,72 @@ async function handleRequest(deps: ApiDependencies, req: IncomingMessage, res: S
     }
     const result = await deps.watchlistService.add(userId, ref.data);
     if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
+      return problemResponse(result.error.toProblem());
     }
-    sendJson(res, 201, result.value);
-    return;
-  }
-
-  const watchlistId = readPathId(path.split("/")[3]);
-  if (method === "DELETE" && path.startsWith("/api/watchlist/") && watchlistId !== undefined) {
-    const userId = await requireUserId(deps, req);
-    const result = await deps.watchlistService.remove(userId, watchlistId);
-    if (!result.ok) {
-      sendProblem(res, result.error.toProblem());
-      return;
-    }
-    res.writeHead(204);
-    res.end();
-    return;
-  }
-
-  throw new HttpProblem(404, "Not Found", `No route for ${method} ${path}.`);
-}
-
-export function createApiServer(deps: ApiDependencies): Server {
-  const server = createServer((req, res) => {
-    handleRequest(deps, req, res).catch((error: unknown) => {
-      sendProblem(res, problemFromUnknown(error));
-    });
+    return jsonResponse(201, result.value);
   });
 
-  const streamServer = new WebSocketServer({ noServer: true });
-  server.on("upgrade", (req, socket, head) => {
-    const url = new URL(req.url ?? "/", "http://localhost");
-    if (url.pathname !== "/api/stream") {
+  app.delete("/api/watchlist/:id", async (c) => {
+    const watchlistId = readPathId(c.req.param("id"));
+    if (watchlistId === undefined) {
+      throw notFoundProblem(c);
+    }
+    const userId = await requireUserId(deps, c);
+    const result = await deps.watchlistService.remove(userId, watchlistId);
+    if (!result.ok) {
+      return problemResponse(result.error.toProblem());
+    }
+    return new Response(null, { status: 204 });
+  });
+
+  return app;
+}
+
+async function handleStreamUpgrade(
+  deps: ApiDependencies,
+  streamServer: WebSocketServer,
+  req: IncomingMessage,
+  socket: Duplex,
+  head: Buffer,
+): Promise<void> {
+  const url = new URL(req.url ?? "/", "http://localhost");
+  if (url.pathname !== "/api/stream") {
+    socket.destroy();
+    return;
+  }
+  const token = url.searchParams.get("token") ?? "";
+  try {
+    const verified = await verifyAccessToken(deps.jwtSecret, token);
+    if (!verified.ok) {
       socket.destroy();
       return;
     }
-    const token = url.searchParams.get("token") ?? "";
-    verifyAccessToken(deps.jwtSecret, token)
-      .then((verified) => {
-        if (!verified.ok) {
-          socket.destroy();
-          return;
+    streamServer.handleUpgrade(req, socket, head, (ws) => {
+      ws.on("message", (data) => {
+        try {
+          const message = JSON.parse(data.toString()) as StreamClientMessage;
+          if (message.type === "subscribe") {
+            deps.liveStream.subscribe(ws, message.symbolId, message.timeframe);
+          } else if (message.type === "unsubscribe") {
+            deps.liveStream.unsubscribe(ws, message.symbolId, message.timeframe);
+          }
+        } catch {
+          // A malformed frame is ignored; the socket stays usable.
         }
-        streamServer.handleUpgrade(req, socket, head, (ws) => {
-          ws.on("message", (data) => {
-            try {
-              const message = JSON.parse(data.toString()) as StreamClientMessage;
-              if (message.type === "subscribe") {
-                deps.liveStream.subscribe(ws, message.symbolId, message.timeframe);
-              } else if (message.type === "unsubscribe") {
-                deps.liveStream.unsubscribe(ws, message.symbolId, message.timeframe);
-              }
-            } catch {
-              // A malformed frame is ignored; the socket stays usable.
-            }
-          });
-        });
-      })
-      .catch(() => {
-        socket.destroy();
       });
+    });
+  } catch {
+    socket.destroy();
+  }
+}
+
+export function createApiServer(deps: ApiDependencies): Server {
+  const app = createApp(deps);
+  const server = createServer(getRequestListener(app.fetch));
+
+  const streamServer = new WebSocketServer({ noServer: true });
+  server.on("upgrade", (req, socket, head) => {
+    void handleStreamUpgrade(deps, streamServer, req, socket, head);
   });
 
   return server;
