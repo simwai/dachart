@@ -43,6 +43,11 @@ const _cursorLine = ref(1)
 const _cursorCol = ref(1)
 const _inputsOpen = ref(false)
 const _themeOpen = ref(false)
+
+function pickTheme(id: string): void {
+  settings.setEditorTheme(id)
+  _themeOpen.value = false
+}
 const _debugOpen = ref(false)
 let _rerunTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -444,10 +449,7 @@ onUnmounted(() => {
             class="flex w-full items-center gap-2 rounded px-1.5 py-1.5 text-left text-[13px] hover:bg-surface-muted"
             :class="theme.id === settings.editorThemeId ? 'text-accent' : 'text-fg'"
             :data-testid="`theme-option-${theme.id}`"
-            @click="
-              settings.setEditorTheme(theme.id)
-              _themeOpen = false
-            "
+            @click="pickTheme(theme.id)"
           >
             <span class="flex gap-0.5" aria-hidden="true">
               <span
