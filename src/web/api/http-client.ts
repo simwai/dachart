@@ -22,9 +22,12 @@ async function request<S extends z.ZodType>(
   schema: S,
   token?: string,
 ): Promise<Result<z.infer<S>, Error>> {
-  const headers: Record<string, string> = { "content-type": "application/json" }
+  const headers = new Headers(init.headers)
+  if (!headers.has("content-type")) {
+    headers.set("content-type", "application/json")
+  }
   if (token !== undefined) {
-    headers["authorization"] = `Bearer ${token}`
+    headers.set("authorization", `Bearer ${token}`)
   }
   const fetched = await from(fetch(path, { ...init, headers }))
   if (!fetched.ok) {
