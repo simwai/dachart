@@ -9,7 +9,7 @@
 // are treated as unknown and narrowed by a runtime shape check before a
 // single value is trusted.
 import YahooFinance from "yahoo-finance2"
-import { from, ok, type Result } from "super-result"
+import { err, from, ok, type Result } from "super-result"
 import { z } from "zod"
 
 // v4's published types declare the default export as the instance type, but
@@ -28,7 +28,8 @@ const YahooFinanceConstructor = YahooFinance as unknown as new () => YahooFinanc
 const yahooClient = new YahooFinanceConstructor()
 
 import type { SymbolHit } from "../../shared/api-types.js"
-import { SYMBOL_ID_PATTERN, type Candle } from "../../shared/candle.js"
+import { SYMBOL_ID_PATTERN, type Candle, type CandleSource } from "../../shared/candle.js"
+import type { MarketDataAdapter } from "./market-data-adapter.js"
 
 const CALL_TIMEOUT_MS = 30_000
 const MAX_ATTEMPTS = 3
@@ -127,8 +128,17 @@ function parseSearchResult(raw: unknown): SymbolHit[] {
   return hits
 }
 
-export class YahooAdapter {
-  async fetchDailyHistory(symbolId: string): Promise<Result<readonly Candle[], Error>> {
+export class YahooAdapter implements MarketDataAdapter {
+  readonly source: CandleSource = "yahoo"
+
+  async fetchCandles(
+    symbolId: string,
+    timeframe: string,
+    limit?: number,
+  ): Promise<Result<readonly Candle[], Error>> {
+    if (timeframe !== "1d") {
+      return err(new Error(`yahoo adapter serves daily candles only, not timeframe ${timeframe}`))
+    }
     const period2 = new Date()
     const period1 = new Date(period2.getTime() - HISTORY_WINDOW_MS)
     const attempted = await from(() =>
@@ -144,13 +154,19 @@ export class YahooAdapter {
         ),
       ),
     )
-    return attempted.ok ? ok(attempted.value) : attempted
+    if (!attempted.ok) {
+      return attempted
+    }
+    if (limit === undefined) {
+      return ok(attempted.value)
+    }
+    return ok(attempted.value.slice(Math.max(0, attempted.value.length - limit)))
   }
 
-  async searchSymbols(query: string): Promise<Result<readonly SymbolHit[], Error>> {
+  async searchSymbols(query: string, limit: number): Promise<Result<readonly SymbolHit[], Error>> {
     const attempted = await from(() =>
       this._withRetries(async () =>
-        parseSearchResult(await yahooClient.search(query, { quotesCount: 10, newsCount: 0 })),
+        parseSearchResult(await yahooClient.search(query, { quotesCount: limit, newsCount: 0 })),
       ),
     )
     return attempted.ok ? ok(attempted.value) : attempted

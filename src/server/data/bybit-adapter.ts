@@ -7,7 +7,8 @@ import ccxt, { type Exchange } from "ccxt"
 import { err, from, ok, type Result } from "super-result"
 
 import type { SymbolHit } from "../../shared/api-types.js"
-import type { Candle } from "../../shared/candle.js"
+import type { Candle, CandleSource } from "../../shared/candle.js"
+import type { MarketDataAdapter } from "./market-data-adapter.js"
 
 const WS_PUBLIC_URLS = {
   spot: "wss://stream.bybit.com/v5/public/spot",
@@ -75,7 +76,9 @@ export function perpetualHits(markets: Readonly<Record<string, MarketShape>>): S
   return hits.sort((a, b) => a.symbolId.localeCompare(b.symbolId))
 }
 
-export class BybitAdapter {
+export class BybitAdapter implements MarketDataAdapter {
+  readonly source: CandleSource = "bybit"
+
   private readonly _config: BybitAdapterConfig
   private _perpetuals: readonly SymbolHit[] | undefined
   private _perpetualsLoading: Promise<Result<readonly SymbolHit[], Error>> | undefined
@@ -102,10 +105,10 @@ export class BybitAdapter {
     return ok(exchange)
   }
 
-  async fetchHistory(
+  async fetchCandles(
     symbolId: string,
     timeframe: string,
-    limit: number,
+    limit?: number,
   ): Promise<Result<readonly Candle[], Error>> {
     const created = await this._createRestExchange()
     if (!created.ok) {
@@ -123,10 +126,7 @@ export class BybitAdapter {
     }
   }
 
-  async searchPerpetuals(
-    query: string,
-    limit: number,
-  ): Promise<Result<readonly SymbolHit[], Error>> {
+  async searchSymbols(query: string, limit: number): Promise<Result<readonly SymbolHit[], Error>> {
     const all = await this._loadPerpetuals()
     if (!all.ok) {
       return all

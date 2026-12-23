@@ -4,8 +4,7 @@ import type { Repository } from "typeorm"
 import { timeframeMs, type Candle, type CandleSource } from "../../shared/candle.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { CandleEntity } from "../db/entities.js"
-import type { BybitAdapter } from "./bybit-adapter.js"
-import type { YahooAdapter } from "./yahoo-adapter.js"
+import type { MarketDataAdapter } from "./market-data-adapter.js"
 
 const STOCK_FRESH_MS = 24 * 60 * 60 * 1000
 
@@ -31,10 +30,10 @@ function rowToCandle(row: CandleEntity): Candle {
 
 export class CandleStore {
   private readonly _db: Database
-  private readonly _bybit: BybitAdapter
-  private readonly _yahoo: YahooAdapter
+  private readonly _bybit: MarketDataAdapter
+  private readonly _yahoo: MarketDataAdapter
 
-  constructor(db: Database, bybit: BybitAdapter, yahoo: YahooAdapter) {
+  constructor(db: Database, bybit: MarketDataAdapter, yahoo: MarketDataAdapter) {
     this._db = db
     this._bybit = bybit
     this._yahoo = yahoo
@@ -53,7 +52,7 @@ export class CandleStore {
     if (cached.length >= limit || fresh) {
       return ok(cached)
     }
-    const fetched = await this._bybit.fetchHistory(symbolId, timeframe, limit)
+    const fetched = await this._bybit.fetchCandles(symbolId, timeframe, limit)
     if (!fetched.ok) {
       // A stale cache is better than no chart; only fail when we have nothing.
       return cached.length > 0 ? ok(cached) : fetched
@@ -69,7 +68,7 @@ export class CandleStore {
     if (newest && Date.now() - newest.timeMs < STOCK_FRESH_MS) {
       return ok(cached)
     }
-    const fetched = await this._yahoo.fetchDailyHistory(symbolId)
+    const fetched = await this._yahoo.fetchCandles(symbolId, "1d")
     if (!fetched.ok) {
       return cached.length > 0 ? ok(cached) : fetched
     }

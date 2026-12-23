@@ -3,24 +3,28 @@
 import { err, ok, type Result } from "super-result"
 
 import type { SymbolHit } from "../../shared/api-types.js"
-import type { BybitAdapter } from "./bybit-adapter.js"
-import type { YahooAdapter } from "./yahoo-adapter.js"
+import type { MarketDataAdapter } from "./market-data-adapter.js"
 
 const MAX_RESULTS = 20
+// Yahoo's own search was capped at 10 quotes before the shared adapter
+// contract made the limit a caller argument; keeping that cap keeps the
+// merged result set identical, because stock hits fill whatever room the
+// crypto hits leave under MAX_RESULTS.
+const YAHOO_SEARCH_LIMIT = 10
 
 export class SymbolSearchService {
-  private readonly _bybit: BybitAdapter
-  private readonly _yahoo: YahooAdapter
+  private readonly _bybit: MarketDataAdapter
+  private readonly _yahoo: MarketDataAdapter
 
-  constructor(bybit: BybitAdapter, yahoo: YahooAdapter) {
+  constructor(bybit: MarketDataAdapter, yahoo: MarketDataAdapter) {
     this._bybit = bybit
     this._yahoo = yahoo
   }
 
   async search(query: string): Promise<Result<readonly SymbolHit[], Error>> {
     const [crypto, stocks] = await Promise.all([
-      this._bybit.searchPerpetuals(query, MAX_RESULTS),
-      this._yahoo.searchSymbols(query),
+      this._bybit.searchSymbols(query, MAX_RESULTS),
+      this._yahoo.searchSymbols(query, YAHOO_SEARCH_LIMIT),
     ])
     if (!crypto.ok && !stocks.ok) {
       return err(new Error("both symbol sources failed"))
