@@ -1,6 +1,7 @@
 // Database schema (STACK-database): singular snake_case tables, single-column
 // INTEGER `id` primary keys, type subset INTEGER/TEXT/BOOLEAN/REAL only,
-// timestamps as TEXT holding Unix epoch seconds, every foreign key indexed.
+// timestamps as TEXT holding Unix epoch seconds, foreign key columns named
+// fk_[table]_id and every foreign key indexed as idx_[table]_[columns].
 
 import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
@@ -50,7 +51,7 @@ export const layout = sqliteTable(
   "layout",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    userId: integer("user_id")
+    userId: integer("fk_user_id")
       .notNull()
       .references(() => user.id),
     name: text("name").notNull(),
@@ -60,8 +61,8 @@ export const layout = sqliteTable(
     updatedAt: text("updated_at").notNull(),
   },
   (table) => [
-    index("idx_layout_user_id").on(table.userId),
-    uniqueIndex("idx_layout_user_id_name").on(table.userId, table.name),
+    index("idx_layout_fk_user_id").on(table.userId),
+    uniqueIndex("idx_layout_fk_user_id_name").on(table.userId, table.name),
   ],
 );
 
@@ -69,10 +70,10 @@ export const drawing = sqliteTable(
   "drawing",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    userId: integer("user_id")
+    userId: integer("fk_user_id")
       .notNull()
       .references(() => user.id),
-    layoutId: integer("layout_id")
+    layoutId: integer("fk_layout_id")
       .notNull()
       .references(() => layout.id),
     /** The drawing set as JSON; validated against the shared drawing contract. */
@@ -81,8 +82,8 @@ export const drawing = sqliteTable(
     updatedAt: text("updated_at").notNull(),
   },
   (table) => [
-    index("idx_drawing_user_id").on(table.userId),
-    uniqueIndex("idx_drawing_layout_id").on(table.layoutId),
+    index("idx_drawing_fk_user_id").on(table.userId),
+    uniqueIndex("idx_drawing_fk_layout_id").on(table.layoutId),
   ],
 );
 
@@ -90,7 +91,7 @@ export const watchlistItem = sqliteTable(
   "watchlist_item",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    userId: integer("user_id")
+    userId: integer("fk_user_id")
       .notNull()
       .references(() => user.id),
     symbolId: text("symbol_id").notNull(),
@@ -98,8 +99,8 @@ export const watchlistItem = sqliteTable(
     createdAt: text("created_at").notNull(),
   },
   (table) => [
-    index("idx_watchlist_item_user_id").on(table.userId),
-    uniqueIndex("idx_watchlist_item_user_id_symbol_id_source").on(
+    index("idx_watchlist_item_fk_user_id").on(table.userId),
+    uniqueIndex("idx_watchlist_item_fk_user_id_symbol_id_source").on(
       table.userId,
       table.symbolId,
       table.source,
@@ -111,7 +112,7 @@ export const script = sqliteTable(
   "script",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    userId: integer("user_id")
+    userId: integer("fk_user_id")
       .notNull()
       .references(() => user.id),
     name: text("name").notNull(),
@@ -121,8 +122,8 @@ export const script = sqliteTable(
     updatedAt: text("updated_at").notNull(),
   },
   (table) => [
-    index("idx_script_user_id").on(table.userId),
-    uniqueIndex("idx_script_user_id_name").on(table.userId, table.name),
+    index("idx_script_fk_user_id").on(table.userId),
+    uniqueIndex("idx_script_fk_user_id_name").on(table.userId, table.name),
   ],
 );
 
