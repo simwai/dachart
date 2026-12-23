@@ -1,8 +1,5 @@
-// DaChart API server entry point.
-// Order matters: configuration is validated before any side effect, the
-// database is migrated, and only then does the server start listening.
-// Shutdown is one idempotent path with a bounded timeout (14-app-lifecycle).
-
+// Startup order is a constraint: configuration validates before any side
+// effect, and migrations complete before the server accepts traffic.
 import { mkdirSync } from "node:fs"
 import { dirname } from "node:path"
 

@@ -1,14 +1,6 @@
-// The Pine engine seam: one script run, in pure form.
-// This module is the ONLY place the web app touches OpenPineScript. The
-// Web Worker calls it per run; the corpus acceptance test imports it in
-// Node and compares its output against the Phase 0 harness path. It has
-// no DOM, Vue or worker dependencies on purpose.
-//
-// Semantics follow the Phase 0 harness (engine-test/run_one.mjs): a fresh
-// Session per run, `setChart` before compile, libraries supplied by the
-// caller, compile errors reported without running, run errors reported
-// alongside whatever the run produced.
-
+// The only place the web app touches OpenPineScript, and free of DOM,
+// Vue and worker dependencies on purpose: the corpus acceptance test
+// imports it directly in Node.
 import { Session } from "openpinescript"
 import type {
   Compiled,
@@ -18,6 +10,8 @@ import type {
   RenderSeries,
   SimResult,
 } from "openpinescript"
+import { from } from "super-result"
+import { z } from "zod"
 
 /** One render point; the package root does not re-export this type. */
 type RenderPoint = RenderSeries["data"][number]
@@ -53,14 +47,13 @@ interface EngineTradeLike {
   readonly exitBarIndex?: unknown
 }
 
+const inputValueSchema = z.union([z.number(), z.string(), z.boolean()])
+
 function toInputValue(value: unknown): PineInputValue {
-  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") {
-    return value
-  }
-  return ""
+  const parsed = inputValueSchema.safeParse(value)
+  return parsed.success ? parsed.data : ""
 }
 
-/** Shared with the debugger module (Phase 4), which projects the same views. */
 export function toInputView(input: InputView): PineInputView {
   const options = (input.options ?? []).map(toInputValue).filter((value) => value !== "")
   return {
@@ -78,7 +71,6 @@ export function toInputView(input: InputView): PineInputView {
   }
 }
 
-/** Shared with the debugger module (Phase 4), which projects the same views. */
 export function toErrorView(error: EngineError): PineErrorView {
   return {
     phase: error.phase,
@@ -90,7 +82,6 @@ export function toErrorView(error: EngineError): PineErrorView {
   }
 }
 
-/** Shared with the debugger module (Phase 4), which projects the same views. */
 export function exceptionError(phase: PineErrorView["phase"], error: unknown): PineErrorView {
   return {
     phase,
@@ -99,7 +90,6 @@ export function exceptionError(phase: PineErrorView["phase"], error: unknown): P
   }
 }
 
-/** A non-finite value is Pine `na`; the wire form spells it as null. */
 function toPoint(point: RenderPoint): PinePoint {
   if (point === null) {
     return null
@@ -158,31 +148,42 @@ function toDrawingView(drawing: Drawing): PineDrawingView {
   }
 }
 
+// The optional fields degrade individually (catch) instead of sinking
+// the whole trade; only the priced core and the direction are mandatory.
+const engineTradeSchema = z.object({
+  entryTime: z.number(),
+  entryPrice: z.number(),
+  exitTime: z.number(),
+  exitPrice: z.number(),
+  qty: z.number(),
+  pnl: z.number(),
+  direction: z.enum(["long", "short"]),
+  id: z.string().catch(""),
+  entryId: z.union([z.string(), z.undefined()]).catch(undefined),
+  exitId: z.union([z.string(), z.undefined()]).catch(undefined),
+  entryBarIndex: z.union([z.number(), z.undefined()]).catch(undefined),
+  exitBarIndex: z.union([z.number(), z.undefined()]).catch(undefined),
+})
+
 function toTradeView(trade: EngineTradeLike): PineTradeView | undefined {
-  if (
-    typeof trade.entryTime !== "number" ||
-    typeof trade.entryPrice !== "number" ||
-    typeof trade.exitTime !== "number" ||
-    typeof trade.exitPrice !== "number" ||
-    typeof trade.qty !== "number" ||
-    typeof trade.pnl !== "number" ||
-    (trade.direction !== "long" && trade.direction !== "short")
-  ) {
+  const parsed = engineTradeSchema.safeParse(trade)
+  if (!parsed.success) {
     return undefined
   }
+  const sound = parsed.data
   return {
-    id: typeof trade.id === "string" ? trade.id : "",
-    direction: trade.direction,
-    entryTimeMs: trade.entryTime,
-    entryPrice: trade.entryPrice,
-    exitTimeMs: trade.exitTime,
-    exitPrice: trade.exitPrice,
-    qty: trade.qty,
-    pnl: trade.pnl,
-    ...(typeof trade.entryId === "string" ? { entryId: trade.entryId } : {}),
-    ...(typeof trade.exitId === "string" ? { exitId: trade.exitId } : {}),
-    ...(typeof trade.entryBarIndex === "number" ? { entryBarIndex: trade.entryBarIndex } : {}),
-    ...(typeof trade.exitBarIndex === "number" ? { exitBarIndex: trade.exitBarIndex } : {}),
+    id: sound.id,
+    direction: sound.direction,
+    entryTimeMs: sound.entryTime,
+    entryPrice: sound.entryPrice,
+    exitTimeMs: sound.exitTime,
+    exitPrice: sound.exitPrice,
+    qty: sound.qty,
+    pnl: sound.pnl,
+    ...(sound.entryId !== undefined ? { entryId: sound.entryId } : {}),
+    ...(sound.exitId !== undefined ? { exitId: sound.exitId } : {}),
+    ...(sound.entryBarIndex !== undefined ? { entryBarIndex: sound.entryBarIndex } : {}),
+    ...(sound.exitBarIndex !== undefined ? { exitBarIndex: sound.exitBarIndex } : {}),
   }
 }
 
@@ -270,20 +271,19 @@ function projectResult(compiled: Compiled, result: SimResult, startedAt: number)
 
 /**
  * Run one script over the given candles. Never throws for script-level
- * problems: compile and runtime failures come back as error views, the
- * way the Phase 0 harness classified them.
+ * problems: compile and runtime failures come back as error views.
  */
 export function runPineScript(request: PineRunRequest): PineRunResult {
   const startedAt = Date.now()
   const session = new Session()
   session.setChart({ symbol: request.symbol, timeframe: request.timeframe })
 
-  let compiled: Compiled
-  try {
-    compiled = session.compile(request.source, {
+  const compiledAttempt = from(() =>
+    session.compile(request.source, {
       libraries: request.libraries ?? {},
-    })
-  } catch (error) {
+    }),
+  )
+  if (!compiledAttempt.ok) {
     return {
       protocolVersion: PINE_PROTOCOL_VERSION,
       meta: undefined,
@@ -297,12 +297,13 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
       openPosition: undefined,
       summary: undefined,
       equity: [],
-      errors: [exceptionError("parse", error)],
+      errors: [exceptionError("parse", compiledAttempt.error)],
       warnings: [],
       barsProcessed: 0,
       elapsedMs: Date.now() - startedAt,
     }
   }
+  const compiled: Compiled = compiledAttempt.value
 
   if (compiled.errors.some((error) => error.severity === "error")) {
     return emptyResult(compiled, startedAt)
@@ -321,8 +322,8 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
     session.setInputs(overrides)
   }
 
-  try {
-    const result = session.runHistory(
+  const runAttempt = from(() =>
+    session.runHistory(
       request.candles.map((candle) => ({
         time: candle.time,
         open: candle.open,
@@ -331,10 +332,11 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
         close: candle.close,
         volume: candle.volume,
       })),
-    )
-    return projectResult(compiled, result, startedAt)
-  } catch (error) {
+    ),
+  )
+  if (!runAttempt.ok) {
     const base = emptyResult(compiled, startedAt)
-    return { ...base, errors: [...base.errors, exceptionError("runtime", error)] }
+    return { ...base, errors: [...base.errors, exceptionError("runtime", runAttempt.error)] }
   }
+  return projectResult(compiled, runAttempt.value, startedAt)
 }

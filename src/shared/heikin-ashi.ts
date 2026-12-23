@@ -1,13 +1,3 @@
-// Heikin Ashi transform: a pure function over the frozen Candle shape.
-// The output keeps every field of the input bar (symbol, timeframe, source,
-// volume) and replaces only the OHLC values with their Heikin Ashi
-// counterparts, so the chart layer treats both series identically.
-//
-//   haClose = (open + high + low + close) / 4
-//   haOpen  = (previous haOpen + previous haClose) / 2   (first bar: (open + close) / 2)
-//   haHigh  = max(high, haOpen, haClose)
-//   haLow   = min(low, haOpen, haClose)
-
 import type { Candle } from "./candle.js"
 
 export function toHeikinAshi(candles: readonly Candle[]): Candle[] {

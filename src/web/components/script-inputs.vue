@@ -1,10 +1,4 @@
 <script setup lang="ts">
-// The settings form generated from a script's `input.*` definitions, the
-// way TradingView builds its Settings dialog from the same declarations.
-// Control choice follows the engine's InputView: options -> select,
-// minval/maxval -> bounded number, bool -> checkbox, source -> read-only
-// (engine 0.2.2 cannot override a source input; see the pine store).
-
 import { computed } from "vue"
 
 import type { PineInputValue, PineInputView } from "../../shared/pine.js"

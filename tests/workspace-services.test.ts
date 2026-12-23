@@ -1,7 +1,5 @@
-// Persistence evidence for the Phase 2 workspace services: real migrations
-// on an in-memory SQLite database, real service code, two users to prove
-// per-user isolation (a layout or watchlist entry is never visible to, or
-// mutable by, another account).
+// Two users throughout, to prove per-user isolation: a layout or
+// watchlist entry is never visible to, or mutable by, another account.
 
 import { beforeAll, describe, expect, it } from "vitest"
 
@@ -17,7 +15,6 @@ import { LayoutService } from "../src/server/workspace/layout-service.js"
 import type { PageRequest } from "../src/server/workspace/pagination.js"
 import { WatchlistService } from "../src/server/workspace/watchlist-service.js"
 
-/** The first page at the API's default size. */
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
 
 async function layoutItems(userId: number) {
@@ -55,7 +52,6 @@ beforeAll(async () => {
 
 describe("LayoutService", () => {
   it("creates, lists, updates and removes a layout for its owner only", async () => {
-    // Create
     const created = await layouts.create(userA, "Main", defaultLayoutState())
     expect(created.ok).toBe(true)
     if (!created.ok) {
@@ -64,25 +60,21 @@ describe("LayoutService", () => {
     const id = created.value.id
     expect(created.value.state).toEqual(defaultLayoutState())
 
-    // List: owner sees it, the other user does not
     expect(await layoutItems(userA)).toHaveLength(1)
     expect(await layoutItems(userB)).toHaveLength(0)
 
-    // Duplicate name for the same user is a conflict
     const duplicate = await layouts.create(userA, "Main", defaultLayoutState())
     expect(duplicate.ok).toBe(false)
     if (!duplicate.ok) {
       expect(duplicate.error.status).toBe(409)
     }
 
-    // Update by the owner replaces the state in full
     const updated = await layouts.update(userA, id, "Main", OTHER_STATE)
     expect(updated.ok).toBe(true)
     if (updated.ok) {
       expect(updated.value.state).toEqual(OTHER_STATE)
     }
 
-    // Update by another user is a 404, and the state stays untouched
     const foreign = await layouts.update(userB, id, "Main", defaultLayoutState())
     expect(foreign.ok).toBe(false)
     if (!foreign.ok) {
@@ -91,7 +83,6 @@ describe("LayoutService", () => {
     const after = await layoutItems(userA)
     expect(after[0]?.state).toEqual(OTHER_STATE)
 
-    // Remove: foreign remove 404s, owner remove works, second remove 404s
     const foreignRemove = await layouts.remove(userB, id)
     expect(foreignRemove.ok).toBe(false)
     const removed = await layouts.remove(userA, id)

@@ -1,8 +1,4 @@
-// One error shape across the API: RFC 7807 application/problem+json with
-// the fields type, title, status, detail and instance (the request path).
-// Bodies never carry stack traces, internal paths, or secrets
-// (12-api-architecture).
-
+// Error bodies never carry stack traces, internal paths, or secrets.
 export interface ProblemDetails {
   readonly type: string
   readonly title: string
@@ -11,7 +7,6 @@ export interface ProblemDetails {
   readonly instance: string
 }
 
-/** An error that maps directly onto an HTTP problem response. */
 export class HttpProblem extends Error {
   readonly status: number
   readonly title: string
@@ -23,7 +18,6 @@ export class HttpProblem extends Error {
     this.title = title
   }
 
-  /** Render for the request that failed; `instance` is its path. */
   toProblem(instance: string): ProblemDetails {
     return {
       type: "about:blank",

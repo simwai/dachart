@@ -1,10 +1,7 @@
-// Pine syntax highlighting: a single-pass scanner that splits source into
-// token segments for the editor's highlight layer. Pure and lossless --
-// concatenating the segment texts reproduces the input exactly (the
-// overlay editor depends on that: the highlighted layer and the textarea
-// must stay glyph-aligned). Classification is deliberately conservative:
-// an identifier the scanner does not know is a variable, never a guess.
-
+// Lossless by contract: concatenating the segment texts reproduces the
+// input exactly, because the overlay editor needs the highlighted layer
+// and the textarea glyph-aligned. Classification is deliberately
+// conservative: an unknown identifier is a variable, never a guess.
 import type { TokenKind } from "./editor-themes"
 
 export interface TokenSegment {
@@ -128,7 +125,6 @@ function isDigit(ch: string): boolean {
   return /[0-9]/.test(ch)
 }
 
-/** Split Pine source into token segments; adjacent same-kind runs merge. */
 export function tokenizePine(source: string): TokenSegment[] {
   const segments: TokenSegment[] = []
   const push = (text: string, kind: TokenKind): void => {
@@ -149,7 +145,6 @@ export function tokenizePine(source: string): TokenSegment[] {
     const ch = source[i] ?? ""
     const next = source[i + 1] ?? ""
 
-    // Comments: line and block.
     if (ch === "/" && next === "/") {
       let j = i
       while (j < n && source[j] !== "\n") {
@@ -167,7 +162,6 @@ export function tokenizePine(source: string): TokenSegment[] {
       continue
     }
 
-    // Strings: double-quoted, backslash escapes.
     if (ch === '"') {
       let j = i + 1
       while (j < n) {
@@ -187,7 +181,6 @@ export function tokenizePine(source: string): TokenSegment[] {
       continue
     }
 
-    // Colour literals: #RGB, #RRGGBB, #RRGGBBAA.
     if (ch === "#" && /[0-9A-Fa-f]/.test(next)) {
       let j = i + 1
       while (j < n && /[0-9A-Fa-f]/.test(source[j] ?? "")) {
@@ -198,7 +191,6 @@ export function tokenizePine(source: string): TokenSegment[] {
       continue
     }
 
-    // Numbers: digits with optional fraction, exponent and separators.
     if (isDigit(ch)) {
       let j = i
       while (j < n && /[0-9_]/.test(source[j] ?? "")) {
@@ -227,7 +219,6 @@ export function tokenizePine(source: string): TokenSegment[] {
       continue
     }
 
-    // Identifiers, keywords, and member access (ns.member).
     if (/[A-Za-z_]/.test(ch)) {
       let j = i
       while (j < n && isWordChar(source[j] ?? "")) {
@@ -244,8 +235,6 @@ export function tokenizePine(source: string): TokenSegment[] {
         i = j
         continue
       }
-      // Member access: word.member -- namespace in builtin colour, the
-      // member as a call when followed by "(", else a builtin constant.
       if (source[j] === "." && /[A-Za-z_]/.test(source[j + 1] ?? "")) {
         let k = j + 1
         while (k < n && isWordChar(source[k] ?? "")) {
@@ -280,7 +269,7 @@ export function tokenizePine(source: string): TokenSegment[] {
       continue
     }
 
-    // Operators (longest first via the table order).
+    // OPERATORS is ordered longest-first, so find prefers `==` over `=`.
     const operator = OPERATORS.find((op) => source.startsWith(op, i))
     if (operator) {
       push(operator, "operator")
@@ -288,14 +277,12 @@ export function tokenizePine(source: string): TokenSegment[] {
       continue
     }
 
-    // Punctuation.
     if ("()[],;.".includes(ch)) {
       push(ch, "punctuation")
       i += 1
       continue
     }
 
-    // Everything else (whitespace, newlines) is plain.
     push(ch, "plain")
     i += 1
   }

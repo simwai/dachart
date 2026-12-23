@@ -1,10 +1,3 @@
-// Main-thread client for the Pine worker.
-// Owns the Worker instance (imperative, outside reactivity -- the same
-// pattern as the market store's socket) and correlates responses to the
-// promises handed out by `run` and `debug`. A request that fails at the
-// host level rejects; script-level failures resolve as results with
-// error views.
-
 import { err, ok, type Result } from "super-result"
 
 import type {
@@ -39,7 +32,6 @@ export class PineClient {
     })
   }
 
-  /** One run-to-point debug action (Phase 4) through the same worker. */
   debug(request: PineDebugRequest): Promise<Result<PineDebugResult, Error>> {
     const worker = this._ensureWorker()
     const id = this._nextId
@@ -50,7 +42,6 @@ export class PineClient {
     })
   }
 
-  /** Drop the worker (pending requests fail); the next one starts fresh. */
   terminate(): void {
     if (this._worker) {
       this._worker.terminate()

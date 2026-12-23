@@ -1,8 +1,3 @@
-// SQLite database handle: TypeORM over better-sqlite3.
-// The server and the tests build their DataSource here. Startup connects
-// through migrateDatabase, which runs the pending migrations, so a fresh
-// database file reaches the current schema on boot (see main.ts).
-
 import "reflect-metadata"
 
 import { DataSource } from "typeorm"
@@ -30,11 +25,6 @@ const ENTITIES = [
 
 const MIGRATIONS = [InitialSchema1797984000000]
 
-/**
- * Build the DataSource for a database URL. The URL keeps its historical
- * form: "file:<path>" addresses a SQLite file (a relative path resolves
- * from the working directory); ":memory:" is a throwaway in-memory store.
- */
 export function createDatabase(dbUrl: string): Database {
   return new DataSource({
     type: "better-sqlite3",
@@ -46,14 +36,13 @@ export function createDatabase(dbUrl: string): Database {
   })
 }
 
-/** Connect the handle; pending migrations run as part of connecting. */
 export async function migrateDatabase(db: Database): Promise<void> {
   if (!db.isInitialized) {
     await db.initialize()
   }
 }
 
-/** Current time as TEXT Unix epoch seconds (STACK-database timestamp rule). */
+/** A string, not a number: timestamps are stored as TEXT epoch seconds. */
 export function epochSecondsNow(): string {
   return String(Math.floor(Date.now() / 1000))
 }

@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// Symbol search overlay: one input, results from both universes (Bybit
-// perpetuals + Yahoo listings), full keyboard operation (arrows, Enter,
-// Escape). Rendered absolutely; the parent wraps it in a relative box.
-
 import { PhChartLine, PhCurrencyBtc, PhMagnifyingGlass, PhX } from "@phosphor-icons/vue"
 import { nextTick, onMounted, ref, watch } from "vue"
 

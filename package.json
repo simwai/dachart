@@ -24,6 +24,9 @@
   },
   "description": "DaChart -- private TradingView-style workstation (Phase 1: skeleton, auth, data layer, first live chart).",
   "devDependencies": {
+    "@swc-node/register": "^1.12.1",
+    "@swc/cli": "^0.8.2",
+    "@swc/core": "^1.16.32",
     "@types/node": "^24.0.0",
     "@types/ws": "^8.18.1",
     "@vitejs/plugin-vue": "^6.0.3",
@@ -33,7 +36,6 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
     "prettier": "^3.7.4",
-    "tsx": "^4.19.0",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.50.0",
     "vite": "^7.3.0",
@@ -44,21 +46,21 @@
   "lint-staged": {
     "*.{ts,mts,vue}": [
       "prettier --write",
-      "eslint --fix"
+      "eslint --fix --cache --cache-location node_modules/.cache/eslint/.eslintcache"
     ],
     "*.{css,json,md,html}": "prettier --write"
   },
   "name": "dachart",
   "private": true,
   "scripts": {
-    "build:server": "tsc -p tsconfig.json",
+    "build:server": "swc src/server src/shared -d dist-server --strip-leading-paths",
     "build:web": "vite build",
-    "db:migrate": "tsx ./node_modules/typeorm/cli.js -d src/server/db/data-source.ts migration:run",
-    "db:migrations:show": "tsx ./node_modules/typeorm/cli.js -d src/server/db/data-source.ts migration:show",
-    "dev:server": "tsx watch src/server/main.ts",
+    "db:migrate": "node --import @swc-node/register/esm-register ./node_modules/typeorm/cli.js -d src/server/db/data-source.ts migration:run",
+    "db:migrations:show": "node --import @swc-node/register/esm-register ./node_modules/typeorm/cli.js -d src/server/db/data-source.ts migration:show",
+    "dev:server": "node --watch --import @swc-node/register/esm-register src/server/main.ts",
     "dev:web": "vite",
     "format": "prettier --write .",
-    "lint": "eslint . && prettier --check .",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/.eslintcache && prettier --check .",
     "prepare": "husky",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && vue-tsc --noEmit -p tsconfig.web.json"

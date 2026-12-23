@@ -1,8 +1,3 @@
-// Server configuration from the environment only (never hardcoded secrets).
-// Startup validation runs before any externally visible side effect: a missing
-// or malformed required setting exits non-zero and names the setting
-// (14-app-lifecycle).
-
 import { z } from "zod"
 
 export interface ServerConfig {
@@ -10,7 +5,6 @@ export interface ServerConfig {
   readonly jwtSecret: string
   readonly dbUrl: string
   readonly bybitHostname: string
-  /** Egress proxy URL for the data adapters, if the network requires one. */
   readonly httpsProxy: string | undefined
 }
 
@@ -30,12 +24,12 @@ const envSchema = z.object({
 })
 
 function loadDotEnv(): void {
-  // Platform feature before a dependency: Node >= 20.12 loads .env natively.
-  // A missing file is fine -- the process environment is the primary source.
+  // Node >= 20.12 loads .env natively, so no dotenv dependency.
   try {
     process.loadEnvFile(".env")
   } catch {
-    // No .env file present; configuration comes from the process environment.
+    // loadEnvFile throws when .env is absent; absence is legitimate because
+    // the process environment is the primary source.
   }
 }
 
@@ -50,7 +44,6 @@ function readPort(raw: string | undefined): number {
   return parsed.data
 }
 
-/** Read and validate the full configuration; throws with the setting named. */
 export function loadConfig(): ServerConfig {
   loadDotEnv()
   const env = envSchema.safeParse(process.env)

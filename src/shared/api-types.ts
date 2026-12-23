@@ -1,15 +1,13 @@
-// Wire contract between the DaChart API server and the web app.
-// One field-case style across the API: camelCase (12-api-architecture).
-// Ids are opaque strings on the wire; the database keeps integer keys and
-// the server converts at the API boundary only. Request bodies are zod
-// schemas: the server validates against them at the API boundary, and the
-// request types derive from them (z.infer), so the validated shape and the
-// typed shape cannot drift apart.
-
 import { z } from "zod"
 
-import { symbolRefSchema, type Candle, type CandleSource } from "./candle.js"
-import { drawingSetSchema, type Drawing } from "./drawing.js"
+import {
+  candleSchema,
+  candleSourceSchema,
+  symbolRefSchema,
+  type Candle,
+  type CandleSource,
+} from "./candle.js"
+import { drawingSchema, drawingSetSchema, type Drawing } from "./drawing.js"
 import { layoutStateSchema, type LayoutState } from "./layout.js"
 
 export const authRequestSchema = z.object({
@@ -22,7 +20,6 @@ export type AuthRequest = z.infer<typeof authRequestSchema>
 export interface AuthResponse {
   readonly accessToken: string
   readonly tokenType: "Bearer"
-  /** Access-token lifetime in seconds. */
   readonly expiresIn: number
   readonly user: UserView
 }
@@ -32,20 +29,47 @@ export interface UserView {
   readonly email: string
 }
 
+export const userViewSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+})
+
+export const authResponseSchema = z.object({
+  accessToken: z.string(),
+  tokenType: z.literal("Bearer"),
+  expiresIn: z.number(),
+  user: userViewSchema,
+})
+
+/** The RFC 7807 problem body every API error response carries. */
+export const problemBodySchema = z.object({
+  type: z.string().optional(),
+  title: z.string().optional(),
+  status: z.number().optional(),
+  detail: z.string().optional(),
+  instance: z.string().optional(),
+})
+
+export type ProblemBody = z.infer<typeof problemBodySchema>
+
 export interface CandleSeriesResponse {
   readonly symbolId: string
   readonly timeframe: string
   readonly candles: readonly Candle[]
 }
 
-/** Message the web app sends on the stream socket after connecting. */
+export const candleSeriesResponseSchema = z.object({
+  symbolId: z.string(),
+  timeframe: z.string(),
+  candles: z.array(candleSchema),
+})
+
 export interface StreamSubscribeMessage {
   readonly type: "subscribe"
   readonly symbolId: string
   readonly timeframe: string
 }
 
-/** Message the web app sends when a pane stops needing a stream. */
 export interface StreamUnsubscribeMessage {
   readonly type: "unsubscribe"
   readonly symbolId: string
@@ -53,6 +77,16 @@ export interface StreamUnsubscribeMessage {
 }
 
 export type StreamClientMessage = StreamSubscribeMessage | StreamUnsubscribeMessage
+
+export const streamClientMessageSchema = z.union([
+  z.object({ type: z.literal("subscribe"), symbolId: z.string(), timeframe: z.string() }),
+  z.object({ type: z.literal("unsubscribe"), symbolId: z.string(), timeframe: z.string() }),
+])
+
+export function parseStreamClientMessage(value: unknown): StreamClientMessage | undefined {
+  const parsed = streamClientMessageSchema.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}
 
 /**
  * One page of a cursor-paginated list endpoint. `nextCursor` is the opaque
@@ -64,7 +98,10 @@ export interface ListResponse<T> {
   readonly nextCursor: string | null
 }
 
-/** A saved layout as the API returns it; `state` is the validated layout. */
+export function listResponseSchema<T>(itemSchema: z.ZodType<T>) {
+  return z.object({ data: z.array(itemSchema), nextCursor: z.string().nullable() })
+}
+
 export interface LayoutView {
   readonly id: string
   readonly name: string
@@ -73,9 +110,18 @@ export interface LayoutView {
   readonly updatedAt: string
 }
 
+export const layoutViewSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  state: layoutStateSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
 export type LayoutListResponse = ListResponse<LayoutView>
 
-/** Body for creating a layout and for replacing one in full. */
+export const layoutListResponseSchema = listResponseSchema(layoutViewSchema)
+
 export const saveLayoutRequestSchema = z.object({
   name: z.string(),
   state: layoutStateSchema,
@@ -89,13 +135,16 @@ export interface SaveLayoutRequest {
   readonly state: LayoutState
 }
 
-/** The manual drawings of one layout, as the API returns them. */
 export interface DrawingsResponse {
   readonly layoutId: string
   readonly drawings: readonly Drawing[]
 }
 
-/** Body for replacing a layout's drawings in full. */
+export const drawingsResponseSchema = z.object({
+  layoutId: z.string(),
+  drawings: z.array(drawingSchema),
+})
+
 export const saveDrawingsRequestSchema = drawingSetSchema
 
 // The public type keeps the readonly drawings array (see DrawingSet); the
@@ -105,7 +154,6 @@ export interface SaveDrawingsRequest {
   readonly drawings: readonly Drawing[]
 }
 
-/** One watchlist entry as the API returns it. */
 export interface WatchlistItemView {
   readonly id: string
   readonly symbolId: string
@@ -113,9 +161,17 @@ export interface WatchlistItemView {
   readonly createdAt: string
 }
 
+export const watchlistItemViewSchema = z.object({
+  id: z.string(),
+  symbolId: z.string(),
+  source: candleSourceSchema,
+  createdAt: z.string(),
+})
+
 export type WatchlistResponse = ListResponse<WatchlistItemView>
 
-/** Body for adding one watchlist entry: a symbol on one source. */
+export const watchlistResponseSchema = listResponseSchema(watchlistItemViewSchema)
+
 export const addWatchlistItemRequestSchema = symbolRefSchema
 
 export type AddWatchlistItemRequest = z.infer<typeof addWatchlistItemRequestSchema>
@@ -131,7 +187,16 @@ export interface SymbolSearchResponse {
   readonly results: readonly SymbolHit[]
 }
 
-/** A saved Pine script as the API returns it, source included. */
+export const symbolHitSchema = z.object({
+  symbolId: z.string(),
+  source: candleSourceSchema,
+  label: z.string(),
+})
+
+export const symbolSearchResponseSchema = z.object({
+  results: z.array(symbolHitSchema),
+})
+
 export interface ScriptView {
   readonly id: string
   readonly name: string
@@ -140,9 +205,18 @@ export interface ScriptView {
   readonly updatedAt: string
 }
 
+export const scriptViewSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  source: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
 export type ScriptListResponse = ListResponse<ScriptView>
 
-/** Body for creating a script and for replacing one in full. */
+export const scriptListResponseSchema = listResponseSchema(scriptViewSchema)
+
 export const saveScriptRequestSchema = z.object({
   name: z.string(),
   source: z.string(),
@@ -150,16 +224,24 @@ export const saveScriptRequestSchema = z.object({
 
 export type SaveScriptRequest = z.infer<typeof saveScriptRequestSchema>
 
-/** Message the server pushes for every live candle update. */
 export interface StreamCandleMessage {
   readonly type: "candle"
   readonly candle: Candle
 }
 
-/** Message the server pushes when a subscription cannot be served. */
 export interface StreamErrorMessage {
   readonly type: "error"
   readonly detail: string
 }
 
 export type StreamServerMessage = StreamCandleMessage | StreamErrorMessage
+
+export const streamServerMessageSchema = z.union([
+  z.object({ type: z.literal("candle"), candle: candleSchema }),
+  z.object({ type: z.literal("error"), detail: z.string() }),
+])
+
+export function parseStreamServerMessage(value: unknown): StreamServerMessage | undefined {
+  const parsed = streamServerMessageSchema.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}

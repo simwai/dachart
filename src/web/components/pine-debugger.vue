@@ -1,12 +1,4 @@
 <script setup lang="ts">
-// The Pine debugger panel (Phase 4): run-to-point controls and the
-// variable inspection view. The semantics are stated in the panel
-// itself, because they are not a conventional debugger's: every action
-// RE-RUNS the script from bar 0 to the target point (there is no
-// paused process to resume), and a mid-bar halt shows values as of the
-// last executed statement. Controls are icon buttons per the button
-// rule; stepping and continuing are fresh runs under the hood.
-
 import { PhArrowLineRight, PhFlag, PhPlay, PhSkipForward, PhStop } from "@phosphor-icons/vue"
 import { computed, ref } from "vue"
 
@@ -18,7 +10,6 @@ interface Props {
   status: PineDebugStatus
   halt: PineDebugHaltView | undefined
   errors: readonly PineErrorView[]
-  /** Number of closed bars a debug run can target. */
   barCount: number
   breakpointCount: number
 }

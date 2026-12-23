@@ -1,12 +1,12 @@
-// Layout state (Pinia): the saved layouts of the account and the one being
-// edited. Every edit is persisted back through the API with a debounce, so
-// a reload restores the layout from the server (never from localStorage).
-// The token is kept from load() so the debounced save needs no parameters.
-
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import type { LayoutListResponse, LayoutView, SaveLayoutRequest } from "../../shared/api-types.js"
+import {
+  layoutListResponseSchema,
+  layoutViewSchema,
+  type LayoutView,
+  type SaveLayoutRequest,
+} from "../../shared/api-types.js"
 import { STOCK_TIMEFRAME } from "../../shared/candle.js"
 import {
   defaultLayoutState,
@@ -56,10 +56,9 @@ export const useLayoutStore = defineStore("layout", () => {
     _panes.value = defaultLayoutState().panes
   }
 
-  /** Load the account's layouts; the newest one becomes active. */
   async function load(token: string): Promise<void> {
     _token = token
-    const result = await getJson<LayoutListResponse>("/api/v1/layouts", token)
+    const result = await getJson("/api/v1/layouts", layoutListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       _seedDefault()
@@ -83,7 +82,6 @@ export const useLayoutStore = defineStore("layout", () => {
     }
   }
 
-  /** Start a fresh layout (default panes) under a generated unique name. */
   function startNew(): void {
     const taken = new Set(_layouts.value.map((entry) => entry.name))
     let candidate = "New layout"
@@ -182,8 +180,8 @@ export const useLayoutStore = defineStore("layout", () => {
     const body: SaveLayoutRequest = { name: _name.value, state }
     const result =
       _activeId.value === undefined
-        ? await postJson<LayoutView>("/api/v1/layouts", body, token)
-        : await putJson<LayoutView>(`/api/v1/layouts/${_activeId.value}`, body, token)
+        ? await postJson("/api/v1/layouts", body, layoutViewSchema, token)
+        : await putJson(`/api/v1/layouts/${_activeId.value}`, body, layoutViewSchema, token)
     if (!result.ok) {
       _saveState.value = "error"
       _error.value = result.error.message

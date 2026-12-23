@@ -1,11 +1,6 @@
-// Script graphics: the engine's drawing objects (line / label / box /
-// polyline), plot fills and bgcolor bands, rendered as Lightweight
-// Charts series primitives -- the mechanism the Phase 0 drawing spike
-// proved (one primitive per layer, anchors converted to pixels at draw
-// time, drawings are data and never pixels). The item builder is pure so
-// it is testable without a chart; the primitive classes are the thin
-// canvas shell around it.
-
+// Anchors convert to pixels at draw time, never earlier: the price and
+// time scales move under the drawings. buildGraphicsItems stays pure so
+// it is testable without a chart.
 import type {
   IChartApiBase,
   ISeriesApi,
@@ -14,12 +9,17 @@ import type {
   Time,
 } from "lightweight-charts"
 
+import { z } from "zod"
+
 import type {
   PineCandle,
   PineDrawingView,
   PineFillView,
   PineSeriesView,
 } from "../../shared/pine.js"
+
+const polylinePointsSchema = z.array(z.unknown())
+const polylinePointSchema = z.record(z.string(), z.unknown())
 
 export type GraphicsItem =
   | {
@@ -178,15 +178,17 @@ export function buildGraphicsItems(
         })
       }
     } else if (drawing.kind === "polyline") {
-      const points = Array.isArray(props["points"]) ? props["points"] : []
+      const parsedPoints = polylinePointsSchema.safeParse(props["points"])
+      const points = parsedPoints.success ? parsedPoints.data : []
       const color = asString(props["color"]) ?? DEFAULT_COLOR
       const width = asNumber(props["width"]) ?? 1
       let prev: { time: number; price: number } | undefined
       for (const raw of points) {
-        if (typeof raw !== "object" || raw === null) {
+        const parsedPoint = polylinePointSchema.safeParse(raw)
+        if (!parsedPoint.success) {
           continue
         }
-        const point = raw as Record<string, unknown>
+        const point = parsedPoint.data
         const x = asNumber(point["x"])
         const y = asNumber(point["y"])
         const time =
@@ -256,7 +258,6 @@ export function buildGraphicsItems(
   return { items, unrenderedKinds: [...unrendered] }
 }
 
-/** The plain store the primitives read; the chart component writes it. */
 export interface GraphicsStore {
   items: readonly GraphicsItem[]
   /** Bar open times in epoch seconds, for the fill/band stroke pitch. */

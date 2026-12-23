@@ -1,10 +1,6 @@
-// Symbol search behaviour for the search box: debounced queries against
-// /api/v1/symbols/search, stale responses dropped by request order. Stateless
-// per component instance -- each search box owns its own composable.
-
 import { ref, watch } from "vue"
 
-import type { SymbolHit, SymbolSearchResponse } from "../../shared/api-types.js"
+import { symbolSearchResponseSchema, type SymbolHit } from "../../shared/api-types.js"
 import { getJson } from "../api/http-client"
 
 const DEBOUNCE_MS = 250
@@ -25,8 +21,9 @@ export function useSymbolSearch(token: () => string | undefined) {
       return
     }
     loading.value = true
-    const result = await getJson<SymbolSearchResponse>(
+    const result = await getJson(
       `/api/v1/symbols/search?q=${encodeURIComponent(currentQuery)}`,
+      symbolSearchResponseSchema,
       accessToken,
     )
     if (requestId !== _requestId) {

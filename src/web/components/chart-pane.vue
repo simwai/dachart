@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// One chart pane: symbol + timeframe + chart-type controls, the data window
-// and the chart itself. Data comes from the market store (per-pane series
-// cache); layout changes go through the layout store (which persists them).
-// Clicking the pane makes it the active one -- the watchlist loads into it.
-
 import { PhChartBar, PhChartLineUp, PhMagnifyingGlass, PhX } from "@phosphor-icons/vue"
 import type { LogicalRange } from "lightweight-charts"
 import { computed, onMounted, ref, watch } from "vue"
@@ -43,7 +38,6 @@ const market = useMarketStore()
 const pine = usePineStore()
 const drawing = useDrawingStore()
 
-/** This pane's manual drawings, from the layout-wide drawing store. */
 const _paneDrawings = computed(() => drawing.drawingsForPane(props.index))
 
 const _searchOpen = ref(false)
@@ -96,8 +90,6 @@ const _isLive = computed(
 
 const _chartHeight = computed(() => (layout.panes.length <= 2 ? 340 : 280))
 
-// --- Pine layer (only on the pane the last run targeted) ---
-
 const _pineResult = computed(() =>
   pine.resultPane === props.index && pine.status !== "idle" ? pine.result : undefined,
 )
@@ -137,7 +129,6 @@ const _hasSubPane = computed(
   () => _subSeries.value.length > 0 || (_subGraphics.value?.items.length ?? 0) > 0,
 )
 
-// The debugger's halted bar on this pane, as a chart marker time.
 const _debugTimeMs = computed<number | undefined>(() => {
   const halt = pine.debugHalt
   if (!halt || pine.debugPane !== props.index || pine.debugStatus !== "halted") {

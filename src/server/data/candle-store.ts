@@ -1,18 +1,11 @@
-// Candle store: the local candle cache every read goes through.
-// Reads are served from the database; a series that is missing or stale is
-// refreshed from its adapter and upserted, so downstream code only ever sees
-// the frozen Candle shape (PLAN.md: one candle format over a local store).
-
 import { err, ok, type Result } from "super-result"
 import type { Repository } from "typeorm"
 
 import { timeframeMs, type Candle, type CandleSource } from "../../shared/candle.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { CandleEntity } from "../db/entities.js"
-import type { BybitAdapter } from "./bybit-adapter.js"
-import type { YahooAdapter } from "./yahoo-adapter.js"
+import type { MarketDataAdapter } from "./market-data-adapter.js"
 
-/** A stock series counts as fresh for a day; crypto for two bar durations. */
 const STOCK_FRESH_MS = 24 * 60 * 60 * 1000
 
 interface SeriesKey {
@@ -37,16 +30,15 @@ function rowToCandle(row: CandleEntity): Candle {
 
 export class CandleStore {
   private readonly _db: Database
-  private readonly _bybit: BybitAdapter
-  private readonly _yahoo: YahooAdapter
+  private readonly _bybit: MarketDataAdapter
+  private readonly _yahoo: MarketDataAdapter
 
-  constructor(db: Database, bybit: BybitAdapter, yahoo: YahooAdapter) {
+  constructor(db: Database, bybit: MarketDataAdapter, yahoo: MarketDataAdapter) {
     this._db = db
     this._bybit = bybit
     this._yahoo = yahoo
   }
 
-  /** Crypto history (Bybit), refreshed when the cached tail is stale. */
   async cryptoHistory(
     symbolId: string,
     timeframe: string,
@@ -60,7 +52,7 @@ export class CandleStore {
     if (cached.length >= limit || fresh) {
       return ok(cached)
     }
-    const fetched = await this._bybit.fetchHistory(symbolId, timeframe, limit)
+    const fetched = await this._bybit.fetchCandles(symbolId, timeframe, limit)
     if (!fetched.ok) {
       // A stale cache is better than no chart; only fail when we have nothing.
       return cached.length > 0 ? ok(cached) : fetched
@@ -69,7 +61,6 @@ export class CandleStore {
     return ok(await this._readSeries(key, limit))
   }
 
-  /** Stock daily history (Yahoo), refreshed when older than a day. */
   async stockDailyHistory(symbolId: string): Promise<Result<readonly Candle[], Error>> {
     const key: SeriesKey = { symbolId, timeframe: "1d", source: "yahoo" }
     const cached = await this._readSeries(key, 500)
@@ -77,7 +68,7 @@ export class CandleStore {
     if (newest && Date.now() - newest.timeMs < STOCK_FRESH_MS) {
       return ok(cached)
     }
-    const fetched = await this._yahoo.fetchDailyHistory(symbolId)
+    const fetched = await this._yahoo.fetchCandles(symbolId, "1d")
     if (!fetched.ok) {
       return cached.length > 0 ? ok(cached) : fetched
     }
@@ -112,9 +103,8 @@ export class CandleStore {
       volume: entry.volume,
       createdAt: now,
     }))
-    // One batched upsert; the unique index makes refetches idempotent.
-    // On conflict only the OHLCV values move -- the original created_at
-    // of the stored bar is kept.
+    // Refetches are idempotent: on conflict only the OHLCV values move, so
+    // the stored bar keeps its original created_at.
     await this._candles()
       .createQueryBuilder()
       .insert()

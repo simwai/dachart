@@ -1,7 +1,5 @@
-// Persistence evidence for the Phase 5 drawing service: real migrations
-// on an in-memory SQLite database, real service code, two users to prove
-// per-user isolation (a layout's drawings are never visible to, or mutable
-// by, another account).
+// Two users throughout, to prove per-user isolation: a layout's drawings
+// are never visible to, or mutable by, another account.
 
 import { beforeAll, describe, expect, it } from "vitest"
 

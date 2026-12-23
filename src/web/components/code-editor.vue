@@ -1,9 +1,7 @@
 <script setup lang="ts">
-// The Pine code editor: a transparent textarea over a syntax-highlighted
-// layer (the classic overlay pattern). Both layers share one font, one
-// line height and one padding, and the tokenizer is lossless, so the two
-// stay glyph-aligned; the textarea owns editing, the layer owns colour.
-// The theme restyles this component only (SPEC: themes are editor-local).
+// A transparent textarea over a highlighted layer: both layers share one
+// font, line height and padding, and the tokenizer is lossless, so the
+// two stay glyph-aligned. The textarea owns editing, the layer colour.
 
 import { computed, ref } from "vue"
 
@@ -16,7 +14,7 @@ interface Props {
   theme: EditorTheme
   errors: readonly PineErrorView[]
   height?: number | undefined
-  /** 1-based Pine lines carrying debugger breakpoints (Phase 4). */
+  /** 1-based Pine lines carrying debugger breakpoints. */
   breakpoints?: readonly number[] | undefined
   /** 1-based Pine line the debugger halted on, when it halted on a line. */
   haltLine?: number | undefined
@@ -30,7 +28,6 @@ const emit = defineEmits<{
   toggleBreakpoint: [line: number]
 }>()
 
-/** The app accent (muted violet); breakpoints and the halt band use it. */
 const ACCENT = "#9a8ac6"
 
 const _breakpointLines = computed(() => new Set(props.breakpoints ?? []))
@@ -113,7 +110,6 @@ function onKeydown(event: KeyboardEvent): void {
   })
 }
 
-/** Scroll a 1-based line into view and place the caret at its start. */
 function scrollToLine(line: number): void {
   const scroller = _scroller.value
   const area = _textarea.value

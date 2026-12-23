@@ -1,42 +1,18 @@
-// The Pine debugger: run-to-point, exactly as the Phase 0 spike verdict
-// scoped it (spikes/debugger/VERDICT.md). There is NO paused execution
-// and no resume-in-place: halting aborts the bar mid-execution and the
-// context is discarded. Every debug action is a fresh, deterministic
-// run of the host-owned bar loop from bar 0 to the target point:
+// Breakpoints fire on the engine's own Pine-line anchors: every call site
+// in the generated code is tagged `name@L<line>:C<col>`, and every `var`
+// declaration carries its anchor as the var_def key, so wrapping ctx.call
+// and ctx.var_def observes each anchored line as it executes. A line
+// without an anchor (pure assignments, `for` headers, `if` lines) resolves
+// to the assignment of its variable, observed through ctx.new_var; two
+// lines assigning the same variable cannot be distinguished.
 //
-//   - the host owns the bar loop (compileScript / Context / compile,
-//     the engine's public low-level exports -- no fork);
-//   - breakpoints fire on the engine's own Pine-line anchors: every
-//     builtin/user call site in the generated code is tagged
-//     `name@L<line>:C<col>`, and every `var` declaration carries its
-//     anchor as the var_def key, so wrapping `ctx.call` / `ctx.var_def`
-//     sees each anchored line as it executes;
-//   - a breakpoint on a line WITHOUT an anchor (pure assignments, `for`
-//     headers, `if` lines carry none) resolves to the nearest observable
-//     event, per the verdict: the assignment to that line's variable,
-//     seen by wrapping `ctx.new_var`. It cannot distinguish two lines
-//     assigning the same variable -- that is the documented resolution,
-//     not a silent approximation. (One engine subtlety: `var_def`
-//     re-registers a `var` series through `new_var` once per bar with
-//     its carried value; those carry writes are not assignments and are
-//     suppressed via the in-var-def flag below.)
-//   - in "bar" mode the target is a point: breakpoints arm on the
-//     target bar only, so a run to (bar N, line L) is not interrupted
-//     by L executing on earlier bars;
-//   - inspection reads the named variables' Series in `ctx.vars` at
-//     the halted bar (`series.get(0)`): values as of the last executed
-//     statement, exactly like the spike's breakpoint snapshot. Only
-//     named variables exist there; unnamed intermediate expressions
-//     have no name to inspect and arbitrary expression evaluation is
-//     out of scope.
-//
-// The loop mirrors Session.runHistoryOnce's per-bar work (chart info,
-// input overrides, dataset extent, calc_on_order_fills reruns) so a
-// debug run computes the same values as the normal run; the corpus
-// acceptance suite compares them numerically.
-
+// One engine subtlety drives the in-var-def flag below: var_def
+// re-registers a `var` series through new_var once per bar with its
+// carried value. Those carry writes are not assignments and must not fire
+// assignment breakpoints.
 import { compile, compileScript, Context, letToVar, Session } from "openpinescript"
 import type { CompileResult, Compiled } from "openpinescript"
+import { from } from "super-result"
 
 import {
   PINE_PROTOCOL_VERSION,
@@ -49,7 +25,6 @@ import {
 } from "../../shared/pine.js"
 import { exceptionError, toErrorView, toInputView } from "./pine-runner"
 
-/** Engine-generated name prefix for every script variable. */
 const GEN_PREFIX = "opsv2_"
 
 /** Built-in series the engine seeds itself; never script variables. */
@@ -75,12 +50,10 @@ const BUILTIN_NAMES: ReadonlySet<string> = new Set([
   "second",
 ])
 
-/** How a breakpoint line can be observed at runtime. */
 export type BreakpointLineKind = "call" | "assign" | "none"
 
 const ANCHOR_PATTERN = /@L(\d+):C(\d+)/g
 
-/** All Pine lines carrying a call/var anchor in the generated code. */
 export function anchoredLines(js: string): ReadonlySet<number> {
   const lines = new Set<number>()
   for (const match of js.matchAll(ANCHOR_PATTERN)) {
@@ -97,11 +70,8 @@ const TUPLE_PATTERN = /^\[([^\]]+)\]\s*=/
 
 /**
  * Which variable each source line assigns, by line number (1-based).
- * A small heuristic parser over declarations and assignments
- * (`x = ...`, `x := ...`, `var float x = ...`, `[a, b] = ...`):
- * expression statements, method calls and function definitions do not
- * match. Used only to resolve non-anchored breakpoint lines to their
- * variable's assignment event.
+ * Heuristic only -- it exists to resolve breakpoint lines that carry no
+ * engine anchor to their variable's assignment event.
  */
 export function assignedVariablesByLine(source: string): ReadonlyMap<number, readonly string[]> {
   const byLine = new Map<number, readonly string[]>()
@@ -160,7 +130,6 @@ export function breakpointLineKinds(
   return kinds
 }
 
-/** The display name for an engine variable key (`opsv2_` stripped). */
 export function displayVariableName(generatedName: string): string {
   const name = generatedName.startsWith(GEN_PREFIX)
     ? generatedName.slice(GEN_PREFIX.length)
@@ -173,7 +142,6 @@ export function displayVariableName(generatedName: string): string {
   return name
 }
 
-/** Whether an engine variable key is a named, inspectable variable. */
 function isInspectable(generatedName: string): boolean {
   const name = generatedName.startsWith(GEN_PREFIX)
     ? generatedName.slice(GEN_PREFIX.length)
@@ -186,7 +154,6 @@ function isInspectable(generatedName: string): boolean {
   return !name.startsWith("$") || name.startsWith("$fn_")
 }
 
-/** A Series head value in wire form; non-finite numbers are Pine `na`. */
 function serializeValue(value: unknown): number | string | boolean | null {
   if (value === null || value === undefined) {
     return null
@@ -206,7 +173,6 @@ function serializeValue(value: unknown): number | string | boolean | null {
   return String(value)
 }
 
-/** Control-flow signal carrying the finished halt snapshot. */
 class HaltSignal extends Error {
   readonly halt: PineDebugHaltView
 
@@ -245,25 +211,26 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
   const request = debugRequest.run
   const candles = request.candles
 
-  // Compile through the Session path first: identical meta, inputs and
-  // error reporting to a normal run (Phase 3), before any low-level work.
+  // Compile through the Session path first, so meta, inputs and error
+  // reporting are identical to a normal run, before any low-level work.
   const session = new Session()
   session.setChart({ symbol: request.symbol, timeframe: request.timeframe })
-  let compiled: Compiled
-  try {
-    compiled = session.compile(request.source, { libraries: request.libraries ?? {} })
-  } catch (error) {
+  const compiledAttempt = from(() =>
+    session.compile(request.source, { libraries: request.libraries ?? {} }),
+  )
+  if (!compiledAttempt.ok) {
     return {
       protocolVersion: PINE_PROTOCOL_VERSION,
       meta: undefined,
       inputs: [],
-      errors: [exceptionError("parse", error)],
+      errors: [exceptionError("parse", compiledAttempt.error)],
       warnings: [],
       halt: null,
       completedBar: -1,
       elapsedMs: Date.now() - startedAt,
     }
   }
+  const compiled: Compiled = compiledAttempt.value
   if (compiled.errors.some((error) => error.severity === "error")) {
     return emptyDebugResult(compiled, startedAt, compiled.errors.map(toErrorView))
   }
@@ -271,7 +238,6 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     return emptyDebugResult(compiled, startedAt, [])
   }
 
-  // Input overrides by engine input id, exactly as the normal runner.
   const knownIds = new Set(compiled.inputs.map((input) => input.id))
   const overrides: Record<string, PineInputValue> = {}
   for (const [id, value] of Object.entries(request.inputs)) {
@@ -280,22 +246,21 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     }
   }
 
-  let js: string
-  let profile: CompileResult["profile"]
-  try {
+  const lowAttempt = from(() => {
     const compiledLow = compileScript(request.source, {
       libraries: request.libraries ?? {},
       editorRules: true,
     })
-    js = letToVar(compiledLow.js)
-    profile = compiledLow.profile
-  } catch (error) {
-    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", error)])
+    return { js: letToVar(compiledLow.js), profile: compiledLow.profile }
+  })
+  if (!lowAttempt.ok) {
+    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", lowAttempt.error)])
   }
+  const js: string = lowAttempt.value.js
+  const profile: CompileResult["profile"] = lowAttempt.value.profile
 
   const kinds = breakpointLineKinds(request.source, js, debugRequest.breakpoints)
   const callLines = new Set<number>()
-  /** Generated variable name -> the assign-kind breakpoint line for it. */
   const assignLineByGenName = new Map<string, number>()
   const assignments = assignedVariablesByLine(request.source)
   for (const line of debugRequest.breakpoints) {
@@ -333,7 +298,6 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
   }
   ctx.chartAhead = candles
 
-  // Variable order = first declaration/assignment order during the run.
   const order: string[] = []
   const seen = new Set<string>()
   const noteName = (genName: string): void => {
@@ -421,8 +385,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     const match = ANCHOR_PATTERN.exec(id)
     ANCHOR_PATTERN.lastIndex = 0
     if (match && callLines.has(Number(match[1]))) {
-      // Halt BEFORE the call runs: values as of the last executed
-      // statement, the spike's breakpoint semantics.
+      // Halt BEFORE the call runs: values as of the last executed statement.
       onHit(Number(match[1]))
     }
     return origCall(id, fn, ...args)
@@ -467,12 +430,11 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     return origNewVars(names, values)
   }
 
-  let exec: () => unknown
-  try {
-    exec = compile(js, ctx, Object.create(null))
-  } catch (error) {
-    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", error)])
+  const execAttempt = from(() => compile(js, ctx, Object.create(null)))
+  if (!execAttempt.ok) {
+    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", execAttempt.error)])
   }
+  const exec: () => unknown = execAttempt.value
 
   let halt: PineDebugHaltView | null = null
   let completedBar = -1

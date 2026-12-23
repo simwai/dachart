@@ -1,9 +1,4 @@
 <script setup lang="ts">
-// The chart workspace: top bar, layout bar, the pane grid and the watchlist.
-// On mount it loads the account's layout + watchlist from the API (so a
-// reload restores them), opens the live stream and keeps the socket's
-// subscriptions aligned with the panes on screen.
-
 import { PhGearSix, PhSignOut } from "@phosphor-icons/vue"
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 

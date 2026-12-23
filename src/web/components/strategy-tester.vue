@@ -1,10 +1,4 @@
 <script setup lang="ts">
-// Strategy tester (VISUAL ONLY, per SPEC): the engine's own trade list,
-// summary and equity curve for the strategy on screen. DaChart does not
-// measure strategies -- real measurement stays in the Python WF engine --
-// so every number here is labelled as the engine's output for these bars
-// and settings, nothing more.
-
 import {
   LineSeries,
   createChart,
@@ -23,7 +17,6 @@ interface Props {
 
 const props = defineProps<Props>()
 
-/** Rows rendered in the trades table; the full list stays in the result. */
 const MAX_TRADE_ROWS = 200
 
 const _summary = computed(() => props.result.summary)

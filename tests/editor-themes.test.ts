@@ -1,7 +1,3 @@
-// Theme-set evidence (Simon's decisions, 2026-12-22): Catppuccin Mocha is
-// the default with its REAL palette, four more named themes ship, and
-// every theme colours every token kind the tokenizer emits.
-
 import { describe, expect, it } from "vitest"
 
 import {

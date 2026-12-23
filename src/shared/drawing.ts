@@ -1,21 +1,14 @@
-// Manual drawing state: the persisted shape of the user's own drawings.
-// Drawings are data (kind, anchors in time/price, style), never pixels --
-// the Phase 0 drawing spike proved anchors convert to pixels exactly at
-// draw time, so a drawing survives pan, zoom, reload and timeframe changes
-// by construction. This module is the one definition the API boundary, the
-// server services, the web store and the render layer all validate against.
-
+// Drawings are stored as anchors in time/price, never as pixels: anchors
+// convert to pixels at draw time, so a drawing survives pan, zoom, reload
+// and timeframe changes by construction.
 import { z } from "zod"
 
 import { MAX_PANES } from "./layout.js"
 
-/** The spike's stress size: one layout never holds more drawings than this. */
 export const MAX_DRAWINGS_PER_LAYOUT = 500
 
-/** Default stroke: the app accent (muted desaturated violet). */
 export const DEFAULT_DRAWING_COLOR = "#9a8ac6"
 
-/** Fibonacci retracement levels, as fractions of the anchor price range. */
 export const FIB_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]
 
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
@@ -25,7 +18,6 @@ export const drawingKindSchema = z.enum(["trendline", "ray", "fib"])
 
 export type DrawingKind = z.infer<typeof drawingKindSchema>
 
-/** One anchor point: an absolute time (epoch ms) and price. */
 export const drawingAnchorSchema = z.object({
   timeMs: z.number().int().min(0),
   price: z.number(),
@@ -36,16 +28,14 @@ export type DrawingAnchor = z.infer<typeof drawingAnchorSchema>
 export const drawingSchema = z.object({
   /** Client-generated id (crypto.randomUUID); stable across edits. */
   id: z.string().min(1).max(MAX_DRAWING_ID_LENGTH),
-  /** The layout pane slot this drawing belongs to. */
   paneIndex: z
     .number()
     .int()
     .min(0)
     .max(MAX_PANES - 1),
   kind: drawingKindSchema,
-  /** Exactly two anchors: start and end (for a ray, origin and direction). */
+  /** For a ray: origin and direction point, not start and end. */
   anchors: z.tuple([drawingAnchorSchema, drawingAnchorSchema]),
-  /** Stroke colour as a #rrggbb hex string. */
   color: z.string().regex(COLOR_PATTERN),
 })
 
@@ -56,7 +46,6 @@ export const drawingSetSchema = z
     drawings: z.array(drawingSchema).max(MAX_DRAWINGS_PER_LAYOUT),
   })
   .superRefine((set, ctx) => {
-    // Drawing ids are unique within a set; an edit addresses one by id.
     const seen = new Set<string>()
     for (const drawing of set.drawings) {
       if (seen.has(drawing.id)) {
@@ -78,30 +67,25 @@ export interface DrawingSet {
   readonly drawings: readonly Drawing[]
 }
 
-/** Narrow an unknown value into a valid anchor; undefined when it is not one. */
 export function parseDrawingAnchor(value: unknown): DrawingAnchor | undefined {
   const parsed = drawingAnchorSchema.safeParse(value)
   return parsed.success ? parsed.data : undefined
 }
 
-/** Narrow an unknown value into a valid drawing; undefined when it is not one. */
 export function parseDrawing(value: unknown): Drawing | undefined {
   const parsed = drawingSchema.safeParse(value)
   return parsed.success ? parsed.data : undefined
 }
 
-/** Narrow an unknown value into a valid drawing set (0..MAX drawings). */
 export function parseDrawingSet(value: unknown): DrawingSet | undefined {
   const parsed = drawingSetSchema.safeParse(value)
   return parsed.success ? parsed.data : undefined
 }
 
-/** The price of fib level `level` between the two anchor prices. */
 export function fibLevelPrice(price1: number, price2: number, level: number): number {
   return price1 + (price2 - price1) * level
 }
 
-/** All fib level prices for a fib drawing's anchors, in FIB_LEVELS order. */
 export function fibLevelPrices(drawing: Drawing): readonly number[] {
   const [first, second] = drawing.anchors
   return FIB_LEVELS.map((level) => fibLevelPrice(first.price, second.price, level))
@@ -118,8 +102,8 @@ export interface SnapCandle {
 /**
  * Magnet snap: move an anchor's price onto the nearest OHLC value of the
  * candle at the anchor's time. The returned price is the candle's own
- * float (strict identity, no rounding -- the spike's exactness rule).
- * Anchors whose time matches no candle pass through unchanged.
+ * float (strict identity, no rounding). Anchors whose time matches no
+ * candle pass through unchanged.
  */
 export function snapAnchorToOHLC(
   anchor: DrawingAnchor,
@@ -138,21 +122,11 @@ export function snapAnchorToOHLC(
   return best === anchor.price ? anchor : { timeMs: anchor.timeMs, price: best }
 }
 
-// ---------------------------------------------------------------------------
-// Render projection: pure pixel-space items for the canvas layer.
-// The chart supplies the coordinate converters; everything testable about
-// placement, culling and label level-of-detail lives here, chart-free.
-// ---------------------------------------------------------------------------
-
-/** Pixel-space view the render projection needs from the chart. */
 export interface DrawingView {
-  /** Anchor time (epoch seconds) to x pixel; null when off the time scale. */
   readonly timeToX: (timeSec: number) => number | null
-  /** Price to y pixel; null when off the price scale. */
   readonly priceToY: (price: number) => number | null
   readonly width: number
   readonly height: number
-  /** Fib level labels render only when this is true (label LOD). */
   readonly showFibLabels: boolean
 }
 
@@ -185,7 +159,6 @@ export type DrawingRenderItem =
       readonly y: number
     }
 
-/** Pixel margin around the viewport a drawing may touch before culling. */
 const CULL_MARGIN_PX = 64
 /** Fib labels need horizontal room; below this bar pitch they are LOD-off. */
 export const FIB_LABEL_MIN_PITCH_PX = 6
@@ -204,7 +177,6 @@ function anchorPoint(anchor: DrawingAnchor, view: DrawingView): Point | undefine
   return { x, y }
 }
 
-/** Extend a ray from `from` through `through` to the viewport's edge. */
 function rayEnd(from: Point, through: Point, view: DrawingView): Point {
   const dx = through.x - from.x
   const dy = through.y - from.y
@@ -237,11 +209,6 @@ function isCulled(x1: number, x2: number, view: DrawingView): boolean {
   return Math.max(x1, x2) < -CULL_MARGIN_PX || Math.min(x1, x2) > view.width + CULL_MARGIN_PX
 }
 
-/**
- * Project drawings into pixel render items, culling any drawing whose
- * horizontal extent misses the viewport (fib levels span the anchors'
- * extent; a ray's extent runs to the viewport edge).
- */
 export function buildDrawingRenderItems(
   drawings: readonly Drawing[],
   view: DrawingView,
@@ -288,8 +255,6 @@ export function buildDrawingRenderItems(
         selected,
       })
     } else {
-      // Fib retracement: one horizontal segment per level across the
-      // anchors' time extent, plus level labels under the LOD rule.
       if (isCulled(p1.x, p2.x, view)) {
         continue
       }
@@ -346,7 +311,6 @@ export function buildDrawingRenderItems(
   return items
 }
 
-/** Distance from a point to a segment, in pixels. */
 export function distanceToSegment(
   px: number,
   py: number,
@@ -372,14 +336,9 @@ export interface DrawingHit {
   readonly part: DrawingPart
 }
 
-/** Handle grab radius and body grab tolerance, in pixels. */
 export const HANDLE_HIT_PX = 7
 export const BODY_HIT_PX = 6
 
-/**
- * Hit-test render items at a pixel point. Handles win over bodies;
- * among bodies the nearest segment wins.
- */
 export function hitTestDrawingItems(
   items: readonly DrawingRenderItem[],
   x: number,

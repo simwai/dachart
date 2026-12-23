@@ -1,13 +1,8 @@
-// Market data state (Pinia): candle series per pane and the live crypto
-// streams. Series are cached by (source, symbol, timeframe); the WebSocket
-// itself is imperative (like the chart) and lives outside reactivity -- only
-// its messages enter the store. Phase 2 generalised the Phase 1 two-panel
-// store to any set of layout panes.
-
 import { defineStore } from "pinia"
+import { from } from "super-result"
 import { computed, ref } from "vue"
 
-import type { CandleSeriesResponse, StreamServerMessage } from "../../shared/api-types.js"
+import { candleSeriesResponseSchema, parseStreamServerMessage } from "../../shared/api-types.js"
 import type { Candle } from "../../shared/candle.js"
 import type { PaneState } from "../../shared/layout.js"
 import { getJson } from "../api/http-client"
@@ -47,7 +42,6 @@ export const useMarketStore = defineStore("market", () => {
     return _live.value.get(streamKey(pane.symbolId, pane.timeframe))
   }
 
-  /** Fetch (once) and cache the history series a pane displays. */
   async function loadSeries(token: string, pane: PaneState): Promise<void> {
     const key = seriesKey(pane)
     if (_series.value.has(key)) {
@@ -57,7 +51,7 @@ export const useMarketStore = defineStore("market", () => {
       pane.source === "bybit"
         ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
         : `/api/v1/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}`
-    const result = await getJson<CandleSeriesResponse>(path, token)
+    const result = await getJson(path, candleSeriesResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -81,18 +75,22 @@ export const useMarketStore = defineStore("market", () => {
       }
     })
     socket.addEventListener("message", (event: MessageEvent<string>) => {
-      try {
-        const message = JSON.parse(event.data) as StreamServerMessage
-        if (message.type === "candle") {
-          const next = new Map(_live.value)
-          next.set(streamKey(message.candle.symbolId, message.candle.timeframe), message.candle)
-          _live.value = next
-          _streamState.value = "live"
-        } else {
-          _error.value = message.detail
-        }
-      } catch {
-        // A malformed frame is ignored; the stream stays up.
+      // A malformed frame is ignored; the stream stays up.
+      const raw = from((): unknown => JSON.parse(event.data))
+      if (!raw.ok) {
+        return
+      }
+      const message = parseStreamServerMessage(raw.value)
+      if (!message) {
+        return
+      }
+      if (message.type === "candle") {
+        const next = new Map(_live.value)
+        next.set(streamKey(message.candle.symbolId, message.candle.timeframe), message.candle)
+        _live.value = next
+        _streamState.value = "live"
+      } else {
+        _error.value = message.detail
       }
     })
     socket.addEventListener("close", () => {
@@ -112,10 +110,6 @@ export const useMarketStore = defineStore("market", () => {
     }
   }
 
-  /**
-   * Align the socket's subscriptions with the crypto panes on screen:
-   * subscribe what is new, unsubscribe what no pane needs anymore.
-   */
   function syncStreams(panes: readonly PaneState[]): void {
     const wanted = new Set<string>()
     for (const pane of panes) {

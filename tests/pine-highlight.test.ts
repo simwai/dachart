@@ -1,6 +1,3 @@
-// Tokenizer evidence: the overlay editor's alignment rests on the
-// tokenizer being lossless, and the themes rest on the classification.
-
 import { describe, expect, it } from "vitest"
 
 import { tokenizePine, type TokenSegment } from "../src/web/pine/pine-highlight.js"

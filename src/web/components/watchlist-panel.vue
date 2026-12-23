@@ -1,8 +1,6 @@
 <script setup lang="ts">
-// The watchlist: persisted per account through the API. Rows load their
-// symbol into the active pane; the add flow reuses the symbol search.
-// (No live prices here by design -- see PHASE2_REPORT: the candle store's
-// freshness semantics make per-item quotes unreliable.)
+// No live prices here by design: the candle store's freshness semantics
+// make per-item quotes unreliable.
 
 import { PhChartLine, PhCurrencyBtc, PhPlus, PhX } from "@phosphor-icons/vue"
 import { ref } from "vue"

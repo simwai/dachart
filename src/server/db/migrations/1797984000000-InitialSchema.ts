@@ -1,11 +1,5 @@
-// Initial schema: the full current database shape in one migration.
-// Migrations are forward-only and never edited after being applied
-// (STACK-database). This migration is the schema of record: it creates the
-// foreign key constraints the entities only describe (see entities.ts).
-// Column and index names follow the house rules: foreign key columns are
-// fk_[table]_id, indexes are idx_[table]_[columns], timestamps are TEXT
-// holding Unix epoch seconds.
-
+// Forward-only: never edit this migration after it has been applied --
+// deployed databases have already run it.
 import type { MigrationInterface, QueryRunner } from "typeorm"
 
 export class InitialSchema1797984000000 implements MigrationInterface {

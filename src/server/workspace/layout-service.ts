@@ -1,10 +1,3 @@
-// Saved multi-chart layouts, per user.
-// The state column holds JSON validated against the shared layout contract
-// before it is written; reads narrow it back through the same contract, so a
-// corrupt row can never reach the client as a trusted layout.
-// Ids are numeric inside the server; the HTTP boundary renders them as
-// opaque strings on the wire (see shared/api-types).
-
 import { err, ok, type Result } from "super-result"
 import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
@@ -16,7 +9,6 @@ import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
 const MAX_NAME_LENGTH = 60
 
-/** A saved layout as the service returns it (wire view: LayoutView). */
 export interface LayoutRecord {
   readonly id: number
   readonly name: string

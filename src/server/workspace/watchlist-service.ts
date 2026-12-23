@@ -1,9 +1,3 @@
-// The per-user watchlist: symbols the user tracks, independent of layouts.
-// Entries are unique per (user, symbol, source); the same ticker can appear
-// once as crypto and once as a stock only when the sources differ.
-// Ids are numeric inside the server; the HTTP boundary renders them as
-// opaque strings on the wire (see shared/api-types).
-
 import { err, ok, type Result } from "super-result"
 import { MoreThan, type FindOptionsWhere, type Repository } from "typeorm"
 
@@ -13,7 +7,6 @@ import { WatchlistItemEntity } from "../db/entities.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
-/** One watchlist entry as the service returns it (wire view: WatchlistItemView). */
 export interface WatchlistItemRecord {
   readonly id: number
   readonly symbolId: string
@@ -37,10 +30,6 @@ export class WatchlistService {
     this._db = db
   }
 
-  /**
-   * One page of the user's watchlist in the order entries were added
-   * (by id, ascending) so cursor pages are stable.
-   */
   async list(userId: number, page: PageRequest): Promise<Page<WatchlistItemRecord>> {
     const where: FindOptionsWhere<WatchlistItemEntity> = { userId }
     if (page.cursor !== undefined) {

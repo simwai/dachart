@@ -1,6 +1,6 @@
-// Chart colours for Lightweight Charts, which takes JS values, not CSS.
-// These mirror the CSS-variable tokens in styles.css (palette decision
-// 2026-12-22) -- keep the two in step when the palette changes.
+// Lightweight Charts takes JS values, not CSS, so these duplicate the
+// CSS-variable tokens in styles.css -- keep the two in step when the
+// palette changes.
 
 export const CHART_THEME = {
   background: "#121316",

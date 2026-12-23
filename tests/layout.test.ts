@@ -1,6 +1,3 @@
-// Verification floor for the layout contract: the boundary validation the
-// API and the web stores share, and the grid rule the chart view renders by.
-
 import { describe, expect, it } from "vitest"
 
 import {
