@@ -120,12 +120,10 @@ export class CandleStore {
       .insert()
       .into(CandleEntity)
       .values(values)
-      .orUpdate(["open", "high", "low", "close", "volume"], [
-        "symbol_id",
-        "timeframe",
-        "source",
-        "time_ms",
-      ])
+      .orUpdate(
+        ["open", "high", "low", "close", "volume"],
+        ["symbol_id", "timeframe", "source", "time_ms"],
+      )
       .execute()
   }
 
