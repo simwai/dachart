@@ -1,7 +1,14 @@
 import { defineStore } from "pinia"
+import { from } from "super-result"
 import { computed, ref } from "vue"
+import { z } from "zod"
 
-import type { SaveScriptRequest, ScriptListResponse, ScriptView } from "../../shared/api-types.js"
+import {
+  scriptListResponseSchema,
+  scriptViewSchema,
+  type SaveScriptRequest,
+  type ScriptView,
+} from "../../shared/api-types.js"
 import type {
   PineCandle,
   PineDebugHaltView,
@@ -21,23 +28,25 @@ export type PineDebugStatus = "idle" | "running" | "halted" | "done" | "failed"
 
 const BREAKPOINTS_STORAGE_KEY = "dachart.debug.breakpoints.v1"
 
-function loadBreakpointMap(): Record<string, number[]> {
-  try {
-    const raw = localStorage.getItem(BREAKPOINTS_STORAGE_KEY)
-    if (!raw) {
-      return {}
-    }
-    const parsed = JSON.parse(raw) as Record<string, unknown>
-    const map: Record<string, number[]> = {}
-    for (const [key, value] of Object.entries(parsed)) {
-      if (Array.isArray(value)) {
-        map[key] = value.filter((line): line is number => typeof line === "number")
-      }
-    }
-    return map
-  } catch {
+// A corrupt entry degrades to an empty list for that key instead of
+// discarding every script's breakpoints with it.
+const breakpointMapSchema = z.record(z.string(), z.array(z.number()).catch([]))
+
+export function parseBreakpointMap(raw: string | null): Record<string, number[]> {
+  if (!raw) {
     return {}
   }
+  const parsed = from((): unknown => JSON.parse(raw))
+  if (!parsed.ok) {
+    return {}
+  }
+  const result = breakpointMapSchema.safeParse(parsed.value)
+  return result.success ? result.data : {}
+}
+
+function loadBreakpointMap(): Record<string, number[]> {
+  const stored = from(() => localStorage.getItem(BREAKPOINTS_STORAGE_KEY))
+  return parseBreakpointMap(stored.ok ? stored.value : null)
 }
 
 export const usePineStore = defineStore("pine", () => {
@@ -75,11 +84,10 @@ export const usePineStore = defineStore("pine", () => {
   function _persistBreakpoints(): void {
     const map = loadBreakpointMap()
     map[_scriptKey()] = [..._breakpoints.value]
-    try {
+    // Storage full/blocked: breakpoints stay in memory for the session.
+    void from(() => {
       localStorage.setItem(BREAKPOINTS_STORAGE_KEY, JSON.stringify(map))
-    } catch {
-      // Storage full/blocked: breakpoints stay in memory for the session.
-    }
+    })
   }
 
   const scripts = computed(() => _scripts.value)
@@ -109,7 +117,7 @@ export const usePineStore = defineStore("pine", () => {
   const inputs = computed<readonly PineInputView[]>(() => _result.value?.inputs ?? [])
 
   async function load(token: string): Promise<void> {
-    const result = await getJson<ScriptListResponse>("/api/v1/scripts", token)
+    const result = await getJson("/api/v1/scripts", scriptListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -153,8 +161,8 @@ export const usePineStore = defineStore("pine", () => {
     const body: SaveScriptRequest = { name: _name.value, source: _source.value }
     const result =
       _activeId.value === undefined
-        ? await postJson<ScriptView>("/api/v1/scripts", body, token)
-        : await putJson<ScriptView>(`/api/v1/scripts/${_activeId.value}`, body, token)
+        ? await postJson("/api/v1/scripts", body, scriptViewSchema, token)
+        : await putJson(`/api/v1/scripts/${_activeId.value}`, body, scriptViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return

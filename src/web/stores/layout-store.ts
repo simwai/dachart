@@ -1,7 +1,12 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import type { LayoutListResponse, LayoutView, SaveLayoutRequest } from "../../shared/api-types.js"
+import {
+  layoutListResponseSchema,
+  layoutViewSchema,
+  type LayoutView,
+  type SaveLayoutRequest,
+} from "../../shared/api-types.js"
 import { STOCK_TIMEFRAME } from "../../shared/candle.js"
 import {
   defaultLayoutState,
@@ -53,7 +58,7 @@ export const useLayoutStore = defineStore("layout", () => {
 
   async function load(token: string): Promise<void> {
     _token = token
-    const result = await getJson<LayoutListResponse>("/api/v1/layouts", token)
+    const result = await getJson("/api/v1/layouts", layoutListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       _seedDefault()
@@ -175,8 +180,8 @@ export const useLayoutStore = defineStore("layout", () => {
     const body: SaveLayoutRequest = { name: _name.value, state }
     const result =
       _activeId.value === undefined
-        ? await postJson<LayoutView>("/api/v1/layouts", body, token)
-        : await putJson<LayoutView>(`/api/v1/layouts/${_activeId.value}`, body, token)
+        ? await postJson("/api/v1/layouts", body, layoutViewSchema, token)
+        : await putJson(`/api/v1/layouts/${_activeId.value}`, body, layoutViewSchema, token)
     if (!result.ok) {
       _saveState.value = "error"
       _error.value = result.error.message

@@ -3,7 +3,11 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import type { WatchlistItemView, WatchlistResponse } from "../../shared/api-types.js"
+import {
+  watchlistItemViewSchema,
+  watchlistResponseSchema,
+  type WatchlistItemView,
+} from "../../shared/api-types.js"
 import type { SymbolRef } from "../../shared/candle.js"
 import { deleteJson, getJson, postJson } from "../api/http-client"
 
@@ -15,7 +19,7 @@ export const useWatchlistStore = defineStore("watchlist", () => {
   const error = computed(() => _error.value)
 
   async function load(token: string): Promise<void> {
-    const result = await getJson<WatchlistResponse>("/api/v1/watchlist", token)
+    const result = await getJson("/api/v1/watchlist", watchlistResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -24,7 +28,7 @@ export const useWatchlistStore = defineStore("watchlist", () => {
   }
 
   async function add(token: string, ref: SymbolRef): Promise<void> {
-    const result = await postJson<WatchlistItemView>("/api/v1/watchlist", ref, token)
+    const result = await postJson("/api/v1/watchlist", ref, watchlistItemViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return

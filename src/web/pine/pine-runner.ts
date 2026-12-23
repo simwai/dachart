@@ -10,6 +10,8 @@ import type {
   RenderSeries,
   SimResult,
 } from "openpinescript"
+import { from } from "super-result"
+import { z } from "zod"
 
 /** One render point; the package root does not re-export this type. */
 type RenderPoint = RenderSeries["data"][number]
@@ -45,11 +47,11 @@ interface EngineTradeLike {
   readonly exitBarIndex?: unknown
 }
 
+const inputValueSchema = z.union([z.number(), z.string(), z.boolean()])
+
 function toInputValue(value: unknown): PineInputValue {
-  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") {
-    return value
-  }
-  return ""
+  const parsed = inputValueSchema.safeParse(value)
+  return parsed.success ? parsed.data : ""
 }
 
 export function toInputView(input: InputView): PineInputView {
@@ -146,31 +148,42 @@ function toDrawingView(drawing: Drawing): PineDrawingView {
   }
 }
 
+// The optional fields degrade individually (catch) instead of sinking
+// the whole trade; only the priced core and the direction are mandatory.
+const engineTradeSchema = z.object({
+  entryTime: z.number(),
+  entryPrice: z.number(),
+  exitTime: z.number(),
+  exitPrice: z.number(),
+  qty: z.number(),
+  pnl: z.number(),
+  direction: z.enum(["long", "short"]),
+  id: z.string().catch(""),
+  entryId: z.union([z.string(), z.undefined()]).catch(undefined),
+  exitId: z.union([z.string(), z.undefined()]).catch(undefined),
+  entryBarIndex: z.union([z.number(), z.undefined()]).catch(undefined),
+  exitBarIndex: z.union([z.number(), z.undefined()]).catch(undefined),
+})
+
 function toTradeView(trade: EngineTradeLike): PineTradeView | undefined {
-  if (
-    typeof trade.entryTime !== "number" ||
-    typeof trade.entryPrice !== "number" ||
-    typeof trade.exitTime !== "number" ||
-    typeof trade.exitPrice !== "number" ||
-    typeof trade.qty !== "number" ||
-    typeof trade.pnl !== "number" ||
-    (trade.direction !== "long" && trade.direction !== "short")
-  ) {
+  const parsed = engineTradeSchema.safeParse(trade)
+  if (!parsed.success) {
     return undefined
   }
+  const sound = parsed.data
   return {
-    id: typeof trade.id === "string" ? trade.id : "",
-    direction: trade.direction,
-    entryTimeMs: trade.entryTime,
-    entryPrice: trade.entryPrice,
-    exitTimeMs: trade.exitTime,
-    exitPrice: trade.exitPrice,
-    qty: trade.qty,
-    pnl: trade.pnl,
-    ...(typeof trade.entryId === "string" ? { entryId: trade.entryId } : {}),
-    ...(typeof trade.exitId === "string" ? { exitId: trade.exitId } : {}),
-    ...(typeof trade.entryBarIndex === "number" ? { entryBarIndex: trade.entryBarIndex } : {}),
-    ...(typeof trade.exitBarIndex === "number" ? { exitBarIndex: trade.exitBarIndex } : {}),
+    id: sound.id,
+    direction: sound.direction,
+    entryTimeMs: sound.entryTime,
+    entryPrice: sound.entryPrice,
+    exitTimeMs: sound.exitTime,
+    exitPrice: sound.exitPrice,
+    qty: sound.qty,
+    pnl: sound.pnl,
+    ...(sound.entryId !== undefined ? { entryId: sound.entryId } : {}),
+    ...(sound.exitId !== undefined ? { exitId: sound.exitId } : {}),
+    ...(sound.entryBarIndex !== undefined ? { entryBarIndex: sound.entryBarIndex } : {}),
+    ...(sound.exitBarIndex !== undefined ? { exitBarIndex: sound.exitBarIndex } : {}),
   }
 }
 
@@ -265,12 +278,12 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
   const session = new Session()
   session.setChart({ symbol: request.symbol, timeframe: request.timeframe })
 
-  let compiled: Compiled
-  try {
-    compiled = session.compile(request.source, {
+  const compiledAttempt = from(() =>
+    session.compile(request.source, {
       libraries: request.libraries ?? {},
-    })
-  } catch (error) {
+    }),
+  )
+  if (!compiledAttempt.ok) {
     return {
       protocolVersion: PINE_PROTOCOL_VERSION,
       meta: undefined,
@@ -284,12 +297,13 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
       openPosition: undefined,
       summary: undefined,
       equity: [],
-      errors: [exceptionError("parse", error)],
+      errors: [exceptionError("parse", compiledAttempt.error)],
       warnings: [],
       barsProcessed: 0,
       elapsedMs: Date.now() - startedAt,
     }
   }
+  const compiled: Compiled = compiledAttempt.value
 
   if (compiled.errors.some((error) => error.severity === "error")) {
     return emptyResult(compiled, startedAt)
@@ -308,8 +322,8 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
     session.setInputs(overrides)
   }
 
-  try {
-    const result = session.runHistory(
+  const runAttempt = from(() =>
+    session.runHistory(
       request.candles.map((candle) => ({
         time: candle.time,
         open: candle.open,
@@ -318,10 +332,11 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
         close: candle.close,
         volume: candle.volume,
       })),
-    )
-    return projectResult(compiled, result, startedAt)
-  } catch (error) {
+    ),
+  )
+  if (!runAttempt.ok) {
     const base = emptyResult(compiled, startedAt)
-    return { ...base, errors: [...base.errors, exceptionError("runtime", error)] }
+    return { ...base, errors: [...base.errors, exceptionError("runtime", runAttempt.error)] }
   }
+  return projectResult(compiled, runAttempt.value, startedAt)
 }

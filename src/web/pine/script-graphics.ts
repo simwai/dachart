@@ -9,12 +9,17 @@ import type {
   Time,
 } from "lightweight-charts"
 
+import { z } from "zod"
+
 import type {
   PineCandle,
   PineDrawingView,
   PineFillView,
   PineSeriesView,
 } from "../../shared/pine.js"
+
+const polylinePointsSchema = z.array(z.unknown())
+const polylinePointSchema = z.record(z.string(), z.unknown())
 
 export type GraphicsItem =
   | {
@@ -173,15 +178,17 @@ export function buildGraphicsItems(
         })
       }
     } else if (drawing.kind === "polyline") {
-      const points = Array.isArray(props["points"]) ? props["points"] : []
+      const parsedPoints = polylinePointsSchema.safeParse(props["points"])
+      const points = parsedPoints.success ? parsedPoints.data : []
       const color = asString(props["color"]) ?? DEFAULT_COLOR
       const width = asNumber(props["width"]) ?? 1
       let prev: { time: number; price: number } | undefined
       for (const raw of points) {
-        if (typeof raw !== "object" || raw === null) {
+        const parsedPoint = polylinePointSchema.safeParse(raw)
+        if (!parsedPoint.success) {
           continue
         }
-        const point = raw as Record<string, unknown>
+        const point = parsedPoint.data
         const x = asNumber(point["x"])
         const y = asNumber(point["y"])
         const time =

@@ -12,6 +12,7 @@
 // assignment breakpoints.
 import { compile, compileScript, Context, letToVar, Session } from "openpinescript"
 import type { CompileResult, Compiled } from "openpinescript"
+import { from } from "super-result"
 
 import {
   PINE_PROTOCOL_VERSION,
@@ -214,21 +215,22 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
   // reporting are identical to a normal run, before any low-level work.
   const session = new Session()
   session.setChart({ symbol: request.symbol, timeframe: request.timeframe })
-  let compiled: Compiled
-  try {
-    compiled = session.compile(request.source, { libraries: request.libraries ?? {} })
-  } catch (error) {
+  const compiledAttempt = from(() =>
+    session.compile(request.source, { libraries: request.libraries ?? {} }),
+  )
+  if (!compiledAttempt.ok) {
     return {
       protocolVersion: PINE_PROTOCOL_VERSION,
       meta: undefined,
       inputs: [],
-      errors: [exceptionError("parse", error)],
+      errors: [exceptionError("parse", compiledAttempt.error)],
       warnings: [],
       halt: null,
       completedBar: -1,
       elapsedMs: Date.now() - startedAt,
     }
   }
+  const compiled: Compiled = compiledAttempt.value
   if (compiled.errors.some((error) => error.severity === "error")) {
     return emptyDebugResult(compiled, startedAt, compiled.errors.map(toErrorView))
   }
@@ -244,18 +246,18 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     }
   }
 
-  let js: string
-  let profile: CompileResult["profile"]
-  try {
+  const lowAttempt = from(() => {
     const compiledLow = compileScript(request.source, {
       libraries: request.libraries ?? {},
       editorRules: true,
     })
-    js = letToVar(compiledLow.js)
-    profile = compiledLow.profile
-  } catch (error) {
-    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", error)])
+    return { js: letToVar(compiledLow.js), profile: compiledLow.profile }
+  })
+  if (!lowAttempt.ok) {
+    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", lowAttempt.error)])
   }
+  const js: string = lowAttempt.value.js
+  const profile: CompileResult["profile"] = lowAttempt.value.profile
 
   const kinds = breakpointLineKinds(request.source, js, debugRequest.breakpoints)
   const callLines = new Set<number>()
@@ -428,12 +430,11 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     return origNewVars(names, values)
   }
 
-  let exec: () => unknown
-  try {
-    exec = compile(js, ctx, Object.create(null))
-  } catch (error) {
-    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", error)])
+  const execAttempt = from(() => compile(js, ctx, Object.create(null)))
+  if (!execAttempt.ok) {
+    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", execAttempt.error)])
   }
+  const exec: () => unknown = execAttempt.value
 
   let halt: PineDebugHaltView | null = null
   let completedBar = -1

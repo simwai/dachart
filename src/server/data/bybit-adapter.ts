@@ -142,36 +142,37 @@ export class BybitAdapter {
     }
     if (!this._perpetualsLoading) {
       this._perpetualsLoading = (async (): Promise<Result<readonly SymbolHit[], Error>> => {
-        const created = await this._createRestExchange()
-        if (!created.ok) {
-          return err(created.error)
-        }
-        const loaded = await from(() => created.value.loadMarkets())
-        if (!loaded.ok) {
-          return err(loaded.error)
-        }
-        const markets = created.value.markets
-        if (!markets) {
-          return err(new Error("bybit market list was empty after loadMarkets"))
-        }
-        const hits = perpetualHits(markets)
-        if (hits.length === 0) {
-          return err(new Error("bybit market list contained no USDT perpetuals"))
-        }
-        this._perpetuals = hits
-        return ok(hits)
-      })()
-      // A failed load is not cached: the next search retries the exchange.
-      const reset = (): void => {
-        this._perpetualsLoading = undefined
-      }
-      this._perpetualsLoading.then((result) => {
+        const attempted = await from(() => this._fetchPerpetuals())
+        const result = attempted.ok ? attempted.value : attempted
         if (!result.ok) {
-          reset()
+          // A failed load is not cached: the next search retries the exchange.
+          this._perpetualsLoading = undefined
         }
-      }, reset)
+        return result
+      })()
     }
     return this._perpetualsLoading
+  }
+
+  private async _fetchPerpetuals(): Promise<Result<readonly SymbolHit[], Error>> {
+    const created = await this._createRestExchange()
+    if (!created.ok) {
+      return created
+    }
+    const loaded = await from(() => created.value.loadMarkets())
+    if (!loaded.ok) {
+      return loaded
+    }
+    const markets = created.value.markets
+    if (!markets) {
+      return err(new Error("bybit market list was empty after loadMarkets"))
+    }
+    const hits = perpetualHits(markets)
+    if (hits.length === 0) {
+      return err(new Error("bybit market list contained no USDT perpetuals"))
+    }
+    this._perpetuals = hits
+    return ok(hits)
   }
 
   async createProExchange(): Promise<Result<Exchange, Error>> {

@@ -1,7 +1,7 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import type { DrawingsResponse, SaveDrawingsRequest } from "../../shared/api-types.js"
+import { drawingsResponseSchema, type SaveDrawingsRequest } from "../../shared/api-types.js"
 import type { Drawing } from "../../shared/drawing.js"
 import { getJson, putJson } from "../api/http-client"
 import type { SaveState } from "./layout-store"
@@ -46,8 +46,9 @@ export const useDrawingStore = defineStore("drawing", () => {
   async function load(token: string, nextLayoutId: string): Promise<void> {
     _token = token
     _layoutId.value = nextLayoutId
-    const result = await getJson<DrawingsResponse>(
+    const result = await getJson(
       `/api/v1/layouts/${nextLayoutId}/drawings`,
+      drawingsResponseSchema,
       token,
     )
     if (!result.ok) {
@@ -71,8 +72,9 @@ export const useDrawingStore = defineStore("drawing", () => {
     _token = token
     // Set synchronously so a concurrent call for the same layout no-ops.
     _layoutId.value = nextLayoutId
-    const result = await getJson<DrawingsResponse>(
+    const result = await getJson(
       `/api/v1/layouts/${nextLayoutId}/drawings`,
+      drawingsResponseSchema,
       token,
     )
     if (!result.ok) {
@@ -148,9 +150,10 @@ export const useDrawingStore = defineStore("drawing", () => {
       return
     }
     const body: SaveDrawingsRequest = { drawings: _drawings.value }
-    const result = await putJson<DrawingsResponse>(
+    const result = await putJson(
       `/api/v1/layouts/${targetId}/drawings`,
       body,
+      drawingsResponseSchema,
       token,
     )
     if (!result.ok) {

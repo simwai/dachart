@@ -1,74 +1,85 @@
-import { err, ok, type Result } from "super-result"
+import { err, from, ok, type Result } from "super-result"
+import type { z } from "zod"
 
-interface ProblemBody {
-  readonly type?: string
-  readonly title?: string
-  readonly status?: number
-  readonly detail?: string
-  readonly instance?: string
-}
+import { problemBodySchema } from "../../shared/api-types.js"
 
 async function parseProblem(response: Response): Promise<Error> {
-  try {
-    const body = (await response.json()) as ProblemBody
-    return new Error(body.detail ?? body.title ?? `request failed with ${response.status}`)
-  } catch {
-    return new Error(`request failed with ${response.status}`)
+  const body = await from(response.json())
+  if (body.ok) {
+    const parsed = problemBodySchema.safeParse(body.value)
+    if (parsed.success) {
+      return new Error(
+        parsed.data.detail ?? parsed.data.title ?? `request failed with ${response.status}`,
+      )
+    }
   }
+  return new Error(`request failed with ${response.status}`)
 }
 
-async function request<T>(
+async function request<S extends z.ZodType>(
   path: string,
   init: RequestInit,
+  schema: S,
   token?: string,
-): Promise<Result<T, Error>> {
+): Promise<Result<z.infer<S>, Error>> {
   const headers: Record<string, string> = { "content-type": "application/json" }
   if (token !== undefined) {
     headers["authorization"] = `Bearer ${token}`
   }
-  let response: Response
-  try {
-    response = await fetch(path, { ...init, headers })
-  } catch (error) {
-    return err(error instanceof Error ? error : new Error("network request failed"))
+  const fetched = await from(fetch(path, { ...init, headers }))
+  if (!fetched.ok) {
+    return err(fetched.error)
   }
+  const response = fetched.value
   if (!response.ok) {
     return err(await parseProblem(response))
   }
-  try {
-    return ok((await response.json()) as T)
-  } catch {
+  const body = await from(response.json())
+  if (!body.ok) {
     return err(new Error("response was not valid JSON"))
   }
+  const parsed = schema.safeParse(body.value)
+  if (!parsed.success) {
+    return err(new Error("response did not match the expected shape"))
+  }
+  return ok(parsed.data)
 }
 
-export function getJson<T>(path: string, token: string): Promise<Result<T, Error>> {
-  return request<T>(path, { method: "GET" }, token)
+export function getJson<S extends z.ZodType>(
+  path: string,
+  schema: S,
+  token: string,
+): Promise<Result<z.infer<S>, Error>> {
+  return request(path, { method: "GET" }, schema, token)
 }
 
-export function postJson<T>(
+export function postJson<S extends z.ZodType>(
   path: string,
   body: unknown,
+  schema: S,
   token?: string,
-): Promise<Result<T, Error>> {
-  return request<T>(path, { method: "POST", body: JSON.stringify(body) }, token)
+): Promise<Result<z.infer<S>, Error>> {
+  return request(path, { method: "POST", body: JSON.stringify(body) }, schema, token)
 }
 
-export function putJson<T>(path: string, body: unknown, token: string): Promise<Result<T, Error>> {
-  return request<T>(path, { method: "PUT", body: JSON.stringify(body) }, token)
+export function putJson<S extends z.ZodType>(
+  path: string,
+  body: unknown,
+  schema: S,
+  token: string,
+): Promise<Result<z.infer<S>, Error>> {
+  return request(path, { method: "PUT", body: JSON.stringify(body) }, schema, token)
 }
 
 /** DELETE with a 204 (empty) success body. */
 export async function deleteJson(path: string, token: string): Promise<Result<void, Error>> {
   const headers: Record<string, string> = { authorization: `Bearer ${token}` }
-  let response: Response
-  try {
-    response = await fetch(path, { method: "DELETE", headers })
-  } catch (error) {
-    return err(error instanceof Error ? error : new Error("network request failed"))
+  const fetched = await from(fetch(path, { method: "DELETE", headers }))
+  if (!fetched.ok) {
+    return err(fetched.error)
   }
-  if (!response.ok) {
-    return err(await parseProblem(response))
+  if (!fetched.value.ok) {
+    return err(await parseProblem(fetched.value))
   }
   return ok(undefined)
 }

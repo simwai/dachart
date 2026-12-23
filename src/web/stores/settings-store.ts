@@ -3,7 +3,9 @@
 // client preference, not account data, so it persists in localStorage and
 // survives sign-out by design.
 import { defineStore } from "pinia"
+import { from } from "super-result"
 import { computed, ref } from "vue"
+import { z } from "zod"
 
 import {
   DEFAULT_EDITOR_THEME_ID,
@@ -14,14 +16,16 @@ import {
 
 const STORAGE_KEY = "dachart.settings.editorTheme"
 
+const editorThemeIdSchema = z.enum(EDITOR_THEMES.map((theme) => theme.id))
+
 function loadThemeId(): string {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY)
-    if (stored && EDITOR_THEMES.some((theme) => theme.id === stored)) {
-      return stored
+  // Storage unavailable (private mode): fall through to the default.
+  const stored = from(() => window.localStorage.getItem(STORAGE_KEY))
+  if (stored.ok) {
+    const parsed = editorThemeIdSchema.safeParse(stored.value)
+    if (parsed.success) {
+      return parsed.data
     }
-  } catch {
-    // Storage unavailable (private mode): fall through to the default.
   }
   return DEFAULT_EDITOR_THEME_ID
 }
@@ -37,11 +41,10 @@ export const useSettingsStore = defineStore("settings", () => {
       return
     }
     _editorThemeId.value = id
-    try {
+    // The choice still applies for this session.
+    void from(() => {
       window.localStorage.setItem(STORAGE_KEY, id)
-    } catch {
-      // The choice still applies for this session.
-    }
+    })
   }
 
   return { editorTheme, editorThemeId, setEditorTheme }

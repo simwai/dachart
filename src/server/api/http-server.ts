@@ -8,6 +8,7 @@ import { WebSocketServer } from "ws"
 import {
   addWatchlistItemRequestSchema,
   authRequestSchema,
+  parseStreamClientMessage,
   saveDrawingsRequestSchema,
   saveLayoutRequestSchema,
   saveScriptRequestSchema,
@@ -22,7 +23,6 @@ import {
   type SaveScriptRequest,
   type ScriptListResponse,
   type ScriptView,
-  type StreamClientMessage,
   type SymbolSearchResponse,
   type UserView,
   type WatchlistItemView,
@@ -520,7 +520,10 @@ async function handleStreamUpgrade(
     streamServer.handleUpgrade(req, socket, head, (ws) => {
       ws.on("message", (data) => {
         try {
-          const message = JSON.parse(data.toString()) as StreamClientMessage
+          const message = parseStreamClientMessage(JSON.parse(data.toString()) as unknown)
+          if (!message) {
+            return
+          }
           if (message.type === "subscribe") {
             deps.liveStream.subscribe(ws, message.symbolId, message.timeframe)
           } else if (message.type === "unsubscribe") {

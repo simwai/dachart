@@ -3,7 +3,7 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import type { AuthResponse, UserView } from "../../shared/api-types.js"
+import { authResponseSchema, type UserView } from "../../shared/api-types.js"
 import { postJson } from "../api/http-client"
 
 export const useAuthStore = defineStore("auth", () => {
@@ -21,7 +21,7 @@ export const useAuthStore = defineStore("auth", () => {
   async function _submit(path: string, email: string, password: string): Promise<boolean> {
     _busy.value = true
     _error.value = undefined
-    const result = await postJson<AuthResponse>(path, { email, password })
+    const result = await postJson(path, { email, password }, authResponseSchema)
     _busy.value = false
     if (!result.ok) {
       // The form keeps the entered values; only the error is surfaced.

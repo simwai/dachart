@@ -1,7 +1,13 @@
 import { z } from "zod"
 
-import { symbolRefSchema, type Candle, type CandleSource } from "./candle.js"
-import { drawingSetSchema, type Drawing } from "./drawing.js"
+import {
+  candleSchema,
+  candleSourceSchema,
+  symbolRefSchema,
+  type Candle,
+  type CandleSource,
+} from "./candle.js"
+import { drawingSchema, drawingSetSchema, type Drawing } from "./drawing.js"
 import { layoutStateSchema, type LayoutState } from "./layout.js"
 
 export const authRequestSchema = z.object({
@@ -23,11 +29,40 @@ export interface UserView {
   readonly email: string
 }
 
+export const userViewSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+})
+
+export const authResponseSchema = z.object({
+  accessToken: z.string(),
+  tokenType: z.literal("Bearer"),
+  expiresIn: z.number(),
+  user: userViewSchema,
+})
+
+/** The RFC 7807 problem body every API error response carries. */
+export const problemBodySchema = z.object({
+  type: z.string().optional(),
+  title: z.string().optional(),
+  status: z.number().optional(),
+  detail: z.string().optional(),
+  instance: z.string().optional(),
+})
+
+export type ProblemBody = z.infer<typeof problemBodySchema>
+
 export interface CandleSeriesResponse {
   readonly symbolId: string
   readonly timeframe: string
   readonly candles: readonly Candle[]
 }
+
+export const candleSeriesResponseSchema = z.object({
+  symbolId: z.string(),
+  timeframe: z.string(),
+  candles: z.array(candleSchema),
+})
 
 export interface StreamSubscribeMessage {
   readonly type: "subscribe"
@@ -43,6 +78,16 @@ export interface StreamUnsubscribeMessage {
 
 export type StreamClientMessage = StreamSubscribeMessage | StreamUnsubscribeMessage
 
+export const streamClientMessageSchema = z.union([
+  z.object({ type: z.literal("subscribe"), symbolId: z.string(), timeframe: z.string() }),
+  z.object({ type: z.literal("unsubscribe"), symbolId: z.string(), timeframe: z.string() }),
+])
+
+export function parseStreamClientMessage(value: unknown): StreamClientMessage | undefined {
+  const parsed = streamClientMessageSchema.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}
+
 /**
  * One page of a cursor-paginated list endpoint. `nextCursor` is the opaque
  * cursor for the following page (pass it back as `?cursor=`), or null when
@@ -53,6 +98,10 @@ export interface ListResponse<T> {
   readonly nextCursor: string | null
 }
 
+export function listResponseSchema<T>(itemSchema: z.ZodType<T>) {
+  return z.object({ data: z.array(itemSchema), nextCursor: z.string().nullable() })
+}
+
 export interface LayoutView {
   readonly id: string
   readonly name: string
@@ -61,7 +110,17 @@ export interface LayoutView {
   readonly updatedAt: string
 }
 
+export const layoutViewSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  state: layoutStateSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
 export type LayoutListResponse = ListResponse<LayoutView>
+
+export const layoutListResponseSchema = listResponseSchema(layoutViewSchema)
 
 export const saveLayoutRequestSchema = z.object({
   name: z.string(),
@@ -81,6 +140,11 @@ export interface DrawingsResponse {
   readonly drawings: readonly Drawing[]
 }
 
+export const drawingsResponseSchema = z.object({
+  layoutId: z.string(),
+  drawings: z.array(drawingSchema),
+})
+
 export const saveDrawingsRequestSchema = drawingSetSchema
 
 // The public type keeps the readonly drawings array (see DrawingSet); the
@@ -97,7 +161,16 @@ export interface WatchlistItemView {
   readonly createdAt: string
 }
 
+export const watchlistItemViewSchema = z.object({
+  id: z.string(),
+  symbolId: z.string(),
+  source: candleSourceSchema,
+  createdAt: z.string(),
+})
+
 export type WatchlistResponse = ListResponse<WatchlistItemView>
+
+export const watchlistResponseSchema = listResponseSchema(watchlistItemViewSchema)
 
 export const addWatchlistItemRequestSchema = symbolRefSchema
 
@@ -114,6 +187,16 @@ export interface SymbolSearchResponse {
   readonly results: readonly SymbolHit[]
 }
 
+export const symbolHitSchema = z.object({
+  symbolId: z.string(),
+  source: candleSourceSchema,
+  label: z.string(),
+})
+
+export const symbolSearchResponseSchema = z.object({
+  results: z.array(symbolHitSchema),
+})
+
 export interface ScriptView {
   readonly id: string
   readonly name: string
@@ -122,7 +205,17 @@ export interface ScriptView {
   readonly updatedAt: string
 }
 
+export const scriptViewSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  source: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
 export type ScriptListResponse = ListResponse<ScriptView>
+
+export const scriptListResponseSchema = listResponseSchema(scriptViewSchema)
 
 export const saveScriptRequestSchema = z.object({
   name: z.string(),
@@ -142,3 +235,13 @@ export interface StreamErrorMessage {
 }
 
 export type StreamServerMessage = StreamCandleMessage | StreamErrorMessage
+
+export const streamServerMessageSchema = z.union([
+  z.object({ type: z.literal("candle"), candle: candleSchema }),
+  z.object({ type: z.literal("error"), detail: z.string() }),
+])
+
+export function parseStreamServerMessage(value: unknown): StreamServerMessage | undefined {
+  const parsed = streamServerMessageSchema.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}

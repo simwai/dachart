@@ -13,6 +13,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts"
+import { from } from "super-result"
 import { onMounted, onUnmounted, ref, watch } from "vue"
 
 import type { Candle } from "../../shared/candle.js"
@@ -136,12 +137,9 @@ function refreshDrawingItems(): void {
     return
   }
   const timeScale = _chart.timeScale()
-  let barSpacing = 0
-  try {
-    barSpacing = timeScale.options().barSpacing
-  } catch {
-    barSpacing = 0
-  }
+  // The chart can be mid-teardown here; an unreadable spacing reads as 0.
+  const spacing = from(() => timeScale.options().barSpacing)
+  const barSpacing = spacing.ok ? spacing.value : 0
   const series = _series
   const view: DrawingView = {
     timeToX: (timeSec) => timeScale.timeToCoordinate(timeSec as UTCTimestamp),

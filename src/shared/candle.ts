@@ -17,6 +17,18 @@ export interface Candle {
   readonly source: CandleSource
 }
 
+export const candleSchema = z.object({
+  timeMs: z.number(),
+  open: z.number(),
+  high: z.number(),
+  low: z.number(),
+  close: z.number(),
+  volume: z.number(),
+  symbolId: z.string(),
+  timeframe: z.string(),
+  source: candleSourceSchema,
+})
+
 export interface SanityReport {
   readonly count: number
   readonly firstTimeMs: number
