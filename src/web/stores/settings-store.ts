@@ -4,47 +4,47 @@
 // (Simon's Option A, 2026-12-22). Persisted in localStorage; a client
 // preference, not account data, so it survives sign-out by design.
 
-import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { defineStore } from "pinia"
+import { computed, ref } from "vue"
 
 import {
   DEFAULT_EDITOR_THEME_ID,
   EDITOR_THEMES,
   editorThemeById,
   type EditorTheme,
-} from "../pine/editor-themes";
+} from "../pine/editor-themes"
 
-const STORAGE_KEY = "dachart.settings.editorTheme";
+const STORAGE_KEY = "dachart.settings.editorTheme"
 
 function loadThemeId(): string {
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const stored = window.localStorage.getItem(STORAGE_KEY)
     if (stored && EDITOR_THEMES.some((theme) => theme.id === stored)) {
-      return stored;
+      return stored
     }
   } catch {
     // Storage unavailable (private mode): fall through to the default.
   }
-  return DEFAULT_EDITOR_THEME_ID;
+  return DEFAULT_EDITOR_THEME_ID
 }
 
 export const useSettingsStore = defineStore("settings", () => {
-  const _editorThemeId = ref<string>(loadThemeId());
+  const _editorThemeId = ref<string>(loadThemeId())
 
-  const editorTheme = computed<EditorTheme>(() => editorThemeById(_editorThemeId.value));
-  const editorThemeId = computed(() => _editorThemeId.value);
+  const editorTheme = computed<EditorTheme>(() => editorThemeById(_editorThemeId.value))
+  const editorThemeId = computed(() => _editorThemeId.value)
 
   function setEditorTheme(id: string): void {
     if (!EDITOR_THEMES.some((theme) => theme.id === id)) {
-      return;
+      return
     }
-    _editorThemeId.value = id;
+    _editorThemeId.value = id
     try {
-      window.localStorage.setItem(STORAGE_KEY, id);
+      window.localStorage.setItem(STORAGE_KEY, id)
     } catch {
       // The choice still applies for this session.
     }
   }
 
-  return { editorTheme, editorThemeId, setEditorTheme };
-});
+  return { editorTheme, editorThemeId, setEditorTheme }
+})

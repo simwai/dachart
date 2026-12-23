@@ -18,10 +18,10 @@ import {
   PhSlidersHorizontal,
   PhTrash,
   PhWarningCircle,
-} from "@phosphor-icons/vue";
-import { computed, onUnmounted, ref, watch } from "vue";
+} from "@phosphor-icons/vue"
+import { computed, onUnmounted, ref, watch } from "vue"
 
-import { timeframeMs } from "../../shared/candle.js";
+import { timeframeMs } from "../../shared/candle.js"
 import {
   MAX_SCRIPT_DRAWINGS,
   PINE_PROTOCOL_VERSION,
@@ -29,91 +29,91 @@ import {
   type PineDebugRequest,
   type PineInputValue,
   type PineRunRequest,
-} from "../../shared/pine.js";
-import { EDITOR_THEMES } from "../pine/editor-themes";
-import { SAMPLE_SCRIPTS } from "../pine/sample-scripts";
-import { useAuthStore } from "../stores/auth-store";
-import { useLayoutStore } from "../stores/layout-store";
-import { useMarketStore } from "../stores/market-store";
-import { usePineStore } from "../stores/pine-store";
-import { useSettingsStore } from "../stores/settings-store";
-import AppButton from "./app-button.vue";
-import CodeEditor from "./code-editor.vue";
-import PineDebugger from "./pine-debugger.vue";
-import ScriptInputs from "./script-inputs.vue";
+} from "../../shared/pine.js"
+import { EDITOR_THEMES } from "../pine/editor-themes"
+import { SAMPLE_SCRIPTS } from "../pine/sample-scripts"
+import { useAuthStore } from "../stores/auth-store"
+import { useLayoutStore } from "../stores/layout-store"
+import { useMarketStore } from "../stores/market-store"
+import { usePineStore } from "../stores/pine-store"
+import { useSettingsStore } from "../stores/settings-store"
+import AppButton from "./app-button.vue"
+import CodeEditor from "./code-editor.vue"
+import PineDebugger from "./pine-debugger.vue"
+import ScriptInputs from "./script-inputs.vue"
 
-const auth = useAuthStore();
-const layout = useLayoutStore();
-const market = useMarketStore();
-const pine = usePineStore();
-const settings = useSettingsStore();
+const auth = useAuthStore()
+const layout = useLayoutStore()
+const market = useMarketStore()
+const pine = usePineStore()
+const settings = useSettingsStore()
 
-const _editor = ref<InstanceType<typeof CodeEditor> | undefined>(undefined);
-const _cursorLine = ref(1);
-const _cursorCol = ref(1);
-const _inputsOpen = ref(false);
-const _themeOpen = ref(false);
-const _debugOpen = ref(false);
-let _rerunTimer: ReturnType<typeof setTimeout> | undefined;
+const _editor = ref<InstanceType<typeof CodeEditor> | undefined>(undefined)
+const _cursorLine = ref(1)
+const _cursorCol = ref(1)
+const _inputsOpen = ref(false)
+const _themeOpen = ref(false)
+const _debugOpen = ref(false)
+let _rerunTimer: ReturnType<typeof setTimeout> | undefined
 
-const _result = computed(() => pine.result);
-const _errors = computed(() => _result.value?.errors ?? []);
-const _errorCount = computed(() => _errors.value.filter((e) => e.severity === "error").length);
-const _warningCount = computed(() => _errors.value.filter((e) => e.severity === "warning").length);
+const _result = computed(() => pine.result)
+const _errors = computed(() => _result.value?.errors ?? [])
+const _errorCount = computed(() => _errors.value.filter((e) => e.severity === "error").length)
+const _warningCount = computed(() => _errors.value.filter((e) => e.severity === "warning").length)
 
 const _targetPaneState = computed(() => {
-  const index = pine.targetPane >= 0 ? pine.targetPane : 0;
-  return layout.panes[index];
-});
+  const index = pine.targetPane >= 0 ? pine.targetPane : 0
+  return layout.panes[index]
+})
 
 const _runLabel = computed(() => {
-  const pane = _targetPaneState.value;
-  return pane ? `${pane.symbolId} · ${pane.timeframe}` : "no pane";
-});
+  const pane = _targetPaneState.value
+  return pane ? `${pane.symbolId} · ${pane.timeframe}` : "no pane"
+})
 
-const _pickerValue = computed(() => pine.activeId ?? "");
+const _pickerValue = computed(() => pine.activeId ?? "")
 
 function onPicker(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value;
+  const value = (event.target as HTMLSelectElement).value
   if (value.startsWith("sample:")) {
-    const sample = SAMPLE_SCRIPTS.find((entry) => entry.id === value.slice("sample:".length));
+    const sample = SAMPLE_SCRIPTS.find((entry) => entry.id === value.slice("sample:".length))
     if (sample) {
-      pine.newDraft(sample.source, sample.name);
+      pine.newDraft(sample.source, sample.name)
     }
-    return;
+    return
   }
   if (value === "new") {
-    pine.newDraft();
-    return;
+    pine.newDraft()
+    return
   }
-  pine.selectScript(value);
+  pine.selectScript(value)
 }
 
 function onName(event: Event): void {
-  pine.setName((event.target as HTMLInputElement).value);
+  pine.setName((event.target as HTMLInputElement).value)
 }
 
 async function onSave(): Promise<void> {
-  const token = auth.accessToken;
+  const token = auth.accessToken
   if (token) {
-    await pine.save(token);
+    await pine.save(token)
   }
 }
 
 async function onRemove(): Promise<void> {
-  const token = auth.accessToken;
+  const token = auth.accessToken
   if (token) {
-    await pine.remove(token);
+    await pine.remove(token)
   }
 }
 
 function scheduleRun(): void {
   if (_rerunTimer) {
-    clearTimeout(_rerunTimer);
+    clearTimeout(_rerunTimer)
   }
   _rerunTimer = setTimeout(() => {
-    void runNow();
-  }, 450);
+    void runNow()
+  }, 450)
 }
 
 /**
@@ -123,17 +123,17 @@ function scheduleRun(): void {
  * exactly what a normal run would.
  */
 function buildRequest(): { paneIndex: number; request: PineRunRequest } | undefined {
-  const paneIndex = pine.targetPane >= 0 ? pine.targetPane : 0;
-  const pane = layout.panes[paneIndex];
+  const paneIndex = pine.targetPane >= 0 ? pine.targetPane : 0
+  const pane = layout.panes[paneIndex]
   if (!pane) {
-    return undefined;
+    return undefined
   }
-  const pineTimeframe = toPineTimeframe(pane.timeframe);
+  const pineTimeframe = toPineTimeframe(pane.timeframe)
   if (!pineTimeframe) {
-    return undefined;
+    return undefined
   }
-  const barMs = timeframeMs(pane.timeframe) ?? 0;
-  const now = Date.now();
+  const barMs = timeframeMs(pane.timeframe) ?? 0
+  const now = Date.now()
   const candles = market
     .seriesFor(pane)
     .filter((candle) => candle.timeMs + barMs <= now)
@@ -144,7 +144,7 @@ function buildRequest(): { paneIndex: number; request: PineRunRequest } | undefi
       low: candle.low,
       close: candle.close,
       volume: candle.volume,
-    }));
+    }))
   return {
     paneIndex,
     request: {
@@ -155,33 +155,33 @@ function buildRequest(): { paneIndex: number; request: PineRunRequest } | undefi
       candles,
       inputs: pine.overridesFor(pine.inputs),
     },
-  };
+  }
 }
 
 async function runNow(): Promise<void> {
-  const built = buildRequest();
+  const built = buildRequest()
   if (!built) {
-    return;
+    return
   }
-  pine.setTargetPane(built.paneIndex);
-  pine.markRunPane(built.paneIndex);
-  await pine.run(built.request);
+  pine.setTargetPane(built.paneIndex)
+  pine.markRunPane(built.paneIndex)
+  await pine.run(built.request)
 }
 
 // --- Debugger (Phase 4): every action is a fresh run-to-point. ---
 
-const _debugBarCount = computed(() => buildRequest()?.request.candles.length ?? 0);
-const _debugErrors = computed(() => pine.debugResult?.errors ?? []);
+const _debugBarCount = computed(() => buildRequest()?.request.candles.length ?? 0)
+const _debugErrors = computed(() => pine.debugResult?.errors ?? [])
 
 async function dispatchDebug(
   partial: Omit<PineDebugRequest, "run" | "breakpoints">,
   withBreakpoints = true,
 ): Promise<void> {
-  const built = buildRequest();
+  const built = buildRequest()
   if (!built) {
-    return;
+    return
   }
-  pine.setTargetPane(built.paneIndex);
+  pine.setTargetPane(built.paneIndex)
   await pine.debug(
     {
       run: built.request,
@@ -189,41 +189,41 @@ async function dispatchDebug(
       ...partial,
     },
     built.paneIndex,
-  );
+  )
 }
 
 function onDebugStart(): void {
   if (pine.breakpoints.length > 0) {
-    void dispatchDebug({ mode: "breakpoint", skipHits: 0 });
+    void dispatchDebug({ mode: "breakpoint", skipHits: 0 })
   } else {
-    void dispatchDebug({ mode: "bar", targetBar: 0 });
+    void dispatchDebug({ mode: "bar", targetBar: 0 })
   }
 }
 
 function onDebugContinue(): void {
-  const halt = pine.debugHalt;
+  const halt = pine.debugHalt
   if (!halt) {
-    return;
+    return
   }
   // Continue from the halt's cursor: hits before its bar are ignored,
   // and the hits already consumed on its bar are passed over.
-  void dispatchDebug({ mode: "breakpoint", fromBar: halt.bar, skipHits: halt.hitsOnBar });
+  void dispatchDebug({ mode: "breakpoint", fromBar: halt.bar, skipHits: halt.hitsOnBar })
 }
 
 function onDebugStep(): void {
-  const halt = pine.debugHalt;
+  const halt = pine.debugHalt
   if (!halt) {
-    return;
+    return
   }
   // Step advances exactly one bar boundary from the halt point, with
   // breakpoints disarmed: mid-bar halt -> end of the same bar (a
   // breakpoint on that bar would otherwise re-halt at the same point),
   // end-of-bar halt -> end of the next bar.
-  void dispatchDebug({ mode: "bar", targetBar: halt.midBar ? halt.bar : halt.bar + 1 }, false);
+  void dispatchDebug({ mode: "bar", targetBar: halt.midBar ? halt.bar : halt.bar + 1 }, false)
 }
 
 function onDebugRunToBar(bar: number): void {
-  void dispatchDebug({ mode: "bar", targetBar: bar });
+  void dispatchDebug({ mode: "bar", targetBar: bar })
 }
 
 // A halt on a line scrolls it into view in the editor.
@@ -231,26 +231,26 @@ watch(
   () => pine.debugHalt,
   (halt) => {
     if (halt?.line != null) {
-      _editor.value?.scrollToLine(halt.line);
+      _editor.value?.scrollToLine(halt.line)
     }
   },
-);
+)
 
 function onInputChange(id: string, value: PineInputValue): void {
-  pine.setInputValue(id, value);
+  pine.setInputValue(id, value)
   if (pine.status === "done" || pine.status === "failed") {
-    scheduleRun();
+    scheduleRun()
   }
 }
 
 function onCursor(line: number, col: number): void {
-  _cursorLine.value = line;
-  _cursorCol.value = col;
+  _cursorLine.value = line
+  _cursorCol.value = col
 }
 
 function jumpToError(line: number | undefined): void {
   if (line !== undefined) {
-    _editor.value?.scrollToLine(line);
+    _editor.value?.scrollToLine(line)
   }
 }
 
@@ -258,21 +258,21 @@ function jumpToError(line: number | undefined): void {
 // re-issued once the script has been run at least once).
 watch(
   () => {
-    const pane = _targetPaneState.value;
-    return pane ? `${pane.source}|${pane.symbolId}|${pane.timeframe}` : "";
+    const pane = _targetPaneState.value
+    return pane ? `${pane.source}|${pane.symbolId}|${pane.timeframe}` : ""
   },
   () => {
     if (pine.status === "done" || pine.status === "failed") {
-      scheduleRun();
+      scheduleRun()
     }
   },
-);
+)
 
 onUnmounted(() => {
   if (_rerunTimer) {
-    clearTimeout(_rerunTimer);
+    clearTimeout(_rerunTimer)
   }
-});
+})
 </script>
 
 <template>
@@ -460,8 +460,8 @@ onUnmounted(() => {
             :class="theme.id === settings.editorThemeId ? 'text-accent' : 'text-fg'"
             :data-testid="`theme-option-${theme.id}`"
             @click="
-              settings.setEditorTheme(theme.id);
-              _themeOpen = false;
+              settings.setEditorTheme(theme.id)
+              _themeOpen = false
             "
           >
             <span class="flex gap-0.5" aria-hidden="true">

@@ -5,59 +5,59 @@
 // minval/maxval -> bounded number, bool -> checkbox, source -> read-only
 // (engine 0.2.2 cannot override a source input; see the pine store).
 
-import { computed } from "vue";
+import { computed } from "vue"
 
-import type { PineInputValue, PineInputView } from "../../shared/pine.js";
+import type { PineInputValue, PineInputView } from "../../shared/pine.js"
 
 interface Props {
-  inputs: readonly PineInputView[];
-  values: Readonly<Record<string, PineInputValue>>;
+  inputs: readonly PineInputView[]
+  values: Readonly<Record<string, PineInputValue>>
 }
 
-const props = defineProps<Props>();
+const props = defineProps<Props>()
 
-const emit = defineEmits<{ change: [id: string, value: PineInputValue] }>();
+const emit = defineEmits<{ change: [id: string, value: PineInputValue] }>()
 
 interface InputGroup {
-  readonly name: string | undefined;
-  readonly inputs: readonly PineInputView[];
+  readonly name: string | undefined
+  readonly inputs: readonly PineInputView[]
 }
 
 const _groups = computed<InputGroup[]>(() => {
-  const groups: InputGroup[] = [];
+  const groups: InputGroup[] = []
   for (const input of props.inputs) {
-    const last = groups[groups.length - 1];
+    const last = groups[groups.length - 1]
     if (last && last.name === input.group) {
-      groups[groups.length - 1] = { name: last.name, inputs: [...last.inputs, input] };
+      groups[groups.length - 1] = { name: last.name, inputs: [...last.inputs, input] }
     } else {
-      groups.push({ name: input.group, inputs: [input] });
+      groups.push({ name: input.group, inputs: [input] })
     }
   }
-  return groups;
-});
+  return groups
+})
 
 function valueOf(input: PineInputView): PineInputValue {
-  return props.values[input.id] ?? input.currentValue;
+  return props.values[input.id] ?? input.currentValue
 }
 
 function onNumber(input: PineInputView, event: Event): void {
-  const raw = (event.target as HTMLInputElement).value;
-  const parsed = input.type === "integer" ? Number.parseInt(raw, 10) : Number.parseFloat(raw);
+  const raw = (event.target as HTMLInputElement).value
+  const parsed = input.type === "integer" ? Number.parseInt(raw, 10) : Number.parseFloat(raw)
   if (!Number.isNaN(parsed)) {
-    emit("change", input.id, parsed);
+    emit("change", input.id, parsed)
   }
 }
 
 function onText(input: PineInputView, event: Event): void {
-  emit("change", input.id, (event.target as HTMLInputElement | HTMLSelectElement).value);
+  emit("change", input.id, (event.target as HTMLInputElement | HTMLSelectElement).value)
 }
 
 function onBool(input: PineInputView, event: Event): void {
-  emit("change", input.id, (event.target as HTMLInputElement).checked);
+  emit("change", input.id, (event.target as HTMLInputElement).checked)
 }
 
 function isNumberInput(input: PineInputView): boolean {
-  return input.type === "integer" || input.type === "float";
+  return input.type === "integer" || input.type === "float"
 }
 </script>
 

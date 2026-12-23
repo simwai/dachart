@@ -1,4 +1,4 @@
-import { defineConfig } from "drizzle-kit";
+import { defineConfig } from "drizzle-kit"
 
 // Migrations are forward-only and never edited after being applied
 // (STACK-database). The database file itself is local state, not source.
@@ -9,4 +9,4 @@ export default defineConfig({
   dbCredentials: {
     url: process.env["DACHART_DB_URL"] ?? "file:data/dachart.db",
   },
-});
+})

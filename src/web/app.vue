@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useAuthStore } from "./stores/auth-store";
-import ChartView from "./views/chart-view.vue";
-import LoginView from "./views/login-view.vue";
+import { useAuthStore } from "./stores/auth-store"
+import ChartView from "./views/chart-view.vue"
+import LoginView from "./views/login-view.vue"
 
-const auth = useAuthStore();
+const auth = useAuthStore()
 </script>
 
 <template>

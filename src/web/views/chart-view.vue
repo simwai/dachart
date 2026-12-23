@@ -4,96 +4,96 @@
 // reload restores them), opens the live stream and keeps the socket's
 // subscriptions aligned with the panes on screen.
 
-import { PhGearSix, PhSignOut } from "@phosphor-icons/vue";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { PhGearSix, PhSignOut } from "@phosphor-icons/vue"
+import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
-import type { SymbolRef } from "../../shared/candle.js";
-import { gridColumns } from "../../shared/layout.js";
-import AppButton from "../components/app-button.vue";
-import ChartPane from "../components/chart-pane.vue";
-import LayoutBar from "../components/layout-bar.vue";
-import PineEditor from "../components/pine-editor.vue";
-import WatchlistPanel from "../components/watchlist-panel.vue";
-import { EDITOR_THEMES } from "../pine/editor-themes";
-import { useAuthStore } from "../stores/auth-store";
-import { useDrawingStore } from "../stores/drawing-store";
-import { useLayoutStore } from "../stores/layout-store";
-import { useMarketStore } from "../stores/market-store";
-import { usePineStore } from "../stores/pine-store";
-import { useSettingsStore } from "../stores/settings-store";
-import { useWatchlistStore } from "../stores/watchlist-store";
+import type { SymbolRef } from "../../shared/candle.js"
+import { gridColumns } from "../../shared/layout.js"
+import AppButton from "../components/app-button.vue"
+import ChartPane from "../components/chart-pane.vue"
+import LayoutBar from "../components/layout-bar.vue"
+import PineEditor from "../components/pine-editor.vue"
+import WatchlistPanel from "../components/watchlist-panel.vue"
+import { EDITOR_THEMES } from "../pine/editor-themes"
+import { useAuthStore } from "../stores/auth-store"
+import { useDrawingStore } from "../stores/drawing-store"
+import { useLayoutStore } from "../stores/layout-store"
+import { useMarketStore } from "../stores/market-store"
+import { usePineStore } from "../stores/pine-store"
+import { useSettingsStore } from "../stores/settings-store"
+import { useWatchlistStore } from "../stores/watchlist-store"
 
-const auth = useAuthStore();
-const layout = useLayoutStore();
-const drawing = useDrawingStore();
-const market = useMarketStore();
-const watchlist = useWatchlistStore();
-const pine = usePineStore();
-const settings = useSettingsStore();
+const auth = useAuthStore()
+const layout = useLayoutStore()
+const drawing = useDrawingStore()
+const market = useMarketStore()
+const watchlist = useWatchlistStore()
+const pine = usePineStore()
+const settings = useSettingsStore()
 
-const _activePane = ref(0);
-const _settingsOpen = ref(false);
+const _activePane = ref(0)
+const _settingsOpen = ref(false)
 
 const _gridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${gridColumns(layout.panes.length)}, minmax(0, 1fr))`,
-}));
+}))
 
 const _firstError = computed(
   () => market.error ?? layout.error ?? drawing.error ?? watchlist.error ?? pine.error,
-);
+)
 
 onMounted(async () => {
-  const token = auth.accessToken;
+  const token = auth.accessToken
   if (!token) {
-    return;
+    return
   }
-  await Promise.all([layout.load(token), watchlist.load(token), pine.load(token)]);
+  await Promise.all([layout.load(token), watchlist.load(token), pine.load(token)])
   if (layout.activeId !== undefined) {
-    await drawing.attachLayout(token, layout.activeId);
+    await drawing.attachLayout(token, layout.activeId)
   }
-  pine.setTargetPane(_activePane.value);
-  market.connectStream(token);
-  market.syncStreams(layout.panes);
-});
+  pine.setTargetPane(_activePane.value)
+  market.connectStream(token)
+  market.syncStreams(layout.panes)
+})
 
 // Drawings follow the active layout: a layout switch (or the first save
 // of a fresh layout) attaches the drawing store to the new layout id.
 watch(
   () => layout.activeId,
   (id) => {
-    const token = auth.accessToken;
+    const token = auth.accessToken
     if (token && id !== undefined && id !== drawing.layoutId) {
-      void drawing.attachLayout(token, id);
+      void drawing.attachLayout(token, id)
     }
   },
-);
+)
 
 watch(_activePane, (index) => {
-  pine.setTargetPane(index);
-});
+  pine.setTargetPane(index)
+})
 
 watch(
   () => layout.panes,
   (panes) => {
-    market.syncStreams(panes);
+    market.syncStreams(panes)
     if (_activePane.value >= panes.length) {
-      _activePane.value = 0;
+      _activePane.value = 0
     }
   },
   { deep: true },
-);
+)
 
 onUnmounted(() => {
-  market.disconnectStream();
-});
+  market.disconnectStream()
+})
 
 function onWatchlistLoad(ref: SymbolRef): void {
-  layout.updatePane(_activePane.value, { symbolId: ref.symbolId, source: ref.source });
+  layout.updatePane(_activePane.value, { symbolId: ref.symbolId, source: ref.source })
 }
 
 function signOut(): void {
-  market.disconnectStream();
-  auth.logout();
+  market.disconnectStream()
+  auth.logout()
 }
 </script>
 

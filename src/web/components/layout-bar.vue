@@ -13,63 +13,63 @@ import {
   PhSquare,
   PhTrash,
   PhWarning,
-} from "@phosphor-icons/vue";
-import { computed, ref, watch } from "vue";
+} from "@phosphor-icons/vue"
+import { computed, ref, watch } from "vue"
 
-import { MAX_PANES } from "../../shared/layout.js";
-import { useLayoutStore } from "../stores/layout-store";
-import AppButton from "./app-button.vue";
+import { MAX_PANES } from "../../shared/layout.js"
+import { useLayoutStore } from "../stores/layout-store"
+import AppButton from "./app-button.vue"
 
-const layout = useLayoutStore();
+const layout = useLayoutStore()
 
-const _nameDraft = ref(layout.name);
+const _nameDraft = ref(layout.name)
 
 watch(
   () => layout.name,
   (value) => {
-    _nameDraft.value = value;
+    _nameDraft.value = value
   },
-);
+)
 
 const _saveIcon = computed(() => {
   switch (layout.saveState) {
     case "saving":
-      return PhSpinner;
+      return PhSpinner
     case "saved":
-      return PhCheck;
+      return PhCheck
     case "error":
-      return PhWarning;
+      return PhWarning
     default:
-      return PhCheck;
+      return PhCheck
   }
-});
+})
 
 const _saveText = computed(() => {
   switch (layout.saveState) {
     case "saving":
-      return "Saving…";
+      return "Saving…"
     case "saved":
-      return "Saved";
+      return "Saved"
     case "error":
-      return "Save failed";
+      return "Save failed"
     default:
-      return "";
+      return ""
   }
-});
+})
 
 function onSwitch(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value;
+  const value = (event.target as HTMLSelectElement).value
   if (value !== "") {
-    layout.activate(value);
+    layout.activate(value)
   }
 }
 
 function onRename(): void {
-  const trimmed = _nameDraft.value.trim();
+  const trimmed = _nameDraft.value.trim()
   if (trimmed.length > 0 && trimmed !== layout.name) {
-    layout.rename(trimmed);
+    layout.rename(trimmed)
   } else {
-    _nameDraft.value = layout.name;
+    _nameDraft.value = layout.name
   }
 }
 </script>

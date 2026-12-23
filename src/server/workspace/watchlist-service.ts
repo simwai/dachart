@@ -4,21 +4,21 @@
 // Ids are numeric inside the server; the HTTP boundary renders them as
 // opaque strings on the wire (see shared/api-types).
 
-import { and, asc, eq, gt } from "drizzle-orm";
-import { err, ok, type Result } from "super-result";
+import { and, asc, eq, gt } from "drizzle-orm"
+import { err, ok, type Result } from "super-result"
 
-import type { SymbolRef } from "../../shared/candle.js";
-import { epochSecondsNow, type Database } from "../db/client.js";
-import { watchlistItem, type WatchlistItemRow } from "../db/schema.js";
-import { HttpProblem } from "../errors.js";
-import { cutPage, type Page, type PageRequest } from "./pagination.js";
+import type { SymbolRef } from "../../shared/candle.js"
+import { epochSecondsNow, type Database } from "../db/client.js"
+import { watchlistItem, type WatchlistItemRow } from "../db/schema.js"
+import { HttpProblem } from "../errors.js"
+import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
 /** One watchlist entry as the service returns it (wire view: WatchlistItemView). */
 export interface WatchlistItemRecord {
-  readonly id: number;
-  readonly symbolId: string;
-  readonly source: "bybit" | "yahoo";
-  readonly createdAt: string;
+  readonly id: number
+  readonly symbolId: string
+  readonly source: "bybit" | "yahoo"
+  readonly createdAt: string
 }
 
 function toRecord(row: WatchlistItemRow): WatchlistItemRecord {
@@ -27,14 +27,14 @@ function toRecord(row: WatchlistItemRow): WatchlistItemRecord {
     symbolId: row.symbolId,
     source: row.source === "bybit" ? "bybit" : "yahoo",
     createdAt: row.createdAt,
-  };
+  }
 }
 
 export class WatchlistService {
-  private readonly _db: Database;
+  private readonly _db: Database
 
   constructor(db: Database) {
-    this._db = db;
+    this._db = db
   }
 
   /**
@@ -52,9 +52,9 @@ export class WatchlistService {
         ),
       )
       .orderBy(asc(watchlistItem.id))
-      .limit(page.limit + 1);
-    const cut = cutPage(rows, page.limit);
-    return { items: cut.items.map(toRecord), nextCursor: cut.nextCursor };
+      .limit(page.limit + 1)
+    const cut = cutPage(rows, page.limit)
+    return { items: cut.items.map(toRecord), nextCursor: cut.nextCursor }
   }
 
   async add(userId: number, ref: SymbolRef): Promise<Result<WatchlistItemRecord, HttpProblem>> {
@@ -68,11 +68,11 @@ export class WatchlistService {
           eq(watchlistItem.source, ref.source),
         ),
       )
-      .limit(1);
+      .limit(1)
     if (existing.length > 0) {
       return err(
         new HttpProblem(409, "Already Watched", "This symbol is already on the watchlist."),
-      );
+      )
     }
     const inserted = await this._db
       .insert(watchlistItem)
@@ -82,19 +82,19 @@ export class WatchlistService {
         source: ref.source,
         createdAt: epochSecondsNow(),
       })
-      .returning();
-    const row = inserted[0];
+      .returning()
+    const row = inserted[0]
     if (!row) {
-      return err(new HttpProblem(500, "Watchlist Not Saved", "The entry could not be added."));
+      return err(new HttpProblem(500, "Watchlist Not Saved", "The entry could not be added."))
     }
-    return ok(toRecord(row));
+    return ok(toRecord(row))
   }
 
   async remove(userId: number, itemId: number): Promise<Result<void, HttpProblem>> {
     const deleted = await this._db
       .delete(watchlistItem)
       .where(and(eq(watchlistItem.id, itemId), eq(watchlistItem.userId, userId)))
-      .returning({ id: watchlistItem.id });
+      .returning({ id: watchlistItem.id })
     if (deleted.length === 0) {
       return err(
         new HttpProblem(
@@ -102,8 +102,8 @@ export class WatchlistService {
           "Watchlist Entry Not Found",
           "No watchlist entry with this id exists.",
         ),
-      );
+      )
     }
-    return ok(undefined);
+    return ok(undefined)
   }
 }

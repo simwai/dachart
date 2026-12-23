@@ -9,4 +9,4 @@ export const CHART_THEME = {
   crosshair: "#9a8ac6",
   up: "#5ca89d",
   down: "#c58b93",
-} as const;
+} as const

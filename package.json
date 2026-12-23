@@ -30,6 +30,8 @@
     "drizzle-kit": "^0.31.8",
     "eslint": "^9.39.2",
     "eslint-plugin-vue": "^10.6.2",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
     "prettier": "^3.7.4",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0",
@@ -38,6 +40,13 @@
     "vitest": "^4.0.16",
     "vue-eslint-parser": "^10.5.1",
     "vue-tsc": "^3.2.1"
+  },
+  "lint-staged": {
+    "*.{ts,mts,vue}": [
+      "prettier --write",
+      "eslint --fix"
+    ],
+    "*.{css,json,md,html}": "prettier --write"
   },
   "name": "dachart",
   "private": true,
@@ -50,6 +59,7 @@
     "dev:web": "vite",
     "format": "prettier --write .",
     "lint": "eslint . && prettier --check .",
+    "prepare": "husky",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && vue-tsc --noEmit -p tsconfig.web.json"
   },

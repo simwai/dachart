@@ -9,7 +9,7 @@
 // caller, compile errors reported without running, run errors reported
 // alongside whatever the run produced.
 
-import { Session } from "openpinescript";
+import { Session } from "openpinescript"
 import type {
   Compiled,
   Drawing,
@@ -17,10 +17,10 @@ import type {
   InputView,
   RenderSeries,
   SimResult,
-} from "openpinescript";
+} from "openpinescript"
 
 /** One render point; the package root does not re-export this type. */
-type RenderPoint = RenderSeries["data"][number];
+type RenderPoint = RenderSeries["data"][number]
 
 import {
   MAX_SCRIPT_DRAWINGS,
@@ -35,34 +35,34 @@ import {
   type PineRunResult,
   type PineSeriesView,
   type PineTradeView,
-} from "../../shared/pine.js";
+} from "../../shared/pine.js"
 
 /** The engine types `SimResult.trades` as any[]; this is its real shape. */
 interface EngineTradeLike {
-  readonly id?: unknown;
-  readonly entryId?: unknown;
-  readonly exitId?: unknown;
-  readonly direction?: unknown;
-  readonly entryTime?: unknown;
-  readonly entryPrice?: unknown;
-  readonly exitTime?: unknown;
-  readonly exitPrice?: unknown;
-  readonly qty?: unknown;
-  readonly pnl?: unknown;
-  readonly entryBarIndex?: unknown;
-  readonly exitBarIndex?: unknown;
+  readonly id?: unknown
+  readonly entryId?: unknown
+  readonly exitId?: unknown
+  readonly direction?: unknown
+  readonly entryTime?: unknown
+  readonly entryPrice?: unknown
+  readonly exitTime?: unknown
+  readonly exitPrice?: unknown
+  readonly qty?: unknown
+  readonly pnl?: unknown
+  readonly entryBarIndex?: unknown
+  readonly exitBarIndex?: unknown
 }
 
 function toInputValue(value: unknown): PineInputValue {
   if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") {
-    return value;
+    return value
   }
-  return "";
+  return ""
 }
 
 /** Shared with the debugger module (Phase 4), which projects the same views. */
 export function toInputView(input: InputView): PineInputView {
-  const options = (input.options ?? []).map(toInputValue).filter((value) => value !== "");
+  const options = (input.options ?? []).map(toInputValue).filter((value) => value !== "")
   return {
     id: input.id,
     title: input.title,
@@ -75,7 +75,7 @@ export function toInputView(input: InputView): PineInputView {
     ...(options.length > 0 ? { options } : {}),
     ...(input.tooltip !== undefined ? { tooltip: input.tooltip } : {}),
     ...(input.group !== undefined ? { group: input.group } : {}),
-  };
+  }
 }
 
 /** Shared with the debugger module (Phase 4), which projects the same views. */
@@ -87,7 +87,7 @@ export function toErrorView(error: EngineError): PineErrorView {
     ...(error.line !== undefined ? { line: error.line } : {}),
     ...(error.col !== undefined ? { col: error.col } : {}),
     ...(error.bar !== undefined ? { bar: error.bar } : {}),
-  };
+  }
 }
 
 /** Shared with the debugger module (Phase 4), which projects the same views. */
@@ -96,21 +96,21 @@ export function exceptionError(phase: PineErrorView["phase"], error: unknown): P
     phase,
     message: error instanceof Error ? error.message : "The Pine engine failed unexpectedly.",
     severity: "error",
-  };
+  }
 }
 
 /** A non-finite value is Pine `na`; the wire form spells it as null. */
 function toPoint(point: RenderPoint): PinePoint {
   if (point === null) {
-    return null;
+    return null
   }
   if ("value" in point) {
     if (!Number.isFinite(point.value)) {
-      return null;
+      return null
     }
     return point.color !== undefined
       ? { value: point.value, color: point.color }
-      : { value: point.value };
+      : { value: point.value }
   }
   if ("open" in point) {
     if (
@@ -119,7 +119,7 @@ function toPoint(point: RenderPoint): PinePoint {
       !Number.isFinite(point.low) ||
       !Number.isFinite(point.close)
     ) {
-      return null;
+      return null
     }
     return point.color !== undefined
       ? {
@@ -129,9 +129,9 @@ function toPoint(point: RenderPoint): PinePoint {
           close: point.close,
           color: point.color,
         }
-      : { open: point.open, high: point.high, low: point.low, close: point.close };
+      : { open: point.open, high: point.high, low: point.low, close: point.close }
   }
-  return { color: point.color };
+  return { color: point.color }
 }
 
 function toSeriesView(series: RenderSeries): PineSeriesView {
@@ -146,7 +146,7 @@ function toSeriesView(series: RenderSeries): PineSeriesView {
     ...(series.location !== undefined ? { location: series.location } : {}),
     ...(series.text !== undefined ? { text: series.text } : {}),
     data: series.data.map(toPoint),
-  };
+  }
 }
 
 function toDrawingView(drawing: Drawing): PineDrawingView {
@@ -155,7 +155,7 @@ function toDrawingView(drawing: Drawing): PineDrawingView {
     kind: drawing.kind,
     bar: drawing.bar,
     props: drawing.props,
-  };
+  }
 }
 
 function toTradeView(trade: EngineTradeLike): PineTradeView | undefined {
@@ -168,7 +168,7 @@ function toTradeView(trade: EngineTradeLike): PineTradeView | undefined {
     typeof trade.pnl !== "number" ||
     (trade.direction !== "long" && trade.direction !== "short")
   ) {
-    return undefined;
+    return undefined
   }
   return {
     id: typeof trade.id === "string" ? trade.id : "",
@@ -183,7 +183,7 @@ function toTradeView(trade: EngineTradeLike): PineTradeView | undefined {
     ...(typeof trade.exitId === "string" ? { exitId: trade.exitId } : {}),
     ...(typeof trade.entryBarIndex === "number" ? { entryBarIndex: trade.entryBarIndex } : {}),
     ...(typeof trade.exitBarIndex === "number" ? { exitBarIndex: trade.exitBarIndex } : {}),
-  };
+  }
 }
 
 function emptyResult(compiled: Compiled, startedAt: number): PineRunResult {
@@ -206,15 +206,15 @@ function emptyResult(compiled: Compiled, startedAt: number): PineRunResult {
     warnings: [],
     barsProcessed: 0,
     elapsedMs: Date.now() - startedAt,
-  };
+  }
 }
 
 function projectResult(compiled: Compiled, result: SimResult, startedAt: number): PineRunResult {
-  const trades: PineTradeView[] = [];
+  const trades: PineTradeView[] = []
   for (const raw of result.trades as EngineTradeLike[]) {
-    const view = toTradeView(raw);
+    const view = toTradeView(raw)
     if (view) {
-      trades.push(view);
+      trades.push(view)
     }
   }
   const fills: PineFillView[] = result.fills.map((fill) => ({
@@ -223,8 +223,8 @@ function projectResult(compiled: Compiled, result: SimResult, startedAt: number)
     color: fill.color,
     title: fill.title,
     ...(fill.colors !== undefined ? { colors: fill.colors } : {}),
-  }));
-  const position = result.position;
+  }))
+  const position = result.position
   return {
     protocolVersion: PINE_PROTOCOL_VERSION,
     meta: compiled.meta
@@ -265,7 +265,7 @@ function projectResult(compiled: Compiled, result: SimResult, startedAt: number)
     warnings: result.warnings,
     barsProcessed: result.barsProcessed,
     elapsedMs: Date.now() - startedAt,
-  };
+  }
 }
 
 /**
@@ -274,15 +274,15 @@ function projectResult(compiled: Compiled, result: SimResult, startedAt: number)
  * way the Phase 0 harness classified them.
  */
 export function runPineScript(request: PineRunRequest): PineRunResult {
-  const startedAt = Date.now();
-  const session = new Session();
-  session.setChart({ symbol: request.symbol, timeframe: request.timeframe });
+  const startedAt = Date.now()
+  const session = new Session()
+  session.setChart({ symbol: request.symbol, timeframe: request.timeframe })
 
-  let compiled: Compiled;
+  let compiled: Compiled
   try {
     compiled = session.compile(request.source, {
       libraries: request.libraries ?? {},
-    });
+    })
   } catch (error) {
     return {
       protocolVersion: PINE_PROTOCOL_VERSION,
@@ -301,24 +301,24 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
       warnings: [],
       barsProcessed: 0,
       elapsedMs: Date.now() - startedAt,
-    };
+    }
   }
 
   if (compiled.errors.some((error) => error.severity === "error")) {
-    return emptyResult(compiled, startedAt);
+    return emptyResult(compiled, startedAt)
   }
 
   // Overrides apply by engine input id; unknown ids are dropped rather
   // than handed to the engine.
-  const knownIds = new Set(compiled.inputs.map((input) => input.id));
-  const overrides: Record<string, PineInputValue> = {};
+  const knownIds = new Set(compiled.inputs.map((input) => input.id))
+  const overrides: Record<string, PineInputValue> = {}
   for (const [id, value] of Object.entries(request.inputs)) {
     if (knownIds.has(id)) {
-      overrides[id] = value;
+      overrides[id] = value
     }
   }
   if (Object.keys(overrides).length > 0) {
-    session.setInputs(overrides);
+    session.setInputs(overrides)
   }
 
   try {
@@ -331,10 +331,10 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
         close: candle.close,
         volume: candle.volume,
       })),
-    );
-    return projectResult(compiled, result, startedAt);
+    )
+    return projectResult(compiled, result, startedAt)
   } catch (error) {
-    const base = emptyResult(compiled, startedAt);
-    return { ...base, errors: [...base.errors, exceptionError("runtime", error)] };
+    const base = emptyResult(compiled, startedAt)
+    return { ...base, errors: [...base.errors, exceptionError("runtime", error)] }
   }
 }

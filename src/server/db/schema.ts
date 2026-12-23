@@ -3,7 +3,7 @@
 // timestamps as TEXT holding Unix epoch seconds, foreign key columns named
 // fk_[table]_id and every foreign key indexed as idx_[table]_[columns].
 
-import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 export const user = sqliteTable(
   "user",
@@ -15,7 +15,7 @@ export const user = sqliteTable(
     updatedAt: text("updated_at").notNull(),
   },
   (table) => [uniqueIndex("idx_user_email").on(table.email)],
-);
+)
 
 export const candle = sqliteTable(
   "candle",
@@ -45,7 +45,7 @@ export const candle = sqliteTable(
       table.timeMs,
     ),
   ],
-);
+)
 
 export const layout = sqliteTable(
   "layout",
@@ -64,7 +64,7 @@ export const layout = sqliteTable(
     index("idx_layout_fk_user_id").on(table.userId),
     uniqueIndex("idx_layout_fk_user_id_name").on(table.userId, table.name),
   ],
-);
+)
 
 export const drawing = sqliteTable(
   "drawing",
@@ -85,7 +85,7 @@ export const drawing = sqliteTable(
     index("idx_drawing_fk_user_id").on(table.userId),
     uniqueIndex("idx_drawing_fk_layout_id").on(table.layoutId),
   ],
-);
+)
 
 export const watchlistItem = sqliteTable(
   "watchlist_item",
@@ -106,7 +106,7 @@ export const watchlistItem = sqliteTable(
       table.source,
     ),
   ],
-);
+)
 
 export const script = sqliteTable(
   "script",
@@ -125,11 +125,11 @@ export const script = sqliteTable(
     index("idx_script_fk_user_id").on(table.userId),
     uniqueIndex("idx_script_fk_user_id_name").on(table.userId, table.name),
   ],
-);
+)
 
-export type UserRow = typeof user.$inferSelect;
-export type CandleRow = typeof candle.$inferSelect;
-export type LayoutRow = typeof layout.$inferSelect;
-export type DrawingRow = typeof drawing.$inferSelect;
-export type WatchlistItemRow = typeof watchlistItem.$inferSelect;
-export type ScriptRow = typeof script.$inferSelect;
+export type UserRow = typeof user.$inferSelect
+export type CandleRow = typeof candle.$inferSelect
+export type LayoutRow = typeof layout.$inferSelect
+export type DrawingRow = typeof drawing.$inferSelect
+export type WatchlistItemRow = typeof watchlistItem.$inferSelect
+export type ScriptRow = typeof script.$inferSelect

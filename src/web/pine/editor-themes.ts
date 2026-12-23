@@ -19,29 +19,29 @@ export type TokenKind =
   | "operator"
   | "punctuation"
   | "variable"
-  | "plain";
+  | "plain"
 
 export interface TokenStyle {
-  readonly color: string;
-  readonly italic?: boolean;
+  readonly color: string
+  readonly italic?: boolean
 }
 
 export interface EditorTheme {
-  readonly id: string;
-  readonly label: string;
+  readonly id: string
+  readonly label: string
   /** Editor surface the code sits on. */
-  readonly background: string;
+  readonly background: string
   /** Gutter (line numbers) surface. */
-  readonly gutterBackground: string;
+  readonly gutterBackground: string
   /** Default text (identifiers not otherwise classified). */
-  readonly foreground: string;
-  readonly lineNumber: string;
+  readonly foreground: string
+  readonly lineNumber: string
   /** Current-line highlight, translucent. */
-  readonly activeLine: string;
-  readonly selection: string;
-  readonly caret: string;
-  readonly error: string;
-  readonly tokens: Readonly<Record<TokenKind, TokenStyle>>;
+  readonly activeLine: string
+  readonly selection: string
+  readonly caret: string
+  readonly error: string
+  readonly tokens: Readonly<Record<TokenKind, TokenStyle>>
 }
 
 export const CATPPUCCIN_MOCHA: EditorTheme = {
@@ -69,7 +69,7 @@ export const CATPPUCCIN_MOCHA: EditorTheme = {
     variable: { color: "#cdd6f4" },
     plain: { color: "#cdd6f4" },
   },
-};
+}
 
 export const MONOKAI: EditorTheme = {
   id: "monokai",
@@ -96,7 +96,7 @@ export const MONOKAI: EditorTheme = {
     variable: { color: "#f8f8f2" },
     plain: { color: "#f8f8f2" },
   },
-};
+}
 
 export const GITHUB_DARK: EditorTheme = {
   id: "github-dark",
@@ -123,7 +123,7 @@ export const GITHUB_DARK: EditorTheme = {
     variable: { color: "#e6edf3" },
     plain: { color: "#e6edf3" },
   },
-};
+}
 
 export const ONE_DARK: EditorTheme = {
   id: "one-dark",
@@ -150,7 +150,7 @@ export const ONE_DARK: EditorTheme = {
     variable: { color: "#abb2bf" },
     plain: { color: "#abb2bf" },
   },
-};
+}
 
 export const SHADES_OF_PURPLE: EditorTheme = {
   id: "shades-of-purple",
@@ -177,7 +177,7 @@ export const SHADES_OF_PURPLE: EditorTheme = {
     variable: { color: "#ffffff" },
     plain: { color: "#ffffff" },
   },
-};
+}
 
 /** The theme set, in picker order; the first entry is the default. */
 export const EDITOR_THEMES: readonly EditorTheme[] = [
@@ -186,10 +186,10 @@ export const EDITOR_THEMES: readonly EditorTheme[] = [
   GITHUB_DARK,
   ONE_DARK,
   SHADES_OF_PURPLE,
-];
+]
 
-export const DEFAULT_EDITOR_THEME_ID = CATPPUCCIN_MOCHA.id;
+export const DEFAULT_EDITOR_THEME_ID = CATPPUCCIN_MOCHA.id
 
 export function editorThemeById(id: string): EditorTheme {
-  return EDITOR_THEMES.find((theme) => theme.id === id) ?? CATPPUCCIN_MOCHA;
+  return EDITOR_THEMES.find((theme) => theme.id === id) ?? CATPPUCCIN_MOCHA
 }

@@ -4,23 +4,23 @@
 // (12-api-architecture).
 
 export interface ProblemDetails {
-  readonly type: string;
-  readonly title: string;
-  readonly status: number;
-  readonly detail: string;
-  readonly instance: string;
+  readonly type: string
+  readonly title: string
+  readonly status: number
+  readonly detail: string
+  readonly instance: string
 }
 
 /** An error that maps directly onto an HTTP problem response. */
 export class HttpProblem extends Error {
-  readonly status: number;
-  readonly title: string;
+  readonly status: number
+  readonly title: string
 
   constructor(status: number, title: string, detail: string) {
-    super(detail);
-    this.name = "HttpProblem";
-    this.status = status;
-    this.title = title;
+    super(detail)
+    this.name = "HttpProblem"
+    this.status = status
+    this.title = title
   }
 
   /** Render for the request that failed; `instance` is its path. */
@@ -31,13 +31,13 @@ export class HttpProblem extends Error {
       status: this.status,
       detail: this.message,
       instance,
-    };
+    }
   }
 }
 
 export function problemFromUnknown(error: unknown, instance: string): ProblemDetails {
   if (error instanceof HttpProblem) {
-    return error.toProblem(instance);
+    return error.toProblem(instance)
   }
   return {
     type: "about:blank",
@@ -45,5 +45,5 @@ export function problemFromUnknown(error: unknown, instance: string): ProblemDet
     status: 500,
     detail: "An unexpected error occurred.",
     instance,
-  };
+  }
 }

@@ -4,81 +4,81 @@
 // cache); layout changes go through the layout store (which persists them).
 // Clicking the pane makes it the active one -- the watchlist loads into it.
 
-import { PhChartBar, PhChartLineUp, PhMagnifyingGlass, PhX } from "@phosphor-icons/vue";
-import type { LogicalRange } from "lightweight-charts";
-import { computed, onMounted, ref, watch } from "vue";
+import { PhChartBar, PhChartLineUp, PhMagnifyingGlass, PhX } from "@phosphor-icons/vue"
+import type { LogicalRange } from "lightweight-charts"
+import { computed, onMounted, ref, watch } from "vue"
 
-import type { SymbolHit } from "../../shared/api-types.js";
-import { CRYPTO_TIMEFRAMES, type Candle } from "../../shared/candle.js";
-import { toHeikinAshi } from "../../shared/heikin-ashi.js";
-import type { ChartType, PaneState } from "../../shared/layout.js";
-import { CHART_THEME } from "../chart-theme";
-import { buildGraphicsItems } from "../pine/script-graphics";
-import { useAuthStore } from "../stores/auth-store";
-import { useDrawingStore } from "../stores/drawing-store";
-import { useLayoutStore } from "../stores/layout-store";
-import { useMarketStore } from "../stores/market-store";
-import { usePineStore } from "../stores/pine-store";
-import AppButton from "./app-button.vue";
-import CandleChart, { type HoverBar, type TradeMarker } from "./candle-chart.vue";
-import DataWindow from "./data-window.vue";
-import DrawingToolbar from "./drawing-toolbar.vue";
-import StrategyTester from "./strategy-tester.vue";
-import SubPaneChart from "./sub-pane-chart.vue";
-import SymbolSearch from "./symbol-search.vue";
+import type { SymbolHit } from "../../shared/api-types.js"
+import { CRYPTO_TIMEFRAMES, type Candle } from "../../shared/candle.js"
+import { toHeikinAshi } from "../../shared/heikin-ashi.js"
+import type { ChartType, PaneState } from "../../shared/layout.js"
+import { CHART_THEME } from "../chart-theme"
+import { buildGraphicsItems } from "../pine/script-graphics"
+import { useAuthStore } from "../stores/auth-store"
+import { useDrawingStore } from "../stores/drawing-store"
+import { useLayoutStore } from "../stores/layout-store"
+import { useMarketStore } from "../stores/market-store"
+import { usePineStore } from "../stores/pine-store"
+import AppButton from "./app-button.vue"
+import CandleChart, { type HoverBar, type TradeMarker } from "./candle-chart.vue"
+import DataWindow from "./data-window.vue"
+import DrawingToolbar from "./drawing-toolbar.vue"
+import StrategyTester from "./strategy-tester.vue"
+import SubPaneChart from "./sub-pane-chart.vue"
+import SymbolSearch from "./symbol-search.vue"
 
 interface Props {
-  index: number;
-  pane: PaneState;
-  removable: boolean;
+  index: number
+  pane: PaneState
+  removable: boolean
 }
 
-const props = defineProps<Props>();
+const props = defineProps<Props>()
 
-const emit = defineEmits<{ activate: [] }>();
+const emit = defineEmits<{ activate: [] }>()
 
-const auth = useAuthStore();
-const layout = useLayoutStore();
-const market = useMarketStore();
-const pine = usePineStore();
-const drawing = useDrawingStore();
+const auth = useAuthStore()
+const layout = useLayoutStore()
+const market = useMarketStore()
+const pine = usePineStore()
+const drawing = useDrawingStore()
 
 /** This pane's manual drawings, from the layout-wide drawing store. */
-const _paneDrawings = computed(() => drawing.drawingsForPane(props.index));
+const _paneDrawings = computed(() => drawing.drawingsForPane(props.index))
 
-const _searchOpen = ref(false);
-const _hover = ref<HoverBar | undefined>(undefined);
-const _mainChart = ref<InstanceType<typeof CandleChart> | undefined>(undefined);
-const _subChart = ref<InstanceType<typeof SubPaneChart> | undefined>(undefined);
-let _syncingRange = false;
+const _searchOpen = ref(false)
+const _hover = ref<HoverBar | undefined>(undefined)
+const _mainChart = ref<InstanceType<typeof CandleChart> | undefined>(undefined)
+const _subChart = ref<InstanceType<typeof SubPaneChart> | undefined>(undefined)
+let _syncingRange = false
 
-const _raw = computed(() => market.seriesFor(props.pane));
-const _rawLive = computed(() => market.liveFor(props.pane));
+const _raw = computed(() => market.seriesFor(props.pane))
+const _rawLive = computed(() => market.liveFor(props.pane))
 
 const _display = computed<readonly Candle[]>(() =>
   props.pane.chartType === "heikin-ashi" ? toHeikinAshi(_raw.value) : _raw.value,
-);
+)
 
 const _displayLive = computed<Candle | undefined>(() => {
-  const live = _rawLive.value;
+  const live = _rawLive.value
   if (!live) {
-    return undefined;
+    return undefined
   }
   if (props.pane.chartType !== "heikin-ashi") {
-    return live;
+    return live
   }
   // The HA live bar is the HA transform of the raw series plus the live bar.
-  const combined = toHeikinAshi([..._raw.value, live]);
-  return combined[combined.length - 1];
-});
+  const combined = toHeikinAshi([..._raw.value, live])
+  return combined[combined.length - 1]
+})
 
 const _windowBar = computed<HoverBar | undefined>(() => {
   if (_hover.value) {
-    return _hover.value;
+    return _hover.value
   }
-  const last = _displayLive.value ?? _display.value[_display.value.length - 1];
+  const last = _displayLive.value ?? _display.value[_display.value.length - 1]
   if (!last) {
-    return undefined;
+    return undefined
   }
   return {
     timeMs: last.timeMs,
@@ -86,74 +86,72 @@ const _windowBar = computed<HoverBar | undefined>(() => {
     high: last.high,
     low: last.low,
     close: last.close,
-  };
-});
+  }
+})
 
 const _isLive = computed(
   () =>
     props.pane.source === "bybit" && market.streamState === "live" && _rawLive.value !== undefined,
-);
+)
 
-const _chartHeight = computed(() => (layout.panes.length <= 2 ? 340 : 280));
+const _chartHeight = computed(() => (layout.panes.length <= 2 ? 340 : 280))
 
 // --- Pine layer (only on the pane the last run targeted) ---
 
 const _pineResult = computed(() =>
   pine.resultPane === props.index && pine.status !== "idle" ? pine.result : undefined,
-);
+)
 
-const _mainSeries = computed(
-  () => _pineResult.value?.series.filter((s) => s.pane === "main") ?? [],
-);
-const _subSeries = computed(() => _pineResult.value?.series.filter((s) => s.pane === "sub") ?? []);
-const _runCandles = computed(() => pine.runCandles);
-const _barTimes = computed(() => _runCandles.value.map((candle) => candle.time / 1000));
+const _mainSeries = computed(() => _pineResult.value?.series.filter((s) => s.pane === "main") ?? [])
+const _subSeries = computed(() => _pineResult.value?.series.filter((s) => s.pane === "sub") ?? [])
+const _runCandles = computed(() => pine.runCandles)
+const _barTimes = computed(() => _runCandles.value.map((candle) => candle.time / 1000))
 
 const _mainGraphics = computed(() => {
-  const result = _pineResult.value;
+  const result = _pineResult.value
   if (!result) {
-    return undefined;
+    return undefined
   }
   return buildGraphicsItems(
     result.meta?.overlay ? result.drawings : [],
     result.fills,
     _mainSeries.value,
     _runCandles.value,
-  );
-});
+  )
+})
 
 const _subGraphics = computed(() => {
-  const result = _pineResult.value;
+  const result = _pineResult.value
   if (!result) {
-    return undefined;
+    return undefined
   }
   return buildGraphicsItems(
     result.meta?.overlay ? [] : result.drawings,
     result.fills,
     _subSeries.value,
     _runCandles.value,
-  );
-});
+  )
+})
 
 const _hasSubPane = computed(
   () => _subSeries.value.length > 0 || (_subGraphics.value?.items.length ?? 0) > 0,
-);
+)
 
 // The debugger's halted bar on this pane, as a chart marker time.
 const _debugTimeMs = computed<number | undefined>(() => {
-  const halt = pine.debugHalt;
+  const halt = pine.debugHalt
   if (!halt || pine.debugPane !== props.index || pine.debugStatus !== "halted") {
-    return undefined;
+    return undefined
   }
-  return pine.debugCandles[halt.bar]?.time;
-});
+  return pine.debugCandles[halt.bar]?.time
+})
 
 const _tradeMarkers = computed<readonly TradeMarker[]>(() => {
-  const result = _pineResult.value;
+  const result = _pineResult.value
   if (!result || result.meta?.kind !== "strategy") {
-    return [];
+    return []
   }
-  const markers: TradeMarker[] = [];
+  const markers: TradeMarker[] = []
   for (const trade of result.trades) {
     markers.push({
       timeMs: trade.entryTimeMs,
@@ -161,16 +159,16 @@ const _tradeMarkers = computed<readonly TradeMarker[]>(() => {
       shape: trade.direction === "long" ? "arrowUp" : "arrowDown",
       color: trade.direction === "long" ? CHART_THEME.up : CHART_THEME.down,
       text: trade.entryId ?? "Entry",
-    });
+    })
     markers.push({
       timeMs: trade.exitTimeMs,
       position: trade.direction === "long" ? "aboveBar" : "belowBar",
       shape: trade.direction === "long" ? "arrowDown" : "arrowUp",
       color: trade.direction === "long" ? CHART_THEME.up : CHART_THEME.down,
       text: trade.exitId ?? "Exit",
-    });
+    })
   }
-  const open = result.openPosition;
+  const open = result.openPosition
   if (open?.entryTimeMs !== undefined) {
     markers.push({
       timeMs: open.entryTimeMs,
@@ -178,53 +176,53 @@ const _tradeMarkers = computed<readonly TradeMarker[]>(() => {
       shape: open.size > 0 ? "arrowUp" : "arrowDown",
       color: open.size > 0 ? CHART_THEME.up : CHART_THEME.down,
       text: "Open",
-    });
+    })
   }
-  return markers;
-});
+  return markers
+})
 
 function onMainRange(range: LogicalRange | null): void {
   if (_syncingRange) {
-    return;
+    return
   }
-  _syncingRange = true;
-  _subChart.value?.applyRange(range);
-  _syncingRange = false;
+  _syncingRange = true
+  _subChart.value?.applyRange(range)
+  _syncingRange = false
 }
 
 function onSubRange(range: LogicalRange | null): void {
   if (_syncingRange) {
-    return;
+    return
   }
-  _syncingRange = true;
-  _mainChart.value?.applyRange(range);
-  _syncingRange = false;
+  _syncingRange = true
+  _mainChart.value?.applyRange(range)
+  _syncingRange = false
 }
 
 function _load(): void {
-  const token = auth.accessToken;
+  const token = auth.accessToken
   if (token) {
-    void market.loadSeries(token, props.pane);
+    void market.loadSeries(token, props.pane)
   }
 }
 
-onMounted(_load);
+onMounted(_load)
 
-watch(() => [props.pane.symbolId, props.pane.source, props.pane.timeframe], _load);
+watch(() => [props.pane.symbolId, props.pane.source, props.pane.timeframe], _load)
 
 function onTimeframe(event: Event): void {
   layout.updatePane(props.index, {
     timeframe: (event.target as HTMLSelectElement).value,
-  });
+  })
 }
 
 function onChartType(chartType: ChartType): void {
-  layout.updatePane(props.index, { chartType });
+  layout.updatePane(props.index, { chartType })
 }
 
 function onSelectSymbol(hit: SymbolHit): void {
-  _searchOpen.value = false;
-  layout.updatePane(props.index, { symbolId: hit.symbolId, source: hit.source });
+  _searchOpen.value = false
+  layout.updatePane(props.index, { symbolId: hit.symbolId, source: hit.source })
 }
 </script>
 

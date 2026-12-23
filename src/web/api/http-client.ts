@@ -3,23 +3,23 @@
 // Non-2xx responses carry RFC 7807 problem+json (type, title, status,
 // detail, instance); the detail becomes the error.
 
-import { err, ok, type Result } from "super-result";
+import { err, ok, type Result } from "super-result"
 
 /** The RFC 7807 problem body every API error response carries. */
 interface ProblemBody {
-  readonly type?: string;
-  readonly title?: string;
-  readonly status?: number;
-  readonly detail?: string;
-  readonly instance?: string;
+  readonly type?: string
+  readonly title?: string
+  readonly status?: number
+  readonly detail?: string
+  readonly instance?: string
 }
 
 async function parseProblem(response: Response): Promise<Error> {
   try {
-    const body = (await response.json()) as ProblemBody;
-    return new Error(body.detail ?? body.title ?? `request failed with ${response.status}`);
+    const body = (await response.json()) as ProblemBody
+    return new Error(body.detail ?? body.title ?? `request failed with ${response.status}`)
   } catch {
-    return new Error(`request failed with ${response.status}`);
+    return new Error(`request failed with ${response.status}`)
   }
 }
 
@@ -28,28 +28,28 @@ async function request<T>(
   init: RequestInit,
   token?: string,
 ): Promise<Result<T, Error>> {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const headers: Record<string, string> = { "content-type": "application/json" }
   if (token !== undefined) {
-    headers["authorization"] = `Bearer ${token}`;
+    headers["authorization"] = `Bearer ${token}`
   }
-  let response: Response;
+  let response: Response
   try {
-    response = await fetch(path, { ...init, headers });
+    response = await fetch(path, { ...init, headers })
   } catch (error) {
-    return err(error instanceof Error ? error : new Error("network request failed"));
+    return err(error instanceof Error ? error : new Error("network request failed"))
   }
   if (!response.ok) {
-    return err(await parseProblem(response));
+    return err(await parseProblem(response))
   }
   try {
-    return ok((await response.json()) as T);
+    return ok((await response.json()) as T)
   } catch {
-    return err(new Error("response was not valid JSON"));
+    return err(new Error("response was not valid JSON"))
   }
 }
 
 export function getJson<T>(path: string, token: string): Promise<Result<T, Error>> {
-  return request<T>(path, { method: "GET" }, token);
+  return request<T>(path, { method: "GET" }, token)
 }
 
 export function postJson<T>(
@@ -57,24 +57,24 @@ export function postJson<T>(
   body: unknown,
   token?: string,
 ): Promise<Result<T, Error>> {
-  return request<T>(path, { method: "POST", body: JSON.stringify(body) }, token);
+  return request<T>(path, { method: "POST", body: JSON.stringify(body) }, token)
 }
 
 export function putJson<T>(path: string, body: unknown, token: string): Promise<Result<T, Error>> {
-  return request<T>(path, { method: "PUT", body: JSON.stringify(body) }, token);
+  return request<T>(path, { method: "PUT", body: JSON.stringify(body) }, token)
 }
 
 /** DELETE with a 204 (empty) success body. */
 export async function deleteJson(path: string, token: string): Promise<Result<void, Error>> {
-  const headers: Record<string, string> = { authorization: `Bearer ${token}` };
-  let response: Response;
+  const headers: Record<string, string> = { authorization: `Bearer ${token}` }
+  let response: Response
   try {
-    response = await fetch(path, { method: "DELETE", headers });
+    response = await fetch(path, { method: "DELETE", headers })
   } catch (error) {
-    return err(error instanceof Error ? error : new Error("network request failed"));
+    return err(error instanceof Error ? error : new Error("network request failed"))
   }
   if (!response.ok) {
-    return err(await parseProblem(response));
+    return err(await parseProblem(response))
   }
-  return ok(undefined);
+  return ok(undefined)
 }

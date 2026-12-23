@@ -9,34 +9,34 @@
 // pine-debugger.ts: a fresh host-owned bar loop per action, here in the
 // worker, so a long re-run to a late bar never blocks the UI either.
 
-import type { PineWorkerRequest, PineWorkerResponse } from "../../shared/pine.js";
-import { debugPineScript } from "./pine-debugger";
-import { runPineScript } from "./pine-runner";
+import type { PineWorkerRequest, PineWorkerResponse } from "../../shared/pine.js"
+import { debugPineScript } from "./pine-debugger"
+import { runPineScript } from "./pine-runner"
 
 interface WorkerScope {
-  onmessage: ((event: MessageEvent<PineWorkerRequest>) => void) | null;
-  postMessage: (message: PineWorkerResponse) => void;
+  onmessage: ((event: MessageEvent<PineWorkerRequest>) => void) | null
+  postMessage: (message: PineWorkerResponse) => void
 }
 
 // The worker global is not the DOM window; narrow it to the two members
 // this entry uses instead of pulling in the full worker lib types.
-const scope = self as unknown as WorkerScope;
+const scope = self as unknown as WorkerScope
 
 scope.onmessage = (event) => {
-  const message = event.data;
+  const message = event.data
   try {
     if (message.kind === "debug") {
-      const result = debugPineScript(message.request);
-      scope.postMessage({ kind: "debug-result", id: message.id, result });
-      return;
+      const result = debugPineScript(message.request)
+      scope.postMessage({ kind: "debug-result", id: message.id, result })
+      return
     }
-    const result = runPineScript(message.request);
-    scope.postMessage({ kind: "result", id: message.id, result });
+    const result = runPineScript(message.request)
+    scope.postMessage({ kind: "result", id: message.id, result })
   } catch (error) {
     scope.postMessage({
       kind: "failure",
       id: message.id,
       message: error instanceof Error ? error.message : "The Pine worker failed unexpectedly.",
-    });
+    })
   }
-};
+}

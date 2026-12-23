@@ -6,15 +6,15 @@
 
 export interface PageRequest {
   /** Id the previous page ended at; undefined asks for the first page. */
-  readonly cursor: number | undefined;
+  readonly cursor: number | undefined
   /** Maximum number of items on the page (already bounded by the caller). */
-  readonly limit: number;
+  readonly limit: number
 }
 
 export interface Page<T> {
-  readonly items: readonly T[];
+  readonly items: readonly T[]
   /** Id the next page continues after; null when this page is the last. */
-  readonly nextCursor: number | null;
+  readonly nextCursor: number | null
 }
 
 /**
@@ -27,10 +27,10 @@ export function cutPage<T extends { readonly id: number }>(
   rows: readonly T[],
   limit: number,
 ): Page<T> {
-  const pageRows = rows.slice(0, limit);
-  const last = pageRows[pageRows.length - 1];
+  const pageRows = rows.slice(0, limit)
+  const last = pageRows[pageRows.length - 1]
   return {
     items: pageRows,
     nextCursor: rows.length > limit && last !== undefined ? last.id : null,
-  };
+  }
 }

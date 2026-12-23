@@ -8,84 +8,79 @@
 // must convert through. Visible range syncs with the main chart via the
 // pane component, both ways.
 
-import {
-  createChart,
-  type IChartApi,
-  type ISeriesApi,
-  type LogicalRange,
-} from "lightweight-charts";
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { createChart, type IChartApi, type ISeriesApi, type LogicalRange } from "lightweight-charts"
+import { onMounted, onUnmounted, ref, watch } from "vue"
 
-import type { PineCandle, PineSeriesView } from "../../shared/pine.js";
-import { CHART_THEME } from "../chart-theme";
-import { PlotSeriesManager } from "../pine/chart-series";
+import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
+import { CHART_THEME } from "../chart-theme"
+import { PlotSeriesManager } from "../pine/chart-series"
 import {
   ScriptGraphicsPrimitive,
   type GraphicsItem,
   type GraphicsStore,
-} from "../pine/script-graphics";
+} from "../pine/script-graphics"
 
 interface Props {
-  series: readonly PineSeriesView[];
-  candles: readonly PineCandle[];
-  graphicsItems?: readonly GraphicsItem[] | undefined;
-  graphicsBarTimes?: readonly number[] | undefined;
-  height?: number | undefined;
+  series: readonly PineSeriesView[]
+  candles: readonly PineCandle[]
+  graphicsItems?: readonly GraphicsItem[] | undefined
+  graphicsBarTimes?: readonly number[] | undefined
+  height?: number | undefined
 }
 
-const props = withDefaults(defineProps<Props>(), { height: 150 });
+const props = withDefaults(defineProps<Props>(), { height: 150 })
 
-const emit = defineEmits<{ rangeChange: [range: LogicalRange | null] }>();
+const emit = defineEmits<{ rangeChange: [range: LogicalRange | null] }>()
 
-const container = ref<HTMLDivElement | undefined>(undefined);
-let _chart: IChartApi | undefined;
-let _manager: PlotSeriesManager | undefined;
-let _resizeObserver: ResizeObserver | undefined;
-const _graphicsStore: GraphicsStore = { items: [], barTimesSec: [] };
-let _bottomPrimitive: ScriptGraphicsPrimitive | undefined;
-let _topPrimitive: ScriptGraphicsPrimitive | undefined;
-let _primitiveHost: ISeriesApi<"Line" | "Histogram" | "Candlestick"> | undefined;
+const container = ref<HTMLDivElement | undefined>(undefined)
+let _chart: IChartApi | undefined
+let _manager: PlotSeriesManager | undefined
+let _resizeObserver: ResizeObserver | undefined
+const _graphicsStore: GraphicsStore = { items: [], barTimesSec: [] }
+let _bottomPrimitive: ScriptGraphicsPrimitive | undefined
+let _topPrimitive: ScriptGraphicsPrimitive | undefined
+let _primitiveHost: ISeriesApi<"Line" | "Histogram" | "Candlestick"> | undefined
 
 function syncPrimitiveHost(): void {
-  const host = _manager?.firstRenderSeries();
+  const host = _manager?.firstRenderSeries()
   if (host === _primitiveHost) {
-    _bottomPrimitive?.requestRedraw();
-    _topPrimitive?.requestRedraw();
-    return;
+    _bottomPrimitive?.requestRedraw()
+    _topPrimitive?.requestRedraw()
+    return
   }
   if (_primitiveHost && _bottomPrimitive && _topPrimitive) {
-    _primitiveHost.detachPrimitive(_bottomPrimitive);
-    _primitiveHost.detachPrimitive(_topPrimitive);
+    _primitiveHost.detachPrimitive(_bottomPrimitive)
+    _primitiveHost.detachPrimitive(_topPrimitive)
   }
-  _primitiveHost = host;
+  _primitiveHost = host
   if (host && _bottomPrimitive && _topPrimitive) {
-    host.attachPrimitive(_bottomPrimitive);
-    host.attachPrimitive(_topPrimitive);
+    host.attachPrimitive(_bottomPrimitive)
+    host.attachPrimitive(_topPrimitive)
   }
 }
 
 function applyAll(): void {
   if (!_manager || !_chart) {
-    return;
+    return
   }
-  _manager.setSeries(props.series, props.candles);
-  _graphicsStore.items = props.graphicsItems ?? [];
-  _graphicsStore.barTimesSec = props.graphicsBarTimes ?? [];
-  syncPrimitiveHost();
-  _chart.timeScale().scrollToRealTime();
+  _manager.setSeries(props.series, props.candles)
+  _graphicsStore.items = props.graphicsItems ?? []
+  _graphicsStore.barTimesSec = props.graphicsBarTimes ?? []
+  syncPrimitiveHost()
+  _chart.timeScale().scrollToRealTime()
 }
 
 function applyRange(range: LogicalRange | null): void {
   if (_chart && range) {
-    _chart.timeScale().setVisibleLogicalRange(range);
+    _chart.timeScale().setVisibleLogicalRange(range)
   }
 }
 
-defineExpose({ applyRange });
+defineExpose({ applyRange })
 
 onMounted(() => {
   if (!container.value) {
-    return;
+    return
   }
   _chart = createChart(container.value, {
     height: props.height,
@@ -103,37 +98,37 @@ onMounted(() => {
       horzLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
     },
     timeScale: { timeVisible: true, secondsVisible: false },
-  });
-  _manager = new PlotSeriesManager(_chart, () => undefined);
-  _bottomPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "bottom");
-  _topPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "top");
+  })
+  _manager = new PlotSeriesManager(_chart, () => undefined)
+  _bottomPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "bottom")
+  _topPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "top")
   _chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-    emit("rangeChange", range);
-  });
-  applyAll();
+    emit("rangeChange", range)
+  })
+  applyAll()
   _resizeObserver = new ResizeObserver((entries) => {
-    const entry = entries[0];
+    const entry = entries[0]
     if (entry && _chart) {
-      _chart.applyOptions({ width: entry.contentRect.width });
+      _chart.applyOptions({ width: entry.contentRect.width })
     }
-  });
-  _resizeObserver.observe(container.value);
-});
+  })
+  _resizeObserver.observe(container.value)
+})
 
-watch(() => [props.series, props.candles, props.graphicsItems], applyAll, { deep: false });
+watch(() => [props.series, props.candles, props.graphicsItems], applyAll, { deep: false })
 
 onUnmounted(() => {
-  _resizeObserver?.disconnect();
+  _resizeObserver?.disconnect()
   if (_primitiveHost && _bottomPrimitive && _topPrimitive) {
-    _primitiveHost.detachPrimitive(_bottomPrimitive);
-    _primitiveHost.detachPrimitive(_topPrimitive);
+    _primitiveHost.detachPrimitive(_bottomPrimitive)
+    _primitiveHost.detachPrimitive(_topPrimitive)
   }
-  _manager?.dispose();
-  _chart?.remove();
-  _chart = undefined;
-  _manager = undefined;
-  _primitiveHost = undefined;
-});
+  _manager?.dispose()
+  _chart?.remove()
+  _chart = undefined
+  _manager = undefined
+  _primitiveHost = undefined
+})
 </script>
 
 <template>

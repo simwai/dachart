@@ -13,24 +13,24 @@ import {
   PhMagnet,
   PhPercent,
   PhTrash,
-} from "@phosphor-icons/vue";
-import { computed } from "vue";
+} from "@phosphor-icons/vue"
+import { computed } from "vue"
 
-import { useDrawingStore } from "../stores/drawing-store";
-import AppButton from "./app-button.vue";
+import { useDrawingStore } from "../stores/drawing-store"
+import AppButton from "./app-button.vue"
 
 interface Props {
-  paneIndex: number;
+  paneIndex: number
 }
 
-const props = defineProps<Props>();
+const props = defineProps<Props>()
 
-const drawing = useDrawingStore();
+const drawing = useDrawingStore()
 
 const _selectedInPane = computed(() => {
-  const selected = drawing.drawings.find((entry) => entry.id === drawing.selectedId);
-  return selected !== undefined && selected.paneIndex === props.paneIndex;
-});
+  const selected = drawing.drawings.find((entry) => entry.id === drawing.selectedId)
+  return selected !== undefined && selected.paneIndex === props.paneIndex
+})
 </script>
 
 <template>
