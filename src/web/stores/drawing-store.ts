@@ -21,7 +21,7 @@ export type DrawingTool = "cursor" | "trendline" | "ray" | "fib";
 const SAVE_DEBOUNCE_MS = 700;
 
 export const useDrawingStore = defineStore("drawing", () => {
-  const _layoutId = ref<number | undefined>(undefined);
+  const _layoutId = ref<string | undefined>(undefined);
   const _drawings = ref<readonly Drawing[]>([]);
   const _tool = ref<DrawingTool>("cursor");
   const _magnet = ref(true);
@@ -52,10 +52,13 @@ export const useDrawingStore = defineStore("drawing", () => {
   }
 
   /** Load the drawings of a saved layout and adopt them. */
-  async function load(token: string, nextLayoutId: number): Promise<void> {
+  async function load(token: string, nextLayoutId: string): Promise<void> {
     _token = token;
     _layoutId.value = nextLayoutId;
-    const result = await getJson<DrawingsResponse>(`/api/layouts/${nextLayoutId}/drawings`, token);
+    const result = await getJson<DrawingsResponse>(
+      `/api/v1/layouts/${nextLayoutId}/drawings`,
+      token,
+    );
     if (!result.ok) {
       _error.value = result.error.message;
       return;
@@ -70,14 +73,17 @@ export const useDrawingStore = defineStore("drawing", () => {
    * set is pushed up instead of being discarded; otherwise the server
    * set wins. Calling it again for the layout already attached is a no-op.
    */
-  async function attachLayout(token: string, nextLayoutId: number): Promise<void> {
+  async function attachLayout(token: string, nextLayoutId: string): Promise<void> {
     if (_layoutId.value === nextLayoutId && _token === token) {
       return;
     }
     _token = token;
     // Set synchronously so a concurrent call for the same layout no-ops.
     _layoutId.value = nextLayoutId;
-    const result = await getJson<DrawingsResponse>(`/api/layouts/${nextLayoutId}/drawings`, token);
+    const result = await getJson<DrawingsResponse>(
+      `/api/v1/layouts/${nextLayoutId}/drawings`,
+      token,
+    );
     if (!result.ok) {
       _error.value = result.error.message;
       return;
@@ -153,7 +159,7 @@ export const useDrawingStore = defineStore("drawing", () => {
     }
     const body: SaveDrawingsRequest = { drawings: _drawings.value };
     const result = await putJson<DrawingsResponse>(
-      `/api/layouts/${targetId}/drawings`,
+      `/api/v1/layouts/${targetId}/drawings`,
       body,
       token,
     );

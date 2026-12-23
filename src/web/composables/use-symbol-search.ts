@@ -1,5 +1,5 @@
 // Symbol search behaviour for the search box: debounced queries against
-// /api/symbols/search, stale responses dropped by request order. Stateless
+// /api/v1/symbols/search, stale responses dropped by request order. Stateless
 // per component instance -- each search box owns its own composable.
 
 import { ref, watch } from "vue";
@@ -26,7 +26,7 @@ export function useSymbolSearch(token: () => string | undefined) {
     }
     loading.value = true;
     const result = await getJson<SymbolSearchResponse>(
-      `/api/symbols/search?q=${encodeURIComponent(currentQuery)}`,
+      `/api/v1/symbols/search?q=${encodeURIComponent(currentQuery)}`,
       accessToken,
     );
     if (requestId !== _requestId) {

@@ -29,7 +29,7 @@ function onAdd(hit: SymbolHit): void {
   }
 }
 
-function onRemove(itemId: number): void {
+function onRemove(itemId: string): void {
   const token = auth.accessToken;
   if (token) {
     void watchlist.remove(token, itemId);

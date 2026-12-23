@@ -50,7 +50,7 @@ function loadBreakpointMap(): Record<string, number[]> {
 
 export const usePineStore = defineStore("pine", () => {
   const _scripts = ref<readonly ScriptView[]>([]);
-  const _activeId = ref<number | undefined>(undefined);
+  const _activeId = ref<string | undefined>(undefined);
   const _name = ref("Untitled script");
   const _source = ref("");
   /** The last saved snapshot; undefined while the draft was never saved. */
@@ -124,15 +124,15 @@ export const usePineStore = defineStore("pine", () => {
   const inputs = computed<readonly PineInputView[]>(() => _result.value?.inputs ?? []);
 
   async function load(token: string): Promise<void> {
-    const result = await getJson<ScriptListResponse>("/api/scripts", token);
+    const result = await getJson<ScriptListResponse>("/api/v1/scripts", token);
     if (!result.ok) {
       _error.value = result.error.message;
       return;
     }
-    _scripts.value = result.value.scripts;
+    _scripts.value = result.value.data;
   }
 
-  function selectScript(id: number): void {
+  function selectScript(id: string): void {
     const script = _scripts.value.find((entry) => entry.id === id);
     if (!script) {
       return;
@@ -169,8 +169,8 @@ export const usePineStore = defineStore("pine", () => {
     const body: SaveScriptRequest = { name: _name.value, source: _source.value };
     const result =
       _activeId.value === undefined
-        ? await postJson<ScriptView>("/api/scripts", body, token)
-        : await putJson<ScriptView>(`/api/scripts/${_activeId.value}`, body, token);
+        ? await postJson<ScriptView>("/api/v1/scripts", body, token)
+        : await putJson<ScriptView>(`/api/v1/scripts/${_activeId.value}`, body, token);
     if (!result.ok) {
       _error.value = result.error.message;
       return;
@@ -186,7 +186,7 @@ export const usePineStore = defineStore("pine", () => {
     if (_activeId.value === undefined) {
       return;
     }
-    const result = await deleteJson(`/api/scripts/${_activeId.value}`, token);
+    const result = await deleteJson(`/api/v1/scripts/${_activeId.value}`, token);
     if (!result.ok) {
       _error.value = result.error.message;
       return;

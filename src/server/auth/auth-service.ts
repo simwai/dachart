@@ -1,11 +1,12 @@
 // Registration, login, and identity lookup.
 // Validation happens at this boundary; every failure is an HttpProblem that
 // the API layer renders as RFC 7807 problem+json.
+// Ids are numeric inside the server; the HTTP boundary renders them as
+// opaque strings on the wire (see shared/api-types).
 
 import { eq } from "drizzle-orm";
 import { err, ok, type Result } from "super-result";
 
-import type { AuthResponse, UserView } from "../../shared/api-types.js";
 import { epochSecondsNow, type Database } from "../db/client.js";
 import { user } from "../db/schema.js";
 import { HttpProblem } from "../errors.js";
@@ -16,6 +17,21 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_EMAIL_LENGTH = 254;
 const MIN_PASSWORD_LENGTH = 10;
 const MAX_PASSWORD_LENGTH = 200;
+
+/** An account as the service returns it (wire view: UserView). */
+export interface UserRecord {
+  readonly id: number;
+  readonly email: string;
+}
+
+/** A login/registration result as the service returns it (wire view: AuthResponse). */
+export interface AuthRecord {
+  readonly accessToken: string;
+  readonly tokenType: "Bearer";
+  /** Access-token lifetime in seconds. */
+  readonly expiresIn: number;
+  readonly user: UserRecord;
+}
 
 function validateCredentials(email: string, password: string): HttpProblem | undefined {
   if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
@@ -31,20 +47,20 @@ function validateCredentials(email: string, password: string): HttpProblem | und
   return undefined;
 }
 
-function toUserView(row: { id: number; email: string }): UserView {
+function toUserRecord(row: { id: number; email: string }): UserRecord {
   return { id: row.id, email: row.email };
 }
 
 async function respondWithToken(
   jwtSecret: string,
   row: { id: number; email: string },
-): Promise<AuthResponse> {
+): Promise<AuthRecord> {
   const accessToken = await issueAccessToken(jwtSecret, row.id);
   return {
     accessToken,
     tokenType: "Bearer",
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-    user: toUserView(row),
+    user: toUserRecord(row),
   };
 }
 
@@ -57,7 +73,7 @@ export class AuthService {
     this._jwtSecret = jwtSecret;
   }
 
-  async register(email: string, password: string): Promise<Result<AuthResponse, HttpProblem>> {
+  async register(email: string, password: string): Promise<Result<AuthRecord, HttpProblem>> {
     const invalid = validateCredentials(email, password);
     if (invalid) {
       return err(invalid);
@@ -85,7 +101,7 @@ export class AuthService {
     return ok(await respondWithToken(this._jwtSecret, row));
   }
 
-  async login(email: string, password: string): Promise<Result<AuthResponse, HttpProblem>> {
+  async login(email: string, password: string): Promise<Result<AuthRecord, HttpProblem>> {
     const invalid = validateCredentials(email, password);
     if (invalid) {
       return err(invalid);
@@ -103,7 +119,7 @@ export class AuthService {
     return ok(await respondWithToken(this._jwtSecret, row));
   }
 
-  async me(userId: number): Promise<Result<UserView, HttpProblem>> {
+  async me(userId: number): Promise<Result<UserRecord, HttpProblem>> {
     const rows = await this._db
       .select({ id: user.id, email: user.email })
       .from(user)
@@ -113,6 +129,6 @@ export class AuthService {
     if (!row) {
       return err(new HttpProblem(401, "Unknown User", "The token's account no longer exists."));
     }
-    return ok(toUserView(row));
+    return ok(toUserRecord(row));
   }
 }

@@ -1,17 +1,27 @@
 // The per-user watchlist: symbols the user tracks, independent of layouts.
 // Entries are unique per (user, symbol, source); the same ticker can appear
 // once as crypto and once as a stock only when the sources differ.
+// Ids are numeric inside the server; the HTTP boundary renders them as
+// opaque strings on the wire (see shared/api-types).
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, gt } from "drizzle-orm";
 import { err, ok, type Result } from "super-result";
 
-import type { WatchlistItemView } from "../../shared/api-types.js";
 import type { SymbolRef } from "../../shared/candle.js";
 import { epochSecondsNow, type Database } from "../db/client.js";
 import { watchlistItem, type WatchlistItemRow } from "../db/schema.js";
 import { HttpProblem } from "../errors.js";
+import { cutPage, type Page, type PageRequest } from "./pagination.js";
 
-function toView(row: WatchlistItemRow): WatchlistItemView {
+/** One watchlist entry as the service returns it (wire view: WatchlistItemView). */
+export interface WatchlistItemRecord {
+  readonly id: number;
+  readonly symbolId: string;
+  readonly source: "bybit" | "yahoo";
+  readonly createdAt: string;
+}
+
+function toRecord(row: WatchlistItemRow): WatchlistItemRecord {
   return {
     id: row.id,
     symbolId: row.symbolId,
@@ -27,17 +37,27 @@ export class WatchlistService {
     this._db = db;
   }
 
-  /** The user's watchlist in the order entries were added. */
-  async list(userId: number): Promise<WatchlistItemView[]> {
+  /**
+   * One page of the user's watchlist in the order entries were added
+   * (by id, ascending) so cursor pages are stable.
+   */
+  async list(userId: number, page: PageRequest): Promise<Page<WatchlistItemRecord>> {
     const rows = await this._db
       .select()
       .from(watchlistItem)
-      .where(eq(watchlistItem.userId, userId))
-      .orderBy(asc(watchlistItem.id));
-    return rows.map(toView);
+      .where(
+        and(
+          eq(watchlistItem.userId, userId),
+          page.cursor !== undefined ? gt(watchlistItem.id, page.cursor) : undefined,
+        ),
+      )
+      .orderBy(asc(watchlistItem.id))
+      .limit(page.limit + 1);
+    const cut = cutPage(rows, page.limit);
+    return { items: cut.items.map(toRecord), nextCursor: cut.nextCursor };
   }
 
-  async add(userId: number, ref: SymbolRef): Promise<Result<WatchlistItemView, HttpProblem>> {
+  async add(userId: number, ref: SymbolRef): Promise<Result<WatchlistItemRecord, HttpProblem>> {
     const existing = await this._db
       .select({ id: watchlistItem.id })
       .from(watchlistItem)
@@ -67,7 +87,7 @@ export class WatchlistService {
     if (!row) {
       return err(new HttpProblem(500, "Watchlist Not Saved", "The entry could not be added."));
     }
-    return ok(toView(row));
+    return ok(toRecord(row));
   }
 
   async remove(userId: number, itemId: number): Promise<Result<void, HttpProblem>> {

@@ -36,11 +36,11 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   function login(email: string, password: string): Promise<boolean> {
-    return _submit("/api/auth/login", email, password);
+    return _submit("/api/v1/auth/login", email, password);
   }
 
   function register(email: string, password: string): Promise<boolean> {
-    return _submit("/api/auth/register", email, password);
+    return _submit("/api/v1/auth/register", email, password);
   }
 
   function logout(): void {

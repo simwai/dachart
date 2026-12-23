@@ -1,8 +1,10 @@
 // Wire contract between the DaChart API server and the web app.
 // One field-case style across the API: camelCase (12-api-architecture).
-// Request bodies are zod schemas: the server validates against them at the
-// API boundary, and the request types derive from them (z.infer), so the
-// validated shape and the typed shape cannot drift apart.
+// Ids are opaque strings on the wire; the database keeps integer keys and
+// the server converts at the API boundary only. Request bodies are zod
+// schemas: the server validates against them at the API boundary, and the
+// request types derive from them (z.infer), so the validated shape and the
+// typed shape cannot drift apart.
 
 import { z } from "zod";
 
@@ -26,7 +28,7 @@ export interface AuthResponse {
 }
 
 export interface UserView {
-  readonly id: number;
+  readonly id: string;
   readonly email: string;
 }
 
@@ -52,18 +54,26 @@ export interface StreamUnsubscribeMessage {
 
 export type StreamClientMessage = StreamSubscribeMessage | StreamUnsubscribeMessage;
 
+/**
+ * One page of a cursor-paginated list endpoint. `nextCursor` is the opaque
+ * cursor for the following page (pass it back as `?cursor=`), or null when
+ * this page is the last one.
+ */
+export interface ListResponse<T> {
+  readonly data: readonly T[];
+  readonly nextCursor: string | null;
+}
+
 /** A saved layout as the API returns it; `state` is the validated layout. */
 export interface LayoutView {
-  readonly id: number;
+  readonly id: string;
   readonly name: string;
   readonly state: LayoutState;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
-export interface LayoutListResponse {
-  readonly layouts: readonly LayoutView[];
-}
+export type LayoutListResponse = ListResponse<LayoutView>;
 
 /** Body for creating a layout and for replacing one in full. */
 export const saveLayoutRequestSchema = z.object({
@@ -81,7 +91,7 @@ export interface SaveLayoutRequest {
 
 /** The manual drawings of one layout, as the API returns them. */
 export interface DrawingsResponse {
-  readonly layoutId: number;
+  readonly layoutId: string;
   readonly drawings: readonly Drawing[];
 }
 
@@ -97,15 +107,13 @@ export interface SaveDrawingsRequest {
 
 /** One watchlist entry as the API returns it. */
 export interface WatchlistItemView {
-  readonly id: number;
+  readonly id: string;
   readonly symbolId: string;
   readonly source: CandleSource;
   readonly createdAt: string;
 }
 
-export interface WatchlistResponse {
-  readonly items: readonly WatchlistItemView[];
-}
+export type WatchlistResponse = ListResponse<WatchlistItemView>;
 
 /** Body for adding one watchlist entry: a symbol on one source. */
 export const addWatchlistItemRequestSchema = symbolRefSchema;
@@ -125,16 +133,14 @@ export interface SymbolSearchResponse {
 
 /** A saved Pine script as the API returns it, source included. */
 export interface ScriptView {
-  readonly id: number;
+  readonly id: string;
   readonly name: string;
   readonly source: string;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
-export interface ScriptListResponse {
-  readonly scripts: readonly ScriptView[];
-}
+export type ScriptListResponse = ListResponse<ScriptView>;
 
 /** Body for creating a script and for replacing one in full. */
 export const saveScriptRequestSchema = z.object({

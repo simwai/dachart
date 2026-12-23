@@ -10,7 +10,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { createDatabase, epochSecondsNow, type Database } from "../src/server/db/client.js";
 import { user } from "../src/server/db/schema.js";
+import type { PageRequest } from "../src/server/workspace/pagination.js";
 import { ScriptService } from "../src/server/workspace/script-service.js";
+
+/** The first page at the API's default size. */
+const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 };
+
+async function scriptItems(userId: number) {
+  return (await scripts.list(userId, FIRST_PAGE)).items;
+}
 
 let db: Database;
 let scripts: ScriptService;
@@ -47,8 +55,8 @@ describe("ScriptService", () => {
     const id = created.value.id;
     expect(created.value.source).toBe(SOURCE_A);
 
-    expect(await scripts.list(userA)).toHaveLength(1);
-    expect(await scripts.list(userB)).toHaveLength(0);
+    expect(await scriptItems(userA)).toHaveLength(1);
+    expect(await scriptItems(userB)).toHaveLength(0);
 
     const duplicate = await scripts.create(userA, "EMA Study", SOURCE_B);
     expect(duplicate.ok).toBe(false);
@@ -72,14 +80,14 @@ describe("ScriptService", () => {
     if (!foreign.ok) {
       expect(foreign.error.status).toBe(404);
     }
-    const after = await scripts.list(userA);
+    const after = await scriptItems(userA);
     expect(after[0]?.source).toBe(SOURCE_B);
 
     const foreignRemove = await scripts.remove(userB, id);
     expect(foreignRemove.ok).toBe(false);
     const removed = await scripts.remove(userA, id);
     expect(removed.ok).toBe(true);
-    expect(await scripts.list(userA)).toHaveLength(0);
+    expect(await scriptItems(userA)).toHaveLength(0);
     const again = await scripts.remove(userA, id);
     expect(again.ok).toBe(false);
   });

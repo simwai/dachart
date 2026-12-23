@@ -1,7 +1,11 @@
-// HTTP API on Hono, served through the @hono/node-server adapter. All
-// errors render as RFC 7807 problem+json; data endpoints sit behind the
-// JWT bearer check (authn before any resource access,
-// 12-api-architecture).
+// REST API on Hono, served through the @hono/node-server adapter.
+// All routes live under the versioned /api/v1 prefix (URI-path versioning)
+// and errors render as RFC 7807 problem+json (type, title, status, detail,
+// instance). List endpoints answer the cursor-paginated envelope
+// { data, nextCursor }; ids are opaque strings on the wire and numeric
+// inside the services -- the conversion happens here, at the boundary.
+// Data endpoints sit behind the JWT bearer check (authn before any
+// resource access, 12-api-architecture).
 
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { Duplex } from "node:stream";
@@ -17,34 +21,48 @@ import {
   saveLayoutRequestSchema,
   saveScriptRequestSchema,
   type AuthRequest,
+  type AuthResponse,
   type CandleSeriesResponse,
   type DrawingsResponse,
   type LayoutListResponse,
+  type LayoutView,
   type SaveDrawingsRequest,
   type SaveLayoutRequest,
   type SaveScriptRequest,
   type ScriptListResponse,
+  type ScriptView,
   type StreamClientMessage,
   type SymbolSearchResponse,
+  type UserView,
+  type WatchlistItemView,
   type WatchlistResponse,
 } from "../../shared/api-types.js";
 import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "../../shared/candle.js";
-import type { AuthService } from "../auth/auth-service.js";
+import type { AuthService, AuthRecord, UserRecord } from "../auth/auth-service.js";
 import { verifyAccessToken } from "../auth/token.js";
 import type { CandleStore } from "../data/candle-store.js";
 import type { LiveStream } from "../data/live-stream.js";
 import type { SymbolSearchService } from "../data/symbol-search-service.js";
 import { HttpProblem, problemFromUnknown, type ProblemDetails } from "../errors.js";
-import type { DrawingService } from "../workspace/drawing-service.js";
-import type { LayoutService } from "../workspace/layout-service.js";
-import { MAX_SCRIPT_SOURCE_LENGTH, type ScriptService } from "../workspace/script-service.js";
-import type { WatchlistService } from "../workspace/watchlist-service.js";
+import type { DrawingService, DrawingsRecord } from "../workspace/drawing-service.js";
+import type { LayoutService, LayoutRecord } from "../workspace/layout-service.js";
+import type { Page, PageRequest } from "../workspace/pagination.js";
+import {
+  MAX_SCRIPT_SOURCE_LENGTH,
+  type ScriptService,
+  type ScriptRecord,
+} from "../workspace/script-service.js";
+import type { WatchlistService, WatchlistItemRecord } from "../workspace/watchlist-service.js";
 
 const MAX_BODY_BYTES = 16_384;
 /** Script bodies carry a whole Pine source; they get their own ceiling. */
 const MAX_SCRIPT_BODY_BYTES = MAX_SCRIPT_SOURCE_LENGTH + 65_536;
 /** Drawing bodies can hold 500 drawings; they get their own ceiling. */
 const MAX_DRAWINGS_BODY_BYTES = 512 * 1024;
+
+/** List pages default to 50 items and never exceed 200 (12-api-architecture). */
+const DEFAULT_PAGE_LIMIT = 50;
+const MAX_PAGE_LIMIT = 200;
 
 export interface ApiDependencies {
   readonly authService: AuthService;
@@ -65,7 +83,7 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
-function problemResponse(problem: ProblemDetails): Response {
+function problemResponse(c: Context, problem: ProblemDetails): Response {
   return new Response(JSON.stringify(problem), {
     status: problem.status,
     headers: { "content-type": "application/problem+json" },
@@ -74,6 +92,80 @@ function problemResponse(problem: ProblemDetails): Response {
 
 function notFoundProblem(c: Context): HttpProblem {
   return new HttpProblem(404, "Not Found", `No route for ${c.req.method} ${c.req.path}.`);
+}
+
+// --- Wire conversion: numeric service records become string-id views. ---
+
+function userToWire(record: UserRecord): UserView {
+  return { id: String(record.id), email: record.email };
+}
+
+function authToWire(record: AuthRecord): AuthResponse {
+  return {
+    accessToken: record.accessToken,
+    tokenType: record.tokenType,
+    expiresIn: record.expiresIn,
+    user: userToWire(record.user),
+  };
+}
+
+function layoutToWire(record: LayoutRecord): LayoutView {
+  return { ...record, id: String(record.id) };
+}
+
+function drawingsToWire(record: DrawingsRecord): DrawingsResponse {
+  return { layoutId: String(record.layoutId), drawings: record.drawings };
+}
+
+function scriptToWire(record: ScriptRecord): ScriptView {
+  return { ...record, id: String(record.id) };
+}
+
+function watchlistItemToWire(record: WatchlistItemRecord): WatchlistItemView {
+  return { ...record, id: String(record.id) };
+}
+
+/** Encode a page cursor: the last id of the page, base64url-opaque. */
+function encodeCursor(id: number): string {
+  return Buffer.from(String(id), "utf8").toString("base64url");
+}
+
+function pageToWire<T, W>(
+  page: Page<T>,
+  map: (item: T) => W,
+): { data: W[]; nextCursor: string | null } {
+  return {
+    data: page.items.map(map),
+    nextCursor: page.nextCursor === null ? null : encodeCursor(page.nextCursor),
+  };
+}
+
+/**
+ * Read the pagination query (?cursor=&limit=). An absent or unusable limit
+ * falls back to the default (the candles endpoint's lenient style); a
+ * malformed cursor is a 400 -- silently restarting the list would hide a
+ * client bug.
+ */
+function readPageRequest(c: Context): PageRequest {
+  const limitRaw = Number(c.req.query("limit"));
+  const limit =
+    Number.isInteger(limitRaw) && limitRaw >= 1
+      ? Math.min(limitRaw, MAX_PAGE_LIMIT)
+      : DEFAULT_PAGE_LIMIT;
+  const cursorRaw = c.req.query("cursor");
+  if (cursorRaw === undefined || cursorRaw === "") {
+    return { cursor: undefined, limit };
+  }
+  const decoded = Buffer.from(cursorRaw, "base64url").toString("utf8");
+  const cursor = Number(decoded);
+  if (!/^[0-9]+$/.test(decoded) || !Number.isInteger(cursor) || cursor < 1) {
+    throw new HttpProblem(
+      400,
+      "Invalid Cursor",
+      "The cursor query parameter is not a valid page cursor.",
+    );
+  }
+  return { cursor, limit };
 }
 
 async function readJsonBody(c: Context, maxBytes: number = MAX_BODY_BYTES): Promise<unknown> {
@@ -186,39 +278,39 @@ function readPathId(segment: string | undefined): number | undefined {
 function createApp(deps: ApiDependencies): Hono {
   const app = new Hono();
 
-  app.onError((error) => problemResponse(problemFromUnknown(error)));
-  app.notFound((c) => problemResponse(notFoundProblem(c).toProblem()));
+  app.onError((error, c) => problemResponse(c, problemFromUnknown(error, c.req.path)));
+  app.notFound((c) => problemResponse(c, notFoundProblem(c).toProblem(c.req.path)));
 
-  app.get("/api/health", () => jsonResponse(200, { status: "ok" }));
+  app.get("/api/v1/health", () => jsonResponse(200, { status: "ok" }));
 
-  app.post("/api/auth/register", async (c) => {
+  app.post("/api/v1/auth/register", async (c) => {
     const credentials = readAuthRequest(await readJsonBody(c));
     const result = await deps.authService.register(credentials.email, credentials.password);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
-    return jsonResponse(201, result.value);
+    return jsonResponse(201, authToWire(result.value));
   });
 
-  app.post("/api/auth/login", async (c) => {
+  app.post("/api/v1/auth/login", async (c) => {
     const credentials = readAuthRequest(await readJsonBody(c));
     const result = await deps.authService.login(credentials.email, credentials.password);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
-    return jsonResponse(200, result.value);
+    return jsonResponse(200, authToWire(result.value));
   });
 
-  app.get("/api/auth/me", async (c) => {
+  app.get("/api/v1/auth/me", async (c) => {
     const userId = await requireUserId(deps, c);
     const result = await deps.authService.me(userId);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
-    return jsonResponse(200, result.value);
+    return jsonResponse(200, userToWire(result.value));
   });
 
-  app.get("/api/candles/crypto", async (c) => {
+  app.get("/api/v1/candles/crypto", async (c) => {
     await requireUserId(deps, c);
     const symbolId = readSymbolId(c);
     const timeframe = c.req.query("timeframe") ?? "1h";
@@ -239,7 +331,7 @@ function createApp(deps: ApiDependencies): Hono {
     return jsonResponse(200, body);
   });
 
-  app.get("/api/candles/stock", async (c) => {
+  app.get("/api/v1/candles/stock", async (c) => {
     await requireUserId(deps, c);
     const symbolId = readSymbolId(c);
     const result = await deps.candleStore.stockDailyHistory(symbolId);
@@ -250,7 +342,7 @@ function createApp(deps: ApiDependencies): Hono {
     return jsonResponse(200, body);
   });
 
-  app.get("/api/symbols/search", async (c) => {
+  app.get("/api/v1/symbols/search", async (c) => {
     await requireUserId(deps, c);
     const query = (c.req.query("q") ?? "").trim();
     if (query.length < 1 || query.length > 32) {
@@ -264,23 +356,24 @@ function createApp(deps: ApiDependencies): Hono {
     return jsonResponse(200, body);
   });
 
-  app.get("/api/layouts", async (c) => {
+  app.get("/api/v1/layouts", async (c) => {
     const userId = await requireUserId(deps, c);
-    const body: LayoutListResponse = { layouts: await deps.layoutService.list(userId) };
+    const page = await deps.layoutService.list(userId, readPageRequest(c));
+    const body: LayoutListResponse = pageToWire(page, layoutToWire);
     return jsonResponse(200, body);
   });
 
-  app.post("/api/layouts", async (c) => {
+  app.post("/api/v1/layouts", async (c) => {
     const userId = await requireUserId(deps, c);
     const request = readSaveLayoutRequest(await readJsonBody(c));
     const result = await deps.layoutService.create(userId, request.name, request.state);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
-    return jsonResponse(201, result.value);
+    return jsonResponse(201, layoutToWire(result.value));
   });
 
-  app.get("/api/layouts/:id/drawings", async (c) => {
+  app.get("/api/v1/layouts/:id/drawings", async (c) => {
     const layoutId = readPathId(c.req.param("id"));
     if (layoutId === undefined) {
       throw notFoundProblem(c);
@@ -288,13 +381,13 @@ function createApp(deps: ApiDependencies): Hono {
     const userId = await requireUserId(deps, c);
     const result = await deps.drawingService.get(userId, layoutId);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
-    const body: DrawingsResponse = result.value;
+    const body: DrawingsResponse = drawingsToWire(result.value);
     return jsonResponse(200, body);
   });
 
-  app.put("/api/layouts/:id/drawings", async (c) => {
+  app.put("/api/v1/layouts/:id/drawings", async (c) => {
     const layoutId = readPathId(c.req.param("id"));
     if (layoutId === undefined) {
       throw notFoundProblem(c);
@@ -305,13 +398,13 @@ function createApp(deps: ApiDependencies): Hono {
       drawings: request.drawings,
     });
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
-    const body: DrawingsResponse = result.value;
+    const body: DrawingsResponse = drawingsToWire(result.value);
     return jsonResponse(200, body);
   });
 
-  app.put("/api/layouts/:id", async (c) => {
+  app.put("/api/v1/layouts/:id", async (c) => {
     const layoutId = readPathId(c.req.param("id"));
     if (layoutId === undefined) {
       throw notFoundProblem(c);
@@ -320,12 +413,12 @@ function createApp(deps: ApiDependencies): Hono {
     const request = readSaveLayoutRequest(await readJsonBody(c));
     const result = await deps.layoutService.update(userId, layoutId, request.name, request.state);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
-    return jsonResponse(200, result.value);
+    return jsonResponse(200, layoutToWire(result.value));
   });
 
-  app.delete("/api/layouts/:id", async (c) => {
+  app.delete("/api/v1/layouts/:id", async (c) => {
     const layoutId = readPathId(c.req.param("id"));
     if (layoutId === undefined) {
       throw notFoundProblem(c);
@@ -333,28 +426,29 @@ function createApp(deps: ApiDependencies): Hono {
     const userId = await requireUserId(deps, c);
     const result = await deps.layoutService.remove(userId, layoutId);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
     return new Response(null, { status: 204 });
   });
 
-  app.get("/api/scripts", async (c) => {
+  app.get("/api/v1/scripts", async (c) => {
     const userId = await requireUserId(deps, c);
-    const body: ScriptListResponse = { scripts: await deps.scriptService.list(userId) };
+    const page = await deps.scriptService.list(userId, readPageRequest(c));
+    const body: ScriptListResponse = pageToWire(page, scriptToWire);
     return jsonResponse(200, body);
   });
 
-  app.post("/api/scripts", async (c) => {
+  app.post("/api/v1/scripts", async (c) => {
     const userId = await requireUserId(deps, c);
     const request = readSaveScriptRequest(await readJsonBody(c, MAX_SCRIPT_BODY_BYTES));
     const result = await deps.scriptService.create(userId, request.name, request.source);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
-    return jsonResponse(201, result.value);
+    return jsonResponse(201, scriptToWire(result.value));
   });
 
-  app.put("/api/scripts/:id", async (c) => {
+  app.put("/api/v1/scripts/:id", async (c) => {
     const scriptId = readPathId(c.req.param("id"));
     if (scriptId === undefined) {
       throw notFoundProblem(c);
@@ -363,12 +457,12 @@ function createApp(deps: ApiDependencies): Hono {
     const request = readSaveScriptRequest(await readJsonBody(c, MAX_SCRIPT_BODY_BYTES));
     const result = await deps.scriptService.update(userId, scriptId, request.name, request.source);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
-    return jsonResponse(200, result.value);
+    return jsonResponse(200, scriptToWire(result.value));
   });
 
-  app.delete("/api/scripts/:id", async (c) => {
+  app.delete("/api/v1/scripts/:id", async (c) => {
     const scriptId = readPathId(c.req.param("id"));
     if (scriptId === undefined) {
       throw notFoundProblem(c);
@@ -376,18 +470,19 @@ function createApp(deps: ApiDependencies): Hono {
     const userId = await requireUserId(deps, c);
     const result = await deps.scriptService.remove(userId, scriptId);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
     return new Response(null, { status: 204 });
   });
 
-  app.get("/api/watchlist", async (c) => {
+  app.get("/api/v1/watchlist", async (c) => {
     const userId = await requireUserId(deps, c);
-    const body: WatchlistResponse = { items: await deps.watchlistService.list(userId) };
+    const page = await deps.watchlistService.list(userId, readPageRequest(c));
+    const body: WatchlistResponse = pageToWire(page, watchlistItemToWire);
     return jsonResponse(200, body);
   });
 
-  app.post("/api/watchlist", async (c) => {
+  app.post("/api/v1/watchlist", async (c) => {
     const userId = await requireUserId(deps, c);
     const ref = addWatchlistItemRequestSchema.safeParse(await readJsonBody(c));
     if (!ref.success) {
@@ -399,12 +494,12 @@ function createApp(deps: ApiDependencies): Hono {
     }
     const result = await deps.watchlistService.add(userId, ref.data);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
-    return jsonResponse(201, result.value);
+    return jsonResponse(201, watchlistItemToWire(result.value));
   });
 
-  app.delete("/api/watchlist/:id", async (c) => {
+  app.delete("/api/v1/watchlist/:id", async (c) => {
     const watchlistId = readPathId(c.req.param("id"));
     if (watchlistId === undefined) {
       throw notFoundProblem(c);
@@ -412,7 +507,7 @@ function createApp(deps: ApiDependencies): Hono {
     const userId = await requireUserId(deps, c);
     const result = await deps.watchlistService.remove(userId, watchlistId);
     if (!result.ok) {
-      return problemResponse(result.error.toProblem());
+      return problemResponse(c, result.error.toProblem(c.req.path));
     }
     return new Response(null, { status: 204 });
   });
@@ -428,7 +523,7 @@ async function handleStreamUpgrade(
   head: Buffer,
 ): Promise<void> {
   const url = new URL(req.url ?? "/", "http://localhost");
-  if (url.pathname !== "/api/stream") {
+  if (url.pathname !== "/api/v1/stream") {
     socket.destroy();
     return;
   }

@@ -17,16 +17,16 @@ export const useWatchlistStore = defineStore("watchlist", () => {
   const error = computed(() => _error.value);
 
   async function load(token: string): Promise<void> {
-    const result = await getJson<WatchlistResponse>("/api/watchlist", token);
+    const result = await getJson<WatchlistResponse>("/api/v1/watchlist", token);
     if (!result.ok) {
       _error.value = result.error.message;
       return;
     }
-    _items.value = result.value.items;
+    _items.value = result.value.data;
   }
 
   async function add(token: string, ref: SymbolRef): Promise<void> {
-    const result = await postJson<WatchlistItemView>("/api/watchlist", ref, token);
+    const result = await postJson<WatchlistItemView>("/api/v1/watchlist", ref, token);
     if (!result.ok) {
       _error.value = result.error.message;
       return;
@@ -35,8 +35,8 @@ export const useWatchlistStore = defineStore("watchlist", () => {
     _items.value = [..._items.value, result.value];
   }
 
-  async function remove(token: string, itemId: number): Promise<void> {
-    const result = await deleteJson(`/api/watchlist/${itemId}`, token);
+  async function remove(token: string, itemId: string): Promise<void> {
+    const result = await deleteJson(`/api/v1/watchlist/${itemId}`, token);
     if (!result.ok) {
       _error.value = result.error.message;
       return;

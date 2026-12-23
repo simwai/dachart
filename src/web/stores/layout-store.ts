@@ -6,7 +6,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 
-import type { LayoutView, SaveLayoutRequest } from "../../shared/api-types.js";
+import type { LayoutListResponse, LayoutView, SaveLayoutRequest } from "../../shared/api-types.js";
 import { STOCK_TIMEFRAME } from "../../shared/candle.js";
 import {
   defaultLayoutState,
@@ -26,13 +26,9 @@ const DEFAULT_PANE: PaneState = {
   chartType: "candles",
 };
 
-interface LayoutListBody {
-  readonly layouts: readonly LayoutView[];
-}
-
 export const useLayoutStore = defineStore("layout", () => {
   const _layouts = ref<readonly LayoutView[]>([]);
-  const _activeId = ref<number | undefined>(undefined);
+  const _activeId = ref<string | undefined>(undefined);
   const _name = ref("Default");
   const _panes = ref<readonly PaneState[]>(defaultLayoutState().panes);
   const _saveState = ref<SaveState>("idle");
@@ -60,17 +56,17 @@ export const useLayoutStore = defineStore("layout", () => {
     _panes.value = defaultLayoutState().panes;
   }
 
-  /** Load the account's layouts; the most recently updated one becomes active. */
+  /** Load the account's layouts; the newest one becomes active. */
   async function load(token: string): Promise<void> {
     _token = token;
-    const result = await getJson<LayoutListBody>("/api/layouts", token);
+    const result = await getJson<LayoutListResponse>("/api/v1/layouts", token);
     if (!result.ok) {
       _error.value = result.error.message;
       _seedDefault();
       return;
     }
-    _layouts.value = result.value.layouts;
-    const first = result.value.layouts[0];
+    _layouts.value = result.value.data;
+    const first = result.value.data[0];
     if (first) {
       _activate(first);
     } else {
@@ -79,7 +75,7 @@ export const useLayoutStore = defineStore("layout", () => {
     }
   }
 
-  function activate(id: number): void {
+  function activate(id: string): void {
     const view = _layouts.value.find((entry) => entry.id === id);
     if (view) {
       _activate(view);
@@ -108,7 +104,7 @@ export const useLayoutStore = defineStore("layout", () => {
     if (token === undefined || id === undefined) {
       return;
     }
-    const result = await deleteJson(`/api/layouts/${id}`, token);
+    const result = await deleteJson(`/api/v1/layouts/${id}`, token);
     if (!result.ok) {
       _error.value = result.error.message;
       return;
@@ -186,8 +182,8 @@ export const useLayoutStore = defineStore("layout", () => {
     const body: SaveLayoutRequest = { name: _name.value, state };
     const result =
       _activeId.value === undefined
-        ? await postJson<LayoutView>("/api/layouts", body, token)
-        : await putJson<LayoutView>(`/api/layouts/${_activeId.value}`, body, token);
+        ? await postJson<LayoutView>("/api/v1/layouts", body, token)
+        : await putJson<LayoutView>(`/api/v1/layouts/${_activeId.value}`, body, token);
     if (!result.ok) {
       _saveState.value = "error";
       _error.value = result.error.message;

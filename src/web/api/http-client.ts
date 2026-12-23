@@ -1,12 +1,17 @@
 // Browser HTTP client: fetch, wrapped so every call returns a super-result
 // Result the caller must handle (no promise .catch, no chaining).
-// Non-2xx responses carry RFC 7807 problem+json; the detail becomes the error.
+// Non-2xx responses carry RFC 7807 problem+json (type, title, status,
+// detail, instance); the detail becomes the error.
 
 import { err, ok, type Result } from "super-result";
 
+/** The RFC 7807 problem body every API error response carries. */
 interface ProblemBody {
-  readonly detail?: string;
+  readonly type?: string;
   readonly title?: string;
+  readonly status?: number;
+  readonly detail?: string;
+  readonly instance?: string;
 }
 
 async function parseProblem(response: Response): Promise<Error> {

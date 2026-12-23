@@ -3,15 +3,22 @@
 // before it is written; reads narrow it back through the same contract, so a
 // corrupt row is treated as an empty set and can never reach the client as
 // trusted drawings.
+// Ids are numeric inside the server; the HTTP boundary renders them as
+// opaque strings on the wire (see shared/api-types).
 
 import { and, eq } from "drizzle-orm";
 import { err, ok, type Result } from "super-result";
 
-import type { DrawingsResponse } from "../../shared/api-types.js";
-import { parseDrawingSet, type DrawingSet } from "../../shared/drawing.js";
+import { parseDrawingSet, type Drawing, type DrawingSet } from "../../shared/drawing.js";
 import { epochSecondsNow, type Database } from "../db/client.js";
 import { drawing, layout, type DrawingRow, type LayoutRow } from "../db/schema.js";
 import { HttpProblem } from "../errors.js";
+
+/** The drawings of one layout as the service returns them (wire view: DrawingsResponse). */
+export interface DrawingsRecord {
+  readonly layoutId: number;
+  readonly drawings: readonly Drawing[];
+}
 
 function decodeSet(row: DrawingRow): DrawingSet {
   try {
@@ -21,7 +28,7 @@ function decodeSet(row: DrawingRow): DrawingSet {
   }
 }
 
-function toResponse(layoutId: number, set: DrawingSet): DrawingsResponse {
+function toRecord(layoutId: number, set: DrawingSet): DrawingsRecord {
   return { layoutId, drawings: set.drawings };
 }
 
@@ -33,16 +40,16 @@ export class DrawingService {
   }
 
   /** The drawings stored for the layout, or an empty set when none exist yet. */
-  async get(userId: number, layoutId: number): Promise<Result<DrawingsResponse, HttpProblem>> {
+  async get(userId: number, layoutId: number): Promise<Result<DrawingsRecord, HttpProblem>> {
     const owned = await this._findOwnedLayout(userId, layoutId);
     if (!owned) {
       return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."));
     }
     const row = await this._findByLayout(layoutId);
     if (!row) {
-      return ok(toResponse(layoutId, { drawings: [] }));
+      return ok(toRecord(layoutId, { drawings: [] }));
     }
-    return ok(toResponse(layoutId, decodeSet(row)));
+    return ok(toRecord(layoutId, decodeSet(row)));
   }
 
   /** Replace the layout's drawings in full, creating the row on first save. */
@@ -50,7 +57,7 @@ export class DrawingService {
     userId: number,
     layoutId: number,
     set: DrawingSet,
-  ): Promise<Result<DrawingsResponse, HttpProblem>> {
+  ): Promise<Result<DrawingsRecord, HttpProblem>> {
     const owned = await this._findOwnedLayout(userId, layoutId);
     if (!owned) {
       return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."));
@@ -67,7 +74,7 @@ export class DrawingService {
         .insert(drawing)
         .values({ userId, layoutId, state: JSON.stringify(set), createdAt: now, updatedAt: now });
     }
-    return ok(toResponse(layoutId, set));
+    return ok(toRecord(layoutId, set));
   }
 
   private async _findOwnedLayout(userId: number, layoutId: number): Promise<LayoutRow | undefined> {

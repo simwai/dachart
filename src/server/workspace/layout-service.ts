@@ -2,17 +2,28 @@
 // The state column holds JSON validated against the shared layout contract
 // before it is written; reads narrow it back through the same contract, so a
 // corrupt row can never reach the client as a trusted layout.
+// Ids are numeric inside the server; the HTTP boundary renders them as
+// opaque strings on the wire (see shared/api-types).
 
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, lt, ne } from "drizzle-orm";
 import { err, ok, type Result } from "super-result";
 
-import type { LayoutView } from "../../shared/api-types.js";
 import { parseLayoutState, type LayoutState } from "../../shared/layout.js";
 import { epochSecondsNow, type Database } from "../db/client.js";
 import { layout, type LayoutRow } from "../db/schema.js";
 import { HttpProblem } from "../errors.js";
+import { cutPage, type Page, type PageRequest } from "./pagination.js";
 
 const MAX_NAME_LENGTH = 60;
+
+/** A saved layout as the service returns it (wire view: LayoutView). */
+export interface LayoutRecord {
+  readonly id: number;
+  readonly name: string;
+  readonly state: LayoutState;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
 
 function decodeState(row: LayoutRow): LayoutState | undefined {
   try {
@@ -22,7 +33,7 @@ function decodeState(row: LayoutRow): LayoutState | undefined {
   }
 }
 
-function toView(row: LayoutRow, state: LayoutState): LayoutView {
+function toRecord(row: LayoutRow, state: LayoutState): LayoutRecord {
   return {
     id: row.id,
     name: row.name,
@@ -50,28 +61,40 @@ export class LayoutService {
     this._db = db;
   }
 
-  /** All of the user's layouts, most recently updated first. */
-  async list(userId: number): Promise<LayoutView[]> {
+  /**
+   * One page of the user's layouts, newest first. The order is by id
+   * (descending) so cursor pages are stable; rows whose stored state no
+   * longer decodes are skipped, but the cursor still advances past them
+   * (it is cut from the fetched rows, before filtering).
+   */
+  async list(userId: number, page: PageRequest): Promise<Page<LayoutRecord>> {
     const rows = await this._db
       .select()
       .from(layout)
-      .where(eq(layout.userId, userId))
-      .orderBy(desc(layout.updatedAt), desc(layout.id));
-    const views: LayoutView[] = [];
-    for (const row of rows) {
+      .where(
+        and(
+          eq(layout.userId, userId),
+          page.cursor !== undefined ? lt(layout.id, page.cursor) : undefined,
+        ),
+      )
+      .orderBy(desc(layout.id))
+      .limit(page.limit + 1);
+    const cut = cutPage(rows, page.limit);
+    const items: LayoutRecord[] = [];
+    for (const row of cut.items) {
       const state = decodeState(row);
       if (state) {
-        views.push(toView(row, state));
+        items.push(toRecord(row, state));
       }
     }
-    return views;
+    return { items, nextCursor: cut.nextCursor };
   }
 
   async create(
     userId: number,
     name: string,
     state: LayoutState,
-  ): Promise<Result<LayoutView, HttpProblem>> {
+  ): Promise<Result<LayoutRecord, HttpProblem>> {
     const invalid = validateName(name);
     if (invalid) {
       return err(invalid);
@@ -91,7 +114,7 @@ export class LayoutService {
     if (!row) {
       return err(new HttpProblem(500, "Layout Not Saved", "The layout could not be created."));
     }
-    return ok(toView(row, state));
+    return ok(toRecord(row, state));
   }
 
   async update(
@@ -99,7 +122,7 @@ export class LayoutService {
     layoutId: number,
     name: string,
     state: LayoutState,
-  ): Promise<Result<LayoutView, HttpProblem>> {
+  ): Promise<Result<LayoutRecord, HttpProblem>> {
     const invalid = validateName(name);
     if (invalid) {
       return err(invalid);
@@ -128,7 +151,7 @@ export class LayoutService {
     if (!row) {
       return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."));
     }
-    return ok(toView(row, state));
+    return ok(toRecord(row, state));
   }
 
   async remove(userId: number, layoutId: number): Promise<Result<void, HttpProblem>> {

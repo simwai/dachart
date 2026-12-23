@@ -60,7 +60,7 @@ const _saveText = computed(() => {
 function onSwitch(event: Event): void {
   const value = (event.target as HTMLSelectElement).value;
   if (value !== "") {
-    layout.activate(Number(value));
+    layout.activate(value);
   }
 }
 
@@ -77,14 +77,14 @@ function onRename(): void {
 <template>
   <div class="flex flex-wrap items-center gap-1.5 px-1" data-testid="layout-bar">
     <select
-      :value="layout.activeId === undefined ? '' : String(layout.activeId)"
+      :value="layout.activeId ?? ''"
       aria-label="Saved layouts"
       data-testid="layout-switcher"
       class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
       @change="onSwitch"
     >
       <option v-if="layout.activeId === undefined" value="">{{ layout.name }} (unsaved)</option>
-      <option v-for="entry in layout.layouts" :key="entry.id" :value="String(entry.id)">
+      <option v-for="entry in layout.layouts" :key="entry.id" :value="entry.id">
         {{ entry.name }}
       </option>
     </select>

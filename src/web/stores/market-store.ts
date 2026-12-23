@@ -55,8 +55,8 @@ export const useMarketStore = defineStore("market", () => {
     }
     const path =
       pane.source === "bybit"
-        ? `/api/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
-        : `/api/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}`;
+        ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
+        : `/api/v1/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}`;
     const result = await getJson<CandleSeriesResponse>(path, token);
     if (!result.ok) {
       _error.value = result.error.message;
@@ -72,7 +72,7 @@ export const useMarketStore = defineStore("market", () => {
     _streamState.value = "connecting";
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(
-      `${protocol}//${window.location.host}/api/stream?token=${encodeURIComponent(token)}`,
+      `${protocol}//${window.location.host}/api/v1/stream?token=${encodeURIComponent(token)}`,
     );
     _socket = socket;
     socket.addEventListener("open", () => {

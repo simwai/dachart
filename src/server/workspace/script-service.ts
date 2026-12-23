@@ -3,20 +3,31 @@
 // its owner only (foreign ids answer 404), names are unique per user
 // (clash answers 409). The source is stored verbatim -- syntax and runtime
 // validation is the Pine engine's job, surfaced in the editor, not the API's.
+// Ids are numeric inside the server; the HTTP boundary renders them as
+// opaque strings on the wire (see shared/api-types).
 
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, lt, ne } from "drizzle-orm";
 import { err, ok, type Result } from "super-result";
 
-import type { ScriptView } from "../../shared/api-types.js";
 import { epochSecondsNow, type Database } from "../db/client.js";
 import { script, type ScriptRow } from "../db/schema.js";
 import { HttpProblem } from "../errors.js";
+import { cutPage, type Page, type PageRequest } from "./pagination.js";
 
 const MAX_NAME_LENGTH = 60;
 /** Corpus scripts run to ~200 KB; the cap leaves generous headroom. */
 export const MAX_SCRIPT_SOURCE_LENGTH = 1_000_000;
 
-function toView(row: ScriptRow): ScriptView {
+/** A saved script as the service returns it (wire view: ScriptView). */
+export interface ScriptRecord {
+  readonly id: number;
+  readonly name: string;
+  readonly source: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+function toRecord(row: ScriptRow): ScriptRecord {
   return {
     id: row.id,
     name: row.name,
@@ -51,21 +62,31 @@ export class ScriptService {
     this._db = db;
   }
 
-  /** All of the user's scripts, most recently updated first. */
-  async list(userId: number): Promise<ScriptView[]> {
+  /**
+   * One page of the user's scripts, newest first. The order is by id
+   * (descending) so cursor pages are stable.
+   */
+  async list(userId: number, page: PageRequest): Promise<Page<ScriptRecord>> {
     const rows = await this._db
       .select()
       .from(script)
-      .where(eq(script.userId, userId))
-      .orderBy(desc(script.updatedAt), desc(script.id));
-    return rows.map(toView);
+      .where(
+        and(
+          eq(script.userId, userId),
+          page.cursor !== undefined ? lt(script.id, page.cursor) : undefined,
+        ),
+      )
+      .orderBy(desc(script.id))
+      .limit(page.limit + 1);
+    const cut = cutPage(rows, page.limit);
+    return { items: cut.items.map(toRecord), nextCursor: cut.nextCursor };
   }
 
   async create(
     userId: number,
     name: string,
     source: string,
-  ): Promise<Result<ScriptView, HttpProblem>> {
+  ): Promise<Result<ScriptRecord, HttpProblem>> {
     const invalid = validate(name, source);
     if (invalid) {
       return err(invalid);
@@ -85,7 +106,7 @@ export class ScriptService {
     if (!row) {
       return err(new HttpProblem(500, "Script Not Saved", "The script could not be created."));
     }
-    return ok(toView(row));
+    return ok(toRecord(row));
   }
 
   async update(
@@ -93,7 +114,7 @@ export class ScriptService {
     scriptId: number,
     name: string,
     source: string,
-  ): Promise<Result<ScriptView, HttpProblem>> {
+  ): Promise<Result<ScriptRecord, HttpProblem>> {
     const invalid = validate(name, source);
     if (invalid) {
       return err(invalid);
@@ -122,7 +143,7 @@ export class ScriptService {
     if (!row) {
       return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."));
     }
-    return ok(toView(row));
+    return ok(toRecord(row));
   }
 
   async remove(userId: number, scriptId: number): Promise<Result<void, HttpProblem>> {

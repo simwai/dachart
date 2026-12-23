@@ -71,7 +71,7 @@ const _runLabel = computed(() => {
   return pane ? `${pane.symbolId} · ${pane.timeframe}` : "no pane";
 });
 
-const _pickerValue = computed(() => (pine.activeId !== undefined ? String(pine.activeId) : ""));
+const _pickerValue = computed(() => pine.activeId ?? "");
 
 function onPicker(event: Event): void {
   const value = (event.target as HTMLSelectElement).value;
@@ -86,10 +86,7 @@ function onPicker(event: Event): void {
     pine.newDraft();
     return;
   }
-  const id = Number(value);
-  if (Number.isInteger(id)) {
-    pine.selectScript(id);
-  }
+  pine.selectScript(value);
 }
 
 function onName(event: Event): void {
@@ -294,7 +291,7 @@ onUnmounted(() => {
         <option value="" disabled>Open script…</option>
         <option value="new">New script</option>
         <optgroup v-if="pine.scripts.length > 0" label="Saved">
-          <option v-for="script in pine.scripts" :key="script.id" :value="String(script.id)">
+          <option v-for="script in pine.scripts" :key="script.id" :value="script.id">
             {{ script.name }}
           </option>
         </optgroup>
