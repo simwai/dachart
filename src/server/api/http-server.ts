@@ -7,22 +7,25 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import { WebSocketServer } from "ws";
 
-import type {
-  AuthRequest,
-  CandleSeriesResponse,
-  DrawingsResponse,
-  LayoutListResponse,
-  SaveDrawingsRequest,
-  SaveLayoutRequest,
-  SaveScriptRequest,
-  ScriptListResponse,
-  StreamClientMessage,
-  SymbolSearchResponse,
-  WatchlistResponse,
+import {
+  addWatchlistItemRequestSchema,
+  authRequestSchema,
+  saveDrawingsRequestSchema,
+  saveLayoutRequestSchema,
+  saveScriptRequestSchema,
+  type AuthRequest,
+  type CandleSeriesResponse,
+  type DrawingsResponse,
+  type LayoutListResponse,
+  type SaveDrawingsRequest,
+  type SaveLayoutRequest,
+  type SaveScriptRequest,
+  type ScriptListResponse,
+  type StreamClientMessage,
+  type SymbolSearchResponse,
+  type WatchlistResponse,
 } from "../../shared/api-types.js";
-import { CRYPTO_TIMEFRAMES, parseSymbolRef, SYMBOL_ID_PATTERN } from "../../shared/candle.js";
-import { parseDrawingSet } from "../../shared/drawing.js";
-import { parseLayoutState } from "../../shared/layout.js";
+import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "../../shared/candle.js";
 import type { AuthService } from "../auth/auth-service.js";
 import { verifyAccessToken } from "../auth/token.js";
 import type { CandleStore } from "../data/candle-store.js";
@@ -89,13 +92,11 @@ function readAuthRequest(body: unknown): AuthRequest {
   if (typeof body !== "object" || body === null) {
     throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with email and password.");
   }
-  const record = body as Record<string, unknown>;
-  const email = record["email"];
-  const password = record["password"];
-  if (typeof email !== "string" || typeof password !== "string") {
+  const parsed = authRequestSchema.safeParse(body);
+  if (!parsed.success) {
     throw new HttpProblem(400, "Invalid Body", "Fields email and password must be strings.");
   }
-  return { email, password };
+  return parsed.data;
 }
 
 async function requireUserId(deps: ApiDependencies, req: IncomingMessage): Promise<number> {
@@ -122,45 +123,44 @@ function readSaveLayoutRequest(body: unknown): SaveLayoutRequest {
   if (typeof body !== "object" || body === null) {
     throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with name and state.");
   }
-  const record = body as Record<string, unknown>;
-  const name = record["name"];
-  if (typeof name !== "string") {
+  const parsed = saveLayoutRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    // The name is checked before the state, as the hand-rolled reader did:
+    // a state failure keeps its own problem, anything else is the name.
+    const issue = parsed.error.issues[0];
+    if (issue?.path[0] === "state") {
+      throw new HttpProblem(
+        400,
+        "Invalid Layout State",
+        "The layout state does not match the layout contract.",
+      );
+    }
     throw new HttpProblem(400, "Invalid Body", "Field name must be a string.");
   }
-  const state = parseLayoutState(record["state"]);
-  if (!state) {
-    throw new HttpProblem(
-      400,
-      "Invalid Layout State",
-      "The layout state does not match the layout contract.",
-    );
-  }
-  return { name, state };
+  return parsed.data;
 }
 
 function readSaveDrawingsRequest(body: unknown): SaveDrawingsRequest {
-  const set = parseDrawingSet(body);
-  if (!set) {
+  const parsed = saveDrawingsRequestSchema.safeParse(body);
+  if (!parsed.success) {
     throw new HttpProblem(
       400,
       "Invalid Drawings",
       "The drawings do not match the drawing contract.",
     );
   }
-  return { drawings: set.drawings };
+  return parsed.data;
 }
 
 function readSaveScriptRequest(body: unknown): SaveScriptRequest {
   if (typeof body !== "object" || body === null) {
     throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with name and source.");
   }
-  const record = body as Record<string, unknown>;
-  const name = record["name"];
-  const source = record["source"];
-  if (typeof name !== "string" || typeof source !== "string") {
+  const parsed = saveScriptRequestSchema.safeParse(body);
+  if (!parsed.success) {
     throw new HttpProblem(400, "Invalid Body", "Fields name and source must be strings.");
   }
-  return { name, source };
+  return parsed.data;
 }
 
 /** Parse a positive integer path id; undefined when the segment is not one. */
@@ -389,15 +389,15 @@ async function handleRequest(deps: ApiDependencies, req: IncomingMessage, res: S
 
   if (method === "POST" && path === "/api/watchlist") {
     const userId = await requireUserId(deps, req);
-    const ref = parseSymbolRef(await readJsonBody(req));
-    if (!ref) {
+    const ref = addWatchlistItemRequestSchema.safeParse(await readJsonBody(req));
+    if (!ref.success) {
       throw new HttpProblem(
         400,
         "Invalid Body",
         "Expected a JSON object with a valid symbolId and source.",
       );
     }
-    const result = await deps.watchlistService.add(userId, ref);
+    const result = await deps.watchlistService.add(userId, ref.data);
     if (!result.ok) {
       sendProblem(res, result.error.toProblem());
       return;

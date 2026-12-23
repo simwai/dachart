@@ -5,31 +5,9 @@
 // by construction. This module is the one definition the API boundary, the
 // server services, the web store and the render layer all validate against.
 
+import { z } from "zod";
+
 import { MAX_PANES } from "./layout.js";
-
-export type DrawingKind = "trendline" | "ray" | "fib";
-
-/** One anchor point: an absolute time (epoch ms) and price. */
-export interface DrawingAnchor {
-  readonly timeMs: number;
-  readonly price: number;
-}
-
-export interface Drawing {
-  /** Client-generated id (crypto.randomUUID); stable across edits. */
-  readonly id: string;
-  /** The layout pane slot this drawing belongs to. */
-  readonly paneIndex: number;
-  readonly kind: DrawingKind;
-  /** Exactly two anchors: start and end (for a ray, origin and direction). */
-  readonly anchors: readonly [DrawingAnchor, DrawingAnchor];
-  /** Stroke colour as a #rrggbb hex string. */
-  readonly color: string;
-}
-
-export interface DrawingSet {
-  readonly drawings: readonly Drawing[];
-}
 
 /** The spike's stress size: one layout never holds more drawings than this. */
 export const MAX_DRAWINGS_PER_LAYOUT = 500;
@@ -43,90 +21,79 @@ export const FIB_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const MAX_DRAWING_ID_LENGTH = 64;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
+export const drawingKindSchema = z.enum(["trendline", "ray", "fib"]);
 
-function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
+export type DrawingKind = z.infer<typeof drawingKindSchema>;
+
+/** One anchor point: an absolute time (epoch ms) and price. */
+export const drawingAnchorSchema = z.object({
+  timeMs: z.number().int().min(0),
+  price: z.number(),
+});
+
+export type DrawingAnchor = z.infer<typeof drawingAnchorSchema>;
+
+export const drawingSchema = z.object({
+  /** Client-generated id (crypto.randomUUID); stable across edits. */
+  id: z.string().min(1).max(MAX_DRAWING_ID_LENGTH),
+  /** The layout pane slot this drawing belongs to. */
+  paneIndex: z
+    .number()
+    .int()
+    .min(0)
+    .max(MAX_PANES - 1),
+  kind: drawingKindSchema,
+  /** Exactly two anchors: start and end (for a ray, origin and direction). */
+  anchors: z.tuple([drawingAnchorSchema, drawingAnchorSchema]),
+  /** Stroke colour as a #rrggbb hex string. */
+  color: z.string().regex(COLOR_PATTERN),
+});
+
+export type Drawing = z.infer<typeof drawingSchema>;
+
+export const drawingSetSchema = z
+  .object({
+    drawings: z.array(drawingSchema).max(MAX_DRAWINGS_PER_LAYOUT),
+  })
+  .superRefine((set, ctx) => {
+    // Drawing ids are unique within a set; an edit addresses one by id.
+    const seen = new Set<string>();
+    for (const drawing of set.drawings) {
+      if (seen.has(drawing.id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Drawing ids must be unique within a set.",
+          path: ["drawings"],
+        });
+        return;
+      }
+      seen.add(drawing.id);
+    }
+  });
+
+// The public type keeps its readonly array (the web stores hold drawing
+// sets as readonly data); the schema output is assignable to it, and the
+// parse function below is type-checked against it, so the two cannot drift.
+export interface DrawingSet {
+  readonly drawings: readonly Drawing[];
 }
 
 /** Narrow an unknown value into a valid anchor; undefined when it is not one. */
 export function parseDrawingAnchor(value: unknown): DrawingAnchor | undefined {
-  if (!isRecord(value)) {
-    return undefined;
-  }
-  const timeMs = value["timeMs"];
-  const price = value["price"];
-  if (!isFiniteNumber(timeMs) || !Number.isInteger(timeMs) || timeMs < 0) {
-    return undefined;
-  }
-  if (!isFiniteNumber(price)) {
-    return undefined;
-  }
-  return { timeMs, price };
-}
-
-function isDrawingKind(value: unknown): value is DrawingKind {
-  return value === "trendline" || value === "ray" || value === "fib";
+  const parsed = drawingAnchorSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /** Narrow an unknown value into a valid drawing; undefined when it is not one. */
 export function parseDrawing(value: unknown): Drawing | undefined {
-  if (!isRecord(value)) {
-    return undefined;
-  }
-  const id = value["id"];
-  const paneIndex = value["paneIndex"];
-  const kind = value["kind"];
-  const anchors = value["anchors"];
-  const color = value["color"];
-  if (typeof id !== "string" || id.length === 0 || id.length > MAX_DRAWING_ID_LENGTH) {
-    return undefined;
-  }
-  if (!isFiniteNumber(paneIndex) || !Number.isInteger(paneIndex)) {
-    return undefined;
-  }
-  if (paneIndex < 0 || paneIndex >= MAX_PANES) {
-    return undefined;
-  }
-  if (!isDrawingKind(kind)) {
-    return undefined;
-  }
-  if (!Array.isArray(anchors) || anchors.length !== 2) {
-    return undefined;
-  }
-  const first = parseDrawingAnchor(anchors[0]);
-  const second = parseDrawingAnchor(anchors[1]);
-  if (!first || !second) {
-    return undefined;
-  }
-  if (typeof color !== "string" || !COLOR_PATTERN.test(color)) {
-    return undefined;
-  }
-  return { id, paneIndex, kind, anchors: [first, second], color };
+  const parsed = drawingSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /** Narrow an unknown value into a valid drawing set (0..MAX drawings). */
 export function parseDrawingSet(value: unknown): DrawingSet | undefined {
-  if (!isRecord(value) || !Array.isArray(value["drawings"])) {
-    return undefined;
-  }
-  const raw: unknown[] = value["drawings"];
-  if (raw.length > MAX_DRAWINGS_PER_LAYOUT) {
-    return undefined;
-  }
-  const drawings: Drawing[] = [];
-  const seen = new Set<string>();
-  for (const entry of raw) {
-    const drawing = parseDrawing(entry);
-    if (!drawing || seen.has(drawing.id)) {
-      return undefined;
-    }
-    seen.add(drawing.id);
-    drawings.push(drawing);
-  }
-  return { drawings };
+  const parsed = drawingSetSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /** The price of fib level `level` between the two anchor prices. */

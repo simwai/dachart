@@ -2,7 +2,11 @@
 // one internal type -- epoch ms, OHLCV, symbol id, timeframe, source.
 // Every adapter targets this shape; nothing downstream knows a source's shape.
 
-export type CandleSource = "bybit" | "yahoo";
+import { z } from "zod";
+
+export const candleSourceSchema = z.enum(["bybit", "yahoo"]);
+
+export type CandleSource = z.infer<typeof candleSourceSchema>;
 
 export interface Candle {
   /** Bar open time, epoch milliseconds. */
@@ -120,24 +124,15 @@ export const STOCK_TIMEFRAME = "1d";
 export const SYMBOL_ID_PATTERN = /^[A-Z0-9.]{1,15}$/;
 
 /** A reference to one tradable symbol on one source. */
-export interface SymbolRef {
-  readonly symbolId: string;
-  readonly source: CandleSource;
-}
+export const symbolRefSchema = z.object({
+  symbolId: z.string().regex(SYMBOL_ID_PATTERN),
+  source: candleSourceSchema,
+});
+
+export type SymbolRef = z.infer<typeof symbolRefSchema>;
 
 /** Narrow an unknown value into a symbol reference; undefined when invalid. */
 export function parseSymbolRef(value: unknown): SymbolRef | undefined {
-  if (typeof value !== "object" || value === null) {
-    return undefined;
-  }
-  const record = value as Record<string, unknown>;
-  const symbolId = record["symbolId"];
-  const source = record["source"];
-  if (typeof symbolId !== "string" || !SYMBOL_ID_PATTERN.test(symbolId)) {
-    return undefined;
-  }
-  if (source !== "bybit" && source !== "yahoo") {
-    return undefined;
-  }
-  return { symbolId, source };
+  const parsed = symbolRefSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
 }

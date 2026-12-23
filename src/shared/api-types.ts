@@ -1,14 +1,21 @@
 // Wire contract between the DaChart API server and the web app.
 // One field-case style across the API: camelCase (12-api-architecture).
+// Request bodies are zod schemas: the server validates against them at the
+// API boundary, and the request types derive from them (z.infer), so the
+// validated shape and the typed shape cannot drift apart.
 
-import type { Candle, CandleSource } from "./candle.js";
-import type { Drawing } from "./drawing.js";
-import type { LayoutState } from "./layout.js";
+import { z } from "zod";
 
-export interface AuthRequest {
-  readonly email: string;
-  readonly password: string;
-}
+import { symbolRefSchema, type Candle, type CandleSource } from "./candle.js";
+import { drawingSetSchema, type Drawing } from "./drawing.js";
+import { layoutStateSchema, type LayoutState } from "./layout.js";
+
+export const authRequestSchema = z.object({
+  email: z.string(),
+  password: z.string(),
+});
+
+export type AuthRequest = z.infer<typeof authRequestSchema>;
 
 export interface AuthResponse {
   readonly accessToken: string;
@@ -59,6 +66,14 @@ export interface LayoutListResponse {
 }
 
 /** Body for creating a layout and for replacing one in full. */
+export const saveLayoutRequestSchema = z.object({
+  name: z.string(),
+  state: layoutStateSchema,
+});
+
+// The public type keeps the readonly layout state (see LayoutState); the
+// schema output is assignable to it, and the API reader is type-checked
+// against it, so the two cannot drift.
 export interface SaveLayoutRequest {
   readonly name: string;
   readonly state: LayoutState;
@@ -71,6 +86,11 @@ export interface DrawingsResponse {
 }
 
 /** Body for replacing a layout's drawings in full. */
+export const saveDrawingsRequestSchema = drawingSetSchema;
+
+// The public type keeps the readonly drawings array (see DrawingSet); the
+// schema output is assignable to it, and the API reader is type-checked
+// against it, so the two cannot drift.
 export interface SaveDrawingsRequest {
   readonly drawings: readonly Drawing[];
 }
@@ -87,10 +107,10 @@ export interface WatchlistResponse {
   readonly items: readonly WatchlistItemView[];
 }
 
-export interface AddWatchlistItemRequest {
-  readonly symbolId: string;
-  readonly source: CandleSource;
-}
+/** Body for adding one watchlist entry: a symbol on one source. */
+export const addWatchlistItemRequestSchema = symbolRefSchema;
+
+export type AddWatchlistItemRequest = z.infer<typeof addWatchlistItemRequestSchema>;
 
 /** One symbol-search hit; `label` is the human-readable market/company name. */
 export interface SymbolHit {
@@ -117,10 +137,12 @@ export interface ScriptListResponse {
 }
 
 /** Body for creating a script and for replacing one in full. */
-export interface SaveScriptRequest {
-  readonly name: string;
-  readonly source: string;
-}
+export const saveScriptRequestSchema = z.object({
+  name: z.string(),
+  source: z.string(),
+});
+
+export type SaveScriptRequest = z.infer<typeof saveScriptRequestSchema>;
 
 /** Message the server pushes for every live candle update. */
 export interface StreamCandleMessage {
