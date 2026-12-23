@@ -9,6 +9,8 @@
     "outDir": "dist-server",
     "rootDir": "src",
     "sourceMap": false,
+    "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsc/server.tsbuildinfo",
     "types": ["node"]
   },
   "extends": "./tsconfig.base.json",
