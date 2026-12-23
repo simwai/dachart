@@ -4,7 +4,7 @@
 // (0.000 px tolerance class), and a pan round-trip must return it to the
 // identical pixels, because drawings are anchors, never pixels.
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest"
 
 import {
   buildDrawingRenderItems,
@@ -15,11 +15,11 @@ import {
   type Drawing,
   type DrawingView,
   type SnapCandle,
-} from "../src/shared/drawing.js";
+} from "../src/shared/drawing.js"
 
-const T0 = 1_699_996_400; // epoch seconds; view origin
-const A1_MS = 1_699_996_760_000; // T0 + 360 s
-const A2_MS = 1_700_003_600_000; // T0 + 7200 s
+const T0 = 1_699_996_400 // epoch seconds; view origin
+const A1_MS = 1_699_996_760_000 // T0 + 360 s
+const A2_MS = 1_700_003_600_000 // T0 + 7200 s
 
 /** Exact-arithmetic view: scale factors are powers of two, so every
  *  expected pixel below is an exactly representable float. */
@@ -30,7 +30,7 @@ function makeView(panSec = 0, showFibLabels = false): DrawingView {
     width: 800,
     height: 400,
     showFibLabels,
-  };
+  }
 }
 
 const TRENDLINE: Drawing = {
@@ -42,7 +42,7 @@ const TRENDLINE: Drawing = {
     { timeMs: A2_MS, price: 110 },
   ],
   color: "#9a8ac6",
-};
+}
 
 describe("parseDrawingSet", () => {
   it("round-trips a set through JSON deep-equal (full float precision)", () => {
@@ -60,46 +60,46 @@ describe("parseDrawingSet", () => {
           color: "#5ca89d",
         },
       ],
-    };
-    const parsed = parseDrawingSet(JSON.parse(JSON.stringify(set)) as unknown);
-    expect(parsed).toEqual(set);
-  });
+    }
+    const parsed = parseDrawingSet(JSON.parse(JSON.stringify(set)) as unknown)
+    expect(parsed).toEqual(set)
+  })
 
   it("rejects malformed drawings and oversize sets", () => {
-    expect(parseDrawingSet({ drawings: [{ ...TRENDLINE, kind: "ellipse" }] })).toBeUndefined();
+    expect(parseDrawingSet({ drawings: [{ ...TRENDLINE, kind: "ellipse" }] })).toBeUndefined()
     expect(
       parseDrawingSet({
         drawings: [{ ...TRENDLINE, anchors: [TRENDLINE.anchors[0]] }],
       }),
-    ).toBeUndefined();
-    expect(parseDrawingSet({ drawings: [{ ...TRENDLINE, paneIndex: 4 }] })).toBeUndefined();
-    expect(parseDrawingSet({ drawings: [{ ...TRENDLINE, color: "violet" }] })).toBeUndefined();
-    expect(parseDrawingSet({ drawings: [{ ...TRENDLINE }, { ...TRENDLINE }] })).toBeUndefined(); // duplicate id
+    ).toBeUndefined()
+    expect(parseDrawingSet({ drawings: [{ ...TRENDLINE, paneIndex: 4 }] })).toBeUndefined()
+    expect(parseDrawingSet({ drawings: [{ ...TRENDLINE, color: "violet" }] })).toBeUndefined()
+    expect(parseDrawingSet({ drawings: [{ ...TRENDLINE }, { ...TRENDLINE }] })).toBeUndefined() // duplicate id
     const oversize = {
       drawings: Array.from({ length: 501 }, (_, i) => ({ ...TRENDLINE, id: `d${i}` })),
-    };
-    expect(parseDrawingSet(oversize)).toBeUndefined();
-    expect(parseDrawingSet({ drawings: [] })).toEqual({ drawings: [] });
-  });
-});
+    }
+    expect(parseDrawingSet(oversize)).toBeUndefined()
+    expect(parseDrawingSet({ drawings: [] })).toEqual({ drawings: [] })
+  })
+})
 
 describe("snapAnchorToOHLC (magnet)", () => {
   const candles: SnapCandle[] = [
     { timeMs: A1_MS, open: 100.25, high: 101.5, low: 99.75, close: 100.5 },
-  ];
+  ]
 
   it("returns the candle's own float exactly (strict identity)", () => {
-    const snapped = snapAnchorToOHLC({ timeMs: A1_MS, price: 99.9 }, candles);
-    expect(snapped.price).toBe(candles[0]?.low);
-    const snappedHigh = snapAnchorToOHLC({ timeMs: A1_MS, price: 101.4 }, candles);
-    expect(snappedHigh.price).toBe(candles[0]?.high);
-  });
+    const snapped = snapAnchorToOHLC({ timeMs: A1_MS, price: 99.9 }, candles)
+    expect(snapped.price).toBe(candles[0]?.low)
+    const snappedHigh = snapAnchorToOHLC({ timeMs: A1_MS, price: 101.4 }, candles)
+    expect(snappedHigh.price).toBe(candles[0]?.high)
+  })
 
   it("passes anchors through unchanged when no candle matches the time", () => {
-    const anchor = { timeMs: A2_MS, price: 42 };
-    expect(snapAnchorToOHLC(anchor, candles)).toBe(anchor);
-  });
-});
+    const anchor = { timeMs: A2_MS, price: 42 }
+    expect(snapAnchorToOHLC(anchor, candles)).toBe(anchor)
+  })
+})
 
 describe("fibLevelPrices", () => {
   it("computes the seven retracement levels between the anchors", () => {
@@ -110,46 +110,46 @@ describe("fibLevelPrices", () => {
         { timeMs: A1_MS, price: 100 },
         { timeMs: A2_MS, price: 200 },
       ],
-    };
-    const prices = fibLevelPrices(fib);
-    expect(prices).toHaveLength(7);
-    expect(prices[0]).toBe(100);
-    expect(prices[3]).toBe(150);
-    expect(prices[6]).toBe(200);
-    expect(prices[1]).toBeCloseTo(123.6, 10);
-    expect(prices[4]).toBeCloseTo(161.8, 10);
-  });
-});
+    }
+    const prices = fibLevelPrices(fib)
+    expect(prices).toHaveLength(7)
+    expect(prices[0]).toBe(100)
+    expect(prices[3]).toBe(150)
+    expect(prices[6]).toBe(200)
+    expect(prices[1]).toBeCloseTo(123.6, 10)
+    expect(prices[4]).toBeCloseTo(161.8, 10)
+  })
+})
 
 describe("buildDrawingRenderItems precision (spike acceptance)", () => {
   it("places a trendline at exactly the expected pixels", () => {
-    const items = buildDrawingRenderItems([TRENDLINE], makeView(), undefined);
-    expect(items).toHaveLength(1);
-    const segment = items[0];
+    const items = buildDrawingRenderItems([TRENDLINE], makeView(), undefined)
+    expect(items).toHaveLength(1)
+    const segment = items[0]
     if (segment?.kind !== "segment") {
-      throw new Error("expected a segment");
+      throw new Error("expected a segment")
     }
     // (1699996760 - 1699996400) / 4 = 90; (200 - 100) * 2 = 200
-    expect(segment.x1).toBe(90);
-    expect(segment.y1).toBe(200);
+    expect(segment.x1).toBe(90)
+    expect(segment.y1).toBe(200)
     // (1700003600 - 1699996400) / 4 = 1800; (200 - 110) * 2 = 180
-    expect(segment.x2).toBe(1800);
-    expect(segment.y2).toBe(180);
-  });
+    expect(segment.x2).toBe(1800)
+    expect(segment.y2).toBe(180)
+  })
 
   it("survives a pan round-trip with zero drift", () => {
-    const before = buildDrawingRenderItems([TRENDLINE], makeView(), undefined);
-    const panned = buildDrawingRenderItems([TRENDLINE], makeView(40), undefined);
-    const restored = buildDrawingRenderItems([TRENDLINE], makeView(), undefined);
-    const a = before[0];
-    const b = panned[0];
+    const before = buildDrawingRenderItems([TRENDLINE], makeView(), undefined)
+    const panned = buildDrawingRenderItems([TRENDLINE], makeView(40), undefined)
+    const restored = buildDrawingRenderItems([TRENDLINE], makeView(), undefined)
+    const a = before[0]
+    const b = panned[0]
     if (a?.kind !== "segment" || b?.kind !== "segment") {
-      throw new Error("expected segments");
+      throw new Error("expected segments")
     }
     // A 40 s pan at 4 s/px moves the anchor by exactly 10 px.
-    expect(b.x1 - a.x1).toBe(-10);
-    expect(restored).toEqual(before);
-  });
+    expect(b.x1 - a.x1).toBe(-10)
+    expect(restored).toEqual(before)
+  })
 
   it("extends a ray to the viewport edge", () => {
     const ray: Drawing = {
@@ -159,24 +159,24 @@ describe("buildDrawingRenderItems precision (spike acceptance)", () => {
         { timeMs: A1_MS, price: 100 },
         { timeMs: A1_MS + 400_000, price: 100 },
       ],
-    };
-    const items = buildDrawingRenderItems([ray], makeView(), undefined);
-    const segment = items[0];
-    if (segment?.kind !== "segment") {
-      throw new Error("expected a segment");
     }
-    expect(segment.y2).toBe(segment.y1);
-    expect(segment.x2).toBe(800 + 64); // width + cull margin
-  });
+    const items = buildDrawingRenderItems([ray], makeView(), undefined)
+    const segment = items[0]
+    if (segment?.kind !== "segment") {
+      throw new Error("expected a segment")
+    }
+    expect(segment.y2).toBe(segment.y1)
+    expect(segment.x2).toBe(800 + 64) // width + cull margin
+  })
 
   it("emits handles only for the selected drawing", () => {
-    const items = buildDrawingRenderItems([TRENDLINE], makeView(), "d1");
-    const handles = items.filter((item) => item.kind === "handle");
-    expect(handles).toHaveLength(2);
-    const plain = buildDrawingRenderItems([TRENDLINE], makeView(), undefined);
-    expect(plain.some((item) => item.kind === "handle")).toBe(false);
-  });
-});
+    const items = buildDrawingRenderItems([TRENDLINE], makeView(), "d1")
+    const handles = items.filter((item) => item.kind === "handle")
+    expect(handles).toHaveLength(2)
+    const plain = buildDrawingRenderItems([TRENDLINE], makeView(), undefined)
+    expect(plain.some((item) => item.kind === "handle")).toBe(false)
+  })
+})
 
 describe("viewport culling and fib label LOD at 500 drawings", () => {
   function spreadDrawings(): Drawing[] {
@@ -191,17 +191,17 @@ describe("viewport culling and fib label LOD at 500 drawings", () => {
         { timeMs: (T0 + i * 3600 + 1800) * 1000, price: 110 },
       ],
       color: "#9a8ac6",
-    }));
+    }))
   }
 
   it("culls off-viewport drawings out of 500", () => {
-    const items = buildDrawingRenderItems(spreadDrawings(), makeView(), undefined);
+    const items = buildDrawingRenderItems(spreadDrawings(), makeView(), undefined)
     // Visible window plus the 64 px margin covers anchors up to second
     // (T0 + (800+64)*4) = T0 + 3456 s: drawings 0 only (drawing 1 starts
     // at T0 + 3600 s, x = 900 > 864).
-    expect(items).toHaveLength(1);
-    expect(items[0]?.drawingId).toBe("s0");
-  });
+    expect(items).toHaveLength(1)
+    expect(items[0]?.drawingId).toBe("s0")
+  })
 
   it("renders all 500 when all are in view, fast", () => {
     const wide: DrawingView = {
@@ -210,37 +210,37 @@ describe("viewport culling and fib label LOD at 500 drawings", () => {
       width: 800,
       height: 400,
       showFibLabels: false,
-    };
-    const started = performance.now();
-    const items = buildDrawingRenderItems(spreadDrawings(), wide, undefined);
-    const elapsed = performance.now() - started;
-    expect(items).toHaveLength(500);
+    }
+    const started = performance.now()
+    const items = buildDrawingRenderItems(spreadDrawings(), wide, undefined)
+    const elapsed = performance.now() - started
+    expect(items).toHaveLength(500)
     // Generous bound: the projection itself must never be the bottleneck
     // (the spike's cost was canvas fillText, not projection).
-    expect(elapsed).toBeLessThan(100);
-  });
+    expect(elapsed).toBeLessThan(100)
+  })
 
   it("draws fib labels only under the LOD flag", () => {
-    const fib: Drawing = { ...TRENDLINE, kind: "fib" };
-    const without = buildDrawingRenderItems([fib], makeView(0, false), undefined);
-    expect(without.filter((item) => item.kind === "segment")).toHaveLength(7);
-    expect(without.some((item) => item.kind === "fib-label")).toBe(false);
-    const withLabels = buildDrawingRenderItems([fib], makeView(0, true), undefined);
-    expect(withLabels.filter((item) => item.kind === "fib-label")).toHaveLength(7);
-  });
-});
+    const fib: Drawing = { ...TRENDLINE, kind: "fib" }
+    const without = buildDrawingRenderItems([fib], makeView(0, false), undefined)
+    expect(without.filter((item) => item.kind === "segment")).toHaveLength(7)
+    expect(without.some((item) => item.kind === "fib-label")).toBe(false)
+    const withLabels = buildDrawingRenderItems([fib], makeView(0, true), undefined)
+    expect(withLabels.filter((item) => item.kind === "fib-label")).toHaveLength(7)
+  })
+})
 
 describe("hitTestDrawingItems", () => {
-  const items = buildDrawingRenderItems([TRENDLINE], makeView(), "d1");
+  const items = buildDrawingRenderItems([TRENDLINE], makeView(), "d1")
 
   it("grabs a handle before the body", () => {
-    const hit = hitTestDrawingItems(items, 90, 200);
-    expect(hit).toEqual({ drawingId: "d1", part: "anchor-0" });
-  });
+    const hit = hitTestDrawingItems(items, 90, 200)
+    expect(hit).toEqual({ drawingId: "d1", part: "anchor-0" })
+  })
 
   it("hits the body near the segment and misses far away", () => {
     // Midpoint of the segment is (945, 190); 3 px above it still hits.
-    expect(hitTestDrawingItems(items, 945, 187)?.part).toBe("body");
-    expect(hitTestDrawingItems(items, 945, 100)).toBeUndefined();
-  });
-});
+    expect(hitTestDrawingItems(items, 945, 187)?.part).toBe("body")
+    expect(hitTestDrawingItems(items, 945, 100)).toBeUndefined()
+  })
+})

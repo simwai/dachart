@@ -3,41 +3,41 @@
 // last bar when nothing is hovered), in displayed-series values -- with
 // Heikin Ashi active these are the HA values, as on TradingView.
 
-import { computed } from "vue";
+import { computed } from "vue"
 
-import type { HoverBar } from "./candle-chart.vue";
+import type { HoverBar } from "./candle-chart.vue"
 
 interface Props {
-  bar: HoverBar | undefined;
+  bar: HoverBar | undefined
 }
 
-const props = defineProps<Props>();
+const props = defineProps<Props>()
 
 const _changePct = computed(() => {
-  const bar = props.bar;
+  const bar = props.bar
   if (!bar || bar.open === 0) {
-    return undefined;
+    return undefined
   }
-  return ((bar.close - bar.open) / bar.open) * 100;
-});
+  return ((bar.close - bar.open) / bar.open) * 100
+})
 
 const _directionClass = computed(() => {
-  const bar = props.bar;
+  const bar = props.bar
   if (!bar) {
-    return "text-muted";
+    return "text-muted"
   }
-  return bar.close >= bar.open ? "text-long" : "text-short";
-});
+  return bar.close >= bar.open ? "text-long" : "text-short"
+})
 
 function formatPrice(value: number): string {
   return value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: value < 10 ? 4 : 2,
-  });
+  })
 }
 
 function formatTime(timeMs: number): string {
-  return new Date(timeMs).toISOString().replace("T", " ").slice(0, 16);
+  return new Date(timeMs).toISOString().replace("T", " ").slice(0, 16)
 }
 </script>
 

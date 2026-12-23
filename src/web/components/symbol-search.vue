@@ -3,46 +3,46 @@
 // perpetuals + Yahoo listings), full keyboard operation (arrows, Enter,
 // Escape). Rendered absolutely; the parent wraps it in a relative box.
 
-import { PhChartLine, PhCurrencyBtc, PhMagnifyingGlass, PhX } from "@phosphor-icons/vue";
-import { nextTick, onMounted, ref, watch } from "vue";
+import { PhChartLine, PhCurrencyBtc, PhMagnifyingGlass, PhX } from "@phosphor-icons/vue"
+import { nextTick, onMounted, ref, watch } from "vue"
 
-import type { SymbolHit } from "../../shared/api-types.js";
-import { useSymbolSearch } from "../composables/use-symbol-search";
-import { useAuthStore } from "../stores/auth-store";
-import AppButton from "./app-button.vue";
+import type { SymbolHit } from "../../shared/api-types.js"
+import { useSymbolSearch } from "../composables/use-symbol-search"
+import { useAuthStore } from "../stores/auth-store"
+import AppButton from "./app-button.vue"
 
-const emit = defineEmits<{ select: [hit: SymbolHit]; close: [] }>();
+const emit = defineEmits<{ select: [hit: SymbolHit]; close: [] }>()
 
-const auth = useAuthStore();
-const { query, results, loading, error } = useSymbolSearch(() => auth.accessToken);
+const auth = useAuthStore()
+const { query, results, loading, error } = useSymbolSearch(() => auth.accessToken)
 
-const _highlight = ref(0);
-const _input = ref<HTMLInputElement | undefined>(undefined);
+const _highlight = ref(0)
+const _input = ref<HTMLInputElement | undefined>(undefined)
 
 onMounted(() => {
   void nextTick(() => {
-    _input.value?.focus();
-  });
-});
+    _input.value?.focus()
+  })
+})
 
 watch(query, () => {
-  _highlight.value = 0;
-});
+  _highlight.value = 0
+})
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === "ArrowDown") {
-    event.preventDefault();
-    _highlight.value = Math.min(_highlight.value + 1, results.value.length - 1);
+    event.preventDefault()
+    _highlight.value = Math.min(_highlight.value + 1, results.value.length - 1)
   } else if (event.key === "ArrowUp") {
-    event.preventDefault();
-    _highlight.value = Math.max(_highlight.value - 1, 0);
+    event.preventDefault()
+    _highlight.value = Math.max(_highlight.value - 1, 0)
   } else if (event.key === "Enter") {
-    const hit = results.value[_highlight.value];
+    const hit = results.value[_highlight.value]
     if (hit) {
-      emit("select", hit);
+      emit("select", hit)
     }
   } else if (event.key === "Escape") {
-    emit("close");
+    emit("close")
   }
 }
 </script>

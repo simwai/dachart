@@ -3,28 +3,28 @@
 // failed attempt (never lose user input) and the server's problem detail is
 // shown verbatim.
 
-import { PhSignIn, PhUserPlus } from "@phosphor-icons/vue";
-import { ref } from "vue";
+import { PhSignIn, PhUserPlus } from "@phosphor-icons/vue"
+import { ref } from "vue"
 
-import AppButton from "../components/app-button.vue";
-import { useAuthStore } from "../stores/auth-store";
+import AppButton from "../components/app-button.vue"
+import { useAuthStore } from "../stores/auth-store"
 
-const auth = useAuthStore();
+const auth = useAuthStore()
 
-const _email = ref("");
-const _password = ref("");
-const _mode = ref<"sign-in" | "register">("sign-in");
+const _email = ref("")
+const _password = ref("")
+const _mode = ref<"sign-in" | "register">("sign-in")
 
 async function submit(): Promise<void> {
   if (_mode.value === "sign-in") {
-    await auth.login(_email.value, _password.value);
+    await auth.login(_email.value, _password.value)
   } else {
-    await auth.register(_email.value, _password.value);
+    await auth.register(_email.value, _password.value)
   }
 }
 
 function toggleMode(): void {
-  _mode.value = _mode.value === "sign-in" ? "register" : "sign-in";
+  _mode.value = _mode.value === "sign-in" ? "register" : "sign-in"
 }
 </script>
 

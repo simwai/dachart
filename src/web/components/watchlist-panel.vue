@@ -4,35 +4,35 @@
 // (No live prices here by design -- see PHASE2_REPORT: the candle store's
 // freshness semantics make per-item quotes unreliable.)
 
-import { PhChartLine, PhCurrencyBtc, PhPlus, PhX } from "@phosphor-icons/vue";
-import { ref } from "vue";
+import { PhChartLine, PhCurrencyBtc, PhPlus, PhX } from "@phosphor-icons/vue"
+import { ref } from "vue"
 
-import type { SymbolHit } from "../../shared/api-types.js";
-import type { SymbolRef } from "../../shared/candle.js";
-import { useAuthStore } from "../stores/auth-store";
-import { useWatchlistStore } from "../stores/watchlist-store";
-import AppButton from "./app-button.vue";
-import SymbolSearch from "./symbol-search.vue";
+import type { SymbolHit } from "../../shared/api-types.js"
+import type { SymbolRef } from "../../shared/candle.js"
+import { useAuthStore } from "../stores/auth-store"
+import { useWatchlistStore } from "../stores/watchlist-store"
+import AppButton from "./app-button.vue"
+import SymbolSearch from "./symbol-search.vue"
 
-const emit = defineEmits<{ load: [ref: SymbolRef] }>();
+const emit = defineEmits<{ load: [ref: SymbolRef] }>()
 
-const auth = useAuthStore();
-const watchlist = useWatchlistStore();
+const auth = useAuthStore()
+const watchlist = useWatchlistStore()
 
-const _searchOpen = ref(false);
+const _searchOpen = ref(false)
 
 function onAdd(hit: SymbolHit): void {
-  _searchOpen.value = false;
-  const token = auth.accessToken;
+  _searchOpen.value = false
+  const token = auth.accessToken
   if (token) {
-    void watchlist.add(token, { symbolId: hit.symbolId, source: hit.source });
+    void watchlist.add(token, { symbolId: hit.symbolId, source: hit.source })
   }
 }
 
-function onRemove(itemId: number): void {
-  const token = auth.accessToken;
+function onRemove(itemId: string): void {
+  const token = auth.accessToken
   if (token) {
-    void watchlist.remove(token, itemId);
+    void watchlist.remove(token, itemId)
   }
 }
 </script>

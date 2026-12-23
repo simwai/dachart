@@ -11,49 +11,49 @@ import {
   type IChartApi,
   type ISeriesApi,
   type UTCTimestamp,
-} from "lightweight-charts";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+} from "lightweight-charts"
+import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
-import type { PineRunResult } from "../../shared/pine.js";
-import { CHART_THEME } from "../chart-theme";
+import type { PineRunResult } from "../../shared/pine.js"
+import { CHART_THEME } from "../chart-theme"
 
 interface Props {
-  result: PineRunResult;
+  result: PineRunResult
 }
 
-const props = defineProps<Props>();
+const props = defineProps<Props>()
 
 /** Rows rendered in the trades table; the full list stays in the result. */
-const MAX_TRADE_ROWS = 200;
+const MAX_TRADE_ROWS = 200
 
-const _summary = computed(() => props.result.summary);
-const _trades = computed(() => props.result.trades);
-const _shownTrades = computed(() => _trades.value.slice(-MAX_TRADE_ROWS).reverse());
-const _open = computed(() => props.result.openPosition);
+const _summary = computed(() => props.result.summary)
+const _trades = computed(() => props.result.trades)
+const _shownTrades = computed(() => _trades.value.slice(-MAX_TRADE_ROWS).reverse())
+const _open = computed(() => props.result.openPosition)
 
-const container = ref<HTMLDivElement | undefined>(undefined);
-let _chart: IChartApi | undefined;
-let _equitySeries: ISeriesApi<"Line"> | undefined;
-let _resizeObserver: ResizeObserver | undefined;
+const container = ref<HTMLDivElement | undefined>(undefined)
+let _chart: IChartApi | undefined
+let _equitySeries: ISeriesApi<"Line"> | undefined
+let _resizeObserver: ResizeObserver | undefined
 
 function format(value: number, digits = 2): string {
   return value.toLocaleString("en-US", {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  });
+  })
 }
 
 function formatTime(timeMs: number): string {
-  return new Date(timeMs).toISOString().slice(0, 16).replace("T", " ");
+  return new Date(timeMs).toISOString().slice(0, 16).replace("T", " ")
 }
 
 function applyEquity(): void {
   if (!_chart) {
-    return;
+    return
   }
   if (_equitySeries) {
-    _chart.removeSeries(_equitySeries);
-    _equitySeries = undefined;
+    _chart.removeSeries(_equitySeries)
+    _equitySeries = undefined
   }
   const line = _chart.addSeries(LineSeries, {
     color: CHART_THEME.crosshair,
@@ -61,20 +61,20 @@ function applyEquity(): void {
     priceLineVisible: false,
     lastValueVisible: true,
     crosshairMarkerVisible: false,
-  });
+  })
   line.setData(
     props.result.equity.map((point) => ({
       time: Math.floor(point.timeMs / 1000) as UTCTimestamp,
       value: point.equity,
     })),
-  );
-  _equitySeries = line;
-  _chart.timeScale().fitContent();
+  )
+  _equitySeries = line
+  _chart.timeScale().fitContent()
 }
 
 onMounted(() => {
   if (!container.value) {
-    return;
+    return
   }
   _chart = createChart(container.value, {
     height: 110,
@@ -88,24 +88,24 @@ onMounted(() => {
       horzLines: { color: CHART_THEME.grid },
     },
     timeScale: { timeVisible: true, secondsVisible: false },
-  });
-  applyEquity();
+  })
+  applyEquity()
   _resizeObserver = new ResizeObserver((entries) => {
-    const entry = entries[0];
+    const entry = entries[0]
     if (entry && _chart) {
-      _chart.applyOptions({ width: entry.contentRect.width });
+      _chart.applyOptions({ width: entry.contentRect.width })
     }
-  });
-  _resizeObserver.observe(container.value);
-});
+  })
+  _resizeObserver.observe(container.value)
+})
 
-watch(() => props.result, applyEquity);
+watch(() => props.result, applyEquity)
 
 onUnmounted(() => {
-  _resizeObserver?.disconnect();
-  _chart?.remove();
-  _chart = undefined;
-});
+  _resizeObserver?.disconnect()
+  _chart?.remove()
+  _chart = undefined
+})
 </script>
 
 <template>

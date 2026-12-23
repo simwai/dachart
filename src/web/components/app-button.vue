@@ -5,18 +5,18 @@
 // There is no way to render a bare text-only or empty button through this
 // component -- the icon prop is required.
 
-import type { Component } from "vue";
-import { computed } from "vue";
+import type { Component } from "vue"
+import { computed } from "vue"
 
 interface Props {
-  icon: Component;
-  label?: string | undefined;
-  tooltip?: string | undefined;
-  variant?: "default" | "primary" | "ghost" | "danger";
-  active?: boolean;
-  disabled?: boolean;
-  testid?: string | undefined;
-  type?: "button" | "submit";
+  icon: Component
+  label?: string | undefined
+  tooltip?: string | undefined
+  variant?: "default" | "primary" | "ghost" | "danger"
+  active?: boolean
+  disabled?: boolean
+  testid?: string | undefined
+  type?: "button" | "submit"
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -24,15 +24,15 @@ const props = withDefaults(defineProps<Props>(), {
   active: false,
   disabled: false,
   type: "button",
-});
+})
 
-const emit = defineEmits<{ click: [] }>();
+const emit = defineEmits<{ click: [] }>()
 
 const _classes = computed(() => {
   // Composed from parts so no two classes ever set the same property:
   // the active state (accent border + text) wins over the variant's colours.
   const base =
-    "inline-flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[13px] leading-none transition-colors select-none disabled:opacity-50 disabled:cursor-wait";
+    "inline-flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[13px] leading-none transition-colors select-none disabled:opacity-50 disabled:cursor-wait"
   const background =
     props.variant === "primary"
       ? "bg-accent hover:brightness-110"
@@ -40,7 +40,7 @@ const _classes = computed(() => {
         ? props.active
           ? "bg-surface-muted"
           : "bg-transparent hover:bg-surface-muted"
-        : "bg-surface-muted";
+        : "bg-surface-muted"
   const border =
     props.active || props.variant === "primary"
       ? "border-accent"
@@ -48,7 +48,7 @@ const _classes = computed(() => {
         ? "border-transparent"
         : props.variant === "danger"
           ? "border-border hover:border-danger"
-          : "border-border hover:border-accent";
+          : "border-border hover:border-accent"
   const text = props.active
     ? "text-accent"
     : props.variant === "primary"
@@ -57,9 +57,9 @@ const _classes = computed(() => {
         ? "text-muted hover:text-fg"
         : props.variant === "danger"
           ? "text-danger"
-          : "text-fg hover:text-accent";
-  return `${base} ${background} ${border} ${text}`;
-});
+          : "text-fg hover:text-accent"
+  return `${base} ${background} ${border} ${text}`
+})
 </script>
 
 <template>

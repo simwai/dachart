@@ -3,9 +3,9 @@
 // sample fills the draft; it persists only when the user saves it.
 
 export interface SampleScript {
-  readonly id: string;
-  readonly name: string;
-  readonly source: string;
+  readonly id: string
+  readonly name: string
+  readonly source: string
 }
 
 export const SAMPLE_SCRIPTS: readonly SampleScript[] = [
@@ -45,4 +45,4 @@ if ta.crossunder(fast, slow)
     strategy.entry("Short", strategy.short)
 `,
   },
-];
+]

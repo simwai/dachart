@@ -9,8 +9,8 @@
 // so the payload is treated as unknown and narrowed by a runtime shape check
 // before a single value is trusted (unknown + narrowing, never a blind cast).
 
-import YahooFinance from "yahoo-finance2";
-import { err, ok, type Result } from "super-result";
+import YahooFinance from "yahoo-finance2"
+import { err, ok, type Result } from "super-result"
 
 // v4's published types declare the default export as the instance type, but
 // at runtime it is the class and the library requires instantiation (its own
@@ -21,75 +21,72 @@ interface YahooFinanceClient {
   chart(
     symbol: string,
     options: { period1: Date; period2: Date; interval: string; return: string },
-  ): Promise<unknown>;
-  search(
-    query: string,
-    options: { quotesCount: number; newsCount: number },
-  ): Promise<unknown>;
+  ): Promise<unknown>
+  search(query: string, options: { quotesCount: number; newsCount: number }): Promise<unknown>
 }
 
-const YahooFinanceConstructor = YahooFinance as unknown as new () => YahooFinanceClient;
-const yahooClient = new YahooFinanceConstructor();
+const YahooFinanceConstructor = YahooFinance as unknown as new () => YahooFinanceClient
+const yahooClient = new YahooFinanceConstructor()
 
-import type { SymbolHit } from "../../shared/api-types.js";
-import { SYMBOL_ID_PATTERN, type Candle } from "../../shared/candle.js";
+import type { SymbolHit } from "../../shared/api-types.js"
+import { SYMBOL_ID_PATTERN, type Candle } from "../../shared/candle.js"
 
-const CALL_TIMEOUT_MS = 30_000;
-const MAX_ATTEMPTS = 3;
-const RETRY_DELAY_MS = 500;
+const CALL_TIMEOUT_MS = 30_000
+const MAX_ATTEMPTS = 3
+const RETRY_DELAY_MS = 500
 /** Phase 1 stock history window: ~90 days of daily bars. */
-const HISTORY_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
+const HISTORY_WINDOW_MS = 90 * 24 * 60 * 60 * 1000
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+    setTimeout(resolve, ms)
+  })
 }
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
+  let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
-      reject(new Error(`yahoo call timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-  });
+      reject(new Error(`yahoo call timed out after ${timeoutMs}ms`))
+    }, timeoutMs)
+  })
   try {
-    return await Promise.race([promise, timeout]);
+    return await Promise.race([promise, timeout])
   } finally {
     if (timer) {
-      clearTimeout(timer);
+      clearTimeout(timer)
     }
   }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return typeof value === "object" && value !== null
 }
 
 function numberOrNull(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
+  return typeof value === "number" && Number.isFinite(value) ? value : null
 }
 
 /** Narrow an unknown chart payload into candles; throws on a foreign shape. */
 function parseChartResult(raw: unknown, symbolId: string): Candle[] {
   if (!isRecord(raw) || !Array.isArray(raw["quotes"])) {
-    throw new Error("yahoo chart payload has no quotes array");
+    throw new Error("yahoo chart payload has no quotes array")
   }
-  const candles: Candle[] = [];
+  const candles: Candle[] = []
   for (const entry of raw["quotes"]) {
     if (!isRecord(entry)) {
-      continue;
+      continue
     }
-    const open = numberOrNull(entry["open"]);
-    const high = numberOrNull(entry["high"]);
-    const low = numberOrNull(entry["low"]);
-    const close = numberOrNull(entry["close"]);
-    const date = entry["date"];
+    const open = numberOrNull(entry["open"])
+    const high = numberOrNull(entry["high"])
+    const low = numberOrNull(entry["low"])
+    const close = numberOrNull(entry["close"])
+    const date = entry["date"]
     if (open === null || high === null || low === null || close === null) {
-      continue;
+      continue
     }
     if (!(date instanceof Date)) {
-      continue;
+      continue
     }
     candles.push({
       timeMs: date.getTime(),
@@ -101,47 +98,47 @@ function parseChartResult(raw: unknown, symbolId: string): Candle[] {
       symbolId,
       timeframe: "1d",
       source: "yahoo",
-    });
+    })
   }
-  return candles;
+  return candles
 }
 
 /** Narrow an unknown search payload into stock hits; throws on a foreign shape. */
 function parseSearchResult(raw: unknown): SymbolHit[] {
   if (!isRecord(raw) || !Array.isArray(raw["quotes"])) {
-    throw new Error("yahoo search payload has no quotes array");
+    throw new Error("yahoo search payload has no quotes array")
   }
-  const hits: SymbolHit[] = [];
+  const hits: SymbolHit[] = []
   for (const entry of raw["quotes"]) {
     if (!isRecord(entry)) {
-      continue;
+      continue
     }
-    const symbol = entry["symbol"];
-    const quoteType = entry["quoteType"];
+    const symbol = entry["symbol"]
+    const quoteType = entry["quoteType"]
     if (typeof symbol !== "string" || !SYMBOL_ID_PATTERN.test(symbol)) {
-      continue;
+      continue
     }
     if (quoteType !== "EQUITY" && quoteType !== "ETF") {
-      continue;
+      continue
     }
-    const longName = entry["longname"];
-    const shortName = entry["shortname"];
+    const longName = entry["longname"]
+    const shortName = entry["shortname"]
     const label =
       typeof longName === "string" && longName.length > 0
         ? longName
         : typeof shortName === "string" && shortName.length > 0
           ? shortName
-          : symbol;
-    hits.push({ symbolId: symbol, source: "yahoo", label });
+          : symbol
+    hits.push({ symbolId: symbol, source: "yahoo", label })
   }
-  return hits;
+  return hits
 }
 
 export class YahooAdapter {
   /** Fetch daily history (newest ~90 days) for a stock symbol, e.g. "AAPL". */
   async fetchDailyHistory(symbolId: string): Promise<Result<readonly Candle[], Error>> {
-    const period2 = new Date();
-    const period1 = new Date(period2.getTime() - HISTORY_WINDOW_MS);
+    const period2 = new Date()
+    const period1 = new Date(period2.getTime() - HISTORY_WINDOW_MS)
     try {
       const candles = await this._withRetries(async () =>
         parseChartResult(
@@ -153,10 +150,10 @@ export class YahooAdapter {
           }),
           symbolId,
         ),
-      );
-      return ok(candles);
+      )
+      return ok(candles)
     } catch (error) {
-      return err(error instanceof Error ? error : new Error("yahoo call failed"));
+      return err(error instanceof Error ? error : new Error("yahoo call failed"))
     }
   }
 
@@ -165,10 +162,10 @@ export class YahooAdapter {
     try {
       const hits = await this._withRetries(async () =>
         parseSearchResult(await yahooClient.search(query, { quotesCount: 10, newsCount: 0 })),
-      );
-      return ok(hits);
+      )
+      return ok(hits)
     } catch (error) {
-      return err(error instanceof Error ? error : new Error("yahoo search failed"));
+      return err(error instanceof Error ? error : new Error("yahoo search failed"))
     }
   }
 
@@ -178,17 +175,17 @@ export class YahooAdapter {
    * bounded number of retries with growing delays.
    */
   private async _withRetries<T>(operation: () => Promise<T>): Promise<T> {
-    let lastError: Error = new Error("yahoo call did not run");
+    let lastError: Error = new Error("yahoo call did not run")
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
       try {
-        return await withTimeout(operation(), CALL_TIMEOUT_MS);
+        return await withTimeout(operation(), CALL_TIMEOUT_MS)
       } catch (error) {
-        lastError = error instanceof Error ? error : new Error("yahoo call failed");
+        lastError = error instanceof Error ? error : new Error("yahoo call failed")
         if (attempt < MAX_ATTEMPTS) {
-          await delay(RETRY_DELAY_MS * attempt);
+          await delay(RETRY_DELAY_MS * attempt)
         }
       }
     }
-    throw lastError;
+    throw lastError
   }
 }
