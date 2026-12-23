@@ -1,14 +1,6 @@
-// TypeORM entities: the persistence shape of record.
-// Table and column names reproduce the schema exactly (STACK-database):
-// singular snake_case tables, single-column INTEGER `id` primary keys, the
-// type subset INTEGER/TEXT/BOOLEAN/REAL only, timestamps as TEXT holding
-// Unix epoch seconds, foreign key columns named fk_[table]_id and every
-// foreign key indexed as idx_[table]_[columns].
-// The entities carry the columns and indexes; the foreign key constraints
-// themselves are created by the initial migration (the schema of record),
-// so a database built by the migrations and one described by these entities
-// agree column for column.
-
+// The entities carry columns and indexes only; the foreign key constraints
+// are created by the initial migration, so a migrated database and one
+// described by these entities agree column for column.
 import { Column, Entity, Index, PrimaryGeneratedColumn } from "typeorm"
 
 @Entity("user")
@@ -85,7 +77,6 @@ export class LayoutEntity {
   @Column({ type: "text", name: "name" })
   name!: string
 
-  /** The layout state as JSON; validated against the shared layout contract. */
   @Column({ type: "text", name: "state" })
   state!: string
 
@@ -109,7 +100,6 @@ export class DrawingEntity {
   @Column({ type: "integer", name: "fk_layout_id" })
   layoutId!: number
 
-  /** The drawing set as JSON; validated against the shared drawing contract. */
   @Column({ type: "text", name: "state" })
   state!: string
 
@@ -155,7 +145,6 @@ export class ScriptEntity {
   @Column({ type: "text", name: "name" })
   name!: string
 
-  /** The Pine source, stored verbatim; the engine validates it, not the API. */
   @Column({ type: "text", name: "source" })
   source!: string
 

@@ -1,10 +1,5 @@
-// Manual drawings render shell: the user's own drawings (trendlines,
-// rays, fib retracements), projected to pixel items by the pure builder
-// in shared/drawing.ts and drawn here as a Lightweight Charts series
-// primitive -- the same thin-shell structure as ScriptGraphicsPrimitive.
-// All placement, culling and label level-of-detail lives in the shared
-// builder; this file only paints the items it is given.
-
+// Paint only: placement, culling and label level-of-detail live in the
+// shared builder (shared/drawing.ts); this file draws the items it gets.
 import type {
   IChartApiBase,
   ISeriesApi,
@@ -15,19 +10,14 @@ import type {
 
 import type { DrawingRenderItem } from "../../shared/drawing.js"
 
-/** The plain store the primitive reads; the chart component writes it. */
 export interface ManualDrawingStore {
   items: readonly DrawingRenderItem[]
 }
 
-/** Selected-segment underlay: a pale halo under the stronger stroke. */
 const SELECTED_UNDERLAY_COLOR = "rgba(232, 230, 240, 0.55)"
-/** Fib label colour: the chart's muted text tone. */
 const FIB_LABEL_COLOR = "#8f8c96"
-/** Anchor handle fill: the app accent (muted desaturated violet). */
 const HANDLE_FILL_COLOR = "#9a8ac6"
 const HANDLE_BORDER_COLOR = "#121316"
-/** Handles are squares of this edge length, centred on the anchor. */
 const HANDLE_SIZE_PX = 7
 
 interface PrimitiveOwner {
@@ -110,7 +100,6 @@ class ManualDrawingsPaneView {
   }
 }
 
-/** One manual-drawings primitive, drawn over the candles. */
 export class ManualDrawingsPrimitive implements ISeriesPrimitive {
   private readonly _owner: PrimitiveOwner
   private _paneView: ManualDrawingsPaneView | undefined

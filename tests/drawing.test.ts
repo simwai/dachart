@@ -1,9 +1,5 @@
-// Phase 5 acceptance evidence for the manual-drawing model.
-// The precision cases mirror the Phase 0 drawing spike: a drawing placed
-// at known time/price anchors must project to exactly the expected pixels
-// (0.000 px tolerance class), and a pan round-trip must return it to the
-// identical pixels, because drawings are anchors, never pixels.
-
+// Expected pixels are exact, not approximate: drawings are anchors,
+// never pixels, so a pan round-trip must return identical pixels.
 import { describe, expect, it } from "vitest"
 
 import {
@@ -215,8 +211,7 @@ describe("viewport culling and fib label LOD at 500 drawings", () => {
     const items = buildDrawingRenderItems(spreadDrawings(), wide, undefined)
     const elapsed = performance.now() - started
     expect(items).toHaveLength(500)
-    // Generous bound: the projection itself must never be the bottleneck
-    // (the spike's cost was canvas fillText, not projection).
+    // Generous bound: the projection itself must never be the bottleneck.
     expect(elapsed).toBeLessThan(100)
   })
 

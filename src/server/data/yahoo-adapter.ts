@@ -1,22 +1,20 @@
-// Yahoo adapter via yahoo-finance2 v4: the library performs Yahoo's EU
-// consent/crumb handshake itself; no key, no manual cookies (Phase 0 spike).
+// The library performs Yahoo's EU consent/crumb handshake itself, so no
+// key and no manual cookies are needed here.
 //
-// Reliability rule from the spike: a Yahoo call can stall for minutes because
-// the library does not bound a hung request, while a retry succeeds in under a
-// second. Every call therefore runs under an explicit timeout with retries.
+// A Yahoo call can stall for minutes because the library does not bound a
+// hung request, while a retry succeeds in under a second; every call
+// therefore runs under an explicit timeout with retries.
 //
-// Boundary rule: the v4 class typing collapses chart() to an untyped result,
-// so the payload is treated as unknown and narrowed by a runtime shape check
-// before a single value is trusted (unknown + narrowing, never a blind cast).
-
+// The v4 class typing collapses chart() to an untyped result, so payloads
+// are treated as unknown and narrowed by a runtime shape check before a
+// single value is trusted.
 import YahooFinance from "yahoo-finance2"
 import { err, ok, type Result } from "super-result"
 
 // v4's published types declare the default export as the instance type, but
 // at runtime it is the class and the library requires instantiation (its own
 // runtime error says: "Call const yahooFinance = new YahooFinance() first").
-// This cast states exactly that fact and nothing more; the chart payload is
-// still treated as unknown and narrowed in parseChartResult below.
+// This cast states exactly that fact and nothing more.
 interface YahooFinanceClient {
   chart(
     symbol: string,
@@ -34,7 +32,6 @@ import { SYMBOL_ID_PATTERN, type Candle } from "../../shared/candle.js"
 const CALL_TIMEOUT_MS = 30_000
 const MAX_ATTEMPTS = 3
 const RETRY_DELAY_MS = 500
-/** Phase 1 stock history window: ~90 days of daily bars. */
 const HISTORY_WINDOW_MS = 90 * 24 * 60 * 60 * 1000
 
 function delay(ms: number): Promise<void> {
@@ -67,7 +64,6 @@ function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null
 }
 
-/** Narrow an unknown chart payload into candles; throws on a foreign shape. */
 function parseChartResult(raw: unknown, symbolId: string): Candle[] {
   if (!isRecord(raw) || !Array.isArray(raw["quotes"])) {
     throw new Error("yahoo chart payload has no quotes array")
@@ -103,7 +99,6 @@ function parseChartResult(raw: unknown, symbolId: string): Candle[] {
   return candles
 }
 
-/** Narrow an unknown search payload into stock hits; throws on a foreign shape. */
 function parseSearchResult(raw: unknown): SymbolHit[] {
   if (!isRecord(raw) || !Array.isArray(raw["quotes"])) {
     throw new Error("yahoo search payload has no quotes array")
@@ -135,7 +130,6 @@ function parseSearchResult(raw: unknown): SymbolHit[] {
 }
 
 export class YahooAdapter {
-  /** Fetch daily history (newest ~90 days) for a stock symbol, e.g. "AAPL". */
   async fetchDailyHistory(symbolId: string): Promise<Result<readonly Candle[], Error>> {
     const period2 = new Date()
     const period1 = new Date(period2.getTime() - HISTORY_WINDOW_MS)
@@ -157,7 +151,6 @@ export class YahooAdapter {
     }
   }
 
-  /** Search listed equities/ETFs by name or ticker fragment. */
   async searchSymbols(query: string): Promise<Result<readonly SymbolHit[], Error>> {
     try {
       const hits = await this._withRetries(async () =>
@@ -169,11 +162,6 @@ export class YahooAdapter {
     }
   }
 
-  /**
-   * Run one Yahoo operation under the spike's reliability rule: an explicit
-   * timeout per attempt (the library does not bound a hung request) and a
-   * bounded number of retries with growing delays.
-   */
   private async _withRetries<T>(operation: () => Promise<T>): Promise<T> {
     let lastError: Error = new Error("yahoo call did not run")
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {

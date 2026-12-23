@@ -1,10 +1,7 @@
-// JWT access tokens: short-lived, HS256, signed with the env-provided secret
-// (SPEC: JWT login, short-lived access token).
-
 import { SignJWT, jwtVerify } from "jose"
 import { err, ok, type Result } from "super-result"
 
-export const ACCESS_TOKEN_TTL_SECONDS = 900 // 15 minutes
+export const ACCESS_TOKEN_TTL_SECONDS = 900
 
 const ALGORITHM = "HS256"
 
@@ -21,7 +18,6 @@ export async function issueAccessToken(secret: string, userId: number): Promise<
     .sign(secretKey(secret))
 }
 
-/** Verify a bearer token and return the user id it was issued to. */
 export async function verifyAccessToken(
   secret: string,
   token: string,

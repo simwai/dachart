@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// Sign-in / registration. One form, two modes; entered values survive a
-// failed attempt (never lose user input) and the server's problem detail is
-// shown verbatim.
-
 import { PhSignIn, PhUserPlus } from "@phosphor-icons/vue"
 import { ref } from "vue"
 

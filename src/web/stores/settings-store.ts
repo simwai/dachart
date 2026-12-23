@@ -1,9 +1,7 @@
-// App settings (Pinia). Today this holds exactly one setting -- the Pine
-// editor syntax theme -- and it is the SINGLE source for it: the editor
-// status-bar picker and the Settings panel both read and write here
-// (Simon's Option A, 2026-12-22). Persisted in localStorage; a client
-// preference, not account data, so it survives sign-out by design.
-
+// This store is the single source for the editor theme: the status-bar
+// picker and the Settings panel both read and write here. The theme is a
+// client preference, not account data, so it persists in localStorage and
+// survives sign-out by design.
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 

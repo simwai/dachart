@@ -1,7 +1,5 @@
-// Auth state (Pinia, Composition API setup store).
-// The access token lives in memory only -- never in localStorage
-// (design rule: uncommitted state may persist, secrets may not).
-
+// The access token lives in memory only -- never in localStorage:
+// uncommitted state may persist, secrets may not.
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 

@@ -1,11 +1,5 @@
-// Saved Pine scripts, per user.
-// Same ownership rules as layouts: a script is visible to and mutable by
-// its owner only (foreign ids answer 404), names are unique per user
-// (clash answers 409). The source is stored verbatim -- syntax and runtime
-// validation is the Pine engine's job, surfaced in the editor, not the API's.
-// Ids are numeric inside the server; the HTTP boundary renders them as
-// opaque strings on the wire (see shared/api-types).
-
+// The source is stored verbatim: syntax and runtime validation is the Pine
+// engine's job, surfaced in the editor, not this service's.
 import { err, ok, type Result } from "super-result"
 import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
@@ -18,7 +12,6 @@ const MAX_NAME_LENGTH = 60
 /** Corpus scripts run to ~200 KB; the cap leaves generous headroom. */
 export const MAX_SCRIPT_SOURCE_LENGTH = 1_000_000
 
-/** A saved script as the service returns it (wire view: ScriptView). */
 export interface ScriptRecord {
   readonly id: number
   readonly name: string
@@ -62,10 +55,6 @@ export class ScriptService {
     this._db = db
   }
 
-  /**
-   * One page of the user's scripts, newest first. The order is by id
-   * (descending) so cursor pages are stable.
-   */
   async list(userId: number, page: PageRequest): Promise<Page<ScriptRecord>> {
     const where: FindOptionsWhere<ScriptEntity> = { userId }
     if (page.cursor !== undefined) {

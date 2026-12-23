@@ -1,9 +1,3 @@
-// Live candle stream: one CCXT Pro watch loop per (symbol, timeframe) key,
-// fanned out to the browser sockets subscribed to that key. A loop starts
-// with the key's first subscriber and stops when its last one leaves.
-// Phase 2 generalised the Phase 1 single-stream (BTCUSDT 1m) version to any
-// crypto symbol/timeframe the REST endpoint serves.
-
 import type { WebSocket } from "ws"
 
 import type { StreamServerMessage } from "../../shared/api-types.js"
@@ -36,7 +30,6 @@ export class LiveStream {
     this._adapter = adapter
   }
 
-  /** Register a browser socket; returns false for unsupported subscriptions. */
   subscribe(socket: WebSocket, symbolId: string, timeframe: string): boolean {
     if (!SYMBOL_ID_PATTERN.test(symbolId) || !CRYPTO_TIMEFRAMES.includes(timeframe)) {
       const message: StreamServerMessage = {
@@ -69,7 +62,6 @@ export class LiveStream {
     return true
   }
 
-  /** Drop one subscription of a socket (the pane changed or closed). */
   unsubscribe(socket: WebSocket, symbolId: string, timeframe: string): void {
     const key = streamKey(symbolId, timeframe)
     const stream = this._streams.get(key)

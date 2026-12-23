@@ -1,9 +1,3 @@
-// Market data state (Pinia): candle series per pane and the live crypto
-// streams. Series are cached by (source, symbol, timeframe); the WebSocket
-// itself is imperative (like the chart) and lives outside reactivity -- only
-// its messages enter the store. Phase 2 generalised the Phase 1 two-panel
-// store to any set of layout panes.
-
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
@@ -47,7 +41,6 @@ export const useMarketStore = defineStore("market", () => {
     return _live.value.get(streamKey(pane.symbolId, pane.timeframe))
   }
 
-  /** Fetch (once) and cache the history series a pane displays. */
   async function loadSeries(token: string, pane: PaneState): Promise<void> {
     const key = seriesKey(pane)
     if (_series.value.has(key)) {
@@ -112,10 +105,6 @@ export const useMarketStore = defineStore("market", () => {
     }
   }
 
-  /**
-   * Align the socket's subscriptions with the crypto panes on screen:
-   * subscribe what is new, unsubscribe what no pane needs anymore.
-   */
   function syncStreams(panes: readonly PaneState[]): void {
     const wanted = new Set<string>()
     for (const pane of panes) {

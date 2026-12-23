@@ -1,24 +1,19 @@
-// Phase 3 acceptance: corpus sample scripts render IDENTICALLY through
-// the app's Pine path as through the Phase 0 baseline path.
+// The app's Pine path must render corpus scripts identically to the
+// reference path; three baselines pin that down:
+//  (a) recorded full-run counts (engine-test/full_results.json: series /
+//      drawings / trades per file over 2,000 BTCUSDT 1h bars);
+//  (b) a reference run through the engine's Session API exactly as
+//      engine-test/run_one.mjs runs it (fresh Session, setChart
+//      BTCUSDT/60, libraries resolved transitively from the corpus,
+//      compile, runHistory) -- full plot values, compared point by point;
+//  (c) hand-computed values at bar 500 (CORPUS_TEST.md), reproduced
+//      within 1e-3.
+// Tolerance for (b) is 1e-9: both paths are the same engine's floats
+// over the same data.
 //
-// Three baselines, all Phase 0 artifacts:
-//  (a) the recorded full-run counts in engine-test/full_results.json
-//      (series / drawings / trades per file, 2,000 BTCUSDT 1h bars);
-//  (b) a reference run through the engine's Session API exactly as the
-//      Phase 0 harness did it (engine-test/run_one.mjs: fresh Session,
-//      setChart BTCUSDT/60, libraries resolved transitively from the
-//      corpus, compile, runHistory) -- full plot values, compared point
-//      by point against the app path;
-//  (c) the hand-computed values at bar 500 recorded in CORPUS_TEST.md,
-//      which any app-path series must reproduce within 1e-3.
-// The app path is `runPineScript` from src/web/pine/pine-runner.ts -- the
-// exact module the Web Worker bundles. Tolerance for (b): values are the
-// same engine's floats through the same data, so the bound is 1e-9 and
-// the observed max diff is logged per script.
-//
-// Fixtures live outside this repo (the corpus and the Phase 0 engine-test
-// directory); paths are overridable via DACHART_CORPUS_ROOT /
-// DACHART_ENGINE_TEST_DIR and the suite fails loudly when they are absent.
+// Fixtures live outside this repo; paths are overridable via
+// DACHART_CORPUS_ROOT / DACHART_ENGINE_TEST_DIR, and the suite fails
+// loudly when they are absent.
 
 import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
@@ -106,7 +101,7 @@ function loadCandles(): EngineCandle[] {
   })
 }
 
-/** The Phase 0 harness's library resolution (run_one.mjs), verbatim logic. */
+/** Library resolution identical to engine-test/run_one.mjs, so both paths see the same libraries. */
 function resolveLibraries(source: string): Record<string, string> {
   const libraries: Record<string, string> = {}
   for (let round = 0; round < 10; round += 1) {
@@ -144,7 +139,6 @@ function resolveLibraries(source: string): Record<string, string> {
   return libraries
 }
 
-/** The Phase 0 baseline path: the Session API used the way run_one.mjs used it. */
 function runReference(source: string, libraries: Record<string, string>): SimResult {
   const session = new Session()
   session.setChart({ symbol: "BTCUSDT", timeframe: "60" })
@@ -167,7 +161,6 @@ function isNullish(point: ReferencePoint | PinePoint): boolean {
   return false
 }
 
-/** Compare one point pair; returns the max numeric difference seen. */
 function pointDiff(a: ReferencePoint, b: PinePoint): number {
   if (isNullish(a) || isNullish(b)) {
     expect(isNullish(a)).toBe(isNullish(b))
@@ -262,7 +255,7 @@ describe("corpus baseline (Phase 0) vs app Pine path", () => {
         libraries,
       })
 
-      // (a) recorded Phase 0 counts
+      // (a) recorded counts
       expect(app.series.length).toBe(recorded?.series)
       expect(app.drawingsTotal).toBe(recorded?.drawings)
       expect(app.trades.length).toBe(recorded?.trades)
@@ -336,7 +329,7 @@ plot(ta.ema(close, len), "EMA")
     if (!basePoint || !overPoint || !("value" in basePoint) || !("value" in overPoint)) {
       throw new Error("EMA points missing")
     }
-    // Hand-computed EMA(30) of close at bar 500 (Phase 0 probe value).
+    // Hand-computed EMA(30) of close at bar 500.
     expect(Math.abs(overPoint.value - 82494.32970067392)).toBeLessThanOrEqual(1e-6)
     expect(Math.abs(basePoint.value - overPoint.value)).toBeGreaterThan(100)
   })

@@ -1,14 +1,6 @@
-// The Pine engine seam: one script run, in pure form.
-// This module is the ONLY place the web app touches OpenPineScript. The
-// Web Worker calls it per run; the corpus acceptance test imports it in
-// Node and compares its output against the Phase 0 harness path. It has
-// no DOM, Vue or worker dependencies on purpose.
-//
-// Semantics follow the Phase 0 harness (engine-test/run_one.mjs): a fresh
-// Session per run, `setChart` before compile, libraries supplied by the
-// caller, compile errors reported without running, run errors reported
-// alongside whatever the run produced.
-
+// The only place the web app touches OpenPineScript, and free of DOM,
+// Vue and worker dependencies on purpose: the corpus acceptance test
+// imports it directly in Node.
 import { Session } from "openpinescript"
 import type {
   Compiled,
@@ -60,7 +52,6 @@ function toInputValue(value: unknown): PineInputValue {
   return ""
 }
 
-/** Shared with the debugger module (Phase 4), which projects the same views. */
 export function toInputView(input: InputView): PineInputView {
   const options = (input.options ?? []).map(toInputValue).filter((value) => value !== "")
   return {
@@ -78,7 +69,6 @@ export function toInputView(input: InputView): PineInputView {
   }
 }
 
-/** Shared with the debugger module (Phase 4), which projects the same views. */
 export function toErrorView(error: EngineError): PineErrorView {
   return {
     phase: error.phase,
@@ -90,7 +80,6 @@ export function toErrorView(error: EngineError): PineErrorView {
   }
 }
 
-/** Shared with the debugger module (Phase 4), which projects the same views. */
 export function exceptionError(phase: PineErrorView["phase"], error: unknown): PineErrorView {
   return {
     phase,
@@ -99,7 +88,6 @@ export function exceptionError(phase: PineErrorView["phase"], error: unknown): P
   }
 }
 
-/** A non-finite value is Pine `na`; the wire form spells it as null. */
 function toPoint(point: RenderPoint): PinePoint {
   if (point === null) {
     return null
@@ -270,8 +258,7 @@ function projectResult(compiled: Compiled, result: SimResult, startedAt: number)
 
 /**
  * Run one script over the given candles. Never throws for script-level
- * problems: compile and runtime failures come back as error views, the
- * way the Phase 0 harness classified them.
+ * problems: compile and runtime failures come back as error views.
  */
 export function runPineScript(request: PineRunRequest): PineRunResult {
   const startedAt = Date.now()

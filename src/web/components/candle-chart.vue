@@ -1,19 +1,6 @@
 <script setup lang="ts">
-// One candlestick panel on Lightweight Charts v5. The chart is imperative
-// and owns its DOM subtree inside the container div; Vue owns everything
-// around it (the pattern proven by the Phase 0 drawing spike).
-//
-// Phase 3 adds the Pine layer: the active script's main-pane plot series
-// (via PlotSeriesManager), its drawings/fills/bgcolor bands (via the
-// graphics primitives), `barcolor` overrides merged into the candle data,
-// and strategy trade markers. All of it is props in, nothing out except
-// the crosshair feed and the visible-range feed (for sub-pane sync).
-//
-// Phase 5 adds the manual drawing layer: the pane's drawings render via
-// one ManualDrawingsPrimitive, and pointer/keyboard interaction on the
-// container creates, selects and drags them -- drawings are props in and
-// drawingAdd/drawingUpdate/drawingSelect events out; the pane owns state.
-
+// The chart is imperative and owns its DOM subtree inside the container
+// div; Vue owns everything around it.
 import {
   CandlestickSeries,
   createChart,
@@ -60,7 +47,6 @@ export interface HoverBar {
   readonly close: number
 }
 
-/** One strategy trade marker, built by the pane from the run's trades. */
 export interface TradeMarker {
   readonly timeMs: number
   readonly position: "aboveBar" | "belowBar"
@@ -73,23 +59,19 @@ interface Props {
   candles: readonly Candle[]
   liveCandle?: Candle | undefined
   height?: number | undefined
-  /** The active script's main-pane plot series, when this pane is targeted. */
   plotSeries?: readonly PineSeriesView[] | undefined
   /** The same candles in engine shape, for plot-series time alignment. */
   plotCandles?: readonly PineCandle[] | undefined
   graphicsItems?: readonly GraphicsItem[] | undefined
   graphicsBarTimes?: readonly number[] | undefined
   tradeMarkers?: readonly TradeMarker[] | undefined
-  /** The debugger's halted bar (Phase 4): marked + crosshair parked on it. */
+  /** The debugger's halted bar: marked, with the crosshair parked on it. */
   debugBarTimeMs?: number | undefined
   /** This pane's manual drawings, already filtered to the pane. */
   drawings?: readonly Drawing[] | undefined
-  /** The active pointer tool; "cursor" selects and drags drawings. */
   drawingTool?: DrawingTool | undefined
-  /** Magnet: new and dragged anchors snap to the candle's OHLC. */
   magnet?: boolean | undefined
   selectedDrawingId?: string | undefined
-  /** The layout pane slot new drawings belong to. */
   paneIndex?: number | undefined
 }
 
@@ -113,26 +95,20 @@ let _manager: PlotSeriesManager | undefined
 let _tradeMarkersPlugin: ISeriesMarkersPluginApi<Time> | undefined
 let _debugMarkersPlugin: ISeriesMarkersPluginApi<Time> | undefined
 
-/** The app accent (muted violet) for the debugger's halt marker. */
 const DEBUG_ACCENT = "#9a8ac6"
 let _barColors: ReadonlyMap<number, string> = new Map()
 const _graphicsStore: GraphicsStore = { items: [], barTimesSec: [] }
 let _bottomPrimitive: ScriptGraphicsPrimitive | undefined
 let _topPrimitive: ScriptGraphicsPrimitive | undefined
 
-// --- Manual drawings (Phase 5) ---
-// Render items are recomputed from the drawing data whenever the props,
-// the visible range or the size change; pointer drags run against a local
-// override map (render-only) and are emitted once, on pointerup.
-
+// Pointer drags run against a local render-only override map and are
+// emitted once, on pointerup.
 const _drawingStore: ManualDrawingStore = { items: [] }
 let _drawingPrimitive: ManualDrawingsPrimitive | undefined
-/** The in-progress new drawing (first anchor placed, second following). */
 let _draft: Drawing | undefined
 /** True once the first click of a click-click creation has landed. */
 let _draftAwaitingSecondClick = false
 let _draftStartPixel: { x: number; y: number } | undefined
-/** Render-only copies of drawings being dragged, by drawing id. */
 const _dragOverrides = new Map<string, Drawing>()
 
 interface DragState {
@@ -150,7 +126,6 @@ function activeTool(): DrawingTool {
   return props.drawingTool ?? "cursor"
 }
 
-/** The drawings as currently rendered: props, drag overrides, draft. */
 function renderedDrawings(): readonly Drawing[] {
   const base = (props.drawings ?? []).map((drawing) => _dragOverrides.get(drawing.id) ?? drawing)
   return _draft ? [...base, _draft] : base
@@ -191,7 +166,6 @@ function applyInteractionLock(): void {
   _chart.applyOptions({ handleScroll: !locked, handleScale: !locked })
 }
 
-/** Snap a time (epoch ms) to the nearest displayed candle's open time. */
 function snapTimeToCandle(timeMs: number): number {
   let best: number | undefined
   for (const candle of props.candles) {
@@ -202,11 +176,7 @@ function snapTimeToCandle(timeMs: number): number {
   return best ?? timeMs
 }
 
-/**
- * Convert a container pixel to an anchor: the time snaps to the nearest
- * candle, and with the magnet on the price snaps to that candle's OHLC.
- * `raw` skips the magnet (drag deltas must not snap).
- */
+/** `raw` skips the magnet snap: drag deltas must not snap. */
 function pixelToAnchor(x: number, y: number, raw = false): DrawingAnchor | undefined {
   if (!_chart || !_series) {
     return undefined
@@ -517,7 +487,6 @@ function applyDebugMarker(): void {
   }
 }
 
-/** Apply a visible logical range from a sibling chart (sub-pane sync). */
 function applyRange(range: LogicalRange | null): void {
   if (_chart && range) {
     _chart.timeScale().setVisibleLogicalRange(range)
@@ -620,7 +589,6 @@ watch(
 watch(
   () => props.drawingTool,
   () => {
-    // Switching away from a drawing tool abandons an unfinished draft.
     if (activeTool() === "cursor" && _draft) {
       cancelDraft()
     }

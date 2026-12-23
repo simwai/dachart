@@ -1,12 +1,8 @@
 @import "tailwindcss";
 
-/* DaChart theme tokens (SPEC design, palette decision 2026-12-22):
-   deep charcoal / near-black neutrals, desaturated soft-teal and dusty-rose
-   candle colours, and ONE accent -- muted desaturated violet -- for active
-   states, primary lines and highlights. No cyan, no neon, nothing saturated
-   in the chrome. All theme values live in these CSS variables; components
-   never hard-code them. The Tailwind theme below maps the same variables so
-   utility classes and scoped styles share one source of truth. */
+/* All theme values live in these CSS variables; components never hard-code
+   them. The Tailwind theme below maps the same variables so utility classes
+   and scoped styles share one source of truth. */
 
 :root {
   --color-bg: #0b0c0e;

@@ -1,8 +1,3 @@
-// Layout state (Pinia): the saved layouts of the account and the one being
-// edited. Every edit is persisted back through the API with a debounce, so
-// a reload restores the layout from the server (never from localStorage).
-// The token is kept from load() so the debounced save needs no parameters.
-
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
@@ -56,7 +51,6 @@ export const useLayoutStore = defineStore("layout", () => {
     _panes.value = defaultLayoutState().panes
   }
 
-  /** Load the account's layouts; the newest one becomes active. */
   async function load(token: string): Promise<void> {
     _token = token
     const result = await getJson<LayoutListResponse>("/api/v1/layouts", token)
@@ -83,7 +77,6 @@ export const useLayoutStore = defineStore("layout", () => {
     }
   }
 
-  /** Start a fresh layout (default panes) under a generated unique name. */
   function startNew(): void {
     const taken = new Set(_layouts.value.map((entry) => entry.name))
     let candidate = "New layout"

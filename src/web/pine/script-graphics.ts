@@ -1,11 +1,6 @@
-// Script graphics: the engine's drawing objects (line / label / box /
-// polyline), plot fills and bgcolor bands, rendered as Lightweight
-// Charts series primitives -- the mechanism the Phase 0 drawing spike
-// proved (one primitive per layer, anchors converted to pixels at draw
-// time, drawings are data and never pixels). The item builder is pure so
-// it is testable without a chart; the primitive classes are the thin
-// canvas shell around it.
-
+// Anchors convert to pixels at draw time, never earlier: the price and
+// time scales move under the drawings. buildGraphicsItems stays pure so
+// it is testable without a chart.
 import type {
   IChartApiBase,
   ISeriesApi,
@@ -256,7 +251,6 @@ export function buildGraphicsItems(
   return { items, unrenderedKinds: [...unrendered] }
 }
 
-/** The plain store the primitives read; the chart component writes it. */
 export interface GraphicsStore {
   items: readonly GraphicsItem[]
   /** Bar open times in epoch seconds, for the fill/band stroke pitch. */

@@ -1,12 +1,3 @@
-// REST API on Hono, served through the @hono/node-server adapter.
-// All routes live under the versioned /api/v1 prefix (URI-path versioning)
-// and errors render as RFC 7807 problem+json (type, title, status, detail,
-// instance). List endpoints answer the cursor-paginated envelope
-// { data, nextCursor }; ids are opaque strings on the wire and numeric
-// inside the services -- the conversion happens here, at the boundary.
-// Data endpoints sit behind the JWT bearer check (authn before any
-// resource access, 12-api-architecture).
-
 import { createServer, type IncomingMessage, type Server } from "node:http"
 import type { Duplex } from "node:stream"
 
@@ -55,12 +46,9 @@ import {
 import type { WatchlistService, WatchlistItemRecord } from "../workspace/watchlist-service.js"
 
 const MAX_BODY_BYTES = 16_384
-/** Script bodies carry a whole Pine source; they get their own ceiling. */
 const MAX_SCRIPT_BODY_BYTES = MAX_SCRIPT_SOURCE_LENGTH + 65_536
-/** Drawing bodies can hold 500 drawings; they get their own ceiling. */
 const MAX_DRAWINGS_BODY_BYTES = 512 * 1024
 
-/** List pages default to 50 items and never exceed 200 (12-api-architecture). */
 const DEFAULT_PAGE_LIMIT = 50
 const MAX_PAGE_LIMIT = 200
 
@@ -94,8 +82,6 @@ function notFoundProblem(c: Context): HttpProblem {
   return new HttpProblem(404, "Not Found", `No route for ${c.req.method} ${c.req.path}.`)
 }
 
-// --- Wire conversion: numeric service records become string-id views. ---
-
 function userToWire(record: UserRecord): UserView {
   return { id: String(record.id), email: record.email }
 }
@@ -125,7 +111,6 @@ function watchlistItemToWire(record: WatchlistItemRecord): WatchlistItemView {
   return { ...record, id: String(record.id) }
 }
 
-/** Encode a page cursor: the last id of the page, base64url-opaque. */
 function encodeCursor(id: number): string {
   return Buffer.from(String(id), "utf8").toString("base64url")
 }
@@ -141,10 +126,9 @@ function pageToWire<T, W>(
 }
 
 /**
- * Read the pagination query (?cursor=&limit=). An absent or unusable limit
- * falls back to the default (the candles endpoint's lenient style); a
- * malformed cursor is a 400 -- silently restarting the list would hide a
- * client bug.
+ * A malformed cursor is a 400: silently restarting the list would hide a
+ * client bug. An unusable limit instead falls back to the default, matching
+ * the candles endpoint's lenient handling.
  */
 function readPageRequest(c: Context): PageRequest {
   const limitRaw = Number(c.req.query("limit"))
@@ -231,8 +215,8 @@ function readSaveLayoutRequest(body: unknown): SaveLayoutRequest {
   }
   const parsed = saveLayoutRequestSchema.safeParse(body)
   if (!parsed.success) {
-    // The name is checked before the state, as the hand-rolled reader did:
-    // a state failure keeps its own problem, anything else is the name.
+    // Only the first issue decides: a state failure keeps its own problem,
+    // anything else is reported against the name.
     const issue = parsed.error.issues[0]
     if (issue?.path[0] === "state") {
       throw new HttpProblem(
@@ -269,7 +253,6 @@ function readSaveScriptRequest(body: unknown): SaveScriptRequest {
   return parsed.data
 }
 
-/** Parse a positive integer path id; undefined when the segment is not one. */
 function readPathId(segment: string | undefined): number | undefined {
   const id = Number(segment)
   return Number.isInteger(id) && id >= 1 ? id : undefined

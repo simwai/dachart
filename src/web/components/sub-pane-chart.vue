@@ -1,13 +1,4 @@
 <script setup lang="ts">
-// A script's sub-pane: the indicator series the engine marked
-// `pane: "sub"` (oscillators, MACD, ...) on their own small chart under
-// the price pane, plus the script's drawings when the script is not an
-// overlay (their y values live in indicator space). The graphics
-// primitives host on the first plot series the manager created -- its
-// price scale is the pane's scale, which is what drawing coordinates
-// must convert through. Visible range syncs with the main chart via the
-// pane component, both ways.
-
 import { createChart, type IChartApi, type ISeriesApi, type LogicalRange } from "lightweight-charts"
 import { onMounted, onUnmounted, ref, watch } from "vue"
 

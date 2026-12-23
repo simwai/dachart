@@ -1,7 +1,5 @@
-// Persistence evidence for the Phase 3 script service: real migrations on
-// an in-memory SQLite database, real service code, two users to prove
-// per-user isolation (a script is never visible to, or mutable by,
-// another account) -- the same pattern as the workspace services test.
+// Two users throughout, to prove per-user isolation: a script is never
+// visible to, or mutable by, another account.
 
 import { beforeAll, describe, expect, it } from "vitest"
 
@@ -15,7 +13,6 @@ import { UserEntity } from "../src/server/db/entities.js"
 import type { PageRequest } from "../src/server/workspace/pagination.js"
 import { ScriptService } from "../src/server/workspace/script-service.js"
 
-/** The first page at the API's default size. */
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
 
 async function scriptItems(userId: number) {

@@ -1,7 +1,5 @@
-// Watchlist state (Pinia): the account's watched symbols, persisted through
-// the API. Mirrors the server list; every mutation goes to the server first
-// and only a success changes what the panel shows.
-
+// Mutations go to the server first; only a success changes what the panel
+// shows (no optimistic updates).
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 

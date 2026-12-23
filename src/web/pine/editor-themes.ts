@@ -1,12 +1,6 @@
-// Editor syntax themes (Simon's decisions, 2026-12-22).
-// The default is REAL Catppuccin Mocha with its full token palette at
-// proper contrast -- the washed-out pastel imitation in the first concept
-// mockups was explicitly rejected. Four more themes ship in the set
-// (Monokai, GitHub Dark, One Dark, Shades of Purple); each is the real
-// published palette of its theme, mapped onto the tokenizer's token kinds.
-// A theme restyles ONLY the editor, never the app chrome.
-
-/** Token kinds the Pine tokenizer emits; every theme colours all of them. */
+// Each theme is its real published palette, mapped onto the tokenizer's
+// token kinds -- do not hand-tweak individual values. A theme restyles
+// only the editor, never the app chrome.
 export type TokenKind =
   | "keyword"
   | "string"
@@ -29,14 +23,10 @@ export interface TokenStyle {
 export interface EditorTheme {
   readonly id: string
   readonly label: string
-  /** Editor surface the code sits on. */
   readonly background: string
-  /** Gutter (line numbers) surface. */
   readonly gutterBackground: string
-  /** Default text (identifiers not otherwise classified). */
   readonly foreground: string
   readonly lineNumber: string
-  /** Current-line highlight, translucent. */
   readonly activeLine: string
   readonly selection: string
   readonly caret: string
@@ -179,7 +169,6 @@ export const SHADES_OF_PURPLE: EditorTheme = {
   },
 }
 
-/** The theme set, in picker order; the first entry is the default. */
 export const EDITOR_THEMES: readonly EditorTheme[] = [
   CATPPUCCIN_MOCHA,
   MONOKAI,

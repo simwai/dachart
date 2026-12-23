@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The data window: OHLC + change of the bar under the crosshair (or the
-// last bar when nothing is hovered), in displayed-series values -- with
-// Heikin Ashi active these are the HA values, as on TradingView.
-
 import { computed } from "vue"
 
 import type { HoverBar } from "./candle-chart.vue"

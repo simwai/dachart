@@ -1,9 +1,3 @@
-// Pine state (Pinia): the account's saved scripts, the editor draft, and
-// the latest run. The worker client is imperative and lives outside
-// reactivity (the market store's socket pattern); only its results enter
-// the store. Data assembly for a run (which pane, which candles) is the
-// editor component's job -- this store owns the run itself.
-
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
@@ -23,10 +17,8 @@ import { PineClient } from "../pine/pine-client"
 
 export type PineRunStatus = "idle" | "running" | "done" | "failed"
 
-/** Debug session lifecycle (Phase 4): a halt is a finished run-to-point. */
 export type PineDebugStatus = "idle" | "running" | "halted" | "done" | "failed"
 
-/** localStorage key for the per-script breakpoint map. */
 const BREAKPOINTS_STORAGE_KEY = "dachart.debug.breakpoints.v1"
 
 function loadBreakpointMap(): Record<string, number[]> {
@@ -53,31 +45,24 @@ export const usePineStore = defineStore("pine", () => {
   const _activeId = ref<string | undefined>(undefined)
   const _name = ref("Untitled script")
   const _source = ref("")
-  /** The last saved snapshot; undefined while the draft was never saved. */
   const _savedSource = ref<string | undefined>(undefined)
   const _savedName = ref<string | undefined>(undefined)
   const _status = ref<PineRunStatus>("idle")
   const _result = ref<PineRunResult | undefined>(undefined)
   const _inputValues = ref<Readonly<Record<string, PineInputValue>>>({})
   const _error = ref<string | undefined>(undefined)
-  /** Pane index the next run will target (follows the active pane). */
   const _targetPane = ref(-1)
-  /** Pane index the current result belongs to; plots render only there. */
   const _resultPane = ref(-1)
-  /** The candles the last run executed on (the pane renders against these). */
   const _runCandles = ref<readonly PineCandle[]>([])
   /** Breakpoint lines (1-based) of the current script, sorted ascending. */
   const _breakpoints = ref<readonly number[]>([])
   const _debugStatus = ref<PineDebugStatus>("idle")
   const _debugResult = ref<PineDebugResult | undefined>(undefined)
-  /** Pane index the current debug session targets (its halt marks there). */
   const _debugPane = ref(-1)
-  /** The candles the last debug run executed on (halt bars index into it). */
   const _debugCandles = ref<readonly PineCandle[]>([])
 
   const _client = new PineClient()
 
-  /** Storage identity of the current script for its breakpoints. */
   function _scriptKey(): string {
     return _activeId.value !== undefined ? `id:${_activeId.value}` : `draft:${_name.value}`
   }
@@ -146,7 +131,6 @@ export const usePineStore = defineStore("pine", () => {
     _loadBreakpoints()
   }
 
-  /** Start a fresh, unsaved draft. */
   function newDraft(source = "", name = "Untitled script"): void {
     _activeId.value = undefined
     _name.value = name
@@ -204,7 +188,6 @@ export const usePineStore = defineStore("pine", () => {
     _targetPane.value = index
   }
 
-  /** Record which pane a run is executing on; its result renders there. */
   function markRunPane(index: number): void {
     _resultPane.value = index
   }
@@ -241,7 +224,6 @@ export const usePineStore = defineStore("pine", () => {
     }
     _result.value = outcome.value
     _status.value = "done"
-    // Seed the form with the run's current values (first run especially).
     const seeded: Record<string, PineInputValue> = {}
     for (const input of outcome.value.inputs) {
       seeded[input.id] = _inputValues.value[input.id] ?? input.currentValue
@@ -249,7 +231,6 @@ export const usePineStore = defineStore("pine", () => {
     _inputValues.value = seeded
   }
 
-  /** Toggle a breakpoint on a 1-based Pine line; persists per script. */
   function toggleBreakpoint(line: number): void {
     const next = new Set(_breakpoints.value)
     if (next.has(line)) {
@@ -261,11 +242,6 @@ export const usePineStore = defineStore("pine", () => {
     _persistBreakpoints()
   }
 
-  /**
-   * Run one debug action (Phase 4). Every action is a fresh run-to-point
-   * through the worker; the halt (or the absence of one) replaces the
-   * previous debug state wholesale -- there is no live paused process.
-   */
   async function debug(request: PineDebugRequest, paneIndex: number): Promise<void> {
     _debugStatus.value = "running"
     _error.value = undefined
@@ -287,7 +263,6 @@ export const usePineStore = defineStore("pine", () => {
     _debugStatus.value = outcome.value.halt ? "halted" : "done"
   }
 
-  /** End the debug session: the halt, its chart marker and errors clear. */
   function stopDebug(): void {
     _debugStatus.value = "idle"
     _debugResult.value = undefined

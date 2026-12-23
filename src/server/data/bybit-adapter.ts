@@ -1,13 +1,8 @@
-// Bybit adapter via CCXT (TS): REST history + the Pro WebSocket exchange
-// factory used by the live stream.
-//
-// Environment configuration proven by the Phase 0 data spike (spikes/data):
-// - api.bybit.com can be geo-blocked; the REST host is configuration
-//   (DACHART_BYBIT_HOSTNAME, e.g. the manepa.jp mirror), never code.
-// - Egress proxies are passed explicitly (httpsProxy/wssProxy) and the proxy
-//   modules are loaded, or CCXT silently ignores them.
-// - The mirror has no stream host, so WS URLs stay pinned to stream.bybit.com.
-
+// api.bybit.com can be geo-blocked, so the REST host is configuration
+// (DACHART_BYBIT_HOSTNAME, e.g. the manepa.jp mirror), never code. The
+// mirror has no stream host, so WS URLs stay pinned to stream.bybit.com.
+// Egress proxies must be passed explicitly and their modules loaded, or
+// CCXT silently ignores them.
 import ccxt, { type Exchange } from "ccxt"
 import { err, from, ok, type Result } from "super-result"
 
@@ -26,7 +21,6 @@ export interface BybitAdapterConfig {
   readonly httpsProxy: string | undefined
 }
 
-/** Phase 1 scope: USDT perpetuals, symbol id "BTCUSDT" -> "BTC/USDT:USDT". */
 export function toUnifiedSymbol(symbolId: string): string {
   if (symbolId.endsWith("USDT")) {
     return `${symbolId.slice(0, -4)}/USDT:USDT`
@@ -59,7 +53,6 @@ interface MarketShape {
   readonly active?: boolean
 }
 
-/** The USDT-perpetual universe as search hits, from a CCXT market map. */
 export function perpetualHits(markets: Readonly<Record<string, MarketShape>>): SymbolHit[] {
   const hits: SymbolHit[] = []
   for (const market of Object.values(markets)) {
@@ -91,7 +84,6 @@ export class BybitAdapter {
     this._config = config
   }
 
-  /** Build a REST exchange with the spike-proven options, proxy modules loaded. */
   private async _createRestExchange(): Promise<Result<Exchange, Error>> {
     // Proxy keys are only set when a proxy exists: CCXT's constructor type
     // rejects explicit undefined under exactOptionalPropertyTypes.
@@ -110,7 +102,6 @@ export class BybitAdapter {
     return ok(exchange)
   }
 
-  /** Fetch the newest `limit` REST candles for a symbol/timeframe. */
   async fetchHistory(
     symbolId: string,
     timeframe: string,
@@ -132,10 +123,6 @@ export class BybitAdapter {
     }
   }
 
-  /**
-   * Search the USDT-perpetual universe by ticker substring. The market list
-   * loads once per adapter and is cached; concurrent first calls share it.
-   */
   async searchPerpetuals(
     query: string,
     limit: number,
@@ -187,7 +174,6 @@ export class BybitAdapter {
     return this._perpetualsLoading
   }
 
-  /** Create a configured CCXT Pro exchange for WebSocket watching. */
   async createProExchange(): Promise<Result<Exchange, Error>> {
     const options: Record<string, unknown> = {
       enableRateLimit: true,
@@ -199,8 +185,7 @@ export class BybitAdapter {
       options["wssProxy"] = this._config.httpsProxy
     }
     // The cast is deliberate: CCXT's public constructor typing cannot express
-    // the WS URL override map; this exact option shape is the one the Phase 0
-    // data spike proved against the live API (spikes/data/src/bybit.ts).
+    // the WS URL override map.
     const exchange = new ccxt.pro.bybit(options as ConstructorParameters<typeof ccxt.bybit>[0])
     const loaded = await from(() => exchange.loadProxyModules())
     if (!loaded.ok) {
@@ -210,7 +195,6 @@ export class BybitAdapter {
   }
 }
 
-/** Map one raw CCXT OHLCV row (as emitted by watchOHLCV) to a Candle. */
 export function watchedRowToCandle(row: OhlcvRow, symbolId: string, timeframe: string): Candle {
   return toCandle(row, symbolId, timeframe)
 }

@@ -1,9 +1,7 @@
 <script setup lang="ts">
-// The design-system button (Simon's rule, 2026-12-22): EVERY button carries
-// a Phosphor icon. Labelled buttons are icon + text; icon-only buttons are
-// toolbar actions and must carry a tooltip (rendered as title + aria-label).
-// There is no way to render a bare text-only or empty button through this
-// component -- the icon prop is required.
+// Every button carries a Phosphor icon: the `icon` prop is required, so
+// a bare text-only button cannot be rendered through this component.
+// Icon-only buttons must carry a tooltip (title + aria-label).
 
 import type { Component } from "vue"
 import { computed } from "vue"

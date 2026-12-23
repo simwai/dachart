@@ -1,14 +1,8 @@
-// Plot-series rendering: turns the engine's render model (PineSeriesView)
-// into Lightweight Charts series on a chart the caller owns. Used by the
-// main candle chart (overlay series) and the sub-pane chart (indicator
-// series) alike. Rebuild-on-change: a run is a discrete event, so the
-// manager drops and recreates its series instead of diffing them.
+// A run is a discrete event, so the manager drops and recreates its series
+// instead of diffing them.
 //
-// Style notes: `plot(style=circles/cross)` renders as a thin line -- LWC
-// has no per-point glyph plot; the VALUES are exact, only the glyph
-// differs. `barcolor` is reported back as per-bar colour overrides for
-// the host to merge into its candle data.
-
+// `plot(style=circles/cross)` renders as a thin line: Lightweight Charts
+// has no per-point glyph plot. The values are exact; only the glyph differs.
 import {
   CandlestickSeries,
   HistogramSeries,
@@ -25,7 +19,6 @@ import {
 
 import type { PineCandle, PinePoint, PineSeriesView } from "../../shared/pine.js"
 
-/** Fallback colours when a script sets none (muted, per the SPEC palette). */
 const FALLBACK_COLORS: readonly string[] = [
   "#9a8ac6",
   "#5ca89d",
@@ -151,9 +144,8 @@ export class PlotSeriesManager {
   }
 
   /**
-   * Replace all rendered series with the given views (one pane's worth).
-   * Returns per-bar colour overrides from `barcolor` series, keyed by
-   * bar time in epoch seconds.
+   * Returns per-bar colour overrides from `barcolor` series, keyed by bar
+   * time in epoch seconds.
    */
   setSeries(
     views: readonly PineSeriesView[],
@@ -295,10 +287,9 @@ export class PlotSeriesManager {
   }
 
   /**
-   * The first series this manager created (or its marker anchor), for
-   * hosting primitives: its price scale is the pane's scale, which is
-   * what drawing coordinates must convert through. Undefined when the
-   * last setSeries call produced nothing drawable.
+   * The first series this manager created (or its marker anchor): its
+   * price scale is the pane's scale, which is what drawing coordinates
+   * must convert through, so primitives host on it.
    */
   firstRenderSeries(): ISeriesApi<"Line" | "Histogram" | "Candlestick"> | undefined {
     return this._series[0] ?? this._anchorSeries

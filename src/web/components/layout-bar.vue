@@ -1,8 +1,4 @@
 <script setup lang="ts">
-// The layout bar: switch / rename / create / delete saved layouts, choose
-// the pane count, and watch the auto-save status. Layout edits persist
-// through the layout store (debounced) -- this bar only drives it.
-
 import {
   PhCheck,
   PhColumns,

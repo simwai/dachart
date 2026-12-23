@@ -1,14 +1,4 @@
 <script setup lang="ts">
-// The Pine editor panel (bottom of the workspace, TradingView grammar):
-// script picker + name, the code editor, the generated inputs form, the
-// error list, and a status bar carrying the editor-theme picker (Simon's
-// Option A: theme name bottom-right, click opens the picker; the same
-// setting lives in the app's Settings and restyles only this editor).
-//
-// Runs execute in the Pine worker against the ACTIVE pane's candles,
-// closed bars only: a bar whose close time is still in the future is the
-// forming bar and is dropped before the run (house closed-candle rule).
-
 import {
   PhBug,
   PhFilePlus,
@@ -168,8 +158,6 @@ async function runNow(): Promise<void> {
   await pine.run(built.request)
 }
 
-// --- Debugger (Phase 4): every action is a fresh run-to-point. ---
-
 const _debugBarCount = computed(() => buildRequest()?.request.candles.length ?? 0)
 const _debugErrors = computed(() => pine.debugResult?.errors ?? [])
 
@@ -226,7 +214,6 @@ function onDebugRunToBar(bar: number): void {
   void dispatchDebug({ mode: "bar", targetBar: bar })
 }
 
-// A halt on a line scrolls it into view in the editor.
 watch(
   () => pine.debugHalt,
   (halt) => {
@@ -254,8 +241,6 @@ function jumpToError(line: number | undefined): void {
   }
 }
 
-// Re-run on symbol/timeframe change of the targeted pane (a run is only
-// re-issued once the script has been run at least once).
 watch(
   () => {
     const pane = _targetPaneState.value

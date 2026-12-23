@@ -1,11 +1,4 @@
 <script setup lang="ts">
-// The drawing toolbar of one pane: pointer tool selection, the magnet
-// toggle and delete-selected. It acts on the shared drawing store; the
-// delete button is scoped to this pane -- it is only enabled when the
-// selected drawing belongs to this pane. Every button is an AppButton
-// (icon required); the active tool and the magnet state ride AppButton's
-// active prop, which is also the non-colour state indicator.
-
 import {
   PhArrowUpRight,
   PhCursor,

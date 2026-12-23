@@ -1,7 +1,3 @@
-// Symbol search behaviour for the search box: debounced queries against
-// /api/v1/symbols/search, stale responses dropped by request order. Stateless
-// per component instance -- each search box owns its own composable.
-
 import { ref, watch } from "vue"
 
 import type { SymbolHit, SymbolSearchResponse } from "../../shared/api-types.js"

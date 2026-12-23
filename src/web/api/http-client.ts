@@ -1,11 +1,5 @@
-// Browser HTTP client: fetch, wrapped so every call returns a super-result
-// Result the caller must handle (no promise .catch, no chaining).
-// Non-2xx responses carry RFC 7807 problem+json (type, title, status,
-// detail, instance); the detail becomes the error.
-
 import { err, ok, type Result } from "super-result"
 
-/** The RFC 7807 problem body every API error response carries. */
 interface ProblemBody {
   readonly type?: string
   readonly title?: string

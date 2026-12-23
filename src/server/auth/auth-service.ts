@@ -1,9 +1,3 @@
-// Registration, login, and identity lookup.
-// Validation happens at this boundary; every failure is an HttpProblem that
-// the API layer renders as RFC 7807 problem+json.
-// Ids are numeric inside the server; the HTTP boundary renders them as
-// opaque strings on the wire (see shared/api-types).
-
 import { err, ok, type Result } from "super-result"
 import type { Repository } from "typeorm"
 
@@ -18,17 +12,14 @@ const MAX_EMAIL_LENGTH = 254
 const MIN_PASSWORD_LENGTH = 10
 const MAX_PASSWORD_LENGTH = 200
 
-/** An account as the service returns it (wire view: UserView). */
 export interface UserRecord {
   readonly id: number
   readonly email: string
 }
 
-/** A login/registration result as the service returns it (wire view: AuthResponse). */
 export interface AuthRecord {
   readonly accessToken: string
   readonly tokenType: "Bearer"
-  /** Access-token lifetime in seconds. */
   readonly expiresIn: number
   readonly user: UserRecord
 }

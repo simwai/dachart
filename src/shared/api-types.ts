@@ -1,11 +1,3 @@
-// Wire contract between the DaChart API server and the web app.
-// One field-case style across the API: camelCase (12-api-architecture).
-// Ids are opaque strings on the wire; the database keeps integer keys and
-// the server converts at the API boundary only. Request bodies are zod
-// schemas: the server validates against them at the API boundary, and the
-// request types derive from them (z.infer), so the validated shape and the
-// typed shape cannot drift apart.
-
 import { z } from "zod"
 
 import { symbolRefSchema, type Candle, type CandleSource } from "./candle.js"
@@ -22,7 +14,6 @@ export type AuthRequest = z.infer<typeof authRequestSchema>
 export interface AuthResponse {
   readonly accessToken: string
   readonly tokenType: "Bearer"
-  /** Access-token lifetime in seconds. */
   readonly expiresIn: number
   readonly user: UserView
 }
@@ -38,14 +29,12 @@ export interface CandleSeriesResponse {
   readonly candles: readonly Candle[]
 }
 
-/** Message the web app sends on the stream socket after connecting. */
 export interface StreamSubscribeMessage {
   readonly type: "subscribe"
   readonly symbolId: string
   readonly timeframe: string
 }
 
-/** Message the web app sends when a pane stops needing a stream. */
 export interface StreamUnsubscribeMessage {
   readonly type: "unsubscribe"
   readonly symbolId: string
@@ -64,7 +53,6 @@ export interface ListResponse<T> {
   readonly nextCursor: string | null
 }
 
-/** A saved layout as the API returns it; `state` is the validated layout. */
 export interface LayoutView {
   readonly id: string
   readonly name: string
@@ -75,7 +63,6 @@ export interface LayoutView {
 
 export type LayoutListResponse = ListResponse<LayoutView>
 
-/** Body for creating a layout and for replacing one in full. */
 export const saveLayoutRequestSchema = z.object({
   name: z.string(),
   state: layoutStateSchema,
@@ -89,13 +76,11 @@ export interface SaveLayoutRequest {
   readonly state: LayoutState
 }
 
-/** The manual drawings of one layout, as the API returns them. */
 export interface DrawingsResponse {
   readonly layoutId: string
   readonly drawings: readonly Drawing[]
 }
 
-/** Body for replacing a layout's drawings in full. */
 export const saveDrawingsRequestSchema = drawingSetSchema
 
 // The public type keeps the readonly drawings array (see DrawingSet); the
@@ -105,7 +90,6 @@ export interface SaveDrawingsRequest {
   readonly drawings: readonly Drawing[]
 }
 
-/** One watchlist entry as the API returns it. */
 export interface WatchlistItemView {
   readonly id: string
   readonly symbolId: string
@@ -115,7 +99,6 @@ export interface WatchlistItemView {
 
 export type WatchlistResponse = ListResponse<WatchlistItemView>
 
-/** Body for adding one watchlist entry: a symbol on one source. */
 export const addWatchlistItemRequestSchema = symbolRefSchema
 
 export type AddWatchlistItemRequest = z.infer<typeof addWatchlistItemRequestSchema>
@@ -131,7 +114,6 @@ export interface SymbolSearchResponse {
   readonly results: readonly SymbolHit[]
 }
 
-/** A saved Pine script as the API returns it, source included. */
 export interface ScriptView {
   readonly id: string
   readonly name: string
@@ -142,7 +124,6 @@ export interface ScriptView {
 
 export type ScriptListResponse = ListResponse<ScriptView>
 
-/** Body for creating a script and for replacing one in full. */
 export const saveScriptRequestSchema = z.object({
   name: z.string(),
   source: z.string(),
@@ -150,13 +131,11 @@ export const saveScriptRequestSchema = z.object({
 
 export type SaveScriptRequest = z.infer<typeof saveScriptRequestSchema>
 
-/** Message the server pushes for every live candle update. */
 export interface StreamCandleMessage {
   readonly type: "candle"
   readonly candle: Candle
 }
 
-/** Message the server pushes when a subscription cannot be served. */
 export interface StreamErrorMessage {
   readonly type: "error"
   readonly detail: string

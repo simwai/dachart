@@ -1,11 +1,3 @@
-// Manual drawings, persisted per layout, per user.
-// The state column holds JSON validated against the shared drawing contract
-// before it is written; reads narrow it back through the same contract, so a
-// corrupt row is treated as an empty set and can never reach the client as
-// trusted drawings.
-// Ids are numeric inside the server; the HTTP boundary renders them as
-// opaque strings on the wire (see shared/api-types).
-
 import { err, ok, type Result } from "super-result"
 import type { Repository } from "typeorm"
 
@@ -14,7 +6,6 @@ import { epochSecondsNow, type Database } from "../db/client.js"
 import { DrawingEntity, LayoutEntity } from "../db/entities.js"
 import { HttpProblem } from "../errors.js"
 
-/** The drawings of one layout as the service returns them (wire view: DrawingsResponse). */
 export interface DrawingsRecord {
   readonly layoutId: number
   readonly drawings: readonly Drawing[]
@@ -39,7 +30,6 @@ export class DrawingService {
     this._db = db
   }
 
-  /** The drawings stored for the layout, or an empty set when none exist yet. */
   async get(userId: number, layoutId: number): Promise<Result<DrawingsRecord, HttpProblem>> {
     const owned = await this._findOwnedLayout(userId, layoutId)
     if (!owned) {
@@ -52,7 +42,6 @@ export class DrawingService {
     return ok(toRecord(layoutId, decodeSet(row)))
   }
 
-  /** Replace the layout's drawings in full, creating the row on first save. */
   async replace(
     userId: number,
     layoutId: number,

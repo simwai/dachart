@@ -1,6 +1,5 @@
-// Password hashing with Argon2id (SPEC: argon2/bcrypt hashing).
-// @node-rs/argon2 ships prebuilt binaries, so no native toolchain is needed.
-
+// @node-rs/argon2 rather than the native argon2 package: it ships prebuilt
+// binaries, so installs need no native toolchain.
 import { hash, verify } from "@node-rs/argon2"
 
 export async function hashPassword(plain: string): Promise<string> {

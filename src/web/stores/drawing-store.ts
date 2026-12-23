@@ -1,10 +1,3 @@
-// Drawing state (Pinia): the manual drawings of the active layout, across
-// all of its panes, plus the drawing tool selection. Drawings are data
-// (see shared/drawing.ts); every mutation is persisted back through the
-// API with a debounce, mirroring the layout store, so a reload restores
-// them from the server. The token is kept from load()/attachLayout() so
-// the debounced save needs no parameters.
-
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
@@ -15,7 +8,6 @@ import type { SaveState } from "./layout-store"
 
 export type { SaveState }
 
-/** The pointer tool: "cursor" selects and drags; the rest create drawings. */
 export type DrawingTool = "cursor" | "trendline" | "ray" | "fib"
 
 const SAVE_DEBOUNCE_MS = 700
@@ -51,7 +43,6 @@ export const useDrawingStore = defineStore("drawing", () => {
     }
   }
 
-  /** Load the drawings of a saved layout and adopt them. */
   async function load(token: string, nextLayoutId: string): Promise<void> {
     _token = token
     _layoutId.value = nextLayoutId
@@ -133,7 +124,6 @@ export const useDrawingStore = defineStore("drawing", () => {
     _magnet.value = !_magnet.value
   }
 
-  /** The drawings of one pane of the layout, in creation order. */
   function drawingsForPane(index: number): readonly Drawing[] {
     return _drawings.value.filter((drawing) => drawing.paneIndex === index)
   }

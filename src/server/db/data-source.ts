@@ -1,8 +1,5 @@
-// Standalone DataSource for the TypeORM CLI
-// (typeorm -d src/server/db/data-source.ts migration:run / migration:show).
-// The server itself builds its handle in main.ts via createDatabase; this
-// module exists so the CLI loads the exact same configuration.
-
+// The TypeORM CLI loads this module; it exists so the CLI runs against the
+// exact same configuration the server builds in client.ts.
 import type { Database } from "./client.js"
 import { createDatabase } from "./client.js"
 

@@ -1,25 +1,19 @@
-// Phase 4 acceptance: the run-to-point debugger (pine-debugger.ts)
-// against the Phase 3 baseline path (runPineScript, the module the
-// worker bundles for normal runs).
+// The debugger and the normal runner are two paths over the same engine
+// and the same bars, and every inspected variable of the acceptance
+// script is also plotted -- so each halted value must equal the normal
+// run's series value at the halted bar, bit-identically (tolerance 1e-9).
 //
-// Verification method: the debugger and the normal runner are two paths
-// over the same engine and the same bars. Every inspected variable of
-// the acceptance script is also plotted, so each halted value must equal
-// the normal run's series value at the halted bar -- bit-identically
-// (tolerance 1e-9; both paths are the same engine's floats).
-//
-// The stateful acceptance script is the Phase 0 spike's
-// (spikes/debugger/stateful.pine): a hand-maintained `var` EMA, a `var`
-// counter and a loop -- persistent state across bars, which is what a
-// debugger exists for. Its Pine lines used below:
+// The acceptance script (spikes/debugger/stateful.pine) keeps persistent
+// state across bars: a hand-maintained `var` EMA, a `var` counter and a
+// loop. Its Pine lines used below:
 //   5  var float emaState = na          (var_def anchor)
 //   8  emaState := ...                  (call anchor via na@L8)
 //  16  bool crossed = ta.crossover(...) (call anchor, named-variable line)
 //  20  barsSinceCross += 1              (no anchor -> assignment event)
 //
-// Fixtures live outside this repo (Phase 0 artifacts); paths are
-// overridable via DACHART_ENGINE_TEST_DIR / DACHART_SPIKE_DIR /
-// DACHART_CORPUS_ROOT and the suite fails loudly when they are absent.
+// Fixtures live outside this repo; paths are overridable via
+// DACHART_ENGINE_TEST_DIR / DACHART_SPIKE_DIR / DACHART_CORPUS_ROOT, and
+// the suite fails loudly when they are absent.
 
 import { existsSync, readFileSync } from "node:fs"
 import { homedir } from "node:os"
@@ -68,7 +62,7 @@ function loadCandles(): PineCandle[] {
   })
 }
 
-/** The Phase 0 harness's library resolution, as in pine-baseline.test.ts. */
+/** Same library resolution as pine-baseline.test.ts. */
 function resolveLibraries(source: string): Record<string, string> {
   const libraries: Record<string, string> = {}
   for (let round = 0; round < 10; round += 1) {
@@ -126,7 +120,6 @@ function debugRequest(run: PineRunRequest, extra: Omit<PineDebugRequest, "run">)
   return { run, ...extra }
 }
 
-/** A plotted value of the baseline run at a bar; throws when absent. */
 function baselineValue(title: string, bar: number): number {
   const result = runPineScript(runRequest(statefulSource, allCandles.slice(0, 100)))
   const series = result.series.find((entry) => entry.title === title)
@@ -303,8 +296,8 @@ plot(emaVal, "EMA")
       debugRequest(overriddenRun, { mode: "bar", targetBar: 500, breakpoints: [] }),
     )
     expect(result.errors).toHaveLength(0)
-    // Hand-computed EMA(30) of close at bar 500 (Phase 0 probe value,
-    // the same anchor the Phase 3 baseline suite checks).
+    // Hand-computed EMA(30) of close at bar 500 -- the same anchor the
+    // baseline suite checks.
     expect(haltVar(result.halt?.variables ?? [], "emaVal")).toBeCloseTo(82494.32970067392, 6)
     expect(haltVar(result.halt?.variables ?? [], "len")).toBe(30)
   }, 180_000)

@@ -1,8 +1,5 @@
-// Symbol search across both universes the adapters serve: Bybit USDT
-// perpetuals (local market list, cached) and Yahoo-listed equities/ETFs.
 // One source failing degrades the result to the other source's hits; only
 // both failing is an error, so a Yahoo outage never hides crypto symbols.
-
 import { err, ok, type Result } from "super-result"
 
 import type { SymbolHit } from "../../shared/api-types.js"

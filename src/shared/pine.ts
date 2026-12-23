@@ -1,19 +1,10 @@
-// Pine runtime contract: the versioned message protocol between the web
-// app and the Pine Web Worker, and the JSON-safe projection of the engine's
-// render model that crosses it. PLAN.md froze this seam in Phase 0: the
-// chart and (later) the debugger speak only this protocol to the engine.
-//
-// The projection deliberately carries values, not engine objects: a point
-// is a number, an OHLC tuple, a colour, or null (Pine `na`), so the whole
+// The projection carries values, not engine objects -- a point is a
+// number, an OHLC tuple, a colour, or null (Pine `na`) -- so the whole
 // result survives structured clone unchanged.
-
-/** Protocol version of the worker messages below. */
 export const PINE_PROTOCOL_VERSION = 1
 
-/** Hard cap on script drawings rendered per run (SPEC scope). */
 export const MAX_SCRIPT_DRAWINGS = 500
 
-/** App timeframe label -> Pine's own timeframe spelling for `setChart`. */
 export function toPineTimeframe(timeframe: string): string | undefined {
   switch (timeframe) {
     case "1m":
@@ -31,10 +22,8 @@ export function toPineTimeframe(timeframe: string): string | undefined {
   }
 }
 
-/** A value an `input.*` override can carry. */
 export type PineInputValue = number | string | boolean
 
-/** One `input.*` definition as the engine reports it after compiling. */
 export interface PineInputView {
   readonly id: string
   readonly title: string
@@ -68,7 +57,6 @@ export interface PineMetaView {
   readonly overlay: boolean
 }
 
-/** One plotted point: a value, an OHLC tuple, a colour-only point, or na. */
 export type PinePoint =
   | { readonly value: number; readonly color?: string }
   | {
@@ -96,7 +84,6 @@ export interface PineSeriesView {
   readonly data: readonly PinePoint[]
 }
 
-/** A `fill()` between two plotted series, colours resolved per bar. */
 export interface PineFillView {
   readonly plotId1: string
   readonly plotId2: string
@@ -105,7 +92,7 @@ export interface PineFillView {
   readonly colors?: readonly (string | null)[]
 }
 
-/** One script drawing object; `props` is the engine's own field set. */
+/** `props` is the engine's own field set, passed through as-is. */
 export interface PineDrawingView {
   readonly id: string
   readonly kind: "line" | "label" | "box" | "table" | "polyline" | "linefill"
@@ -151,7 +138,6 @@ export interface PineEquityPoint {
   readonly equity: number
 }
 
-/** Everything one run produced, in wire form. */
 export interface PineRunResult {
   readonly protocolVersion: number
   readonly meta: PineMetaView | undefined
@@ -192,34 +178,21 @@ export interface PineRunRequest {
   /** Input overrides by engine input id; absent keys keep script defaults. */
   readonly inputs: Readonly<Record<string, PineInputValue>>
   /**
-   * Library sources keyed by import path ("user/name/version"). DaChart
-   * has no library store yet, so the web client sends none and importing
-   * scripts fail compile with the engine's own message; the seam exists
-   * because the Phase 0 harness resolves libraries exactly this way.
+   * Library sources keyed by import path ("user/name/version"). There is
+   * no library store yet, so the web client sends none and scripts that
+   * import libraries fail compile with the engine's own message.
    */
   readonly libraries?: Readonly<Record<string, string>>
 }
 
-/** Worker request envelope. */
 export type PineWorkerRequest =
   | { readonly kind: "run"; readonly id: number; readonly request: PineRunRequest }
   | { readonly kind: "debug"; readonly id: number; readonly request: PineDebugRequest }
 
-/** Worker response envelope: a result, or a host-level failure message. */
 export type PineWorkerResponse =
   | { readonly kind: "result"; readonly id: number; readonly result: PineRunResult }
   | { readonly kind: "debug-result"; readonly id: number; readonly result: PineDebugResult }
   | { readonly kind: "failure"; readonly id: number; readonly message: string }
-
-// ---------------------------------------------------------------------------
-// Pine debugger (Phase 4). The scope is the Phase 0 spike verdict's:
-// RUN-TO-POINT debugging. There is no paused live execution to resume --
-// every debug action re-runs the host bar loop from bar 0 to the target
-// point, deterministically, and inspects there. Halting aborts the bar
-// mid-execution; the values shown are "as of the last executed statement".
-// Only named variables are inspectable (values live in the engine's
-// per-variable Series); arbitrary expression evaluation does not exist.
-// ---------------------------------------------------------------------------
 
 /** One inspected variable at the halt point; `null` is Pine `na`. */
 export interface PineDebugVariableView {
@@ -227,7 +200,6 @@ export interface PineDebugVariableView {
   readonly value: number | string | boolean | null
 }
 
-/** Where a debug run stopped, and what the world looked like there. */
 export interface PineDebugHaltView {
   /** 0-based bar the run halted on. */
   readonly bar: number
@@ -240,7 +212,6 @@ export interface PineDebugHaltView {
   readonly midBar: boolean
   /** Named variables in declaration order, values at the halt point. */
   readonly variables: readonly PineDebugVariableView[]
-  /** The halted bar itself (bar context for the inspection panel). */
   readonly candle: PineCandle
   /**
    * Breakpoint hits counted on the halt bar up to and including this
@@ -251,7 +222,6 @@ export interface PineDebugHaltView {
   readonly hitsOnBar: number
 }
 
-/** Everything one debug run produced, in wire form. */
 export interface PineDebugResult {
   readonly protocolVersion: number
   readonly meta: PineMetaView | undefined
@@ -267,7 +237,6 @@ export interface PineDebugResult {
 
 /** One debug action: a fresh run-to-point over the same request shape. */
 export interface PineDebugRequest {
-  /** The run to debug (same shape as a normal run, inputs included). */
   readonly run: PineRunRequest
   /**
    * "bar": run to the point (targetBar, first breakpoint hit inside
