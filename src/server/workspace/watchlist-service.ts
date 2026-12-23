@@ -4,12 +4,12 @@
 // Ids are numeric inside the server; the HTTP boundary renders them as
 // opaque strings on the wire (see shared/api-types).
 
-import { and, asc, eq, gt } from "drizzle-orm"
 import { err, ok, type Result } from "super-result"
+import { MoreThan, type FindOptionsWhere, type Repository } from "typeorm"
 
 import type { SymbolRef } from "../../shared/candle.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { watchlistItem, type WatchlistItemRow } from "../db/schema.js"
+import { WatchlistItemEntity } from "../db/entities.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
@@ -21,7 +21,7 @@ export interface WatchlistItemRecord {
   readonly createdAt: string
 }
 
-function toRecord(row: WatchlistItemRow): WatchlistItemRecord {
+function toRecord(row: WatchlistItemEntity): WatchlistItemRecord {
   return {
     id: row.id,
     symbolId: row.symbolId,
@@ -42,48 +42,36 @@ export class WatchlistService {
    * (by id, ascending) so cursor pages are stable.
    */
   async list(userId: number, page: PageRequest): Promise<Page<WatchlistItemRecord>> {
-    const rows = await this._db
-      .select()
-      .from(watchlistItem)
-      .where(
-        and(
-          eq(watchlistItem.userId, userId),
-          page.cursor !== undefined ? gt(watchlistItem.id, page.cursor) : undefined,
-        ),
-      )
-      .orderBy(asc(watchlistItem.id))
-      .limit(page.limit + 1)
+    const where: FindOptionsWhere<WatchlistItemEntity> = { userId }
+    if (page.cursor !== undefined) {
+      where.id = MoreThan(page.cursor)
+    }
+    const rows = await this._items().find({
+      where,
+      order: { id: "ASC" },
+      take: page.limit + 1,
+    })
     const cut = cutPage(rows, page.limit)
     return { items: cut.items.map(toRecord), nextCursor: cut.nextCursor }
   }
 
   async add(userId: number, ref: SymbolRef): Promise<Result<WatchlistItemRecord, HttpProblem>> {
-    const existing = await this._db
-      .select({ id: watchlistItem.id })
-      .from(watchlistItem)
-      .where(
-        and(
-          eq(watchlistItem.userId, userId),
-          eq(watchlistItem.symbolId, ref.symbolId),
-          eq(watchlistItem.source, ref.source),
-        ),
-      )
-      .limit(1)
-    if (existing.length > 0) {
+    const items = this._items()
+    const existing = await items.findOne({
+      where: { userId, symbolId: ref.symbolId, source: ref.source },
+      select: { id: true },
+    })
+    if (existing) {
       return err(
         new HttpProblem(409, "Already Watched", "This symbol is already on the watchlist."),
       )
     }
-    const inserted = await this._db
-      .insert(watchlistItem)
-      .values({
-        userId,
-        symbolId: ref.symbolId,
-        source: ref.source,
-        createdAt: epochSecondsNow(),
-      })
-      .returning()
-    const row = inserted[0]
+    const row = await items.save({
+      userId,
+      symbolId: ref.symbolId,
+      source: ref.source,
+      createdAt: epochSecondsNow(),
+    })
     if (!row) {
       return err(new HttpProblem(500, "Watchlist Not Saved", "The entry could not be added."))
     }
@@ -91,11 +79,8 @@ export class WatchlistService {
   }
 
   async remove(userId: number, itemId: number): Promise<Result<void, HttpProblem>> {
-    const deleted = await this._db
-      .delete(watchlistItem)
-      .where(and(eq(watchlistItem.id, itemId), eq(watchlistItem.userId, userId)))
-      .returning({ id: watchlistItem.id })
-    if (deleted.length === 0) {
+    const deleted = await this._items().delete({ id: itemId, userId })
+    if (!deleted.affected) {
       return err(
         new HttpProblem(
           404,
@@ -105,5 +90,9 @@ export class WatchlistService {
       )
     }
     return ok(undefined)
+  }
+
+  private _items(): Repository<WatchlistItemEntity> {
+    return this._db.getRepository(WatchlistItemEntity)
   }
 }

@@ -6,11 +6,11 @@
 // Ids are numeric inside the server; the HTTP boundary renders them as
 // opaque strings on the wire (see shared/api-types).
 
-import { and, desc, eq, lt, ne } from "drizzle-orm"
 import { err, ok, type Result } from "super-result"
+import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { script, type ScriptRow } from "../db/schema.js"
+import { ScriptEntity } from "../db/entities.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
@@ -27,7 +27,7 @@ export interface ScriptRecord {
   readonly updatedAt: string
 }
 
-function toRecord(row: ScriptRow): ScriptRecord {
+function toRecord(row: ScriptEntity): ScriptRecord {
   return {
     id: row.id,
     name: row.name,
@@ -67,17 +67,15 @@ export class ScriptService {
    * (descending) so cursor pages are stable.
    */
   async list(userId: number, page: PageRequest): Promise<Page<ScriptRecord>> {
-    const rows = await this._db
-      .select()
-      .from(script)
-      .where(
-        and(
-          eq(script.userId, userId),
-          page.cursor !== undefined ? lt(script.id, page.cursor) : undefined,
-        ),
-      )
-      .orderBy(desc(script.id))
-      .limit(page.limit + 1)
+    const where: FindOptionsWhere<ScriptEntity> = { userId }
+    if (page.cursor !== undefined) {
+      where.id = LessThan(page.cursor)
+    }
+    const rows = await this._scripts().find({
+      where,
+      order: { id: "DESC" },
+      take: page.limit + 1,
+    })
     const cut = cutPage(rows, page.limit)
     return { items: cut.items.map(toRecord), nextCursor: cut.nextCursor }
   }
@@ -98,11 +96,13 @@ export class ScriptService {
       )
     }
     const now = epochSecondsNow()
-    const inserted = await this._db
-      .insert(script)
-      .values({ userId, name, source, createdAt: now, updatedAt: now })
-      .returning()
-    const row = inserted[0]
+    const row = await this._scripts().save({
+      userId,
+      name,
+      source,
+      createdAt: now,
+      updatedAt: now,
+    })
     if (!row) {
       return err(new HttpProblem(500, "Script Not Saved", "The script could not be created."))
     }
@@ -123,23 +123,17 @@ export class ScriptService {
     if (!existing) {
       return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
     }
-    const clash = await this._db
-      .select({ id: script.id })
-      .from(script)
-      .where(and(eq(script.userId, userId), eq(script.name, name), ne(script.id, scriptId)))
-      .limit(1)
-    if (clash.length > 0) {
+    const clash = await this._scripts().findOne({
+      where: { userId, name, id: Not(scriptId) },
+      select: { id: true },
+    })
+    if (clash) {
       return err(
         new HttpProblem(409, "Script Name Taken", "A script with this name already exists."),
       )
     }
     const now = epochSecondsNow()
-    const updated = await this._db
-      .update(script)
-      .set({ name, source, updatedAt: now })
-      .where(and(eq(script.id, scriptId), eq(script.userId, userId)))
-      .returning()
-    const row = updated[0]
+    const row = await this._scripts().save({ ...existing, name, source, updatedAt: now })
     if (!row) {
       return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
     }
@@ -147,31 +141,24 @@ export class ScriptService {
   }
 
   async remove(userId: number, scriptId: number): Promise<Result<void, HttpProblem>> {
-    const deleted = await this._db
-      .delete(script)
-      .where(and(eq(script.id, scriptId), eq(script.userId, userId)))
-      .returning({ id: script.id })
-    if (deleted.length === 0) {
+    const deleted = await this._scripts().delete({ id: scriptId, userId })
+    if (!deleted.affected) {
       return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
     }
     return ok(undefined)
   }
 
-  private async _findByName(userId: number, name: string): Promise<ScriptRow | undefined> {
-    const rows = await this._db
-      .select()
-      .from(script)
-      .where(and(eq(script.userId, userId), eq(script.name, name)))
-      .limit(1)
-    return rows[0]
+  private async _findByName(userId: number, name: string): Promise<ScriptEntity | undefined> {
+    const row = await this._scripts().findOne({ where: { userId, name } })
+    return row ?? undefined
   }
 
-  private async _findOwned(userId: number, scriptId: number): Promise<ScriptRow | undefined> {
-    const rows = await this._db
-      .select()
-      .from(script)
-      .where(and(eq(script.id, scriptId), eq(script.userId, userId)))
-      .limit(1)
-    return rows[0]
+  private async _findOwned(userId: number, scriptId: number): Promise<ScriptEntity | undefined> {
+    const row = await this._scripts().findOne({ where: { id: scriptId, userId } })
+    return row ?? undefined
+  }
+
+  private _scripts(): Repository<ScriptEntity> {
+    return this._db.getRepository(ScriptEntity)
   }
 }

@@ -5,14 +5,11 @@
 
 import { mkdirSync } from "node:fs"
 import { dirname } from "node:path"
-import { fileURLToPath } from "node:url"
-
-import { migrate } from "drizzle-orm/libsql/migrator"
 
 import { createApiServer } from "./api/http-server.js"
 import { AuthService } from "./auth/auth-service.js"
 import { loadConfig } from "./config.js"
-import { createDatabase } from "./db/client.js"
+import { createDatabase, migrateDatabase } from "./db/client.js"
 import { BybitAdapter } from "./data/bybit-adapter.js"
 import { CandleStore } from "./data/candle-store.js"
 import { LiveStream } from "./data/live-stream.js"
@@ -32,8 +29,7 @@ async function start(): Promise<void> {
     mkdirSync(dirname(config.dbUrl.slice("file:".length)), { recursive: true })
   }
   const db = createDatabase(config.dbUrl)
-  const migrationsFolder = fileURLToPath(new URL("../../drizzle", import.meta.url))
-  await migrate(db, { migrationsFolder })
+  await migrateDatabase(db)
 
   const bybit = new BybitAdapter({
     hostname: config.bybitHostname,

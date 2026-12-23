@@ -1,15 +1,17 @@
 // Persistence evidence for the Phase 3 script service: real migrations on
-// an in-memory libsql database, real service code, two users to prove
+// an in-memory SQLite database, real service code, two users to prove
 // per-user isolation (a script is never visible to, or mutable by,
 // another account) -- the same pattern as the workspace services test.
 
-import { fileURLToPath } from "node:url"
-
-import { migrate } from "drizzle-orm/libsql/migrator"
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { createDatabase, epochSecondsNow, type Database } from "../src/server/db/client.js"
-import { user } from "../src/server/db/schema.js"
+import {
+  createDatabase,
+  epochSecondsNow,
+  migrateDatabase,
+  type Database,
+} from "../src/server/db/client.js"
+import { UserEntity } from "../src/server/db/entities.js"
 import type { PageRequest } from "../src/server/workspace/pagination.js"
 import { ScriptService } from "../src/server/workspace/script-service.js"
 
@@ -30,17 +32,14 @@ const SOURCE_B = '//@version=5\nindicator("B")\nplot(open)\n'
 
 beforeAll(async () => {
   db = createDatabase(":memory:")
-  const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url))
-  await migrate(db, { migrationsFolder })
+  await migrateDatabase(db)
   scripts = new ScriptService(db)
   const now = epochSecondsNow()
-  const inserted = await db
-    .insert(user)
-    .values([
-      { email: "a@example.com", passwordHash: "x", createdAt: now, updatedAt: now },
-      { email: "b@example.com", passwordHash: "x", createdAt: now, updatedAt: now },
-    ])
-    .returning({ id: user.id })
+  const users = db.getRepository(UserEntity)
+  const inserted = await users.save([
+    users.create({ email: "a@example.com", passwordHash: "x", createdAt: now, updatedAt: now }),
+    users.create({ email: "b@example.com", passwordHash: "x", createdAt: now, updatedAt: now }),
+  ])
   userA = inserted[0]?.id ?? 0
   userB = inserted[1]?.id ?? 0
 })

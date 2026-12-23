@@ -4,11 +4,11 @@
 // Ids are numeric inside the server; the HTTP boundary renders them as
 // opaque strings on the wire (see shared/api-types).
 
-import { eq } from "drizzle-orm"
 import { err, ok, type Result } from "super-result"
+import type { Repository } from "typeorm"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { user } from "../db/schema.js"
+import { UserEntity } from "../db/entities.js"
 import { HttpProblem } from "../errors.js"
 import { hashPassword, verifyPassword } from "./password.js"
 import { ACCESS_TOKEN_TTL_SECONDS, issueAccessToken } from "./token.js"
@@ -78,23 +78,16 @@ export class AuthService {
     if (invalid) {
       return err(invalid)
     }
-    const existing = await this._db
-      .select({ id: user.id })
-      .from(user)
-      .where(eq(user.email, email))
-      .limit(1)
-    if (existing.length > 0) {
+    const users = this._users()
+    const existing = await users.findOne({ where: { email }, select: { id: true } })
+    if (existing) {
       return err(
         new HttpProblem(409, "Email Already Registered", "An account with this email exists."),
       )
     }
     const passwordHash = await hashPassword(password)
     const now = epochSecondsNow()
-    const inserted = await this._db
-      .insert(user)
-      .values({ email, passwordHash, createdAt: now, updatedAt: now })
-      .returning({ id: user.id, email: user.email })
-    const row = inserted[0]
+    const row = await users.save({ email, passwordHash, createdAt: now, updatedAt: now })
     if (!row) {
       return err(new HttpProblem(500, "Registration Failed", "The account could not be created."))
     }
@@ -106,12 +99,10 @@ export class AuthService {
     if (invalid) {
       return err(invalid)
     }
-    const rows = await this._db
-      .select({ id: user.id, email: user.email, passwordHash: user.passwordHash })
-      .from(user)
-      .where(eq(user.email, email))
-      .limit(1)
-    const row = rows[0]
+    const row = await this._users().findOne({
+      where: { email },
+      select: { id: true, email: true, passwordHash: true },
+    })
     // One message for unknown email and wrong password: no account oracle.
     if (!row || !(await verifyPassword(row.passwordHash, password))) {
       return err(new HttpProblem(401, "Invalid Credentials", "Email or password is incorrect."))
@@ -120,15 +111,17 @@ export class AuthService {
   }
 
   async me(userId: number): Promise<Result<UserRecord, HttpProblem>> {
-    const rows = await this._db
-      .select({ id: user.id, email: user.email })
-      .from(user)
-      .where(eq(user.id, userId))
-      .limit(1)
-    const row = rows[0]
+    const row = await this._users().findOne({
+      where: { id: userId },
+      select: { id: true, email: true },
+    })
     if (!row) {
       return err(new HttpProblem(401, "Unknown User", "The token's account no longer exists."))
     }
     return ok(toUserRecord(row))
+  }
+
+  private _users(): Repository<UserEntity> {
+    return this._db.getRepository(UserEntity)
   }
 }

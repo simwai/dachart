@@ -5,12 +5,12 @@
 // Ids are numeric inside the server; the HTTP boundary renders them as
 // opaque strings on the wire (see shared/api-types).
 
-import { and, desc, eq, lt, ne } from "drizzle-orm"
 import { err, ok, type Result } from "super-result"
+import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
 import { parseLayoutState, type LayoutState } from "../../shared/layout.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { layout, type LayoutRow } from "../db/schema.js"
+import { LayoutEntity } from "../db/entities.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
@@ -25,7 +25,7 @@ export interface LayoutRecord {
   readonly updatedAt: string
 }
 
-function decodeState(row: LayoutRow): LayoutState | undefined {
+function decodeState(row: LayoutEntity): LayoutState | undefined {
   try {
     return parseLayoutState(JSON.parse(row.state) as unknown)
   } catch {
@@ -33,7 +33,7 @@ function decodeState(row: LayoutRow): LayoutState | undefined {
   }
 }
 
-function toRecord(row: LayoutRow, state: LayoutState): LayoutRecord {
+function toRecord(row: LayoutEntity, state: LayoutState): LayoutRecord {
   return {
     id: row.id,
     name: row.name,
@@ -68,17 +68,15 @@ export class LayoutService {
    * (it is cut from the fetched rows, before filtering).
    */
   async list(userId: number, page: PageRequest): Promise<Page<LayoutRecord>> {
-    const rows = await this._db
-      .select()
-      .from(layout)
-      .where(
-        and(
-          eq(layout.userId, userId),
-          page.cursor !== undefined ? lt(layout.id, page.cursor) : undefined,
-        ),
-      )
-      .orderBy(desc(layout.id))
-      .limit(page.limit + 1)
+    const where: FindOptionsWhere<LayoutEntity> = { userId }
+    if (page.cursor !== undefined) {
+      where.id = LessThan(page.cursor)
+    }
+    const rows = await this._layouts().find({
+      where,
+      order: { id: "DESC" },
+      take: page.limit + 1,
+    })
     const cut = cutPage(rows, page.limit)
     const items: LayoutRecord[] = []
     for (const row of cut.items) {
@@ -106,11 +104,13 @@ export class LayoutService {
       )
     }
     const now = epochSecondsNow()
-    const inserted = await this._db
-      .insert(layout)
-      .values({ userId, name, state: JSON.stringify(state), createdAt: now, updatedAt: now })
-      .returning()
-    const row = inserted[0]
+    const row = await this._layouts().save({
+      userId,
+      name,
+      state: JSON.stringify(state),
+      createdAt: now,
+      updatedAt: now,
+    })
     if (!row) {
       return err(new HttpProblem(500, "Layout Not Saved", "The layout could not be created."))
     }
@@ -131,23 +131,22 @@ export class LayoutService {
     if (!existing) {
       return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
     }
-    const clash = await this._db
-      .select({ id: layout.id })
-      .from(layout)
-      .where(and(eq(layout.userId, userId), eq(layout.name, name), ne(layout.id, layoutId)))
-      .limit(1)
-    if (clash.length > 0) {
+    const clash = await this._layouts().findOne({
+      where: { userId, name, id: Not(layoutId) },
+      select: { id: true },
+    })
+    if (clash) {
       return err(
         new HttpProblem(409, "Layout Name Taken", "A layout with this name already exists."),
       )
     }
     const now = epochSecondsNow()
-    const updated = await this._db
-      .update(layout)
-      .set({ name, state: JSON.stringify(state), updatedAt: now })
-      .where(and(eq(layout.id, layoutId), eq(layout.userId, userId)))
-      .returning()
-    const row = updated[0]
+    const row = await this._layouts().save({
+      ...existing,
+      name,
+      state: JSON.stringify(state),
+      updatedAt: now,
+    })
     if (!row) {
       return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
     }
@@ -155,31 +154,24 @@ export class LayoutService {
   }
 
   async remove(userId: number, layoutId: number): Promise<Result<void, HttpProblem>> {
-    const deleted = await this._db
-      .delete(layout)
-      .where(and(eq(layout.id, layoutId), eq(layout.userId, userId)))
-      .returning({ id: layout.id })
-    if (deleted.length === 0) {
+    const deleted = await this._layouts().delete({ id: layoutId, userId })
+    if (!deleted.affected) {
       return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
     }
     return ok(undefined)
   }
 
-  private async _findByName(userId: number, name: string): Promise<LayoutRow | undefined> {
-    const rows = await this._db
-      .select()
-      .from(layout)
-      .where(and(eq(layout.userId, userId), eq(layout.name, name)))
-      .limit(1)
-    return rows[0]
+  private async _findByName(userId: number, name: string): Promise<LayoutEntity | undefined> {
+    const row = await this._layouts().findOne({ where: { userId, name } })
+    return row ?? undefined
   }
 
-  private async _findOwned(userId: number, layoutId: number): Promise<LayoutRow | undefined> {
-    const rows = await this._db
-      .select()
-      .from(layout)
-      .where(and(eq(layout.id, layoutId), eq(layout.userId, userId)))
-      .limit(1)
-    return rows[0]
+  private async _findOwned(userId: number, layoutId: number): Promise<LayoutEntity | undefined> {
+    const row = await this._layouts().findOne({ where: { id: layoutId, userId } })
+    return row ?? undefined
+  }
+
+  private _layouts(): Repository<LayoutEntity> {
+    return this._db.getRepository(LayoutEntity)
   }
 }
