@@ -62,6 +62,8 @@ interface Props {
   graphicsItems?: readonly GraphicsItem[] | undefined;
   graphicsBarTimes?: readonly number[] | undefined;
   tradeMarkers?: readonly TradeMarker[] | undefined;
+  /** The debugger's halted bar (Phase 4): marked + crosshair parked on it. */
+  debugBarTimeMs?: number | undefined;
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 320 });
@@ -78,6 +80,10 @@ let _resizeObserver: ResizeObserver | undefined;
 let _lastBarTimeMs = 0;
 let _manager: PlotSeriesManager | undefined;
 let _tradeMarkersPlugin: ISeriesMarkersPluginApi<Time> | undefined;
+let _debugMarkersPlugin: ISeriesMarkersPluginApi<Time> | undefined;
+
+/** The app accent (muted violet) for the debugger's halt marker. */
+const DEBUG_ACCENT = "#9a8ac6";
 let _barColors: ReadonlyMap<number, string> = new Map();
 const _graphicsStore: GraphicsStore = { items: [], barTimesSec: [] };
 let _bottomPrimitive: ScriptGraphicsPrimitive | undefined;
@@ -168,6 +174,34 @@ function applyTradeMarkers(): void {
   _tradeMarkersPlugin = createSeriesMarkers(_series, seriesMarkers);
 }
 
+function applyDebugMarker(): void {
+  if (!_series || !_chart) {
+    return;
+  }
+  if (_debugMarkersPlugin) {
+    _debugMarkersPlugin.detach();
+    _debugMarkersPlugin = undefined;
+  }
+  if (props.debugBarTimeMs === undefined) {
+    _chart.clearCrosshairPosition();
+    return;
+  }
+  const timeSec = Math.floor(props.debugBarTimeMs / 1000) as UTCTimestamp;
+  _debugMarkersPlugin = createSeriesMarkers(_series, [
+    {
+      time: timeSec,
+      position: "inBar",
+      shape: "circle",
+      color: DEBUG_ACCENT,
+      text: "Debug halt",
+    },
+  ]);
+  const candle = props.candles.find((entry) => entry.timeMs === props.debugBarTimeMs);
+  if (candle) {
+    _chart.setCrosshairPosition(candle.close, timeSec, _series);
+  }
+}
+
 /** Apply a visible logical range from a sibling chart (sub-pane sync). */
 function applyRange(range: LogicalRange | null): void {
   if (_chart && range) {
@@ -236,6 +270,7 @@ onMounted(() => {
   applyPlots();
   applyGraphics();
   applyTradeMarkers();
+  applyDebugMarker();
   _resizeObserver = new ResizeObserver((entries) => {
     const entry = entries[0];
     if (entry && _chart) {
@@ -262,10 +297,12 @@ watch(
 watch(() => [props.plotSeries, props.plotCandles], applyPlots, { deep: false });
 watch(() => [props.graphicsItems, props.graphicsBarTimes], applyGraphics, { deep: false });
 watch(() => props.tradeMarkers, applyTradeMarkers, { deep: false });
+watch(() => props.debugBarTimeMs, applyDebugMarker, { deep: false });
 
 onUnmounted(() => {
   _resizeObserver?.disconnect();
   _tradeMarkersPlugin?.detach();
+  _debugMarkersPlugin?.detach();
   _manager?.dispose();
   _chart?.remove();
   _chart = undefined;

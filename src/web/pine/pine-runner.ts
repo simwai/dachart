@@ -60,7 +60,8 @@ function toInputValue(value: unknown): PineInputValue {
   return "";
 }
 
-function toInputView(input: InputView): PineInputView {
+/** Shared with the debugger module (Phase 4), which projects the same views. */
+export function toInputView(input: InputView): PineInputView {
   const options = (input.options ?? []).map(toInputValue).filter((value) => value !== "");
   return {
     id: input.id,
@@ -77,7 +78,8 @@ function toInputView(input: InputView): PineInputView {
   };
 }
 
-function toErrorView(error: EngineError): PineErrorView {
+/** Shared with the debugger module (Phase 4), which projects the same views. */
+export function toErrorView(error: EngineError): PineErrorView {
   return {
     phase: error.phase,
     message: error.message,
@@ -88,7 +90,8 @@ function toErrorView(error: EngineError): PineErrorView {
   };
 }
 
-function exceptionError(phase: PineErrorView["phase"], error: unknown): PineErrorView {
+/** Shared with the debugger module (Phase 4), which projects the same views. */
+export function exceptionError(phase: PineErrorView["phase"], error: unknown): PineErrorView {
   return {
     phase,
     message: error instanceof Error ? error.message : "The Pine engine failed unexpectedly.",

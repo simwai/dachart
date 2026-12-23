@@ -10,6 +10,7 @@
 // forming bar and is dropped before the run (house closed-candle rule).
 
 import {
+  PhBug,
   PhFilePlus,
   PhFloppyDisk,
   PhPalette,
@@ -25,7 +26,9 @@ import {
   MAX_SCRIPT_DRAWINGS,
   PINE_PROTOCOL_VERSION,
   toPineTimeframe,
+  type PineDebugRequest,
   type PineInputValue,
+  type PineRunRequest,
 } from "../../shared/pine.js";
 import { EDITOR_THEMES } from "../pine/editor-themes";
 import { SAMPLE_SCRIPTS } from "../pine/sample-scripts";
@@ -36,6 +39,7 @@ import { usePineStore } from "../stores/pine-store";
 import { useSettingsStore } from "../stores/settings-store";
 import AppButton from "./app-button.vue";
 import CodeEditor from "./code-editor.vue";
+import PineDebugger from "./pine-debugger.vue";
 import ScriptInputs from "./script-inputs.vue";
 
 const auth = useAuthStore();
@@ -49,6 +53,7 @@ const _cursorLine = ref(1);
 const _cursorCol = ref(1);
 const _inputsOpen = ref(false);
 const _themeOpen = ref(false);
+const _debugOpen = ref(false);
 let _rerunTimer: ReturnType<typeof setTimeout> | undefined;
 
 const _result = computed(() => pine.result);
@@ -114,20 +119,22 @@ function scheduleRun(): void {
   }, 450);
 }
 
-async function runNow(): Promise<void> {
+/**
+ * Assemble the run request for the targeted pane (closed candles only:
+ * the bar that is still forming never reaches the engine). Shared by
+ * the normal run and every debug action, so the debugger always runs
+ * exactly what a normal run would.
+ */
+function buildRequest(): { paneIndex: number; request: PineRunRequest } | undefined {
   const paneIndex = pine.targetPane >= 0 ? pine.targetPane : 0;
   const pane = layout.panes[paneIndex];
   if (!pane) {
-    return;
+    return undefined;
   }
-  pine.setTargetPane(paneIndex);
-  pine.markRunPane(paneIndex);
   const pineTimeframe = toPineTimeframe(pane.timeframe);
   if (!pineTimeframe) {
-    return;
+    return undefined;
   }
-  // Closed candles only: the bar that is still forming never reaches
-  // the engine.
   const barMs = timeframeMs(pane.timeframe) ?? 0;
   const now = Date.now();
   const candles = market
@@ -141,15 +148,96 @@ async function runNow(): Promise<void> {
       close: candle.close,
       volume: candle.volume,
     }));
-  await pine.run({
-    protocolVersion: PINE_PROTOCOL_VERSION,
-    source: pine.source,
-    symbol: pane.symbolId,
-    timeframe: pineTimeframe,
-    candles,
-    inputs: pine.overridesFor(pine.inputs),
-  });
+  return {
+    paneIndex,
+    request: {
+      protocolVersion: PINE_PROTOCOL_VERSION,
+      source: pine.source,
+      symbol: pane.symbolId,
+      timeframe: pineTimeframe,
+      candles,
+      inputs: pine.overridesFor(pine.inputs),
+    },
+  };
 }
+
+async function runNow(): Promise<void> {
+  const built = buildRequest();
+  if (!built) {
+    return;
+  }
+  pine.setTargetPane(built.paneIndex);
+  pine.markRunPane(built.paneIndex);
+  await pine.run(built.request);
+}
+
+// --- Debugger (Phase 4): every action is a fresh run-to-point. ---
+
+const _debugBarCount = computed(() => buildRequest()?.request.candles.length ?? 0);
+const _debugErrors = computed(() => pine.debugResult?.errors ?? []);
+
+async function dispatchDebug(
+  partial: Omit<PineDebugRequest, "run" | "breakpoints">,
+  withBreakpoints = true,
+): Promise<void> {
+  const built = buildRequest();
+  if (!built) {
+    return;
+  }
+  pine.setTargetPane(built.paneIndex);
+  await pine.debug(
+    {
+      run: built.request,
+      breakpoints: withBreakpoints ? pine.breakpoints : [],
+      ...partial,
+    },
+    built.paneIndex,
+  );
+}
+
+function onDebugStart(): void {
+  if (pine.breakpoints.length > 0) {
+    void dispatchDebug({ mode: "breakpoint", skipHits: 0 });
+  } else {
+    void dispatchDebug({ mode: "bar", targetBar: 0 });
+  }
+}
+
+function onDebugContinue(): void {
+  const halt = pine.debugHalt;
+  if (!halt) {
+    return;
+  }
+  // Continue from the halt's cursor: hits before its bar are ignored,
+  // and the hits already consumed on its bar are passed over.
+  void dispatchDebug({ mode: "breakpoint", fromBar: halt.bar, skipHits: halt.hitsOnBar });
+}
+
+function onDebugStep(): void {
+  const halt = pine.debugHalt;
+  if (!halt) {
+    return;
+  }
+  // Step advances exactly one bar boundary from the halt point, with
+  // breakpoints disarmed: mid-bar halt -> end of the same bar (a
+  // breakpoint on that bar would otherwise re-halt at the same point),
+  // end-of-bar halt -> end of the next bar.
+  void dispatchDebug({ mode: "bar", targetBar: halt.midBar ? halt.bar : halt.bar + 1 }, false);
+}
+
+function onDebugRunToBar(bar: number): void {
+  void dispatchDebug({ mode: "bar", targetBar: bar });
+}
+
+// A halt on a line scrolls it into view in the editor.
+watch(
+  () => pine.debugHalt,
+  (halt) => {
+    if (halt?.line != null) {
+      _editor.value?.scrollToLine(halt.line);
+    }
+  },
+);
 
 function onInputChange(id: string, value: PineInputValue): void {
   pine.setInputValue(id, value);
@@ -259,6 +347,14 @@ onUnmounted(() => {
         @click="_inputsOpen = !_inputsOpen"
       />
       <AppButton
+        :icon="PhBug"
+        label="Debug"
+        :active="_debugOpen"
+        :disabled="pine.source.trim().length === 0"
+        testid="debug-toggle"
+        @click="_debugOpen = !_debugOpen"
+      />
+      <AppButton
         :icon="PhPlay"
         :label="pine.status === 'running' ? 'Running…' : 'Run'"
         variant="primary"
@@ -275,9 +371,12 @@ onUnmounted(() => {
           :model-value="pine.source"
           :theme="settings.editorTheme"
           :errors="_errors"
+          :breakpoints="pine.breakpoints"
+          :halt-line="pine.debugHalt?.line ?? undefined"
           :height="280"
           @update:model-value="pine.setSource"
           @cursor="onCursor"
+          @toggle-breakpoint="pine.toggleBreakpoint"
         />
       </div>
       <div
@@ -287,6 +386,20 @@ onUnmounted(() => {
         <ScriptInputs :inputs="pine.inputs" :values="pine.inputValues" @change="onInputChange" />
       </div>
     </div>
+
+    <PineDebugger
+      v-if="_debugOpen"
+      :status="pine.debugStatus"
+      :halt="pine.debugHalt"
+      :errors="_debugErrors"
+      :bar-count="_debugBarCount"
+      :breakpoint-count="pine.breakpoints.length"
+      @start="onDebugStart"
+      @continue="onDebugContinue"
+      @step="onDebugStep"
+      @run-to-bar="onDebugRunToBar"
+      @stop="pine.stopDebug"
+    />
 
     <div v-if="_errors.length > 0" class="flex flex-col gap-0.5" data-testid="script-errors">
       <button

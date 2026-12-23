@@ -16,6 +16,10 @@ interface Props {
   theme: EditorTheme;
   errors: readonly PineErrorView[];
   height?: number | undefined;
+  /** 1-based Pine lines carrying debugger breakpoints (Phase 4). */
+  breakpoints?: readonly number[] | undefined;
+  /** 1-based Pine line the debugger halted on, when it halted on a line. */
+  haltLine?: number | undefined;
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 300 });
@@ -23,7 +27,13 @@ const props = withDefaults(defineProps<Props>(), { height: 300 });
 const emit = defineEmits<{
   "update:modelValue": [value: string];
   cursor: [line: number, col: number];
+  toggleBreakpoint: [line: number];
 }>();
+
+/** The app accent (muted violet); breakpoints and the halt band use it. */
+const ACCENT = "#9a8ac6";
+
+const _breakpointLines = computed(() => new Set(props.breakpoints ?? []));
 
 const FONT_SIZE = 13;
 const LINE_HEIGHT = 20;
@@ -137,13 +147,13 @@ defineExpose({ scrollToLine });
         background: props.theme.gutterBackground,
         borderColor: props.theme.activeLine,
       }"
-      aria-hidden="true"
     >
       <div ref="_gutterInner" :style="{ paddingTop: `${PAD_Y}px` }">
-        <div
+        <button
           v-for="line in _lineCount"
           :key="line"
-          class="flex items-center justify-end gap-1 pr-2"
+          type="button"
+          class="flex w-full items-center justify-end gap-1 pr-2"
           :style="{
             height: `${LINE_HEIGHT}px`,
             lineHeight: `${LINE_HEIGHT}px`,
@@ -156,7 +166,18 @@ defineExpose({ scrollToLine });
                   ? props.theme.tokens.number.color
                   : props.theme.lineNumber,
           }"
+          :data-testid="`gutter-line-${line}`"
+          :title="`Toggle breakpoint on line ${line}`"
+          :aria-label="`Toggle breakpoint on line ${line}`"
+          :aria-pressed="_breakpointLines.has(line)"
+          @click="emit('toggleBreakpoint', line)"
         >
+          <span
+            v-if="_breakpointLines.has(line)"
+            class="inline-block h-2 w-2 shrink-0 rounded-full"
+            :style="{ background: ACCENT }"
+            :data-testid="`breakpoint-dot-${line}`"
+          />
           <span
             v-if="_errorLines.has(line)"
             class="inline-block h-1.5 w-1.5 shrink-0 rounded-full"
@@ -168,7 +189,7 @@ defineExpose({ scrollToLine });
             }"
           />
           <span>{{ line }}</span>
-        </div>
+        </button>
       </div>
     </div>
     <div ref="_scroller" class="relative flex-1 overflow-auto" @scroll="onScroll">
@@ -182,6 +203,17 @@ defineExpose({ scrollToLine });
             height: `${LINE_HEIGHT}px`,
             background: `${props.theme.error}14`,
           }"
+        />
+        <div
+          v-if="props.haltLine !== undefined"
+          class="pointer-events-none absolute right-0 left-0"
+          :style="{
+            top: `${PAD_Y + (props.haltLine - 1) * LINE_HEIGHT}px`,
+            height: `${LINE_HEIGHT}px`,
+            background: `${ACCENT}2e`,
+            borderLeft: `2px solid ${ACCENT}`,
+          }"
+          data-testid="halt-line-band"
         />
         <pre
           aria-hidden="true"

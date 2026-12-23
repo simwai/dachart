@@ -201,13 +201,97 @@ export interface PineRunRequest {
 }
 
 /** Worker request envelope. */
-export interface PineWorkerRequest {
-  readonly kind: "run";
-  readonly id: number;
-  readonly request: PineRunRequest;
-}
+export type PineWorkerRequest =
+  | { readonly kind: "run"; readonly id: number; readonly request: PineRunRequest }
+  | { readonly kind: "debug"; readonly id: number; readonly request: PineDebugRequest };
 
 /** Worker response envelope: a result, or a host-level failure message. */
 export type PineWorkerResponse =
   | { readonly kind: "result"; readonly id: number; readonly result: PineRunResult }
+  | { readonly kind: "debug-result"; readonly id: number; readonly result: PineDebugResult }
   | { readonly kind: "failure"; readonly id: number; readonly message: string };
+
+// ---------------------------------------------------------------------------
+// Pine debugger (Phase 4). The scope is the Phase 0 spike verdict's:
+// RUN-TO-POINT debugging. There is no paused live execution to resume --
+// every debug action re-runs the host bar loop from bar 0 to the target
+// point, deterministically, and inspects there. Halting aborts the bar
+// mid-execution; the values shown are "as of the last executed statement".
+// Only named variables are inspectable (values live in the engine's
+// per-variable Series); arbitrary expression evaluation does not exist.
+// ---------------------------------------------------------------------------
+
+/** One inspected variable at the halt point; `null` is Pine `na`. */
+export interface PineDebugVariableView {
+  readonly name: string;
+  readonly value: number | string | boolean | null;
+}
+
+/** Where a debug run stopped, and what the world looked like there. */
+export interface PineDebugHaltView {
+  /** 0-based bar the run halted on. */
+  readonly bar: number;
+  /**
+   * 1-based Pine line of the breakpoint hit, or null for an end-of-bar
+   * halt (run-to-bar / step), where no single line is "current".
+   */
+  readonly line: number | null;
+  /** True when the halt aborted the bar mid-execution (a breakpoint hit). */
+  readonly midBar: boolean;
+  /** Named variables in declaration order, values at the halt point. */
+  readonly variables: readonly PineDebugVariableView[];
+  /** The halted bar itself (bar context for the inspection panel). */
+  readonly candle: PineCandle;
+  /**
+   * Breakpoint hits counted on the halt bar up to and including this
+   * halt (for an end-of-bar halt: all hits counted on that bar).
+   * "Continue" is a fresh run with `fromBar` = this bar and
+   * `skipHits` = this number: the next hit after the halt point.
+   */
+  readonly hitsOnBar: number;
+}
+
+/** Everything one debug run produced, in wire form. */
+export interface PineDebugResult {
+  readonly protocolVersion: number;
+  readonly meta: PineMetaView | undefined;
+  readonly inputs: readonly PineInputView[];
+  readonly errors: readonly PineErrorView[];
+  readonly warnings: readonly string[];
+  /** The halt, or null when the run reached its end without halting. */
+  readonly halt: PineDebugHaltView | null;
+  /** Last bar fully executed (-1 when none). */
+  readonly completedBar: number;
+  readonly elapsedMs: number;
+}
+
+/** One debug action: a fresh run-to-point over the same request shape. */
+export interface PineDebugRequest {
+  /** The run to debug (same shape as a normal run, inputs included). */
+  readonly run: PineRunRequest;
+  /**
+   * "bar": run to the point (targetBar, first breakpoint hit inside
+   * that bar -- or its end when no breakpoint fires there);
+   * breakpoints are armed on the target bar only, earlier bars are
+   * just the runway. "breakpoint": run until the next breakpoint hit
+   * after the continue cursor (`fromBar` / `skipHits`), or to the
+   * last bar.
+   */
+  readonly mode: "bar" | "breakpoint";
+  /** 0-based target bar for mode "bar"; ignored otherwise. */
+  readonly targetBar?: number;
+  /** 1-based Pine lines carrying breakpoints. */
+  readonly breakpoints: readonly number[];
+  /**
+   * Continue cursor, first half: hits on bars before `fromBar` are
+   * ignored entirely. Defaults to bar 0 (count from the start).
+   */
+  readonly fromBar?: number;
+  /**
+   * Continue cursor, second half: breakpoint hits to pass over on
+   * bars from `fromBar` onward before halting. With `fromBar` set to
+   * a halt's bar and `skipHits` to its `hitsOnBar`, the run halts at
+   * the first hit after that halt.
+   */
+  readonly skipHits?: number;
+}

@@ -133,6 +133,15 @@ const _hasSubPane = computed(
   () => _subSeries.value.length > 0 || (_subGraphics.value?.items.length ?? 0) > 0,
 );
 
+// The debugger's halted bar on this pane, as a chart marker time.
+const _debugTimeMs = computed<number | undefined>(() => {
+  const halt = pine.debugHalt;
+  if (!halt || pine.debugPane !== props.index || pine.debugStatus !== "halted") {
+    return undefined;
+  }
+  return pine.debugCandles[halt.bar]?.time;
+});
+
 const _tradeMarkers = computed<readonly TradeMarker[]>(() => {
   const result = _pineResult.value;
   if (!result || result.meta?.kind !== "strategy") {
@@ -302,6 +311,7 @@ function onSelectSymbol(hit: SymbolHit): void {
       :graphics-items="_mainGraphics?.items"
       :graphics-bar-times="_barTimes"
       :trade-markers="_tradeMarkers"
+      :debug-bar-time-ms="_debugTimeMs"
       @crosshair="_hover = $event"
       @range-change="onMainRange"
     />

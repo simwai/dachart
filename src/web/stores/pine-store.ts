@@ -10,6 +10,9 @@ import { computed, ref } from "vue";
 import type { SaveScriptRequest, ScriptListResponse, ScriptView } from "../../shared/api-types.js";
 import type {
   PineCandle,
+  PineDebugHaltView,
+  PineDebugRequest,
+  PineDebugResult,
   PineInputValue,
   PineInputView,
   PineRunRequest,
@@ -19,6 +22,31 @@ import { deleteJson, getJson, postJson, putJson } from "../api/http-client";
 import { PineClient } from "../pine/pine-client";
 
 export type PineRunStatus = "idle" | "running" | "done" | "failed";
+
+/** Debug session lifecycle (Phase 4): a halt is a finished run-to-point. */
+export type PineDebugStatus = "idle" | "running" | "halted" | "done" | "failed";
+
+/** localStorage key for the per-script breakpoint map. */
+const BREAKPOINTS_STORAGE_KEY = "dachart.debug.breakpoints.v1";
+
+function loadBreakpointMap(): Record<string, number[]> {
+  try {
+    const raw = localStorage.getItem(BREAKPOINTS_STORAGE_KEY);
+    if (!raw) {
+      return {};
+    }
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const map: Record<string, number[]> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (Array.isArray(value)) {
+        map[key] = value.filter((line): line is number => typeof line === "number");
+      }
+    }
+    return map;
+  } catch {
+    return {};
+  }
+}
 
 export const usePineStore = defineStore("pine", () => {
   const _scripts = ref<readonly ScriptView[]>([]);
@@ -38,8 +66,36 @@ export const usePineStore = defineStore("pine", () => {
   const _resultPane = ref(-1);
   /** The candles the last run executed on (the pane renders against these). */
   const _runCandles = ref<readonly PineCandle[]>([]);
+  /** Breakpoint lines (1-based) of the current script, sorted ascending. */
+  const _breakpoints = ref<readonly number[]>([]);
+  const _debugStatus = ref<PineDebugStatus>("idle");
+  const _debugResult = ref<PineDebugResult | undefined>(undefined);
+  /** Pane index the current debug session targets (its halt marks there). */
+  const _debugPane = ref(-1);
+  /** The candles the last debug run executed on (halt bars index into it). */
+  const _debugCandles = ref<readonly PineCandle[]>([]);
 
   const _client = new PineClient();
+
+  /** Storage identity of the current script for its breakpoints. */
+  function _scriptKey(): string {
+    return _activeId.value !== undefined ? `id:${_activeId.value}` : `draft:${_name.value}`;
+  }
+
+  function _loadBreakpoints(): void {
+    const map = loadBreakpointMap();
+    _breakpoints.value = [...(map[_scriptKey()] ?? [])].sort((a, b) => a - b);
+  }
+
+  function _persistBreakpoints(): void {
+    const map = loadBreakpointMap();
+    map[_scriptKey()] = [..._breakpoints.value];
+    try {
+      localStorage.setItem(BREAKPOINTS_STORAGE_KEY, JSON.stringify(map));
+    } catch {
+      // Storage full/blocked: breakpoints stay in memory for the session.
+    }
+  }
 
   const scripts = computed(() => _scripts.value);
   const activeId = computed(() => _activeId.value);
@@ -52,6 +108,14 @@ export const usePineStore = defineStore("pine", () => {
   const targetPane = computed(() => _targetPane.value);
   const resultPane = computed(() => _resultPane.value);
   const runCandles = computed(() => _runCandles.value);
+  const breakpoints = computed(() => _breakpoints.value);
+  const debugStatus = computed(() => _debugStatus.value);
+  const debugResult = computed(() => _debugResult.value);
+  const debugHalt = computed<PineDebugHaltView | undefined>(
+    () => _debugResult.value?.halt ?? undefined,
+  );
+  const debugPane = computed(() => _debugPane.value);
+  const debugCandles = computed(() => _debugCandles.value);
   const dirty = computed(() =>
     _savedSource.value === undefined
       ? _source.value.length > 0
@@ -79,6 +143,7 @@ export const usePineStore = defineStore("pine", () => {
     _savedName.value = script.name;
     _savedSource.value = script.source;
     _resetRun();
+    _loadBreakpoints();
   }
 
   /** Start a fresh, unsaved draft. */
@@ -89,6 +154,7 @@ export const usePineStore = defineStore("pine", () => {
     _savedName.value = undefined;
     _savedSource.value = undefined;
     _resetRun();
+    _loadBreakpoints();
   }
 
   function setName(name: string): void {
@@ -183,6 +249,52 @@ export const usePineStore = defineStore("pine", () => {
     _inputValues.value = seeded;
   }
 
+  /** Toggle a breakpoint on a 1-based Pine line; persists per script. */
+  function toggleBreakpoint(line: number): void {
+    const next = new Set(_breakpoints.value);
+    if (next.has(line)) {
+      next.delete(line);
+    } else {
+      next.add(line);
+    }
+    _breakpoints.value = [...next].sort((a, b) => a - b);
+    _persistBreakpoints();
+  }
+
+  /**
+   * Run one debug action (Phase 4). Every action is a fresh run-to-point
+   * through the worker; the halt (or the absence of one) replaces the
+   * previous debug state wholesale -- there is no live paused process.
+   */
+  async function debug(request: PineDebugRequest, paneIndex: number): Promise<void> {
+    _debugStatus.value = "running";
+    _error.value = undefined;
+    _debugPane.value = paneIndex;
+    _debugCandles.value = request.run.candles;
+    // The breakpoints array handed in can be this store's reactive
+    // array; a Worker postMessage cannot structured-clone a Vue proxy,
+    // so the request crosses the seam with a plain copy.
+    const outcome = await _client.debug({
+      ...request,
+      breakpoints: [...request.breakpoints],
+    });
+    if (!outcome.ok) {
+      _debugStatus.value = "failed";
+      _error.value = outcome.error.message;
+      return;
+    }
+    _debugResult.value = outcome.value;
+    _debugStatus.value = outcome.value.halt ? "halted" : "done";
+  }
+
+  /** End the debug session: the halt, its chart marker and errors clear. */
+  function stopDebug(): void {
+    _debugStatus.value = "idle";
+    _debugResult.value = undefined;
+    _debugPane.value = -1;
+    _debugCandles.value = [];
+  }
+
   function _resetRun(): void {
     _status.value = "idle";
     _result.value = undefined;
@@ -190,6 +302,7 @@ export const usePineStore = defineStore("pine", () => {
     _error.value = undefined;
     _runCandles.value = [];
     _resultPane.value = -1;
+    stopDebug();
   }
 
   return {
@@ -205,6 +318,12 @@ export const usePineStore = defineStore("pine", () => {
     targetPane,
     resultPane,
     runCandles,
+    breakpoints,
+    debugStatus,
+    debugResult,
+    debugHalt,
+    debugPane,
+    debugCandles,
     dirty,
     load,
     selectScript,
@@ -218,5 +337,8 @@ export const usePineStore = defineStore("pine", () => {
     markRunPane,
     overridesFor,
     run,
+    toggleBreakpoint,
+    debug,
+    stopDebug,
   };
 });
