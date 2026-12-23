@@ -15,12 +15,14 @@ import type { ChartType, PaneState } from "../../shared/layout.js";
 import { CHART_THEME } from "../chart-theme";
 import { buildGraphicsItems } from "../pine/script-graphics";
 import { useAuthStore } from "../stores/auth-store";
+import { useDrawingStore } from "../stores/drawing-store";
 import { useLayoutStore } from "../stores/layout-store";
 import { useMarketStore } from "../stores/market-store";
 import { usePineStore } from "../stores/pine-store";
 import AppButton from "./app-button.vue";
 import CandleChart, { type HoverBar, type TradeMarker } from "./candle-chart.vue";
 import DataWindow from "./data-window.vue";
+import DrawingToolbar from "./drawing-toolbar.vue";
 import StrategyTester from "./strategy-tester.vue";
 import SubPaneChart from "./sub-pane-chart.vue";
 import SymbolSearch from "./symbol-search.vue";
@@ -39,6 +41,10 @@ const auth = useAuthStore();
 const layout = useLayoutStore();
 const market = useMarketStore();
 const pine = usePineStore();
+const drawing = useDrawingStore();
+
+/** This pane's manual drawings, from the layout-wide drawing store. */
+const _paneDrawings = computed(() => drawing.drawingsForPane(props.index));
 
 const _searchOpen = ref(false);
 const _hover = ref<HoverBar | undefined>(undefined);
@@ -301,20 +307,34 @@ function onSelectSymbol(hit: SymbolHit): void {
       Pine: {{ _pineResult.meta.title }}
       <span v-if="pine.status === 'running'">— running…</span>
     </p>
-    <CandleChart
-      ref="_mainChart"
-      :candles="_display"
-      :live-candle="_displayLive"
-      :height="_chartHeight"
-      :plot-series="_pineResult ? _mainSeries : undefined"
-      :plot-candles="_pineResult ? _runCandles : undefined"
-      :graphics-items="_mainGraphics?.items"
-      :graphics-bar-times="_barTimes"
-      :trade-markers="_tradeMarkers"
-      :debug-bar-time-ms="_debugTimeMs"
-      @crosshair="_hover = $event"
-      @range-change="onMainRange"
-    />
+    <div class="flex gap-1">
+      <DrawingToolbar :pane-index="props.index" />
+      <div class="min-w-0 flex-1">
+        <CandleChart
+          ref="_mainChart"
+          :candles="_display"
+          :live-candle="_displayLive"
+          :height="_chartHeight"
+          :plot-series="_pineResult ? _mainSeries : undefined"
+          :plot-candles="_pineResult ? _runCandles : undefined"
+          :graphics-items="_mainGraphics?.items"
+          :graphics-bar-times="_barTimes"
+          :trade-markers="_tradeMarkers"
+          :debug-bar-time-ms="_debugTimeMs"
+          :drawings="_paneDrawings"
+          :drawing-tool="drawing.tool"
+          :magnet="drawing.magnet"
+          :selected-drawing-id="drawing.selectedId"
+          :pane-index="props.index"
+          @crosshair="_hover = $event"
+          @range-change="onMainRange"
+          @drawing-add="drawing.addDrawing"
+          @drawing-update="drawing.updateDrawing"
+          @drawing-select="drawing.select"
+          @drawing-delete-selected="drawing.removeSelected"
+        />
+      </div>
+    </div>
     <SubPaneChart
       v-if="_hasSubPane"
       ref="_subChart"

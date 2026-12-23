@@ -10,7 +10,9 @@ import { WebSocketServer } from "ws";
 import type {
   AuthRequest,
   CandleSeriesResponse,
+  DrawingsResponse,
   LayoutListResponse,
+  SaveDrawingsRequest,
   SaveLayoutRequest,
   SaveScriptRequest,
   ScriptListResponse,
@@ -19,6 +21,7 @@ import type {
   WatchlistResponse,
 } from "../../shared/api-types.js";
 import { CRYPTO_TIMEFRAMES, parseSymbolRef, SYMBOL_ID_PATTERN } from "../../shared/candle.js";
+import { parseDrawingSet } from "../../shared/drawing.js";
 import { parseLayoutState } from "../../shared/layout.js";
 import type { AuthService } from "../auth/auth-service.js";
 import { verifyAccessToken } from "../auth/token.js";
@@ -26,6 +29,7 @@ import type { CandleStore } from "../data/candle-store.js";
 import type { LiveStream } from "../data/live-stream.js";
 import type { SymbolSearchService } from "../data/symbol-search-service.js";
 import { HttpProblem, problemFromUnknown, type ProblemDetails } from "../errors.js";
+import type { DrawingService } from "../workspace/drawing-service.js";
 import type { LayoutService } from "../workspace/layout-service.js";
 import { MAX_SCRIPT_SOURCE_LENGTH, type ScriptService } from "../workspace/script-service.js";
 import type { WatchlistService } from "../workspace/watchlist-service.js";
@@ -33,12 +37,15 @@ import type { WatchlistService } from "../workspace/watchlist-service.js";
 const MAX_BODY_BYTES = 16_384;
 /** Script bodies carry a whole Pine source; they get their own ceiling. */
 const MAX_SCRIPT_BODY_BYTES = MAX_SCRIPT_SOURCE_LENGTH + 65_536;
+/** Drawing bodies can hold 500 drawings; they get their own ceiling. */
+const MAX_DRAWINGS_BODY_BYTES = 512 * 1024;
 
 export interface ApiDependencies {
   readonly authService: AuthService;
   readonly candleStore: CandleStore;
   readonly liveStream: LiveStream;
   readonly layoutService: LayoutService;
+  readonly drawingService: DrawingService;
   readonly watchlistService: WatchlistService;
   readonly scriptService: ScriptService;
   readonly symbolSearchService: SymbolSearchService;
@@ -129,6 +136,18 @@ function readSaveLayoutRequest(body: unknown): SaveLayoutRequest {
     );
   }
   return { name, state };
+}
+
+function readSaveDrawingsRequest(body: unknown): SaveDrawingsRequest {
+  const set = parseDrawingSet(body);
+  if (!set) {
+    throw new HttpProblem(
+      400,
+      "Invalid Drawings",
+      "The drawings do not match the drawing contract.",
+    );
+  }
+  return { drawings: set.drawings };
 }
 
 function readSaveScriptRequest(body: unknown): SaveScriptRequest {
@@ -250,6 +269,45 @@ async function handleRequest(deps: ApiDependencies, req: IncomingMessage, res: S
       return;
     }
     sendJson(res, 201, result.value);
+    return;
+  }
+
+  const drawingsLayoutId = readPathId(path.split("/")[3]);
+  const isDrawingsPath = path.split("/").length === 5 && path.split("/")[4] === "drawings";
+  if (
+    method === "GET" &&
+    path.startsWith("/api/layouts/") &&
+    isDrawingsPath &&
+    drawingsLayoutId !== undefined
+  ) {
+    const userId = await requireUserId(deps, req);
+    const result = await deps.drawingService.get(userId, drawingsLayoutId);
+    if (!result.ok) {
+      sendProblem(res, result.error.toProblem());
+      return;
+    }
+    const body: DrawingsResponse = result.value;
+    sendJson(res, 200, body);
+    return;
+  }
+
+  if (
+    method === "PUT" &&
+    path.startsWith("/api/layouts/") &&
+    isDrawingsPath &&
+    drawingsLayoutId !== undefined
+  ) {
+    const userId = await requireUserId(deps, req);
+    const request = readSaveDrawingsRequest(await readJsonBody(req, MAX_DRAWINGS_BODY_BYTES));
+    const result = await deps.drawingService.replace(userId, drawingsLayoutId, {
+      drawings: request.drawings,
+    });
+    if (!result.ok) {
+      sendProblem(res, result.error.toProblem());
+      return;
+    }
+    const body: DrawingsResponse = result.value;
+    sendJson(res, 200, body);
     return;
   }
 

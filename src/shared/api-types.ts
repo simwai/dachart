@@ -2,6 +2,7 @@
 // One field-case style across the API: camelCase (12-api-architecture).
 
 import type { Candle, CandleSource } from "./candle.js";
+import type { Drawing } from "./drawing.js";
 import type { LayoutState } from "./layout.js";
 
 export interface AuthRequest {
@@ -61,6 +62,17 @@ export interface LayoutListResponse {
 export interface SaveLayoutRequest {
   readonly name: string;
   readonly state: LayoutState;
+}
+
+/** The manual drawings of one layout, as the API returns them. */
+export interface DrawingsResponse {
+  readonly layoutId: number;
+  readonly drawings: readonly Drawing[];
+}
+
+/** Body for replacing a layout's drawings in full. */
+export interface SaveDrawingsRequest {
+  readonly drawings: readonly Drawing[];
 }
 
 /** One watchlist entry as the API returns it. */

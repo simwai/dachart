@@ -16,6 +16,7 @@ import PineEditor from "../components/pine-editor.vue";
 import WatchlistPanel from "../components/watchlist-panel.vue";
 import { EDITOR_THEMES } from "../pine/editor-themes";
 import { useAuthStore } from "../stores/auth-store";
+import { useDrawingStore } from "../stores/drawing-store";
 import { useLayoutStore } from "../stores/layout-store";
 import { useMarketStore } from "../stores/market-store";
 import { usePineStore } from "../stores/pine-store";
@@ -24,6 +25,7 @@ import { useWatchlistStore } from "../stores/watchlist-store";
 
 const auth = useAuthStore();
 const layout = useLayoutStore();
+const drawing = useDrawingStore();
 const market = useMarketStore();
 const watchlist = useWatchlistStore();
 const pine = usePineStore();
@@ -36,7 +38,9 @@ const _gridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${gridColumns(layout.panes.length)}, minmax(0, 1fr))`,
 }));
 
-const _firstError = computed(() => market.error ?? layout.error ?? watchlist.error ?? pine.error);
+const _firstError = computed(
+  () => market.error ?? layout.error ?? drawing.error ?? watchlist.error ?? pine.error,
+);
 
 onMounted(async () => {
   const token = auth.accessToken;
@@ -44,10 +48,25 @@ onMounted(async () => {
     return;
   }
   await Promise.all([layout.load(token), watchlist.load(token), pine.load(token)]);
+  if (layout.activeId !== undefined) {
+    await drawing.attachLayout(token, layout.activeId);
+  }
   pine.setTargetPane(_activePane.value);
   market.connectStream(token);
   market.syncStreams(layout.panes);
 });
+
+// Drawings follow the active layout: a layout switch (or the first save
+// of a fresh layout) attaches the drawing store to the new layout id.
+watch(
+  () => layout.activeId,
+  (id) => {
+    const token = auth.accessToken;
+    if (token && id !== undefined && id !== drawing.layoutId) {
+      void drawing.attachLayout(token, id);
+    }
+  },
+);
 
 watch(_activePane, (index) => {
   pine.setTargetPane(index);

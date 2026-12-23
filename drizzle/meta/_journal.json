@@ -22,6 +22,13 @@
       "when": 1797977974579,
       "tag": "0002_careful_zombie",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797986759506,
+      "tag": "0003_acoustic_spot",
+      "breakpoints": true
     }
   ]
 }

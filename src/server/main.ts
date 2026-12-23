@@ -18,6 +18,7 @@ import { CandleStore } from "./data/candle-store.js";
 import { LiveStream } from "./data/live-stream.js";
 import { SymbolSearchService } from "./data/symbol-search-service.js";
 import { YahooAdapter } from "./data/yahoo-adapter.js";
+import { DrawingService } from "./workspace/drawing-service.js";
 import { LayoutService } from "./workspace/layout-service.js";
 import { ScriptService } from "./workspace/script-service.js";
 import { WatchlistService } from "./workspace/watchlist-service.js";
@@ -48,6 +49,7 @@ async function start(): Promise<void> {
     candleStore,
     liveStream,
     layoutService: new LayoutService(db),
+    drawingService: new DrawingService(db),
     watchlistService: new WatchlistService(db),
     scriptService: new ScriptService(db),
     symbolSearchService: new SymbolSearchService(bybit, yahoo),
