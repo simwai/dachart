@@ -1,0 +1,26 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# dependencies
+node_modules/
+
+# build output
+dist/
+dist-server/
+
+# local data (SQLite database, candle cache) -- anchored to the repo
+# root: the unanchored pattern also matched src/server/data/ and kept
+# the whole data layer out of the Phase 1 commit (fixed in Phase 2).
+/data/
+*.db
+*.db-journal
+
+# test output
+coverage/
+
+# editor / OS
+.DS_Store
+.idea/
+.vscode/
