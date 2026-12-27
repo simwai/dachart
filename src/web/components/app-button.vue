@@ -28,7 +28,8 @@ const emit = defineEmits<{ click: [] }>()
 
 const _classes = computed(() => {
   // Composed from parts so no two classes ever set the same property:
-  // the active state (accent border + text) wins over the variant's colours.
+  // the active state (filled background + accent text) wins over the
+  // variant's colours.
   const base =
     "inline-flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[13px] leading-none transition-colors select-none disabled:opacity-50 disabled:cursor-wait"
   const background =
@@ -39,11 +40,16 @@ const _classes = computed(() => {
           ? "bg-surface-muted"
           : "bg-transparent hover:bg-surface-muted"
         : "bg-surface-muted"
+  // The active state reads through the filled background and accent
+  // icon, never an accent border: a purple outline box on every
+  // selected tool looks like a debug artifact, not a state.
   const border =
-    props.active || props.variant === "primary"
+    props.variant === "primary"
       ? "border-accent"
       : props.variant === "ghost"
-        ? "border-transparent"
+        ? props.active
+          ? "border-border"
+          : "border-transparent"
         : props.variant === "danger"
           ? "border-border hover:border-danger"
           : "border-border hover:border-accent"
@@ -68,6 +74,7 @@ const _classes = computed(() => {
     :aria-label="props.label ?? props.tooltip"
     :data-testid="props.testid"
     :data-active="props.active || undefined"
+    class="app-button"
     :class="_classes"
     @click="emit('click')"
   >
@@ -75,3 +82,12 @@ const _classes = computed(() => {
     <span v-if="props.label">{{ props.label }}</span>
   </button>
 </template>
+
+<style scoped>
+@media (max-width: 1100px) {
+  .app-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+</style>

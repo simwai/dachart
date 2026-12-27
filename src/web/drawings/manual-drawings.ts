@@ -19,6 +19,10 @@ const FIB_LABEL_COLOR = "#8f8c96"
 const HANDLE_FILL_COLOR = "#9a8ac6"
 const HANDLE_BORDER_COLOR = "#121316"
 const HANDLE_SIZE_PX = 7
+const PROFIT_ZONE_COLOR = "rgba(63, 185, 80, 0.16)"
+const LOSS_ZONE_COLOR = "rgba(248, 81, 73, 0.16)"
+const POSITION_LABEL_BG = "rgba(18, 19, 22, 0.88)"
+const POSITION_LABEL_COLOR = "#e8e6f0"
 
 interface PrimitiveOwner {
   readonly store: ManualDrawingStore
@@ -49,7 +53,26 @@ class ManualDrawingsRenderer {
     target.useMediaCoordinateSpace(({ context: ctx }) => {
       ctx.save()
       for (const item of store.items) {
-        if (item.kind === "segment") {
+        if (item.kind === "zone") {
+          ctx.fillStyle = item.tone === "profit" ? PROFIT_ZONE_COLOR : LOSS_ZONE_COLOR
+          ctx.fillRect(
+            Math.min(item.x1, item.x2),
+            Math.min(item.y1, item.y2),
+            Math.abs(item.x2 - item.x1),
+            Math.abs(item.y2 - item.y1),
+          )
+        } else if (item.kind === "position-label") {
+          ctx.font = "10px sans-serif"
+          const width = ctx.measureText(item.text).width + 8
+          ctx.fillStyle = POSITION_LABEL_BG
+          ctx.beginPath()
+          ctx.roundRect(item.x, item.y - 8, width, 15, 3)
+          ctx.fill()
+          ctx.fillStyle = POSITION_LABEL_COLOR
+          ctx.textAlign = "left"
+          ctx.textBaseline = "middle"
+          ctx.fillText(item.text, item.x + 4, item.y)
+        } else if (item.kind === "segment") {
           if (item.selected) {
             ctx.strokeStyle = SELECTED_UNDERLAY_COLOR
             ctx.lineWidth = 4.5

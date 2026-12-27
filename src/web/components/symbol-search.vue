@@ -3,6 +3,7 @@ import { PhChartLine, PhCurrencyBtc, PhMagnifyingGlass, PhX } from "@phosphor-ic
 import { nextTick, onMounted, ref, watch } from "vue"
 
 import type { SymbolHit } from "../../shared/api-types.js"
+import { sourceDisplayName } from "../../shared/candle.js"
 import { useSymbolSearch } from "../composables/use-symbol-search"
 import { useAuthStore } from "../stores/auth-store"
 import AppButton from "./app-button.vue"
@@ -45,10 +46,12 @@ function onKeydown(event: KeyboardEvent): void {
 
 <template>
   <div
-    class="absolute left-0 top-full z-20 mt-1 w-80 rounded-lg border border-border bg-surface shadow-xl"
+    class="absolute top-full left-0 z-20 mt-1 w-80 max-w-[calc(100vw-1rem)] rounded-lg border border-border bg-surface shadow-xl max-[768px]:fixed max-[768px]:inset-0 max-[768px]:z-50 max-[768px]:mt-0 max-[768px]:flex max-[768px]:w-auto max-[768px]:max-w-none max-[768px]:flex-col max-[768px]:overflow-hidden max-[768px]:rounded-none max-[768px]:border-0 max-[768px]:overscroll-contain"
     data-testid="symbol-search"
+    role="dialog"
+    aria-label="Symbol search"
   >
-    <div class="flex items-center gap-2 border-b border-border px-2 py-1.5">
+    <div class="flex items-center gap-2 border-b border-border px-2 py-1.5 max-[1100px]:min-h-11">
       <PhMagnifyingGlass :size="16" class="shrink-0 text-muted" aria-hidden="true" />
       <input
         ref="_input"
@@ -69,18 +72,21 @@ function onKeydown(event: KeyboardEvent): void {
     </div>
     <p v-if="error" class="px-3 py-2 text-xs text-danger">{{ error }}</p>
     <p v-else-if="loading" class="px-3 py-2 text-xs text-muted">Searching…</p>
-    <ul v-else-if="results.length > 0" class="max-h-64 overflow-auto py-1">
+    <ul
+      v-else-if="results.length > 0"
+      class="max-h-64 overflow-auto py-1 max-[768px]:max-h-none max-[768px]:flex-1"
+    >
       <li v-for="(hit, index) in results" :key="`${hit.source}|${hit.symbolId}`">
         <button
           type="button"
-          class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-surface-muted"
+          class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-surface-muted max-[1100px]:min-h-11"
           :class="index === _highlight ? 'bg-surface-muted' : ''"
           :data-testid="`symbol-result-${hit.symbolId}`"
           @click="emit('select', hit)"
           @mouseenter="_highlight = index"
         >
           <component
-            :is="hit.source === 'bybit' ? PhCurrencyBtc : PhChartLine"
+            :is="hit.source === 'yahoo' ? PhChartLine : PhCurrencyBtc"
             :size="16"
             class="shrink-0 text-muted"
             aria-hidden="true"
@@ -88,7 +94,7 @@ function onKeydown(event: KeyboardEvent): void {
           <span class="font-medium text-fg">{{ hit.symbolId }}</span>
           <span class="truncate text-xs text-muted">{{ hit.label }}</span>
           <span class="ml-auto shrink-0 text-[11px] uppercase tracking-wide text-muted">
-            {{ hit.source === "bybit" ? "Bybit" : "Yahoo" }}
+            {{ sourceDisplayName(hit.source) }}
           </span>
         </button>
       </li>

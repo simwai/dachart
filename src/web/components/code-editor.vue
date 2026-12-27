@@ -14,6 +14,9 @@ interface Props {
   theme: EditorTheme
   errors: readonly PineErrorView[]
   height?: number | undefined
+  /** Fill the parent's height instead of the fixed height (the phone
+   * editor overlay gives the code area whatever the chrome leaves). */
+  fillHeight?: boolean | undefined
   /** 1-based Pine lines carrying debugger breakpoints. */
   breakpoints?: readonly number[] | undefined
   /** 1-based Pine line the debugger halted on, when it halted on a line. */
@@ -128,13 +131,37 @@ function scrollToLine(line: number): void {
   reportCursor()
 }
 
-defineExpose({ scrollToLine })
+function restoreCursor(line: number, col: number): void {
+  const scroller = _scroller.value
+  const area = _textarea.value
+  if (!scroller || !area) {
+    return
+  }
+  const lines = props.modelValue.split("\n")
+  const targetLine = Math.min(Math.max(1, line), lines.length)
+  let offset = 0
+  for (let idx = 0; idx < targetLine - 1; idx += 1) {
+    offset += (lines[idx] ?? "").length + 1
+  }
+  offset += Math.min(Math.max(0, col - 1), (lines[targetLine - 1] ?? "").length)
+  scroller.scrollTop = Math.max(0, (targetLine - 3) * LINE_HEIGHT)
+  area.selectionStart = offset
+  area.selectionEnd = offset
+  reportCursor()
+}
+
+defineExpose({ scrollToLine, restoreCursor })
 </script>
 
 <template>
   <div
     class="flex overflow-hidden rounded-[var(--radius-card)] border border-border"
-    :style="{ background: props.theme.background, height: `${props.height}px` }"
+    :style="{
+      background: props.theme.background,
+      height: props.fillHeight ? '100%' : `${props.height}px`,
+      flex: props.fillHeight ? '1 1 auto' : undefined,
+      minHeight: props.fillHeight ? '0' : undefined,
+    }"
     data-testid="code-editor"
   >
     <div

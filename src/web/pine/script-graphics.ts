@@ -60,6 +60,38 @@ export type GraphicsItem =
       readonly price2: number
       readonly color: string
     }
+  | {
+      // A plotshape/trade marker's text, drawn as a small tag at its
+      // bar instead of riding the chart library's marker layer: the
+      // library sizes marker text from the layout font and gives it
+      // no box, so a strategy's Buy/Sell/Open texts scattered across
+      // the pane at full size. The tag is the Pine size the script
+      // asked for, in the marker's own colours.
+      readonly kind: "markerLabel"
+      readonly time: number
+      /** Anchor price; absent for the pane-edge placements. */
+      readonly price?: number
+      readonly placement: "above" | "below" | "at" | "top" | "bottom"
+      /** Distance from the anchor to the tag's near edge; 4px when absent. */
+      readonly gapPx?: number
+      readonly text: string
+      readonly color: string
+      readonly textColor: string
+      readonly sizePx: number
+    }
+  | {
+      // A strategy fill's glyph, anchored to a price of its own (the
+      // invisible smoothed close at its bar) rather than to a bar
+      // extreme: the chart library's marker layer can only sit above
+      // or below a whole bar, so trade glyphs ride this primitive,
+      // where the anchor is exact.
+      readonly kind: "tradeGlyph"
+      readonly time: number
+      readonly price: number
+      readonly placement: "above" | "below"
+      readonly shape: "arrowUp" | "arrowDown" | "circle"
+      readonly color: string
+    }
 
 const DEFAULT_COLOR = "#787b86"
 const LABEL_SIZE_PX: Readonly<Record<string, number>> = {
@@ -69,6 +101,20 @@ const LABEL_SIZE_PX: Readonly<Record<string, number>> = {
   large: 12,
   huge: 14,
 }
+
+/** The px a Pine size name stands for, for labels and marker tags alike. */
+export function pineTextSizePx(size: string | undefined): number {
+  return LABEL_SIZE_PX[size ?? "normal"] ?? 10
+}
+
+// Trade glyph geometry: the glyph floats this far off its anchor, and
+// a tag on the same side starts past TRADE_GLYPH_CLEARANCE_PX so the
+// two never paint over each other.
+const GLYPH_GAP_PX = 3
+const GLYPH_HEIGHT_PX = 9
+const GLYPH_WIDTH_PX = 9
+const GLYPH_CIRCLE_RADIUS_PX = 3.5
+export const TRADE_GLYPH_CLEARANCE_PX = GLYPH_GAP_PX + GLYPH_HEIGHT_PX + 2
 
 function asNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined
@@ -156,7 +202,7 @@ export function buildGraphicsItems(
           color: asString(props["color"]) ?? DEFAULT_COLOR,
           textColor: asString(props["textcolor"]) ?? "#ffffff",
           style: asString(props["style"]) ?? "label_down",
-          sizePx: LABEL_SIZE_PX[asString(props["size"]) ?? "normal"] ?? 10,
+          sizePx: pineTextSizePx(asString(props["size"])),
         })
       }
     } else if (drawing.kind === "box") {
@@ -391,8 +437,13 @@ class GraphicsRenderer {
             : item.style.includes("down")
               ? -height / 2 - 4
               : 0
-          const left = x - width / 2
-          const top = y + offsetY - height / 2
+          // A label anchored near a pane edge would paint past the
+          // canvas and clip mid-text; slide its box back inside.
+          const left = Math.min(Math.max(x - width / 2, 0), Math.max(mediaSize.width - width, 0))
+          const top = Math.min(
+            Math.max(y + offsetY - height / 2, 0),
+            Math.max(mediaSize.height - height, 0),
+          )
           ctx.fillStyle = item.color
           ctx.beginPath()
           ctx.roundRect(left, top, width, height, 3)
@@ -400,7 +451,81 @@ class GraphicsRenderer {
           ctx.fillStyle = item.textColor
           ctx.textAlign = "center"
           ctx.textBaseline = "middle"
-          ctx.fillText(item.text, x, top + height / 2 + 0.5)
+          ctx.fillText(item.text, left + width / 2, top + height / 2 + 0.5)
+        } else if (item.kind === "markerLabel") {
+          if (item.text.length === 0) {
+            continue
+          }
+          const x = toX(item.time)
+          if (x === null || x < -60 || x > mediaSize.width + 60) {
+            continue
+          }
+          ctx.font = `${item.sizePx}px sans-serif`
+          const width = ctx.measureText(item.text).width + 8
+          const height = item.sizePx + 6
+          let centerY: number
+          if (item.placement === "top") {
+            centerY = height / 2 + 2
+          } else if (item.placement === "bottom") {
+            centerY = mediaSize.height - height / 2 - 2
+          } else {
+            if (item.price === undefined) {
+              continue
+            }
+            const y = toY(item.price)
+            if (y === null) {
+              continue
+            }
+            const gap = item.gapPx ?? 4
+            centerY =
+              item.placement === "above"
+                ? y - height / 2 - gap
+                : item.placement === "below"
+                  ? y + height / 2 + gap
+                  : y
+          }
+          const left = Math.min(Math.max(x - width / 2, 0), Math.max(mediaSize.width - width, 0))
+          const top = Math.min(
+            Math.max(centerY - height / 2, 0),
+            Math.max(mediaSize.height - height, 0),
+          )
+          ctx.fillStyle = item.color
+          ctx.beginPath()
+          ctx.roundRect(left, top, width, height, 3)
+          ctx.fill()
+          ctx.fillStyle = item.textColor
+          ctx.textAlign = "center"
+          ctx.textBaseline = "middle"
+          ctx.fillText(item.text, left + width / 2, top + height / 2 + 0.5)
+        } else if (item.kind === "tradeGlyph") {
+          const x = toX(item.time)
+          const y = toY(item.price)
+          if (x === null || y === null || x < -60 || x > mediaSize.width + 60) {
+            continue
+          }
+          ctx.fillStyle = item.color
+          ctx.beginPath()
+          if (item.shape === "circle") {
+            const centerY =
+              item.placement === "above"
+                ? y - GLYPH_GAP_PX - GLYPH_CIRCLE_RADIUS_PX
+                : y + GLYPH_GAP_PX + GLYPH_CIRCLE_RADIUS_PX
+            ctx.arc(x, centerY, GLYPH_CIRCLE_RADIUS_PX, 0, Math.PI * 2)
+          } else if (item.shape === "arrowUp") {
+            // The tip points at the anchor, the body floats below it.
+            const tipY = y + GLYPH_GAP_PX
+            ctx.moveTo(x, tipY)
+            ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
+            ctx.lineTo(x + GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
+            ctx.closePath()
+          } else {
+            const tipY = y - GLYPH_GAP_PX
+            ctx.moveTo(x, tipY)
+            ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY - GLYPH_HEIGHT_PX)
+            ctx.lineTo(x + GLYPH_WIDTH_PX / 2, tipY - GLYPH_HEIGHT_PX)
+            ctx.closePath()
+          }
+          ctx.fill()
         }
       }
       ctx.restore()

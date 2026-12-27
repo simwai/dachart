@@ -39,27 +39,48 @@ function formatTime(timeMs: number): string {
 
 <template>
   <div
-    class="numeric flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-muted"
+    class="data-window numeric flex flex-nowrap items-baseline gap-x-3 text-xs text-muted"
     data-testid="data-window"
   >
     <template v-if="props.bar">
-      <span>{{ formatTime(props.bar.timeMs) }} UTC</span>
-      <span
+      <span class="shrink-0">{{ formatTime(props.bar.timeMs) }} UTC</span>
+      <span class="shrink-0"
         >O <span class="text-fg">{{ formatPrice(props.bar.open) }}</span></span
       >
-      <span
+      <span class="shrink-0"
         >H <span class="text-fg">{{ formatPrice(props.bar.high) }}</span></span
       >
-      <span
+      <span class="shrink-0"
         >L <span class="text-fg">{{ formatPrice(props.bar.low) }}</span></span
       >
-      <span
+      <span class="shrink-0"
         >C <span class="text-fg">{{ formatPrice(props.bar.close) }}</span></span
       >
-      <span v-if="_changePct !== undefined" :class="_directionClass">
+      <span v-if="_changePct !== undefined" class="shrink-0" :class="_directionClass">
         {{ _changePct >= 0 ? "+" : "" }}{{ _changePct.toFixed(2) }}%
       </span>
     </template>
     <span v-else>No data</span>
   </div>
 </template>
+
+<style scoped>
+/* One line, always: the readout shares the legends' blend-out
+   model, so on a narrow pane the box clips what does not fit
+   instead of wrapping into the chart or sliding under the axis. */
+.data-window {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+@media (max-width: 560px) {
+  .data-window {
+    gap: 0.5rem;
+    font-size: 11px;
+  }
+
+  .data-window > span:first-child {
+    display: none;
+  }
+}
+</style>

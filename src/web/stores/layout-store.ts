@@ -11,10 +11,13 @@ import { STOCK_TIMEFRAME } from "../../shared/candle.js"
 import {
   defaultLayoutState,
   MAX_PANES,
+  studiesOfPane,
   type LayoutState,
+  type PaneScale,
   type PaneState,
 } from "../../shared/layout.js"
 import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
+import { resolveScaleSettings, type ResolvedScaleSettings } from "../chart-scale"
 
 export type SaveState = "idle" | "saving" | "saved" | "error"
 
@@ -24,6 +27,81 @@ const DEFAULT_PANE: PaneState = {
   source: "bybit",
   timeframe: "1m",
   chartType: "candles",
+}
+
+const RESOLVED_SCALE_KEYS: readonly (keyof ResolvedScaleSettings)[] = [
+  "mode",
+  "auto",
+  "inverted",
+  "side",
+  "timeZone",
+  "countdown",
+  "lastValue",
+  "highLow",
+  "weekday",
+  "dateFormat",
+  "timeFormat",
+]
+
+// Scale states compare by what they resolve to, not by which fields
+// happen to be stored: an unset mode and an explicit "regular" are
+// the same setting, so selecting it again must not count as a change.
+function _scaleEquals(a: PaneScale | undefined, b: PaneScale | undefined): boolean {
+  if (a === b) {
+    return true
+  }
+  const resolvedA = resolveScaleSettings(a)
+  const resolvedB = resolveScaleSettings(b)
+  return RESOLVED_SCALE_KEYS.every((key) => resolvedA[key] === resolvedB[key])
+}
+
+function _listEquals(
+  a: readonly unknown[] | undefined,
+  b: readonly unknown[] | undefined,
+): boolean {
+  if (a === b) {
+    return true
+  }
+  if (a === undefined || b === undefined || a.length !== b.length) {
+    return false
+  }
+  return a.every((item, index) => item === b[index])
+}
+
+function _heightsEquals(
+  a: Readonly<Record<string, number>> | undefined,
+  b: Readonly<Record<string, number>> | undefined,
+): boolean {
+  if (a === b) {
+    return true
+  }
+  if (a === undefined || b === undefined) {
+    return false
+  }
+  const aKeys = Object.keys(a)
+  return aKeys.length === Object.keys(b).length && aKeys.every((key) => a[key] === b[key])
+}
+
+// A patch that lands on the pane's current values is not a change.
+// Emitting it would hand every consumer a fresh pane object, and the
+// chart subtree answers a fresh object with a full re-apply (scale
+// settings, plot series, a layout save) -- the visible flicker of
+// "changing" a setting to what it already is. The study fields
+// compare by reference on purpose: the study flows only ever pass a
+// list they actually rebuilt, so a shared reference means untouched.
+function _paneEquals(a: PaneState, b: PaneState): boolean {
+  return (
+    a.symbolId === b.symbolId &&
+    a.source === b.source &&
+    a.timeframe === b.timeframe &&
+    a.chartType === b.chartType &&
+    a.subPaneFirst === b.subPaneFirst &&
+    a.study === b.study &&
+    _listEquals(a.studies, b.studies) &&
+    _listEquals(a.stackOrder, b.stackOrder) &&
+    _heightsEquals(a.stackHeights, b.stackHeights) &&
+    _scaleEquals(a.scale, b.scale)
+  )
 }
 
 export const useLayoutStore = defineStore("layout", () => {
@@ -44,10 +122,24 @@ export const useLayoutStore = defineStore("layout", () => {
   const saveState = computed(() => _saveState.value)
   const error = computed(() => _error.value)
 
+  /**
+   * Retire the legacy singular study shape in memory: every pane
+   * works with the instance list (ids resolved), so the next save of
+   * the layout writes the list shape and the singular field is gone
+   * for good. Lossless -- the one legacy study becomes one instance.
+   */
+  function _normalizePane(pane: PaneState): PaneState {
+    if (pane.study === undefined && pane.studies !== undefined) {
+      return pane
+    }
+    const studies = studiesOfPane(pane)
+    return { ...pane, study: undefined, studies: [...studies] }
+  }
+
   function _activate(view: LayoutView): void {
     _activeId.value = view.id
     _name.value = view.name
-    _panes.value = view.state.panes
+    _panes.value = view.state.panes.map(_normalizePane)
   }
 
   function _seedDefault(): void {
@@ -75,6 +167,11 @@ export const useLayoutStore = defineStore("layout", () => {
   }
 
   function activate(id: string): void {
+    // Re-selecting the layout already on screen is not a switch: the
+    // full pane replacement would reload every chart for nothing.
+    if (id === _activeId.value) {
+      return
+    }
     const view = _layouts.value.find((entry) => entry.id === id)
     if (view) {
       _activate(view)
@@ -130,6 +227,9 @@ export const useLayoutStore = defineStore("layout", () => {
     // A stock pane has exactly one timeframe; keep the pair consistent.
     const consistent: PaneState =
       merged.source === "yahoo" ? { ...merged, timeframe: STOCK_TIMEFRAME } : merged
+    if (_paneEquals(current, consistent)) {
+      return
+    }
     const next = [..._panes.value]
     next[index] = consistent
     _panes.value = next

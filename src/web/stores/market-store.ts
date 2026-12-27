@@ -3,9 +3,10 @@ import { from } from "super-result"
 import { computed, ref } from "vue"
 
 import { candleSeriesResponseSchema, parseStreamServerMessage } from "../../shared/api-types.js"
-import type { Candle } from "../../shared/candle.js"
+import { parseCandleSource, type Candle, type CandleSource } from "../../shared/candle.js"
 import type { PaneState } from "../../shared/layout.js"
 import { getJson } from "../api/http-client"
+import { recordTickAt } from "../stream-freshness"
 
 export type StreamState = "idle" | "connecting" | "live" | "closed"
 
@@ -15,13 +16,28 @@ function seriesKey(pane: PaneState): string {
   return `${pane.source}|${pane.symbolId}|${pane.timeframe}`
 }
 
-function streamKey(symbolId: string, timeframe: string): string {
-  return `${symbolId}|${timeframe}`
+// The same pair name exists on several exchanges, so the source is
+// part of every stream key: a Binance bar must never land in a Bybit
+// pane's live slot.
+function streamKey(source: CandleSource, symbolId: string, timeframe: string): string {
+  return `${source}|${symbolId}|${timeframe}`
+}
+
+function parseStreamKey(
+  key: string,
+): { source: CandleSource; symbolId: string; timeframe: string } | undefined {
+  const [rawSource, symbolId, timeframe] = key.split("|")
+  const source = parseCandleSource(rawSource)
+  if (source === undefined || symbolId === undefined || timeframe === undefined) {
+    return undefined
+  }
+  return { source, symbolId, timeframe }
 }
 
 export const useMarketStore = defineStore("market", () => {
   const _series = ref<ReadonlyMap<string, readonly Candle[]>>(new Map())
   const _live = ref<ReadonlyMap<string, Candle>>(new Map())
+  const _lastTickAt = ref<ReadonlyMap<string, number>>(new Map())
   const _streamState = ref<StreamState>("idle")
   const _error = ref<string | undefined>(undefined)
 
@@ -36,10 +52,17 @@ export const useMarketStore = defineStore("market", () => {
   }
 
   function liveFor(pane: PaneState): Candle | undefined {
-    if (pane.source !== "bybit") {
+    if (pane.source === "yahoo") {
       return undefined
     }
-    return _live.value.get(streamKey(pane.symbolId, pane.timeframe))
+    return _live.value.get(streamKey(pane.source, pane.symbolId, pane.timeframe))
+  }
+
+  function lastTickAtFor(pane: PaneState): number | undefined {
+    if (pane.source === "yahoo") {
+      return undefined
+    }
+    return _lastTickAt.value.get(streamKey(pane.source, pane.symbolId, pane.timeframe))
   }
 
   async function loadSeries(token: string, pane: PaneState): Promise<void> {
@@ -48,8 +71,8 @@ export const useMarketStore = defineStore("market", () => {
       return
     }
     const path =
-      pane.source === "bybit"
-        ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
+      pane.source !== "yahoo"
+        ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
         : `/api/v1/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}`
     const result = await getJson(path, candleSeriesResponseSchema, token)
     if (!result.ok) {
@@ -85,9 +108,15 @@ export const useMarketStore = defineStore("market", () => {
         return
       }
       if (message.type === "candle") {
+        const key = streamKey(
+          message.candle.source,
+          message.candle.symbolId,
+          message.candle.timeframe,
+        )
         const next = new Map(_live.value)
-        next.set(streamKey(message.candle.symbolId, message.candle.timeframe), message.candle)
+        next.set(key, message.candle)
         _live.value = next
+        _lastTickAt.value = recordTickAt(_lastTickAt.value, key, Date.now())
         _streamState.value = "live"
       } else {
         _error.value = message.detail
@@ -113,8 +142,8 @@ export const useMarketStore = defineStore("market", () => {
   function syncStreams(panes: readonly PaneState[]): void {
     const wanted = new Set<string>()
     for (const pane of panes) {
-      if (pane.source === "bybit") {
-        wanted.add(streamKey(pane.symbolId, pane.timeframe))
+      if (pane.source !== "yahoo") {
+        wanted.add(streamKey(pane.source, pane.symbolId, pane.timeframe))
       }
     }
     for (const key of wanted) {
@@ -124,8 +153,10 @@ export const useMarketStore = defineStore("market", () => {
     }
     for (const key of _wantedStreams) {
       if (!wanted.has(key) && _socket?.readyState === WebSocket.OPEN) {
-        const [symbolId, timeframe] = key.split("|") as [string, string]
-        _socket.send(JSON.stringify({ type: "unsubscribe", symbolId, timeframe }))
+        const parsed = parseStreamKey(key)
+        if (parsed) {
+          _socket.send(JSON.stringify({ type: "unsubscribe", ...parsed }))
+        }
       }
     }
     _wantedStreams.clear()
@@ -135,8 +166,10 @@ export const useMarketStore = defineStore("market", () => {
   }
 
   function _sendSubscribe(socket: WebSocket, key: string): void {
-    const [symbolId, timeframe] = key.split("|") as [string, string]
-    socket.send(JSON.stringify({ type: "subscribe", symbolId, timeframe }))
+    const parsed = parseStreamKey(key)
+    if (parsed) {
+      socket.send(JSON.stringify({ type: "subscribe", ...parsed }))
+    }
   }
 
   return {
@@ -144,6 +177,7 @@ export const useMarketStore = defineStore("market", () => {
     error,
     seriesFor,
     liveFor,
+    lastTickAtFor,
     loadSeries,
     connectStream,
     disconnectStream,

@@ -16,11 +16,36 @@ async function parseProblem(response: Response): Promise<Error> {
   return new Error(`request failed with ${response.status}`)
 }
 
+/**
+ * Resolves a fresh access token after a 401, or undefined when the
+ * session cannot be renewed. Registered by the auth store: the client
+ * itself must not import the store, or the two would depend on each
+ * other in a circle.
+ */
+export type UnauthorizedHandler = () => Promise<string | undefined>
+
+let _unauthorizedHandler: UnauthorizedHandler | undefined
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | undefined): void {
+  _unauthorizedHandler = handler
+}
+
+async function renewToken(
+  token: string | undefined,
+  retried: boolean,
+): Promise<string | undefined> {
+  if (token === undefined || retried || _unauthorizedHandler === undefined) {
+    return undefined
+  }
+  return _unauthorizedHandler()
+}
+
 async function request<S extends z.ZodType>(
   path: string,
   init: RequestInit,
   schema: S,
   token?: string,
+  retried = false,
 ): Promise<Result<z.infer<S>, Error>> {
   const headers = new Headers(init.headers)
   if (!headers.has("content-type")) {
@@ -34,6 +59,14 @@ async function request<S extends z.ZodType>(
     return err(fetched.error)
   }
   const response = fetched.value
+  if (response.status === 401) {
+    // One silent renewal and one retry: a second 401 is a real answer,
+    // not a reason to loop against the refresh endpoint.
+    const renewed = await renewToken(token, retried)
+    if (renewed !== undefined) {
+      return request(path, init, schema, renewed, true)
+    }
+  }
   if (!response.ok) {
     return err(await parseProblem(response))
   }
@@ -74,10 +107,45 @@ export function putJson<S extends z.ZodType>(
   return request(path, { method: "PUT", body: JSON.stringify(body) }, schema, token)
 }
 
-/** DELETE with a 204 (empty) success body. */
-export async function deleteJson(path: string, token: string): Promise<Result<void, Error>> {
+export function patchJson<S extends z.ZodType>(
+  path: string,
+  body: unknown,
+  schema: S,
+  token: string,
+): Promise<Result<z.infer<S>, Error>> {
+  return request(path, { method: "PATCH", body: JSON.stringify(body) }, schema, token)
+}
+
+async function deleteRequest(
+  path: string,
+  token: string,
+  retried: boolean,
+): Promise<Result<void, Error>> {
   const headers: Record<string, string> = { authorization: `Bearer ${token}` }
   const fetched = await from(fetch(path, { method: "DELETE", headers }))
+  if (!fetched.ok) {
+    return err(fetched.error)
+  }
+  if (fetched.value.status === 401) {
+    const renewed = await renewToken(token, retried)
+    if (renewed !== undefined) {
+      return deleteRequest(path, renewed, true)
+    }
+  }
+  if (!fetched.value.ok) {
+    return err(await parseProblem(fetched.value))
+  }
+  return ok(undefined)
+}
+
+/** DELETE with a 204 (empty) success body. */
+export function deleteJson(path: string, token: string): Promise<Result<void, Error>> {
+  return deleteRequest(path, token, false)
+}
+
+/** POST whose success body is empty (204), e.g. logout. */
+export async function postNoContent(path: string): Promise<Result<void, Error>> {
+  const fetched = await from(fetch(path, { method: "POST" }))
   if (!fetched.ok) {
     return err(fetched.error)
   }

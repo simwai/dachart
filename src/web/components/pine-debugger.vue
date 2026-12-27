@@ -51,6 +51,11 @@ function formatValue(value: number | string | boolean | null): string {
     }
     return String(Number(value.toFixed(6)))
   }
+  // Long strings (an array local serialises to its full contents) would
+  // flood the row; the cell's title keeps the complete value available.
+  if (typeof value === "string" && value.length > 100) {
+    return `${value.slice(0, 100)}…`
+  }
   return String(value)
 }
 
@@ -182,10 +187,13 @@ function onRunToBar(): void {
               class="border-b border-border/50 last:border-0"
               :data-testid="`debug-var-${variable.name}`"
             >
-              <td class="px-2 py-1 font-mono text-fg">{{ variable.name }}</td>
+              <!-- break-all: an unbreakable name must wrap, never widen
+                   the table and push the value column out of view. -->
+              <td class="break-all px-2 py-1 font-mono text-fg">{{ variable.name }}</td>
               <td
                 class="numeric px-2 py-1 text-right"
                 :class="variable.value === null ? 'text-muted' : 'text-fg'"
+                :title="typeof variable.value === 'string' ? variable.value : undefined"
               >
                 {{ formatValue(variable.value) }}
               </td>

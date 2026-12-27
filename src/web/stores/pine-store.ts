@@ -24,6 +24,13 @@ import { PineClient } from "../pine/pine-client"
 
 export type PineRunStatus = "idle" | "running" | "done" | "failed"
 
+/** One applied study instance on a pane, keyed by its layout instance id. */
+export interface AppliedStudy {
+  readonly id: string
+  readonly result: PineRunResult
+  readonly candles: readonly PineCandle[]
+}
+
 export type PineDebugStatus = "idle" | "running" | "halted" | "done" | "failed"
 
 const BREAKPOINTS_STORAGE_KEY = "dachart.debug.breakpoints.v1"
@@ -31,6 +38,94 @@ const BREAKPOINTS_STORAGE_KEY = "dachart.debug.breakpoints.v1"
 // A corrupt entry degrades to an empty list for that key instead of
 // discarding every script's breakpoints with it.
 const breakpointMapSchema = z.record(z.string(), z.array(z.number()).catch([]))
+
+const MAX_SCRIPT_NAME_LENGTH = 60
+
+const EDITOR_SESSION_STORAGE_KEY = "dachart.pine.editorSession.v1"
+
+export interface PineEditorCursor {
+  readonly line: number
+  readonly col: number
+}
+
+export interface PineEditorSession {
+  readonly activeId?: string | undefined
+  readonly name: string
+  readonly source: string
+  readonly savedName?: string | undefined
+  readonly savedSource?: string | undefined
+  readonly cursor: PineEditorCursor
+}
+
+const editorSessionSchema = z.object({
+  activeId: z.string().min(1).optional(),
+  name: z.string(),
+  source: z.string(),
+  savedName: z.string().optional(),
+  savedSource: z.string().optional(),
+  cursor: z.object({
+    line: z.number().int().positive(),
+    col: z.number().int().positive(),
+  }),
+})
+
+export function parseEditorSession(raw: string | null): PineEditorSession | undefined {
+  if (!raw) {
+    return undefined
+  }
+  const parsed = from((): unknown => JSON.parse(raw))
+  if (!parsed.ok) {
+    return undefined
+  }
+  const result = editorSessionSchema.safeParse(parsed.value)
+  return result.success ? result.data : undefined
+}
+
+export function serializeEditorSession(session: PineEditorSession): string {
+  return JSON.stringify(session)
+}
+
+function loadEditorSession(): PineEditorSession | undefined {
+  const stored = from(() => localStorage.getItem(EDITOR_SESSION_STORAGE_KEY))
+  return parseEditorSession(stored.ok ? stored.value : null)
+}
+
+export interface PineStudyEditorSource {
+  readonly name: string
+  readonly source: string
+  readonly scriptId?: string | undefined
+}
+
+export type PineStudyEditorLoad =
+  | { readonly kind: "script"; readonly id: string }
+  | { readonly kind: "draft"; readonly name: string; readonly source: string }
+
+export function editorLoadForStudy(
+  study: PineStudyEditorSource,
+  scripts: readonly ScriptView[],
+): PineStudyEditorLoad {
+  const script = study.scriptId ? scripts.find((entry) => entry.id === study.scriptId) : undefined
+  if (script && script.name === study.name && script.source === study.source) {
+    return { kind: "script", id: script.id }
+  }
+  return { kind: "draft", name: study.name, source: study.source }
+}
+
+export function nextCopyName(existingNames: readonly string[], baseName: string): string {
+  const taken = new Set(existingNames)
+  const first = `${baseName} copy`.slice(0, MAX_SCRIPT_NAME_LENGTH)
+  if (!taken.has(first)) {
+    return first
+  }
+  for (let index = 2; index < 1000; index += 1) {
+    const suffix = ` copy ${index}`
+    const candidate = `${baseName.slice(0, MAX_SCRIPT_NAME_LENGTH - suffix.length)}${suffix}`
+    if (!taken.has(candidate)) {
+      return candidate
+    }
+  }
+  return first
+}
 
 export function parseBreakpointMap(raw: string | null): Record<string, number[]> {
   if (!raw) {
@@ -50,18 +145,25 @@ function loadBreakpointMap(): Record<string, number[]> {
 }
 
 export const usePineStore = defineStore("pine", () => {
+  const _restoredSession = loadEditorSession()
   const _scripts = ref<readonly ScriptView[]>([])
-  const _activeId = ref<string | undefined>(undefined)
-  const _name = ref("Untitled script")
-  const _source = ref("")
-  const _savedSource = ref<string | undefined>(undefined)
-  const _savedName = ref<string | undefined>(undefined)
+  const _activeId = ref<string | undefined>(_restoredSession?.activeId)
+  const _name = ref(_restoredSession?.name ?? "Untitled script")
+  const _source = ref(_restoredSession?.source ?? "")
+  const _savedSource = ref<string | undefined>(_restoredSession?.savedSource)
+  const _savedName = ref<string | undefined>(_restoredSession?.savedName)
+  const _editorCursor = ref<PineEditorCursor>(_restoredSession?.cursor ?? { line: 1, col: 1 })
+  const _editorLoadRevision = ref(0)
   const _status = ref<PineRunStatus>("idle")
   const _result = ref<PineRunResult | undefined>(undefined)
   const _inputValues = ref<Readonly<Record<string, PineInputValue>>>({})
   const _error = ref<string | undefined>(undefined)
   const _targetPane = ref(-1)
   const _resultPane = ref(-1)
+  const _resultInstanceId = ref<string | undefined>(undefined)
+  const _applied = ref<ReadonlyMap<number, readonly AppliedStudy[]>>(new Map())
+  /** Pane whose latest run was refused by the indicator-pane cap. */
+  const _capRefusedPane = ref<number | undefined>(undefined)
   const _runCandles = ref<readonly PineCandle[]>([])
   /** Breakpoint lines (1-based) of the current script, sorted ascending. */
   const _breakpoints = ref<readonly number[]>([])
@@ -90,6 +192,27 @@ export const usePineStore = defineStore("pine", () => {
     })
   }
 
+  function _persistEditorSession(): void {
+    const session: PineEditorSession = {
+      ...(_activeId.value !== undefined ? { activeId: _activeId.value } : {}),
+      name: _name.value,
+      source: _source.value,
+      ...(_savedName.value !== undefined ? { savedName: _savedName.value } : {}),
+      ...(_savedSource.value !== undefined ? { savedSource: _savedSource.value } : {}),
+      cursor: _editorCursor.value,
+    }
+    // Storage full/blocked: the editor state stays in memory for the session.
+    void from(() => {
+      localStorage.setItem(EDITOR_SESSION_STORAGE_KEY, serializeEditorSession(session))
+    })
+  }
+
+  function _beginEditorLoad(): void {
+    _editorCursor.value = { line: 1, col: 1 }
+    _editorLoadRevision.value += 1
+    _persistEditorSession()
+  }
+
   const scripts = computed(() => _scripts.value)
   const activeId = computed(() => _activeId.value)
   const name = computed(() => _name.value)
@@ -100,6 +223,7 @@ export const usePineStore = defineStore("pine", () => {
   const error = computed(() => _error.value)
   const targetPane = computed(() => _targetPane.value)
   const resultPane = computed(() => _resultPane.value)
+  const capRefusedPane = computed(() => _capRefusedPane.value)
   const runCandles = computed(() => _runCandles.value)
   const breakpoints = computed(() => _breakpoints.value)
   const debugStatus = computed(() => _debugStatus.value)
@@ -115,6 +239,8 @@ export const usePineStore = defineStore("pine", () => {
       : _source.value !== _savedSource.value || _name.value !== _savedName.value,
   )
   const inputs = computed<readonly PineInputView[]>(() => _result.value?.inputs ?? [])
+  const editorCursor = computed(() => _editorCursor.value)
+  const editorLoadRevision = computed(() => _editorLoadRevision.value)
 
   async function load(token: string): Promise<void> {
     const result = await getJson("/api/v1/scripts", scriptListResponseSchema, token)
@@ -123,6 +249,26 @@ export const usePineStore = defineStore("pine", () => {
       return
     }
     _scripts.value = result.value.data
+    if (_activeId.value !== undefined) {
+      const script = _scripts.value.find((entry) => entry.id === _activeId.value)
+      if (!script) {
+        // The buffer outlives a deleted script as a draft, because
+        // dropping it would discard work the user never saved elsewhere.
+        _activeId.value = undefined
+        _savedName.value = undefined
+        _savedSource.value = undefined
+      } else if (!dirty.value) {
+        _name.value = script.name
+        _source.value = script.source
+        _savedName.value = script.name
+        _savedSource.value = script.source
+        _loadBreakpoints()
+      } else {
+        _savedName.value = script.name
+        _savedSource.value = script.source
+      }
+      _persistEditorSession()
+    }
   }
 
   function selectScript(id: string): void {
@@ -137,6 +283,7 @@ export const usePineStore = defineStore("pine", () => {
     _savedSource.value = script.source
     _resetRun()
     _loadBreakpoints()
+    _beginEditorLoad()
   }
 
   function newDraft(source = "", name = "Untitled script"): void {
@@ -147,14 +294,40 @@ export const usePineStore = defineStore("pine", () => {
     _savedSource.value = undefined
     _resetRun()
     _loadBreakpoints()
+    _beginEditorLoad()
+  }
+
+  function openStudyInEditor(study: PineStudyEditorSource): void {
+    const load = editorLoadForStudy(study, _scripts.value)
+    if (load.kind === "script") {
+      selectScript(load.id)
+    } else {
+      newDraft(load.source, load.name)
+    }
+  }
+
+  function setEditorCursor(line: number, col: number): void {
+    if (
+      !Number.isInteger(line) ||
+      !Number.isInteger(col) ||
+      line < 1 ||
+      col < 1 ||
+      (_editorCursor.value.line === line && _editorCursor.value.col === col)
+    ) {
+      return
+    }
+    _editorCursor.value = { line, col }
+    _persistEditorSession()
   }
 
   function setName(name: string): void {
     _name.value = name
+    _persistEditorSession()
   }
 
   function setSource(source: string): void {
     _source.value = source
+    _persistEditorSession()
   }
 
   async function save(token: string): Promise<void> {
@@ -171,6 +344,30 @@ export const usePineStore = defineStore("pine", () => {
     _activeId.value = result.value.id
     _savedName.value = result.value.name
     _savedSource.value = result.value.source
+    _persistEditorSession()
+    await load(token)
+  }
+
+  async function saveAs(token: string): Promise<void> {
+    const body: SaveScriptRequest = {
+      name: nextCopyName(
+        _scripts.value.map((script) => script.name),
+        _name.value,
+      ),
+      source: _source.value,
+    }
+    const result = await postJson("/api/v1/scripts", body, scriptViewSchema, token)
+    if (!result.ok) {
+      _error.value = result.error.message
+      return
+    }
+    _error.value = undefined
+    _activeId.value = result.value.id
+    _name.value = result.value.name
+    _savedName.value = result.value.name
+    _savedSource.value = result.value.source
+    _loadBreakpoints()
+    _persistEditorSession()
     await load(token)
   }
 
@@ -196,8 +393,59 @@ export const usePineStore = defineStore("pine", () => {
     _targetPane.value = index
   }
 
+  /** The pane's applied instances, in the order they were applied. */
+  function appliedFor(index: number): readonly AppliedStudy[] {
+    return _applied.value.get(index) ?? []
+  }
+
+  function appliedInstance(index: number, instanceId: string): AppliedStudy | undefined {
+    return appliedFor(index).find((entry) => entry.id === instanceId)
+  }
+
+  function clearApplied(): void {
+    _applied.value = new Map()
+  }
+
+  function clearAppliedFor(index: number): void {
+    if (!_applied.value.has(index)) {
+      return
+    }
+    const next = new Map(_applied.value)
+    next.delete(index)
+    _applied.value = next
+  }
+
+  function removeAppliedInstance(index: number, instanceId: string): void {
+    const current = _applied.value.get(index)
+    if (!current) {
+      return
+    }
+    const next = new Map(_applied.value)
+    next.set(
+      index,
+      current.filter((entry) => entry.id !== instanceId),
+    )
+    _applied.value = next
+  }
+
   function markRunPane(index: number): void {
     _resultPane.value = index
+    _resultInstanceId.value = undefined
+  }
+
+  /** The next successful run applies as this instance on the pane:
+   * it replaces that instance's previous result, or appends it. */
+  function markRunInstance(index: number, instanceId: string): void {
+    _resultPane.value = index
+    _resultInstanceId.value = instanceId
+  }
+
+  function noteCapRefusal(index: number): void {
+    _capRefusedPane.value = index
+  }
+
+  function clearCapRefusal(): void {
+    _capRefusedPane.value = undefined
   }
 
   /**
@@ -232,6 +480,28 @@ export const usePineStore = defineStore("pine", () => {
     }
     _result.value = outcome.value
     _status.value = "done"
+    // A successful run applies to the targeted pane as the marked
+    // instance (a fresh run without an instance mark lands under a
+    // one-off id the layout never references, so it renders nowhere
+    // until the caller persists it as an instance).
+    if (_resultPane.value >= 0) {
+      const paneIndex = _resultPane.value
+      const instanceId = _resultInstanceId.value ?? `run-${Date.now()}`
+      const entry: AppliedStudy = {
+        id: instanceId,
+        result: outcome.value,
+        candles: _runCandles.value,
+      }
+      const current = _applied.value.get(paneIndex) ?? []
+      const next = new Map(_applied.value)
+      next.set(
+        paneIndex,
+        current.some((item) => item.id === instanceId)
+          ? current.map((item) => (item.id === instanceId ? entry : item))
+          : [...current, entry],
+      )
+      _applied.value = next
+    }
     const seeded: Record<string, PineInputValue> = {}
     for (const input of outcome.value.inputs) {
       seeded[input.id] = _inputValues.value[input.id] ?? input.currentValue
@@ -285,6 +555,7 @@ export const usePineStore = defineStore("pine", () => {
     _error.value = undefined
     _runCandles.value = []
     _resultPane.value = -1
+    _resultInstanceId.value = undefined
     stopDebug()
   }
 
@@ -308,16 +579,30 @@ export const usePineStore = defineStore("pine", () => {
     debugPane,
     debugCandles,
     dirty,
+    editorCursor,
+    editorLoadRevision,
     load,
     selectScript,
     newDraft,
+    openStudyInEditor,
+    setEditorCursor,
     setName,
     setSource,
     save,
+    saveAs,
     remove,
     setInputValue,
     setTargetPane,
+    appliedFor,
+    appliedInstance,
+    clearApplied,
+    clearAppliedFor,
+    removeAppliedInstance,
     markRunPane,
+    markRunInstance,
+    noteCapRefusal,
+    clearCapRefusal,
+    capRefusedPane,
     overridesFor,
     run,
     toggleBreakpoint,
