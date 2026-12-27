@@ -1,7 +1,12 @@
 import { err, ok, type Result } from "super-result"
 import type { Repository } from "typeorm"
 
-import { timeframeMs, type Candle, type CandleSource } from "../../shared/candle.js"
+import {
+  parseCandleSource,
+  timeframeMs,
+  type Candle,
+  type CandleSource,
+} from "../../shared/candle.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { CandleEntity } from "../db/entities.js"
 import type { MarketDataAdapter } from "./market-data-adapter.js"
@@ -24,18 +29,32 @@ function rowToCandle(row: CandleEntity): Candle {
     volume: row.volume,
     symbolId: row.symbolId,
     timeframe: row.timeframe,
-    source: row.source === "bybit" ? "bybit" : "yahoo",
+    // Stored sources are written only from validated adapter output, so
+    // an unparseable value cannot occur; the fallback exists solely to
+    // keep the row readable if the column is ever edited by hand.
+    source: parseCandleSource(row.source) ?? "bybit",
   }
 }
 
 export class CandleStore {
   private readonly _db: Database
-  private readonly _bybit: MarketDataAdapter
+  private readonly _crypto: ReadonlyMap<CandleSource, MarketDataAdapter>
   private readonly _yahoo: MarketDataAdapter
 
-  constructor(db: Database, bybit: MarketDataAdapter, yahoo: MarketDataAdapter) {
+  constructor(
+    db: Database,
+    bybit: MarketDataAdapter,
+    yahoo: MarketDataAdapter,
+    ccxtAdapters: readonly MarketDataAdapter[] = [],
+  ) {
     this._db = db
-    this._bybit = bybit
+    this._crypto = new Map<CandleSource, MarketDataAdapter>([
+      ["bybit", bybit],
+      ...ccxtAdapters.map((adapter): [CandleSource, MarketDataAdapter] => [
+        adapter.source,
+        adapter,
+      ]),
+    ])
     this._yahoo = yahoo
   }
 
@@ -43,16 +62,25 @@ export class CandleStore {
     symbolId: string,
     timeframe: string,
     limit: number,
+    source: CandleSource = "bybit",
   ): Promise<Result<readonly Candle[], Error>> {
-    const key: SeriesKey = { symbolId, timeframe, source: "bybit" }
+    const adapter = this._crypto.get(source)
+    if (adapter === undefined) {
+      return err(new Error(`no crypto adapter serves source ${source}`))
+    }
+    const key: SeriesKey = { symbolId, timeframe, source }
     const cached = await this._readSeries(key, limit)
     const step = timeframeMs(timeframe) ?? 0
     const newest = cached[cached.length - 1]
     const fresh = newest !== undefined && Date.now() - newest.timeMs < step * 2
-    if (cached.length >= limit || fresh) {
+    // The fetch is skippable only when the cache is both complete and
+    // fresh: a short cache (a partial first fill) whose newest bar is
+    // recent would otherwise be served as-is until it went stale, and
+    // the chart would show a handful of bars for hours.
+    if (cached.length >= limit && fresh) {
       return ok(cached)
     }
-    const fetched = await this._bybit.fetchCandles(symbolId, timeframe, limit)
+    const fetched = await adapter.fetchCandles(symbolId, timeframe, limit)
     if (!fetched.ok) {
       // A stale cache is better than no chart; only fail when we have nothing.
       return cached.length > 0 ? ok(cached) : fetched

@@ -5,6 +5,7 @@ export interface ServerConfig {
   readonly jwtSecret: string
   readonly dbUrl: string
   readonly bybitHostname: string
+  readonly binanceHostname: string
   readonly httpsProxy: string | undefined
 }
 
@@ -19,6 +20,9 @@ const envSchema = z.object({
   DACHART_JWT_SECRET: z.string().min(MIN_JWT_SECRET_LENGTH),
   DACHART_DB_URL: z.string().default("file:data/dachart.db"),
   DACHART_BYBIT_HOSTNAME: z.string().default("bybit.com"),
+  // api.binance.com refuses this network's location (HTTP 451); the
+  // official public-data host serves the same spot market data.
+  DACHART_BINANCE_HOSTNAME: z.string().default("data-api.binance.vision"),
   HTTPS_PROXY: z.string().optional(),
   https_proxy: z.string().optional(),
 })
@@ -57,6 +61,7 @@ export function loadConfig(): ServerConfig {
     jwtSecret: env.data.DACHART_JWT_SECRET,
     dbUrl: env.data.DACHART_DB_URL,
     bybitHostname: env.data.DACHART_BYBIT_HOSTNAME,
+    binanceHostname: env.data.DACHART_BINANCE_HOSTNAME,
     httpsProxy: env.data.HTTPS_PROXY ?? env.data.https_proxy,
   }
 }

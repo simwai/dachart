@@ -69,6 +69,22 @@ export class ScriptService {
     return { items: cut.items.map(toRecord), nextCursor: cut.nextCursor }
   }
 
+  async getById(userId: number, scriptId: number): Promise<Result<ScriptRecord, HttpProblem>> {
+    const existing = await this._findOwned(userId, scriptId)
+    if (!existing) {
+      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+    }
+    return ok(toRecord(existing))
+  }
+
+  async findByName(userId: number, name: string): Promise<Result<ScriptRecord, HttpProblem>> {
+    const existing = await this._findByName(userId, name)
+    if (!existing) {
+      return err(new HttpProblem(404, "Script Not Found", "No script with this name exists."))
+    }
+    return ok(toRecord(existing))
+  }
+
   async create(
     userId: number,
     name: string,

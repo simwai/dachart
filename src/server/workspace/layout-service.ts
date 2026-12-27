@@ -80,6 +80,24 @@ export class LayoutService {
     return { items, nextCursor: cut.nextCursor }
   }
 
+  async get(userId: number, layoutId: number): Promise<Result<LayoutRecord, HttpProblem>> {
+    const existing = await this._findOwned(userId, layoutId)
+    if (!existing) {
+      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
+    }
+    const state = decodeState(existing)
+    if (!state) {
+      return err(
+        new HttpProblem(
+          500,
+          "Layout Unreadable",
+          "The stored layout state does not match the layout contract.",
+        ),
+      )
+    }
+    return ok(toRecord(existing, state))
+  }
+
   async create(
     userId: number,
     name: string,

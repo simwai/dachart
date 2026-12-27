@@ -1,8 +1,14 @@
 import type { WebSocket } from "ws"
 
 import type { StreamServerMessage } from "../../shared/api-types.js"
-import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "../../shared/candle.js"
+import {
+  CRYPTO_TIMEFRAMES,
+  SYMBOL_ID_PATTERN,
+  sourceDisplayName,
+  type CandleSource,
+} from "../../shared/candle.js"
 import { toUnifiedSymbol, watchedRowToCandle, type BybitAdapter } from "./bybit-adapter.js"
+import { ccxtRowToCandle, type CcxtAdapter } from "./ccxt-adapter.js"
 
 const RECONNECT_DELAY_MS = 2_000
 
@@ -17,20 +23,27 @@ function delay(ms: number): Promise<void> {
   })
 }
 
-function streamKey(symbolId: string, timeframe: string): string {
-  return `${symbolId}|${timeframe}`
+function streamKey(source: CandleSource, symbolId: string, timeframe: string): string {
+  return `${source}|${symbolId}|${timeframe}`
 }
 
 export class LiveStream {
-  private readonly _adapter: BybitAdapter
+  private readonly _bybit: BybitAdapter
+  private readonly _ccxt: ReadonlyMap<CandleSource, CcxtAdapter>
   private readonly _streams = new Map<string, RunningStream>()
   private readonly _socketKeys = new Map<WebSocket, Set<string>>()
 
-  constructor(adapter: BybitAdapter) {
-    this._adapter = adapter
+  constructor(bybit: BybitAdapter, ccxtAdapters: readonly CcxtAdapter[] = []) {
+    this._bybit = bybit
+    this._ccxt = new Map(ccxtAdapters.map((adapter) => [adapter.source, adapter]))
   }
 
-  subscribe(socket: WebSocket, symbolId: string, timeframe: string): boolean {
+  subscribe(
+    socket: WebSocket,
+    symbolId: string,
+    timeframe: string,
+    source: CandleSource = "bybit",
+  ): boolean {
     if (!SYMBOL_ID_PATTERN.test(symbolId) || !CRYPTO_TIMEFRAMES.includes(timeframe)) {
       const message: StreamServerMessage = {
         type: "error",
@@ -39,7 +52,15 @@ export class LiveStream {
       socket.send(JSON.stringify(message))
       return false
     }
-    const key = streamKey(symbolId, timeframe)
+    if (source !== "bybit" && !this._ccxt.has(source)) {
+      const message: StreamServerMessage = {
+        type: "error",
+        detail: `Live streaming is not available for ${sourceDisplayName(source)}.`,
+      }
+      socket.send(JSON.stringify(message))
+      return false
+    }
+    const key = streamKey(source, symbolId, timeframe)
     let stream = this._streams.get(key)
     if (!stream) {
       stream = { sockets: new Set(), running: false }
@@ -57,13 +78,18 @@ export class LiveStream {
     keys.add(key)
     if (!stream.running) {
       stream.running = true
-      void this._watchLoop(key, symbolId, timeframe, stream)
+      void this._watchLoop(key, source, symbolId, timeframe, stream)
     }
     return true
   }
 
-  unsubscribe(socket: WebSocket, symbolId: string, timeframe: string): void {
-    const key = streamKey(symbolId, timeframe)
+  unsubscribe(
+    socket: WebSocket,
+    symbolId: string,
+    timeframe: string,
+    source: CandleSource = "bybit",
+  ): void {
+    const key = streamKey(source, symbolId, timeframe)
     const stream = this._streams.get(key)
     if (stream) {
       stream.sockets.delete(socket)
@@ -102,12 +128,26 @@ export class LiveStream {
 
   private async _watchLoop(
     key: string,
+    source: CandleSource,
+    symbolId: string,
+    timeframe: string,
+    stream: RunningStream,
+  ): Promise<void> {
+    if (source === "bybit") {
+      await this._watchBybitLoop(key, symbolId, timeframe, stream)
+    } else {
+      await this._watchCcxtLoop(key, source, symbolId, timeframe, stream)
+    }
+  }
+
+  private async _watchBybitLoop(
+    key: string,
     symbolId: string,
     timeframe: string,
     stream: RunningStream,
   ): Promise<void> {
     while (stream.sockets.size > 0) {
-      const created = await this._adapter.createProExchange()
+      const created = await this._bybit.createProExchange()
       if (!created.ok) {
         await delay(RECONNECT_DELAY_MS)
         continue
@@ -131,16 +171,73 @@ export class LiveStream {
         await exchange.close().catch(() => undefined)
       }
     }
+    this._windDown(key, stream, () => this._watchBybitLoop(key, symbolId, timeframe, stream))
+  }
+
+  private async _watchCcxtLoop(
+    key: string,
+    source: CandleSource,
+    symbolId: string,
+    timeframe: string,
+    stream: RunningStream,
+  ): Promise<void> {
+    const adapter = this._ccxt.get(source)
+    if (adapter === undefined) {
+      this._windDown(key, stream, () =>
+        this._watchCcxtLoop(key, source, symbolId, timeframe, stream),
+      )
+      return
+    }
+    while (stream.sockets.size > 0) {
+      const created = await adapter.createProExchange()
+      if (!created.ok) {
+        await delay(RECONNECT_DELAY_MS)
+        continue
+      }
+      const exchange = created.value
+      // watchOHLCV is an optional CCXT capability: an exchange without
+      // it gets one honest error instead of an endless reconnect loop,
+      // and its panes keep refreshing through REST history.
+      if (!adapter.supportsWatch(exchange)) {
+        this._broadcast(stream, {
+          type: "error",
+          detail: `Live streaming is not available for ${sourceDisplayName(source)}.`,
+        })
+        await exchange.close().catch(() => undefined)
+        break
+      }
+      try {
+        while (stream.sockets.size > 0) {
+          const raw = await exchange.watchOHLCV(symbolId, timeframe)
+          const last = raw[raw.length - 1]
+          if (last) {
+            this._broadcast(stream, {
+              type: "candle",
+              candle: ccxtRowToCandle(last, symbolId, timeframe, source),
+            })
+          }
+        }
+      } catch {
+        await delay(RECONNECT_DELAY_MS)
+      } finally {
+        await exchange.close().catch(() => undefined)
+      }
+    }
+    this._windDown(key, stream, () => this._watchCcxtLoop(key, source, symbolId, timeframe, stream))
+  }
+
+  private _windDown(key: string, stream: RunningStream, restart: () => Promise<void>): void {
     stream.running = false
     if (stream.sockets.size === 0) {
       if (this._streams.get(key) === stream) {
         this._streams.delete(key)
       }
     } else {
-      // A subscriber arrived while this loop was winding down (the exchange
-      // close above suspends): take over for it instead of stranding it.
+      // A subscriber arrived while this loop was winding down (the
+      // exchange close above suspends): take over for it instead of
+      // stranding it.
       stream.running = true
-      void this._watchLoop(key, symbolId, timeframe, stream)
+      void restart()
     }
   }
 }

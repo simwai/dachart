@@ -6,9 +6,12 @@
 import ccxt, { type Exchange } from "ccxt"
 import { err, from, ok, type Result } from "super-result"
 
-import type { SymbolHit } from "../../shared/api-types.js"
+import type { FundingRatePoint, SymbolHit } from "../../shared/api-types.js"
 import type { Candle, CandleSource } from "../../shared/candle.js"
 import type { MarketDataAdapter } from "./market-data-adapter.js"
+
+const FUNDING_PAGE_LIMIT = 200
+const FUNDING_MAX_PAGES = 60
 
 const WS_PUBLIC_URLS = {
   spot: "wss://stream.bybit.com/v5/public/spot",
@@ -124,6 +127,61 @@ export class BybitAdapter implements MarketDataAdapter {
       ok: true,
       value: fetched.value.map((row) => toCandle(row, symbolId, timeframe)),
     }
+  }
+
+  async fetchFundingHistory(
+    symbolId: string,
+    sinceMs: number,
+    untilMs: number,
+  ): Promise<Result<readonly FundingRatePoint[], Error>> {
+    const created = await this._createRestExchange()
+    if (!created.ok) {
+      return created
+    }
+    const points: FundingRatePoint[] = []
+    let cursor = sinceMs
+    // Bybit caps one answer at 200 settlements, so the walk advances
+    // page by page until the exchange runs dry or the range ends; the
+    // page cap only guards against a misbehaving upstream looping us.
+    for (let page = 0; page < FUNDING_MAX_PAGES; page += 1) {
+      const fetched = await from(() =>
+        created.value.fetchFundingRateHistory(
+          toUnifiedSymbol(symbolId),
+          cursor,
+          FUNDING_PAGE_LIMIT,
+        ),
+      )
+      if (!fetched.ok) {
+        return fetched
+      }
+      const rows: FundingRatePoint[] = []
+      for (const row of fetched.value) {
+        const { timestamp, fundingRate } = row
+        if (typeof timestamp !== "number" || typeof fundingRate !== "number") {
+          continue
+        }
+        if (timestamp < sinceMs || timestamp > untilMs) {
+          continue
+        }
+        rows.push({ timeMs: timestamp, rate: fundingRate })
+      }
+      rows.sort((a, b) => a.timeMs - b.timeMs)
+      if (rows.length === 0) {
+        break
+      }
+      for (const row of rows) {
+        const last = points[points.length - 1]
+        if (last === undefined || row.timeMs > last.timeMs) {
+          points.push(row)
+        }
+      }
+      const newest = rows[rows.length - 1] as FundingRatePoint
+      if (newest.timeMs >= untilMs || rows.length < FUNDING_PAGE_LIMIT) {
+        break
+      }
+      cursor = newest.timeMs + 1
+    }
+    return ok(points)
   }
 
   async searchSymbols(query: string, limit: number): Promise<Result<readonly SymbolHit[], Error>> {
