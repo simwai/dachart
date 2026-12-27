@@ -1,6 +1,8 @@
 // The projection carries values, not engine objects -- a point is a
 // number, an OHLC tuple, a colour, or null (Pine `na`) -- so the whole
 // result survives structured clone unchanged.
+import { z } from "zod"
+
 export const PINE_PROTOCOL_VERSION = 1
 
 export const MAX_SCRIPT_DRAWINGS = 500
@@ -81,6 +83,10 @@ export interface PineSeriesView {
   /** Marker placement: "abovebar" | "belowbar" | "top" | "bottom" | "absolute". */
   readonly location?: string
   readonly text?: string
+  /** Marker text size name, when the script set one: "tiny" | "small" | "normal" | "large" | "huge". */
+  readonly size?: string
+  /** Marker text colour, when the engine resolved one for the script. */
+  readonly textColor?: string
   readonly data: readonly PinePoint[]
 }
 
@@ -100,6 +106,86 @@ export interface PineDrawingView {
   readonly bar: number
   readonly props: Readonly<Record<string, unknown>>
 }
+
+export interface PineTableCellView {
+  readonly column: number
+  readonly row: number
+  readonly text: string
+  readonly textColor?: string
+  readonly backgroundColor?: string
+  /** Engine size name: "tiny" | "small" | "normal" | "large" | "huge". */
+  readonly textSize?: string
+  /** Engine alignment name: "left" | "center" | "right". */
+  readonly textHAlign?: string
+  /** Engine alignment name: "top" | "center" | "bottom". */
+  readonly textVAlign?: string
+  readonly tooltip?: string
+  /** Merge extent: this cell spans through (mergedEndColumn, mergedEndRow). */
+  readonly mergedEndColumn?: number
+  readonly mergedEndRow?: number
+}
+
+export const pineTableCellViewSchema = z.object({
+  column: z.number().int().nonnegative(),
+  row: z.number().int().nonnegative(),
+  text: z.string(),
+  textColor: z.string().optional(),
+  backgroundColor: z.string().optional(),
+  textSize: z.string().optional(),
+  textHAlign: z.string().optional(),
+  textVAlign: z.string().optional(),
+  tooltip: z.string().optional(),
+  mergedEndColumn: z.number().int().nonnegative().optional(),
+  mergedEndRow: z.number().int().nonnegative().optional(),
+})
+
+/**
+ * A script table's final state: the grid as of the run's last bar,
+ * which is what any chart surface can show -- historical table states
+ * are not part of the result.
+ */
+export interface PineTableView {
+  readonly id: string
+  /**
+   * The engine's position name ("top_right", ...). The bottom panel's
+   * tables tab is the table's location in this app, so the position a
+   * script asked for is carried as information, not honoured as layout.
+   */
+  readonly position: string
+  readonly columns: number
+  readonly rows: number
+  readonly backgroundColor?: string
+  readonly borderColor?: string
+  readonly borderWidth?: number
+  readonly frameColor?: string
+  readonly frameWidth?: number
+  /**
+   * The table's own text defaults from `table.new`, carried because a
+   * cell written only through `table.cell_set_*` calls holds no colour
+   * or size of its own -- the renderer resolves those cells through
+   * these, the way TradingView cascades them.
+   */
+  readonly textColor?: string
+  /** Engine size name: "tiny" | "small" | "normal" | "large" | "huge". */
+  readonly textSize?: string
+  /** Written cells only; a grid position without an entry is empty. */
+  readonly cells: readonly PineTableCellView[]
+}
+
+export const pineTableViewSchema = z.object({
+  id: z.string(),
+  position: z.string(),
+  columns: z.number().int().nonnegative(),
+  rows: z.number().int().nonnegative(),
+  backgroundColor: z.string().optional(),
+  borderColor: z.string().optional(),
+  borderWidth: z.number().optional(),
+  frameColor: z.string().optional(),
+  frameWidth: z.number().optional(),
+  textColor: z.string().optional(),
+  textSize: z.string().optional(),
+  cells: z.array(pineTableCellViewSchema),
+})
 
 export interface PineTradeView {
   readonly id: string
@@ -148,6 +234,8 @@ export interface PineRunResult {
   /** Drawings the engine produced before the cap was applied. */
   readonly drawingsTotal: number
   readonly drawingsCapped: boolean
+  /** Final state of every table the script created and did not delete. */
+  readonly tables: readonly PineTableView[]
   readonly trades: readonly PineTradeView[]
   readonly openPosition: PineOpenPositionView | undefined
   readonly summary: PineSummaryView | undefined

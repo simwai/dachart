@@ -1,8 +1,10 @@
 import { z } from "zod"
 
+import type { AlertCondition } from "./alert.js"
 import {
   candleSchema,
   candleSourceSchema,
+  SYMBOL_ID_PATTERN,
   symbolRefSchema,
   type Candle,
   type CandleSource,
@@ -64,23 +66,61 @@ export const candleSeriesResponseSchema = z.object({
   candles: z.array(candleSchema),
 })
 
+export const fundingRatePointSchema = z.object({
+  timeMs: z.number(),
+  rate: z.number(),
+})
+
+export type FundingRatePoint = z.infer<typeof fundingRatePointSchema>
+
+export interface FundingHistoryResponse {
+  readonly symbolId: string
+  readonly points: readonly FundingRatePoint[]
+}
+
+export const fundingHistoryResponseSchema = z.object({
+  symbolId: z.string(),
+  points: z.array(fundingRatePointSchema),
+})
+
+export const fundingHistoryQuerySchema = z.object({
+  sinceMs: z.coerce.number().int().nonnegative(),
+  untilMs: z.coerce.number().int().positive(),
+})
+
+export type FundingHistoryQuery = z.infer<typeof fundingHistoryQuerySchema>
+
 export interface StreamSubscribeMessage {
   readonly type: "subscribe"
   readonly symbolId: string
   readonly timeframe: string
+  // Absent means the native Bybit stream: subscriptions predate
+  // per-exchange sources on this socket.
+  readonly source?: CandleSource | undefined
 }
 
 export interface StreamUnsubscribeMessage {
   readonly type: "unsubscribe"
   readonly symbolId: string
   readonly timeframe: string
+  readonly source?: CandleSource | undefined
 }
 
 export type StreamClientMessage = StreamSubscribeMessage | StreamUnsubscribeMessage
 
 export const streamClientMessageSchema = z.union([
-  z.object({ type: z.literal("subscribe"), symbolId: z.string(), timeframe: z.string() }),
-  z.object({ type: z.literal("unsubscribe"), symbolId: z.string(), timeframe: z.string() }),
+  z.object({
+    type: z.literal("subscribe"),
+    symbolId: z.string(),
+    timeframe: z.string(),
+    source: candleSourceSchema.optional(),
+  }),
+  z.object({
+    type: z.literal("unsubscribe"),
+    symbolId: z.string(),
+    timeframe: z.string(),
+    source: candleSourceSchema.optional(),
+  }),
 ])
 
 export function parseStreamClientMessage(value: unknown): StreamClientMessage | undefined {
@@ -245,3 +285,64 @@ export function parseStreamServerMessage(value: unknown): StreamServerMessage | 
   const parsed = streamServerMessageSchema.safeParse(value)
   return parsed.success ? parsed.data : undefined
 }
+
+export const alertConditionSchema = z.enum(["crosses_above", "crosses_below"])
+
+export interface AlertView {
+  readonly id: string
+  readonly symbolId: string
+  readonly timeframe: string
+  readonly condition: AlertCondition
+  readonly level: number
+  readonly active: boolean
+  readonly createdAt: string
+  readonly lastTriggeredAt: string | null
+}
+
+export const alertViewSchema = z.object({
+  id: z.string(),
+  symbolId: z.string(),
+  timeframe: z.string(),
+  condition: alertConditionSchema,
+  level: z.number(),
+  active: z.boolean(),
+  createdAt: z.string(),
+  lastTriggeredAt: z.string().nullable(),
+})
+
+export type AlertListResponse = ListResponse<AlertView>
+
+export const alertListResponseSchema = listResponseSchema(alertViewSchema)
+
+export const createAlertRequestSchema = z.object({
+  symbolId: z.string().regex(SYMBOL_ID_PATTERN),
+  timeframe: z.string(),
+  condition: alertConditionSchema,
+  level: z.number().positive().finite(),
+})
+
+export type CreateAlertRequest = z.infer<typeof createAlertRequestSchema>
+
+export const updateAlertRequestSchema = z.object({
+  active: z.boolean(),
+})
+
+export type UpdateAlertRequest = z.infer<typeof updateAlertRequestSchema>
+
+export interface AlertTriggerView {
+  readonly id: string
+  readonly alertId: string
+  readonly triggeredAt: string
+  readonly price: number
+}
+
+export const alertTriggerViewSchema = z.object({
+  id: z.string(),
+  alertId: z.string(),
+  triggeredAt: z.string(),
+  price: z.number(),
+})
+
+export type AlertTriggerListResponse = ListResponse<AlertTriggerView>
+
+export const alertTriggerListResponseSchema = listResponseSchema(alertTriggerViewSchema)

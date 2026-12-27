@@ -9,9 +9,127 @@ import {
 
 export const MAX_PANES = 4
 
+/**
+ * TradingView's stacked-pane limit, enforced identically by the UI
+ * and the MCP surface: at most this many non-overlay (panel) studies
+ * per chart pane; overlay studies are not counted.
+ */
+export const MAX_INDICATOR_PANES = 6
+
 export const chartTypeSchema = z.enum(["candles", "heikin-ashi"])
 
 export type ChartType = z.infer<typeof chartTypeSchema>
+
+// The study applied to a pane, persisted with the layout so it is
+// restored on load and swapped with the layout: the script source is
+// the ground truth (it also covers samples and unsaved drafts), and
+// inputs holds only the overrides the run actually used.
+export const paneStudySchema = z.object({
+  name: z.string(),
+  source: z.string(),
+  scriptId: z.string().optional(),
+  inputs: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).optional(),
+})
+
+export type PaneStudy = z.infer<typeof paneStudySchema>
+
+/**
+ * One applied study instance on a pane. A pane holds any number of
+ * instances -- including the same script twice -- so each carries a
+ * stable id that names it for removal, settings and reordering. The id
+ * is optional on the wire so layouts written before instances existed
+ * still parse; readers resolve a missing id through studiesOfPane.
+ * `overlay` records the placement the script declared when it was
+ * applied (learned from its run), which is what the indicator-pane
+ * cap counts; absent means "not yet learned" and counts as a panel
+ * study, the conservative reading.
+ */
+export const paneStudyInstanceSchema = paneStudySchema.extend({
+  id: z.string().min(1).max(64).optional(),
+  overlay: z.boolean().optional(),
+  // A strategy's order text tags on the chart (the "Close entry(s)
+  // order ..." pills) are chart chrome the script itself cannot
+  // switch off, so the choice lives on the instance, where
+  // TradingView keeps it in the study's own settings. Absent means
+  // shown, so layouts written before the toggle existed render
+  // exactly as they did.
+  showOrderLabels: z.boolean().optional(),
+})
+
+export type PaneStudyInstance = z.infer<typeof paneStudyInstanceSchema>
+
+/** The id a pre-instance (singular `study`) pane's one study answers to. */
+export const LEGACY_STUDY_ID = "legacy"
+
+/**
+ * The pane's study instances in stored order, with ids guaranteed:
+ * the `studies` list when present, otherwise the legacy singular
+ * `study` as a one-element list. Pure read -- the write-back that
+ * retires the singular shape happens in the layout store / MCP
+ * service when the pane is next saved.
+ */
+export function studiesOfPane(pane: PaneState): readonly PaneStudyInstance[] {
+  if (pane.studies !== undefined) {
+    let legacyUsed = false
+    return pane.studies.map((study) => {
+      if (study.id !== undefined) {
+        return study
+      }
+      if (!legacyUsed) {
+        legacyUsed = true
+        return { ...study, id: LEGACY_STUDY_ID }
+      }
+      return { ...study, id: `${LEGACY_STUDY_ID}-${study.name}` }
+    })
+  }
+  if (pane.study !== undefined) {
+    return [{ ...pane.study, id: LEGACY_STUDY_ID }]
+  }
+  return []
+}
+
+/** Panel (non-overlay) studies are the ones the sub-pane cap counts. */
+export function panelStudyCount(studies: readonly PaneStudyInstance[]): number {
+  return studies.filter((study) => study.overlay !== true).length
+}
+
+/**
+ * The instance list with one instance removed, as fresh objects: a
+ * removal writes the survivors back into the layout, whose stored
+ * entries are readonly, so they are copied rather than shared. An
+ * id-less instance answers to the legacy id, the same resolution
+ * studiesOfPane applies when it hands instances out.
+ */
+export function studiesWithoutInstance(
+  studies: readonly PaneStudyInstance[],
+  instanceId: string,
+): PaneStudyInstance[] {
+  return studies
+    .filter((study) => (study.id ?? LEGACY_STUDY_ID) !== instanceId)
+    .map((study) => ({ ...study }))
+}
+
+// Axis settings from the price/time axis menus and the scale-and-
+// lines sheet, persisted per pane with the layout; every field is
+// optional and defaults to the TradingView-style standard (regular
+// mode, auto scale on, scale on the right, UTC axis labels, countdown
+// and weekday labels on, last value as value + line, no high/low
+// lines).
+export const paneScaleSchema = z.object({
+  mode: z.enum(["regular", "percentage", "indexed", "logarithmic"]).optional(),
+  auto: z.boolean().optional(),
+  inverted: z.boolean().optional(),
+  side: z.enum(["right", "left"]).optional(),
+  timeZone: z.enum(["utc", "local"]).optional(),
+  countdown: z.boolean().optional(),
+  lastValue: z.enum(["value-line", "value", "line", "hidden"]).optional(),
+  highLow: z.enum(["hidden", "line", "value-line"]).optional(),
+  weekday: z.boolean().optional(),
+  dateFormat: z.enum(["weekday-slash", "text", "iso", "dot"]).optional(),
+  timeFormat: z.enum(["24h", "12h"]).optional(),
+})
+
+export type PaneScale = z.infer<typeof paneScaleSchema>
 
 export const paneStateSchema = z
   .object({
@@ -19,6 +137,28 @@ export const paneStateSchema = z
     source: candleSourceSchema,
     timeframe: z.string(),
     chartType: chartTypeSchema,
+    // The pane stack's order: true stacks the indicator sub-pane above
+    // the main chart (TradingView's move-pane-up), default below.
+    // Superseded by stackOrder when several studies are stacked.
+    subPaneFirst: z.boolean().optional(),
+    // Legacy single-study shape, read-only: superseded by `studies`.
+    study: paneStudySchema.optional(),
+    studies: z.array(paneStudyInstanceSchema).max(64).optional(),
+    /**
+     * Top-to-bottom order of the pane stack: "main" for the price
+     * chart plus one entry per panel-study instance id. Absent means
+     * the default order (main first, studies in stored order).
+     */
+    stackOrder: z.array(z.string().min(1).max(64)).max(16).optional(),
+    /**
+     * User-resized stack heights in px, keyed like stackOrder
+     * ("main" plus panel-study instance ids). Written only by a
+     * resize gesture or a membership rebalance, never by rendering;
+     * keys without an entry use the default height for their kind,
+     * so layouts written before resizing existed load unchanged.
+     */
+    stackHeights: z.record(z.string(), z.number().positive().max(100_000)).optional(),
+    scale: paneScaleSchema.optional(),
   })
   .superRefine((pane, ctx) => {
     if (pane.source === "yahoo" && pane.timeframe !== STOCK_TIMEFRAME) {
@@ -28,7 +168,7 @@ export const paneStateSchema = z
         path: ["timeframe"],
       })
     }
-    if (pane.source === "bybit" && !CRYPTO_TIMEFRAMES.includes(pane.timeframe)) {
+    if (pane.source !== "yahoo" && !CRYPTO_TIMEFRAMES.includes(pane.timeframe)) {
       ctx.addIssue({
         code: "custom",
         message: "The timeframe is not served for crypto symbols.",

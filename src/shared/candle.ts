@@ -1,8 +1,64 @@
 import { z } from "zod"
 
-export const candleSourceSchema = z.enum(["bybit", "yahoo"])
+export const candleSourceSchema = z.enum([
+  "bybit",
+  "yahoo",
+  "binance",
+  "bitget",
+  "gate",
+  "bitfinex",
+  "kraken",
+  "krakenfutures",
+  "okx",
+])
 
 export type CandleSource = z.infer<typeof candleSourceSchema>
+
+// Yahoo is the only non-crypto source: every other source serves the
+// crypto timeframes and routes through the crypto candle endpoint.
+export const CRYPTO_SOURCES: readonly CandleSource[] = [
+  "bybit",
+  "binance",
+  "bitget",
+  "gate",
+  "bitfinex",
+  "kraken",
+  "krakenfutures",
+  "okx",
+]
+
+// Funding figures may only be shown for sources whose funding history
+// the server actually supplies; a source missing here keeps the tester
+// funding hidden instead of displaying another exchange's rates.
+export const FUNDING_SOURCES: readonly CandleSource[] = [
+  "bybit",
+  "bitget",
+  "gate",
+  "bitfinex",
+  "krakenfutures",
+  "okx",
+]
+
+const SOURCE_DISPLAY_NAMES: Readonly<Record<CandleSource, string>> = {
+  bybit: "Bybit",
+  yahoo: "Yahoo",
+  binance: "Binance",
+  bitget: "Bitget",
+  gate: "Gate.io",
+  bitfinex: "Bitfinex",
+  kraken: "Kraken",
+  krakenfutures: "Kraken Futures",
+  okx: "OKX",
+}
+
+export function sourceDisplayName(source: CandleSource): string {
+  return SOURCE_DISPLAY_NAMES[source]
+}
+
+export function parseCandleSource(value: unknown): CandleSource | undefined {
+  const parsed = candleSourceSchema.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}
 
 export interface Candle {
   /** Bar open time, epoch milliseconds. */
@@ -121,7 +177,10 @@ export const CRYPTO_TIMEFRAMES: readonly string[] = ["1m", "15m", "1h", "4h", "1
 
 export const STOCK_TIMEFRAME = "1d"
 
-export const SYMBOL_ID_PATTERN = /^[A-Z0-9.]{1,15}$/
+// CCXT-shaped sources name symbols in unified form ("BTC/USDT" spot,
+// "BTC/USDT:USDT" perpetual), so the pattern admits the separators
+// that form needs alongside the plain ticker shapes.
+export const SYMBOL_ID_PATTERN = /^[A-Z0-9./:]{1,32}$/
 
 export const symbolRefSchema = z.object({
   symbolId: z.string().regex(SYMBOL_ID_PATTERN),
