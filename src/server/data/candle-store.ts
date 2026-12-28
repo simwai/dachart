@@ -1,27 +1,25 @@
-// Candle store: the local candle cache every read goes through.
-// Reads are served from the database; a series that is missing or stale is
-// refreshed from its adapter and upserted, so downstream code only ever sees
-// the frozen Candle shape (PLAN.md: one candle format over a local store).
+import { err, ok, type Result } from "super-result"
+import type { Repository } from "typeorm"
 
-import { and, desc, eq, sql } from "drizzle-orm";
-import { err, ok, type Result } from "super-result";
+import {
+  parseCandleSource,
+  timeframeMs,
+  type Candle,
+  type CandleSource,
+} from "../../shared/candle.js"
+import { epochSecondsNow, type Database } from "../db/client.js"
+import { CandleEntity } from "../db/entities.js"
+import type { MarketDataAdapter } from "./market-data-adapter.js"
 
-import { timeframeMs, type Candle, type CandleSource } from "../../shared/candle.js";
-import { epochSecondsNow, type Database } from "../db/client.js";
-import { candle } from "../db/schema.js";
-import type { BybitAdapter } from "./bybit-adapter.js";
-import type { YahooAdapter } from "./yahoo-adapter.js";
-
-/** A stock series counts as fresh for a day; crypto for two bar durations. */
-const STOCK_FRESH_MS = 24 * 60 * 60 * 1000;
+const STOCK_FRESH_MS = 24 * 60 * 60 * 1000
 
 interface SeriesKey {
-  readonly symbolId: string;
-  readonly timeframe: string;
-  readonly source: CandleSource;
+  readonly symbolId: string
+  readonly timeframe: string
+  readonly source: CandleSource
 }
 
-function rowToCandle(row: typeof candle.$inferSelect): Candle {
+function rowToCandle(row: CandleEntity): Candle {
   return {
     timeMs: row.timeMs,
     open: row.open,
@@ -31,82 +29,96 @@ function rowToCandle(row: typeof candle.$inferSelect): Candle {
     volume: row.volume,
     symbolId: row.symbolId,
     timeframe: row.timeframe,
-    source: row.source === "bybit" ? "bybit" : "yahoo",
-  };
+    // Stored sources are written only from validated adapter output, so
+    // an unparseable value cannot occur; the fallback exists solely to
+    // keep the row readable if the column is ever edited by hand.
+    source: parseCandleSource(row.source) ?? "bybit",
+  }
 }
 
 export class CandleStore {
-  private readonly _db: Database;
-  private readonly _bybit: BybitAdapter;
-  private readonly _yahoo: YahooAdapter;
+  private readonly _db: Database
+  private readonly _crypto: ReadonlyMap<CandleSource, MarketDataAdapter>
+  private readonly _yahoo: MarketDataAdapter
 
-  constructor(db: Database, bybit: BybitAdapter, yahoo: YahooAdapter) {
-    this._db = db;
-    this._bybit = bybit;
-    this._yahoo = yahoo;
+  constructor(
+    db: Database,
+    bybit: MarketDataAdapter,
+    yahoo: MarketDataAdapter,
+    ccxtAdapters: readonly MarketDataAdapter[] = [],
+  ) {
+    this._db = db
+    this._crypto = new Map<CandleSource, MarketDataAdapter>([
+      ["bybit", bybit],
+      ...ccxtAdapters.map((adapter): [CandleSource, MarketDataAdapter] => [
+        adapter.source,
+        adapter,
+      ]),
+    ])
+    this._yahoo = yahoo
   }
 
-  /** Crypto history (Bybit), refreshed when the cached tail is stale. */
   async cryptoHistory(
     symbolId: string,
     timeframe: string,
     limit: number,
+    source: CandleSource = "bybit",
   ): Promise<Result<readonly Candle[], Error>> {
-    const key: SeriesKey = { symbolId, timeframe, source: "bybit" };
-    const cached = await this._readSeries(key, limit);
-    const step = timeframeMs(timeframe) ?? 0;
-    const newest = cached[cached.length - 1];
-    const fresh = newest !== undefined && Date.now() - newest.timeMs < step * 2;
-    if (cached.length >= limit || fresh) {
-      return ok(cached);
+    const adapter = this._crypto.get(source)
+    if (adapter === undefined) {
+      return err(new Error(`no crypto adapter serves source ${source}`))
     }
-    const fetched = await this._bybit.fetchHistory(symbolId, timeframe, limit);
+    const key: SeriesKey = { symbolId, timeframe, source }
+    const cached = await this._readSeries(key, limit)
+    const step = timeframeMs(timeframe) ?? 0
+    const newest = cached[cached.length - 1]
+    const fresh = newest !== undefined && Date.now() - newest.timeMs < step * 2
+    // The fetch is skippable only when the cache is both complete and
+    // fresh: a short cache (a partial first fill) whose newest bar is
+    // recent would otherwise be served as-is until it went stale, and
+    // the chart would show a handful of bars for hours.
+    if (cached.length >= limit && fresh) {
+      return ok(cached)
+    }
+    const fetched = await adapter.fetchCandles(symbolId, timeframe, limit)
     if (!fetched.ok) {
       // A stale cache is better than no chart; only fail when we have nothing.
-      return cached.length > 0 ? ok(cached) : fetched;
+      return cached.length > 0 ? ok(cached) : fetched
     }
-    await this._upsertSeries(key, fetched.value);
-    return ok(await this._readSeries(key, limit));
+    await this._upsertSeries(key, fetched.value)
+    return ok(await this._readSeries(key, limit))
   }
 
-  /** Stock daily history (Yahoo), refreshed when older than a day. */
   async stockDailyHistory(symbolId: string): Promise<Result<readonly Candle[], Error>> {
-    const key: SeriesKey = { symbolId, timeframe: "1d", source: "yahoo" };
-    const cached = await this._readSeries(key, 500);
-    const newest = cached[cached.length - 1];
+    const key: SeriesKey = { symbolId, timeframe: "1d", source: "yahoo" }
+    const cached = await this._readSeries(key, 500)
+    const newest = cached[cached.length - 1]
     if (newest && Date.now() - newest.timeMs < STOCK_FRESH_MS) {
-      return ok(cached);
+      return ok(cached)
     }
-    const fetched = await this._yahoo.fetchDailyHistory(symbolId);
+    const fetched = await this._yahoo.fetchCandles(symbolId, "1d")
     if (!fetched.ok) {
-      return cached.length > 0 ? ok(cached) : fetched;
+      return cached.length > 0 ? ok(cached) : fetched
     }
-    await this._upsertSeries(key, fetched.value);
-    const stored = await this._readSeries(key, 500);
-    return stored.length > 0 ? ok(stored) : err(new Error("stock series stored no candles"));
+    await this._upsertSeries(key, fetched.value)
+    const stored = await this._readSeries(key, 500)
+    return stored.length > 0 ? ok(stored) : err(new Error("stock series stored no candles"))
   }
 
   private async _readSeries(key: SeriesKey, limit: number): Promise<Candle[]> {
-    const rows = await this._db
-      .select()
-      .from(candle)
-      .where(
-        and(
-          eq(candle.symbolId, key.symbolId),
-          eq(candle.timeframe, key.timeframe),
-          eq(candle.source, key.source),
-        ),
-      )
-      .orderBy(desc(candle.timeMs))
-      .limit(limit);
-    return rows.reverse().map(rowToCandle);
+    const rows = await this._candles().find({
+      where: { symbolId: key.symbolId, timeframe: key.timeframe, source: key.source },
+      order: { timeMs: "DESC" },
+      take: limit,
+    })
+    return rows.reverse().map(rowToCandle)
   }
 
   private async _upsertSeries(key: SeriesKey, candles: readonly Candle[]): Promise<void> {
     if (candles.length === 0) {
-      return;
+      return
     }
-    const now = epochSecondsNow();
+    const now = epochSecondsNow()
     const values = candles.map((entry) => ({
       symbolId: key.symbolId,
       timeframe: key.timeframe,
@@ -118,20 +130,22 @@ export class CandleStore {
       close: entry.close,
       volume: entry.volume,
       createdAt: now,
-    }));
-    // One batched upsert; the unique index makes refetches idempotent.
-    await this._db
-      .insert(candle)
+    }))
+    // Refetches are idempotent: on conflict only the OHLCV values move, so
+    // the stored bar keeps its original created_at.
+    await this._candles()
+      .createQueryBuilder()
+      .insert()
+      .into(CandleEntity)
       .values(values)
-      .onConflictDoUpdate({
-        target: [candle.symbolId, candle.timeframe, candle.source, candle.timeMs],
-        set: {
-          open: sql`excluded.open`,
-          high: sql`excluded.high`,
-          low: sql`excluded.low`,
-          close: sql`excluded.close`,
-          volume: sql`excluded.volume`,
-        },
-      });
+      .orUpdate(
+        ["open", "high", "low", "close", "volume"],
+        ["symbol_id", "timeframe", "source", "time_ms"],
+      )
+      .execute()
+  }
+
+  private _candles(): Repository<CandleEntity> {
+    return this._db.getRepository(CandleEntity)
   }
 }

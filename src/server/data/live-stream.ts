@@ -1,154 +1,243 @@
-// Live candle stream: one CCXT Pro watch loop per (symbol, timeframe) key,
-// fanned out to the browser sockets subscribed to that key. A loop starts
-// with the key's first subscriber and stops when its last one leaves.
-// Phase 2 generalised the Phase 1 single-stream (BTCUSDT 1m) version to any
-// crypto symbol/timeframe the REST endpoint serves.
+import type { WebSocket } from "ws"
 
-import type { WebSocket } from "ws";
+import type { StreamServerMessage } from "../../shared/api-types.js"
+import {
+  CRYPTO_TIMEFRAMES,
+  SYMBOL_ID_PATTERN,
+  sourceDisplayName,
+  type CandleSource,
+} from "../../shared/candle.js"
+import { toUnifiedSymbol, watchedRowToCandle, type BybitAdapter } from "./bybit-adapter.js"
+import { ccxtRowToCandle, type CcxtAdapter } from "./ccxt-adapter.js"
 
-import type { StreamServerMessage } from "../../shared/api-types.js";
-import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "../../shared/candle.js";
-import { toUnifiedSymbol, watchedRowToCandle, type BybitAdapter } from "./bybit-adapter.js";
-
-const RECONNECT_DELAY_MS = 2_000;
+const RECONNECT_DELAY_MS = 2_000
 
 interface RunningStream {
-  readonly sockets: Set<WebSocket>;
-  running: boolean;
+  readonly sockets: Set<WebSocket>
+  running: boolean
 }
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+    setTimeout(resolve, ms)
+  })
 }
 
-function streamKey(symbolId: string, timeframe: string): string {
-  return `${symbolId}|${timeframe}`;
+function streamKey(source: CandleSource, symbolId: string, timeframe: string): string {
+  return `${source}|${symbolId}|${timeframe}`
 }
 
 export class LiveStream {
-  private readonly _adapter: BybitAdapter;
-  private readonly _streams = new Map<string, RunningStream>();
-  private readonly _socketKeys = new Map<WebSocket, Set<string>>();
+  private readonly _bybit: BybitAdapter
+  private readonly _ccxt: ReadonlyMap<CandleSource, CcxtAdapter>
+  private readonly _streams = new Map<string, RunningStream>()
+  private readonly _socketKeys = new Map<WebSocket, Set<string>>()
 
-  constructor(adapter: BybitAdapter) {
-    this._adapter = adapter;
+  constructor(bybit: BybitAdapter, ccxtAdapters: readonly CcxtAdapter[] = []) {
+    this._bybit = bybit
+    this._ccxt = new Map(ccxtAdapters.map((adapter) => [adapter.source, adapter]))
   }
 
-  /** Register a browser socket; returns false for unsupported subscriptions. */
-  subscribe(socket: WebSocket, symbolId: string, timeframe: string): boolean {
+  subscribe(
+    socket: WebSocket,
+    symbolId: string,
+    timeframe: string,
+    source: CandleSource = "bybit",
+  ): boolean {
     if (!SYMBOL_ID_PATTERN.test(symbolId) || !CRYPTO_TIMEFRAMES.includes(timeframe)) {
       const message: StreamServerMessage = {
         type: "error",
         detail: `Cannot stream ${symbolId} ${timeframe}.`,
-      };
-      socket.send(JSON.stringify(message));
-      return false;
+      }
+      socket.send(JSON.stringify(message))
+      return false
     }
-    const key = streamKey(symbolId, timeframe);
-    let stream = this._streams.get(key);
+    if (source !== "bybit" && !this._ccxt.has(source)) {
+      const message: StreamServerMessage = {
+        type: "error",
+        detail: `Live streaming is not available for ${sourceDisplayName(source)}.`,
+      }
+      socket.send(JSON.stringify(message))
+      return false
+    }
+    const key = streamKey(source, symbolId, timeframe)
+    let stream = this._streams.get(key)
     if (!stream) {
-      stream = { sockets: new Set(), running: false };
-      this._streams.set(key, stream);
+      stream = { sockets: new Set(), running: false }
+      this._streams.set(key, stream)
     }
-    stream.sockets.add(socket);
-    let keys = this._socketKeys.get(socket);
+    stream.sockets.add(socket)
+    let keys = this._socketKeys.get(socket)
     if (!keys) {
-      keys = new Set();
-      this._socketKeys.set(socket, keys);
+      keys = new Set()
+      this._socketKeys.set(socket, keys)
       socket.on("close", () => {
-        this._detach(socket);
-      });
+        this._detach(socket)
+      })
     }
-    keys.add(key);
+    keys.add(key)
     if (!stream.running) {
-      stream.running = true;
-      void this._watchLoop(key, symbolId, timeframe, stream);
+      stream.running = true
+      void this._watchLoop(key, source, symbolId, timeframe, stream)
     }
-    return true;
+    return true
   }
 
-  /** Drop one subscription of a socket (the pane changed or closed). */
-  unsubscribe(socket: WebSocket, symbolId: string, timeframe: string): void {
-    const key = streamKey(symbolId, timeframe);
-    const stream = this._streams.get(key);
+  unsubscribe(
+    socket: WebSocket,
+    symbolId: string,
+    timeframe: string,
+    source: CandleSource = "bybit",
+  ): void {
+    const key = streamKey(source, symbolId, timeframe)
+    const stream = this._streams.get(key)
     if (stream) {
-      stream.sockets.delete(socket);
+      stream.sockets.delete(socket)
       if (stream.sockets.size === 0 && !stream.running) {
-        this._streams.delete(key);
+        this._streams.delete(key)
       }
     }
-    this._socketKeys.get(socket)?.delete(key);
+    this._socketKeys.get(socket)?.delete(key)
   }
 
   private _detach(socket: WebSocket): void {
-    const keys = this._socketKeys.get(socket);
+    const keys = this._socketKeys.get(socket)
     if (!keys) {
-      return;
+      return
     }
     for (const key of keys) {
-      const stream = this._streams.get(key);
+      const stream = this._streams.get(key)
       if (stream) {
-        stream.sockets.delete(socket);
+        stream.sockets.delete(socket)
         if (stream.sockets.size === 0 && !stream.running) {
-          this._streams.delete(key);
+          this._streams.delete(key)
         }
       }
     }
-    this._socketKeys.delete(socket);
+    this._socketKeys.delete(socket)
   }
 
   private _broadcast(stream: RunningStream, message: StreamServerMessage): void {
-    const payload = JSON.stringify(message);
+    const payload = JSON.stringify(message)
     for (const socket of stream.sockets) {
       if (socket.readyState === socket.OPEN) {
-        socket.send(payload);
+        socket.send(payload)
       }
     }
   }
 
   private async _watchLoop(
     key: string,
+    source: CandleSource,
+    symbolId: string,
+    timeframe: string,
+    stream: RunningStream,
+  ): Promise<void> {
+    if (source === "bybit") {
+      await this._watchBybitLoop(key, symbolId, timeframe, stream)
+    } else {
+      await this._watchCcxtLoop(key, source, symbolId, timeframe, stream)
+    }
+  }
+
+  private async _watchBybitLoop(
+    key: string,
     symbolId: string,
     timeframe: string,
     stream: RunningStream,
   ): Promise<void> {
     while (stream.sockets.size > 0) {
-      const created = await this._adapter.createProExchange();
+      const created = await this._bybit.createProExchange()
       if (!created.ok) {
-        await delay(RECONNECT_DELAY_MS);
-        continue;
+        await delay(RECONNECT_DELAY_MS)
+        continue
       }
-      const exchange = created.value;
+      const exchange = created.value
       try {
         while (stream.sockets.size > 0) {
-          const raw = await exchange.watchOHLCV(toUnifiedSymbol(symbolId), timeframe);
-          const last = raw[raw.length - 1];
+          const raw = await exchange.watchOHLCV(toUnifiedSymbol(symbolId), timeframe)
+          const last = raw[raw.length - 1]
           if (last) {
             this._broadcast(stream, {
               type: "candle",
               candle: watchedRowToCandle(last, symbolId, timeframe),
-            });
+            })
           }
         }
       } catch {
         // A dropped stream reconnects below; subscribers keep their sockets.
-        await delay(RECONNECT_DELAY_MS);
+        await delay(RECONNECT_DELAY_MS)
       } finally {
-        await exchange.close().catch(() => undefined);
+        await exchange.close().catch(() => undefined)
       }
     }
-    stream.running = false;
+    this._windDown(key, stream, () => this._watchBybitLoop(key, symbolId, timeframe, stream))
+  }
+
+  private async _watchCcxtLoop(
+    key: string,
+    source: CandleSource,
+    symbolId: string,
+    timeframe: string,
+    stream: RunningStream,
+  ): Promise<void> {
+    const adapter = this._ccxt.get(source)
+    if (adapter === undefined) {
+      this._windDown(key, stream, () =>
+        this._watchCcxtLoop(key, source, symbolId, timeframe, stream),
+      )
+      return
+    }
+    while (stream.sockets.size > 0) {
+      const created = await adapter.createProExchange()
+      if (!created.ok) {
+        await delay(RECONNECT_DELAY_MS)
+        continue
+      }
+      const exchange = created.value
+      // watchOHLCV is an optional CCXT capability: an exchange without
+      // it gets one honest error instead of an endless reconnect loop,
+      // and its panes keep refreshing through REST history.
+      if (!adapter.supportsWatch(exchange)) {
+        this._broadcast(stream, {
+          type: "error",
+          detail: `Live streaming is not available for ${sourceDisplayName(source)}.`,
+        })
+        await exchange.close().catch(() => undefined)
+        break
+      }
+      try {
+        while (stream.sockets.size > 0) {
+          const raw = await exchange.watchOHLCV(symbolId, timeframe)
+          const last = raw[raw.length - 1]
+          if (last) {
+            this._broadcast(stream, {
+              type: "candle",
+              candle: ccxtRowToCandle(last, symbolId, timeframe, source),
+            })
+          }
+        }
+      } catch {
+        await delay(RECONNECT_DELAY_MS)
+      } finally {
+        await exchange.close().catch(() => undefined)
+      }
+    }
+    this._windDown(key, stream, () => this._watchCcxtLoop(key, source, symbolId, timeframe, stream))
+  }
+
+  private _windDown(key: string, stream: RunningStream, restart: () => Promise<void>): void {
+    stream.running = false
     if (stream.sockets.size === 0) {
       if (this._streams.get(key) === stream) {
-        this._streams.delete(key);
+        this._streams.delete(key)
       }
     } else {
-      // A subscriber arrived while this loop was winding down (the exchange
-      // close above suspends): take over for it instead of stranding it.
-      stream.running = true;
-      void this._watchLoop(key, symbolId, timeframe, stream);
+      // A subscriber arrived while this loop was winding down (the
+      // exchange close above suspends): take over for it instead of
+      // stranding it.
+      stream.running = true
+      void restart()
     }
   }
 }

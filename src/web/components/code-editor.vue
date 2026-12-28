@@ -1,144 +1,167 @@
 <script setup lang="ts">
-// The Pine code editor: a transparent textarea over a syntax-highlighted
-// layer (the classic overlay pattern). Both layers share one font, one
-// line height and one padding, and the tokenizer is lossless, so the two
-// stay glyph-aligned; the textarea owns editing, the layer owns colour.
-// The theme restyles this component only (SPEC: themes are editor-local).
+// A transparent textarea over a highlighted layer: both layers share one
+// font, line height and padding, and the tokenizer is lossless, so the
+// two stay glyph-aligned. The textarea owns editing, the layer colour.
 
-import { computed, ref } from "vue";
+import { computed, ref } from "vue"
 
-import type { PineErrorView } from "../../shared/pine.js";
-import type { EditorTheme } from "../pine/editor-themes";
-import { tokenizePine } from "../pine/pine-highlight";
+import type { PineErrorView } from "../../shared/pine.js"
+import type { EditorTheme } from "../pine/editor-themes"
+import { tokenizePine } from "../pine/pine-highlight"
 
 interface Props {
-  modelValue: string;
-  theme: EditorTheme;
-  errors: readonly PineErrorView[];
-  height?: number | undefined;
-  /** 1-based Pine lines carrying debugger breakpoints (Phase 4). */
-  breakpoints?: readonly number[] | undefined;
+  modelValue: string
+  theme: EditorTheme
+  errors: readonly PineErrorView[]
+  height?: number | undefined
+  /** Fill the parent's height instead of the fixed height (the phone
+   * editor overlay gives the code area whatever the chrome leaves). */
+  fillHeight?: boolean | undefined
+  /** 1-based Pine lines carrying debugger breakpoints. */
+  breakpoints?: readonly number[] | undefined
   /** 1-based Pine line the debugger halted on, when it halted on a line. */
-  haltLine?: number | undefined;
+  haltLine?: number | undefined
 }
 
-const props = withDefaults(defineProps<Props>(), { height: 300 });
+const props = withDefaults(defineProps<Props>(), { height: 300 })
 
 const emit = defineEmits<{
-  "update:modelValue": [value: string];
-  cursor: [line: number, col: number];
-  toggleBreakpoint: [line: number];
-}>();
+  "update:modelValue": [value: string]
+  cursor: [line: number, col: number]
+  toggleBreakpoint: [line: number]
+}>()
 
-/** The app accent (muted violet); breakpoints and the halt band use it. */
-const ACCENT = "#9a8ac6";
+const ACCENT = "#9a8ac6"
 
-const _breakpointLines = computed(() => new Set(props.breakpoints ?? []));
+const _breakpointLines = computed(() => new Set(props.breakpoints ?? []))
 
-const FONT_SIZE = 13;
-const LINE_HEIGHT = 20;
-const PAD_X = 12;
-const PAD_Y = 8;
+const FONT_SIZE = 13
+const LINE_HEIGHT = 20
+const PAD_X = 12
+const PAD_Y = 8
 
-const _scroller = ref<HTMLDivElement | undefined>(undefined);
-const _gutterInner = ref<HTMLDivElement | undefined>(undefined);
-const _textarea = ref<HTMLTextAreaElement | undefined>(undefined);
+const _scroller = ref<HTMLDivElement | undefined>(undefined)
+const _gutterInner = ref<HTMLDivElement | undefined>(undefined)
+const _textarea = ref<HTMLTextAreaElement | undefined>(undefined)
 
-const _segments = computed(() => tokenizePine(props.modelValue));
-const _lineCount = computed(() => props.modelValue.split("\n").length);
+const _segments = computed(() => tokenizePine(props.modelValue))
+const _lineCount = computed(() => props.modelValue.split("\n").length)
 const _errorLines = computed(() => {
-  const lines = new Map<number, "error" | "warning">();
+  const lines = new Map<number, "error" | "warning">()
   for (const error of props.errors) {
     if (error.line === undefined) {
-      continue;
+      continue
     }
     if (error.severity === "error" || !lines.has(error.line)) {
-      lines.set(error.line, error.severity);
+      lines.set(error.line, error.severity)
     }
   }
-  return lines;
-});
+  return lines
+})
 
 const _fontStyle = {
   fontFamily: "var(--font-mono)",
   fontSize: `${FONT_SIZE}px`,
   lineHeight: `${LINE_HEIGHT}px`,
   tabSize: 4,
-} as const;
+} as const
 
 function _tokenStyle(kind: string): Record<string, string> {
-  const style = props.theme.tokens[kind as keyof EditorTheme["tokens"]] ?? props.theme.tokens.plain;
-  return style.italic ? { color: style.color, fontStyle: "italic" } : { color: style.color };
+  const style = props.theme.tokens[kind as keyof EditorTheme["tokens"]] ?? props.theme.tokens.plain
+  return style.italic ? { color: style.color, fontStyle: "italic" } : { color: style.color }
 }
 
 function onScroll(): void {
-  const scroller = _scroller.value;
-  const gutter = _gutterInner.value;
+  const scroller = _scroller.value
+  const gutter = _gutterInner.value
   if (scroller && gutter) {
-    gutter.style.transform = `translateY(${-scroller.scrollTop}px)`;
+    gutter.style.transform = `translateY(${-scroller.scrollTop}px)`
   }
 }
 
 function onInput(event: Event): void {
-  emit("update:modelValue", (event.target as HTMLTextAreaElement).value);
+  emit("update:modelValue", (event.target as HTMLTextAreaElement).value)
 }
 
 function reportCursor(): void {
-  const area = _textarea.value;
+  const area = _textarea.value
   if (!area) {
-    return;
+    return
   }
-  const upto = props.modelValue.slice(0, area.selectionStart);
-  const lines = upto.split("\n");
-  emit("cursor", lines.length, (lines[lines.length - 1] ?? "").length + 1);
+  const upto = props.modelValue.slice(0, area.selectionStart)
+  const lines = upto.split("\n")
+  emit("cursor", lines.length, (lines[lines.length - 1] ?? "").length + 1)
 }
 
 function onKeydown(event: KeyboardEvent): void {
   if (event.key !== "Tab") {
-    return;
+    return
   }
   // Pine indents with four spaces; insert them instead of moving focus.
-  event.preventDefault();
-  const area = _textarea.value;
+  event.preventDefault()
+  const area = _textarea.value
   if (!area) {
-    return;
+    return
   }
-  const { selectionStart, selectionEnd, value } = area;
-  const next = `${value.slice(0, selectionStart)}    ${value.slice(selectionEnd)}`;
-  emit("update:modelValue", next);
+  const { selectionStart, selectionEnd, value } = area
+  const next = `${value.slice(0, selectionStart)}    ${value.slice(selectionEnd)}`
+  emit("update:modelValue", next)
   requestAnimationFrame(() => {
-    area.selectionStart = selectionStart + 4;
-    area.selectionEnd = selectionStart + 4;
-    reportCursor();
-  });
+    area.selectionStart = selectionStart + 4
+    area.selectionEnd = selectionStart + 4
+    reportCursor()
+  })
 }
 
-/** Scroll a 1-based line into view and place the caret at its start. */
 function scrollToLine(line: number): void {
-  const scroller = _scroller.value;
-  const area = _textarea.value;
+  const scroller = _scroller.value
+  const area = _textarea.value
   if (!scroller || !area) {
-    return;
+    return
   }
-  scroller.scrollTop = Math.max(0, (line - 3) * LINE_HEIGHT);
-  const lines = props.modelValue.split("\n");
-  let offset = 0;
+  scroller.scrollTop = Math.max(0, (line - 3) * LINE_HEIGHT)
+  const lines = props.modelValue.split("\n")
+  let offset = 0
   for (let idx = 0; idx < line - 1 && idx < lines.length; idx += 1) {
-    offset += (lines[idx] ?? "").length + 1;
+    offset += (lines[idx] ?? "").length + 1
   }
-  area.focus();
-  area.selectionStart = offset;
-  area.selectionEnd = offset;
-  reportCursor();
+  area.focus()
+  area.selectionStart = offset
+  area.selectionEnd = offset
+  reportCursor()
 }
 
-defineExpose({ scrollToLine });
+function restoreCursor(line: number, col: number): void {
+  const scroller = _scroller.value
+  const area = _textarea.value
+  if (!scroller || !area) {
+    return
+  }
+  const lines = props.modelValue.split("\n")
+  const targetLine = Math.min(Math.max(1, line), lines.length)
+  let offset = 0
+  for (let idx = 0; idx < targetLine - 1; idx += 1) {
+    offset += (lines[idx] ?? "").length + 1
+  }
+  offset += Math.min(Math.max(0, col - 1), (lines[targetLine - 1] ?? "").length)
+  scroller.scrollTop = Math.max(0, (targetLine - 3) * LINE_HEIGHT)
+  area.selectionStart = offset
+  area.selectionEnd = offset
+  reportCursor()
+}
+
+defineExpose({ scrollToLine, restoreCursor })
 </script>
 
 <template>
   <div
     class="flex overflow-hidden rounded-[var(--radius-card)] border border-border"
-    :style="{ background: props.theme.background, height: `${props.height}px` }"
+    :style="{
+      background: props.theme.background,
+      height: props.fillHeight ? '100%' : `${props.height}px`,
+      flex: props.fillHeight ? '1 1 auto' : undefined,
+      minHeight: props.fillHeight ? '0' : undefined,
+    }"
     data-testid="code-editor"
   >
     <div

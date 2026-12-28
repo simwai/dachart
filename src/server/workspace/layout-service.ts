@@ -1,35 +1,38 @@
-// Saved multi-chart layouts, per user.
-// The state column holds JSON validated against the shared layout contract
-// before it is written; reads narrow it back through the same contract, so a
-// corrupt row can never reach the client as a trusted layout.
+import { err, ok, type Result } from "super-result"
+import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
-import { and, desc, eq, ne } from "drizzle-orm";
-import { err, ok, type Result } from "super-result";
+import { parseLayoutState, type LayoutState } from "../../shared/layout.js"
+import { epochSecondsNow, type Database } from "../db/client.js"
+import { LayoutEntity } from "../db/entities.js"
+import { HttpProblem } from "../errors.js"
+import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
-import type { LayoutView } from "../../shared/api-types.js";
-import { parseLayoutState, type LayoutState } from "../../shared/layout.js";
-import { epochSecondsNow, type Database } from "../db/client.js";
-import { layout, type LayoutRow } from "../db/schema.js";
-import { HttpProblem } from "../errors.js";
+const MAX_NAME_LENGTH = 60
 
-const MAX_NAME_LENGTH = 60;
+export interface LayoutRecord {
+  readonly id: number
+  readonly name: string
+  readonly state: LayoutState
+  readonly createdAt: string
+  readonly updatedAt: string
+}
 
-function decodeState(row: LayoutRow): LayoutState | undefined {
+function decodeState(row: LayoutEntity): LayoutState | undefined {
   try {
-    return parseLayoutState(JSON.parse(row.state) as unknown);
+    return parseLayoutState(JSON.parse(row.state) as unknown)
   } catch {
-    return undefined;
+    return undefined
   }
 }
 
-function toView(row: LayoutRow, state: LayoutState): LayoutView {
+function toRecord(row: LayoutEntity, state: LayoutState): LayoutRecord {
   return {
     id: row.id,
     name: row.name,
     state,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-  };
+  }
 }
 
 function validateName(name: string): HttpProblem | undefined {
@@ -38,60 +41,90 @@ function validateName(name: string): HttpProblem | undefined {
       400,
       "Invalid Layout Name",
       `The layout name must be 1 to ${MAX_NAME_LENGTH} characters.`,
-    );
+    )
   }
-  return undefined;
+  return undefined
 }
 
 export class LayoutService {
-  private readonly _db: Database;
+  private readonly _db: Database
 
   constructor(db: Database) {
-    this._db = db;
+    this._db = db
   }
 
-  /** All of the user's layouts, most recently updated first. */
-  async list(userId: number): Promise<LayoutView[]> {
-    const rows = await this._db
-      .select()
-      .from(layout)
-      .where(eq(layout.userId, userId))
-      .orderBy(desc(layout.updatedAt), desc(layout.id));
-    const views: LayoutView[] = [];
-    for (const row of rows) {
-      const state = decodeState(row);
+  /**
+   * One page of the user's layouts, newest first. The order is by id
+   * (descending) so cursor pages are stable; rows whose stored state no
+   * longer decodes are skipped, but the cursor still advances past them
+   * (it is cut from the fetched rows, before filtering).
+   */
+  async list(userId: number, page: PageRequest): Promise<Page<LayoutRecord>> {
+    const where: FindOptionsWhere<LayoutEntity> = { userId }
+    if (page.cursor !== undefined) {
+      where.id = LessThan(page.cursor)
+    }
+    const rows = await this._layouts().find({
+      where,
+      order: { id: "DESC" },
+      take: page.limit + 1,
+    })
+    const cut = cutPage(rows, page.limit)
+    const items: LayoutRecord[] = []
+    for (const row of cut.items) {
+      const state = decodeState(row)
       if (state) {
-        views.push(toView(row, state));
+        items.push(toRecord(row, state))
       }
     }
-    return views;
+    return { items, nextCursor: cut.nextCursor }
+  }
+
+  async get(userId: number, layoutId: number): Promise<Result<LayoutRecord, HttpProblem>> {
+    const existing = await this._findOwned(userId, layoutId)
+    if (!existing) {
+      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
+    }
+    const state = decodeState(existing)
+    if (!state) {
+      return err(
+        new HttpProblem(
+          500,
+          "Layout Unreadable",
+          "The stored layout state does not match the layout contract.",
+        ),
+      )
+    }
+    return ok(toRecord(existing, state))
   }
 
   async create(
     userId: number,
     name: string,
     state: LayoutState,
-  ): Promise<Result<LayoutView, HttpProblem>> {
-    const invalid = validateName(name);
+  ): Promise<Result<LayoutRecord, HttpProblem>> {
+    const invalid = validateName(name)
     if (invalid) {
-      return err(invalid);
+      return err(invalid)
     }
-    const clash = await this._findByName(userId, name);
+    const clash = await this._findByName(userId, name)
     if (clash) {
       return err(
         new HttpProblem(409, "Layout Name Taken", "A layout with this name already exists."),
-      );
+      )
     }
-    const now = epochSecondsNow();
-    const inserted = await this._db
-      .insert(layout)
-      .values({ userId, name, state: JSON.stringify(state), createdAt: now, updatedAt: now })
-      .returning();
-    const row = inserted[0];
+    const now = epochSecondsNow()
+    const row = await this._layouts().save({
+      userId,
+      name,
+      state: JSON.stringify(state),
+      createdAt: now,
+      updatedAt: now,
+    })
     if (!row) {
-      return err(new HttpProblem(500, "Layout Not Saved", "The layout could not be created."));
+      return err(new HttpProblem(500, "Layout Not Saved", "The layout could not be created."))
     }
-    return ok(toView(row, state));
+    return ok(toRecord(row, state))
   }
 
   async update(
@@ -99,64 +132,56 @@ export class LayoutService {
     layoutId: number,
     name: string,
     state: LayoutState,
-  ): Promise<Result<LayoutView, HttpProblem>> {
-    const invalid = validateName(name);
+  ): Promise<Result<LayoutRecord, HttpProblem>> {
+    const invalid = validateName(name)
     if (invalid) {
-      return err(invalid);
+      return err(invalid)
     }
-    const existing = await this._findOwned(userId, layoutId);
+    const existing = await this._findOwned(userId, layoutId)
     if (!existing) {
-      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."));
+      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
     }
-    const clash = await this._db
-      .select({ id: layout.id })
-      .from(layout)
-      .where(and(eq(layout.userId, userId), eq(layout.name, name), ne(layout.id, layoutId)))
-      .limit(1);
-    if (clash.length > 0) {
+    const clash = await this._layouts().findOne({
+      where: { userId, name, id: Not(layoutId) },
+      select: { id: true },
+    })
+    if (clash) {
       return err(
         new HttpProblem(409, "Layout Name Taken", "A layout with this name already exists."),
-      );
+      )
     }
-    const now = epochSecondsNow();
-    const updated = await this._db
-      .update(layout)
-      .set({ name, state: JSON.stringify(state), updatedAt: now })
-      .where(and(eq(layout.id, layoutId), eq(layout.userId, userId)))
-      .returning();
-    const row = updated[0];
+    const now = epochSecondsNow()
+    const row = await this._layouts().save({
+      ...existing,
+      name,
+      state: JSON.stringify(state),
+      updatedAt: now,
+    })
     if (!row) {
-      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."));
+      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
     }
-    return ok(toView(row, state));
+    return ok(toRecord(row, state))
   }
 
   async remove(userId: number, layoutId: number): Promise<Result<void, HttpProblem>> {
-    const deleted = await this._db
-      .delete(layout)
-      .where(and(eq(layout.id, layoutId), eq(layout.userId, userId)))
-      .returning({ id: layout.id });
-    if (deleted.length === 0) {
-      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."));
+    const deleted = await this._layouts().delete({ id: layoutId, userId })
+    if (!deleted.affected) {
+      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
     }
-    return ok(undefined);
+    return ok(undefined)
   }
 
-  private async _findByName(userId: number, name: string): Promise<LayoutRow | undefined> {
-    const rows = await this._db
-      .select()
-      .from(layout)
-      .where(and(eq(layout.userId, userId), eq(layout.name, name)))
-      .limit(1);
-    return rows[0];
+  private async _findByName(userId: number, name: string): Promise<LayoutEntity | undefined> {
+    const row = await this._layouts().findOne({ where: { userId, name } })
+    return row ?? undefined
   }
 
-  private async _findOwned(userId: number, layoutId: number): Promise<LayoutRow | undefined> {
-    const rows = await this._db
-      .select()
-      .from(layout)
-      .where(and(eq(layout.id, layoutId), eq(layout.userId, userId)))
-      .limit(1);
-    return rows[0];
+  private async _findOwned(userId: number, layoutId: number): Promise<LayoutEntity | undefined> {
+    const row = await this._layouts().findOne({ where: { id: layoutId, userId } })
+    return row ?? undefined
+  }
+
+  private _layouts(): Repository<LayoutEntity> {
+    return this._db.getRepository(LayoutEntity)
   }
 }

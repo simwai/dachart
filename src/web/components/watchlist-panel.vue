@@ -1,48 +1,57 @@
 <script setup lang="ts">
-// The watchlist: persisted per account through the API. Rows load their
-// symbol into the active pane; the add flow reuses the symbol search.
-// (No live prices here by design -- see PHASE2_REPORT: the candle store's
-// freshness semantics make per-item quotes unreliable.)
+// No live prices here by design: the candle store's freshness semantics
+// make per-item quotes unreliable.
 
-import { PhChartLine, PhCurrencyBtc, PhPlus, PhX } from "@phosphor-icons/vue";
-import { ref } from "vue";
+import { PhChartLine, PhCurrencyBtc, PhPlus, PhX } from "@phosphor-icons/vue"
+import { ref } from "vue"
 
-import type { SymbolHit } from "../../shared/api-types.js";
-import type { SymbolRef } from "../../shared/candle.js";
-import { useAuthStore } from "../stores/auth-store";
-import { useWatchlistStore } from "../stores/watchlist-store";
-import AppButton from "./app-button.vue";
-import SymbolSearch from "./symbol-search.vue";
+import type { SymbolHit } from "../../shared/api-types.js"
+import { sourceDisplayName, type SymbolRef } from "../../shared/candle.js"
+import { useAuthStore } from "../stores/auth-store"
+import { useWatchlistStore } from "../stores/watchlist-store"
+import AppButton from "./app-button.vue"
+import SymbolSearch from "./symbol-search.vue"
 
-const emit = defineEmits<{ load: [ref: SymbolRef] }>();
+interface Props {
+  overlay?: boolean
+}
 
-const auth = useAuthStore();
-const watchlist = useWatchlistStore();
+const props = withDefaults(defineProps<Props>(), { overlay: false })
 
-const _searchOpen = ref(false);
+const emit = defineEmits<{ load: [ref: SymbolRef]; close: [] }>()
+
+const auth = useAuthStore()
+const watchlist = useWatchlistStore()
+
+const _searchOpen = ref(false)
 
 function onAdd(hit: SymbolHit): void {
-  _searchOpen.value = false;
-  const token = auth.accessToken;
+  _searchOpen.value = false
+  const token = auth.accessToken
   if (token) {
-    void watchlist.add(token, { symbolId: hit.symbolId, source: hit.source });
+    void watchlist.add(token, { symbolId: hit.symbolId, source: hit.source })
   }
 }
 
-function onRemove(itemId: number): void {
-  const token = auth.accessToken;
+function onRemove(itemId: string): void {
+  const token = auth.accessToken
   if (token) {
-    void watchlist.remove(token, itemId);
+    void watchlist.remove(token, itemId)
   }
 }
 </script>
 
 <template>
   <aside
-    class="flex w-60 shrink-0 flex-col gap-1 rounded-[var(--radius-card)] border border-border bg-surface p-2"
+    :class="
+      props.overlay
+        ? 'fixed inset-0 z-40 flex w-full flex-col gap-2 overflow-y-auto bg-surface p-3'
+        : 'flex w-60 shrink-0 flex-col gap-1 rounded-[var(--radius-card)] border border-border bg-surface p-2'
+    "
     data-testid="watchlist"
+    :aria-label="props.overlay ? 'Watchlist overlay' : undefined"
   >
-    <header class="flex items-center gap-1.5">
+    <header class="flex items-center gap-1.5 max-[1100px]:min-h-11">
       <h2 class="text-[13px] font-semibold tracking-wide">Watchlist</h2>
       <span class="flex-1" />
       <div class="relative">
@@ -55,6 +64,14 @@ function onRemove(itemId: number): void {
         />
         <SymbolSearch v-if="_searchOpen" @select="onAdd" @close="_searchOpen = false" />
       </div>
+      <AppButton
+        v-if="props.overlay"
+        :icon="PhX"
+        tooltip="Close watchlist"
+        variant="ghost"
+        testid="watchlist-close"
+        @click="emit('close')"
+      />
     </header>
     <p v-if="watchlist.error" class="text-xs text-danger" role="alert">
       {{ watchlist.error }}
@@ -70,20 +87,20 @@ function onRemove(itemId: number): void {
       >
         <button
           type="button"
-          class="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-surface-muted"
+          class="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-surface-muted max-[1100px]:min-h-11"
           :data-testid="`watchlist-load-${item.symbolId}`"
           :title="`Load ${item.symbolId} into the active pane`"
           @click="emit('load', { symbolId: item.symbolId, source: item.source })"
         >
           <component
-            :is="item.source === 'bybit' ? PhCurrencyBtc : PhChartLine"
+            :is="item.source === 'yahoo' ? PhChartLine : PhCurrencyBtc"
             :size="16"
             class="shrink-0 text-muted"
             aria-hidden="true"
           />
           <span class="truncate font-medium text-fg">{{ item.symbolId }}</span>
           <span class="ml-auto shrink-0 text-[11px] uppercase tracking-wide text-muted">
-            {{ item.source === "bybit" ? "Bybit" : "Yahoo" }}
+            {{ sourceDisplayName(item.source) }}
           </span>
         </button>
         <AppButton

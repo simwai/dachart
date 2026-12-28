@@ -1,81 +1,128 @@
-// Script graphics: the engine's drawing objects (line / label / box /
-// polyline), plot fills and bgcolor bands, rendered as Lightweight
-// Charts series primitives -- the mechanism the Phase 0 drawing spike
-// proved (one primitive per layer, anchors converted to pixels at draw
-// time, drawings are data and never pixels). The item builder is pure so
-// it is testable without a chart; the primitive classes are the thin
-// canvas shell around it.
-
+// Anchors convert to pixels at draw time, never earlier: the price and
+// time scales move under the drawings. buildGraphicsItems stays pure so
+// it is testable without a chart.
 import type {
   IChartApiBase,
   ISeriesApi,
   ISeriesPrimitive,
   SeriesAttachedParameter,
   Time,
-} from "lightweight-charts";
+} from "lightweight-charts"
+
+import { z } from "zod"
 
 import type {
   PineCandle,
   PineDrawingView,
   PineFillView,
   PineSeriesView,
-} from "../../shared/pine.js";
+} from "../../shared/pine.js"
+import { placeTags, type TagBox } from "./tag-collision.js"
+
+const polylinePointsSchema = z.array(z.unknown())
+const polylinePointSchema = z.record(z.string(), z.unknown())
 
 export type GraphicsItem =
   | {
-      readonly kind: "line";
-      readonly time1: number;
-      readonly price1: number;
-      readonly time2: number;
-      readonly price2: number;
-      readonly color: string;
-      readonly width: number;
-      readonly dashed: boolean;
-      readonly extendRight: boolean;
+      readonly kind: "line"
+      readonly time1: number
+      readonly price1: number
+      readonly time2: number
+      readonly price2: number
+      readonly color: string
+      readonly width: number
+      readonly dashed: boolean
+      readonly extendRight: boolean
     }
   | {
-      readonly kind: "label";
-      readonly time: number;
-      readonly price: number;
-      readonly text: string;
-      readonly color: string;
-      readonly textColor: string;
-      readonly style: string;
-      readonly sizePx: number;
+      readonly kind: "label"
+      readonly time: number
+      readonly price: number
+      readonly text: string
+      readonly color: string
+      readonly textColor: string
+      readonly style: string
+      readonly sizePx: number
     }
   | {
-      readonly kind: "box";
-      readonly time1: number;
-      readonly price1: number;
-      readonly time2: number;
-      readonly price2: number;
-      readonly background: string;
-      readonly border: string;
+      readonly kind: "box"
+      readonly time1: number
+      readonly price1: number
+      readonly time2: number
+      readonly price2: number
+      readonly background: string
+      readonly border: string
     }
   | { readonly kind: "band"; readonly time: number; readonly color: string }
   | {
-      readonly kind: "fill";
-      readonly time: number;
-      readonly price1: number;
-      readonly price2: number;
-      readonly color: string;
-    };
+      readonly kind: "fill"
+      readonly time: number
+      readonly price1: number
+      readonly price2: number
+      readonly color: string
+    }
+  | {
+      // A plotshape/trade marker's text, drawn as a small tag at its
+      // bar instead of riding the chart library's marker layer: the
+      // library sizes marker text from the layout font and gives it
+      // no box, so a strategy's Buy/Sell/Open texts scattered across
+      // the pane at full size. The tag is the Pine size the script
+      // asked for, in the marker's own colours.
+      readonly kind: "markerLabel"
+      readonly time: number
+      /** Anchor price; absent for the pane-edge placements. */
+      readonly price?: number
+      readonly placement: "above" | "below" | "at" | "top" | "bottom"
+      /** Distance from the anchor to the tag's near edge; 4px when absent. */
+      readonly gapPx?: number
+      readonly text: string
+      readonly color: string
+      readonly textColor: string
+      readonly sizePx: number
+    }
+  | {
+      // A strategy fill's glyph, anchored to a price of its own (the
+      // invisible smoothed close at its bar) rather than to a bar
+      // extreme: the chart library's marker layer can only sit above
+      // or below a whole bar, so trade glyphs ride this primitive,
+      // where the anchor is exact.
+      readonly kind: "tradeGlyph"
+      readonly time: number
+      readonly price: number
+      readonly placement: "above" | "below"
+      readonly shape: "arrowUp" | "arrowDown" | "circle"
+      readonly color: string
+    }
 
-const DEFAULT_COLOR = "#787b86";
+const DEFAULT_COLOR = "#787b86"
 const LABEL_SIZE_PX: Readonly<Record<string, number>> = {
   tiny: 8,
   small: 9,
   normal: 10,
   large: 12,
   huge: 14,
-};
+}
+
+/** The px a Pine size name stands for, for labels and marker tags alike. */
+export function pineTextSizePx(size: string | undefined): number {
+  return LABEL_SIZE_PX[size ?? "normal"] ?? 10
+}
+
+// Trade glyph geometry: the glyph floats this far off its anchor, and
+// a tag on the same side starts past TRADE_GLYPH_CLEARANCE_PX so the
+// two never paint over each other.
+const GLYPH_GAP_PX = 3
+const GLYPH_HEIGHT_PX = 9
+const GLYPH_WIDTH_PX = 9
+const GLYPH_CIRCLE_RADIUS_PX = 3.5
+export const TRADE_GLYPH_CLEARANCE_PX = GLYPH_GAP_PX + GLYPH_HEIGHT_PX + 2
 
 function asNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
 }
 
 function asString(value: unknown): string | undefined {
-  return typeof value === "string" && value.length > 0 ? value : undefined;
+  return typeof value === "string" && value.length > 0 ? value : undefined
 }
 
 /** Resolve a drawing x coordinate (bar index or epoch ms) to epoch seconds. */
@@ -85,24 +132,24 @@ function xToSeconds(
   candles: readonly PineCandle[],
 ): number | undefined {
   if (xloc === "bar_time") {
-    return x / 1000;
+    return x / 1000
   }
-  const candle = candles[x];
-  return candle ? candle.time / 1000 : undefined;
+  const candle = candles[x]
+  return candle ? candle.time / 1000 : undefined
 }
 
 function seriesValueAt(series: PineSeriesView, index: number): number | undefined {
-  const point = series.data[index];
+  const point = series.data[index]
   if (point && "value" in point && typeof point.value === "number") {
-    return point.value;
+    return point.value
   }
-  return undefined;
+  return undefined
 }
 
 export interface GraphicsBuild {
-  readonly items: readonly GraphicsItem[];
+  readonly items: readonly GraphicsItem[]
   /** Drawing kinds this renderer does not draw (tables, linefills). */
-  readonly unrenderedKinds: readonly string[];
+  readonly unrenderedKinds: readonly string[]
 }
 
 /**
@@ -115,22 +162,22 @@ export function buildGraphicsItems(
   series: readonly PineSeriesView[],
   candles: readonly PineCandle[],
 ): GraphicsBuild {
-  const items: GraphicsItem[] = [];
-  const unrendered = new Set<string>();
+  const items: GraphicsItem[] = []
+  const unrendered = new Set<string>()
 
   for (const drawing of drawings) {
-    const props = drawing.props;
-    const xloc = asString(props["xloc"]);
+    const props = drawing.props
+    const xloc = asString(props["xloc"])
     if (drawing.kind === "line") {
-      const x1 = asNumber(props["x1"]);
-      const y1 = asNumber(props["y1"]);
-      const x2 = asNumber(props["x2"]);
-      const y2 = asNumber(props["y2"]);
-      const t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined;
-      const t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined;
+      const x1 = asNumber(props["x1"])
+      const y1 = asNumber(props["y1"])
+      const x2 = asNumber(props["x2"])
+      const y2 = asNumber(props["y2"])
+      const t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined
+      const t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined
       if (t1 !== undefined && t2 !== undefined && y1 !== undefined && y2 !== undefined) {
-        const style = asString(props["style"]) ?? "solid";
-        const extend = asString(props["extend"]) ?? "none";
+        const style = asString(props["style"]) ?? "solid"
+        const extend = asString(props["extend"]) ?? "none"
         items.push({
           kind: "line",
           time1: t1,
@@ -141,12 +188,12 @@ export function buildGraphicsItems(
           width: asNumber(props["width"]) ?? 1,
           dashed: style.includes("dashed") || style.includes("dotted"),
           extendRight: extend === "right" || extend === "both",
-        });
+        })
       }
     } else if (drawing.kind === "label") {
-      const x = asNumber(props["x"]);
-      const y = asNumber(props["y"]);
-      const time = x !== undefined ? xToSeconds(x, xloc, candles) : undefined;
+      const x = asNumber(props["x"])
+      const y = asNumber(props["y"])
+      const time = x !== undefined ? xToSeconds(x, xloc, candles) : undefined
       if (time !== undefined && y !== undefined) {
         items.push({
           kind: "label",
@@ -156,16 +203,16 @@ export function buildGraphicsItems(
           color: asString(props["color"]) ?? DEFAULT_COLOR,
           textColor: asString(props["textcolor"]) ?? "#ffffff",
           style: asString(props["style"]) ?? "label_down",
-          sizePx: LABEL_SIZE_PX[asString(props["size"]) ?? "normal"] ?? 10,
-        });
+          sizePx: pineTextSizePx(asString(props["size"])),
+        })
       }
     } else if (drawing.kind === "box") {
-      const x1 = asNumber(props["x1"]) ?? asNumber(props["left"]);
-      const y1 = asNumber(props["y1"]) ?? asNumber(props["top"]);
-      const x2 = asNumber(props["x2"]) ?? asNumber(props["right"]);
-      const y2 = asNumber(props["y2"]) ?? asNumber(props["bottom"]);
-      const t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined;
-      const t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined;
+      const x1 = asNumber(props["x1"]) ?? asNumber(props["left"])
+      const y1 = asNumber(props["y1"]) ?? asNumber(props["top"])
+      const x2 = asNumber(props["x2"]) ?? asNumber(props["right"])
+      const y2 = asNumber(props["y2"]) ?? asNumber(props["bottom"])
+      const t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined
+      const t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined
       if (t1 !== undefined && t2 !== undefined && y1 !== undefined && y2 !== undefined) {
         items.push({
           kind: "box",
@@ -175,24 +222,26 @@ export function buildGraphicsItems(
           price2: y2,
           background: asString(props["bgcolor"]) ?? asString(props["color"]) ?? DEFAULT_COLOR,
           border: asString(props["border_color"]) ?? DEFAULT_COLOR,
-        });
+        })
       }
     } else if (drawing.kind === "polyline") {
-      const points = Array.isArray(props["points"]) ? props["points"] : [];
-      const color = asString(props["color"]) ?? DEFAULT_COLOR;
-      const width = asNumber(props["width"]) ?? 1;
-      let prev: { time: number; price: number } | undefined;
+      const parsedPoints = polylinePointsSchema.safeParse(props["points"])
+      const points = parsedPoints.success ? parsedPoints.data : []
+      const color = asString(props["color"]) ?? DEFAULT_COLOR
+      const width = asNumber(props["width"]) ?? 1
+      let prev: { time: number; price: number } | undefined
       for (const raw of points) {
-        if (typeof raw !== "object" || raw === null) {
-          continue;
+        const parsedPoint = polylinePointSchema.safeParse(raw)
+        if (!parsedPoint.success) {
+          continue
         }
-        const point = raw as Record<string, unknown>;
-        const x = asNumber(point["x"]);
-        const y = asNumber(point["y"]);
+        const point = parsedPoint.data
+        const x = asNumber(point["x"])
+        const y = asNumber(point["y"])
         const time =
-          x !== undefined ? xToSeconds(x, asString(point["xloc"]) ?? xloc, candles) : undefined;
+          x !== undefined ? xToSeconds(x, asString(point["xloc"]) ?? xloc, candles) : undefined
         if (time === undefined || y === undefined) {
-          continue;
+          continue
         }
         if (prev) {
           items.push({
@@ -205,223 +254,327 @@ export function buildGraphicsItems(
             width,
             dashed: false,
             extendRight: false,
-          });
+          })
         }
-        prev = { time, price: y };
+        prev = { time, price: y }
       }
     } else {
-      unrendered.add(drawing.kind);
+      unrendered.add(drawing.kind)
     }
   }
 
-  const byKey = new Map<string, PineSeriesView>();
+  const byKey = new Map<string, PineSeriesView>()
   for (const entry of series) {
-    byKey.set(entry.id, entry);
-    byKey.set(entry.title, entry);
+    byKey.set(entry.id, entry)
+    byKey.set(entry.title, entry)
   }
   for (const fill of fills) {
-    const first = byKey.get(fill.plotId1);
-    const second = byKey.get(fill.plotId2);
+    const first = byKey.get(fill.plotId1)
+    const second = byKey.get(fill.plotId2)
     if (!first || !second) {
-      continue;
+      continue
     }
-    const count = Math.min(first.data.length, second.data.length, candles.length);
+    const count = Math.min(first.data.length, second.data.length, candles.length)
     for (let index = 0; index < count; index += 1) {
-      const price1 = seriesValueAt(first, index);
-      const price2 = seriesValueAt(second, index);
-      const candle = candles[index];
+      const price1 = seriesValueAt(first, index)
+      const price2 = seriesValueAt(second, index)
+      const candle = candles[index]
       if (price1 === undefined || price2 === undefined || !candle) {
-        continue;
+        continue
       }
-      const color = fill.colors?.[index] ?? fill.color;
+      const color = fill.colors?.[index] ?? fill.color
       if (color) {
-        items.push({ kind: "fill", time: candle.time / 1000, price1, price2, color });
+        items.push({ kind: "fill", time: candle.time / 1000, price1, price2, color })
       }
     }
   }
 
   for (const entry of series) {
     if (entry.type !== "bgcolor") {
-      continue;
+      continue
     }
     for (let index = 0; index < entry.data.length; index += 1) {
-      const point = entry.data[index];
-      const candle = candles[index];
+      const point = entry.data[index]
+      const candle = candles[index]
       if (point && "color" in point && candle) {
-        items.push({ kind: "band", time: candle.time / 1000, color: point.color });
+        items.push({ kind: "band", time: candle.time / 1000, color: point.color })
       }
     }
   }
 
-  return { items, unrenderedKinds: [...unrendered] };
+  return { items, unrenderedKinds: [...unrendered] }
 }
 
-/** The plain store the primitives read; the chart component writes it. */
 export interface GraphicsStore {
-  items: readonly GraphicsItem[];
+  items: readonly GraphicsItem[]
   /** Bar open times in epoch seconds, for the fill/band stroke pitch. */
-  barTimesSec: readonly number[];
+  barTimesSec: readonly number[]
 }
 
 interface PrimitiveOwner {
-  readonly store: GraphicsStore;
-  chart: IChartApiBase<Time> | undefined;
-  series: ISeriesApi<"Candlestick"> | undefined;
-  requestUpdate: (() => void) | undefined;
+  readonly store: GraphicsStore
+  chart: IChartApiBase<Time> | undefined
+  series: ISeriesApi<"Candlestick"> | undefined
+  requestUpdate: (() => void) | undefined
 }
 
 class GraphicsRenderer {
-  private readonly _owner: PrimitiveOwner;
-  private readonly _layer: "bottom" | "top";
+  private readonly _owner: PrimitiveOwner
+  private readonly _layer: "bottom" | "top"
 
   constructor(owner: PrimitiveOwner, layer: "bottom" | "top") {
-    this._owner = owner;
-    this._layer = layer;
+    this._owner = owner
+    this._layer = layer
   }
 
   draw(target: {
     useMediaCoordinateSpace: (
       callback: (scope: {
-        context: CanvasRenderingContext2D;
-        mediaSize: { width: number; height: number };
+        context: CanvasRenderingContext2D
+        mediaSize: { width: number; height: number }
       }) => void,
-    ) => void;
+    ) => void
   }): void {
-    const { chart, series, store } = this._owner;
+    const { chart, series, store } = this._owner
     if (!chart || !series) {
-      return;
+      return
     }
-    const timeScale = chart.timeScale();
+    const timeScale = chart.timeScale()
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
-      const toX = (time: number): number | null => timeScale.timeToCoordinate(time as Time);
-      const toY = (price: number): number | null => series.priceToCoordinate(price);
+      const toX = (time: number): number | null => timeScale.timeToCoordinate(time as Time)
+      const toY = (price: number): number | null => series.priceToCoordinate(price)
       // Bar pitch (fill strokes and bands are one bar wide) from the
       // first two bar times; falls back to a thin stroke when unknown.
-      let pitch = 3;
-      const [t0, t1] = store.barTimesSec;
+      let pitch = 3
+      const [t0, t1] = store.barTimesSec
       if (t0 !== undefined && t1 !== undefined) {
-        const x0 = toX(t0);
-        const x1 = toX(t1);
+        const x0 = toX(t0)
+        const x1 = toX(t1)
         if (x0 !== null && x1 !== null && x1 > x0) {
-          pitch = x1 - x0;
+          pitch = x1 - x0
         }
       }
-      ctx.save();
+      ctx.save()
+      // Tags are collected during the pass and painted after it, once
+      // placeTags has de-collided their boxes; everything else paints
+      // in place.
+      const tagJobs: { box: TagBox; paint: (top: number) => void }[] = []
       for (const item of store.items) {
         if (this._layer === "bottom" && item.kind !== "band" && item.kind !== "fill") {
-          continue;
+          continue
         }
         if (this._layer === "top" && (item.kind === "band" || item.kind === "fill")) {
-          continue;
+          continue
         }
         if (item.kind === "band") {
-          const x = toX(item.time);
+          const x = toX(item.time)
           if (x === null || x < -50 || x > mediaSize.width + 50) {
-            continue;
+            continue
           }
-          ctx.fillStyle = item.color;
-          ctx.fillRect(x - pitch / 2, 0, Math.max(pitch, 1), mediaSize.height);
+          ctx.fillStyle = item.color
+          ctx.fillRect(x - pitch / 2, 0, Math.max(pitch, 1), mediaSize.height)
         } else if (item.kind === "fill") {
-          const x = toX(item.time);
-          const y1 = toY(item.price1);
-          const y2 = toY(item.price2);
+          const x = toX(item.time)
+          const y1 = toY(item.price1)
+          const y2 = toY(item.price2)
           if (x === null || y1 === null || y2 === null || x < -50 || x > mediaSize.width + 50) {
-            continue;
+            continue
           }
-          ctx.strokeStyle = item.color;
-          ctx.lineWidth = Math.max(pitch, 1);
-          ctx.beginPath();
-          ctx.moveTo(x, y1);
-          ctx.lineTo(x, y2);
-          ctx.stroke();
+          ctx.strokeStyle = item.color
+          ctx.lineWidth = Math.max(pitch, 1)
+          ctx.beginPath()
+          ctx.moveTo(x, y1)
+          ctx.lineTo(x, y2)
+          ctx.stroke()
         } else if (item.kind === "line") {
-          const x1 = toX(item.time1);
-          const y1 = toY(item.price1);
-          const x2 = toX(item.time2);
-          const y2 = toY(item.price2);
+          const x1 = toX(item.time1)
+          const y1 = toY(item.price1)
+          const x2 = toX(item.time2)
+          const y2 = toY(item.price2)
           if (x1 === null || y1 === null || x2 === null || y2 === null) {
-            continue;
+            continue
           }
           if (Math.max(x1, x2) < -50 || Math.min(x1, x2) > mediaSize.width + 50) {
-            continue;
+            continue
           }
-          ctx.strokeStyle = item.color;
-          ctx.lineWidth = item.width;
-          ctx.setLineDash(item.dashed ? [5, 4] : []);
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
+          ctx.strokeStyle = item.color
+          ctx.lineWidth = item.width
+          ctx.setLineDash(item.dashed ? [5, 4] : [])
+          ctx.beginPath()
+          ctx.moveTo(x1, y1)
           if (item.extendRight && x2 !== x1) {
-            const slope = (y2 - y1) / (x2 - x1);
-            ctx.lineTo(mediaSize.width, y1 + slope * (mediaSize.width - x1));
+            const slope = (y2 - y1) / (x2 - x1)
+            ctx.lineTo(mediaSize.width, y1 + slope * (mediaSize.width - x1))
           } else {
-            ctx.lineTo(x2, y2);
+            ctx.lineTo(x2, y2)
           }
-          ctx.stroke();
-          ctx.setLineDash([]);
+          ctx.stroke()
+          ctx.setLineDash([])
         } else if (item.kind === "box") {
-          const x1 = toX(item.time1);
-          const y1 = toY(item.price1);
-          const x2 = toX(item.time2);
-          const y2 = toY(item.price2);
+          const x1 = toX(item.time1)
+          const y1 = toY(item.price1)
+          const x2 = toX(item.time2)
+          const y2 = toY(item.price2)
           if (x1 === null || y1 === null || x2 === null || y2 === null) {
-            continue;
+            continue
           }
-          const left = Math.min(x1, x2);
-          const top = Math.min(y1, y2);
-          ctx.fillStyle = item.background;
-          ctx.fillRect(left, top, Math.abs(x2 - x1), Math.abs(y2 - y1));
-          ctx.strokeStyle = item.border;
-          ctx.lineWidth = 1;
-          ctx.strokeRect(left, top, Math.abs(x2 - x1), Math.abs(y2 - y1));
+          const left = Math.min(x1, x2)
+          const top = Math.min(y1, y2)
+          ctx.fillStyle = item.background
+          ctx.fillRect(left, top, Math.abs(x2 - x1), Math.abs(y2 - y1))
+          ctx.strokeStyle = item.border
+          ctx.lineWidth = 1
+          ctx.strokeRect(left, top, Math.abs(x2 - x1), Math.abs(y2 - y1))
         } else if (item.kind === "label") {
           if (item.text.length === 0) {
-            continue;
+            continue
           }
-          const x = toX(item.time);
-          const y = toY(item.price);
+          const x = toX(item.time)
+          const y = toY(item.price)
           if (x === null || y === null || x < -60 || x > mediaSize.width + 60) {
-            continue;
+            continue
           }
-          ctx.font = `${item.sizePx}px sans-serif`;
-          const width = ctx.measureText(item.text).width + 8;
-          const height = item.sizePx + 6;
+          ctx.font = `${item.sizePx}px sans-serif`
+          const width = ctx.measureText(item.text).width + 8
+          const height = item.sizePx + 6
           const offsetY = item.style.includes("up")
             ? height / 2 + 4
             : item.style.includes("down")
               ? -height / 2 - 4
-              : 0;
-          const left = x - width / 2;
-          const top = y + offsetY - height / 2;
-          ctx.fillStyle = item.color;
-          ctx.beginPath();
-          ctx.roundRect(left, top, width, height, 3);
-          ctx.fill();
-          ctx.fillStyle = item.textColor;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(item.text, x, top + height / 2 + 0.5);
+              : 0
+          // A label anchored near a pane edge would paint past the
+          // canvas and clip mid-text; slide its box back inside.
+          const left = Math.min(Math.max(x - width / 2, 0), Math.max(mediaSize.width - width, 0))
+          const top = Math.min(
+            Math.max(y + offsetY - height / 2, 0),
+            Math.max(mediaSize.height - height, 0),
+          )
+          tagJobs.push({
+            box: { left, top, width, height },
+            paint: (placedTop: number) => {
+              ctx.fillStyle = item.color
+              ctx.beginPath()
+              ctx.roundRect(left, placedTop, width, height, 3)
+              ctx.fill()
+              ctx.fillStyle = item.textColor
+              ctx.textAlign = "center"
+              ctx.textBaseline = "middle"
+              ctx.fillText(item.text, left + width / 2, placedTop + height / 2 + 0.5)
+            },
+          })
+        } else if (item.kind === "markerLabel") {
+          if (item.text.length === 0) {
+            continue
+          }
+          const x = toX(item.time)
+          if (x === null || x < -60 || x > mediaSize.width + 60) {
+            continue
+          }
+          ctx.font = `${item.sizePx}px sans-serif`
+          const width = ctx.measureText(item.text).width + 8
+          const height = item.sizePx + 6
+          let centerY: number
+          if (item.placement === "top") {
+            centerY = height / 2 + 2
+          } else if (item.placement === "bottom") {
+            centerY = mediaSize.height - height / 2 - 2
+          } else {
+            if (item.price === undefined) {
+              continue
+            }
+            const y = toY(item.price)
+            if (y === null) {
+              continue
+            }
+            const gap = item.gapPx ?? 4
+            centerY =
+              item.placement === "above"
+                ? y - height / 2 - gap
+                : item.placement === "below"
+                  ? y + height / 2 + gap
+                  : y
+          }
+          const left = Math.min(Math.max(x - width / 2, 0), Math.max(mediaSize.width - width, 0))
+          const top = Math.min(
+            Math.max(centerY - height / 2, 0),
+            Math.max(mediaSize.height - height, 0),
+          )
+          tagJobs.push({
+            box: { left, top, width, height },
+            paint: (placedTop: number) => {
+              ctx.fillStyle = item.color
+              ctx.beginPath()
+              ctx.roundRect(left, placedTop, width, height, 3)
+              ctx.fill()
+              ctx.fillStyle = item.textColor
+              ctx.textAlign = "center"
+              ctx.textBaseline = "middle"
+              ctx.fillText(item.text, left + width / 2, placedTop + height / 2 + 0.5)
+            },
+          })
+        } else if (item.kind === "tradeGlyph") {
+          const x = toX(item.time)
+          const y = toY(item.price)
+          if (x === null || y === null || x < -60 || x > mediaSize.width + 60) {
+            continue
+          }
+          ctx.fillStyle = item.color
+          ctx.beginPath()
+          if (item.shape === "circle") {
+            const centerY =
+              item.placement === "above"
+                ? y - GLYPH_GAP_PX - GLYPH_CIRCLE_RADIUS_PX
+                : y + GLYPH_GAP_PX + GLYPH_CIRCLE_RADIUS_PX
+            ctx.arc(x, centerY, GLYPH_CIRCLE_RADIUS_PX, 0, Math.PI * 2)
+          } else if (item.shape === "arrowUp") {
+            // The tip points at the anchor, the body floats below it.
+            const tipY = y + GLYPH_GAP_PX
+            ctx.moveTo(x, tipY)
+            ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
+            ctx.lineTo(x + GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
+            ctx.closePath()
+          } else {
+            const tipY = y - GLYPH_GAP_PX
+            ctx.moveTo(x, tipY)
+            ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY - GLYPH_HEIGHT_PX)
+            ctx.lineTo(x + GLYPH_WIDTH_PX / 2, tipY - GLYPH_HEIGHT_PX)
+            ctx.closePath()
+          }
+          ctx.fill()
         }
       }
-      ctx.restore();
-    });
+      if (tagJobs.length > 0) {
+        const placed = placeTags(
+          tagJobs.map((job) => job.box),
+          mediaSize.height,
+        )
+        tagJobs.forEach((job, index) => {
+          const placement = placed[index]
+          if (placement?.visible) {
+            job.paint(placement.top)
+          }
+        })
+      }
+      ctx.restore()
+    })
   }
 }
 
 class GraphicsPaneView {
-  private readonly _renderer: GraphicsRenderer;
-  private readonly _layer: "bottom" | "top";
+  private readonly _renderer: GraphicsRenderer
+  private readonly _layer: "bottom" | "top"
 
   constructor(owner: PrimitiveOwner, layer: "bottom" | "top") {
-    this._renderer = new GraphicsRenderer(owner, layer);
-    this._layer = layer;
+    this._renderer = new GraphicsRenderer(owner, layer)
+    this._layer = layer
   }
 
   zOrder(): "bottom" | "top" {
-    return this._layer;
+    return this._layer
   }
 
   renderer(): GraphicsRenderer {
-    return this._renderer;
+    return this._renderer
   }
 }
 
@@ -430,30 +583,30 @@ class GraphicsPaneView {
  * under the candles; "top": lines, boxes, labels, over them).
  */
 export class ScriptGraphicsPrimitive implements ISeriesPrimitive {
-  private readonly _owner: PrimitiveOwner;
-  private readonly _layer: "bottom" | "top";
-  private _paneView: GraphicsPaneView | undefined;
+  private readonly _owner: PrimitiveOwner
+  private readonly _layer: "bottom" | "top"
+  private _paneView: GraphicsPaneView | undefined
 
   constructor(store: GraphicsStore, layer: "bottom" | "top") {
-    this._owner = { store, chart: undefined, series: undefined, requestUpdate: undefined };
-    this._layer = layer;
+    this._owner = { store, chart: undefined, series: undefined, requestUpdate: undefined }
+    this._layer = layer
   }
 
   attached(param: SeriesAttachedParameter<Time>): void {
-    this._owner.chart = param.chart;
-    this._owner.series = param.series as ISeriesApi<"Candlestick">;
-    this._owner.requestUpdate = param.requestUpdate;
-    this._paneView = new GraphicsPaneView(this._owner, this._layer);
+    this._owner.chart = param.chart
+    this._owner.series = param.series as ISeriesApi<"Candlestick">
+    this._owner.requestUpdate = param.requestUpdate
+    this._paneView = new GraphicsPaneView(this._owner, this._layer)
   }
 
   detached(): void {
-    this._owner.chart = undefined;
-    this._owner.series = undefined;
-    this._owner.requestUpdate = undefined;
+    this._owner.chart = undefined
+    this._owner.series = undefined
+    this._owner.requestUpdate = undefined
   }
 
   paneViews(): readonly GraphicsPaneView[] {
-    return this._paneView ? [this._paneView] : [];
+    return this._paneView ? [this._paneView] : []
   }
 
   updateAllViews(): void {
@@ -461,6 +614,6 @@ export class ScriptGraphicsPrimitive implements ISeriesPrimitive {
   }
 
   requestRedraw(): void {
-    this._owner.requestUpdate?.();
+    this._owner.requestUpdate?.()
   }
 }

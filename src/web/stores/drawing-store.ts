@@ -1,66 +1,93 @@
-// Drawing state (Pinia): the manual drawings of the active layout, across
-// all of its panes, plus the drawing tool selection. Drawings are data
-// (see shared/drawing.ts); every mutation is persisted back through the
-// API with a debounce, mirroring the layout store, so a reload restores
-// them from the server. The token is kept from load()/attachLayout() so
-// the debounced save needs no parameters.
+import { defineStore } from "pinia"
+import { computed, ref } from "vue"
 
-import { defineStore } from "pinia";
-import { computed, ref } from "vue";
+import { drawingsResponseSchema, type SaveDrawingsRequest } from "../../shared/api-types.js"
+import type { Drawing } from "../../shared/drawing.js"
+import { getJson, putJson } from "../api/http-client"
+import { createDrawingHistory, type DrawingHistory } from "../drawings/drawing-history"
+import type { SaveState } from "./layout-store"
 
-import type { DrawingsResponse, SaveDrawingsRequest } from "../../shared/api-types.js";
-import type { Drawing } from "../../shared/drawing.js";
-import { getJson, putJson } from "../api/http-client";
-import type { SaveState } from "./layout-store";
+export type { SaveState }
 
-export type { SaveState };
+export type DrawingTool =
+  "cursor" | "trendline" | "ray" | "fib" | "position-long" | "position-short" | "brush" | "eraser"
 
-/** The pointer tool: "cursor" selects and drags; the rest create drawings. */
-export type DrawingTool = "cursor" | "trendline" | "ray" | "fib";
-
-const SAVE_DEBOUNCE_MS = 700;
+const SAVE_DEBOUNCE_MS = 700
 
 export const useDrawingStore = defineStore("drawing", () => {
-  const _layoutId = ref<number | undefined>(undefined);
-  const _drawings = ref<readonly Drawing[]>([]);
-  const _tool = ref<DrawingTool>("cursor");
-  const _magnet = ref(true);
-  const _selectedId = ref<string | undefined>(undefined);
-  const _saveState = ref<SaveState>("idle");
-  const _error = ref<string | undefined>(undefined);
+  const _layoutId = ref<string | undefined>(undefined)
+  const _drawings = ref<readonly Drawing[]>([])
+  const _tool = ref<DrawingTool>("cursor")
+  const _magnet = ref(true)
+  const _selectedId = ref<string | undefined>(undefined)
+  const _saveState = ref<SaveState>("idle")
+  const _error = ref<string | undefined>(undefined)
 
-  let _token: string | undefined;
-  let _saveTimer: ReturnType<typeof setTimeout> | undefined;
+  const _history: DrawingHistory = createDrawingHistory()
+  // The history's stacks live outside Vue's reactivity, so a tick is
+  // bumped on every change and the computeds below read through it.
+  const _historyTick = ref(0)
 
-  const layoutId = computed(() => _layoutId.value);
-  const drawings = computed(() => _drawings.value);
-  const tool = computed(() => _tool.value);
-  const magnet = computed(() => _magnet.value);
-  const selectedId = computed(() => _selectedId.value);
-  const saveState = computed(() => _saveState.value);
-  const error = computed(() => _error.value);
+  let _token: string | undefined
+  let _saveTimer: ReturnType<typeof setTimeout> | undefined
+
+  const layoutId = computed(() => _layoutId.value)
+  const drawings = computed(() => _drawings.value)
+  const tool = computed(() => _tool.value)
+  const magnet = computed(() => _magnet.value)
+  const selectedId = computed(() => _selectedId.value)
+  const saveState = computed(() => _saveState.value)
+  const error = computed(() => _error.value)
+  const canUndo = computed(() => {
+    void _historyTick.value
+    return _history.canUndo
+  })
+  const canRedo = computed(() => {
+    void _historyTick.value
+    return _history.canRedo
+  })
+
+  function _touchHistory(): void {
+    _historyTick.value += 1
+  }
+
+  function _recordStep(): void {
+    _history.record(_drawings.value)
+    _touchHistory()
+  }
+
+  function _resetHistory(): void {
+    _history.reset()
+    _touchHistory()
+  }
 
   function _adopt(next: readonly Drawing[]): void {
-    _drawings.value = next;
+    _drawings.value = next
     // A selection that no longer exists is dropped, never left dangling.
     if (
       _selectedId.value !== undefined &&
       !next.some((drawing) => drawing.id === _selectedId.value)
     ) {
-      _selectedId.value = undefined;
+      _selectedId.value = undefined
     }
   }
 
-  /** Load the drawings of a saved layout and adopt them. */
-  async function load(token: string, nextLayoutId: number): Promise<void> {
-    _token = token;
-    _layoutId.value = nextLayoutId;
-    const result = await getJson<DrawingsResponse>(`/api/layouts/${nextLayoutId}/drawings`, token);
+  async function load(token: string, nextLayoutId: string): Promise<void> {
+    _token = token
+    _layoutId.value = nextLayoutId
+    const result = await getJson(
+      `/api/v1/layouts/${nextLayoutId}/drawings`,
+      drawingsResponseSchema,
+      token,
+    )
     if (!result.ok) {
-      _error.value = result.error.message;
-      return;
+      _error.value = result.error.message
+      return
     }
-    _adopt(result.value.drawings);
+    // A loaded set replaces the local one wholesale, so steps recorded
+    // against the old set would restore drawings that were never here.
+    _resetHistory()
+    _adopt(result.value.drawings)
   }
 
   /**
@@ -70,101 +97,171 @@ export const useDrawingStore = defineStore("drawing", () => {
    * set is pushed up instead of being discarded; otherwise the server
    * set wins. Calling it again for the layout already attached is a no-op.
    */
-  async function attachLayout(token: string, nextLayoutId: number): Promise<void> {
+  async function attachLayout(token: string, nextLayoutId: string): Promise<void> {
     if (_layoutId.value === nextLayoutId && _token === token) {
-      return;
+      return
     }
-    _token = token;
+    _token = token
     // Set synchronously so a concurrent call for the same layout no-ops.
-    _layoutId.value = nextLayoutId;
-    const result = await getJson<DrawingsResponse>(`/api/layouts/${nextLayoutId}/drawings`, token);
+    _layoutId.value = nextLayoutId
+    const result = await getJson(
+      `/api/v1/layouts/${nextLayoutId}/drawings`,
+      drawingsResponseSchema,
+      token,
+    )
     if (!result.ok) {
-      _error.value = result.error.message;
-      return;
+      _error.value = result.error.message
+      return
     }
     if (result.value.drawings.length === 0 && _drawings.value.length > 0) {
-      _scheduleSave();
-      return;
+      // The local set (and its history) survives: it is pushed up as
+      // this layout's set, not replaced by the server's empty one.
+      _scheduleSave()
+      return
     }
-    _adopt(result.value.drawings);
+    _resetHistory()
+    _adopt(result.value.drawings)
   }
 
   function addDrawing(drawing: Drawing): void {
-    _drawings.value = [..._drawings.value, drawing];
+    _recordStep()
+    _drawings.value = [..._drawings.value, drawing]
     // The new drawing becomes the selection, so its handles show at once.
-    _selectedId.value = drawing.id;
-    _scheduleSave();
+    _selectedId.value = drawing.id
+    _scheduleSave()
   }
 
   function updateDrawing(drawing: Drawing): void {
-    _drawings.value = _drawings.value.map((entry) => (entry.id === drawing.id ? drawing : entry));
-    _scheduleSave();
+    const existing = _drawings.value.find((entry) => entry.id === drawing.id)
+    if (existing === undefined) {
+      return
+    }
+    // A drag that ends where it started emits an equal drawing; without
+    // this guard it would burn an undo step on a change that never
+    // happened, and the undo after it would appear to do nothing.
+    if (JSON.stringify(existing) === JSON.stringify(drawing)) {
+      return
+    }
+    _recordStep()
+    _drawings.value = _drawings.value.map((entry) => (entry.id === drawing.id ? drawing : entry))
+    _scheduleSave()
   }
 
   function removeDrawing(id: string): void {
-    _drawings.value = _drawings.value.filter((entry) => entry.id !== id);
-    if (_selectedId.value === id) {
-      _selectedId.value = undefined;
+    if (!_drawings.value.some((entry) => entry.id === id)) {
+      return
     }
-    _scheduleSave();
+    _recordStep()
+    _drawings.value = _drawings.value.filter((entry) => entry.id !== id)
+    if (_selectedId.value === id) {
+      _selectedId.value = undefined
+    }
+    _scheduleSave()
   }
 
   function removeSelected(): void {
     if (_selectedId.value !== undefined) {
-      removeDrawing(_selectedId.value);
+      removeDrawing(_selectedId.value)
     }
   }
 
+  function removeAllInPane(paneIndex: number): void {
+    const next = _drawings.value.filter((drawing) => drawing.paneIndex !== paneIndex)
+    if (next.length === _drawings.value.length) {
+      return
+    }
+    _recordStep()
+    // _adopt also drops a selection pointing at a removed drawing.
+    _adopt(next)
+    _scheduleSave()
+  }
+
+  /**
+   * Bracket a burst of mutations that is one user action: an eraser
+   * stroke removes one drawing per emit, and without the bracket each
+   * removal would land as its own undo step. The chart emits the pair
+   * around the stroke; the history collapses everything inside.
+   */
+  function beginDrawingBatch(): void {
+    _history.beginGroup()
+  }
+
+  function endDrawingBatch(): void {
+    _history.endGroup()
+    _touchHistory()
+  }
+
+  function undo(): void {
+    const previous = _history.undo(_drawings.value)
+    if (previous === undefined) {
+      return
+    }
+    _touchHistory()
+    // _adopt drops a selection the restored set no longer contains.
+    _adopt(previous)
+    _scheduleSave()
+  }
+
+  function redo(): void {
+    const next = _history.redo(_drawings.value)
+    if (next === undefined) {
+      return
+    }
+    _touchHistory()
+    _adopt(next)
+    _scheduleSave()
+  }
+
   function select(id: string | undefined): void {
-    _selectedId.value = id;
+    _selectedId.value = id
   }
 
   function setTool(next: DrawingTool): void {
-    _tool.value = next;
+    _tool.value = next
   }
 
   function toggleMagnet(): void {
-    _magnet.value = !_magnet.value;
+    _magnet.value = !_magnet.value
   }
 
-  /** The drawings of one pane of the layout, in creation order. */
   function drawingsForPane(index: number): readonly Drawing[] {
-    return _drawings.value.filter((drawing) => drawing.paneIndex === index);
+    return _drawings.value.filter((drawing) => drawing.paneIndex === index)
   }
 
   function _scheduleSave(): void {
     if (_layoutId.value === undefined) {
-      return;
+      return
     }
-    _saveState.value = "saving";
+    _saveState.value = "saving"
     if (_saveTimer) {
-      clearTimeout(_saveTimer);
+      clearTimeout(_saveTimer)
     }
     _saveTimer = setTimeout(() => {
-      void _save();
-    }, SAVE_DEBOUNCE_MS);
+      void _save()
+    }, SAVE_DEBOUNCE_MS)
   }
 
   async function _save(): Promise<void> {
-    const token = _token;
-    const targetId = _layoutId.value;
+    const token = _token
+    const targetId = _layoutId.value
     if (token === undefined || targetId === undefined) {
-      return;
+      return
     }
-    const body: SaveDrawingsRequest = { drawings: _drawings.value };
-    const result = await putJson<DrawingsResponse>(
-      `/api/layouts/${targetId}/drawings`,
+    const body: SaveDrawingsRequest = { drawings: _drawings.value }
+    const result = await putJson(
+      `/api/v1/layouts/${targetId}/drawings`,
       body,
+      drawingsResponseSchema,
       token,
-    );
+    )
     if (!result.ok) {
-      _saveState.value = "error";
-      _error.value = result.error.message;
-      return;
+      _saveState.value = "error"
+      _error.value = result.error.message
+      return
     }
     // The response echoes the set just sent; local state is the newer
     // truth (edits may have landed during the flight), so it is not adopted.
-    _saveState.value = "saved";
+    _saveState.value = "saved"
   }
 
   return {
@@ -175,15 +272,22 @@ export const useDrawingStore = defineStore("drawing", () => {
     selectedId,
     saveState,
     error,
+    canUndo,
+    canRedo,
     load,
     attachLayout,
     addDrawing,
     updateDrawing,
     removeDrawing,
     removeSelected,
+    removeAllInPane,
+    beginDrawingBatch,
+    endDrawingBatch,
+    undo,
+    redo,
     select,
     setTool,
     toggleMagnet,
     drawingsForPane,
-  };
-});
+  }
+})

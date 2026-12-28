@@ -1,75 +1,71 @@
 <script setup lang="ts">
-// The Pine debugger panel (Phase 4): run-to-point controls and the
-// variable inspection view. The semantics are stated in the panel
-// itself, because they are not a conventional debugger's: every action
-// RE-RUNS the script from bar 0 to the target point (there is no
-// paused process to resume), and a mid-bar halt shows values as of the
-// last executed statement. Controls are icon buttons per the button
-// rule; stepping and continuing are fresh runs under the hood.
+import { PhArrowLineRight, PhFlag, PhPlay, PhSkipForward, PhStop } from "@phosphor-icons/vue"
+import { computed, ref } from "vue"
 
-import { PhArrowLineRight, PhFlag, PhPlay, PhSkipForward, PhStop } from "@phosphor-icons/vue";
-import { computed, ref } from "vue";
-
-import type { PineDebugHaltView, PineErrorView } from "../../shared/pine.js";
-import type { PineDebugStatus } from "../stores/pine-store";
-import AppButton from "./app-button.vue";
+import type { PineDebugHaltView, PineErrorView } from "../../shared/pine.js"
+import type { PineDebugStatus } from "../stores/pine-store"
+import AppButton from "./app-button.vue"
 
 interface Props {
-  status: PineDebugStatus;
-  halt: PineDebugHaltView | undefined;
-  errors: readonly PineErrorView[];
-  /** Number of closed bars a debug run can target. */
-  barCount: number;
-  breakpointCount: number;
+  status: PineDebugStatus
+  halt: PineDebugHaltView | undefined
+  errors: readonly PineErrorView[]
+  barCount: number
+  breakpointCount: number
 }
 
-const props = defineProps<Props>();
+const props = defineProps<Props>()
 
 const emit = defineEmits<{
-  start: [];
-  continue: [];
-  step: [];
-  runToBar: [bar: number];
-  stop: [];
-}>();
+  start: []
+  continue: []
+  step: []
+  runToBar: [bar: number]
+  stop: []
+}>()
 
-const _targetBar = ref(0);
+const _targetBar = ref(0)
 
-const _busy = computed(() => props.status === "running");
-const _hasHalt = computed(() => props.halt !== undefined);
-const _canStep = computed(() => _hasHalt.value && (props.halt?.bar ?? 0) + 1 < props.barCount);
-const _canRunToBar = computed(() => _targetBar.value >= 0 && _targetBar.value < props.barCount);
+const _busy = computed(() => props.status === "running")
+const _hasHalt = computed(() => props.halt !== undefined)
+const _canStep = computed(() => _hasHalt.value && (props.halt?.bar ?? 0) + 1 < props.barCount)
+const _canRunToBar = computed(() => _targetBar.value >= 0 && _targetBar.value < props.barCount)
 
 const _haltLabel = computed(() => {
-  const halt = props.halt;
+  const halt = props.halt
   if (!halt) {
-    return "";
+    return ""
   }
   return halt.line !== null
     ? `Bar ${halt.bar} · line ${halt.line} (mid-bar, values as of the last executed statement)`
-    : `Bar ${halt.bar} · end of bar`;
-});
+    : `Bar ${halt.bar} · end of bar`
+})
 
 function formatValue(value: number | string | boolean | null): string {
   if (value === null) {
-    return "na";
+    return "na"
   }
   if (typeof value === "number") {
     if (Number.isInteger(value)) {
-      return String(value);
+      return String(value)
     }
-    return String(Number(value.toFixed(6)));
+    return String(Number(value.toFixed(6)))
   }
-  return String(value);
+  // Long strings (an array local serialises to its full contents) would
+  // flood the row; the cell's title keeps the complete value available.
+  if (typeof value === "string" && value.length > 100) {
+    return `${value.slice(0, 100)}…`
+  }
+  return String(value)
 }
 
 function formatTime(timeMs: number): string {
-  return new Date(timeMs).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+  return new Date(timeMs).toISOString().replace("T", " ").slice(0, 16) + " UTC"
 }
 
 function onRunToBar(): void {
   if (_canRunToBar.value) {
-    emit("runToBar", Math.floor(_targetBar.value));
+    emit("runToBar", Math.floor(_targetBar.value))
   }
 }
 </script>
@@ -191,10 +187,13 @@ function onRunToBar(): void {
               class="border-b border-border/50 last:border-0"
               :data-testid="`debug-var-${variable.name}`"
             >
-              <td class="px-2 py-1 font-mono text-fg">{{ variable.name }}</td>
+              <!-- break-all: an unbreakable name must wrap, never widen
+                   the table and push the value column out of view. -->
+              <td class="break-all px-2 py-1 font-mono text-fg">{{ variable.name }}</td>
               <td
                 class="numeric px-2 py-1 text-right"
                 :class="variable.value === null ? 'text-muted' : 'text-fg'"
+                :title="typeof variable.value === 'string' ? variable.value : undefined"
               >
                 {{ formatValue(variable.value) }}
               </td>

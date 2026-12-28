@@ -1,11 +1,10 @@
-// Built-in example scripts, offered in the editor so a fresh account can
-// run something before saving anything. Client-side constants: loading a
-// sample fills the draft; it persists only when the user saves it.
+// Loading a sample fills the editor draft only; it persists when the
+// user saves it.
 
 export interface SampleScript {
-  readonly id: string;
-  readonly name: string;
-  readonly source: string;
+  readonly id: string
+  readonly name: string
+  readonly source: string
 }
 
 export const SAMPLE_SCRIPTS: readonly SampleScript[] = [
@@ -45,4 +44,4 @@ if ta.crossunder(fast, slow)
     strategy.entry("Short", strategy.short)
 `,
   },
-];
+]

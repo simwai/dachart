@@ -1,11 +1,11 @@
-import pluginVue from "eslint-plugin-vue";
-import tseslint from "typescript-eslint";
+import pluginVue from "eslint-plugin-vue"
+import tseslint from "typescript-eslint"
 
 // Flat config: TypeScript rules for sources, Vue rules for SFCs.
 // Prettier owns formatting; ESLint owns correctness only.
 export default tseslint.config(
   {
-    ignores: ["dist/**", "dist-server/**", "node_modules/**", "drizzle/**", "data/**"],
+    ignores: ["dist/**", "dist-server/**", "node_modules/**", "data/**"],
   },
   ...tseslint.configs.recommended,
   ...pluginVue.configs["flat/recommended"],
@@ -19,6 +19,9 @@ export default tseslint.config(
   },
   {
     rules: {
+      // No semicolons in this codebase; Prettier (semi: false) owns that,
+      // so the core rule stays off and never fights the formatter.
+      semi: "off",
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/consistent-type-imports": "error",
       "vue/multi-word-component-names": "off",
@@ -37,4 +40,4 @@ export default tseslint.config(
       "vue/require-default-prop": "off",
     },
   },
-);
+)
