@@ -11,7 +11,7 @@ import { computeFundingReport } from "../src/shared/funding.js"
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "../src/shared/pine.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
 import { HttpProblem } from "../src/server/errors.js"
-import { PaperEvaluator } from "../src/server/paper/paper-evaluator.js"
+import { nextCloseDelayMs, PaperEvaluator } from "../src/server/paper/paper-evaluator.js"
 import { PaperInstanceEntity } from "../src/server/paper/paper-entities.js"
 import {
   createPaperDatabase,
@@ -97,6 +97,7 @@ class FixtureFunding {
 
 const scripts = new Map<number, { name: string; source: string }>([
   [1, { name: "Paper Fixture EMA Cross", source: STRATEGY_SOURCE }],
+  [2, { name: "Paper Fixture EMA Cross (editable)", source: STRATEGY_SOURCE }],
 ])
 
 const scriptSource = {
@@ -121,8 +122,8 @@ function makeEvaluator(funding: FixtureFunding): PaperEvaluator {
   })
 }
 
-async function startInstanceAtFirstBar(): Promise<string> {
-  const created = await service.create(7, {
+async function startInstanceAtFirstBar(userId = 7): Promise<string> {
+  const created = await service.create(userId, {
     scriptId: "1",
     symbolId: "BTCUSDT",
     source: "bybit",
@@ -132,7 +133,7 @@ async function startInstanceAtFirstBar(): Promise<string> {
   if (!created.ok) {
     throw new Error(`create failed: ${created.error.message}`)
   }
-  const started = await service.start(7, created.value.id)
+  const started = await service.start(userId, created.value.id)
   if (!started.ok) {
     throw new Error(`start failed: ${started.error.message}`)
   }
@@ -270,6 +271,153 @@ describe("paper engine vs the tester (spec §8.1)", () => {
     expect(position).not.toBeNull()
     expect(position?.entryTimeMs).toBe(firstTrade.entryTimeMs)
   }, 180_000)
+})
+
+describe("wind-down stop (spec §12.2)", () => {
+  it("trades the open position to its end, books no new entries, and accrues funding until the exit", async () => {
+    const evaluator = makeEvaluator(new FixtureFunding(FUNDING_POINTS))
+    const instanceId = await startInstanceAtFirstBar()
+    const tester = testerRun()
+    const firstTrade = tester.trades[0] as (typeof tester.trades)[number]
+    // Drive until the first position is booked open.
+    await evaluator.evaluateOnce(firstTrade.entryTimeMs + STEP_MS)
+    const atStop = await service.detail(7, instanceId)
+    if (!atStop.ok) {
+      throw new Error("detail failed")
+    }
+    expect(atStop.value.instance.position?.entryTimeMs).toBe(firstTrade.entryTimeMs)
+    expect(atStop.value.funding.length).toBe(0)
+
+    const stopping = await service.stop(7, instanceId)
+    if (!stopping.ok) {
+      throw new Error("stop failed")
+    }
+    expect(stopping.value.status).toBe("stopping")
+    expect(stopping.value.position).not.toBeNull()
+
+    await driveTo(evaluator, BAR_COUNT - 1)
+    const detail = await service.detail(7, instanceId)
+    if (!detail.ok) {
+      throw new Error("detail failed")
+    }
+    // Terminally stopped, flat, with the wind-down in the log.
+    expect(detail.value.instance.status).toBe("stopped")
+    expect(detail.value.instance.stoppedAt).not.toBeNull()
+    expect(detail.value.instance.position).toBeNull()
+    expect(detail.value.events.some((event) => event.type === "stopping")).toBe(true)
+    expect(detail.value.events.some((event) => event.type === "stopped")).toBe(true)
+    // Exactly one booked trade: the position that was open at the
+    // stop, closed by the strategy's own exit at the engine's price.
+    expect(detail.value.trades.length).toBe(1)
+    const booked = detail.value.trades[0] as (typeof detail.value.trades)[number]
+    expect(booked.entryTimeMs).toBe(firstTrade.entryTimeMs)
+    expect(booked.exitTimeMs).toBe(firstTrade.exitTimeMs)
+    expect(booked.exitPrice).toBeCloseTo(firstTrade.exitPrice, 8)
+    expect(booked.pnl).toBeCloseTo(firstTrade.pnl, 6)
+    // Funding accrued while the position wound down (none existed at
+    // the stop) and stopped at the exit bar.
+    expect(detail.value.funding.length).toBeGreaterThan(0)
+    for (const line of detail.value.funding) {
+      expect(line.settledAtMs).toBeGreaterThan(firstTrade.entryTimeMs)
+      expect(line.settledAtMs).toBeLessThanOrEqual(firstTrade.exitTimeMs)
+    }
+    expect(booked.fundingTotal).not.toBeNull()
+    // The ledger identity holds to the cent: capital + trade + funding.
+    const fundingSum = detail.value.funding.reduce((sum, line) => sum + (line.amount ?? 0), 0)
+    expect(detail.value.instance.cash).toBeCloseTo(10_000 + booked.pnl + fundingSum, 6)
+    expect(detail.value.instance.equity).toBeCloseTo(detail.value.instance.cash, 6)
+    // The export carries the wound-down trade.
+    const exported = await service.exportCsv(7, instanceId)
+    if (!exported.ok) {
+      throw new Error("export failed")
+    }
+    expect(exported.value.content).toContain("DaChart Paper Trading export")
+    const tradeRows = exported.value.content
+      .split("\n")
+      .filter((line) => line.includes(booked.entryPrice.toFixed(2)))
+    expect(tradeRows.length).toBe(1)
+  }, 180_000)
+
+  it("survives a service restart mid-series with the uninterrupted result (spec §8.2)", async () => {
+    const evaluator = makeEvaluator(new FixtureFunding([]))
+    const instanceId = await startInstanceAtFirstBar(8)
+    await driveTo(evaluator, 120)
+    // A restart is a new service and evaluator over the same
+    // database; nothing else carries over.
+    const restarted = new PaperService(db, scriptSource, {
+      maxRunningPerUser: 5,
+      maxInstancesPerUser: 25,
+      maxRunningGlobal: 200,
+      warmupBars: 1000,
+    })
+    const evaluator2 = new PaperEvaluator(
+      restarted,
+      new FixtureCandles(fixtureCandles()),
+      new FixtureFunding([]),
+      {
+        tickMs: 30_000,
+        warmupBars: 1000,
+        maxRunMs: 10_000,
+      },
+    )
+    await driveTo(evaluator2, BAR_COUNT - 1)
+    const tester = testerRun()
+    const detail = await restarted.detail(8, instanceId)
+    if (!detail.ok) {
+      throw new Error("detail failed")
+    }
+    expect(detail.value.trades.length).toBe(tester.trades.length)
+    const tradeSum = tester.trades.reduce((sum, trade) => sum + trade.pnl, 0)
+    expect(detail.value.instance.cash).toBeCloseTo(10_000 + tradeSum, 6)
+  }, 180_000)
+
+  it("keeps trading its snapshot when the saved script is edited and deleted (spec §7.1)", async () => {
+    const evaluator = makeEvaluator(new FixtureFunding([]))
+    const created = await service.create(9, {
+      scriptId: "2",
+      symbolId: "BTCUSDT",
+      source: "bybit",
+      timeframe: "15m",
+      properties: { initial_capital: 10_000 },
+    })
+    if (!created.ok) {
+      throw new Error("create failed")
+    }
+    const instanceId = created.value.id
+    expect((await service.start(9, instanceId)).ok).toBe(true)
+    await db
+      .getRepository(PaperInstanceEntity)
+      .update({ id: instanceId }, { startedBarMs: FIRST_BAR_MS - STEP_MS })
+    // The saved script is replaced by something else entirely, then
+    // deleted: the instance's snapshot must be unaffected either way.
+    scripts.set(2, {
+      name: "Something Else",
+      source: '//@version=5\nindicator("Nope")\nplot(close)',
+    })
+    await driveTo(evaluator, 120)
+    scripts.delete(2)
+    await driveTo(evaluator, BAR_COUNT - 1)
+    const tester = testerRun()
+    const detail = await service.detail(9, instanceId)
+    if (!detail.ok) {
+      throw new Error("detail failed")
+    }
+    expect(detail.value.instance.name).toBe("Paper Fixture EMA Cross (editable)")
+    expect(detail.value.trades.length).toBe(tester.trades.length)
+  }, 180_000)
+})
+
+describe("next-close scheduling", () => {
+  it("wakes just past the soonest close among the active timeframes", () => {
+    const now = FIRST_BAR_MS + 5 * 60_000
+    // 10 minutes remain in the current 15m bar; the buffer rides on top.
+    expect(nextCloseDelayMs(["15m"], now, 3_600_000)).toBe(10 * 60_000 + 2_000)
+    // A daily group alone does not shorten the 15m wake-up, and the
+    // fallback caps everything.
+    expect(nextCloseDelayMs(["15m", "1d"], now, 30_000)).toBe(30_000)
+    expect(nextCloseDelayMs([], now, 30_000)).toBe(30_000)
+    expect(nextCloseDelayMs(["bogus"], now, 30_000)).toBe(30_000)
+  })
 })
 
 describe("funding (spec §8.1(ii) and §8.5)", () => {

@@ -1,6 +1,9 @@
 import { Hono, type Context } from "hono"
 
-import { createPaperInstanceRequestSchema } from "../../shared/paper.js"
+import {
+  createPaperInstanceRequestSchema,
+  updatePaperInstanceRequestSchema,
+} from "../../shared/paper.js"
 import { verifyAccessToken } from "../auth/token.js"
 import { HttpProblem, problemFromUnknown, type ProblemDetails } from "../errors.js"
 import type { PaperService } from "./paper-service.js"
@@ -100,6 +103,38 @@ export function createPaperApp(deps: PaperHttpDependencies): Hono {
   app.get("/api/v1/paper/instances/:id", async (c) => {
     const userId = await requireUserId(deps, c)
     const result = await deps.service.detail(userId, c.req.param("id"))
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    return jsonResponse(200, result.value)
+  })
+
+  app.get("/api/v1/paper/instances/:id/export.csv", async (c) => {
+    const userId = await requireUserId(deps, c)
+    const result = await deps.service.exportCsv(userId, c.req.param("id"))
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    return new Response(result.value.content, {
+      status: 200,
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="${result.value.filename}"`,
+      },
+    })
+  })
+
+  app.patch("/api/v1/paper/instances/:id", async (c) => {
+    const userId = await requireUserId(deps, c)
+    const parsed = updatePaperInstanceRequestSchema.safeParse(await readJsonBody(c))
+    if (!parsed.success) {
+      throw new HttpProblem(
+        400,
+        "Invalid Body",
+        "Expected a JSON object with optional inputs and properties.",
+      )
+    }
+    const result = await deps.service.update(userId, c.req.param("id"), parsed.data)
     if (!result.ok) {
       return problemResponse(c, result.error.toProblem(c.req.path))
     }

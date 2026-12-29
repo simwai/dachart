@@ -21,7 +21,8 @@ import { createPaperDatabase, migratePaperDatabase } from "./paper-db.js"
 import { PaperEvaluator } from "./paper-evaluator.js"
 import { createPaperApp } from "./paper-http.js"
 import { PaperService } from "./paper-service.js"
-import type { CandleSource } from "../../shared/candle.js"
+import { closedSeries } from "../../shared/alert.js"
+import { timeframeMs, type CandleSource } from "../../shared/candle.js"
 
 const SHUTDOWN_TIMEOUT_MS = 5_000
 
@@ -99,6 +100,27 @@ async function start(): Promise<void> {
       maxInstancesPerUser: config.maxInstancesPerUser,
       maxRunningGlobal: config.maxRunningGlobal,
       warmupBars: config.warmupBars,
+    },
+    {
+      // The start-time watermark (spec §4.3): the latest bar the
+      // market has already closed when the instance starts.
+      async latestClosedBarMs(target) {
+        const step = timeframeMs(target.timeframe)
+        if (step === undefined) {
+          return null
+        }
+        const history = await candleStore.cryptoHistory(
+          target.symbolId,
+          target.timeframe,
+          2,
+          target.source as CandleSource,
+        )
+        if (!history.ok) {
+          return null
+        }
+        const closed = closedSeries(history.value, step, Date.now())
+        return closed[closed.length - 1]?.timeMs ?? null
+      },
     },
   )
   const evaluator = new PaperEvaluator(service, candleStore, fundingStore, {

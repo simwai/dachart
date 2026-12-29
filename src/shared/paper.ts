@@ -26,7 +26,13 @@ export const PAPER_WARMUP_BARS = 1000
  * group instead of the service. */
 export const PAPER_MAX_RUN_MS = 10_000
 
-export const PAPER_INSTANCE_STATUSES = ["running", "paused", "stopped", "error"] as const
+export const PAPER_INSTANCE_STATUSES = [
+  "running",
+  "paused",
+  "stopping",
+  "stopped",
+  "error",
+] as const
 export type PaperInstanceStatus = (typeof PAPER_INSTANCE_STATUSES)[number]
 
 export const paperPositionSchema = z.object({
@@ -121,6 +127,7 @@ export const paperEventViewSchema = z.object({
     "started",
     "paused",
     "resumed",
+    "stopping",
     "stopped",
     "replayed",
     "gap",
@@ -141,6 +148,9 @@ export const paperDetailResponseSchema = z.object({
       current: z.union([z.number(), z.string(), z.boolean()]),
     }),
   ),
+  // The detail view's equity page: the full booked curve, where the
+  // list view's curve is a 60-point thumbnail of the same rows.
+  equity: z.array(z.object({ timeMs: z.number(), equity: z.number() })),
   trades: z.array(paperTradeViewSchema),
   funding: z.array(paperFundingViewSchema),
   events: z.array(paperEventViewSchema),
@@ -158,3 +168,9 @@ export const createPaperInstanceRequestSchema = z.object({
   properties: testerPropertiesSchema.optional(),
 })
 export type CreatePaperInstanceRequest = z.infer<typeof createPaperInstanceRequestSchema>
+
+export const updatePaperInstanceRequestSchema = z.object({
+  inputs: z.record(z.string(), paperInputValueSchema).optional(),
+  properties: testerPropertiesSchema.optional(),
+})
+export type UpdatePaperInstanceRequest = z.infer<typeof updatePaperInstanceRequestSchema>
