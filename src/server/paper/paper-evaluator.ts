@@ -1,0 +1,540 @@
+import { from, type Result } from "super-result"
+
+import type { FundingRatePoint } from "../../shared/api-types.js"
+import { closedSeries } from "../../shared/alert.js"
+import { timeframeMs, type Candle, type CandleSource } from "../../shared/candle.js"
+import type { PineInputValue, PineRunResult } from "../../shared/pine.js"
+import type { PaperPosition } from "../../shared/paper.js"
+import type { TesterProperties } from "../../shared/tester-properties.js"
+import { PaperExecutionAdapter, type OrderIntent, type PaperLedgerView } from "./paper-adapter.js"
+import type { PaperInstanceEntity } from "./paper-entities.js"
+import { runStrategy } from "./paper-runner.js"
+import {
+  groupKeyOf,
+  type BookedEvent,
+  type BookedFunding,
+  type BookedPosition,
+  type BookedTrade,
+  type EvaluationBooking,
+  type PaperService,
+} from "./paper-service.js"
+
+export interface PaperCandleSource {
+  cryptoHistory(
+    symbolId: string,
+    timeframe: string,
+    limit: number,
+    source: CandleSource,
+  ): Promise<Result<readonly Candle[], Error>>
+}
+
+export interface PaperFundingSource {
+  history(
+    symbolId: string,
+    sinceMs: number,
+    untilMs: number,
+    source: CandleSource,
+  ): Promise<Result<readonly FundingRatePoint[], Error>>
+}
+
+export interface PaperEvaluatorConfig {
+  readonly tickMs: number
+  readonly warmupBars: number
+  readonly maxRunMs: number
+}
+
+const MAX_CONCURRENT_GROUPS = 2
+
+interface RunGroup {
+  readonly key: string
+  readonly instances: PaperInstanceEntity[]
+}
+
+/**
+ * The alert evaluator's loop with a fuller result: on each tick, every
+ * running instance group gets one full re-run over the closed series,
+ * and each instance books the trades its ledger has not seen yet.
+ * Evaluation is a pure function of (source, inputs, properties,
+ * candles), so a missed tick is not a missed trade — the next
+ * evaluation's diff simply spans more bars.
+ *
+ * simplify: one fixed tick for every group instead of the spec's
+ * per-group next-close timers. Ceiling: the shortest timeframe is
+ * 15m, so a 30 s tick bounds the fill-detection delay well inside one
+ * bar; upgrade path is a per-group timer wheel once 1m or denser
+ * instance counts make the fixed tick the bottleneck.
+ */
+export class PaperEvaluator {
+  private readonly _service: PaperService
+  private readonly _candles: PaperCandleSource
+  private readonly _funding: PaperFundingSource
+  private readonly _config: PaperEvaluatorConfig
+  private _timer: ReturnType<typeof setInterval> | undefined
+  private _running = false
+
+  constructor(
+    service: PaperService,
+    candles: PaperCandleSource,
+    funding: PaperFundingSource,
+    config: PaperEvaluatorConfig,
+  ) {
+    this._service = service
+    this._candles = candles
+    this._funding = funding
+    this._config = config
+  }
+
+  start(): void {
+    if (this._timer !== undefined) {
+      return
+    }
+    this._timer = setInterval(() => {
+      void from(this.evaluateOnce(Date.now()))
+    }, this._config.tickMs)
+  }
+
+  stop(): void {
+    if (this._timer !== undefined) {
+      clearInterval(this._timer)
+      this._timer = undefined
+    }
+  }
+
+  async evaluateOnce(nowMs: number): Promise<void> {
+    if (this._running) {
+      return
+    }
+    this._running = true
+    try {
+      const running = await this._service.listRunning()
+      const groups = new Map<string, PaperInstanceEntity[]>()
+      for (const instance of running) {
+        const key = groupKeyOf(instance)
+        const group = groups.get(key)
+        if (group) {
+          group.push(instance)
+        } else {
+          groups.set(key, [instance])
+        }
+      }
+      const queue = [...groups.entries()].map(([key, instances]) => ({ key, instances }))
+      const workers: Promise<void>[] = []
+      for (let index = 0; index < Math.min(MAX_CONCURRENT_GROUPS, queue.length); index += 1) {
+        workers.push(
+          (async () => {
+            for (;;) {
+              const group = queue.shift()
+              if (group === undefined) {
+                return
+              }
+              // One group's failure must not starve the rest of the tick.
+              await from(this._evaluateGroup(group, nowMs))
+            }
+          })(),
+        )
+      }
+      await Promise.all(workers)
+    } finally {
+      this._running = false
+    }
+  }
+
+  private async _evaluateGroup(group: RunGroup, nowMs: number): Promise<void> {
+    const first = group.instances[0]
+    if (first === undefined) {
+      return
+    }
+    const step = timeframeMs(first.timeframe)
+    if (step === undefined) {
+      return
+    }
+    const source = first.source as CandleSource
+    const history = await this._candles.cryptoHistory(
+      first.symbolId,
+      first.timeframe,
+      this._config.warmupBars,
+      source,
+    )
+    if (!history.ok) {
+      for (const instance of group.instances) {
+        await this._service.recordEvaluationError(
+          instance.id,
+          `Candles unavailable for ${first.symbolId} ${first.timeframe}.`,
+        )
+      }
+      return
+    }
+    const closed = closedSeries(history.value, step, nowMs)
+    const latest = closed[closed.length - 1]
+    if (latest === undefined) {
+      return
+    }
+    const pending = group.instances.filter(
+      (instance) =>
+        instance.lastEvaluatedBarMs === null || instance.lastEvaluatedBarMs < latest.timeMs,
+    )
+    if (pending.length === 0) {
+      return
+    }
+    const inputs = parseJson<Record<string, PineInputValue>>(first.inputs, {})
+    const properties = parseJson<TesterProperties>(first.properties, {})
+    const startedAt = Date.now()
+    const run = runStrategy(
+      first.sourceSnapshot,
+      first.symbolId,
+      first.timeframe,
+      closed,
+      inputs,
+      properties,
+    )
+    if (!run.ok) {
+      for (const instance of pending) {
+        await this._service.recordEvaluationError(instance.id, "The strategy run failed.")
+      }
+      return
+    }
+    const result = run.value
+    const firstError = result.errors.find((error) => error.severity === "error")
+    if (firstError !== undefined) {
+      // The watermark stays: a failing script stalls its own group
+      // instead of silently skipping bars it never evaluated.
+      for (const instance of pending) {
+        await this._service.recordEvaluationError(
+          instance.id,
+          `The strategy fails to run: ${firstError.message}`,
+        )
+      }
+      return
+    }
+    const elapsedMs = Date.now() - startedAt
+    if (elapsedMs > this._config.maxRunMs) {
+      for (const instance of pending) {
+        await this._service.recordEvaluationError(
+          instance.id,
+          `The strategy run took ${elapsedMs} ms, over the ${this._config.maxRunMs} ms budget.`,
+        )
+      }
+      return
+    }
+    for (const instance of pending) {
+      await from(this._bookInstance(instance, result, closed, latest, step))
+    }
+  }
+
+  private async _bookInstance(
+    instance: PaperInstanceEntity,
+    result: PineRunResult,
+    closed: readonly Candle[],
+    latest: Candle,
+    step: number,
+  ): Promise<void> {
+    const booked = await this._service.bookedState(instance.id)
+    const strategyPosition = toPosition(result)
+    if (instance.startedBarMs === null) {
+      // First evaluation after start: the warmup run establishes the
+      // strategy's state and the equity baseline, and books nothing —
+      // history the instance never saw live is not its track record.
+      await this._service.bookEvaluation(instance.id, {
+        trades: [],
+        funding: [],
+        fundingIncomplete: false,
+        position: null,
+        strategyPosition,
+        markPrice: latest.close,
+        watermarkMs: latest.timeMs,
+        startedBarMs: latest.timeMs,
+        events: [],
+      })
+      return
+    }
+    const floor = instance.startedBarMs
+    const intents: OrderIntent[] = []
+    const newTrades: BookedTrade[] = []
+    for (const trade of result.trades) {
+      if (trade.entryTimeMs <= floor) {
+        continue
+      }
+      const key = `${trade.entryTimeMs}|${trade.exitTimeMs}|${trade.direction}`
+      if (booked.tradeKeys.has(key)) {
+        continue
+      }
+      // The engine's trade id is the entry order's name, shared by
+      // every trade that entry ever opens — the intent id therefore
+      // carries the trade's own times, which are what make it unique
+      // (and keep it stable across re-delivered evaluations).
+      const tradeRef = `${trade.id}:${trade.entryTimeMs}:${trade.exitTimeMs}`
+      const entryIntent: OrderIntent = {
+        instanceId: instance.id,
+        intentId: `${instance.id}:${tradeRef}:entry`,
+        side: trade.direction === "long" ? "buy" : "sell",
+        qty: trade.qty,
+        kind: "entry",
+        reasonBarTimeMs: trade.entryTimeMs - step,
+        fillTimeMs: trade.entryTimeMs,
+        engineRefPrice: trade.entryPrice,
+        engineTradeId: trade.id,
+      }
+      const exitIntent: OrderIntent = {
+        instanceId: instance.id,
+        intentId: `${instance.id}:${tradeRef}:exit`,
+        side: trade.direction === "long" ? "sell" : "buy",
+        qty: trade.qty,
+        kind: "exit",
+        reasonBarTimeMs: trade.exitTimeMs - step,
+        fillTimeMs: trade.exitTimeMs,
+        engineRefPrice: trade.exitPrice,
+        engineTradeId: trade.id,
+      }
+      intents.push(entryIntent, exitIntent)
+      newTrades.push({
+        engineTradeId: trade.id,
+        intentId: exitIntent.intentId,
+        direction: trade.direction,
+        entryTimeMs: trade.entryTimeMs,
+        exitTimeMs: trade.exitTimeMs,
+        entryPrice: trade.entryPrice,
+        exitPrice: trade.exitPrice,
+        qty: trade.qty,
+        pnl: trade.pnl,
+      })
+    }
+    // The still-open entry is an intent of its own until its trade
+    // closes and replaces it in the ledger.
+    let position: BookedPosition | null = null
+    if (strategyPosition !== null && strategyPosition.entryTimeMs > floor) {
+      const openIntent: OrderIntent = {
+        instanceId: instance.id,
+        intentId: `${instance.id}:open:${strategyPosition.entryTimeMs}`,
+        side: strategyPosition.direction === "long" ? "buy" : "sell",
+        qty: strategyPosition.qty,
+        kind: "entry",
+        reasonBarTimeMs: strategyPosition.entryTimeMs - step,
+        fillTimeMs: strategyPosition.entryTimeMs,
+        engineRefPrice: strategyPosition.avgPrice,
+        engineTradeId: `open:${strategyPosition.entryTimeMs}`,
+      }
+      intents.push(openIntent)
+      position = { ...strategyPosition, intentId: openIntent.intentId }
+    }
+    const adapter = new PaperExecutionAdapter(ledgerViewOf(instance, booked, newTrades))
+    const executed = await adapter.execute(intents)
+    if (!executed.ok) {
+      await this._service.recordEvaluationError(instance.id, "The paper adapter failed.")
+      return
+    }
+    const funding = await this._settleFunding(
+      instance,
+      newTrades,
+      position,
+      booked.settledFundingMs,
+      closed,
+      latest,
+    )
+    const events: BookedEvent[] = [...funding.events]
+    if (instance.lastEvaluatedBarMs !== null) {
+      const newBars = Math.round((latest.timeMs - instance.lastEvaluatedBarMs) / step)
+      if (newBars > 1) {
+        events.push({
+          type: "replayed",
+          detail: { bars: newBars, fillsBooked: newTrades.length },
+        })
+        const actual = closed.filter(
+          (candle) =>
+            instance.lastEvaluatedBarMs !== null &&
+            candle.timeMs > instance.lastEvaluatedBarMs &&
+            candle.timeMs <= latest.timeMs,
+        ).length
+        if (actual < newBars) {
+          events.push({ type: "gap", detail: { expectedBars: newBars, actualBars: actual } })
+        }
+      }
+    }
+    const booking: EvaluationBooking = {
+      trades: newTrades,
+      funding: funding.lines,
+      fundingIncomplete: funding.incomplete,
+      position,
+      strategyPosition,
+      markPrice: latest.close,
+      watermarkMs: latest.timeMs,
+      events,
+    }
+    await this._service.bookEvaluation(instance.id, booking)
+  }
+
+  /**
+   * Funding for every holding segment this evaluation touches: each
+   * newly closed trade's full window, plus the open position's window
+   * up to the latest closed bar. Amounts follow the tester's formula —
+   * sign by direction, rate x qty x last bar close at or before the
+   * settlement — computed per settlement so the ledger can show them
+   * as line items.
+   */
+  private async _settleFunding(
+    instance: PaperInstanceEntity,
+    newTrades: readonly BookedTrade[],
+    position: BookedPosition | null,
+    settledAlready: ReadonlySet<number>,
+    closed: readonly Candle[],
+    latest: Candle,
+  ): Promise<{ lines: BookedFunding[]; incomplete: boolean; events: BookedEvent[] }> {
+    const segments: {
+      direction: "long" | "short"
+      qty: number
+      entryMs: number
+      exitMs: number
+    }[] = newTrades.map((trade) => ({
+      direction: trade.direction,
+      qty: trade.qty,
+      entryMs: trade.entryTimeMs,
+      exitMs: trade.exitTimeMs,
+    }))
+    if (position !== null) {
+      segments.push({
+        direction: position.direction,
+        qty: position.qty,
+        entryMs: position.entryTimeMs,
+        // The window ends at the last closed bar, not the next one:
+        // a settlement is priced off the last bar close at or before
+        // it, and a later settlement's price bar has not closed yet.
+        exitMs: latest.timeMs,
+      })
+    }
+    const lines: BookedFunding[] = []
+    const events: BookedEvent[] = []
+    let incomplete = false
+    const source = instance.source as CandleSource
+    for (const segment of segments) {
+      const history = await this._funding.history(
+        instance.symbolId,
+        segment.entryMs,
+        segment.exitMs,
+        source,
+      )
+      if (!history.ok) {
+        incomplete = true
+        events.push({
+          type: "funding-uncovered",
+          detail: { entryTimeMs: segment.entryMs, exitTimeMs: segment.exitMs },
+        })
+        continue
+      }
+      const receivedSign = segment.direction === "long" ? -1 : 1
+      for (const point of history.value) {
+        if (point.timeMs <= segment.entryMs || point.timeMs > segment.exitMs) {
+          continue
+        }
+        if (
+          settledAlready.has(point.timeMs) ||
+          lines.some((line) => line.settledAtMs === point.timeMs)
+        ) {
+          continue
+        }
+        const price = priceAtOrBefore(closed, point.timeMs)
+        if (price === undefined) {
+          incomplete = true
+          lines.push({ settledAtMs: point.timeMs, rate: point.rate, price: 0, amount: null })
+          continue
+        }
+        lines.push({
+          settledAtMs: point.timeMs,
+          rate: point.rate,
+          price,
+          amount: receivedSign * point.rate * segment.qty * price,
+        })
+      }
+    }
+    return { lines, incomplete, events }
+  }
+}
+
+function priceAtOrBefore(candles: readonly Candle[], timeMs: number): number | undefined {
+  let found: number | undefined
+  for (const candle of candles) {
+    if (candle.timeMs <= timeMs) {
+      found = candle.close
+    } else {
+      break
+    }
+  }
+  return found
+}
+
+function toPosition(result: PineRunResult): PaperPosition | null {
+  const open = result.openPosition
+  if (open === undefined || open.entryTimeMs === undefined) {
+    // Without an entry time the position cannot be placed against
+    // the booking floor or a funding window, so it is not booked.
+    return null
+  }
+  return {
+    direction: open.size > 0 ? "long" : "short",
+    qty: Math.abs(open.size),
+    avgPrice: open.avgPrice,
+    entryTimeMs: open.entryTimeMs,
+    entryBarMs: open.entryTimeMs,
+  }
+}
+
+function ledgerViewOf(
+  instance: PaperInstanceEntity,
+  booked: { position: BookedPosition | null },
+  newTrades: readonly BookedTrade[],
+): PaperLedgerView {
+  return {
+    async fillForIntent(intentId: string) {
+      if (booked.position !== null && booked.position.intentId === intentId) {
+        return {
+          intentId,
+          filledAtMs: booked.position.entryTimeMs,
+          price: booked.position.avgPrice,
+          qty: booked.position.qty,
+          fee: 0,
+        }
+      }
+      for (const trade of newTrades) {
+        if (
+          intentId ===
+          `${instance.id}:${trade.engineTradeId}:${trade.entryTimeMs}:${trade.exitTimeMs}:entry`
+        ) {
+          return {
+            intentId,
+            filledAtMs: trade.entryTimeMs,
+            price: trade.entryPrice,
+            qty: trade.qty,
+            fee: 0,
+          }
+        }
+        if (intentId === trade.intentId) {
+          return {
+            intentId,
+            filledAtMs: trade.exitTimeMs,
+            price: trade.exitPrice,
+            qty: trade.qty,
+            fee: 0,
+          }
+        }
+      }
+      return undefined
+    },
+    async position() {
+      return booked.position === null
+        ? { qty: 0, avgPrice: 0 }
+        : {
+            qty: booked.position.direction === "long" ? booked.position.qty : -booked.position.qty,
+            avgPrice: booked.position.avgPrice,
+          }
+    },
+    async balance() {
+      return { cash: instance.cash, currency: instance.currency }
+    },
+  }
+}
+
+function parseJson<T>(raw: string, fallback: T): T {
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
+}

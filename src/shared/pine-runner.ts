@@ -1,6 +1,8 @@
-// The only place the web app touches OpenPineScript, and free of DOM,
-// Vue and worker dependencies on purpose: the corpus acceptance test
-// imports it directly in Node.
+// The only place the app touches OpenPineScript, and free of DOM,
+// Vue and worker dependencies on purpose: the browser worker, the
+// corpus acceptance tests and the server-side paper service all
+// project runs through this one module, so a trade means the same
+// thing on every surface.
 import { Session } from "openpinescript"
 import type {
   Compiled,
@@ -36,12 +38,12 @@ import {
   type PineTableCellView,
   type PineTableView,
   type PineTradeView,
-} from "../../shared/pine.js"
+} from "./pine.js"
 import {
   effectivePropertyViews,
   filterPropertyOverrides,
   type TesterProperties,
-} from "../../shared/tester-properties.js"
+} from "./tester-properties.js"
 
 /** The engine types `SimResult.trades` as any[]; this is its real shape. */
 interface EngineTradeLike {
