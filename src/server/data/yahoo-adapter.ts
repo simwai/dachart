@@ -29,6 +29,7 @@ const yahooClient = new YahooFinanceConstructor()
 
 import type { SymbolHit } from "../../shared/api-types.js"
 import {
+  resampleCandles,
   STOCK_TIMEFRAMES,
   SYMBOL_ID_PATTERN,
   timeframeMs,
@@ -49,9 +50,27 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // rows, cheap because daily bars are few).
 const TIMEFRAME_WINDOWS: Readonly<Record<string, { interval: string; windowMs: number }>> = {
   "1m": { interval: "1m", windowMs: 7 * DAY_MS - 3_600_000 },
+  "5m": { interval: "5m", windowMs: 60 * DAY_MS - 3_600_000 },
   "15m": { interval: "15m", windowMs: 60 * DAY_MS - 3_600_000 },
+  "30m": { interval: "30m", windowMs: 60 * DAY_MS - 3_600_000 },
   "1h": { interval: "60m", windowMs: 730 * DAY_MS - 3_600_000 },
   "1d": { interval: "1d", windowMs: 5 * 365 * DAY_MS },
+  "1w": { interval: "1wk", windowMs: 5 * 365 * DAY_MS },
+  "1M": { interval: "1mo", windowMs: 5 * 365 * DAY_MS },
+}
+
+// Ladder steps Yahoo has no native interval for, built by
+// aggregating the next-lower native interval (3m from 1m; the
+// multi-hour steps from 1h). The aggregated series inherits the
+// source interval's retention window: a 4h stock series reaches
+// exactly as far back as the 1h series it is built from.
+const AGGREGATED_FROM: Readonly<Record<string, string>> = {
+  "3m": "1m",
+  "2h": "1h",
+  "3h": "1h",
+  "4h": "1h",
+  "6h": "1h",
+  "12h": "1h",
 }
 
 const chartPayloadSchema = z.object({ quotes: z.array(z.unknown()) })
@@ -132,7 +151,7 @@ export class YahooAdapter implements MarketDataAdapter {
     timeframe: string,
     limit?: number,
   ): Promise<Result<readonly Candle[], Error>> {
-    const spec = TIMEFRAME_WINDOWS[timeframe]
+    const spec = this._specFor(timeframe)
     if (spec === undefined) {
       return err(
         new Error(
@@ -142,7 +161,7 @@ export class YahooAdapter implements MarketDataAdapter {
     }
     const period2 = new Date()
     const period1 = new Date(period2.getTime() - spec.windowMs)
-    const attempted = await this._fetchWindow(symbolId, timeframe, spec.interval, period1, period2)
+    const attempted = await this._fetchTimeframe(symbolId, timeframe, period1, period2)
     if (!attempted.ok) {
       return attempted
     }
@@ -163,7 +182,7 @@ export class YahooAdapter implements MarketDataAdapter {
     endMs: number,
     limit: number,
   ): Promise<Result<readonly Candle[], Error>> {
-    const spec = TIMEFRAME_WINDOWS[timeframe]
+    const spec = this._specFor(timeframe)
     const step = timeframeMs(timeframe)
     if (spec === undefined || step === undefined) {
       return err(
@@ -174,12 +193,39 @@ export class YahooAdapter implements MarketDataAdapter {
     }
     const period2 = new Date(endMs)
     const period1 = new Date(endMs - spec.windowMs)
-    const attempted = await this._fetchWindow(symbolId, timeframe, spec.interval, period1, period2)
+    const attempted = await this._fetchTimeframe(symbolId, timeframe, period1, period2)
     if (!attempted.ok) {
       return attempted
     }
     const ended = attempted.value.filter((candle) => candle.timeMs + step <= endMs)
     return ok(ended.slice(Math.max(0, ended.length - limit)))
+  }
+
+  /** The window spec a timeframe fetches with: its own for a native
+   * interval, its aggregation source's for an aggregated one. */
+  private _specFor(timeframe: string): { interval: string; windowMs: number } | undefined {
+    const source = AGGREGATED_FROM[timeframe] ?? timeframe
+    return TIMEFRAME_WINDOWS[source]
+  }
+
+  /** Fetch a timeframe's bars over a window, aggregating from the
+   * native source interval when the timeframe has none of its own. */
+  private async _fetchTimeframe(
+    symbolId: string,
+    timeframe: string,
+    period1: Date,
+    period2: Date,
+  ): Promise<Result<readonly Candle[], Error>> {
+    const source = AGGREGATED_FROM[timeframe] ?? timeframe
+    const spec = TIMEFRAME_WINDOWS[source]
+    if (spec === undefined) {
+      return err(new Error(`yahoo adapter does not serve timeframe ${timeframe}`))
+    }
+    const fetched = await this._fetchWindow(symbolId, source, spec.interval, period1, period2)
+    if (!fetched.ok || source === timeframe) {
+      return fetched
+    }
+    return ok(resampleCandles(fetched.value, timeframe))
   }
 
   async searchSymbols(query: string, limit: number): Promise<Result<readonly SymbolHit[], Error>> {

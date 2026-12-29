@@ -37,6 +37,33 @@ export function ccxtRestConstructor(exchangeId: string): ExchangeConstructor | u
   return lookupConstructor(ccxt as unknown as Record<string, unknown>, exchangeId)
 }
 
+/**
+ * The exchange's own declared timeframe table is the honest
+ * availability answer for the ladder's less common steps (an
+ * exchange may serve 1h but not 3h or 1M): when CCXT publishes a
+ * table and the timeframe is not in it, the adapter refuses with a
+ * named error -- which the pane surfaces -- instead of letting the
+ * exchange fail obscurely mid-walk. An exchange without a declared
+ * table is asked directly and its error surfaces the same way.
+ */
+export function undeclaredTimeframeError(
+  exchange: Exchange,
+  exchangeId: string,
+  timeframe: string,
+): Error | undefined {
+  const declared: unknown = (exchange as { timeframes?: unknown }).timeframes
+  if (declared === null || typeof declared !== "object") {
+    return undefined
+  }
+  const keys = Object.keys(declared as Record<string, unknown>)
+  if (keys.length === 0 || keys.includes(timeframe)) {
+    return undefined
+  }
+  return new Error(
+    `${exchangeId} does not serve timeframe ${timeframe} (serves ${keys.join(", ")})`,
+  )
+}
+
 export function ccxtProConstructor(exchangeId: string): ExchangeConstructor | undefined {
   return lookupConstructor(ccxt.pro as unknown as Record<string, unknown>, exchangeId)
 }
@@ -231,6 +258,10 @@ export class CcxtAdapter implements MarketDataAdapter {
     if (!exchange.ok) {
       return exchange
     }
+    const undeclared = undeclaredTimeframeError(exchange.value, this._config.exchangeId, timeframe)
+    if (undeclared !== undefined) {
+      return err(undeclared)
+    }
     const wanted = Math.max(1, limit ?? DEFAULT_CANDLE_LIMIT)
     const now = Date.now()
     let cursor = Math.floor((now - wanted * step) / step) * step
@@ -293,6 +324,10 @@ export class CcxtAdapter implements MarketDataAdapter {
     const exchange = await this._restExchange()
     if (!exchange.ok) {
       return exchange
+    }
+    const undeclared = undeclaredTimeframeError(exchange.value, this._config.exchangeId, timeframe)
+    if (undeclared !== undefined) {
+      return err(undeclared)
     }
     const wanted = Math.max(1, limit)
     // The same forward walk as fetchCandles, but the window ends at

@@ -12,6 +12,7 @@ import {
 } from "../../shared/candle.js"
 import type { PaneState } from "../../shared/layout.js"
 import { getJson } from "../api/http-client"
+import { fetchFullHistory, type FullHistoryResult } from "../pine/tester-full-history"
 import { recordTickAt } from "../stream-freshness"
 
 export type StreamState = "idle" | "connecting" | "live" | "closed"
@@ -69,6 +70,7 @@ function parseStreamKey(
 
 export const useMarketStore = defineStore("market", () => {
   const _series = ref<ReadonlyMap<string, readonly Candle[]>>(new Map())
+  const _fullSeries = ref<ReadonlyMap<string, FullHistoryResult>>(new Map())
   const _live = ref<ReadonlyMap<string, Candle>>(new Map())
   const _lastTickAt = ref<ReadonlyMap<string, number>>(new Map())
   const _streamState = ref<StreamState>("idle")
@@ -180,6 +182,66 @@ export const useMarketStore = defineStore("market", () => {
     }
   }
 
+  /**
+   * The Strategy Tester's history: the full series for a pane,
+   * loaded page by page from the same candles endpoint the chart
+   * backfill uses, but into a cache of its own -- a tester run must
+   * measure the same bars no matter how far the chart was scrolled,
+   * so it never reads (or mutates) the chart's series. A cached
+   * result is reused while it covers the requested start, or the
+   * source already ran out, or the cap already stopped the walk.
+   */
+  async function loadFullSeries(
+    token: string | undefined,
+    pane: PaneState,
+    targetStartMs: number | undefined,
+  ): Promise<FullHistoryResult | undefined> {
+    const key = seriesKey(pane)
+    const cached = _fullSeries.value.get(key)
+    if (
+      cached !== undefined &&
+      (cached.exhausted ||
+        cached.hitCap ||
+        targetStartMs === undefined ||
+        (cached.candles[0] !== undefined && cached.candles[0].timeMs <= targetStartMs))
+    ) {
+      return cached
+    }
+    const step = timeframeMs(pane.timeframe)
+    if (step === undefined) {
+      return undefined
+    }
+    const fetchPage = async (endMs: number | undefined): Promise<readonly Candle[]> => {
+      const base =
+        pane.source !== "yahoo"
+          ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
+          : `/api/v1/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
+      const result = await getJson(
+        endMs === undefined ? base : `${base}&end=${endMs}`,
+        candleSeriesResponseSchema,
+        token,
+      )
+      if (!result.ok) {
+        _error.value = result.error.message
+        return []
+      }
+      return result.value.candles
+    }
+    const loaded = await fetchFullHistory(fetchPage, {
+      pageSize: HISTORY_LIMIT,
+      stepMs: step,
+      targetStartMs,
+      maxBars: MAX_SERIES_BARS,
+    })
+    if (loaded.candles.length === 0) {
+      return cached
+    }
+    const next = new Map(_fullSeries.value)
+    next.set(key, loaded)
+    _fullSeries.value = next
+    return loaded
+  }
+
   function connectStream(token: string | undefined): void {
     disconnectStream()
     _streamState.value = "connecting"
@@ -278,6 +340,7 @@ export const useMarketStore = defineStore("market", () => {
     lastTickAtFor,
     loadSeries,
     loadOlderSeries,
+    loadFullSeries,
     connectStream,
     disconnectStream,
     syncStreams,

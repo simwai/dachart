@@ -118,7 +118,7 @@ describe("computeCostFragility", () => {
   })
 
   it("leaves cost figures not supplied when the package carries none", () => {
-    const fragility = computeCostFragility({}, [trade(1)], "3h")
+    const fragility = computeCostFragility({}, [trade(1)], "7m")
     expect(fragility.medianHoldBars).toBeUndefined()
     expect(fragility.totalCostSharePct).toBeUndefined()
     expect(fragility.netAvgRAt2xCosts).toBeUndefined()

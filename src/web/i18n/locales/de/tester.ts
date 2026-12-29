@@ -31,6 +31,11 @@ export default {
     "Auf ein Jahr hochgerechnet, aus den Renditen der Equity-Kurve pro Kerze, mit 365,25 Tagen pro Jahr.",
   ratioBasisPerBar:
     "Pro Kerze, aus den Renditen der Equity-Kurve. Welcher Timeframe im Chart läuft, ist hier nicht bekannt, also wurde nichts auf ein Jahr hochgerechnet.",
+  coverage: {
+    line: "Daten: {from} – {to} · {bars} Bars",
+    shortfall:
+      "Die Quelle hat keine früheren Bars: Dieser Lauf startet am {from}, nach dem Beginn des gewählten Zeitraums.",
+  },
   range: {
     help: "Gezählt werden Trades nach ihrer Einstiegszeit. Die Strategie rechnet vorher trotzdem über die ganze Historie, damit die Indikatoren ihren Anlauf haben. Eine Position, die vor dem Zeitraum eröffnet wurde, zählt nicht mit.",
     menuLabel: "Zeitraum",

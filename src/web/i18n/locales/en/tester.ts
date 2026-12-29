@@ -29,6 +29,11 @@ export default {
   ratioBasisAnnualised: "Annualised from per-bar equity returns, at 365.25 days of bars per year.",
   ratioBasisPerBar:
     "Per-bar, from equity returns. The chart timeframe is unknown here, so no annualisation was applied.",
+  coverage: {
+    line: "Data: {from} – {to} · {bars} bars",
+    shortfall:
+      "The source has no earlier bars: this run starts {from}, after the selected range begins.",
+  },
   range: {
     help: "Trades are counted by entry time. The strategy still calculates over the full history before the range, so indicators keep their warm-up; a position opened before the range is not counted.",
     menuLabel: "Time range",

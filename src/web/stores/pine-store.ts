@@ -1,5 +1,5 @@
 import { defineStore } from "pinia"
-import { from } from "super-result"
+import { from, type Result } from "super-result"
 import { computed, ref } from "vue"
 import { z } from "zod"
 
@@ -617,6 +617,17 @@ export const usePineStore = defineStore("pine", () => {
     _inputValues.value = seeded
   }
 
+  /**
+   * A run that applies nowhere: the Strategy Tester's full-history
+   * run executes on its own loaded series and its result belongs to
+   * the tester alone -- routing it through run() would overwrite the
+   * pane's applied chart run (and its plots and markers) with a run
+   * the chart never showed.
+   */
+  async function runDetached(request: PineRunRequest): Promise<Result<PineRunResult, Error>> {
+    return _client.run(request)
+  }
+
   function toggleBreakpoint(line: number): void {
     const next = new Set(_breakpoints.value)
     if (next.has(line)) {
@@ -715,6 +726,7 @@ export const usePineStore = defineStore("pine", () => {
     capRefusedPane,
     overridesFor,
     run,
+    runDetached,
     terminateWorker,
     toggleBreakpoint,
     debug,

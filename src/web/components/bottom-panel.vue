@@ -25,6 +25,7 @@ import {
   type PanelSnap,
 } from "../pine/bottom-panel-height.js"
 import { useLayoutMode } from "../composables/use-layout-mode.js"
+import type { TesterCoverage } from "../pine/tester-full-history.js"
 import { useTesterSelectionStore } from "../stores/tester-selection-store.js"
 import PineTables from "./pine-tables.vue"
 import StrategyTester from "./strategy-tester.vue"
@@ -49,6 +50,12 @@ export interface TesterPanelEntry {
    * instance; absent = the script's declared values.
    */
   readonly testerProperties?: TesterProperties | undefined
+  /**
+   * What the tester's full-history run actually covered; absent
+   * while that run is still loading (the entry then shows the
+   * chart's run).
+   */
+  readonly coverage?: TesterCoverage | undefined
 }
 
 export interface TablesPanelEntry {
@@ -498,6 +505,7 @@ function onTabKeydown(event: KeyboardEvent): void {
         :source="_activeTester.source"
         :tester-range="_activeTester.testerRange ?? DEFAULT_TESTER_RANGE"
         :tester-properties="_activeTester.testerProperties"
+        :coverage="_activeTester.coverage"
         @range-change="emit('testerRangeChange', _activeTester.key, $event)"
         @properties-change="emit('testerPropertiesChange', _activeTester.key, $event)"
         @strategy-change="selectStrategy"

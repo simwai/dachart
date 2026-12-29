@@ -42,9 +42,9 @@ describe("parsePaneState", () => {
     ).toEqual({ symbolId: "AAPL", source: "yahoo", timeframe: "1m", chartType: "candles" })
   })
 
-  it("rejects a stock pane on the unserved 4h timeframe and an unknown chart type", () => {
+  it("rejects a stock pane on a timeframe outside the ladder and an unknown chart type", () => {
     expect(
-      parsePaneState({ symbolId: "AAPL", source: "yahoo", timeframe: "4h", chartType: "candles" }),
+      parsePaneState({ symbolId: "AAPL", source: "yahoo", timeframe: "7m", chartType: "candles" }),
     ).toBeUndefined()
     expect(
       parsePaneState({ symbolId: "BTCUSDT", source: "bybit", timeframe: "1h", chartType: "line" }),

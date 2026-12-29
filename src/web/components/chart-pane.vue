@@ -23,10 +23,9 @@ import { useI18n } from "vue-i18n"
 
 import type { SymbolHit } from "../../shared/api-types.js"
 import {
-  CRYPTO_TIMEFRAMES,
   sourceDisplayName,
+  timeframeMenuEntries,
   timeframeMs,
-  timeframesForSource,
   type Candle,
 } from "../../shared/candle.js"
 import { toHeikinAshi } from "../../shared/heikin-ashi.js"
@@ -148,13 +147,11 @@ const _timeframeMenuOpen = ref(false)
 // menu keeps the entry and the pane explains why nothing switched.
 const _timeframeNotice = ref<string | undefined>(undefined)
 
-const _timeframeOptions = computed(() => timeframesForSource(props.pane.source))
-// Timeframes the menu shows but this source cannot serve (for a
-// stock pane: 4h, which Yahoo has no interval for). Crypto sources
-// serve the whole list, so this is empty there.
-const _unservedTimeframes = computed(() =>
-  CRYPTO_TIMEFRAMES.filter((timeframe) => !_timeframeOptions.value.includes(timeframe)),
-)
+// The menu lists the whole timeframe ladder in ascending order,
+// including any entry this source cannot serve. An unserved entry
+// stays in its sorted place instead of trailing the menu (the old
+// layout appended a stock pane's 4h below 1d).
+const _timeframeMenuEntries = computed(() => timeframeMenuEntries(props.pane.source))
 const _timeframeMenuAnchor = ref<{ x: number; y: number }>({ x: 0, y: 0 })
 
 // The menu overlay is fixed-positioned at the component root (the
@@ -1831,29 +1828,22 @@ function onBarPick(timeMs: number): void {
         data-testid="pane-timeframe-menu"
       >
         <button
-          v-for="timeframe in _timeframeOptions"
-          :key="timeframe"
+          v-for="entry in _timeframeMenuEntries"
+          :key="entry.timeframe"
           type="button"
           class="timeframe-menu-row"
+          :class="entry.served ? undefined : 'text-muted'"
           role="option"
-          :aria-selected="timeframe === props.pane.timeframe"
-          :data-testid="`pane-timeframe-option-${timeframe}`"
-          @click="onTimeframeSelect(timeframe)"
+          :aria-selected="entry.served && entry.timeframe === props.pane.timeframe"
+          :data-testid="`pane-timeframe-option-${entry.timeframe}`"
+          @click="entry.served ? onTimeframeSelect(entry.timeframe) : onTimeframeUnavailable(entry.timeframe)"
         >
-          <span class="flex-1">{{ timeframe }}</span>
-          <PhCheck v-if="timeframe === props.pane.timeframe" :size="14" aria-hidden="true" />
-        </button>
-        <button
-          v-for="timeframe in _unservedTimeframes"
-          :key="timeframe"
-          type="button"
-          class="timeframe-menu-row text-muted"
-          role="option"
-          aria-selected="false"
-          :data-testid="`pane-timeframe-option-${timeframe}`"
-          @click="onTimeframeUnavailable(timeframe)"
-        >
-          <span class="flex-1">{{ timeframe }}</span>
+          <span class="flex-1">{{ entry.timeframe }}</span>
+          <PhCheck
+            v-if="entry.served && entry.timeframe === props.pane.timeframe"
+            :size="14"
+            aria-hidden="true"
+          />
         </button>
       </div>
     </div>

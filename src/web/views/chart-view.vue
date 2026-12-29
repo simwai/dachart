@@ -28,10 +28,19 @@ import {
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import { FUNDING_SOURCES, type SymbolRef } from "../../shared/candle.js"
-import { type PineRunResult } from "../../shared/pine.js"
-import type { TesterRangeSelection } from "../../shared/tester-range.js"
-import { type TesterProperties } from "../../shared/tester-properties.js"
+import { FUNDING_SOURCES, timeframeMs, type SymbolRef } from "../../shared/candle.js"
+import {
+  PINE_PROTOCOL_VERSION,
+  toPineTimeframe,
+  type PineCandle,
+  type PineRunResult,
+} from "../../shared/pine.js"
+import {
+  resolveTesterWindow,
+  testerDataBounds,
+  type TesterRangeSelection,
+} from "../../shared/tester-range.js"
+import { toPropertyOverrideRecord, type TesterProperties } from "../../shared/tester-properties.js"
 import {
   gridColumns,
   LEGACY_STUDY_ID,
@@ -63,8 +72,15 @@ import DocsView from "./docs-view.vue"
 import FeedbackInboxView from "./feedback-inbox-view.vue"
 import McpView from "./mcp-view.vue"
 import ResultsView from "./results-view.vue"
+import { closedRunCandles } from "../pine/replay"
 import { runPaneStudies } from "../pine/run-pane-studies"
 import { collectTableTabs } from "../pine/table-grid"
+import {
+  testerCoverage,
+  testerLoadTargetMs,
+  type FullHistoryResult,
+  type TesterCoverage,
+} from "../pine/tester-full-history"
 import { useAuthStore } from "../stores/auth-store"
 import { useDrawingStore } from "../stores/drawing-store"
 import { useLayoutStore } from "../stores/layout-store"
@@ -142,6 +158,62 @@ const _activeStudies = computed(() => {
   return pane ? studiesOfPane(pane) : []
 })
 
+/**
+ * The tester's full-history runs, one per strategy instance. A
+ * tester measures over the history its own load fetched for the
+ * selected range -- never over whatever the chart had preloaded --
+ * so the same strategy and range give the same numbers at any
+ * scroll depth. While a full run is still loading, the panel entry
+ * falls back to the chart's run; the coverage line appears with the
+ * full run and names the span it really measured.
+ */
+interface TesterFullRun {
+  readonly signature: string
+  readonly result: PineRunResult
+  readonly candles: readonly PineCandle[]
+  readonly history: FullHistoryResult
+}
+
+const _testerFullRuns = ref<ReadonlyMap<string, TesterFullRun>>(new Map())
+const _testerRunGenerations = new Map<string, number>()
+
+/** What makes two runs of one instance different runs: the market,
+ * the script and its settings. The chart's candle count is NOT part
+ * of it -- that independence is the point of the tester load. */
+function testerStudySignature(pane: PaneState, study: PaneStudyInstance): string {
+  return [
+    pane.source,
+    pane.symbolId,
+    pane.timeframe,
+    study.source,
+    JSON.stringify(study.inputs ?? {}),
+    JSON.stringify(study.testerProperties ?? null),
+  ].join("|")
+}
+
+function testerHistoryCovers(
+  history: FullHistoryResult,
+  targetStartMs: number | undefined,
+): boolean {
+  return (
+    history.exhausted ||
+    history.hitCap ||
+    targetStartMs === undefined ||
+    (history.candles[0] !== undefined && history.candles[0].timeMs <= targetStartMs)
+  )
+}
+
+function testerCoverageOf(
+  full: TesterFullRun,
+  study: PaneStudyInstance,
+): TesterCoverage | undefined {
+  const resolution = resolveTesterWindow(study.testerRange, testerDataBounds(full.candles))
+  if (resolution.status !== "ok") {
+    return undefined
+  }
+  return testerCoverage(full.history.candles, resolution.window)
+}
+
 // The bottom panel answers to the panes on screen: on a phone that
 // is the active pane alone, on wider layouts every visible pane. The
 // runs themselves stay in the pine store, where the panes put them;
@@ -165,17 +237,21 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
       const key = `${index}:${studyInstanceId(study)}`
       applied.push({ key, name: entry.result.meta?.title ?? study.name, result: entry.result })
       if (entry.result.meta?.kind === "strategy") {
+        const full = _testerFullRuns.value.get(key)
+        const fullMatches =
+          full !== undefined && full.signature === testerStudySignature(pane, study)
         testers.push({
           kind: "tester",
           key,
           name: entry.result.meta.title,
-          result: entry.result,
-          candles: entry.candles,
+          result: fullMatches ? full.result : entry.result,
+          candles: fullMatches ? full.candles : entry.candles,
           timeframe: pane.timeframe,
           symbolId: FUNDING_SOURCES.includes(pane.source) ? pane.symbolId : undefined,
           source: FUNDING_SOURCES.includes(pane.source) ? pane.source : undefined,
           testerRange: study.testerRange,
           testerProperties: study.testerProperties,
+          coverage: fullMatches ? testerCoverageOf(full, study) : undefined,
         })
       }
     }
@@ -191,6 +267,110 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
   const entries: BottomPanelEntry[] = [...testers, ...tables]
   return entries
 })
+
+interface TesterTarget {
+  readonly key: string
+  readonly pane: PaneState
+  readonly study: PaneStudyInstance
+  readonly latestMs: number
+}
+
+/** The strategy instances the panel shows, with the pane and study
+ * the full-history load needs -- the same visible-pane rule the
+ * panel entries follow. */
+const _testerTargets = computed<readonly TesterTarget[]>(() => {
+  const targets: TesterTarget[] = []
+  const paneIndexes = _isPhone.value ? [_activePane.value] : layout.panes.map((_, index) => index)
+  for (const index of paneIndexes) {
+    const pane = layout.panes[index]
+    if (!pane) {
+      continue
+    }
+    for (const study of studiesOfPane(pane)) {
+      const entry = pine.appliedInstance(index, studyInstanceId(study))
+      if (!entry || entry.result.meta?.kind !== "strategy") {
+        continue
+      }
+      const latest = entry.candles[entry.candles.length - 1]
+      if (latest === undefined) {
+        continue
+      }
+      targets.push({
+        key: `${index}:${studyInstanceId(study)}`,
+        pane,
+        study,
+        latestMs: latest.time,
+      })
+    }
+  }
+  return targets
+})
+
+async function ensureTesterFullRun(target: TesterTarget): Promise<void> {
+  const { key, pane, study } = target
+  const signature = testerStudySignature(pane, study)
+  const targetStartMs = testerLoadTargetMs(study.testerRange, target.latestMs)
+  const cached = _testerFullRuns.value.get(key)
+  if (
+    cached !== undefined &&
+    cached.signature === signature &&
+    testerHistoryCovers(cached.history, targetStartMs)
+  ) {
+    return
+  }
+  const generation = (_testerRunGenerations.get(key) ?? 0) + 1
+  _testerRunGenerations.set(key, generation)
+  const history = await market.loadFullSeries(auth.accessToken, pane, targetStartMs)
+  if (_testerRunGenerations.get(key) !== generation || history === undefined) {
+    return
+  }
+  const pineTimeframe = toPineTimeframe(pane.timeframe)
+  const barMs = timeframeMs(pane.timeframe)
+  if (pineTimeframe === undefined || barMs === undefined) {
+    return
+  }
+  const candles = closedRunCandles(history.candles, barMs, Date.now(), undefined)
+  if (candles.length === 0) {
+    return
+  }
+  const outcome = await pine.runDetached({
+    protocolVersion: PINE_PROTOCOL_VERSION,
+    source: study.source,
+    symbol: pane.symbolId,
+    timeframe: pineTimeframe,
+    candles,
+    inputs: { ...(study.inputs ?? {}) },
+    ...(study.testerProperties !== undefined
+      ? { properties: toPropertyOverrideRecord(study.testerProperties) }
+      : {}),
+  })
+  if (_testerRunGenerations.get(key) !== generation || !outcome.ok) {
+    return
+  }
+  const next = new Map(_testerFullRuns.value)
+  next.set(key, { signature, result: outcome.value, candles, history })
+  _testerFullRuns.value = next
+}
+
+// A target's identity for the watcher: its key, its study signature
+// and its range pick. The range is in the key because a deeper pick
+// can demand a deeper load; the chart's own candle count is
+// deliberately NOT in it.
+watch(
+  () =>
+    _testerTargets.value
+      .map(
+        (target) =>
+          `${target.key}#${testerStudySignature(target.pane, target.study)}#${JSON.stringify(target.study.testerRange ?? null)}`,
+      )
+      .join(";"),
+  () => {
+    for (const target of _testerTargets.value) {
+      void ensureTesterFullRun(target)
+    }
+  },
+  { immediate: true },
+)
 
 function studyInstanceId(study: PaneStudyInstance): string {
   return study.id ?? LEGACY_STUDY_ID

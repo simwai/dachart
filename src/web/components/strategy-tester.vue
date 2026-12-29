@@ -66,6 +66,7 @@ import {
   testerExportFilename,
   type TesterExportContext,
 } from "../pine/tester-export"
+import type { TesterCoverage } from "../pine/tester-full-history"
 import { buildTesterStrategyMenu, type TesterStrategyOption } from "../pine/tester-strategy-menu"
 import { buildTesterReportPdf } from "../pine/tester-report-pdf"
 import { useAuthStore } from "../stores/auth-store"
@@ -105,6 +106,12 @@ interface Props {
    * overrides for the session.
    */
   testerProperties?: TesterProperties | undefined
+  /**
+   * What the run's own history load actually covered, stated in the
+   * header so the measured span is never implied. Absent while the
+   * full-history run is still loading (the chart run is on show).
+   */
+  coverage?: TesterCoverage | undefined
 }
 
 const props = defineProps<Props>()
@@ -1042,15 +1049,26 @@ onUnmounted(destroyEquityChart)
     <header class="flex flex-col gap-2">
       <div class="flex items-start gap-2">
         <PhChartLineUp :size="16" aria-hidden="true" class="mt-px shrink-0 text-accent" />
-        <!-- The name is the header's one identity line: it wraps
-             instead of truncating, so it always reads in full. With
-             several strategies on the chart the name itself is the
-             switch between them, so no separate picker row returns. -->
-        <div class="relative min-w-0 flex-1" @keydown.escape="_strategyMenuOpen = false">
+        <!-- The name is the header's one identity line: ONE line,
+             truncated with an ellipsis, on a min-width floor. It
+             must never wrap per-character: in the compact phone
+             header the old break-words name collapsed to a ~1ch
+             column next to the range selector and ran down the
+             panel's edge (Simon's 2026-12-29 screenshot). The full
+             name stays one tap away in the strategy menu and in the
+             title tooltip. With several strategies on the chart the
+             name itself is the switch between them, so no separate
+             picker row returns. -->
+        <div
+          class="relative min-w-28 flex-1"
+          data-testid="tester-strategy-name-wrap"
+          @keydown.escape="_strategyMenuOpen = false"
+        >
           <h3
             v-if="!_strategyMenu.showMenu"
-            class="text-[13px] leading-snug font-semibold break-words"
+            class="truncate text-[13px] leading-snug font-semibold"
             data-testid="tester-strategy-name"
+            :title="_displayName"
           >
             {{ _displayName }}
           </h3>
@@ -1066,8 +1084,9 @@ onUnmounted(destroyEquityChart)
             @click="toggleStrategyMenu"
           >
             <span
-              class="min-w-0 flex-1 text-[13px] leading-snug font-semibold break-words"
+              class="min-w-0 flex-1 truncate text-[13px] leading-snug font-semibold"
               data-testid="tester-strategy-name"
+              :title="_displayName"
             >
               {{ _displayName }}
             </span>
@@ -1253,6 +1272,29 @@ onUnmounted(destroyEquityChart)
         >
           {{ _customError }}
         </span>
+      </div>
+      <!-- The measured span, stated from the run's own history load:
+           the tester loads the full history for its range itself, so
+           this line names the bars the numbers really cover -- and
+           says so when the source holds less than the range asked. -->
+      <div v-if="props.coverage" class="flex flex-col gap-0.5">
+        <p class="text-[11px] text-muted" data-testid="tester-coverage">
+          {{
+            t("tester.coverage.line", {
+              from: formatIsoMinute(props.coverage.fromMs),
+              to: formatIsoMinute(props.coverage.toMs),
+              bars: props.coverage.barCount,
+            })
+          }}
+        </p>
+        <p
+          v-if="props.coverage.shortfall"
+          class="text-[11px] text-danger"
+          data-testid="tester-coverage-shortfall"
+          role="note"
+        >
+          {{ t("tester.coverage.shortfall", { from: formatIsoMinute(props.coverage.fromMs) }) }}
+        </p>
       </div>
     </header>
     <!-- On the phone the bottom panel itself is the scroll
