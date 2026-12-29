@@ -12,32 +12,39 @@ import {
   type Candle,
   type CandleSource,
 } from "../../shared/candle.js"
+import { withRetries } from "./async-helpers.js"
 import type { MarketDataAdapter } from "./market-data-adapter.js"
+import { rankSymbolHits } from "./symbol-matching.js"
 
-const REST_CONSTRUCTORS = {
-  binance: ccxt.binance,
-  bitget: ccxt.bitget,
-  gate: ccxt.gate,
-  bitfinex: ccxt.bitfinex,
-  kraken: ccxt.kraken,
-  krakenfutures: ccxt.krakenfutures,
-  okx: ccxt.okx,
-} as const
+// Exchange classes are looked up by id on the CCXT module at runtime:
+// the library's own export table is the single source of truth for
+// which exchanges exist, so a new CCXT release widens the served set
+// without a code change here. The narrowing is a typeof check because
+// the module also exports non-class values (version strings, error
+// classes are functions too but are never named by an exchange id
+// from ccxt.exchanges, which is the only id source callers use).
+type ExchangeConstructor = new (options?: Record<string, unknown>) => Exchange
 
-const PRO_CONSTRUCTORS = {
-  binance: ccxt.pro.binance,
-  bitget: ccxt.pro.bitget,
-  gate: ccxt.pro.gate,
-  bitfinex: ccxt.pro.bitfinex,
-  kraken: ccxt.pro.kraken,
-  krakenfutures: ccxt.pro.krakenfutures,
-  okx: ccxt.pro.okx,
-} as const
+function lookupConstructor(
+  moduleTable: Record<string, unknown>,
+  exchangeId: string,
+): ExchangeConstructor | undefined {
+  const candidate: unknown = moduleTable[exchangeId]
+  return typeof candidate === "function" ? (candidate as ExchangeConstructor) : undefined
+}
 
-export type CcxtExchangeId = keyof typeof REST_CONSTRUCTORS
+export function ccxtRestConstructor(exchangeId: string): ExchangeConstructor | undefined {
+  return lookupConstructor(ccxt as unknown as Record<string, unknown>, exchangeId)
+}
+
+export function ccxtProConstructor(exchangeId: string): ExchangeConstructor | undefined {
+  return lookupConstructor(ccxt.pro as unknown as Record<string, unknown>, exchangeId)
+}
 
 export interface CcxtAdapterConfig {
-  readonly exchangeId: CcxtExchangeId
+  // Any CCXT exchange id; the registry enumerates them from the
+  // library, so this is deliberately not a closed union.
+  readonly exchangeId: string
   readonly httpsProxy: string | undefined
   // A spot-only public-data host (Binance's, when the main host refuses
   // the location) serves no perpetual markets; configuring one therefore
@@ -53,28 +60,6 @@ const MAX_PAGES = 24
 const FUNDING_PAGE_LIMIT = 100
 const FUNDING_MAX_PAGES = 60
 const DEFAULT_CANDLE_LIMIT = 500
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
-}
-
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`ccxt call timed out after ${timeoutMs}ms`))
-    }, timeoutMs)
-  })
-  try {
-    return await Promise.race([promise, timeout])
-  } finally {
-    if (timer) {
-      clearTimeout(timer)
-    }
-  }
-}
 
 type OhlcvRow = readonly (number | undefined)[]
 
@@ -139,8 +124,62 @@ export function ccxtSymbolHits(
   return hits.sort((a, b) => a.symbolId.localeCompare(b.symbolId))
 }
 
-function searchable(symbolId: string): string {
-  return symbolId.toUpperCase().replace(/[/:\s]/g, "")
+async function withCcxtRetries<T>(exchangeId: string, operation: () => Promise<T>): Promise<T> {
+  return withRetries(operation, {
+    timeoutMs: CALL_TIMEOUT_MS,
+    maxAttempts: MAX_ATTEMPTS,
+    retryDelayMs: RETRY_DELAY_MS,
+    timeoutLabel: "ccxt",
+    errorLabel: exchangeId,
+  })
+}
+
+export interface CcxtCatalogue {
+  // The exchange's own display name as CCXT reports it ("KuCoin"),
+  // carried onto the hits so the client can name a long-tail source.
+  readonly exchangeName: string
+  readonly hits: readonly SymbolHit[]
+}
+
+// Loads one exchange's market list on a throwaway instance and keeps
+// only the slim search hits. The full market objects are the heavy
+// payload (tens of MB of heap for a large exchange); the hits are a
+// few hundred KB at most, and a search catalogue spanning a hundred
+// exchanges only fits in that smaller shape. Candle serving builds
+// its own long-lived adapter — and its own market list — on demand.
+export async function loadCcxtCatalogue(
+  exchangeId: string,
+  httpsProxy: string | undefined,
+): Promise<Result<CcxtCatalogue, Error>> {
+  const constructor = ccxtRestConstructor(exchangeId)
+  if (constructor === undefined) {
+    return err(new Error(`ccxt has no exchange named ${exchangeId}`))
+  }
+  const options: { enableRateLimit: boolean; timeout: number; httpsProxy?: string } = {
+    enableRateLimit: true,
+    timeout: CALL_TIMEOUT_MS,
+  }
+  if (httpsProxy !== undefined) {
+    options.httpsProxy = httpsProxy
+  }
+  const exchange = new constructor(options)
+  const proxyLoaded = await from(() => exchange.loadProxyModules())
+  if (!proxyLoaded.ok) {
+    return proxyLoaded
+  }
+  const loaded = await from(() => withCcxtRetries(exchangeId, () => exchange.loadMarkets()))
+  if (!loaded.ok) {
+    return loaded
+  }
+  const markets = exchange.markets
+  if (!markets) {
+    return err(new Error(`${exchangeId} market list was empty after loadMarkets`))
+  }
+  const hits = ccxtSymbolHits(markets, exchangeId)
+  if (hits.length === 0) {
+    return err(new Error(`${exchangeId} market list contained no servable USDT/USD markets`))
+  }
+  return ok({ exchangeName: exchange.name ?? exchangeId, hits })
 }
 
 export class CcxtAdapter implements MarketDataAdapter {
@@ -160,11 +199,7 @@ export class CcxtAdapter implements MarketDataAdapter {
     if (!markets.ok) {
       return markets
     }
-    const needle = searchable(query)
-    const matches = ccxtSymbolHits(markets.value, this.source).filter((hit) =>
-      searchable(hit.symbolId).includes(needle),
-    )
-    return ok(matches.slice(0, limit))
+    return ok(rankSymbolHits(ccxtSymbolHits(markets.value, this.source), query).slice(0, limit))
   }
 
   async fetchCandles(
@@ -222,6 +257,75 @@ export class CcxtAdapter implements MarketDataAdapter {
       }
       const newest = candles[candles.length - 1]
       if (!advanced || newest === undefined || newest.timeMs >= now || candles.length >= wanted) {
+        break
+      }
+      cursor = newest.timeMs + step
+    }
+    return ok(candles.slice(-wanted))
+  }
+
+  async fetchCandlesBefore(
+    symbolId: string,
+    timeframe: string,
+    endMs: number,
+    limit: number,
+  ): Promise<Result<readonly Candle[], Error>> {
+    if (!CRYPTO_TIMEFRAMES.includes(timeframe)) {
+      return err(
+        new Error(`${this._config.exchangeId} adapter does not serve timeframe ${timeframe}`),
+      )
+    }
+    const step = timeframeMs(timeframe)
+    if (step === undefined) {
+      return err(new Error(`unknown timeframe ${timeframe}`))
+    }
+    const market = await this._marketFor(symbolId)
+    if (!market.ok) {
+      return market
+    }
+    if (market.value.type !== "spot" && market.value.type !== "swap") {
+      return err(
+        new Error(
+          `${this._config.exchangeId} serves no candles for market type ${market.value.type ?? "unknown"}`,
+        ),
+      )
+    }
+    const exchange = await this._restExchange()
+    if (!exchange.ok) {
+      return exchange
+    }
+    const wanted = Math.max(1, limit)
+    // The same forward walk as fetchCandles, but the window ends at
+    // endMs instead of now: the cursor starts one page before the end
+    // point and the walk stops at the window's edge.
+    let cursor = Math.floor((endMs - wanted * step) / step) * step
+    const candles: Candle[] = []
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const fetched = await from(() =>
+        this._withRetries(() => exchange.value.fetchOHLCV(symbolId, timeframe, cursor, PAGE_LIMIT)),
+      )
+      if (!fetched.ok) {
+        return fetched
+      }
+      let advanced = false
+      for (const row of fetched.value) {
+        const last = candles[candles.length - 1]
+        if (row[0] === undefined || (last !== undefined && row[0] <= last.timeMs)) {
+          continue
+        }
+        if (row[0] + step > endMs) {
+          continue
+        }
+        candles.push(toCandle(row, symbolId, timeframe, this.source))
+        advanced = true
+      }
+      const newest = candles[candles.length - 1]
+      if (
+        !advanced ||
+        newest === undefined ||
+        newest.timeMs + step >= endMs ||
+        candles.length >= wanted
+      ) {
         break
       }
       cursor = newest.timeMs + step
@@ -294,6 +398,10 @@ export class CcxtAdapter implements MarketDataAdapter {
   }
 
   async createProExchange(): Promise<Result<Exchange, Error>> {
+    const constructor = ccxtProConstructor(this._config.exchangeId)
+    if (constructor === undefined) {
+      return err(new Error(`ccxt.pro has no streaming exchange for ${this._config.exchangeId}`))
+    }
     const options: {
       enableRateLimit: boolean
       httpsProxy?: string
@@ -312,7 +420,7 @@ export class CcxtAdapter implements MarketDataAdapter {
       options.urls = { api: { public: this._config.spotApiUrl } }
       options.options = { fetchMarkets: { types: ["spot"] } }
     }
-    const exchange = new PRO_CONSTRUCTORS[this._config.exchangeId](options)
+    const exchange = new constructor(options)
     const loaded = await from(() => exchange.loadProxyModules())
     if (!loaded.ok) {
       return loaded
@@ -384,6 +492,10 @@ export class CcxtAdapter implements MarketDataAdapter {
   }
 
   private async _createRestExchange(): Promise<Result<Exchange, Error>> {
+    const constructor = ccxtRestConstructor(this._config.exchangeId)
+    if (constructor === undefined) {
+      return err(new Error(`ccxt has no exchange named ${this._config.exchangeId}`))
+    }
     // Proxy keys are only set when a proxy exists: CCXT's constructor
     // rejects explicit undefined under exactOptionalPropertyTypes.
     const options: {
@@ -400,7 +512,7 @@ export class CcxtAdapter implements MarketDataAdapter {
       options.urls = { api: { public: this._config.spotApiUrl } }
       options.options = { fetchMarkets: { types: ["spot"] } }
     }
-    const exchange = new REST_CONSTRUCTORS[this._config.exchangeId](options)
+    const exchange = new constructor(options)
     const loaded = await from(() => exchange.loadProxyModules())
     if (!loaded.ok) {
       return loaded
@@ -409,18 +521,6 @@ export class CcxtAdapter implements MarketDataAdapter {
   }
 
   private async _withRetries<T>(operation: () => Promise<T>): Promise<T> {
-    let lastError: Error = new Error(`${this._config.exchangeId} call did not run`)
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-      try {
-        return await withTimeout(operation(), CALL_TIMEOUT_MS)
-      } catch (error) {
-        lastError =
-          error instanceof Error ? error : new Error(`${this._config.exchangeId} call failed`)
-        if (attempt < MAX_ATTEMPTS) {
-          await delay(RETRY_DELAY_MS * attempt)
-        }
-      }
-    }
-    throw lastError
+    return withCcxtRetries(this._config.exchangeId, operation)
   }
 }

@@ -375,6 +375,183 @@ export class AlertTriggerEntity {
   price!: number
 }
 
+@Entity("script_alert")
+@Index("idx_script_alert_fk_user_id", ["userId"])
+@Index("idx_script_alert_fk_script_id", ["scriptId"])
+export class ScriptAlertEntity {
+  @PrimaryGeneratedColumn({ type: "integer" })
+  id!: number
+
+  @Column({ type: "integer", name: "fk_user_id" })
+  userId!: number
+
+  @Column({ type: "integer", name: "fk_script_id" })
+  scriptId!: number
+
+  @Column({ type: "text", name: "symbol_id" })
+  symbolId!: string
+
+  @Column({ type: "text", name: "timeframe" })
+  timeframe!: string
+
+  @Column({ type: "text", name: "condition_title" })
+  conditionTitle!: string
+
+  @Column({ type: "boolean", name: "is_active" })
+  isActive!: boolean
+
+  @Column({ type: "integer", name: "last_evaluated_bar_ms", nullable: true })
+  lastEvaluatedBarMs!: number | null
+
+  @Column({ type: "text", name: "created_at" })
+  createdAt!: string
+
+  @Column({ type: "text", name: "updated_at" })
+  updatedAt!: string
+
+  @Column({ type: "text", name: "last_triggered_at", nullable: true })
+  lastTriggeredAt!: string | null
+}
+
+@Entity("script_alert_trigger")
+@Index("idx_script_alert_trigger_fk_script_alert_id", ["scriptAlertId"])
+export class ScriptAlertTriggerEntity {
+  @PrimaryGeneratedColumn({ type: "integer" })
+  id!: number
+
+  @Column({ type: "integer", name: "fk_script_alert_id" })
+  scriptAlertId!: number
+
+  @Column({ type: "integer", name: "bar_time_ms" })
+  barTimeMs!: number
+
+  @Column({ type: "text", name: "title" })
+  title!: string
+
+  @Column({ type: "text", name: "message" })
+  message!: string
+
+  @Column({ type: "real", name: "price" })
+  price!: number
+
+  @Column({ type: "text", name: "triggered_at" })
+  triggeredAt!: string
+}
+
+@Entity("layout_share")
+@Index("idx_layout_share_fk_layout_id", ["layoutId"])
+@Index("idx_layout_share_fk_user_id", ["userId"])
+@Index("idx_layout_share_token_hash", ["tokenHash"], { unique: true })
+export class LayoutShareEntity {
+  @PrimaryGeneratedColumn({ type: "integer" })
+  id!: number
+
+  @Column({ type: "integer", name: "fk_layout_id" })
+  layoutId!: number
+
+  @Column({ type: "integer", name: "fk_user_id" })
+  userId!: number
+
+  @Column({ type: "text", name: "token_hash" })
+  tokenHash!: string
+
+  @Column({ type: "text", name: "created_at" })
+  createdAt!: string
+
+  @Column({ type: "text", name: "revoked_at", nullable: true })
+  revokedAt!: string | null
+}
+
+@Entity("share_snapshot")
+@Index("idx_share_snapshot_fk_layout_id", ["layoutId"], { unique: true })
+export class ShareSnapshotEntity {
+  @PrimaryGeneratedColumn({ type: "integer" })
+  id!: number
+
+  @Column({ type: "integer", name: "fk_layout_id" })
+  layoutId!: number
+
+  @Column({ type: "integer", name: "fk_published_by_user_id" })
+  publishedByUserId!: number
+
+  @Column({ type: "text", name: "payload" })
+  payload!: string
+
+  @Column({ type: "text", name: "published_at" })
+  publishedAt!: string
+}
+
+@Entity("script_grant")
+@Index("idx_script_grant_fk_script_id", ["scriptId"])
+@Index("idx_script_grant_fk_grantee_user_id", ["granteeUserId"])
+export class ScriptGrantEntity {
+  @PrimaryGeneratedColumn({ type: "integer" })
+  id!: number
+
+  @Column({ type: "integer", name: "fk_script_id" })
+  scriptId!: number
+
+  @Column({ type: "integer", name: "fk_owner_user_id" })
+  ownerUserId!: number
+
+  @Column({ type: "integer", name: "fk_grantee_user_id" })
+  granteeUserId!: number
+
+  @Column({ type: "text", name: "level" })
+  level!: string
+
+  @Column({ type: "text", name: "created_at" })
+  createdAt!: string
+
+  @Column({ type: "text", name: "revoked_at", nullable: true })
+  revokedAt!: string | null
+}
+
+@Entity("password_reset_token")
+@Index("idx_password_reset_token_fk_user_id", ["userId"])
+@Index("idx_password_reset_token_token_hash", ["tokenHash"], { unique: true })
+export class PasswordResetTokenEntity {
+  @PrimaryGeneratedColumn({ type: "integer" })
+  id!: number
+
+  @Column({ type: "integer", name: "fk_user_id" })
+  userId!: number
+
+  @Column({ type: "text", name: "token_hash" })
+  tokenHash!: string
+
+  @Column({ type: "text", name: "expires_at" })
+  expiresAt!: string
+
+  @Column({ type: "text", name: "used_at", nullable: true })
+  usedAt!: string | null
+
+  @Column({ type: "text", name: "created_at" })
+  createdAt!: string
+}
+
+@Entity("feedback")
+@Index("idx_feedback_fk_user_id", ["userId"])
+export class FeedbackEntity {
+  @PrimaryGeneratedColumn({ type: "integer" })
+  id!: number
+
+  @Column({ type: "integer", name: "fk_user_id", nullable: true })
+  userId!: number | null
+
+  @Column({ type: "text", name: "email", nullable: true })
+  email!: string | null
+
+  @Column({ type: "text", name: "category" })
+  category!: string
+
+  @Column({ type: "text", name: "message" })
+  message!: string
+
+  @Column({ type: "text", name: "created_at" })
+  createdAt!: string
+}
+
 @Entity("funding_rate")
 @Index("idx_funding_rate_symbol_id_source_time_ms", ["symbolId", "source", "timeMs"], {
   unique: true,
@@ -395,6 +572,25 @@ export class FundingRateEntity {
 
   @Column({ type: "real", name: "rate" })
   rate!: number
+
+  @Column({ type: "text", name: "created_at" })
+  createdAt!: string
+}
+
+@Entity("roadmap_vote")
+@Index("idx_roadmap_vote_feature_id_voter_key", ["featureId", "voterKey"], { unique: true })
+@Index("idx_roadmap_vote_feature_id", ["featureId"])
+export class RoadmapVoteEntity {
+  @PrimaryGeneratedColumn({ type: "integer" })
+  id!: number
+
+  @Column({ type: "text", name: "feature_id" })
+  featureId!: string
+
+  // SHA-256 of the browser's random voter id: enough to dedupe one
+  // browser per feature, useless for identifying anyone.
+  @Column({ type: "text", name: "voter_key" })
+  voterKey!: string
 
   @Column({ type: "text", name: "created_at" })
   createdAt!: string

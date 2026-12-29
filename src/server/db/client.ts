@@ -9,12 +9,20 @@ import {
   DrawingEntity,
   FundingRateEntity,
   LayoutEntity,
+  FeedbackEntity,
+  LayoutShareEntity,
+  PasswordResetTokenEntity,
   PendingViewEntity,
   PriceAlertEntity,
   RefreshSessionEntity,
   ResultPackageEntity,
+  RoadmapVoteEntity,
   ScriptEntity,
+  ScriptAlertEntity,
+  ScriptAlertTriggerEntity,
+  ScriptGrantEntity,
   SeriesPlotEntity,
+  ShareSnapshotEntity,
   UserEntity,
   WatchlistItemEntity,
 } from "./entities.js"
@@ -24,6 +32,10 @@ import { McpIntegration1798156800000 } from "./migrations/1798156800000-McpInteg
 import { ResultUniverse1798243200000 } from "./migrations/1798243200000-ResultUniverse.js"
 import { FundingRate1798329600000 } from "./migrations/1798329600000-FundingRate.js"
 import { PriceAlerts1798416000000 } from "./migrations/1798416000000-PriceAlerts.js"
+import { LayoutShares1798502400000 } from "./migrations/1798502400000-LayoutShares.js"
+import { AuthFeedback1798588800000 } from "./migrations/1798588800000-AuthFeedback.js"
+import { ScriptAlerts1798675200000 } from "./migrations/1798675200000-ScriptAlerts.js"
+import { RoadmapVotes1798761600000 } from "./migrations/1798761600000-RoadmapVotes.js"
 
 export type Database = DataSource
 
@@ -42,6 +54,14 @@ const ENTITIES = [
   FundingRateEntity,
   PriceAlertEntity,
   AlertTriggerEntity,
+  ScriptAlertEntity,
+  ScriptAlertTriggerEntity,
+  LayoutShareEntity,
+  ShareSnapshotEntity,
+  ScriptGrantEntity,
+  PasswordResetTokenEntity,
+  FeedbackEntity,
+  RoadmapVoteEntity,
 ]
 
 const MIGRATIONS = [
@@ -51,6 +71,10 @@ const MIGRATIONS = [
   ResultUniverse1798243200000,
   FundingRate1798329600000,
   PriceAlerts1798416000000,
+  LayoutShares1798502400000,
+  AuthFeedback1798588800000,
+  ScriptAlerts1798675200000,
+  RoadmapVotes1798761600000,
 ]
 
 export function createDatabase(dbUrl: string): Database {

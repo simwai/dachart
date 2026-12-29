@@ -20,6 +20,7 @@ const MAX_PASSWORD_LENGTH = 200
 export interface UserRecord {
   readonly id: number
   readonly email: string
+  readonly isAdmin: boolean
 }
 
 export interface AuthRecord {
@@ -36,10 +37,7 @@ export interface SessionRecord {
   readonly refreshToken: string
 }
 
-function validateCredentials(email: string, password: string): HttpProblem | undefined {
-  if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
-    return new HttpProblem(400, "Invalid Email", "The email address is not well-formed.")
-  }
+export function validatePassword(password: string): HttpProblem | undefined {
   if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
     return new HttpProblem(
       400,
@@ -50,8 +48,15 @@ function validateCredentials(email: string, password: string): HttpProblem | und
   return undefined
 }
 
-function toUserRecord(row: { id: number; email: string }): UserRecord {
-  return { id: row.id, email: row.email }
+export function validateEmail(email: string): HttpProblem | undefined {
+  if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
+    return new HttpProblem(400, "Invalid Email", "The email address is not well-formed.")
+  }
+  return undefined
+}
+
+function validateCredentials(email: string, password: string): HttpProblem | undefined {
+  return validateEmail(email) ?? validatePassword(password)
 }
 
 function invalidRefreshProblem(): HttpProblem {
@@ -61,10 +66,20 @@ function invalidRefreshProblem(): HttpProblem {
 export class AuthService {
   private readonly _db: Database
   private readonly _jwtSecret: string
+  private readonly _adminEmails: ReadonlySet<string>
 
-  constructor(db: Database, jwtSecret: string) {
+  constructor(db: Database, jwtSecret: string, adminEmails: readonly string[] = []) {
     this._db = db
     this._jwtSecret = jwtSecret
+    this._adminEmails = new Set(adminEmails.map((email) => email.toLowerCase()))
+  }
+
+  isAdminEmail(email: string): boolean {
+    return this._adminEmails.has(email.toLowerCase())
+  }
+
+  private _toUserRecord(row: { id: number; email: string }): UserRecord {
+    return { id: row.id, email: row.email, isAdmin: this.isAdminEmail(row.email) }
   }
 
   async register(email: string, password: string): Promise<Result<SessionRecord, HttpProblem>> {
@@ -138,6 +153,24 @@ export class AuthService {
     return ok(successor.record)
   }
 
+  /**
+   * Ends every live session of one account. A password reset calls
+   * this: whoever held the old password must not keep a session the
+   * reset was meant to cut off.
+   */
+  async revokeAllSessions(userId: number): Promise<void> {
+    const sessions = this._sessions()
+    const rows = await sessions.find({ where: { userId } })
+    const now = epochSecondsNow()
+    for (const row of rows) {
+      if (row.revokedAt === null) {
+        row.revokedAt = now
+        row.updatedAt = now
+        await sessions.save(row)
+      }
+    }
+  }
+
   async revokeSession(refreshToken: string): Promise<void> {
     const sessions = this._sessions()
     const row = await sessions.findOne({ where: { tokenHash: hashRefreshToken(refreshToken) } })
@@ -158,7 +191,7 @@ export class AuthService {
     if (!row) {
       return err(new HttpProblem(401, "Unknown User", "The token's account no longer exists."))
     }
-    return ok(toUserRecord(row))
+    return ok(this._toUserRecord(row))
   }
 
   private async _createSession(row: {
@@ -184,7 +217,7 @@ export class AuthService {
           accessToken,
           tokenType: "Bearer",
           expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-          user: toUserRecord(row),
+          user: this._toUserRecord(row),
         },
         refreshToken,
       },

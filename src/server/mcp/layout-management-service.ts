@@ -102,25 +102,16 @@ export class LayoutManagementService {
     userId: number,
     request: AddIndicatorRequest,
   ): Promise<Result<McpLayoutDetailView, HttpProblem>> {
-    const layoutId = readLayoutId(request.layoutId)
-    if (layoutId === undefined) {
-      return err(invalidLayoutId())
-    }
-    const layout = await this._layouts.get(userId, layoutId)
+    const layout = await this._loadLayout(userId, request.layoutId)
     if (!layout.ok) {
       return layout
     }
     const record = layout.value
-    const pane = record.state.panes[request.paneIndex]
-    if (!pane) {
-      return err(
-        new HttpProblem(
-          400,
-          "Invalid Pane",
-          `The layout has ${record.state.panes.length} pane(s); paneIndex ${request.paneIndex} does not exist.`,
-        ),
-      )
+    const paneResult = paneAt(record, request.paneIndex)
+    if (!paneResult.ok) {
+      return paneResult
     }
+    const pane = paneResult.value
     const script = await this._resolveScript(userId, request)
     if (!script.ok) {
       return script
@@ -174,11 +165,7 @@ export class LayoutManagementService {
     userId: number,
     request: RemoveIndicatorRequest,
   ): Promise<Result<McpLayoutDetailView, HttpProblem>> {
-    const layoutId = readLayoutId(request.layoutId)
-    if (layoutId === undefined) {
-      return err(invalidLayoutId())
-    }
-    const layout = await this._layouts.get(userId, layoutId)
+    const layout = await this._loadLayout(userId, request.layoutId)
     if (!layout.ok) {
       return layout
     }
@@ -227,31 +214,32 @@ export class LayoutManagementService {
     userId: number,
     request: SetPaneSymbolRequest,
   ): Promise<Result<McpLayoutDetailView, HttpProblem>> {
-    const layoutId = readLayoutId(request.layoutId)
-    if (layoutId === undefined) {
-      return err(invalidLayoutId())
-    }
-    const layout = await this._layouts.get(userId, layoutId)
+    const layout = await this._loadLayout(userId, request.layoutId)
     if (!layout.ok) {
       return layout
     }
     const record = layout.value
-    const pane = record.state.panes[request.paneIndex]
-    if (!pane) {
-      return err(
-        new HttpProblem(
-          400,
-          "Invalid Pane",
-          `The layout has ${record.state.panes.length} pane(s); paneIndex ${request.paneIndex} does not exist.`,
-        ),
-      )
+    const paneResult = paneAt(record, request.paneIndex)
+    if (!paneResult.ok) {
+      return paneResult
     }
     return this._savePane(userId, record, request.paneIndex, {
-      ...pane,
+      ...paneResult.value,
       symbolId: request.symbolId,
       source: request.source,
       timeframe: request.timeframe,
     })
+  }
+
+  private async _loadLayout(
+    userId: number,
+    rawLayoutId: string,
+  ): Promise<Result<LayoutRecord, HttpProblem>> {
+    const layoutId = readLayoutId(rawLayoutId)
+    if (layoutId === undefined) {
+      return err(invalidLayoutId())
+    }
+    return this._layouts.get(userId, layoutId)
   }
 
   private async _resolveScript(
@@ -346,6 +334,20 @@ function readLayoutId(raw: string): number | undefined {
 
 function invalidLayoutId(): HttpProblem {
   return new HttpProblem(400, "Invalid Layout Id", "layoutId must be the id of a layout.")
+}
+
+function paneAt(record: LayoutRecord, paneIndex: number): Result<PaneState, HttpProblem> {
+  const pane = record.state.panes[paneIndex]
+  if (!pane) {
+    return err(
+      new HttpProblem(
+        400,
+        "Invalid Pane",
+        `The layout has ${record.state.panes.length} pane(s); paneIndex ${paneIndex} does not exist.`,
+      ),
+    )
+  }
+  return ok(pane)
 }
 
 function validateState(state: LayoutState): HttpProblem | undefined {

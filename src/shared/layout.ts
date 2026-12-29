@@ -4,8 +4,11 @@ import {
   candleSourceSchema,
   CRYPTO_TIMEFRAMES,
   STOCK_TIMEFRAME,
+  STOCK_TIMEFRAMES,
   SYMBOL_ID_PATTERN,
 } from "./candle.js"
+import { testerPropertiesSchema } from "./tester-properties.js"
+import { testerRangeSelectionSchema } from "./tester-range.js"
 
 export const MAX_PANES = 4
 
@@ -47,13 +50,23 @@ export type PaneStudy = z.infer<typeof paneStudySchema>
 export const paneStudyInstanceSchema = paneStudySchema.extend({
   id: z.string().min(1).max(64).optional(),
   overlay: z.boolean().optional(),
-  // A strategy's order text tags on the chart (the "Close entry(s)
+  // A strategy's exit text tags on the chart (the "Close entry(s)
   // order ..." pills) are chart chrome the script itself cannot
   // switch off, so the choice lives on the instance, where
-  // TradingView keeps it in the study's own settings. Absent means
-  // shown, so layouts written before the toggle existed render
-  // exactly as they did.
+  // TradingView keeps it in the study's own settings. The entry tags
+  // are short and always shown; the exit tags are verbose, so absent
+  // means hidden and only an explicit true shows them.
   showOrderLabels: z.boolean().optional(),
+  // The Strategy Tester window this instance is measured over. It
+  // lives on the instance because it is a property of how this
+  // strategy is read, not of the pane; absent means the full range.
+  testerRange: testerRangeSelectionSchema.optional(),
+  // The Strategy Tester property overrides this instance runs with
+  // (capital, order size, commission, slippage). They live on the
+  // instance for the same reason the range does: two charts running
+  // the same script at different capital are different measurements.
+  // Absent means no overrides, i.e. the script's declared values.
+  testerProperties: testerPropertiesSchema.optional(),
 })
 
 export type PaneStudyInstance = z.infer<typeof paneStudyInstanceSchema>
@@ -161,10 +174,10 @@ export const paneStateSchema = z
     scale: paneScaleSchema.optional(),
   })
   .superRefine((pane, ctx) => {
-    if (pane.source === "yahoo" && pane.timeframe !== STOCK_TIMEFRAME) {
+    if (pane.source === "yahoo" && !STOCK_TIMEFRAMES.includes(pane.timeframe)) {
       ctx.addIssue({
         code: "custom",
-        message: `Stock panes use the ${STOCK_TIMEFRAME} timeframe.`,
+        message: `Stock panes use one of ${STOCK_TIMEFRAMES.join(", ")}.`,
         path: ["timeframe"],
       })
     }
@@ -204,10 +217,14 @@ export function gridColumns(paneCount: number): number {
   return paneCount <= 1 ? 1 : 2
 }
 
+export function defaultPaneState(): PaneState {
+  return { symbolId: "BTCUSDT", source: "bybit", timeframe: "1m", chartType: "candles" }
+}
+
 export function defaultLayoutState(): LayoutState {
   return {
     panes: [
-      { symbolId: "BTCUSDT", source: "bybit", timeframe: "1m", chartType: "candles" },
+      defaultPaneState(),
       { symbolId: "AAPL", source: "yahoo", timeframe: STOCK_TIMEFRAME, chartType: "candles" },
     ],
   }

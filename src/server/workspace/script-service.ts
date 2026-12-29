@@ -1,10 +1,15 @@
 // The source is stored verbatim: syntax and runtime validation is the Pine
 // engine's job, surfaced in the editor, not this service's.
 import { err, ok, type Result } from "super-result"
-import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
+import { In, LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { ScriptEntity } from "../db/entities.js"
+import {
+  ScriptAlertEntity,
+  ScriptAlertTriggerEntity,
+  ScriptEntity,
+  ScriptGrantEntity,
+} from "../db/entities.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
@@ -146,6 +151,24 @@ export class ScriptService {
   }
 
   async remove(userId: number, scriptId: number): Promise<Result<void, HttpProblem>> {
+    const owned = await this._findOwned(userId, scriptId)
+    if (!owned) {
+      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+    }
+    // Grants and script alerts on the script die with it, for the same
+    // reason share rows die with a layout: access to a deleted script
+    // is moot, and the rows must not block the delete on their foreign
+    // keys. The alerts' trigger rows go first, ahead of the alerts.
+    const alertIds = await this._db
+      .getRepository(ScriptAlertEntity)
+      .find({ where: { scriptId }, select: { id: true } })
+    if (alertIds.length > 0) {
+      await this._db
+        .getRepository(ScriptAlertTriggerEntity)
+        .delete({ scriptAlertId: In(alertIds.map((alert) => alert.id)) })
+    }
+    await this._db.getRepository(ScriptAlertEntity).delete({ scriptId })
+    await this._db.getRepository(ScriptGrantEntity).delete({ scriptId })
     const deleted = await this._scripts().delete({ id: scriptId, userId })
     if (!deleted.affected) {
       return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))

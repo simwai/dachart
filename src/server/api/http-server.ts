@@ -9,11 +9,15 @@ import {
   addWatchlistItemRequestSchema,
   authRequestSchema,
   createAlertRequestSchema,
+  createScriptAlertRequestSchema,
   fundingHistoryQuerySchema,
   parseStreamClientMessage,
+  passwordResetConfirmSchema,
+  passwordResetRequestSchema,
   saveDrawingsRequestSchema,
   saveLayoutRequestSchema,
   saveScriptRequestSchema,
+  submitFeedbackRequestSchema,
   updateAlertRequestSchema,
   type AlertListResponse,
   type AlertTriggerListResponse,
@@ -23,9 +27,16 @@ import {
   type AuthResponse,
   type CandleSeriesResponse,
   type DrawingsResponse,
+  type FeedbackListResponse,
+  type FeedbackView,
   type FundingHistoryResponse,
   type LayoutListResponse,
   type LayoutView,
+  type ScriptAlertConditionsResponse,
+  type ScriptAlertListResponse,
+  type ScriptAlertTriggerListResponse,
+  type ScriptAlertTriggerView,
+  type ScriptAlertView,
   type SaveDrawingsRequest,
   type SaveLayoutRequest,
   type SaveScriptRequest,
@@ -38,6 +49,7 @@ import {
 } from "../../shared/api-types.js"
 import {
   CRYPTO_TIMEFRAMES,
+  STOCK_TIMEFRAMES,
   SYMBOL_ID_PATTERN,
   parseCandleSource,
   type CandleSource,
@@ -64,7 +76,24 @@ import {
   type ResultSummaryView,
   type SeriesPlotView,
 } from "../../shared/results.js"
-import type { AuthService, AuthRecord, UserRecord } from "../auth/auth-service.js"
+import {
+  createScriptGrantRequestSchema,
+  publishShareSnapshotRequestSchema,
+  resolveShareBaseUrl,
+  shareTokenSchema,
+  shareUrlFor,
+  type ScriptAccessResponse,
+  type ScriptGrantView,
+  type ShareLinkView,
+  type ShareView,
+} from "../../shared/share.js"
+import {
+  validateEmail,
+  type AuthService,
+  type AuthRecord,
+  type UserRecord,
+} from "../auth/auth-service.js"
+import type { PasswordResetService } from "../auth/password-reset-service.js"
 import { REFRESH_TOKEN_TTL_SECONDS } from "../auth/refresh-token.js"
 import { verifyAccessToken } from "../auth/token.js"
 import type { CandleStore } from "../data/candle-store.js"
@@ -72,6 +101,7 @@ import type { FundingStore } from "../data/funding-store.js"
 import type { LiveStream } from "../data/live-stream.js"
 import type { SymbolSearchService } from "../data/symbol-search-service.js"
 import { HttpProblem, problemFromUnknown, type ProblemDetails } from "../errors.js"
+import { FixedWindowRateLimiter } from "../rate-limit.js"
 import { MAX_PANES } from "../../shared/layout.js"
 import { isApiToken } from "../mcp/api-token.js"
 import type { ApiTokenService } from "../mcp/api-token-service.js"
@@ -84,6 +114,11 @@ import type {
   AlertTriggerRecord,
   PriceAlertRecord,
 } from "../workspace/alert-service.js"
+import type {
+  ScriptAlertRecord,
+  ScriptAlertService,
+  ScriptAlertTriggerRecord,
+} from "../workspace/script-alert-service.js"
 import type { DrawingService, DrawingsRecord } from "../workspace/drawing-service.js"
 import type { LayoutService, LayoutRecord } from "../workspace/layout-service.js"
 import type { Page, PageRequest } from "../workspace/pagination.js"
@@ -92,6 +127,15 @@ import {
   type ScriptService,
   type ScriptRecord,
 } from "../workspace/script-service.js"
+import type { FeedbackService, FeedbackRecord } from "../workspace/feedback-service.js"
+import {
+  castRoadmapVoteRequestSchema,
+  type RoadmapResponse,
+  type RoadmapVoteResponse,
+} from "../../shared/roadmap.js"
+import type { RoadmapService } from "../workspace/roadmap-service.js"
+import type { ScriptGrantService } from "../workspace/script-grant-service.js"
+import type { ShareService, ShareLinkRecord } from "../workspace/share-service.js"
 import type { WatchlistService, WatchlistItemRecord } from "../workspace/watchlist-service.js"
 
 // The refresh cookie is scoped to the auth routes: it rides along only
@@ -112,6 +156,10 @@ const MAX_DRAWINGS_BODY_BYTES = 512 * 1024
 // could starve the event loop while buffering.
 const MAX_RESULT_BODY_BYTES = 8 * 1024 * 1024
 const MAX_SERIES_BODY_BYTES = 8 * 1024 * 1024
+// A snapshot carries every study output of up to four panes; the cap
+// matches the series budget twice over, for panes that each carry a
+// full set of plots.
+const MAX_SNAPSHOT_BODY_BYTES = 16 * 1024 * 1024
 
 const DEFAULT_PAGE_LIMIT = 50
 const MAX_PAGE_LIMIT = 200
@@ -125,6 +173,7 @@ export interface ApiDependencies {
   readonly drawingService: DrawingService
   readonly watchlistService: WatchlistService
   readonly alertService: AlertService
+  readonly scriptAlertService: ScriptAlertService
   readonly scriptService: ScriptService
   readonly symbolSearchService: SymbolSearchService
   readonly apiTokenService: ApiTokenService
@@ -132,6 +181,12 @@ export interface ApiDependencies {
   readonly resultService: ResultService
   readonly seriesPlotService: SeriesPlotService
   readonly pendingViewService: PendingViewService
+  readonly shareService: ShareService
+  readonly scriptGrantService: ScriptGrantService
+  readonly passwordResetService: PasswordResetService
+  readonly feedbackService: FeedbackService
+  readonly roadmapService: RoadmapService
+  readonly publicBaseUrl: string | undefined
   readonly jwtSecret: string
 }
 
@@ -154,7 +209,17 @@ function notFoundProblem(c: Context): HttpProblem {
 }
 
 function userToWire(record: UserRecord): UserView {
-  return { id: String(record.id), email: record.email }
+  return { id: String(record.id), email: record.email, isAdmin: record.isAdmin }
+}
+
+function feedbackToWire(record: FeedbackRecord): FeedbackView {
+  return {
+    id: String(record.id),
+    category: record.category,
+    email: record.email,
+    message: record.message,
+    createdAt: record.createdAt,
+  }
 }
 
 // The cookie header is attached to the returned Response directly:
@@ -223,6 +288,57 @@ function alertToWire(record: PriceAlertRecord): AlertView {
 
 function alertTriggerToWire(record: AlertTriggerRecord): AlertTriggerView {
   return { ...record, id: String(record.id), alertId: String(record.alertId) }
+}
+
+function scriptAlertToWire(record: ScriptAlertRecord): ScriptAlertView {
+  return {
+    id: String(record.id),
+    scriptId: String(record.scriptId),
+    scriptName: record.scriptName,
+    symbolId: record.symbolId,
+    timeframe: record.timeframe,
+    conditionTitle: record.conditionTitle,
+    active: record.active,
+    createdAt: record.createdAt,
+    lastTriggeredAt: record.lastTriggeredAt,
+  }
+}
+
+function scriptAlertTriggerToWire(record: ScriptAlertTriggerRecord): ScriptAlertTriggerView {
+  return { ...record, id: String(record.id), alertId: String(record.alertId) }
+}
+
+function shareBaseUrl(deps: ApiDependencies, c: Context): string | undefined {
+  return resolveShareBaseUrl({
+    publicBaseUrl: deps.publicBaseUrl,
+    origin: c.req.header("origin"),
+    forwardedProto: c.req.header("x-forwarded-proto"),
+    host: c.req.header("host"),
+  })
+}
+
+function shareLinkToWire(
+  deps: ApiDependencies,
+  c: Context,
+  record: ShareLinkRecord,
+  token?: string,
+): ShareLinkView {
+  const base = token === undefined ? undefined : shareBaseUrl(deps, c)
+  return {
+    id: String(record.id),
+    url:
+      token === undefined
+        ? null
+        : base === undefined
+          ? `/share/${token}`
+          : shareUrlFor(base, token),
+    createdAt: record.createdAt,
+    revokedAt: record.revokedAt,
+  }
+}
+
+function shareNotFound(): HttpProblem {
+  return new HttpProblem(404, "Share Not Found", "This share link is not active.")
 }
 
 function encodeCursor(id: number): string {
@@ -301,6 +417,35 @@ function readAuthRequest(body: unknown): AuthRequest {
     throw new HttpProblem(400, "Invalid Body", "Fields email and password must be strings.")
   }
   return parsed.data
+}
+
+/**
+ * The sender of a request that may or may not carry a session (the
+ * feedback endpoint): a present bearer token must verify, an absent
+ * one simply means a signed-out sender.
+ */
+async function optionalUserId(deps: ApiDependencies, c: Context): Promise<number | undefined> {
+  const header = c.req.header("authorization")
+  if (header === undefined) {
+    return undefined
+  }
+  if (!header.startsWith("Bearer ")) {
+    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
+  }
+  const verified = await verifyAccessToken(deps.jwtSecret, header.slice("Bearer ".length))
+  if (!verified.ok) {
+    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
+  }
+  return verified.value
+}
+
+function clientKey(c: Context): string {
+  // Behind the production proxy the first forwarded address is the
+  // client; in direct development traffic every request shares the
+  // fallback bucket, which only makes the limiter stricter.
+  const forwarded = c.req.header("x-forwarded-for")
+  const first = forwarded?.split(",")[0]?.trim()
+  return first !== undefined && first !== "" ? first : "direct"
 }
 
 async function requireUserId(deps: ApiDependencies, c: Context): Promise<number> {
@@ -443,8 +588,16 @@ function readPathId(segment: string | undefined): number | undefined {
   return Number.isInteger(id) && id >= 1 ? id : undefined
 }
 
+const MAX_RESET_REQUESTS_PER_IP_PER_HOUR = 10
+// Votes are one per feature per browser, so an honest IP needs a
+// handful per hour; the limit only has to stop scripted stuffing,
+// including the many honest voters who can share one NAT address.
+const MAX_ROADMAP_VOTES_PER_IP_PER_HOUR = 120
+
 function createApp(deps: ApiDependencies): Hono {
   const app = new Hono()
+  const resetIpLimiter = new FixedWindowRateLimiter(MAX_RESET_REQUESTS_PER_IP_PER_HOUR, 3600)
+  const roadmapVoteIpLimiter = new FixedWindowRateLimiter(MAX_ROADMAP_VOTES_PER_IP_PER_HOUR, 3600)
 
   app.onError((error, c) => problemResponse(c, problemFromUnknown(error, c.req.path)))
   app.notFound((c) => problemResponse(c, notFoundProblem(c).toProblem(c.req.path)))
@@ -518,8 +671,127 @@ function createApp(deps: ApiDependencies): Hono {
     return jsonResponse(200, userToWire(result.value))
   })
 
+  // The answer is the same whether the email has an account, the
+  // address is malformed, or the rate limit has quietly stopped the
+  // work: anything else would turn this endpoint into an account
+  // oracle. Only a body that is not even the right shape is a 400.
+  app.post("/api/v1/auth/password-reset/request", async (c) => {
+    const parsed = passwordResetRequestSchema.safeParse(await readJsonBody(c))
+    if (!parsed.success) {
+      throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with an email.")
+    }
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    if (
+      resetIpLimiter.allow(clientKey(c), nowSeconds) &&
+      validateEmail(parsed.data.email) === undefined
+    ) {
+      await deps.passwordResetService.requestReset(parsed.data.email, shareBaseUrl(deps, c))
+    }
+    return jsonResponse(202, { accepted: true })
+  })
+
+  app.post("/api/v1/auth/password-reset/confirm", async (c) => {
+    const parsed = passwordResetConfirmSchema.safeParse(await readJsonBody(c))
+    if (!parsed.success) {
+      throw new HttpProblem(
+        400,
+        "Invalid Body",
+        "Expected a JSON object with a token and a password.",
+      )
+    }
+    const result = await deps.passwordResetService.confirmReset(
+      parsed.data.token,
+      parsed.data.password,
+    )
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    return jsonResponse(200, { reset: true })
+  })
+
+  app.post("/api/v1/feedback", async (c) => {
+    const parsed = submitFeedbackRequestSchema.safeParse(await readJsonBody(c))
+    if (!parsed.success) {
+      throw new HttpProblem(
+        400,
+        "Invalid Body",
+        "Expected a JSON object with a category (bug, idea or other) and a message.",
+      )
+    }
+    const userId = await optionalUserId(deps, c)
+    const result = await deps.feedbackService.submit({
+      userId,
+      email: parsed.data.email,
+      category: parsed.data.category,
+      message: parsed.data.message,
+    })
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    return jsonResponse(201, feedbackToWire(result.value))
+  })
+
+  // The feedback inbox is operator-only: the admin list comes from the
+  // server configuration, never from anything a client can send.
+  app.get("/api/v1/feedback", async (c) => {
+    const userId = await requireUserId(deps, c)
+    const me = await deps.authService.me(userId)
+    if (!me.ok) {
+      return problemResponse(c, me.error.toProblem(c.req.path))
+    }
+    if (!me.value.isAdmin) {
+      return problemResponse(
+        c,
+        new HttpProblem(403, "Forbidden", "The feedback inbox is not available.").toProblem(
+          c.req.path,
+        ),
+      )
+    }
+    const page = await deps.feedbackService.list(readPageRequest(c))
+    const body: FeedbackListResponse = pageToWire(page, feedbackToWire)
+    return jsonResponse(200, body)
+  })
+
+  // The roadmap is public by design: the landing page renders it for
+  // signed-out visitors, and voting needs no account — the browser's
+  // random voter id plus the per-IP limiter keep it to one vote per
+  // feature per browser without turning a vote into a signup.
+  app.get("/api/v1/roadmap", async (c) => {
+    const body: RoadmapResponse = { features: await deps.roadmapService.listFeatures() }
+    return jsonResponse(200, body)
+  })
+
+  app.post("/api/v1/roadmap/votes", async (c) => {
+    const parsed = castRoadmapVoteRequestSchema.safeParse(await readJsonBody(c))
+    if (!parsed.success) {
+      throw new HttpProblem(
+        400,
+        "Invalid Body",
+        "Expected a JSON object with a featureId and a voterId.",
+      )
+    }
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    if (!roadmapVoteIpLimiter.allow(clientKey(c), nowSeconds)) {
+      throw new HttpProblem(
+        429,
+        "Too Many Votes",
+        "Too many votes from this address; try again later.",
+      )
+    }
+    const result = await deps.roadmapService.castVote(parsed.data.featureId, parsed.data.voterId)
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    const body: RoadmapVoteResponse = result.value
+    return jsonResponse(body.counted ? 201 : 200, body)
+  })
+
+  // Market data is public upstream data (exchange and Yahoo feeds)
+  // and carries nothing user-bound, so these routes answer guests as
+  // well: a present token must verify, an absent one just means the
+  // caller charts without an account.
   app.get("/api/v1/candles/crypto", async (c) => {
-    await requireUserId(deps, c)
+    await optionalUserId(deps, c)
     const symbolId = readSymbolId(c)
     const timeframe = c.req.query("timeframe") ?? "1h"
     if (!CRYPTO_TIMEFRAMES.includes(timeframe)) {
@@ -532,7 +804,19 @@ function createApp(deps: ApiDependencies): Hono {
     const limitRaw = Number(c.req.query("limit") ?? "500")
     const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 1000 ? limitRaw : 500
     const source = readCryptoSource(c)
-    const result = await deps.candleStore.cryptoHistory(symbolId, timeframe, limit, source)
+    const endRaw = c.req.query("end")
+    let endMs: number | undefined
+    if (endRaw !== undefined) {
+      const parsedEnd = Number(endRaw)
+      if (!Number.isInteger(parsedEnd) || parsedEnd <= 0) {
+        throw new HttpProblem(400, "Invalid End", "Query parameter end must be epoch milliseconds.")
+      }
+      endMs = parsedEnd
+    }
+    const result =
+      endMs === undefined
+        ? await deps.candleStore.cryptoHistory(symbolId, timeframe, limit, source)
+        : await deps.candleStore.cryptoHistoryBefore(symbolId, timeframe, limit, endMs, source)
     if (!result.ok) {
       throw new HttpProblem(502, "Upstream Unavailable", "The crypto data source did not answer.")
     }
@@ -541,7 +825,7 @@ function createApp(deps: ApiDependencies): Hono {
   })
 
   app.get("/api/v1/funding/crypto", async (c) => {
-    await requireUserId(deps, c)
+    await optionalUserId(deps, c)
     const symbolId = readSymbolId(c)
     const { sinceMs, untilMs } = readFundingRange(c)
     const source = readCryptoSource(c)
@@ -554,23 +838,49 @@ function createApp(deps: ApiDependencies): Hono {
   })
 
   app.get("/api/v1/candles/stock", async (c) => {
-    await requireUserId(deps, c)
+    await optionalUserId(deps, c)
     const symbolId = readSymbolId(c)
-    const result = await deps.candleStore.stockDailyHistory(symbolId)
+    const timeframe = c.req.query("timeframe") ?? "1d"
+    if (!STOCK_TIMEFRAMES.includes(timeframe)) {
+      throw new HttpProblem(
+        400,
+        "Invalid Timeframe",
+        `timeframe must be one of ${STOCK_TIMEFRAMES.join(", ")} for stock symbols.`,
+      )
+    }
+    const limitRaw = Number(c.req.query("limit") ?? "500")
+    const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 1000 ? limitRaw : 500
+    const endRaw = c.req.query("end")
+    let endMs: number | undefined
+    if (endRaw !== undefined) {
+      const parsedEnd = Number(endRaw)
+      if (!Number.isInteger(parsedEnd) || parsedEnd <= 0) {
+        throw new HttpProblem(400, "Invalid End", "Query parameter end must be epoch milliseconds.")
+      }
+      endMs = parsedEnd
+    }
+    const result =
+      endMs === undefined
+        ? await deps.candleStore.stockHistory(symbolId, timeframe, limit)
+        : await deps.candleStore.stockHistoryBefore(symbolId, timeframe, limit, endMs)
     if (!result.ok) {
       throw new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer.")
     }
-    const body: CandleSeriesResponse = { symbolId, timeframe: "1d", candles: result.value }
+    const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
     return jsonResponse(200, body)
   })
 
   app.get("/api/v1/symbols/search", async (c) => {
-    await requireUserId(deps, c)
+    await optionalUserId(deps, c)
     const query = (c.req.query("q") ?? "").trim()
     if (query.length < 1 || query.length > 32) {
       throw new HttpProblem(400, "Invalid Query", "Query parameter q must be 1 to 32 characters.")
     }
-    const result = await deps.symbolSearchService.search(query)
+    // The caller's current source is a ranking hint only (its hits lead
+    // their match tier), so an unparseable value is ignored rather
+    // than failing a search that would otherwise work.
+    const preferred = parseCandleSource(c.req.query("source"))
+    const result = await deps.symbolSearchService.search(query, preferred)
     if (!result.ok) {
       throw new HttpProblem(502, "Upstream Unavailable", "No symbol source answered.")
     }
@@ -653,6 +963,138 @@ function createApp(deps: ApiDependencies): Hono {
     return new Response(null, { status: 204 })
   })
 
+  // Share management is session-only, like layout deletion: an API
+  // token that can read a layout must not be able to publish it to the
+  // open web.
+  app.post("/api/v1/layouts/:id/shares", async (c) => {
+    const layoutId = readPathId(c.req.param("id"))
+    if (layoutId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const userId = await requireUserId(deps, c)
+    const result = await deps.shareService.create(userId, layoutId)
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    const body: ShareLinkView = shareLinkToWire(deps, c, result.value.record, result.value.token)
+    return jsonResponse(201, body)
+  })
+
+  app.get("/api/v1/layouts/:id/shares", async (c) => {
+    const layoutId = readPathId(c.req.param("id"))
+    if (layoutId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const userId = await requireUserId(deps, c)
+    const result = await deps.shareService.list(userId, layoutId)
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    return jsonResponse(200, {
+      data: result.value.map((record) => shareLinkToWire(deps, c, record)),
+    })
+  })
+
+  app.delete("/api/v1/layouts/:id/shares/:shareId", async (c) => {
+    const layoutId = readPathId(c.req.param("id"))
+    const shareId = readPathId(c.req.param("shareId"))
+    if (layoutId === undefined || shareId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const userId = await requireUserId(deps, c)
+    const result = await deps.shareService.revoke(userId, layoutId, shareId)
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    const body: ShareLinkView = shareLinkToWire(deps, c, result.value)
+    return jsonResponse(200, body)
+  })
+
+  app.put("/api/v1/layouts/:id/share-snapshot", async (c) => {
+    const layoutId = readPathId(c.req.param("id"))
+    if (layoutId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const userId = await requireUserId(deps, c)
+    const parsed = publishShareSnapshotRequestSchema.safeParse(
+      await readJsonBody(c, MAX_SNAPSHOT_BODY_BYTES),
+    )
+    if (!parsed.success) {
+      throw new HttpProblem(
+        400,
+        "Invalid Snapshot",
+        "The snapshot does not match the share snapshot contract.",
+      )
+    }
+    const result = await deps.shareService.publish(userId, layoutId, parsed.data)
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    return jsonResponse(200, { publishedAt: result.value.publishedAt })
+  })
+
+  // The public share surface: the token is the whole credential, and
+  // the responses are built from the published snapshot only, so no
+  // layout state (and with it no script source) can appear here.
+  app.get("/api/v1/shares/:token", async (c) => {
+    const token = shareTokenSchema.safeParse(c.req.param("token"))
+    if (!token.success) {
+      throw shareNotFound()
+    }
+    const resolved = await deps.shareService.resolve(token.data)
+    if (resolved === undefined) {
+      throw shareNotFound()
+    }
+    const body: ShareView = resolved
+    return jsonResponse(200, body)
+  })
+
+  app.get("/api/v1/shares/:token/candles", async (c) => {
+    const token = shareTokenSchema.safeParse(c.req.param("token"))
+    if (!token.success) {
+      throw shareNotFound()
+    }
+    const panes = await deps.shareService.resolvePanes(token.data)
+    if (panes === undefined) {
+      throw shareNotFound()
+    }
+    const symbolId = readSymbolId(c)
+    const sourceRaw = c.req.query("source")
+    const timeframe = c.req.query("timeframe") ?? ""
+    // A share token reads candles for its own layout's panes only:
+    // the public route must not become an unauthenticated candle API
+    // for arbitrary symbols.
+    const pane = panes.find(
+      (entry) =>
+        entry.symbolId === symbolId &&
+        entry.timeframe === timeframe &&
+        (sourceRaw === undefined || entry.source === sourceRaw),
+    )
+    if (pane === undefined) {
+      throw shareNotFound()
+    }
+    const limitRaw = Number(c.req.query("limit") ?? "500")
+    const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 1000 ? limitRaw : 500
+    if (pane.source === "yahoo") {
+      const result = await deps.candleStore.stockHistory(symbolId, timeframe, limit)
+      if (!result.ok) {
+        throw new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer.")
+      }
+      const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
+      return jsonResponse(200, body)
+    }
+    const source = parseCandleSource(pane.source)
+    if (source === undefined || source === "yahoo") {
+      throw shareNotFound()
+    }
+    const result = await deps.candleStore.cryptoHistory(symbolId, timeframe, limit, source)
+    if (!result.ok) {
+      throw new HttpProblem(502, "Upstream Unavailable", "The crypto data source did not answer.")
+    }
+    const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
+    return jsonResponse(200, body)
+  })
+
   app.get("/api/v1/scripts", async (c) => {
     const { userId } = await requireCaller(deps, c)
     const page = await deps.scriptService.list(userId, readPageRequest(c))
@@ -695,6 +1137,76 @@ function createApp(deps: ApiDependencies): Hono {
       return problemResponse(c, result.error.toProblem(c.req.path))
     }
     return new Response(null, { status: 204 })
+  })
+
+  // Grant management is the owner's alone, session-only: a grant is a
+  // credential decision, so an API token cannot mint one either.
+  app.post("/api/v1/scripts/:id/grants", async (c) => {
+    const scriptId = readPathId(c.req.param("id"))
+    if (scriptId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const userId = await requireUserId(deps, c)
+    const parsed = createScriptGrantRequestSchema.safeParse(await readJsonBody(c))
+    if (!parsed.success) {
+      throw new HttpProblem(
+        400,
+        "Invalid Body",
+        "Expected a JSON object with a grantee email and a level of usage or source.",
+      )
+    }
+    const result = await deps.scriptGrantService.grant(
+      userId,
+      scriptId,
+      parsed.data.granteeEmail,
+      parsed.data.level,
+    )
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    const body: ScriptGrantView = result.value
+    return jsonResponse(201, body)
+  })
+
+  app.get("/api/v1/scripts/:id/grants", async (c) => {
+    const scriptId = readPathId(c.req.param("id"))
+    if (scriptId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const userId = await requireUserId(deps, c)
+    const result = await deps.scriptGrantService.list(userId, scriptId)
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    return jsonResponse(200, { data: result.value })
+  })
+
+  app.delete("/api/v1/scripts/:id/grants/:grantId", async (c) => {
+    const scriptId = readPathId(c.req.param("id"))
+    const grantId = readPathId(c.req.param("grantId"))
+    if (scriptId === undefined || grantId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const userId = await requireUserId(deps, c)
+    const result = await deps.scriptGrantService.revoke(userId, scriptId, grantId)
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    const body: ScriptGrantView = result.value
+    return jsonResponse(200, body)
+  })
+
+  // The one question every surface that could hand a script to an
+  // account asks first; the answer never includes the source itself.
+  app.get("/api/v1/scripts/:id/access", async (c) => {
+    const scriptId = readPathId(c.req.param("id"))
+    if (scriptId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const { userId } = await requireCaller(deps, c)
+    const level = await deps.scriptGrantService.accessLevel(scriptId, userId)
+    const body: ScriptAccessResponse = { level }
+    return jsonResponse(200, body)
   })
 
   app.get("/api/v1/watchlist", async (c) => {
@@ -806,6 +1318,120 @@ function createApp(deps: ApiDependencies): Hono {
       return problemResponse(c, result.error.toProblem(c.req.path))
     }
     const body: AlertTriggerListResponse = pageToWire(result.value, alertTriggerToWire)
+    return jsonResponse(200, body)
+  })
+
+  // Registered before /api/v1/script-alerts/:id so the literal segment
+  // is not captured as an alert id.
+  app.get("/api/v1/script-alerts/conditions", async (c) => {
+    const userId = await requireUserId(deps, c)
+    const scriptId = readPathId(c.req.query("scriptId"))
+    const symbolId = c.req.query("symbolId") ?? ""
+    const timeframe = c.req.query("timeframe") ?? ""
+    if (scriptId === undefined || !SYMBOL_ID_PATTERN.test(symbolId)) {
+      throw new HttpProblem(
+        400,
+        "Invalid Query",
+        "Expected a numeric scriptId and a valid symbolId query parameter.",
+      )
+    }
+    if (!CRYPTO_TIMEFRAMES.includes(timeframe)) {
+      throw new HttpProblem(
+        400,
+        "Invalid Timeframe",
+        `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
+      )
+    }
+    const result = await deps.scriptAlertService.enumerateConditions(
+      userId,
+      scriptId,
+      symbolId,
+      timeframe,
+    )
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    const body: ScriptAlertConditionsResponse = { conditions: result.value }
+    return jsonResponse(200, body)
+  })
+
+  app.get("/api/v1/script-alerts", async (c) => {
+    const { userId } = await requireCaller(deps, c)
+    const page = await deps.scriptAlertService.list(userId, readPageRequest(c))
+    const body: ScriptAlertListResponse = pageToWire(page, scriptAlertToWire)
+    return jsonResponse(200, body)
+  })
+
+  app.post("/api/v1/script-alerts", async (c) => {
+    const userId = await requireUserId(deps, c)
+    const parsed = createScriptAlertRequestSchema.safeParse(await readJsonBody(c))
+    if (!parsed.success) {
+      throw new HttpProblem(
+        400,
+        "Invalid Body",
+        "Expected a JSON object with a valid scriptId, symbolId, timeframe and conditionTitle.",
+      )
+    }
+    if (!CRYPTO_TIMEFRAMES.includes(parsed.data.timeframe)) {
+      throw new HttpProblem(
+        400,
+        "Invalid Timeframe",
+        `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
+      )
+    }
+    const result = await deps.scriptAlertService.create(userId, {
+      scriptId: Number(parsed.data.scriptId),
+      symbolId: parsed.data.symbolId,
+      timeframe: parsed.data.timeframe,
+      conditionTitle: parsed.data.conditionTitle,
+    })
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    return jsonResponse(201, scriptAlertToWire(result.value))
+  })
+
+  app.patch("/api/v1/script-alerts/:id", async (c) => {
+    const alertId = readPathId(c.req.param("id"))
+    if (alertId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const userId = await requireUserId(deps, c)
+    const parsed = updateAlertRequestSchema.safeParse(await readJsonBody(c))
+    if (!parsed.success) {
+      throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with an active flag.")
+    }
+    const result = await deps.scriptAlertService.setActive(userId, alertId, parsed.data.active)
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    return jsonResponse(200, scriptAlertToWire(result.value))
+  })
+
+  app.delete("/api/v1/script-alerts/:id", async (c) => {
+    const alertId = readPathId(c.req.param("id"))
+    if (alertId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const userId = await requireUserId(deps, c)
+    const result = await deps.scriptAlertService.remove(userId, alertId)
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    return new Response(null, { status: 204 })
+  })
+
+  app.get("/api/v1/script-alerts/:id/triggers", async (c) => {
+    const alertId = readPathId(c.req.param("id"))
+    if (alertId === undefined) {
+      throw notFoundProblem(c)
+    }
+    const { userId } = await requireCaller(deps, c)
+    const result = await deps.scriptAlertService.listTriggers(userId, alertId, readPageRequest(c))
+    if (!result.ok) {
+      return problemResponse(c, result.error.toProblem(c.req.path))
+    }
+    const body: ScriptAlertTriggerListResponse = pageToWire(result.value, scriptAlertTriggerToWire)
     return jsonResponse(200, body)
   })
 
@@ -1189,12 +1815,17 @@ async function handleStreamUpgrade(
     socket.destroy()
     return
   }
-  const token = url.searchParams.get("token") ?? ""
+  // The stream relays public market data, so a guest upgrades
+  // without a token; a token that is present must still verify --
+  // an invalid one is a broken client, not a guest.
+  const token = url.searchParams.get("token")
   try {
-    const verified = await verifyAccessToken(deps.jwtSecret, token)
-    if (!verified.ok) {
-      socket.destroy()
-      return
+    if (token !== null && token !== "") {
+      const verified = await verifyAccessToken(deps.jwtSecret, token)
+      if (!verified.ok) {
+        socket.destroy()
+        return
+      }
     }
     streamServer.handleUpgrade(req, socket, head, (ws) => {
       ws.on("message", (data) => {

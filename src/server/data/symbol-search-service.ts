@@ -1,10 +1,14 @@
 // One source failing degrades the result to the other sources' hits;
 // only every source failing is an error, so a single exchange outage
 // never hides the remaining symbols.
-import { err, ok, type Result } from "super-result"
+import { err, from, ok, type Result } from "super-result"
 
 import type { SymbolHit } from "../../shared/api-types.js"
+import type { CandleSource } from "../../shared/candle.js"
+import { withTimeout } from "./async-helpers.js"
+import type { CcxtExchangeRegistry } from "./ccxt-exchange-registry.js"
 import type { MarketDataAdapter } from "./market-data-adapter.js"
+import { sortSymbolHits } from "./symbol-matching.js"
 
 const MAX_RESULTS = 24
 // Per-source caps keep any one exchange from filling the merged list
@@ -13,44 +17,129 @@ const MAX_RESULTS = 24
 const BYBIT_SEARCH_LIMIT = 8
 const CCXT_SEARCH_LIMIT = 3
 const YAHOO_SEARCH_LIMIT = 6
+// A source that has not answered within this budget is left out of
+// the merge instead of stalling the search. Its catalogue load keeps
+// running inside the adapter and is cached there, so the next search
+// sees it warm; without the budget, one cold or failing exchange held
+// every search for its full retry chain (~90s) and the UI sat on
+// "Searching..." with no bound at all.
+const SOURCE_TIMEOUT_MS = 4_000
+const WARMUP_QUERY = "BTC"
 
 export class SymbolSearchService {
   private readonly _bybit: MarketDataAdapter
   private readonly _yahoo: MarketDataAdapter
   private readonly _ccxt: readonly MarketDataAdapter[]
+  private readonly _registry: CcxtExchangeRegistry | undefined
 
   constructor(
     bybit: MarketDataAdapter,
     yahoo: MarketDataAdapter,
     ccxtAdapters: readonly MarketDataAdapter[] = [],
+    registry?: CcxtExchangeRegistry,
   ) {
     this._bybit = bybit
     this._yahoo = yahoo
     this._ccxt = ccxtAdapters
+    this._registry = registry
   }
 
-  async search(query: string): Promise<Result<readonly SymbolHit[], Error>> {
+  // Loads every local catalogue once, off the request path: the first
+  // user search after a restart must not pay the cold loadMarkets of
+  // nine sources. Yahoo answers each query from its own remote index,
+  // so it has no local catalogue to warm. The registry's hundred-plus
+  // catalogues warm in the background instead: awaiting them here
+  // would hold startup hostage to the slowest exchange on the list.
+  async warmUp(): Promise<void> {
+    this._registry?.startWarmUp()
+    const localSources = [this._bybit, ...this._ccxt]
+    await Promise.all(
+      localSources.map(async (adapter) => {
+        const result = await adapter.searchSymbols(WARMUP_QUERY, 1)
+        if (!result.ok) {
+          process.stderr.write(
+            `dachart symbol catalogue warm-up failed for ${adapter.source}: ${result.error.message}\n`,
+          )
+        }
+      }),
+    )
+    process.stderr.write("dachart symbol catalogues warmed\n")
+  }
+
+  async search(
+    query: string,
+    preferredSource?: CandleSource,
+  ): Promise<Result<readonly SymbolHit[], Error>> {
     const [bybit, yahoo, ...ccxt] = await Promise.all([
-      this._bybit.searchSymbols(query, BYBIT_SEARCH_LIMIT),
-      this._yahoo.searchSymbols(query, YAHOO_SEARCH_LIMIT),
-      ...this._ccxt.map((adapter) => adapter.searchSymbols(query, CCXT_SEARCH_LIMIT)),
+      this._searchSource(this._bybit, query, BYBIT_SEARCH_LIMIT),
+      this._searchSource(this._yahoo, query, YAHOO_SEARCH_LIMIT),
+      ...this._ccxt.map((adapter) => this._searchSource(adapter, query, CCXT_SEARCH_LIMIT)),
     ])
+    const registryGroups = this._registry?.searchGrouped(query, preferredSource) ?? []
     const results = [bybit, yahoo, ...ccxt]
-    if (results.every((result) => !result.ok)) {
+    if (results.every((result) => !result.ok) && registryGroups.length === 0) {
       return err(new Error("no symbol source answered"))
     }
-    const merged: SymbolHit[] = []
+    // Merge order is the source priority within a match tier (the
+    // merged sort is tier-only and stable): the caller's own source
+    // first when one is named, then the default source, the pinned
+    // venues in wiring order, the registry's priority order, and
+    // Yahoo's name matches last.
+    const contributions: { source: CandleSource; hits: readonly SymbolHit[] }[] = []
     if (bybit.ok) {
-      merged.push(...bybit.value)
+      contributions.push({ source: this._bybit.source, hits: bybit.value })
     }
-    for (const result of ccxt) {
-      if (result.ok) {
-        merged.push(...result.value)
+    for (const [index, adapter] of this._ccxt.entries()) {
+      const result = ccxt[index]
+      if (result !== undefined && result.ok) {
+        contributions.push({ source: adapter.source, hits: result.value })
       }
     }
-    if (yahoo.ok) {
-      merged.push(...yahoo.value)
+    for (const group of registryGroups) {
+      contributions.push(group)
     }
-    return ok(merged.slice(0, MAX_RESULTS))
+    if (yahoo.ok) {
+      contributions.push({ source: this._yahoo.source, hits: yahoo.value })
+    }
+    if (preferredSource !== undefined) {
+      const index = contributions.findIndex((entry) => entry.source === preferredSource)
+      if (index > 0) {
+        const [preferred] = contributions.splice(index, 1)
+        if (preferred !== undefined) {
+          contributions.unshift(preferred)
+        }
+      }
+    }
+    const seen = new Set<string>()
+    const merged: SymbolHit[] = []
+    for (const contribution of contributions) {
+      for (const hit of contribution.hits) {
+        const key = `${hit.source}|${hit.symbolId}`
+        if (!seen.has(key)) {
+          seen.add(key)
+          merged.push(hit)
+        }
+      }
+    }
+    return ok(sortSymbolHits(merged, query).slice(0, MAX_RESULTS))
+  }
+
+  private async _searchSource(
+    adapter: MarketDataAdapter,
+    query: string,
+    limit: number,
+  ): Promise<Result<readonly SymbolHit[], Error>> {
+    const attempted = await from(() =>
+      withTimeout(adapter.searchSymbols(query, limit), SOURCE_TIMEOUT_MS, adapter.source),
+    )
+    const result = attempted.ok ? attempted.value : attempted
+    if (!result.ok) {
+      // A silent source must be visible in the log: from the user's
+      // side a degraded result and a complete one look alike.
+      process.stderr.write(
+        `dachart symbol search: source ${adapter.source} unavailable: ${result.error.message}\n`,
+      )
+    }
+    return result
   }
 }

@@ -5,8 +5,10 @@ import {
   CRYPTO_TIMEFRAMES,
   SYMBOL_ID_PATTERN,
   sourceDisplayName,
+  streamKey,
   type CandleSource,
 } from "../../shared/candle.js"
+import { delay } from "./async-helpers.js"
 import { toUnifiedSymbol, watchedRowToCandle, type BybitAdapter } from "./bybit-adapter.js"
 import { ccxtRowToCandle, type CcxtAdapter } from "./ccxt-adapter.js"
 
@@ -17,25 +19,26 @@ interface RunningStream {
   running: boolean
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
-}
-
-function streamKey(source: CandleSource, symbolId: string, timeframe: string): string {
-  return `${source}|${symbolId}|${timeframe}`
-}
-
 export class LiveStream {
   private readonly _bybit: BybitAdapter
-  private readonly _ccxt: ReadonlyMap<CandleSource, CcxtAdapter>
+  private readonly _ccxt: Map<CandleSource, CcxtAdapter>
+  private readonly _streamingResolver:
+    ((source: CandleSource) => CcxtAdapter | undefined) | undefined
   private readonly _streams = new Map<string, RunningStream>()
   private readonly _socketKeys = new Map<WebSocket, Set<string>>()
 
-  constructor(bybit: BybitAdapter, ccxtAdapters: readonly CcxtAdapter[] = []) {
+  constructor(
+    bybit: BybitAdapter,
+    ccxtAdapters: readonly CcxtAdapter[] = [],
+    // Resolves streaming adapters beyond the explicitly wired venues —
+    // the exchange registry's on-demand adapters. An exchange without
+    // a CCXT pro class resolves to undefined and keeps the honest
+    // "not available" answer below.
+    streamingResolver?: (source: CandleSource) => CcxtAdapter | undefined,
+  ) {
     this._bybit = bybit
     this._ccxt = new Map(ccxtAdapters.map((adapter) => [adapter.source, adapter]))
+    this._streamingResolver = streamingResolver
   }
 
   subscribe(
@@ -51,6 +54,12 @@ export class LiveStream {
       }
       socket.send(JSON.stringify(message))
       return false
+    }
+    if (source !== "bybit" && !this._ccxt.has(source)) {
+      const resolved = this._streamingResolver?.(source)
+      if (resolved !== undefined) {
+        this._ccxt.set(source, resolved)
+      }
     }
     if (source !== "bybit" && !this._ccxt.has(source)) {
       const message: StreamServerMessage = {

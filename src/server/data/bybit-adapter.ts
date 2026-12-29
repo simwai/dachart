@@ -7,8 +7,9 @@ import ccxt, { type Exchange } from "ccxt"
 import { err, from, ok, type Result } from "super-result"
 
 import type { FundingRatePoint, SymbolHit } from "../../shared/api-types.js"
-import type { Candle, CandleSource } from "../../shared/candle.js"
+import { timeframeMs, type Candle, type CandleSource } from "../../shared/candle.js"
 import type { MarketDataAdapter } from "./market-data-adapter.js"
+import { rankSymbolHits } from "./symbol-matching.js"
 
 const FUNDING_PAGE_LIMIT = 200
 const FUNDING_MAX_PAGES = 60
@@ -28,6 +29,12 @@ export interface BybitAdapterConfig {
 export function toUnifiedSymbol(symbolId: string): string {
   if (symbolId.endsWith("USDT")) {
     return `${symbolId.slice(0, -4)}/USDT:USDT`
+  }
+  // USDC ids name the USDC-margined perpetual (BTCUSDC -> BTC/USDC:USDC);
+  // the bare id is not a CCXT market, so the mapping is what makes the
+  // pair servable at all.
+  if (symbolId.endsWith("USDC")) {
+    return `${symbolId.slice(0, -4)}/USDC:USDC`
   }
   return symbolId
 }
@@ -129,6 +136,35 @@ export class BybitAdapter implements MarketDataAdapter {
     }
   }
 
+  async fetchCandlesBefore(
+    symbolId: string,
+    timeframe: string,
+    endMs: number,
+    limit: number,
+  ): Promise<Result<readonly Candle[], Error>> {
+    const step = timeframeMs(timeframe)
+    if (step === undefined) {
+      return err(new Error(`unknown timeframe ${timeframe}`))
+    }
+    const created = await this._createRestExchange()
+    if (!created.ok) {
+      return created
+    }
+    // One windowed call: the exchange serves bars from `since` forward,
+    // so the window start is exactly one page before the end point.
+    const sinceMs = endMs - limit * step
+    const fetched = await from(() =>
+      created.value.fetchOHLCV(toUnifiedSymbol(symbolId), timeframe, sinceMs, limit),
+    )
+    if (!fetched.ok) {
+      return fetched
+    }
+    const candles = fetched.value
+      .map((row) => toCandle(row, symbolId, timeframe))
+      .filter((candle) => candle.timeMs >= sinceMs && candle.timeMs + step <= endMs)
+    return ok(candles)
+  }
+
   async fetchFundingHistory(
     symbolId: string,
     sinceMs: number,
@@ -189,9 +225,7 @@ export class BybitAdapter implements MarketDataAdapter {
     if (!all.ok) {
       return all
     }
-    const needle = query.toUpperCase()
-    const matches = all.value.filter((hit) => hit.symbolId.includes(needle))
-    return ok(matches.slice(0, limit))
+    return ok(rankSymbolHits(all.value, query).slice(0, limit))
   }
 
   private async _loadPerpetuals(): Promise<Result<readonly SymbolHit[], Error>> {
