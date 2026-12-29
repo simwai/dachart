@@ -189,9 +189,16 @@ function parseQuoteResult(raw: unknown): StockFundamentalsData {
     marketCap: finiteOrNull(quote.marketCap),
     trailingPe: finiteOrNull(quote.trailingPE),
     epsTtm: finiteOrNull(quote.epsTrailingTwelveMonths),
-    // The plain yield is the headline figure; the trailing annual
-    // yield is the same quantity on symbols that report only that.
-    dividendYield: finiteOrNull(quote.dividendYield ?? quote.trailingAnnualDividendYield),
+    // Yahoo reports its two yield fields in different units: the
+    // plain yield is a percentage (0.31 means 0.31%), the trailing
+    // annual yield a fraction (0.0031). Both are normalised to the
+    // fraction the response contract promises; the plain field wins
+    // where a symbol reports both.
+    dividendYield: finiteOrNull(
+      quote.dividendYield !== undefined
+        ? quote.dividendYield / 100
+        : quote.trailingAnnualDividendYield,
+    ),
     fiftyTwoWeekHigh: finiteOrNull(quote.fiftyTwoWeekHigh),
     fiftyTwoWeekLow: finiteOrNull(quote.fiftyTwoWeekLow),
     nextEarningsDate: earningsDate,

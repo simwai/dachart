@@ -75,7 +75,9 @@ function fullQuotePayload(): Record<string, unknown> {
     marketCap: 3_420_000_000_000,
     trailingPE: 31.24,
     epsTrailingTwelveMonths: 8.34,
-    dividendYield: 0.0044,
+    // Yahoo's plain yield is a percentage, its trailing annual yield
+    // a fraction; both fixtures describe the same 0.44% yield.
+    dividendYield: 0.44,
     trailingAnnualDividendYield: 0.0043,
     fiftyTwoWeekHigh: 288.62,
     fiftyTwoWeekLow: 169.21,
@@ -98,7 +100,8 @@ describe("YahooAdapter.fetchFundamentals", () => {
     expect(data.marketCap).toBe(3_420_000_000_000)
     expect(data.trailingPe).toBe(31.24)
     expect(data.epsTtm).toBe(8.34)
-    // The plain yield wins over the trailing annual yield.
+    // The plain yield wins over the trailing annual yield, normalised
+    // from its percentage units to the contract's fraction.
     expect(data.dividendYield).toBe(0.0044)
     expect(data.fiftyTwoWeekHigh).toBe(288.62)
     expect(data.fiftyTwoWeekLow).toBe(169.21)
@@ -131,6 +134,13 @@ describe("YahooAdapter.fetchFundamentals", () => {
     yahooStub.quotePayload = { trailingAnnualDividendYield: 0.021 }
     const result = await new YahooAdapter().fetchFundamentals("KO")
     expect(result.ok && result.value.dividendYield).toBe(0.021)
+  })
+
+  it("normalises the plain yield's percentage units to a fraction", async () => {
+    // AAPL's real quote carries dividendYield 0.31, meaning 0.31%.
+    yahooStub.quotePayload = { dividendYield: 0.31 }
+    const result = await new YahooAdapter().fetchFundamentals("AAPL")
+    expect(result.ok && result.value.dividendYield).toBe(0.0031)
   })
 
   it("reads a passed earnings date as missing instead of presenting it as next", async () => {
