@@ -5,7 +5,13 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { authResponseSchema, type AuthResponse, type UserView } from "../../shared/api-types.js"
+import {
+  authResponseSchema,
+  passwordResetAcceptedSchema,
+  passwordResetConfirmedSchema,
+  type AuthResponse,
+  type UserView,
+} from "../../shared/api-types.js"
 import { postJson, postNoContent, setUnauthorizedHandler } from "../api/http-client"
 
 export const useAuthStore = defineStore("auth", () => {
@@ -13,16 +19,34 @@ export const useAuthStore = defineStore("auth", () => {
   const _user = ref<UserView | undefined>(undefined)
   const _error = ref<string | undefined>(undefined)
   const _busy = ref(false)
+  // A guest works in the chart first; the auth screen only mounts
+  // when the guest (or a signed-out visitor following a link) asks
+  // for it, and it can always be dismissed back into the chart.
+  const _authScreenRequested = ref(false)
+  const _authScreenMode = ref<"sign-in" | "register">("register")
 
   const isAuthenticated = computed(() => _accessToken.value !== undefined)
   const accessToken = computed(() => _accessToken.value)
   const user = computed(() => _user.value)
   const error = computed(() => _error.value)
   const busy = computed(() => _busy.value)
+  const authScreenRequested = computed(() => _authScreenRequested.value)
+  const authScreenMode = computed(() => _authScreenMode.value)
+
+  function requestAuthScreen(mode: "sign-in" | "register"): void {
+    _authScreenMode.value = mode
+    _authScreenRequested.value = true
+    _error.value = undefined
+  }
+
+  function dismissAuthScreen(): void {
+    _authScreenRequested.value = false
+  }
 
   function _applySession(session: AuthResponse): void {
     _accessToken.value = session.accessToken
     _user.value = session.user
+    _authScreenRequested.value = false
   }
 
   function _clearSession(): void {
@@ -47,6 +71,43 @@ export const useAuthStore = defineStore("auth", () => {
 
   function login(email: string, password: string): Promise<boolean> {
     return _submit("/api/v1/auth/login", email, password)
+  }
+
+  /**
+   * Always reports success on a well-formed request: the server
+   * answers identically whether or not the email has an account, and
+   * the UI repeats that same neutral message.
+   */
+  async function requestPasswordReset(email: string): Promise<boolean> {
+    _busy.value = true
+    _error.value = undefined
+    const result = await postJson(
+      "/api/v1/auth/password-reset/request",
+      { email },
+      passwordResetAcceptedSchema,
+    )
+    _busy.value = false
+    if (!result.ok) {
+      _error.value = result.error.message
+      return false
+    }
+    return true
+  }
+
+  async function confirmPasswordReset(token: string, password: string): Promise<boolean> {
+    _busy.value = true
+    _error.value = undefined
+    const result = await postJson(
+      "/api/v1/auth/password-reset/confirm",
+      { token, password },
+      passwordResetConfirmedSchema,
+    )
+    _busy.value = false
+    if (!result.ok) {
+      _error.value = result.error.message
+      return false
+    }
+    return true
   }
 
   function register(email: string, password: string): Promise<boolean> {
@@ -105,8 +166,14 @@ export const useAuthStore = defineStore("auth", () => {
     user,
     error,
     busy,
+    authScreenRequested,
+    authScreenMode,
+    requestAuthScreen,
+    dismissAuthScreen,
     login,
     register,
+    requestPasswordReset,
+    confirmPasswordReset,
     logout,
     restoreSession,
   }

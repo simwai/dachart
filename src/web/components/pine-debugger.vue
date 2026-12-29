@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { PhArrowLineRight, PhFlag, PhPlay, PhSkipForward, PhStop } from "@phosphor-icons/vue"
 import { computed, ref } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { PineDebugHaltView, PineErrorView } from "../../shared/pine.js"
 import type { PineDebugStatus } from "../stores/pine-store"
+import { formatIsoMinute } from "../time-format"
 import AppButton from "./app-button.vue"
 
 interface Props {
@@ -15,6 +17,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   start: []
@@ -37,8 +41,8 @@ const _haltLabel = computed(() => {
     return ""
   }
   return halt.line !== null
-    ? `Bar ${halt.bar} · line ${halt.line} (mid-bar, values as of the last executed statement)`
-    : `Bar ${halt.bar} · end of bar`
+    ? t("pine.debugger.haltMidBar", { bar: halt.bar, line: halt.line })
+    : t("pine.debugger.haltEndBar", { bar: halt.bar })
 })
 
 function formatValue(value: number | string | boolean | null): string {
@@ -60,7 +64,7 @@ function formatValue(value: number | string | boolean | null): string {
 }
 
 function formatTime(timeMs: number): string {
-  return new Date(timeMs).toISOString().replace("T", " ").slice(0, 16) + " UTC"
+  return `${formatIsoMinute(timeMs)} UTC`
 }
 
 function onRunToBar(): void {
@@ -76,32 +80,34 @@ function onRunToBar(): void {
     data-testid="pine-debugger"
   >
     <div class="flex flex-wrap items-center gap-1.5">
-      <span class="text-[12px] font-medium text-fg">Debugger</span>
+      <span class="text-[12px] font-medium text-fg">{{ t("pine.debugger.title") }}</span>
       <span class="text-[11px] text-muted">
-        run-to-point: every action re-runs from bar 0; nothing is paused live
+        {{ t("pine.debugger.runToPointNote") }}
       </span>
       <span class="flex-1" />
-      <span v-if="props.status === 'running'" class="text-[11px] text-muted">running…</span>
+      <span v-if="props.status === 'running'" class="text-[11px] text-muted">{{
+        t("pine.debugger.running")
+      }}</span>
       <span
         v-else-if="props.status === 'halted'"
         class="text-[11px] text-accent"
         data-testid="debug-status"
       >
-        halted
+        {{ t("pine.debugger.halted") }}
       </span>
       <span
         v-else-if="props.status === 'done'"
         class="text-[11px] text-muted"
         data-testid="debug-status"
       >
-        finished — no breakpoint hit
+        {{ t("pine.debugger.finishedNoHit") }}
       </span>
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5">
       <AppButton
         :icon="PhPlay"
-        label="Start"
+        :label="t('pine.debugger.start')"
         variant="primary"
         :disabled="_busy || props.barCount === 0"
         testid="debug-start"
@@ -109,21 +115,21 @@ function onRunToBar(): void {
       />
       <AppButton
         :icon="PhSkipForward"
-        label="Continue"
+        :label="t('pine.debugger.continue')"
         :disabled="_busy || !_hasHalt || props.breakpointCount === 0"
         testid="debug-continue"
         @click="emit('continue')"
       />
       <AppButton
         :icon="PhArrowLineRight"
-        label="Step bar"
+        :label="t('pine.debugger.stepBar')"
         :disabled="_busy || !_canStep"
         testid="debug-step"
         @click="emit('step')"
       />
       <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
       <label class="flex items-center gap-1 text-[12px] text-muted">
-        Bar
+        {{ t("pine.debugger.bar") }}
         <input
           v-model.number="_targetBar"
           type="number"
@@ -131,33 +137,35 @@ function onRunToBar(): void {
           :max="Math.max(0, props.barCount - 1)"
           class="numeric w-20 rounded-md border border-border bg-surface px-1.5 py-1.5 text-[13px] text-fg"
           data-testid="debug-target-bar"
-          aria-label="Target bar index (0-based)"
+          :aria-label="t('pine.debugger.targetBarLabel')"
         />
       </label>
       <AppButton
         :icon="PhFlag"
-        label="Run to bar"
+        :label="t('pine.debugger.runToBar')"
         :disabled="_busy || !_canRunToBar"
         testid="debug-run-to-bar"
         @click="onRunToBar"
       />
       <AppButton
         :icon="PhStop"
-        label="Stop"
+        :label="t('pine.debugger.stop')"
         variant="ghost"
         :disabled="_busy || props.status === 'idle'"
         testid="debug-stop"
         @click="emit('stop')"
       />
       <span class="text-[11px] text-muted">
-        {{ props.breakpointCount }} breakpoint(s) · {{ props.barCount }} bars
+        {{ t("pine.debugger.breakpointCount", props.breakpointCount) }} ·
+        {{ t("pine.debugger.barCount", props.barCount) }}
       </span>
     </div>
 
     <div v-if="props.errors.length > 0" class="flex flex-col gap-0.5" data-testid="debug-errors">
       <p v-for="(error, index) in props.errors" :key="index" class="text-[12px] text-danger">
         <span v-if="error.line !== undefined" class="numeric">
-          Line {{ error.line }}{{ error.col !== undefined ? `:${error.col + 1}` : "" }} —
+          {{ t("pine.editor.lineLabel", { line: error.line })
+          }}{{ error.col !== undefined ? `:${error.col + 1}` : "" }} —
         </span>
         {{ error.message }}
       </p>
@@ -176,8 +184,8 @@ function onRunToBar(): void {
         <table class="w-full text-[12px]" data-testid="debug-variables">
           <thead>
             <tr class="border-b border-border text-left text-muted">
-              <th class="px-2 py-1 font-medium">Variable</th>
-              <th class="px-2 py-1 text-right font-medium">Value at halt</th>
+              <th class="px-2 py-1 font-medium">{{ t("pine.debugger.variable") }}</th>
+              <th class="px-2 py-1 text-right font-medium">{{ t("pine.debugger.valueAtHalt") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -200,7 +208,7 @@ function onRunToBar(): void {
             </tr>
             <tr v-if="props.halt.variables.length === 0">
               <td class="px-2 py-1 text-muted" colspan="2">
-                No named variables in scope at this point.
+                {{ t("pine.debugger.noVariables") }}
               </td>
             </tr>
           </tbody>

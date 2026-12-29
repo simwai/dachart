@@ -19,7 +19,16 @@ import type {
   PineRunRequest,
   PineRunResult,
 } from "../../shared/pine.js"
+import type { TesterProperties } from "../../shared/tester-properties.js"
 import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
+import { i18n } from "../i18n"
+import {
+  deleteGuestScript,
+  guestTimestamp,
+  loadGuestWorkspace,
+  newGuestId,
+  upsertGuestScript,
+} from "../guest/guest-workspace"
 import { PineClient } from "../pine/pine-client"
 
 export type PineRunStatus = "idle" | "running" | "done" | "failed"
@@ -148,7 +157,7 @@ export const usePineStore = defineStore("pine", () => {
   const _restoredSession = loadEditorSession()
   const _scripts = ref<readonly ScriptView[]>([])
   const _activeId = ref<string | undefined>(_restoredSession?.activeId)
-  const _name = ref(_restoredSession?.name ?? "Untitled script")
+  const _name = ref(_restoredSession?.name ?? i18n.global.t("pine.editor.untitledScript"))
   const _source = ref(_restoredSession?.source ?? "")
   const _savedSource = ref<string | undefined>(_restoredSession?.savedSource)
   const _savedName = ref<string | undefined>(_restoredSession?.savedName)
@@ -157,6 +166,12 @@ export const usePineStore = defineStore("pine", () => {
   const _status = ref<PineRunStatus>("idle")
   const _result = ref<PineRunResult | undefined>(undefined)
   const _inputValues = ref<Readonly<Record<string, PineInputValue>>>({})
+  // Tester property overrides for the editor's own runs, held for
+  // the session only: a layout instance's overrides are loaded here
+  // when its settings open, so an editor re-run or a debug run of
+  // that instance measures the same strategy the chart shows. The
+  // layout entry stays the durable home; this is its session copy.
+  const _sessionTesterProperties = ref<TesterProperties | undefined>(undefined)
   const _error = ref<string | undefined>(undefined)
   const _targetPane = ref(-1)
   const _resultPane = ref(-1)
@@ -173,6 +188,10 @@ export const usePineStore = defineStore("pine", () => {
   const _debugCandles = ref<readonly PineCandle[]>([])
 
   const _client = new PineClient()
+
+  // Local mode mirrors the other stores': without a token the script
+  // library is the guest workspace in local storage.
+  let _local = false
 
   function _scriptKey(): string {
     return _activeId.value !== undefined ? `id:${_activeId.value}` : `draft:${_name.value}`
@@ -220,6 +239,7 @@ export const usePineStore = defineStore("pine", () => {
   const status = computed(() => _status.value)
   const result = computed(() => _result.value)
   const inputValues = computed(() => _inputValues.value)
+  const sessionTesterProperties = computed(() => _sessionTesterProperties.value)
   const error = computed(() => _error.value)
   const targetPane = computed(() => _targetPane.value)
   const resultPane = computed(() => _resultPane.value)
@@ -242,13 +262,26 @@ export const usePineStore = defineStore("pine", () => {
   const editorCursor = computed(() => _editorCursor.value)
   const editorLoadRevision = computed(() => _editorLoadRevision.value)
 
-  async function load(token: string): Promise<void> {
+  async function load(token: string | undefined): Promise<void> {
+    _local = token === undefined
+    if (_local) {
+      _scripts.value = loadGuestWorkspace().scripts
+      _reconcileEditorSession()
+      return
+    }
     const result = await getJson("/api/v1/scripts", scriptListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
     }
     _scripts.value = result.value.data
+    _reconcileEditorSession()
+  }
+
+  // The editor buffer outlives the library listing: after a (re)load
+  // the active id is matched against the fresh list, exactly as the
+  // server path always did.
+  function _reconcileEditorSession(): void {
     if (_activeId.value !== undefined) {
       const script = _scripts.value.find((entry) => entry.id === _activeId.value)
       if (!script) {
@@ -286,7 +319,7 @@ export const usePineStore = defineStore("pine", () => {
     _beginEditorLoad()
   }
 
-  function newDraft(source = "", name = "Untitled script"): void {
+  function newDraft(source = "", name = i18n.global.t("pine.editor.untitledScript")): void {
     _activeId.value = undefined
     _name.value = name
     _source.value = source
@@ -330,7 +363,29 @@ export const usePineStore = defineStore("pine", () => {
     _persistEditorSession()
   }
 
-  async function save(token: string): Promise<void> {
+  async function save(token: string | undefined): Promise<void> {
+    if (_local) {
+      const now = guestTimestamp()
+      const existing = _scripts.value.find((entry) => entry.id === _activeId.value)
+      const view: ScriptView = {
+        id: _activeId.value ?? newGuestId(),
+        name: _name.value,
+        source: _source.value,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      }
+      upsertGuestScript(view)
+      _error.value = undefined
+      _activeId.value = view.id
+      _savedName.value = view.name
+      _savedSource.value = view.source
+      _persistEditorSession()
+      await load(token)
+      return
+    }
+    if (token === undefined) {
+      return
+    }
     const body: SaveScriptRequest = { name: _name.value, source: _source.value }
     const result =
       _activeId.value === undefined
@@ -348,7 +403,33 @@ export const usePineStore = defineStore("pine", () => {
     await load(token)
   }
 
-  async function saveAs(token: string): Promise<void> {
+  async function saveAs(token: string | undefined): Promise<void> {
+    if (_local) {
+      const now = guestTimestamp()
+      const view: ScriptView = {
+        id: newGuestId(),
+        name: nextCopyName(
+          _scripts.value.map((script) => script.name),
+          _name.value,
+        ),
+        source: _source.value,
+        createdAt: now,
+        updatedAt: now,
+      }
+      upsertGuestScript(view)
+      _error.value = undefined
+      _activeId.value = view.id
+      _name.value = view.name
+      _savedName.value = view.name
+      _savedSource.value = view.source
+      _loadBreakpoints()
+      _persistEditorSession()
+      await load(token)
+      return
+    }
+    if (token === undefined) {
+      return
+    }
     const body: SaveScriptRequest = {
       name: nextCopyName(
         _scripts.value.map((script) => script.name),
@@ -371,8 +452,18 @@ export const usePineStore = defineStore("pine", () => {
     await load(token)
   }
 
-  async function remove(token: string): Promise<void> {
+  async function remove(token: string | undefined): Promise<void> {
     if (_activeId.value === undefined) {
+      return
+    }
+    if (_local) {
+      deleteGuestScript(_activeId.value)
+      _error.value = undefined
+      newDraft()
+      await load(token)
+      return
+    }
+    if (token === undefined) {
       return
     }
     const result = await deleteJson(`/api/v1/scripts/${_activeId.value}`, token)
@@ -387,6 +478,10 @@ export const usePineStore = defineStore("pine", () => {
 
   function setInputValue(id: string, value: PineInputValue): void {
     _inputValues.value = { ..._inputValues.value, [id]: value }
+  }
+
+  function setSessionTesterProperties(properties: TesterProperties | undefined): void {
+    _sessionTesterProperties.value = properties
   }
 
   function setTargetPane(index: number): void {
@@ -567,6 +662,8 @@ export const usePineStore = defineStore("pine", () => {
     status,
     result,
     inputValues,
+    sessionTesterProperties,
+    setSessionTesterProperties,
     inputs,
     error,
     targetPane,

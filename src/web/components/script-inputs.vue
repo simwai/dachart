@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { PineInputValue, PineInputView } from "../../shared/pine.js"
 
@@ -9,6 +10,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const { t } = useI18n()
 
 const emit = defineEmits<{ change: [id: string, value: PineInputValue] }>()
 
@@ -92,10 +95,10 @@ function isNumberInput(input: PineInputView): boolean {
           v-else-if="input.type === 'source'"
           class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-muted max-[768px]:w-full"
           disabled
-          :title="'Source inputs run with the script\u2019s declared default in this engine version.'"
+          :title="t('pine.inputs.sourceDefaultNote')"
           :data-testid="`input-${input.id}`"
         >
-          <option>As scripted</option>
+          <option>{{ t("pine.inputs.asScripted") }}</option>
         </select>
         <input
           v-else-if="isNumberInput(input)"
@@ -119,7 +122,7 @@ function isNumberInput(input: PineInputView): boolean {
       </label>
     </div>
     <p v-if="props.inputs.length === 0" class="text-[13px] text-muted">
-      This script declares no inputs.
+      {{ t("pine.inputs.noInputs") }}
     </p>
   </div>
 </template>

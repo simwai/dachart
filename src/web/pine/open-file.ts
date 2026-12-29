@@ -1,5 +1,7 @@
 import { err, from, ok, type Result } from "super-result"
 
+import { i18n } from "../i18n"
+
 // A local Pine file is an editor draft, not a library script: it only
 // becomes one when the user saves, so the cap mirrors what a hand-written
 // script needs while keeping a stray binary or log file out of the editor.
@@ -22,7 +24,7 @@ export function isPineFileName(fileName: string): boolean {
 export function pineTitleFromFileName(fileName: string): string {
   const base = fileName.split(/[\\/]/).pop() ?? fileName
   const stripped = base.replace(/\.(pine|txt)$/i, "").trim()
-  const title = stripped.length > 0 ? stripped : "Untitled script"
+  const title = stripped.length > 0 ? stripped : i18n.global.t("pine.editor.untitledScript")
   return title.slice(0, MAX_SCRIPT_NAME_LENGTH)
 }
 

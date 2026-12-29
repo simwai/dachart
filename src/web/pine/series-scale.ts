@@ -291,32 +291,67 @@ export function assignMainPaneScales(
   return assignments
 }
 
+const SUB_OWNER_ASSIGNMENT: SeriesScaleAssignment = {
+  priceScaleId: "right",
+  followsPaneSide: false,
+  lastValueVisible: true,
+  excludeFromAutoscale: false,
+}
+
+const SUB_FOREIGN_ASSIGNMENT: SeriesScaleAssignment = {
+  priceScaleId: "right",
+  followsPaneSide: false,
+  lastValueVisible: false,
+  excludeFromAutoscale: true,
+}
+
 /**
- * Assign one panel study's sub-pane plots. The pane is the study's
- * own surface and carries a single scale -- the study's -- so every
- * plot attaches to the pane's right scale, chip and autoscale say
- * included. Handing the plots separate scales by magnitude would
- * put a second axis in the pane: a price-magnitude cluster (an EMA
- * pair plotted beside an RSI) would claim an axis of price values,
- * and the pane would read as the price pane with the study inside
- * it instead of the study's own area, while the oscillator
- * stretches across the full pane height on its demoted axis.
- * TradingView keeps a panel study on one scale for the same reason.
+ * Assign one panel study's sub-pane plots. The pane carries a
+ * single scale -- there is no second axis beside it -- but the
+ * scale must belong to one magnitude world: the study's dominant
+ * cluster of plots. Every plot attaches to the pane's right scale,
+ * yet only the dominant cluster earns the chip and the say in the
+ * autoscale range. A foreign-magnitude plot (an EMA pair plotted
+ * beside an RSI, a volume histogram beside a percentage) still
+ * draws at its true values on that scale; it just may not stretch
+ * the axis. When every plot claimed the range, one price-magnitude
+ * plot stretched the pane's axis to the tens of thousands and the
+ * oscillator's own values were left with no readable tick between
+ * the axis ends -- the pane read as having no scale of its own,
+ * which is the failure this assignment exists to prevent. The
+ * dominant cluster is the one with the most scale-bearing plots
+ * (an oscillator plus its level lines outvotes a stray pair of
+ * price lines); ties keep first-appearance order, the order
+ * clusterSeries already preserves. A single-cluster study is
+ * unaffected: its one world owns the scale outright. This mirrors
+ * the main pane's price/foreign distinction, with the pane's own
+ * dominant cluster in the reference role the candles play there.
  */
 export function assignSubPaneScales(
   views: readonly PineSeriesView[],
 ): ReadonlyMap<string, SeriesScaleAssignment> {
   const assignments = new Map<string, SeriesScaleAssignment>()
-  for (const view of views) {
-    if (!scaleBearing(view)) {
-      continue
+  const bearing = views.filter(scaleBearing)
+  const clusters = clusterSeries(bearing)
+  let owner: Cluster | undefined
+  for (const cluster of clusters) {
+    if (owner === undefined || cluster.members.length > owner.members.length) {
+      owner = cluster
     }
-    assignments.set(view.id, {
-      priceScaleId: "right",
-      followsPaneSide: false,
-      lastValueVisible: true,
-      excludeFromAutoscale: false,
-    })
+  }
+  for (const cluster of clusters) {
+    const assignment = cluster === owner ? SUB_OWNER_ASSIGNMENT : SUB_FOREIGN_ASSIGNMENT
+    for (const member of cluster.members) {
+      assignments.set(member.id, assignment)
+    }
+  }
+  // A plot with no values at all cannot be clustered; it takes the
+  // owner treatment so a script that starts empty still lands where
+  // its values will belong -- the main pane's rule for the same case.
+  for (const view of bearing) {
+    if (!assignments.has(view.id)) {
+      assignments.set(view.id, SUB_OWNER_ASSIGNMENT)
+    }
   }
   return assignments
 }

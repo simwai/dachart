@@ -3,24 +3,57 @@ import { from } from "super-result"
 import { computed, ref } from "vue"
 
 import { candleSeriesResponseSchema, parseStreamServerMessage } from "../../shared/api-types.js"
-import { parseCandleSource, type Candle, type CandleSource } from "../../shared/candle.js"
+import {
+  parseCandleSource,
+  streamKey,
+  timeframeMs,
+  type Candle,
+  type CandleSource,
+} from "../../shared/candle.js"
 import type { PaneState } from "../../shared/layout.js"
 import { getJson } from "../api/http-client"
 import { recordTickAt } from "../stream-freshness"
 
 export type StreamState = "idle" | "connecting" | "live" | "closed"
 
-const HISTORY_LIMIT = 500
+// The candles endpoint's own cap. A pane loads this much history so
+// slow strategies (a 200-length EMA needs its warmup plus room for
+// signals after it) still produce a readable tester run; at 500 bars
+// the built-in EMA 50/200 example found no cross at all in its window.
+const HISTORY_LIMIT = 1000
 
-function seriesKey(pane: PaneState): string {
-  return `${pane.source}|${pane.symbolId}|${pane.timeframe}`
+// Backfill stops here: two years at 1h is 17,520 bars, so the cap
+// leaves headroom at the timeframe that needs it most; lower
+// timeframes simply reach as far back as the cap allows, and a series
+// listed later than the cap reaches stops at its listing start first.
+export const MAX_SERIES_BARS = 20_000
+
+/**
+ * Merge one older page in front of a loaded series. The page may
+ * repeat the boundary bar (it is anchored at the oldest loaded bar's
+ * end), so only strictly older bars join; the result stays ascending
+ * and duplicate-free.
+ */
+export function mergeOlderPage(
+  existing: readonly Candle[],
+  page: readonly Candle[],
+): { merged: readonly Candle[]; added: number } {
+  const first = existing[0]
+  if (first === undefined) {
+    return { merged: page, added: page.length }
+  }
+  const older = page.filter((candle) => candle.timeMs < first.timeMs)
+  if (older.length === 0) {
+    return { merged: existing, added: 0 }
+  }
+  return { merged: [...older, ...existing], added: older.length }
 }
 
 // The same pair name exists on several exchanges, so the source is
 // part of every stream key: a Binance bar must never land in a Bybit
 // pane's live slot.
-function streamKey(source: CandleSource, symbolId: string, timeframe: string): string {
-  return `${source}|${symbolId}|${timeframe}`
+function seriesKey(pane: PaneState): string {
+  return streamKey(pane.source, pane.symbolId, pane.timeframe)
 }
 
 function parseStreamKey(
@@ -43,6 +76,8 @@ export const useMarketStore = defineStore("market", () => {
 
   let _socket: WebSocket | undefined
   const _wantedStreams = new Set<string>()
+  const _olderLoading = new Set<string>()
+  const _olderExhausted = new Set<string>()
 
   const streamState = computed(() => _streamState.value)
   const error = computed(() => _error.value)
@@ -65,7 +100,7 @@ export const useMarketStore = defineStore("market", () => {
     return _lastTickAt.value.get(streamKey(pane.source, pane.symbolId, pane.timeframe))
   }
 
-  async function loadSeries(token: string, pane: PaneState): Promise<void> {
+  async function loadSeries(token: string | undefined, pane: PaneState): Promise<void> {
     const key = seriesKey(pane)
     if (_series.value.has(key)) {
       return
@@ -73,7 +108,7 @@ export const useMarketStore = defineStore("market", () => {
     const path =
       pane.source !== "yahoo"
         ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
-        : `/api/v1/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}`
+        : `/api/v1/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
     const result = await getJson(path, candleSeriesResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
@@ -84,13 +119,76 @@ export const useMarketStore = defineStore("market", () => {
     _series.value = next
   }
 
-  function connectStream(token: string): void {
+  // One older page per scroll-to-the-edge gesture: the in-flight set
+  // keeps a range-event burst from stacking requests, and the
+  // exhausted set remembers a listing start (or the series cap) so a
+  // user parked at the left edge does not refetch an empty page
+  // forever. Yahoo panes page the same way, bounded by the window
+  // Yahoo holds for the timeframe (days for 1m, years for 1d): a
+  // short page at the window's edge marks the series exhausted.
+  async function loadOlderSeries(token: string | undefined, pane: PaneState): Promise<void> {
+    const key = seriesKey(pane)
+    const existing = _series.value.get(key)
+    if (existing === undefined || existing.length === 0) {
+      return
+    }
+    if (_olderLoading.has(key) || _olderExhausted.has(key)) {
+      return
+    }
+    if (existing.length >= MAX_SERIES_BARS) {
+      _olderExhausted.add(key)
+      return
+    }
+    const step = timeframeMs(pane.timeframe)
+    const oldest = existing[0]
+    if (step === undefined || oldest === undefined) {
+      return
+    }
+    _olderLoading.add(key)
+    try {
+      const path =
+        pane.source !== "yahoo"
+          ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}` +
+            `&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}` +
+            `&end=${oldest.timeMs + step}`
+          : `/api/v1/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}` +
+            `&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}` +
+            `&end=${oldest.timeMs + step}`
+      const result = await getJson(path, candleSeriesResponseSchema, token)
+      if (!result.ok) {
+        _error.value = result.error.message
+        return
+      }
+      // The series may have been replaced while the page was in
+      // flight; merging into anything but the series we set out from
+      // would splice two markets together.
+      const current = _series.value.get(key)
+      if (current === undefined || current[0]?.timeMs !== oldest.timeMs) {
+        return
+      }
+      const { merged, added } = mergeOlderPage(current, result.value.candles)
+      if (added === 0 || result.value.candles.length < HISTORY_LIMIT) {
+        _olderExhausted.add(key)
+      }
+      if (added > 0) {
+        const next = new Map(_series.value)
+        next.set(key, merged)
+        _series.value = next
+      }
+    } finally {
+      _olderLoading.delete(key)
+    }
+  }
+
+  function connectStream(token: string | undefined): void {
     disconnectStream()
     _streamState.value = "connecting"
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
-    const socket = new WebSocket(
-      `${protocol}//${window.location.host}/api/v1/stream?token=${encodeURIComponent(token)}`,
-    )
+    // A guest connects without a credential: the stream carries
+    // public market data only, and the server accepts the upgrade
+    // without a token for exactly that reason.
+    const query = token !== undefined ? `?token=${encodeURIComponent(token)}` : ""
+    const socket = new WebSocket(`${protocol}//${window.location.host}/api/v1/stream${query}`)
     _socket = socket
     socket.addEventListener("open", () => {
       for (const key of _wantedStreams) {
@@ -179,6 +277,7 @@ export const useMarketStore = defineStore("market", () => {
     liveFor,
     lastTickAtFor,
     loadSeries,
+    loadOlderSeries,
     connectStream,
     disconnectStream,
     syncStreams,

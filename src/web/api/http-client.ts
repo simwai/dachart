@@ -84,7 +84,7 @@ async function request<S extends z.ZodType>(
 export function getJson<S extends z.ZodType>(
   path: string,
   schema: S,
-  token: string,
+  token?: string,
 ): Promise<Result<z.infer<S>, Error>> {
   return request(path, { method: "GET" }, schema, token)
 }

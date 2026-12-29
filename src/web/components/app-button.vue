@@ -31,7 +31,7 @@ const _classes = computed(() => {
   // the active state (filled background + accent text) wins over the
   // variant's colours.
   const base =
-    "inline-flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[13px] leading-none transition-colors select-none disabled:opacity-50 disabled:cursor-wait"
+    "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-[13px] leading-none transition-colors select-none disabled:opacity-50 disabled:cursor-wait"
   const background =
     props.variant === "primary"
       ? "bg-accent hover:brightness-110"

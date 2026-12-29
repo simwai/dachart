@@ -20,9 +20,15 @@
   --font-mono: "Consolas", "Cascadia Code", "Fira Code", monospace;
   --radius-card: 10px;
   --spacing-unit: 8px;
-  /* The fixed phone tab bar is 56px of buttons plus its 1px top
+  /* Some in-app WebViews draw under the system gesture bar while
+     reporting a zero safe-area inset, so the raw env() value cannot
+     be trusted on its own: the floor keeps bottom-anchored chrome
+     clear of the gesture area there, and on devices that report a
+     real inset the larger value wins. */
+  --safe-area-inset-bottom: max(env(safe-area-inset-bottom), 12px);
+  /* The fixed phone tab bar is 50px of buttons plus its 1px top
      border; full-screen phone views reserve exactly this height. */
-  --phone-tab-bar-reserve: calc(57px + env(safe-area-inset-bottom));
+  --phone-tab-bar-reserve: calc(51px + var(--safe-area-inset-bottom));
 }
 
 @theme inline {
@@ -62,6 +68,48 @@ button {
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
+  /* Controls are never text: a drag that starts on a button is a press
+     or a gesture, never a text selection. Prose (descriptions, values,
+     help texts) keeps the browser default and stays copyable -- the
+     policy lives here at the element level so no component has to
+     remember it. The same holds for elements that only play the
+     button role, and for long-press surfaces, which opt out through
+     the `select-none` utility where they are built (chart legends). */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+[role="button"],
+[role="tab"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The button scale. Every button in the app sits on one of these
+   steps; a size that matches none of them is a bug, not a variant.
+   Heights are min-heights -- content may grow a button, never shrink
+   it below its step.
+     micro    20-22px  chart-legend glyph buttons only (stack-move,
+                       legend, study settings/remove): TradingView's
+                       hover chrome; on touch the hit area grows to
+                       44px through invisible ::after padding instead
+                       of growing the glyph.
+     compact  32px     dense bordered chips inside panel and tester
+                       headers: icon 14-16px, text 11-13px, px-2 py-1.
+     default  36px     standalone buttons (AppButton's base) and
+                       menu/list rows: icon 16px, text 13px, px-2.
+     chrome   28-32px  buttons pinned inside a fixed-height chrome
+                       row (pane header 28px, toolbars 32px): the row
+                       sets the height through scoped overrides, so
+                       the button fills its row exactly.
+     touch    44px     every step's floor at <=1100px, sheet rows at
+                       any width, and result cards.
+   The phone tab bar (50px) is not a step: its height is the
+   --phone-tab-bar-reserve token's business. */
+:root {
+  --btn-height-compact: 32px;
+  --btn-height-default: 36px;
+  --btn-height-touch: 44px;
 }
 
 input {
@@ -71,6 +119,55 @@ input {
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* One scrollbar theme for every scrollable region (watchlist, tester,
+   dialogs, panels): the default browser bars are far heavier than the
+   app's quiet chrome, so the thumb borrows the muted token at rest and
+   firms up toward the accent only while the user is interacting with
+   it. The track stays transparent so panels keep their own surface.
+   Scoped rules that deliberately hide a strip's bar (the draw-tools
+   row in chart-pane.vue) are more specific and still win. */
+:root {
+  --scrollbar-size: 10px;
+  --scrollbar-thumb: color-mix(in srgb, var(--color-muted) 38%, transparent);
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--color-muted) 65%, transparent);
+  --scrollbar-thumb-active: color-mix(in srgb, var(--color-accent) 70%, transparent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: var(--scrollbar-thumb-active);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 /* On touch devices a tap leaves focus on the control, and the

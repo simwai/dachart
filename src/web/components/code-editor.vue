@@ -4,6 +4,7 @@
 // two stay glyph-aligned. The textarea owns editing, the layer colour.
 
 import { computed, ref } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { PineErrorView } from "../../shared/pine.js"
 import type { EditorTheme } from "../pine/editor-themes"
@@ -24,6 +25,8 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 300 })
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   "update:modelValue": [value: string]
@@ -190,8 +193,8 @@ defineExpose({ scrollToLine, restoreCursor })
                   : props.theme.lineNumber,
           }"
           :data-testid="`gutter-line-${line}`"
-          :title="`Toggle breakpoint on line ${line}`"
-          :aria-label="`Toggle breakpoint on line ${line}`"
+          :title="t('pine.codeEditor.toggleBreakpoint', { line })"
+          :aria-label="t('pine.codeEditor.toggleBreakpoint', { line })"
           :aria-pressed="_breakpointLines.has(line)"
           @click="emit('toggleBreakpoint', line)"
         >
@@ -265,7 +268,7 @@ defineExpose({ scrollToLine, restoreCursor })
           autocomplete="off"
           autocapitalize="off"
           data-testid="code-editor-input"
-          aria-label="Pine script source"
+          :aria-label="t('pine.codeEditor.sourceLabel')"
           @input="onInput"
           @keydown="onKeydown"
           @click="reportCursor"

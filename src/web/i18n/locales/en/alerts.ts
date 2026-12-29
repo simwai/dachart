@@ -1,0 +1,75 @@
+// en messages for the alerts area. Keys are camelCase; the parity test
+// (tests/i18n.test.ts) requires both locales to carry identical keys.
+export default {
+  title: "Alerts",
+  subtitle: "Server-side, checked on closed candles",
+  closeTooltip: "Close alerts",
+  guest: {
+    ariaLabel: "Alerts need an account",
+    heading: "Alerts need a free account",
+    body: "An alert is watched on the server once a minute and has to reach you with DaChart closed, so it cannot live in this browser the way your charts and layouts do. A free account is where the server keeps it.",
+    scriptNote:
+      "That includes script alerts, which run your own saved Pine scripts on the server: they are account-only too, never a guest feature.",
+    createAccount: "Create free account",
+    logIn: "Log in",
+  },
+  create: {
+    ariaLabel: "Create a price alert",
+    heading: "New alert",
+    note: "Alerts are checked once a minute against closed candles only, and each alert fires once: after it triggers, it switches itself off and the trigger is recorded below.",
+    symbol: "Symbol",
+    timeframe: "Timeframe",
+    condition: "Condition",
+    level: "Level",
+    levelAriaLabel: "Price level",
+    submit: "Create alert",
+  },
+  condition: {
+    crossesAbove: "Crosses above",
+    crossesBelow: "Crosses below",
+    crossesAboveInline: "crosses above",
+    crossesBelowInline: "crosses below",
+  },
+  state: {
+    active: "Active",
+    triggered: "Triggered",
+    paused: "Paused",
+  },
+  list: {
+    ariaLabel: "Your price alerts",
+    heading: "Your alerts",
+    refreshTooltip: "Refresh alerts",
+    empty:
+      "No alerts yet. Create one above and it will be watched on the server, even with DaChart closed.",
+    created: "created {date}",
+    triggered: "triggered {date}",
+    noTriggers: "No triggers recorded yet.",
+    triggeredAtPrefix: "Triggered {date} at",
+  },
+  actions: {
+    pause: "Pause",
+    resume: "Resume",
+    deleteTooltip: "Delete alert",
+    historyTooltip: "Trigger history",
+  },
+  script: {
+    createAriaLabel: "Create a script alert",
+    heading: "Script alert",
+    note: "The server runs your saved script once a minute over closed candles only, and records a trigger whenever the chosen alertcondition() fires on the latest closed bar. Script alerts keep running after they fire, and at most {max} can be active at once.",
+    script: "Script",
+    noScripts:
+      "No saved scripts yet. Save a script in the Pine editor first; it needs an alertcondition() to alert on.",
+    symbol: "Symbol",
+    timeframe: "Timeframe",
+    condition: "Alert condition",
+    loadConditions: "Load alert conditions",
+    noConditions: "This script declares no alertcondition(), so there is no signal to alert on.",
+    submit: "Create script alert",
+    listAriaLabel: "Your script alerts",
+    listHeading: "Your script alerts",
+    empty: "No script alerts yet.",
+    activeCount: "{active} of {max} active",
+    lastTriggered: "last triggered {date}",
+    triggerMeta: "Bar {date} · close {price}",
+  },
+}

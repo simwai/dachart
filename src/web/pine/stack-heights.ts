@@ -7,9 +7,10 @@
  * between two neighbouring panes, so the persisted layout holds
  * exactly what the user last arranged. The stored px are not a
  * contract every screen must reproduce literally: each device fits
- * them into its own stack total at render time
- * (fitStackHeightsToTotal), which keeps a layout dragged on a phone
- * proportional when it opens on a desktop.
+ * them into its own stack total at render time (the phone by
+ * fitStackHeightsToTotal, the desktop by scaleStackHeightsToTotal),
+ * which keeps a layout dragged on a phone proportional when it opens
+ * on a desktop.
  */
 
 export const MAIN_PANE_KEY = "main"
@@ -119,6 +120,96 @@ export function fitStackHeightsToTotal(
   }
   if (keys.includes(MAIN_PANE_KEY)) {
     fitted[MAIN_PANE_KEY] = total - subTotal
+  }
+  return fitted
+}
+
+/**
+ * Fit the stack into a hard total by proportion (the desktop reading:
+ * the pane column is exactly the stage the view hands it, so the
+ * stack fills that stage at every window size). Every pane keeps the
+ * share it holds in the stored arrangement, scaled so the heights
+ * sum exactly to the total -- a taller window grows the indicator
+ * panes along with the main chart instead of leaving the stored px
+ * squat at the top of the stage, and a shorter one shrinks them
+ * instead of pushing the page into a scroll. Minimums are enforced
+ * by pinning: a pane whose scaled share falls below its minimum sits
+ * at the minimum and the remaining panes re-share what is left, so
+ * no pane is ever scaled shut. The lone-sub-pane guard matches the
+ * phone fit: with exactly one sub-pane the main chart keeps at least
+ * half the total, whatever the stored split says.
+ *
+ * A total too small to hold even the minimums delegates to
+ * fitStackHeightsToTotal: its squeeze (sub-panes at their minimums,
+ * the main chart takes what is left) is the only sane reading there,
+ * and proportion has nothing left to preserve.
+ */
+export function scaleStackHeightsToTotal(
+  px: Readonly<Record<string, number>>,
+  keys: readonly string[],
+  total: number,
+): Record<string, number> {
+  if (total <= 0) {
+    return clampStackHeights(px, keys)
+  }
+  const subs = keys.filter((key) => key !== MAIN_PANE_KEY)
+  const loneSubMainFloor =
+    subs.length === 1 ? Math.max(MAIN_PANE_MIN_HEIGHT, Math.ceil(total / 2)) : MAIN_PANE_MIN_HEIGHT
+  const entries = keys.map((key) => ({
+    key,
+    min: key === MAIN_PANE_KEY ? loneSubMainFloor : stackMinHeight(key),
+    value: Math.max(stackMinHeight(key), px[key] ?? stackMinHeight(key)),
+    fitted: 0,
+  }))
+  const minTotal = entries.reduce((sum, entry) => sum + entry.min, 0)
+  if (total <= minTotal) {
+    return fitStackHeightsToTotal(px, keys, total)
+  }
+  // Water-filling: scale the free panes into what the pinned panes
+  // leave, pin any pane the scale drops below its minimum, repeat.
+  // Every pass pins at least one pane, so the loop ends within
+  // keys.length passes.
+  const pinned = new Set<string>()
+  for (let pass = 0; pass < entries.length; pass += 1) {
+    const pinnedTotal = entries.reduce(
+      (sum, entry) => sum + (pinned.has(entry.key) ? entry.min : 0),
+      0,
+    )
+    const free = entries.filter((entry) => !pinned.has(entry.key))
+    const freeBase = free.reduce((sum, entry) => sum + entry.value, 0)
+    const remaining = total - pinnedTotal
+    let pinnedAny = false
+    for (const entry of free) {
+      entry.fitted = (entry.value * remaining) / freeBase
+      if (entry.fitted < entry.min) {
+        entry.fitted = entry.min
+        pinned.add(entry.key)
+        pinnedAny = true
+      }
+    }
+    if (!pinnedAny) {
+      break
+    }
+  }
+  // Integer px out, with the main chart absorbing the rounding
+  // residual so the rendered stack sums to the total exactly.
+  const fitted: Record<string, number> = {}
+  let subRoundedTotal = 0
+  for (const entry of entries) {
+    if (entry.key === MAIN_PANE_KEY) {
+      continue
+    }
+    const rounded = Math.round(entry.fitted)
+    fitted[entry.key] = rounded
+    subRoundedTotal += rounded
+  }
+  if (keys.includes(MAIN_PANE_KEY)) {
+    fitted[MAIN_PANE_KEY] = total - subRoundedTotal
+  } else if (entries.length > 0) {
+    const first = entries[0] as (typeof entries)[number]
+    fitted[first.key] =
+      (fitted[first.key] ?? 0) +
+      (total - entries.reduce((sum, entry) => sum + Math.round(entry.fitted), 0))
   }
   return fitted
 }

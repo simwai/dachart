@@ -2,6 +2,7 @@
 import { PhArrowDown, PhArrowUp, PhSlidersHorizontal, PhX } from "@phosphor-icons/vue"
 import { createChart, type IChartApi, type ISeriesApi, type LogicalRange } from "lightweight-charts"
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
 import { CHART_THEME } from "../chart-theme"
@@ -42,6 +43,8 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 150 })
+
+const { t } = useI18n()
 
 const emit = defineEmits<{
   rangeChange: [range: LogicalRange | null]
@@ -152,7 +155,14 @@ function applyRange(range: LogicalRange | null): void {
   }
 }
 
-defineExpose({ applyRange })
+// The library renders the screenshot itself (axes included) at the
+// chart's own pixel ratio; the pane composites these per-chart
+// canvases into the exported image.
+function screenshotCanvas(): HTMLCanvasElement | null {
+  return _chart ? _chart.takeScreenshot() : null
+}
+
+defineExpose({ applyRange, screenshotCanvas })
 
 onMounted(() => {
   if (!container.value) {
@@ -234,7 +244,7 @@ onUnmounted(() => {
     <div ref="container" class="sub-pane-chart" />
     <div
       v-if="props.title !== undefined"
-      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-[11px] text-muted"
+      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-[11px] text-muted select-none"
       :style="{
         right: `${legendRightOffsetPx(_axisWidth, _arrowsVisible)}px`,
         left: `${4 + _leftAxisWidth}px`,
@@ -257,7 +267,7 @@ onUnmounted(() => {
         type="button"
         class="legend-btn pointer-events-auto"
         :data-testid="`study-settings-sub-${props.instanceId ?? 'sub'}`"
-        aria-label="Study settings"
+        :aria-label="t('chart.pane.studySettings')"
         @click="emit('settings')"
       >
         <PhSlidersHorizontal :size="14" aria-hidden="true" />
@@ -266,7 +276,7 @@ onUnmounted(() => {
         type="button"
         class="legend-btn pointer-events-auto"
         :data-testid="`study-remove-sub-${props.instanceId ?? 'sub'}`"
-        aria-label="Remove study"
+        :aria-label="t('chart.pane.removeStudy')"
         @click="emit('remove')"
       >
         <PhX :size="14" aria-hidden="true" />
@@ -282,7 +292,7 @@ onUnmounted(() => {
         class="stack-move-btn"
         :disabled="props.moveUpEnabled !== true"
         :data-testid="`stack-up-sub-${props.instanceId ?? 'sub'}`"
-        aria-label="Move indicator pane up"
+        :aria-label="t('chart.pane.moveIndicatorPaneUp')"
         @click="emit('moveUp')"
       >
         <PhArrowUp :size="16" aria-hidden="true" />
@@ -292,7 +302,7 @@ onUnmounted(() => {
         class="stack-move-btn"
         :disabled="props.moveDownEnabled !== true"
         :data-testid="`stack-down-sub-${props.instanceId ?? 'sub'}`"
-        aria-label="Move indicator pane down"
+        :aria-label="t('chart.pane.moveIndicatorPaneDown')"
         @click="emit('moveDown')"
       >
         <PhArrowDown :size="16" aria-hidden="true" />
@@ -360,6 +370,12 @@ onUnmounted(() => {
 
 .stack-move-btn:disabled {
   opacity: 0.35;
+}
+
+/* The legend answers to long-press and double-tap gestures, so the
+   OS text callout must never fight the press. */
+.sub-pane-legend {
+  -webkit-touch-callout: none;
 }
 
 /* The legend's buttons match the main pane's legend chrome: a small

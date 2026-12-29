@@ -1,5 +1,6 @@
 import { timeframeMs } from "../../shared/candle.js"
 import { LEGACY_STUDY_ID, studiesOfPane, type PaneState } from "../../shared/layout.js"
+import { toPropertyOverrideRecord } from "../../shared/tester-properties.js"
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "../../shared/pine.js"
 import { closedRunCandles } from "./replay"
 import { useLayoutStore } from "../stores/layout-store"
@@ -28,7 +29,7 @@ function nextGeneration(index: number): number {
 export async function runPaneStudies(
   index: number,
   pane: PaneState,
-  token: string,
+  token: string | undefined,
   cutoffMs?: number,
 ): Promise<void> {
   const market = useMarketStore()
@@ -63,6 +64,9 @@ export async function runPaneStudies(
       timeframe: pineTimeframe,
       candles,
       inputs: { ...(study.inputs ?? {}) },
+      ...(study.testerProperties !== undefined
+        ? { properties: toPropertyOverrideRecord(study.testerProperties) }
+        : {}),
     })
     if (generations.get(index) !== generation) {
       return

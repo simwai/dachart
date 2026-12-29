@@ -1,13 +1,25 @@
 <script setup lang="ts">
-import { PhCaretDown, PhCaretUp, PhChartLineUp, PhListBullets } from "@phosphor-icons/vue"
 import {
-  LineSeries,
+  PhCaretDown,
+  PhChartLineUp,
+  PhCheck,
+  PhExport,
+  PhFileCsv,
+  PhFilePdf,
+  PhGearSix,
+  PhInfo,
+  PhListBullets,
+  PhX,
+} from "@phosphor-icons/vue"
+import {
+  AreaSeries,
   createChart,
   type IChartApi,
   type ISeriesApi,
   type UTCTimestamp,
 } from "lightweight-charts"
-import { computed, onMounted, onUnmounted, ref, watch } from "vue"
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
+import { useI18n } from "vue-i18n"
 
 import { fundingHistoryResponseSchema, type FundingRatePoint } from "../../shared/api-types.js"
 import {
@@ -16,12 +28,47 @@ import {
   type FundingReport,
 } from "../../shared/funding.js"
 import type { CandleSource } from "../../shared/candle.js"
-import type { PineCandle, PineRunResult, PineTradeView } from "../../shared/pine.js"
+import type {
+  PineCandle,
+  PineInputValue,
+  PinePropertyView,
+  PineRunResult,
+  PineTradeView,
+} from "../../shared/pine.js"
 import { computeStrategyMetrics } from "../../shared/strategy-metrics.js"
+import {
+  isTesterPropertyKey,
+  propertyByKey,
+  propertyOverridesFromDraft,
+  validatePropertyValue,
+  type TesterProperties,
+  type TesterPropertyError,
+} from "../../shared/tester-properties.js"
+import {
+  candlesInWindow,
+  filterResultToWindow,
+  formatTesterRangeLabel,
+  resolveTesterWindow,
+  testerDataBounds,
+  TESTER_RANGE_PRESETS,
+  toDateInputValue,
+  type TesterRangePreset,
+  type TesterRangeSelection,
+} from "../../shared/tester-range.js"
 import { getJson } from "../api/http-client"
+import { formatNumber } from "../i18n"
+import { testerRangeLabelText, testerRangeMessages } from "../i18n/tester-range-label"
+import { formatIsoMinute } from "../time-format"
 import { CHART_THEME } from "../chart-theme"
-import { useLayoutMode } from "../composables/use-layout-mode.js"
+import {
+  buildTesterCsv,
+  downloadTesterExport,
+  testerExportFilename,
+  type TesterExportContext,
+} from "../pine/tester-export"
+import { buildTesterReportPdf } from "../pine/tester-report-pdf"
 import { useAuthStore } from "../stores/auth-store"
+import SternFormula from "./stern-formula.vue"
 
 interface Props {
   result: PineRunResult
@@ -37,27 +84,166 @@ interface Props {
    * funding figures stay hidden. */
   symbolId?: string | undefined
   source?: CandleSource | undefined
+  /**
+   * The measured window, controlled by the owner of the layout entry
+   * so it persists with the strategy instance. Absent = this tester
+   * keeps its own selection (standalone runs have no layout entry).
+   */
+  testerRange?: TesterRangeSelection | undefined
+  /**
+   * The property overrides the run used, controlled by the owner the
+   * same way as the range. Absent = this tester keeps its own
+   * overrides for the session (standalone runs have no layout entry).
+   */
+  testerProperties?: TesterProperties | undefined
 }
 
 const props = defineProps<Props>()
 
+const { t } = useI18n()
+
+const emit = defineEmits<{
+  rangeChange: [range: TesterRangeSelection]
+  propertiesChange: [properties: TesterProperties]
+}>()
+
 const MAX_TRADE_ROWS = 200
 
-type TesterTab = "overview" | "trades"
+const _localRange = ref<TesterRangeSelection>({ preset: "all" })
+const _selection = computed<TesterRangeSelection>(() => props.testerRange ?? _localRange.value)
 
-const { isPhone } = useLayoutMode()
+function applyRange(range: TesterRangeSelection): void {
+  if (props.testerRange !== undefined) {
+    emit("rangeChange", range)
+  } else {
+    _localRange.value = range
+  }
+}
 
-// A phone pane is mostly chart: the panel starts folded there so the
-// tester never pushes the plot off screen, and one tap opens it.
-const _expanded = ref(!isPhone.value)
-const _tab = ref<TesterTab>("overview")
+// A properties change re-runs the strategy, which only the owner can
+// do, so it always goes out as an emit; the tester reads the values a
+// run used back from the result's property rows, never from a local
+// copy of the overrides.
+function applyProperties(properties: TesterProperties): void {
+  emit("propertiesChange", properties)
+}
+
+const _bounds = computed(() => testerDataBounds(props.candles))
+const _resolution = computed(() =>
+  resolveTesterWindow(_selection.value, _bounds.value, testerRangeMessages()),
+)
+const _window = computed(() =>
+  _resolution.value.status === "ok" ? _resolution.value.window : undefined,
+)
+
+// The range filters the finished run, so the strategy's calculation
+// keeps its full warm-up; only trades entered inside the window are
+// counted (see tester-range.ts for the rule).
+const _rangedResult = computed<PineRunResult>(() =>
+  _window.value === undefined ? props.result : filterResultToWindow(props.result, _window.value),
+)
 
 const _metrics = computed(() =>
-  computeStrategyMetrics(props.result, { timeframe: props.timeframe, candles: props.candles }),
+  computeStrategyMetrics(_rangedResult.value, {
+    timeframe: props.timeframe,
+    candles:
+      _window.value === undefined ? props.candles : candlesInWindow(props.candles, _window.value),
+  }),
 )
-const _trades = computed(() => props.result.trades)
+const _trades = computed(() => _rangedResult.value.trades)
 const _shownTrades = computed(() => _trades.value.slice(-MAX_TRADE_ROWS).reverse())
-const _open = computed(() => props.result.openPosition)
+const _open = computed(() => _rangedResult.value.openPosition)
+
+const _rangeLabel = computed(() =>
+  _window.value === undefined
+    ? ""
+    : formatTesterRangeLabel(
+        _window.value,
+        _trades.value.length,
+        testerRangeLabelText(_trades.value.length),
+      ),
+)
+
+// The custom dates are a draft until they resolve: an invalid pair
+// shows its message and the applied window stays where it was, so
+// the numbers on screen always belong to the labelled range.
+const _customOpen = ref(false)
+const _customFrom = ref("")
+const _customTo = ref("")
+
+function syncCustomDraft(): void {
+  const selection = _selection.value
+  if (selection.preset === "custom") {
+    _customOpen.value = true
+    _customFrom.value = selection.from ?? _customFrom.value
+    _customTo.value = selection.to ?? _customTo.value
+  }
+}
+
+watch(_selection, syncCustomDraft, { immediate: true })
+
+const _customDraft = computed<TesterRangeSelection>(() => ({
+  preset: "custom",
+  from: _customFrom.value,
+  to: _customTo.value,
+}))
+const _customResolution = computed(() =>
+  resolveTesterWindow(_customDraft.value, _bounds.value, testerRangeMessages()),
+)
+const _customError = computed(() =>
+  _customOpen.value && _customResolution.value.status === "invalid"
+    ? _customResolution.value.message
+    : undefined,
+)
+
+function onPreset(preset: TesterRangePreset): void {
+  if (preset === "custom") {
+    _customOpen.value = true
+    const bounds = _bounds.value
+    if (_customFrom.value === "" && bounds !== undefined) {
+      _customFrom.value = toDateInputValue(bounds.startMs)
+    }
+    if (_customTo.value === "" && bounds !== undefined) {
+      _customTo.value = toDateInputValue(bounds.endMs)
+    }
+    commitCustom()
+    return
+  }
+  _customOpen.value = false
+  applyRange({ preset })
+}
+
+function commitCustom(): void {
+  if (_customResolution.value.status === "ok") {
+    applyRange(_customDraft.value)
+  }
+}
+
+// The presets and the two exports each sit behind one menu, the
+// pattern the script picker established: the header carries the
+// active preset's name and the resolved window label, and the six
+// choices cost no row of their own.
+const _rangeMenuOpen = ref(false)
+const _exportMenuOpen = ref(false)
+
+const _activePreset = computed<TesterRangePreset>(() =>
+  _customOpen.value ? "custom" : _selection.value.preset,
+)
+
+function toggleRangeMenu(): void {
+  _rangeMenuOpen.value = !_rangeMenuOpen.value
+  _exportMenuOpen.value = false
+}
+
+function toggleExportMenu(): void {
+  _exportMenuOpen.value = !_exportMenuOpen.value
+  _rangeMenuOpen.value = false
+}
+
+function onPresetFromMenu(preset: TesterRangePreset): void {
+  _rangeMenuOpen.value = false
+  onPreset(preset)
+}
 
 const auth = useAuthStore()
 
@@ -75,12 +261,12 @@ const _fundingState = ref<FundingState>({ status: "idle" })
 let _fundingRequest = 0
 
 const _fundingRange = computed<FundingRange | undefined>(() => {
-  if (props.symbolId === undefined || props.result.trades.length === 0) {
+  if (props.symbolId === undefined || _rangedResult.value.trades.length === 0) {
     return undefined
   }
   let sinceMs = Number.POSITIVE_INFINITY
   let untilMs = Number.NEGATIVE_INFINITY
-  for (const trade of props.result.trades) {
+  for (const trade of _rangedResult.value.trades) {
     sinceMs = Math.min(sinceMs, trade.entryTimeMs)
     untilMs = Math.max(untilMs, trade.exitTimeMs)
   }
@@ -93,11 +279,9 @@ async function loadFunding(
   range: FundingRange,
 ): Promise<void> {
   const request = ++_fundingRequest
+  // Funding history is public market data like the candles, so a
+  // guest's tester computes the same funding report as an account's.
   const token = auth.accessToken
-  if (token === undefined) {
-    _fundingState.value = { status: "idle" }
-    return
-  }
   _fundingState.value = { status: "loading" }
   const path =
     `/api/v1/funding/crypto?symbolId=${encodeURIComponent(symbolId)}` +
@@ -140,14 +324,14 @@ const _fundingReport = computed<FundingReport | undefined>(() => {
   if (state.status !== "ready" || props.candles === undefined) {
     return undefined
   }
-  return computeFundingReport(props.result.trades, state.points, props.candles, state.range)
+  return computeFundingReport(_rangedResult.value.trades, state.points, props.candles, state.range)
 })
 
 const _fundingByTrade = computed<ReadonlyMap<PineTradeView, number | null>>(() => {
   const byTrade = new Map<PineTradeView, number | null>()
   const report = _fundingReport.value
   if (report !== undefined) {
-    props.result.trades.forEach((trade, index) => {
+    _rangedResult.value.trades.forEach((trade, index) => {
       byTrade.set(trade, report.perTrade[index] ?? null)
     })
   }
@@ -161,7 +345,7 @@ function fundingTotalDisplay(): string {
   }
   const total = _fundingReport.value?.total
   return state.status === "unavailable" || total === null || total === undefined
-    ? "not available"
+    ? t("tester.notAvailable")
     : format(total)
 }
 
@@ -175,30 +359,378 @@ function tradeFundingClass(trade: PineTradeView): string | undefined {
   return tone === "long" ? "text-long" : tone === "short" ? "text-short" : undefined
 }
 
+function exportContext(): TesterExportContext {
+  const fundingReady = _fundingState.value.status === "ready"
+  return {
+    strategyName: props.heading ?? props.result.meta?.title ?? t("tester.defaultStrategyName"),
+    symbolId: props.symbolId,
+    source: props.source,
+    timeframe: props.timeframe,
+    exportedAt: new Date(),
+    properties: _rangedResult.value.properties,
+    fundingByTrade:
+      props.symbolId === undefined
+        ? undefined
+        : _rangedResult.value.trades.map((trade) => _fundingByTrade.value.get(trade) ?? null),
+    fundingTotal: fundingReady ? (_fundingReport.value?.total ?? null) : null,
+  }
+}
+
+function onExportCsv(): void {
+  const context = exportContext()
+  const csv = buildTesterCsv(_rangedResult.value, _metrics.value, context)
+  downloadTesterExport(
+    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    testerExportFilename(
+      context.strategyName,
+      context.symbolId,
+      context.timeframe,
+      context.exportedAt,
+      "csv",
+    ),
+  )
+}
+
+function onExportPdf(): void {
+  const context = exportContext()
+  const pdf = buildTesterReportPdf(_rangedResult.value, _metrics.value, context)
+  downloadTesterExport(
+    new Blob([pdf], { type: "application/pdf" }),
+    testerExportFilename(
+      context.strategyName,
+      context.symbolId,
+      context.timeframe,
+      context.exportedAt,
+      "pdf",
+    ),
+  )
+}
+
+function onExportCsvFromMenu(): void {
+  _exportMenuOpen.value = false
+  onExportCsv()
+}
+
+function onExportPdfFromMenu(): void {
+  _exportMenuOpen.value = false
+  onExportPdf()
+}
+
+// The closed-candles disclosure rides the Pine editor's pattern: one
+// short line in the panel, the full statement behind its info icon,
+// so it is always present without costing a paragraph of height.
+const _disclosureOpen = ref(false)
+const _disclosureOpener = ref<HTMLElement | undefined>(undefined)
+const _disclosureCloseButton = ref<HTMLButtonElement | undefined>(undefined)
+
+function openDisclosure(event: MouseEvent): void {
+  _disclosureOpener.value =
+    event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  _disclosureOpen.value = true
+  void nextTick(() => {
+    _disclosureCloseButton.value?.focus()
+  })
+}
+
+function closeDisclosure(): void {
+  _disclosureOpen.value = false
+  _disclosureOpener.value?.focus()
+  _disclosureOpener.value = undefined
+}
+
+// The properties dialog edits the run's strategy properties as a
+// draft of raw field text; the typed draft is derived from it, so a
+// half-typed number is a validation error in the dialog and never a
+// value the runner sees.
+const _propertiesOpen = ref(false)
+const _propertiesOpener = ref<HTMLElement | undefined>(undefined)
+const _propertiesCloseButton = ref<HTMLButtonElement | undefined>(undefined)
+const _propDraft = ref<Readonly<Record<string, string>>>({})
+
+const _propertyViews = computed<readonly PinePropertyView[]>(() => props.result.properties)
+const _hasProperties = computed(
+  () => props.result.meta?.kind === "strategy" && _propertyViews.value.length > 0,
+)
+
+const _propGroups = computed<readonly { id: string; views: readonly PinePropertyView[] }[]>(() => {
+  const groups: { id: string; views: PinePropertyView[] }[] = []
+  for (const view of _propertyViews.value) {
+    const id = view.group ?? ""
+    const group = groups.find((candidate) => candidate.id === id)
+    if (group) {
+      group.views.push(view)
+    } else {
+      groups.push({ id, views: [view] })
+    }
+  }
+  return groups
+})
+
+function openProperties(event: MouseEvent): void {
+  _propertiesOpener.value =
+    event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  const draft: Record<string, string> = {}
+  for (const view of _propertyViews.value) {
+    draft[view.key] = String(view.current)
+  }
+  _propDraft.value = draft
+  _propertiesOpen.value = true
+  void nextTick(() => {
+    _propertiesCloseButton.value?.focus()
+  })
+}
+
+function closeProperties(): void {
+  _propertiesOpen.value = false
+  _propertiesOpener.value?.focus()
+  _propertiesOpener.value = undefined
+}
+
+function setPropDraft(key: string, raw: string): void {
+  _propDraft.value = { ..._propDraft.value, [key]: raw }
+}
+
+const _propTypedDraft = computed<Readonly<Record<string, PineInputValue>>>(() => {
+  const typed: Record<string, PineInputValue> = {}
+  for (const view of _propertyViews.value) {
+    const raw = _propDraft.value[view.key] ?? ""
+    typed[view.key] = view.type === "string" ? raw : Number(raw)
+  }
+  return typed
+})
+
+const _propErrors = computed<Readonly<Record<string, TesterPropertyError>>>(() => {
+  const errors: Record<string, TesterPropertyError> = {}
+  const draft = _propTypedDraft.value as TesterProperties
+  for (const view of _propertyViews.value) {
+    if (!isTesterPropertyKey(view.key)) {
+      continue
+    }
+    const error = validatePropertyValue(view.key, _propTypedDraft.value[view.key] ?? "", draft)
+    if (error !== undefined) {
+      errors[view.key] = error
+    }
+  }
+  return errors
+})
+
+const _propValid = computed(() => Object.keys(_propErrors.value).length === 0)
+
+function propChanged(view: PinePropertyView): boolean {
+  return _propTypedDraft.value[view.key] !== view.declared
+}
+
+function resetPropRow(key: string): void {
+  const view = _propertyViews.value.find((candidate) => candidate.key === key)
+  if (view) {
+    setPropDraft(key, String(view.declared))
+  }
+}
+
+function resetAllProps(): void {
+  const draft: Record<string, string> = {}
+  for (const view of _propertyViews.value) {
+    draft[view.key] = String(view.declared)
+  }
+  _propDraft.value = draft
+}
+
+function applyPropDialog(): void {
+  if (!_propValid.value) {
+    return
+  }
+  applyProperties(propertyOverridesFromDraft(_propertyViews.value, _propTypedDraft.value))
+  closeProperties()
+}
+
+const PROPERTY_LABEL_KEYS: Readonly<Record<string, string>> = {
+  initial_capital: "tester.properties.initialCapital",
+  default_qty_type: "tester.properties.orderSize",
+  default_qty_value: "tester.properties.orderSizeValue",
+  pyramiding: "tester.properties.pyramiding",
+  commission_type: "tester.properties.commissionType",
+  commission_value: "tester.properties.commission",
+  slippage: "tester.properties.slippage",
+  risk_free_rate: "tester.properties.riskFreeRate",
+}
+
+function propLabel(view: PinePropertyView): string {
+  const key = PROPERTY_LABEL_KEYS[view.key]
+  return key === undefined ? view.title : t(key)
+}
+
+const PROPERTY_OPTION_KEYS: Readonly<Record<string, string>> = {
+  "strategy.fixed": "tester.properties.qtyFixed",
+  "strategy.cash": "tester.properties.qtyCash",
+  "strategy.percent_of_equity": "tester.properties.qtyPercent",
+  "commission.percent": "tester.properties.commissionPercent",
+  "commission.cash_per_contract": "tester.properties.commissionPerContract",
+  "commission.cash_per_order": "tester.properties.commissionPerOrder",
+}
+
+function propOptionLabel(option: string): string {
+  const key = PROPERTY_OPTION_KEYS[option]
+  return key === undefined ? option : t(key)
+}
+
+function propGroupLabel(group: string): string {
+  if (group === "Trading") {
+    return t("tester.properties.groupTrading")
+  }
+  if (group === "Costs") {
+    return t("tester.properties.groupCosts")
+  }
+  return group
+}
+
+function propStep(view: PinePropertyView): string {
+  if (view.key === "initial_capital") {
+    return "100"
+  }
+  if (view.key === "commission_value" || view.key === "risk_free_rate") {
+    return "0.01"
+  }
+  if (view.key === "default_qty_value") {
+    return _propTypedDraft.value["default_qty_type"] === "strategy.cash" ? "10" : "1"
+  }
+  return view.type === "integer" ? "1" : "any"
+}
+
+// The unit a value is read in follows its sibling type field for the
+// two value rows; the other rows carry the engine's own unit.
+function propUnit(view: PinePropertyView): string | undefined {
+  if (view.key === "default_qty_value") {
+    const type = _propTypedDraft.value["default_qty_type"]
+    if (type === "strategy.percent_of_equity") {
+      return "%"
+    }
+    if (type === "strategy.cash") {
+      return t("tester.properties.qtyCash")
+    }
+    return t("tester.properties.qtyFixed")
+  }
+  if (view.key === "commission_value") {
+    const type = _propTypedDraft.value["commission_type"]
+    if (type === "commission.percent") {
+      return "%"
+    }
+    if (type === "commission.cash_per_contract") {
+      return t("tester.properties.perContract")
+    }
+    if (type === "commission.cash_per_order") {
+      return t("tester.properties.perOrder")
+    }
+    return undefined
+  }
+  if (view.key === "slippage") {
+    return t("tester.properties.ticks")
+  }
+  return view.unit !== undefined && view.unit !== "" ? view.unit : undefined
+}
+
+function propErrorText(key: string): string | undefined {
+  const error = _propErrors.value[key]
+  return error === undefined ? undefined : t(`tester.properties.errors.${error}`)
+}
+
+function formatPropertyNumber(value: number): string {
+  return formatNumber(value, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+}
+
+function propertyValueText(value: PineInputValue): string {
+  return typeof value === "number" ? formatPropertyNumber(value) : propOptionLabel(String(value))
+}
+
+// The one-line basis every result carries: the capital, size,
+// commission and slippage the run actually used, read from the
+// result's effective property rows -- including the honest zeros a
+// script that declares no costs ran with.
+const _propertiesLine = computed<string | undefined>(() => {
+  if (!_hasProperties.value) {
+    return undefined
+  }
+  const views = _propertyViews.value
+  const capital = propertyByKey(views, "initial_capital")
+  const qtyType = propertyByKey(views, "default_qty_type")
+  const qtyValue = propertyByKey(views, "default_qty_value")
+  const commissionType = propertyByKey(views, "commission_type")
+  const commissionValue = propertyByKey(views, "commission_value")
+  const slippage = propertyByKey(views, "slippage")
+  if (
+    capital === undefined ||
+    qtyType === undefined ||
+    qtyValue === undefined ||
+    commissionType === undefined ||
+    commissionValue === undefined ||
+    slippage === undefined
+  ) {
+    return undefined
+  }
+  const qtyAmount = propertyValueText(qtyValue.current)
+  const size =
+    qtyType.current === "strategy.percent_of_equity"
+      ? `${qtyAmount}${t("tester.properties.qtyPercent")}`
+      : qtyType.current === "strategy.cash"
+        ? `${qtyAmount} ${t("tester.properties.qtyCash")}`
+        : `${qtyAmount} ${t("tester.properties.qtyFixed")}`
+  const commissionAmount = propertyValueText(commissionValue.current)
+  const commission =
+    commissionType.current === "commission.percent"
+      ? `${commissionAmount}%`
+      : commissionType.current === "commission.cash_per_contract"
+        ? `${commissionAmount} ${t("tester.properties.perContract")}`
+        : `${commissionAmount} ${t("tester.properties.perOrder")}`
+  return t("tester.properties.disclosureLine", {
+    capital: propertyValueText(capital.current),
+    size,
+    commission,
+    slippage: `${propertyValueText(slippage.current)} ${t("tester.properties.ticks")}`,
+  })
+})
+
 const _ratioBasis = computed(() =>
-  _metrics.value.ratiosAnnualised
-    ? "Annualised from per-bar equity returns, at 365.25 days of bars per year."
-    : "Per-bar, from equity returns. The chart timeframe is unknown here, so no annualisation was applied.",
+  _metrics.value.ratiosAnnualised ? t("tester.ratioBasisAnnualised") : t("tester.ratioBasisPerBar"),
 )
 
 interface MetricCell {
   readonly label: string
   readonly display: string
+  /** Plain-language explanation behind the cell's info icon. */
+  readonly info: string
   readonly tone?: "long" | "short" | undefined
   readonly testid?: string | undefined
   readonly title?: string | undefined
-  readonly note?: string | undefined
+  /** Set on the STERN cell only: its dialog also carries the full
+   * formula, because the score is defined nowhere else. */
+  readonly formula?: "stern" | undefined
 }
 
-function format(value: number, digits = 2): string {
-  return value.toLocaleString("en-US", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
+// The score whose explanation is open, if any. The opener is kept so
+// closing the dialog hands focus back to the icon that asked, the way
+// a reader's place in the grid should survive a detour.
+const _infoCell = ref<MetricCell | undefined>(undefined)
+const _infoOpener = ref<HTMLElement | undefined>(undefined)
+const _infoCloseButton = ref<HTMLButtonElement | undefined>(undefined)
+
+function openInfo(cell: MetricCell, event: MouseEvent): void {
+  _infoOpener.value = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  _infoCell.value = cell
+  void nextTick(() => {
+    _infoCloseButton.value?.focus()
   })
 }
 
-function formatTime(timeMs: number): string {
-  return new Date(timeMs).toISOString().slice(0, 16).replace("T", " ")
+function closeInfo(): void {
+  _infoCell.value = undefined
+  _infoOpener.value?.focus()
+  _infoOpener.value = undefined
+}
+
+function format(value: number, digits = 2): string {
+  return formatNumber(value, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })
 }
 
 function money(value: number | undefined): string {
@@ -234,15 +766,17 @@ const _cells = computed<readonly MetricCell[]>(() => {
     const settled = _fundingState.value.status === "ready" && total !== undefined
     fundingCells.push(
       {
-        label: "Funding",
+        label: t("tester.metrics.funding"),
         display: fundingTotalDisplay(),
+        info: t("tester.metricInfo.funding"),
         tone: toneOf(total),
         testid: "tester-funding",
-        note: settled ? "Included in net profit incl. funding" : undefined,
+        title: settled ? t("tester.metrics.fundingIncludedTitle") : undefined,
       },
       {
-        label: "Net profit incl. funding",
+        label: t("tester.metrics.netProfitInclFunding"),
         display: settled ? format(m.netProfit + (total ?? 0)) : fundingTotalDisplay(),
+        info: t("tester.metricInfo.netProfitInclFunding"),
         tone: settled ? toneOf(m.netProfit + (total ?? 0)) : undefined,
         testid: "tester-net-profit-incl-funding",
       },
@@ -250,69 +784,130 @@ const _cells = computed<readonly MetricCell[]>(() => {
   }
   return [
     {
-      label: "Net profit",
+      label: t("tester.metrics.netProfit"),
       display: netDisplay,
+      info: t("tester.metricInfo.netProfit"),
       tone: toneOf(m.netProfit),
       testid: "tester-net-profit",
     },
     ...fundingCells,
-    { label: "Gross profit", display: money(m.grossProfit), tone: toneOf(m.grossProfit) },
-    { label: "Gross loss", display: money(m.grossLoss), tone: toneOf(m.grossLoss) },
     {
-      label: "Profit factor",
-      display: m.profitFactor === undefined ? "—" : format(m.profitFactor),
+      label: t("tester.metrics.grossProfit"),
+      display: money(m.grossProfit),
+      info: t("tester.metricInfo.grossProfit"),
+      tone: toneOf(m.grossProfit),
     },
-    { label: "Max drawdown", display: drawdownDisplay, tone: toneOf(-(m.maxDrawdown ?? 0)) },
     {
-      label: "Buy & hold return",
+      label: t("tester.metrics.grossLoss"),
+      display: money(m.grossLoss),
+      info: t("tester.metricInfo.grossLoss"),
+      tone: toneOf(m.grossLoss),
+    },
+    {
+      label: t("tester.metrics.profitFactor"),
+      display: m.profitFactor === undefined ? "—" : format(m.profitFactor),
+      info: t("tester.metricInfo.profitFactor"),
+    },
+    {
+      label: t("tester.metrics.maxDrawdown"),
+      display: drawdownDisplay,
+      info: t("tester.metricInfo.maxDrawdown"),
+      tone: toneOf(-(m.maxDrawdown ?? 0)),
+    },
+    {
+      label: t("tester.metrics.buyAndHoldReturn"),
       display: pct(m.buyAndHoldReturnPct),
+      info: t("tester.metricInfo.buyAndHoldReturn"),
       tone: toneOf(m.buyAndHoldReturnPct),
     },
     {
-      label: "Total closed trades",
+      label: t("tester.metrics.totalClosedTrades"),
       display: String(m.totalTrades),
+      info: t("tester.metricInfo.totalClosedTrades"),
       testid: "tester-closed-trades",
     },
-    { label: "Percent profitable", display: pct(m.percentProfitable, 1) },
-    { label: "Winning trades", display: String(m.winningTrades) },
-    { label: "Losing trades", display: String(m.losingTrades) },
-    { label: "Avg trade", display: money(m.avgTrade), tone: toneOf(m.avgTrade) },
     {
-      label: "Avg winning trade",
+      label: t("tester.metrics.percentProfitable"),
+      display: pct(m.percentProfitable, 1),
+      info: t("tester.metricInfo.percentProfitable"),
+    },
+    {
+      label: t("tester.metrics.winningTrades"),
+      display: String(m.winningTrades),
+      info: t("tester.metricInfo.winningTrades"),
+    },
+    {
+      label: t("tester.metrics.losingTrades"),
+      display: String(m.losingTrades),
+      info: t("tester.metricInfo.losingTrades"),
+    },
+    {
+      label: t("tester.metrics.avgTrade"),
+      display: money(m.avgTrade),
+      info: t("tester.metricInfo.avgTrade"),
+      tone: toneOf(m.avgTrade),
+    },
+    {
+      label: t("tester.metrics.avgWinningTrade"),
       display: money(m.avgWinningTrade),
+      info: t("tester.metricInfo.avgWinningTrade"),
       tone: toneOf(m.avgWinningTrade),
     },
-    { label: "Avg losing trade", display: money(m.avgLosingTrade), tone: toneOf(m.avgLosingTrade) },
     {
-      label: "Largest winning trade",
+      label: t("tester.metrics.avgLosingTrade"),
+      display: money(m.avgLosingTrade),
+      info: t("tester.metricInfo.avgLosingTrade"),
+      tone: toneOf(m.avgLosingTrade),
+    },
+    {
+      label: t("tester.metrics.largestWinningTrade"),
       display: money(m.largestWinningTrade),
+      info: t("tester.metricInfo.largestWinningTrade"),
       tone: toneOf(m.largestWinningTrade),
     },
     {
-      label: "Largest losing trade",
+      label: t("tester.metrics.largestLosingTrade"),
       display: money(m.largestLosingTrade),
+      info: t("tester.metricInfo.largestLosingTrade"),
       tone: toneOf(m.largestLosingTrade),
     },
     {
-      label: "Avg bars in trade",
+      label: t("tester.metrics.avgBarsInTrade"),
       display: m.avgBarsInTrade === undefined ? "—" : format(m.avgBarsInTrade, 1),
+      info: t("tester.metricInfo.avgBarsInTrade"),
     },
     {
-      label: "Sharpe ratio",
+      label: t("tester.metrics.sharpeRatio"),
       display: m.sharpeRatio === undefined ? "—" : format(m.sharpeRatio),
+      info: `${t("tester.metricInfo.sharpeRatio")} ${_ratioBasis.value}`,
       title: _ratioBasis.value,
     },
     {
-      label: "Sortino ratio",
+      label: t("tester.metrics.sortinoRatio"),
       display: m.sortinoRatio === undefined ? "—" : format(m.sortinoRatio),
+      info: `${t("tester.metricInfo.sortinoRatio")} ${_ratioBasis.value}`,
       title: _ratioBasis.value,
+    },
+    {
+      label: t("tester.metrics.calmarRatio"),
+      display: m.calmarRatio === undefined ? "—" : format(m.calmarRatio),
+      info: t("tester.metricInfo.calmarRatio"),
+      tone: toneOf(m.calmarRatio),
+      testid: "tester-calmar",
+    },
+    {
+      label: t("tester.metrics.sternScore"),
+      display: format(m.sternScore, 1),
+      info: t("tester.metricInfo.sternScore"),
+      testid: "tester-stern",
+      formula: "stern",
     },
   ]
 })
 
 const container = ref<HTMLDivElement | undefined>(undefined)
 let _chart: IChartApi | undefined
-let _equitySeries: ISeriesApi<"Line"> | undefined
+let _equitySeries: ISeriesApi<"Area"> | undefined
 let _resizeObserver: ResizeObserver | undefined
 
 function applyEquity(): void {
@@ -323,15 +918,19 @@ function applyEquity(): void {
     _chart.removeSeries(_equitySeries)
     _equitySeries = undefined
   }
-  const line = _chart.addSeries(LineSeries, {
-    color: CHART_THEME.crosshair,
+  // The equity curve is the overview's headline visual, so it gets
+  // the filled area treatment the eye reads as a chart, not a trace.
+  const line = _chart.addSeries(AreaSeries, {
+    lineColor: CHART_THEME.crosshair,
+    topColor: "rgba(154, 138, 198, 0.28)",
+    bottomColor: "rgba(154, 138, 198, 0.02)",
     lineWidth: 1,
     priceLineVisible: false,
     lastValueVisible: true,
     crosshairMarkerVisible: false,
   })
   line.setData(
-    props.result.equity.map((point) => ({
+    _rangedResult.value.equity.map((point) => ({
       time: Math.floor(point.timeMs / 1000) as UTCTimestamp,
       value: point.equity,
     })),
@@ -348,8 +947,9 @@ function destroyEquityChart(): void {
   _equitySeries = undefined
 }
 
-// The equity container only exists while the overview tab is open, so
-// the chart's lifetime follows the DOM instead of the component's.
+// The equity container leaves the DOM with the section (the panel
+// swaps it for the tables view), so the chart's lifetime follows the
+// DOM instead of the component's.
 function syncEquityChart(): void {
   if (!container.value) {
     if (_chart) {
@@ -361,7 +961,8 @@ function syncEquityChart(): void {
     return
   }
   _chart = createChart(container.value, {
-    height: 110,
+    height: container.value.clientHeight || 240,
+    width: container.value.clientWidth,
     layout: {
       background: { color: CHART_THEME.background },
       textColor: CHART_THEME.text,
@@ -378,214 +979,550 @@ function syncEquityChart(): void {
   _resizeObserver = new ResizeObserver((entries) => {
     const entry = entries[0]
     if (entry && _chart) {
-      _chart.applyOptions({ width: entry.contentRect.width })
+      _chart.applyOptions({
+        width: entry.contentRect.width,
+        height: entry.contentRect.height,
+      })
+      // The equity chart is a read-only report visual: a narrower
+      // pane must still show the whole curve, not a slice of it.
+      _chart.timeScale().fitContent()
     }
   })
   _resizeObserver.observe(container.value)
 }
 
-const overviewTabButton = ref<HTMLButtonElement | undefined>(undefined)
-const tradesTabButton = ref<HTMLButtonElement | undefined>(undefined)
-
-function onTabKeydown(event: KeyboardEvent): void {
-  const order: readonly TesterTab[] = ["overview", "trades"]
-  const at = order.indexOf(_tab.value)
-  let next: number | undefined
-  if (event.key === "ArrowRight") {
-    next = (at + 1) % order.length
-  } else if (event.key === "ArrowLeft") {
-    next = (at - 1 + order.length) % order.length
-  } else if (event.key === "Home") {
-    next = 0
-  } else if (event.key === "End") {
-    next = order.length - 1
-  }
-  if (next === undefined) {
-    return
-  }
-  event.preventDefault()
-  const target = order[next] as TesterTab
-  _tab.value = target
-  // Several panes can host a tester at once, so focus moves through
-  // this instance's own buttons, never a document-wide lookup.
-  ;(target === "overview" ? overviewTabButton : tradesTabButton).value?.focus()
-}
-
 onMounted(syncEquityChart)
 
-watch([_expanded, _tab], syncEquityChart, { flush: "post" })
-watch(() => props.result, applyEquity)
+watch(_rangedResult, applyEquity)
 
 onUnmounted(destroyEquityChart)
 </script>
 
 <template>
   <section
-    class="flex min-w-0 flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-surface p-2"
+    class="strategy-tester flex min-w-0 flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-surface p-3"
     data-testid="strategy-tester"
   >
-    <header class="flex items-center gap-2">
-      <h3 class="min-w-0 truncate text-[13px] font-semibold">
-        {{ props.heading ?? "Strategy tester" }}
-      </h3>
-      <span v-if="props.heading" class="shrink-0 text-[11px] text-muted">Strategy tester</span>
-      <span class="hidden text-[11px] text-muted min-[769px]:inline">
-        Engine output for these bars and settings -- visual check only, not a measurement.
-      </span>
-      <span v-if="_open" class="text-[12px]">
-        Open position
-        <strong class="numeric">
-          {{ _open.size > 0 ? "Long" : "Short" }} {{ format(Math.abs(_open.size), 4) }} @
-          {{ format(_open.avgPrice) }}
-        </strong>
-      </span>
-      <button
-        type="button"
-        class="ml-auto flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[12px] text-muted outline-none focus:border-accent"
-        data-testid="tester-collapse-toggle"
-        :aria-expanded="_expanded"
-        aria-label="Toggle strategy tester panel"
-        @click="_expanded = !_expanded"
-      >
-        <PhCaretUp v-if="_expanded" :size="14" aria-hidden="true" />
-        <PhCaretDown v-else :size="14" aria-hidden="true" />
-        {{ _expanded ? "Hide" : "Show" }}
-      </button>
-    </header>
-    <template v-if="_expanded">
-      <div
-        role="tablist"
-        aria-label="Strategy tester views"
-        class="flex gap-1"
-        @keydown="onTabKeydown"
-      >
-        <button
-          ref="overviewTabButton"
-          type="button"
-          role="tab"
-          class="flex items-center gap-1 rounded border px-2 py-1 text-[12px] outline-none focus:border-accent"
-          :class="
-            _tab === 'overview'
-              ? 'border-accent bg-surface-muted text-fg'
-              : 'border-border text-muted'
-          "
-          data-testid="tester-tab-overview"
-          :aria-selected="_tab === 'overview'"
-          :tabindex="_tab === 'overview' ? 0 : -1"
-          @click="_tab = 'overview'"
-        >
-          <PhChartLineUp :size="14" aria-hidden="true" />
-          Overview
-        </button>
-        <button
-          ref="tradesTabButton"
-          type="button"
-          role="tab"
-          class="flex items-center gap-1 rounded border px-2 py-1 text-[12px] outline-none focus:border-accent"
-          :class="
-            _tab === 'trades'
-              ? 'border-accent bg-surface-muted text-fg'
-              : 'border-border text-muted'
-          "
-          data-testid="tester-tab-trades"
-          :aria-selected="_tab === 'trades'"
-          :tabindex="_tab === 'trades' ? 0 : -1"
-          @click="_tab = 'trades'"
-        >
-          <PhListBullets :size="14" aria-hidden="true" />
-          List of trades
-        </button>
+    <header class="flex flex-col gap-2">
+      <div class="flex items-center gap-2">
+        <PhChartLineUp :size="16" aria-hidden="true" class="shrink-0 text-accent" />
+        <h3 class="min-w-0 flex-1 truncate text-[13px] font-semibold">
+          {{ props.heading ?? t("tester.title") }}
+        </h3>
+        <span class="flex items-center gap-1">
+          <button
+            v-if="_hasProperties"
+            type="button"
+            class="flex min-h-8 items-center rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            data-testid="tester-properties-button"
+            :aria-label="t('tester.properties.openLabel')"
+            :title="t('tester.properties.openLabel')"
+            @click="openProperties"
+          >
+            <PhGearSix :size="14" aria-hidden="true" />
+          </button>
+          <span
+            class="relative"
+            data-testid="tester-range-control"
+            @keydown.escape="_rangeMenuOpen = false"
+          >
+            <button
+              type="button"
+              class="flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-[11px] text-fg outline-none focus:border-accent"
+              data-testid="tester-range-button"
+              aria-haspopup="menu"
+              :aria-expanded="_rangeMenuOpen"
+              :title="t('tester.range.help')"
+              @click="toggleRangeMenu"
+            >
+              <span data-testid="tester-range-label">{{
+                _rangeLabel || t(`tester.range.presets.${_activePreset}`)
+              }}</span>
+              <PhCaretDown :size="12" aria-hidden="true" />
+            </button>
+            <template v-if="_rangeMenuOpen">
+              <button
+                type="button"
+                class="fixed inset-0 z-40 h-full w-full cursor-default"
+                :aria-label="t('tester.range.closeMenu')"
+                data-testid="tester-range-backdrop"
+                @click="_rangeMenuOpen = false"
+              />
+              <span
+                class="absolute top-full right-0 z-50 mt-1 flex w-44 max-w-[calc(100vw-1rem)] flex-col gap-0.5 rounded-md border border-border bg-surface p-1 shadow-lg"
+                data-testid="tester-range-menu"
+                role="menu"
+                :aria-label="t('tester.range.menuLabel')"
+              >
+                <button
+                  v-for="preset in TESTER_RANGE_PRESETS"
+                  :key="preset.id"
+                  type="button"
+                  class="flex min-h-8 items-center gap-1.5 rounded px-2 py-1 text-left text-[12px] text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
+                  role="menuitem"
+                  :data-testid="`tester-range-${preset.id}`"
+                  :aria-current="preset.id === _activePreset ? 'true' : undefined"
+                  @click="onPresetFromMenu(preset.id)"
+                >
+                  <span class="min-w-0 flex-1 truncate">{{
+                    t(`tester.range.presets.${preset.id}`)
+                  }}</span>
+                  <PhCheck v-if="preset.id === _activePreset" :size="14" aria-hidden="true" />
+                </button>
+              </span>
+            </template>
+          </span>
+          <span class="relative" @keydown.escape="_exportMenuOpen = false">
+            <button
+              type="button"
+              class="flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
+              data-testid="tester-export-button"
+              aria-haspopup="menu"
+              :aria-expanded="_exportMenuOpen"
+              :aria-label="t('tester.exportLabel')"
+              @click="toggleExportMenu"
+            >
+              <PhExport :size="14" aria-hidden="true" />
+              <span>{{ t("tester.export") }}</span>
+              <PhCaretDown :size="12" aria-hidden="true" />
+            </button>
+            <template v-if="_exportMenuOpen">
+              <button
+                type="button"
+                class="fixed inset-0 z-40 h-full w-full cursor-default"
+                :aria-label="t('tester.exportClose')"
+                data-testid="tester-export-backdrop"
+                @click="_exportMenuOpen = false"
+              />
+              <span
+                class="absolute top-full right-0 z-50 mt-1 flex w-36 max-w-[calc(100vw-1rem)] flex-col gap-0.5 rounded-md border border-border bg-surface p-1 shadow-lg"
+                data-testid="tester-export-menu"
+                role="menu"
+                :aria-label="t('tester.exportLabel')"
+              >
+                <button
+                  type="button"
+                  class="flex min-h-8 items-center gap-1.5 rounded px-2 py-1 text-left text-[12px] text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
+                  role="menuitem"
+                  data-testid="tester-export-csv"
+                  :aria-label="t('tester.exportCsvLabel')"
+                  @click="onExportCsvFromMenu"
+                >
+                  <PhFileCsv :size="14" aria-hidden="true" />
+                  <span class="min-w-0 flex-1 truncate">CSV</span>
+                </button>
+                <button
+                  type="button"
+                  class="flex min-h-8 items-center gap-1.5 rounded px-2 py-1 text-left text-[12px] text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
+                  role="menuitem"
+                  data-testid="tester-export-pdf"
+                  :aria-label="t('tester.exportPdfLabel')"
+                  @click="onExportPdfFromMenu"
+                >
+                  <PhFilePdf :size="14" aria-hidden="true" />
+                  <span class="min-w-0 flex-1 truncate">PDF</span>
+                </button>
+              </span>
+            </template>
+          </span>
+        </span>
       </div>
-      <div class="max-h-[52vh] overflow-y-auto">
-        <div
-          v-if="_tab === 'overview'"
-          role="tabpanel"
-          aria-label="Overview"
-          class="flex flex-col gap-2"
+      <div v-if="_customOpen" class="flex flex-wrap items-center gap-1">
+        <input
+          v-model="_customFrom"
+          type="date"
+          class="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[11px] text-fg outline-none focus:border-accent"
+          data-testid="tester-range-from"
+          :aria-label="t('tester.range.startLabel')"
+          @change="commitCustom"
+        />
+        <span class="text-[11px] text-muted" aria-hidden="true">–</span>
+        <input
+          v-model="_customTo"
+          type="date"
+          class="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[11px] text-fg outline-none focus:border-accent"
+          data-testid="tester-range-to"
+          :aria-label="t('tester.range.endLabel')"
+          @change="commitCustom"
+        />
+        <span
+          v-if="_customError"
+          class="text-[11px] text-danger"
+          data-testid="tester-range-error"
+          role="alert"
         >
-          <dl class="grid grid-cols-2 gap-x-5 gap-y-1.5 min-[769px]:grid-cols-3">
-            <div v-for="cell in _cells" :key="cell.label" class="flex flex-col">
-              <dt class="text-[11px] text-muted" :title="cell.title">{{ cell.label }}</dt>
-              <dd
-                class="numeric text-[13px] font-semibold"
-                :class="
-                  cell.tone === 'long'
-                    ? 'text-long'
-                    : cell.tone === 'short'
-                      ? 'text-short'
-                      : undefined
-                "
-                :data-testid="cell.testid"
-                :title="cell.title"
+          {{ _customError }}
+        </span>
+      </div>
+    </header>
+    <!-- On the phone the bottom panel itself is the scroll
+         container (it caps at its snap height), so this wrapper
+         must not trap a second scroll region inside it; the cap
+         below only governs the wider layouts, where the panel is
+         in the page flow. -->
+    <div class="overflow-y-auto max-[768px]:overflow-visible min-[769px]:max-h-[52vh]">
+      <div class="flex flex-col gap-1.5 min-[769px]:gap-3">
+        <div
+          ref="container"
+          class="h-[76px] w-full shrink-0 min-[769px]:h-[240px]"
+          data-testid="tester-equity"
+        />
+        <p v-if="_open" class="flex" data-testid="tester-open-position">
+          <span
+            class="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-[11px] text-muted"
+          >
+            {{ t("tester.openPosition") }}
+            <strong class="numeric text-fg">
+              {{ _open.size > 0 ? t("tester.long") : t("tester.short") }}
+              {{ format(Math.abs(_open.size), 4) }} @
+              {{ format(_open.avgPrice) }}
+            </strong>
+          </span>
+        </p>
+        <dl
+          class="grid grid-cols-3 gap-1.5 min-[769px]:grid-cols-4 min-[769px]:gap-2 min-[1200px]:grid-cols-5"
+        >
+          <div
+            v-for="cell in _cells"
+            :key="cell.label"
+            class="flex min-w-0 flex-col gap-0.5 rounded border border-border px-2 py-1.5 min-[769px]:py-1"
+          >
+            <dt class="flex items-center gap-1 text-[11px] text-muted">
+              <span class="truncate" :title="cell.title">{{ cell.label }}</span>
+              <button
+                type="button"
+                class="shrink-0 rounded-full p-0.5 text-muted outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-accent"
+                data-testid="tester-metric-info"
+                :aria-label="t('tester.metricInfo.openLabel', { label: cell.label })"
+                @click="openInfo(cell, $event)"
               >
-                {{ cell.display }}
-                <span v-if="cell.note" class="block text-[11px] font-normal text-muted">
-                  {{ cell.note }}
-                </span>
-              </dd>
-            </div>
-          </dl>
-          <div ref="container" data-testid="tester-equity" />
-        </div>
-        <div v-else role="tabpanel" aria-label="List of trades">
-          <table class="w-full text-left text-[12px]">
-            <thead>
-              <tr class="text-muted">
-                <th class="py-0.5 pr-2 font-medium">Entry</th>
-                <th class="py-0.5 pr-2 font-medium">Side</th>
-                <th class="py-0.5 pr-2 font-medium">Entry price</th>
-                <th class="py-0.5 pr-2 font-medium">Exit</th>
-                <th class="py-0.5 pr-2 font-medium">Exit price</th>
-                <th class="py-0.5 pr-2 font-medium">Qty</th>
-                <th class="py-0.5 pr-2 font-medium">P&amp;L</th>
-                <th v-if="props.symbolId !== undefined" class="py-0.5 font-medium">Funding</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="trade in _shownTrades"
-                :key="`${trade.entryTimeMs}-${trade.exitTimeMs}-${trade.id}`"
-                class="border-t border-border"
-              >
-                <td class="numeric py-0.5 pr-2">{{ formatTime(trade.entryTimeMs) }}</td>
-                <td
-                  class="py-0.5 pr-2"
-                  :class="trade.direction === 'long' ? 'text-long' : 'text-short'"
+                <PhInfo :size="12" aria-hidden="true" />
+              </button>
+            </dt>
+            <dd
+              class="numeric truncate text-[12px] font-semibold min-[769px]:text-[13px]"
+              :class="
+                cell.tone === 'long'
+                  ? 'text-long'
+                  : cell.tone === 'short'
+                    ? 'text-short'
+                    : undefined
+              "
+              :data-testid="cell.testid"
+              :title="cell.title"
+            >
+              {{ cell.display }}
+            </dd>
+          </div>
+        </dl>
+        <div class="flex flex-col gap-1">
+          <h4 class="flex items-center gap-1 text-[12px] font-semibold">
+            <PhListBullets :size="14" aria-hidden="true" />
+            {{ t("tester.tradesTab") }}
+          </h4>
+          <div class="min-w-0 overflow-x-auto">
+            <table class="w-full min-w-[560px] text-left text-[12px]">
+              <thead>
+                <tr class="text-muted">
+                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.entry") }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.side") }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.entryPrice") }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.exit") }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.exitPrice") }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.qty") }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.pnl") }}</th>
+                  <th v-if="props.symbolId !== undefined" class="py-0.5 font-medium">
+                    {{ t("tester.trades.funding") }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="trade in _shownTrades"
+                  :key="`${trade.entryTimeMs}-${trade.exitTimeMs}-${trade.id}`"
+                  class="border-t border-border"
                 >
-                  {{ trade.direction === "long" ? "Long" : "Short" }}
-                  <span v-if="trade.entryId" class="text-muted">({{ trade.entryId }})</span>
-                </td>
-                <td class="numeric py-0.5 pr-2">{{ format(trade.entryPrice) }}</td>
-                <td class="numeric py-0.5 pr-2">{{ formatTime(trade.exitTimeMs) }}</td>
-                <td class="numeric py-0.5 pr-2">{{ format(trade.exitPrice) }}</td>
-                <td class="numeric py-0.5 pr-2">{{ format(trade.qty, 4) }}</td>
-                <td
-                  class="numeric py-0.5"
-                  :class="[
-                    trade.pnl >= 0 ? 'text-long' : 'text-short',
-                    props.symbolId !== undefined ? 'pr-2' : undefined,
-                  ]"
-                >
-                  {{ format(trade.pnl) }}
-                </td>
-                <td
-                  v-if="props.symbolId !== undefined"
-                  class="numeric py-0.5"
-                  :class="tradeFundingClass(trade)"
-                >
-                  {{ tradeFundingDisplay(trade) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                  <td class="numeric py-0.5 pr-2">{{ formatIsoMinute(trade.entryTimeMs) }}</td>
+                  <td
+                    class="py-0.5 pr-2"
+                    :class="trade.direction === 'long' ? 'text-long' : 'text-short'"
+                  >
+                    {{ trade.direction === "long" ? t("tester.long") : t("tester.short") }}
+                    <span v-if="trade.entryId" class="text-muted">({{ trade.entryId }})</span>
+                  </td>
+                  <td class="numeric py-0.5 pr-2">{{ format(trade.entryPrice) }}</td>
+                  <td class="numeric py-0.5 pr-2">{{ formatIsoMinute(trade.exitTimeMs) }}</td>
+                  <td class="numeric py-0.5 pr-2">{{ format(trade.exitPrice) }}</td>
+                  <td class="numeric py-0.5 pr-2">{{ format(trade.qty, 4) }}</td>
+                  <td
+                    class="numeric py-0.5"
+                    :class="[
+                      trade.pnl >= 0 ? 'text-long' : 'text-short',
+                      props.symbolId !== undefined ? 'pr-2' : undefined,
+                    ]"
+                  >
+                    {{ format(trade.pnl) }}
+                  </td>
+                  <td
+                    v-if="props.symbolId !== undefined"
+                    class="numeric py-0.5"
+                    :class="tradeFundingClass(trade)"
+                  >
+                    {{ tradeFundingDisplay(trade) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p v-if="_trades.length > MAX_TRADE_ROWS" class="pt-1 text-[11px] text-muted">
-            Showing the last {{ MAX_TRADE_ROWS }} of {{ _trades.length }} trades.
+            {{ t("tester.trades.showingLast", { max: MAX_TRADE_ROWS, total: _trades.length }) }}
           </p>
           <p v-if="_trades.length === 0" class="text-[12px] text-muted">
-            No closed trades on these bars.
+            {{ t("tester.trades.noTrades") }}
           </p>
         </div>
       </div>
-    </template>
+    </div>
+    <div
+      class="flex items-center gap-1 text-[12px] text-muted"
+      data-testid="tester-closed-candles-note"
+    >
+      <button
+        type="button"
+        class="shrink-0 rounded-full p-0.5 text-muted outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-accent"
+        data-testid="tester-closed-candles-info"
+        :aria-label="t('tester.closedCandlesAbout')"
+        @click="openDisclosure"
+      >
+        <PhInfo :size="12" aria-hidden="true" />
+      </button>
+      <span class="min-w-0">
+        {{ t("tester.closedCandlesShort")
+        }}<span v-if="_propertiesLine" data-testid="tester-properties-line">
+          · {{ _propertiesLine }}</span
+        >
+      </span>
+    </div>
+    <section
+      v-if="_infoCell"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3"
+      role="dialog"
+      aria-modal="true"
+      data-testid="tester-metric-info-dialog"
+      :aria-label="_infoCell.label"
+      @click.self="closeInfo"
+      @keydown.escape="closeInfo"
+    >
+      <div
+        :class="[
+          'flex w-full flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-lg',
+          _infoCell.formula === 'stern' ? 'max-h-[85vh] max-w-lg overflow-y-auto' : 'max-w-sm',
+        ]"
+      >
+        <div class="flex items-center gap-2">
+          <PhInfo :size="16" aria-hidden="true" class="shrink-0 text-accent" />
+          <h4 class="min-w-0 flex-1 truncate text-sm font-semibold">
+            {{ _infoCell.label }}
+            <span class="numeric text-muted">{{ _infoCell.display }}</span>
+          </h4>
+          <button
+            ref="_infoCloseButton"
+            type="button"
+            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            data-testid="tester-metric-info-close"
+            :aria-label="t('tester.metricInfo.close')"
+            @click="closeInfo"
+          >
+            <PhX :size="14" aria-hidden="true" />
+          </button>
+        </div>
+        <p class="text-[13px] leading-relaxed text-muted">{{ _infoCell.info }}</p>
+        <SternFormula v-if="_infoCell.formula === 'stern'" />
+      </div>
+    </section>
+    <section
+      v-if="_disclosureOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3"
+      role="dialog"
+      aria-modal="true"
+      data-testid="tester-execution-info-dialog"
+      :aria-label="t('tester.closedCandlesTitle')"
+      @click.self="closeDisclosure"
+      @keydown.escape="closeDisclosure"
+    >
+      <div
+        class="flex w-full max-w-sm flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-lg"
+      >
+        <div class="flex items-center gap-2">
+          <PhInfo :size="16" aria-hidden="true" class="shrink-0 text-accent" />
+          <h4 class="min-w-0 flex-1 truncate text-sm font-semibold">
+            {{ t("tester.closedCandlesTitle") }}
+          </h4>
+          <button
+            ref="_disclosureCloseButton"
+            type="button"
+            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            data-testid="tester-execution-info-close"
+            :aria-label="t('tester.closedCandlesClose')"
+            @click="closeDisclosure"
+          >
+            <PhX :size="14" aria-hidden="true" />
+          </button>
+        </div>
+        <p class="text-[13px] leading-relaxed text-muted">
+          {{ t("tester.closedCandlesNote") }}
+        </p>
+        <p class="text-[13px] leading-relaxed text-muted">
+          {{ t("tester.engineNote") }}
+        </p>
+        <p
+          v-if="_propertiesLine"
+          class="text-[13px] leading-relaxed text-muted"
+          data-testid="tester-properties-note"
+        >
+          {{ t("tester.properties.disclosureNote", { line: _propertiesLine }) }}
+        </p>
+        <p v-if="_hasProperties" class="text-[13px] leading-relaxed text-muted">
+          {{ t("tester.properties.fundingNote") }}
+        </p>
+      </div>
+    </section>
+    <section
+      v-if="_propertiesOpen"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3"
+      role="dialog"
+      aria-modal="true"
+      data-testid="tester-properties-dialog"
+      :aria-label="t('tester.properties.title')"
+      @click.self="closeProperties"
+      @keydown.escape="closeProperties"
+    >
+      <div
+        class="flex max-h-[85dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-lg"
+      >
+        <div class="flex items-center gap-2">
+          <PhGearSix :size="16" aria-hidden="true" class="shrink-0 text-accent" />
+          <h4 class="min-w-0 flex-1 truncate text-sm font-semibold">
+            {{ t("tester.properties.title") }}
+          </h4>
+          <button
+            ref="_propertiesCloseButton"
+            type="button"
+            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            data-testid="tester-properties-close"
+            :aria-label="t('tester.properties.close')"
+            @click="closeProperties"
+          >
+            <PhX :size="14" aria-hidden="true" />
+          </button>
+        </div>
+        <div v-for="group in _propGroups" :key="group.id" class="flex flex-col gap-2">
+          <h5 v-if="group.id !== ''" class="text-[11px] font-semibold tracking-wide text-muted">
+            {{ propGroupLabel(group.id) }}
+          </h5>
+          <div v-for="view in group.views" :key="view.key" class="flex flex-col gap-0.5">
+            <label
+              class="flex items-center gap-1 text-[12px] text-muted"
+              :for="`tester-prop-${view.key}`"
+            >
+              <span class="min-w-0 flex-1 truncate">{{ propLabel(view) }}</span>
+              <button
+                v-if="propChanged(view)"
+                type="button"
+                class="shrink-0 rounded px-1 py-0.5 text-[11px] text-accent outline-none hover:bg-surface-muted focus-visible:ring-1 focus-visible:ring-accent"
+                data-testid="tester-properties-reset-row"
+                :aria-label="t('tester.properties.resetRow', { label: propLabel(view) })"
+                @click="resetPropRow(view.key)"
+              >
+                {{ t("tester.properties.resetRowShort") }}
+              </button>
+            </label>
+            <span class="flex items-center gap-1.5">
+              <select
+                v-if="view.options !== undefined"
+                :id="`tester-prop-${view.key}`"
+                class="min-h-8 min-w-0 flex-1 rounded border border-border bg-surface-muted px-1.5 py-1 text-[12px] text-fg outline-none focus:border-accent"
+                :data-testid="`tester-prop-${view.key}`"
+                :value="_propDraft[view.key]"
+                @change="setPropDraft(view.key, ($event.target as HTMLSelectElement).value)"
+              >
+                <option v-for="option in view.options" :key="option" :value="option">
+                  {{ propOptionLabel(option) }}
+                </option>
+              </select>
+              <input
+                v-else
+                :id="`tester-prop-${view.key}`"
+                type="number"
+                inputmode="decimal"
+                class="numeric min-h-8 min-w-0 flex-1 rounded border border-border bg-surface-muted px-1.5 py-1 text-[12px] text-fg outline-none focus:border-accent"
+                :data-testid="`tester-prop-${view.key}`"
+                :step="propStep(view)"
+                :value="_propDraft[view.key]"
+                @input="setPropDraft(view.key, ($event.target as HTMLInputElement).value)"
+              />
+              <span v-if="propUnit(view)" class="shrink-0 text-[11px] text-muted">
+                {{ propUnit(view) }}
+              </span>
+            </span>
+            <span
+              v-if="propErrorText(view.key)"
+              class="text-[11px] text-danger"
+              role="alert"
+              :data-testid="`tester-prop-error-${view.key}`"
+            >
+              {{ propErrorText(view.key) }}
+            </span>
+            <span v-else-if="propChanged(view)" class="text-[11px] text-muted">
+              {{ t("tester.properties.declaredHint", { value: propertyValueText(view.declared) }) }}
+            </span>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            class="min-h-8 rounded border border-border px-2 py-1 text-[12px] whitespace-nowrap text-muted outline-none focus:border-accent"
+            data-testid="tester-properties-reset-all"
+            @click="resetAllProps"
+          >
+            {{ t("tester.properties.resetAll") }}
+          </button>
+          <span class="flex-1" />
+          <button
+            type="button"
+            class="min-h-8 rounded border border-border px-2 py-1 text-[12px] whitespace-nowrap text-muted outline-none focus:border-accent"
+            data-testid="tester-properties-cancel"
+            @click="closeProperties"
+          >
+            {{ t("tester.properties.cancel") }}
+          </button>
+          <button
+            type="button"
+            class="min-h-8 rounded border border-accent px-2 py-1 text-[12px] font-semibold whitespace-nowrap text-fg outline-none focus:border-accent disabled:opacity-45"
+            data-testid="tester-properties-apply"
+            :disabled="!_propValid"
+            @click="applyPropDialog"
+          >
+            {{ t("tester.properties.apply") }}
+          </button>
+        </div>
+      </div>
+    </section>
   </section>
 </template>
+
+<style scoped>
+@media (max-width: 768px) {
+  /* The phone panel is height-capped by the bottom sheet, so the
+     tester's own chrome shrinks to the tight end of the spacing
+     scale: the room goes to the equity curve and the metrics, not
+     to padding around them. The equity plot is shorter here for
+     the same reason (its height lives in the template): at sheet
+     height the fold is the scarce resource, and a report curve
+     stays readable well below the desktop plot's height. */
+  .strategy-tester {
+    gap: 4px;
+    padding: 6px;
+  }
+}
+</style>

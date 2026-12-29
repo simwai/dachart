@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { PhCaretDown, PhCaretUp, PhTable } from "@phosphor-icons/vue"
 import { computed, ref, type CSSProperties } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { PineTableCellView, PineTableView } from "../../shared/pine.js"
 import { buildTableGrid } from "../pine/table-grid"
@@ -13,6 +14,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const { t } = useI18n()
 
 const { isPhone } = useLayoutMode()
 
@@ -85,18 +88,18 @@ function cellStyle(cell: PineTableCellView | undefined, table: PineTableView): C
     <header class="flex items-center gap-2">
       <PhTable :size="14" aria-hidden="true" class="shrink-0 text-muted" />
       <h3 class="min-w-0 truncate text-[13px] font-semibold">{{ props.heading }}</h3>
-      <span class="shrink-0 text-[11px] text-muted">Tables</span>
+      <span class="shrink-0 text-[11px] text-muted">{{ t("pine.tables.title") }}</span>
       <button
         type="button"
-        class="ml-auto flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[12px] text-muted outline-none focus:border-accent"
+        class="ml-auto flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
         data-testid="tables-collapse-toggle"
         :aria-expanded="_expanded"
-        aria-label="Toggle tables panel"
+        :aria-label="t('pine.tables.togglePanel')"
         @click="_expanded = !_expanded"
       >
         <PhCaretUp v-if="_expanded" :size="14" aria-hidden="true" />
         <PhCaretDown v-else :size="14" aria-hidden="true" />
-        {{ _expanded ? "Hide" : "Show" }}
+        {{ _expanded ? t("pine.tables.hide") : t("pine.tables.show") }}
       </button>
     </header>
     <template v-if="_expanded">

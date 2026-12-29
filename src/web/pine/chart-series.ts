@@ -8,6 +8,7 @@ import {
   HistogramSeries,
   LineSeries,
   LineStyle,
+  LineType,
   createSeriesMarkers,
   type IChartApi,
   type ISeriesApi,
@@ -168,6 +169,33 @@ function toValuePoints(view: PineSeriesView, candles: readonly PineCandle[]): Va
     // Colour-only points belong to bgcolor/barcolor series, handled elsewhere.
   }
   return points
+}
+
+// Lightweight Charts joins the points of one series into a single polyline
+// and interpolates across whitespace points instead of breaking the line,
+// so a break-style plot (linebr / steplinebr) would draw one continuous line
+// through flat periods and stretch the price scale to stale levels.
+// Splitting the points into their contiguous valued runs and feeding each
+// run as its own series keeps the line inside the bars that carry a value.
+export function splitValueSegments<T extends { readonly value?: number }>(
+  points: readonly T[],
+): T[][] {
+  const segments: T[][] = []
+  let current: T[] = []
+  for (const point of points) {
+    if (point.value === undefined) {
+      if (current.length > 0) {
+        segments.push(current)
+        current = []
+      }
+      continue
+    }
+    current.push(point)
+  }
+  if (current.length > 0) {
+    segments.push(current)
+  }
+  return segments
 }
 
 /** What one setSeries pass produced, beyond the series themselves. */
@@ -362,22 +390,31 @@ export class PlotSeriesManager {
         )
         track(api, view)
       } else {
-        const api = this._chart.addSeries(LineSeries, {
-          color,
-          lineWidth: Math.min(Math.max(view.linewidth ?? 1, 1), 4) as 1 | 2 | 3 | 4,
-          lineStyle: lineStyleOf(view),
-          priceLineVisible: false,
-          crosshairMarkerVisible: false,
-          ...scaleOptions,
-        })
-        api.setData(
-          points.map((point) =>
-            point.value === undefined
-              ? { time: point.time }
-              : { time: point.time, value: point.value },
-          ),
+        const lineType =
+          view.style === "stepline" || view.style === "steplinebr"
+            ? LineType.WithSteps
+            : LineType.Simple
+        const breaksAtGaps =
+          view.style === "linebr" || view.style === "steplinebr" || view.style === "areabr"
+        const data = points.map((point) =>
+          point.value === undefined
+            ? { time: point.time }
+            : { time: point.time, value: point.value },
         )
-        track(api, view)
+        const runs = breaksAtGaps ? splitValueSegments(data) : [data]
+        for (const run of runs) {
+          const api = this._chart.addSeries(LineSeries, {
+            color,
+            lineWidth: Math.min(Math.max(view.linewidth ?? 1, 1), 4) as 1 | 2 | 3 | 4,
+            lineStyle: lineStyleOf(view),
+            lineType,
+            priceLineVisible: false,
+            crosshairMarkerVisible: false,
+            ...scaleOptions,
+          })
+          api.setData(run)
+          track(api, view)
+        }
       }
     }
 

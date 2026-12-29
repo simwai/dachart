@@ -6,7 +6,10 @@ import { getJson } from "../api/http-client"
 const DEBOUNCE_MS = 250
 const MIN_QUERY_LENGTH = 1
 
-export function useSymbolSearch(token: () => string | undefined) {
+export function useSymbolSearch(
+  token: () => string | undefined,
+  preferredSource?: () => string | undefined,
+) {
   const query = ref("")
   const results = ref<readonly SymbolHit[]>([])
   const loading = ref(false)
@@ -16,13 +19,17 @@ export function useSymbolSearch(token: () => string | undefined) {
   let _requestId = 0
 
   async function _run(currentQuery: string, requestId: number): Promise<void> {
+    // The search endpoint serves public symbol data, so a guest's
+    // undefined token is a valid call, not a reason to stay silent.
     const accessToken = token()
-    if (accessToken === undefined) {
-      return
-    }
     loading.value = true
+    // The pane's own source rides along as a ranking hint: the same
+    // pair trades on dozens of exchanges, and the one the user is
+    // already on should lead the list.
+    const preferred = preferredSource?.()
+    const sourceParam = preferred === undefined ? "" : `&source=${encodeURIComponent(preferred)}`
     const result = await getJson(
-      `/api/v1/symbols/search?q=${encodeURIComponent(currentQuery)}`,
+      `/api/v1/symbols/search?q=${encodeURIComponent(currentQuery)}${sourceParam}`,
       symbolSearchResponseSchema,
       accessToken,
     )
