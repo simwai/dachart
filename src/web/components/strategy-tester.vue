@@ -3,7 +3,7 @@ import {
   PhCaretDown,
   PhChartLineUp,
   PhCheck,
-  PhExport,
+  PhDotsThreeVertical,
   PhFileCsv,
   PhFilePdf,
   PhGearSix,
@@ -66,6 +66,7 @@ import {
   testerExportFilename,
   type TesterExportContext,
 } from "../pine/tester-export"
+import { buildTesterStrategyMenu, type TesterStrategyOption } from "../pine/tester-strategy-menu"
 import { buildTesterReportPdf } from "../pine/tester-report-pdf"
 import { useAuthStore } from "../stores/auth-store"
 import SternFormula from "./stern-formula.vue"
@@ -79,6 +80,14 @@ interface Props {
   /** The strategy's name, shown as the heading when several testers
    * share the bottom panel and each needs its own title. */
   heading?: string
+  /**
+   * The strategies on the chart, the heading's switch between them:
+   * with more than one, the name itself opens the menu of them.
+   * Absent (or a single entry) the name stays a plain heading.
+   */
+  strategies?: readonly TesterStrategyOption[] | undefined
+  /** Key of the strategy in `strategies` whose run this tester shows. */
+  activeStrategyKey?: string | undefined
   /** Symbol the run traded, on the funding source named by `source`;
    * absent = no funding history exists for the pane's market, so the
    * funding figures stay hidden. */
@@ -87,13 +96,13 @@ interface Props {
   /**
    * The measured window, controlled by the owner of the layout entry
    * so it persists with the strategy instance. Absent = this tester
-   * keeps its own selection (standalone runs have no layout entry).
+   * keeps its own selection for the session.
    */
   testerRange?: TesterRangeSelection | undefined
   /**
    * The property overrides the run used, controlled by the owner the
    * same way as the range. Absent = this tester keeps its own
-   * overrides for the session (standalone runs have no layout entry).
+   * overrides for the session.
    */
   testerProperties?: TesterProperties | undefined
 }
@@ -105,6 +114,7 @@ const { t } = useI18n()
 const emit = defineEmits<{
   rangeChange: [range: TesterRangeSelection]
   propertiesChange: [properties: TesterProperties]
+  strategyChange: [key: string]
 }>()
 
 const MAX_TRADE_ROWS = 200
@@ -225,6 +235,30 @@ function commitCustom(): void {
 // choices cost no row of their own.
 const _rangeMenuOpen = ref(false)
 const _exportMenuOpen = ref(false)
+const _strategyMenuOpen = ref(false)
+
+// The heading names the strategy on show; with several on the
+// chart it is also the switch between them, because the pick is
+// the heading's own question. The pick itself belongs to the
+// owner: switching only asks for another stored entry's run, so
+// nothing re-runs.
+const _strategyMenu = computed(() =>
+  buildTesterStrategyMenu(props.strategies ?? [], props.activeStrategyKey),
+)
+const _displayName = computed(
+  () => _strategyMenu.value.active?.name ?? props.heading ?? t("tester.title"),
+)
+
+function toggleStrategyMenu(): void {
+  _strategyMenuOpen.value = !_strategyMenuOpen.value
+  _rangeMenuOpen.value = false
+  _exportMenuOpen.value = false
+}
+
+function onStrategyFromMenu(key: string): void {
+  _strategyMenuOpen.value = false
+  emit("strategyChange", key)
+}
 
 const _activePreset = computed<TesterRangePreset>(() =>
   _customOpen.value ? "custom" : _selection.value.preset,
@@ -233,11 +267,13 @@ const _activePreset = computed<TesterRangePreset>(() =>
 function toggleRangeMenu(): void {
   _rangeMenuOpen.value = !_rangeMenuOpen.value
   _exportMenuOpen.value = false
+  _strategyMenuOpen.value = false
 }
 
 function toggleExportMenu(): void {
   _exportMenuOpen.value = !_exportMenuOpen.value
   _rangeMenuOpen.value = false
+  _strategyMenuOpen.value = false
 }
 
 function onPresetFromMenu(preset: TesterRangePreset): void {
@@ -1004,12 +1040,75 @@ onUnmounted(destroyEquityChart)
     data-testid="strategy-tester"
   >
     <header class="flex flex-col gap-2">
-      <div class="flex items-center gap-2">
-        <PhChartLineUp :size="16" aria-hidden="true" class="shrink-0 text-accent" />
-        <h3 class="min-w-0 flex-1 truncate text-[13px] font-semibold">
-          {{ props.heading ?? t("tester.title") }}
-        </h3>
-        <span class="flex items-center gap-1">
+      <div class="flex items-start gap-2">
+        <PhChartLineUp :size="16" aria-hidden="true" class="mt-px shrink-0 text-accent" />
+        <!-- The name is the header's one identity line: it wraps
+             instead of truncating, so it always reads in full. With
+             several strategies on the chart the name itself is the
+             switch between them, so no separate picker row returns. -->
+        <div class="relative min-w-0 flex-1" @keydown.escape="_strategyMenuOpen = false">
+          <h3
+            v-if="!_strategyMenu.showMenu"
+            class="text-[13px] leading-snug font-semibold break-words"
+            data-testid="tester-strategy-name"
+          >
+            {{ _displayName }}
+          </h3>
+          <button
+            v-else
+            type="button"
+            class="-mx-1 flex min-h-8 w-[calc(100%+0.5rem)] items-start gap-1 rounded px-1 py-0.5 text-left outline-none hover:bg-surface-muted focus-visible:ring-1 focus-visible:ring-accent"
+            data-testid="tester-strategy-button"
+            aria-haspopup="menu"
+            :aria-expanded="_strategyMenuOpen"
+            :aria-label="t('tester.strategyMenuLabel')"
+            :title="t('tester.strategyMenuLabel')"
+            @click="toggleStrategyMenu"
+          >
+            <span
+              class="min-w-0 flex-1 text-[13px] leading-snug font-semibold break-words"
+              data-testid="tester-strategy-name"
+            >
+              {{ _displayName }}
+            </span>
+            <PhCaretDown :size="12" aria-hidden="true" class="mt-1 shrink-0 text-muted" />
+          </button>
+          <template v-if="_strategyMenuOpen && _strategyMenu.showMenu">
+            <button
+              type="button"
+              class="fixed inset-0 z-40 h-full w-full cursor-default"
+              :aria-label="t('tester.strategyCloseMenu')"
+              data-testid="tester-strategy-backdrop"
+              @click="_strategyMenuOpen = false"
+            />
+            <span
+              class="absolute top-full left-0 z-50 mt-1 flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 rounded-md border border-border bg-surface p-1 shadow-lg"
+              data-testid="tester-strategy-menu"
+              role="menu"
+              :aria-label="t('tester.strategyMenuLabel')"
+            >
+              <button
+                v-for="(item, index) in _strategyMenu.items"
+                :key="item.key"
+                type="button"
+                class="flex min-h-8 items-start gap-1.5 rounded px-2 py-1 text-left text-[12px] text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
+                role="menuitem"
+                :data-testid="`tester-strategy-option-${index}`"
+                :aria-current="item.isActive ? 'true' : undefined"
+                @click="onStrategyFromMenu(item.key)"
+              >
+                <span class="min-w-0 flex-1 break-words">{{ item.name }}</span>
+                <PhCheck
+                  v-if="item.isActive"
+                  :size="14"
+                  aria-hidden="true"
+                  class="mt-px shrink-0"
+                />
+              </button>
+            </span>
+          </template>
+        </div>
+        <span class="flex shrink-0 items-center gap-1">
           <button
             v-if="_hasProperties"
             type="button"
@@ -1073,18 +1172,19 @@ onUnmounted(destroyEquityChart)
             </template>
           </span>
           <span class="relative" @keydown.escape="_exportMenuOpen = false">
+            <!-- The exports live behind the row's overflow menu:
+                 the header row itself carries no export button. -->
             <button
               type="button"
-              class="flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
+              class="flex min-h-8 items-center rounded border border-border px-1.5 py-1 text-[12px] text-muted outline-none focus:border-accent"
               data-testid="tester-export-button"
               aria-haspopup="menu"
               :aria-expanded="_exportMenuOpen"
               :aria-label="t('tester.exportLabel')"
+              :title="t('tester.exportLabel')"
               @click="toggleExportMenu"
             >
-              <PhExport :size="14" aria-hidden="true" />
-              <span>{{ t("tester.export") }}</span>
-              <PhCaretDown :size="12" aria-hidden="true" />
+              <PhDotsThreeVertical :size="16" aria-hidden="true" />
             </button>
             <template v-if="_exportMenuOpen">
               <button

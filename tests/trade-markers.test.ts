@@ -89,7 +89,7 @@ describe("buildTradeMarkers", () => {
     })
   })
 
-  it("marks a long exit as a mint circle below the smoothed close, on its entry's side, naming the close and its P&L", () => {
+  it("marks a long exit as a mint circle above the smoothed close, on the side opposite its entry, naming the close and its P&L", () => {
     const [, exit] = buildTradeMarkers(result([trade({ pnl: 25.5 })]), {
       candles: CANDLES,
       showExitLabels: true,
@@ -97,7 +97,7 @@ describe("buildTradeMarkers", () => {
     expect(exit).toMatchObject({
       timeMs: 2_000,
       anchorPrice: 105,
-      placement: "below",
+      placement: "above",
       shape: "circle",
       color: "#abedc6",
       text: "Close Long (+25.50)",
@@ -140,7 +140,7 @@ describe("buildTradeMarkers", () => {
       color: "#ef922e",
     })
     expect(exit).toMatchObject({
-      placement: "above",
+      placement: "below",
       shape: "circle",
       color: "#f2a654",
       text: "Close Short (-5.00)",
@@ -182,7 +182,7 @@ describe("buildTradeMarkers", () => {
     const onSharedBar = markers.filter((marker) => marker.timeMs === 2_000)
     expect(onSharedBar).toHaveLength(2)
     const [exit, entry] = onSharedBar
-    expect(exit).toMatchObject({ shape: "circle", placement: "below", text: "Close Long (+10.00)" })
+    expect(exit).toMatchObject({ shape: "circle", placement: "above", text: "Close Long (+10.00)" })
     expect(entry).toMatchObject({ shape: "arrowDown", placement: "above", text: "Entry" })
     expect(exit?.shape).not.toBe(entry?.shape)
     expect(exit?.color).not.toBe(entry?.color)

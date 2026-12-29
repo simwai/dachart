@@ -22,9 +22,13 @@ interface Props {
   breakpoints?: readonly number[] | undefined
   /** 1-based Pine line the debugger halted on, when it halted on a line. */
   haltLine?: number | undefined
+  /** Draw the editor's own border and radius. Off when a host panel
+   * already frames the editor (the docked console panel), so the
+   * two never double the frame. */
+  framed?: boolean | undefined
 }
 
-const props = withDefaults(defineProps<Props>(), { height: 300 })
+const props = withDefaults(defineProps<Props>(), { height: 300, framed: true })
 
 const { t } = useI18n()
 
@@ -158,7 +162,8 @@ defineExpose({ scrollToLine, restoreCursor })
 
 <template>
   <div
-    class="flex overflow-hidden rounded-[var(--radius-card)] border border-border"
+    class="flex overflow-hidden"
+    :class="props.framed ? 'rounded-[var(--radius-card)] border border-border' : ''"
     :style="{
       background: props.theme.background,
       height: props.fillHeight ? '100%' : `${props.height}px`,

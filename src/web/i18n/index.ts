@@ -13,6 +13,7 @@ import commonDe from "./locales/de/common"
 import feedbackDe from "./locales/de/feedback"
 import layoutDe from "./locales/de/layout"
 import mcpDe from "./locales/de/mcp"
+import paperDe from "./locales/de/paper"
 import pineDe from "./locales/de/pine"
 import resultsDe from "./locales/de/results"
 import shareDe from "./locales/de/share"
@@ -27,6 +28,7 @@ import commonEn from "./locales/en/common"
 import feedbackEn from "./locales/en/feedback"
 import layoutEn from "./locales/en/layout"
 import mcpEn from "./locales/en/mcp"
+import paperEn from "./locales/en/paper"
 import pineEn from "./locales/en/pine"
 import resultsEn from "./locales/en/results"
 import shareEn from "./locales/en/share"
@@ -73,6 +75,7 @@ export const i18n = createI18n({
       feedback: feedbackEn,
       layout: layoutEn,
       mcp: mcpEn,
+      paper: paperEn,
       pine: pineEn,
       results: resultsEn,
       share: shareEn,
@@ -89,6 +92,7 @@ export const i18n = createI18n({
       feedback: feedbackDe,
       layout: layoutDe,
       mcp: mcpDe,
+      paper: paperDe,
       pine: pineDe,
       results: resultsDe,
       share: shareDe,

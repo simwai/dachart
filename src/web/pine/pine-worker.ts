@@ -3,7 +3,7 @@
 // "failure" response means the host itself broke.
 import type { PineWorkerRequest, PineWorkerResponse } from "../../shared/pine.js"
 import { debugPineScript } from "./pine-debugger"
-import { runPineScript } from "./pine-runner"
+import { runPineScript } from "../../shared/pine-runner.js"
 
 interface WorkerScope {
   onmessage: ((event: MessageEvent<PineWorkerRequest>) => void) | null

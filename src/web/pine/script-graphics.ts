@@ -52,6 +52,8 @@ export type GraphicsItem =
       readonly price2: number
       readonly background: string
       readonly border: string
+      readonly extendLeft: boolean
+      readonly extendRight: boolean
     }
   | { readonly kind: "band"; readonly time: number; readonly color: string }
   | {
@@ -95,10 +97,11 @@ export type GraphicsItem =
     }
   | {
       // A strategy fill drawn as one marker: the glyph (arrow or
-      // circle) anchored to the invisible smoothed close at its bar,
-      // floating on the trade's side of that line -- below it for a
-      // long, above it for a short, entries and exits alike -- with
-      // its text tag riding past the glyph on the same side. Glyph
+      // circle) anchored to the invisible smoothed close at its bar --
+      // entries floating on the trade's side of that line (below it
+      // for a long, above it for a short), exits on the opposite
+      // side -- with its text tag riding past the glyph on the same
+      // side. Glyph
       // and tag place separately (the glyph first, the tag riding
       // it), so a tag collision never drags the glyph off the line
       // and a dense cluster's tags step by tag heights instead of
@@ -129,6 +132,34 @@ const LABEL_SIZE_PX: Readonly<Record<string, number>> = {
 /** The px a Pine size name stands for, for labels and marker tags alike. */
 export function pineTextSizePx(size: string | undefined): number {
   return LABEL_SIZE_PX[size ?? "normal"] ?? 10
+}
+
+/**
+ * The top of a Pine drawing label's box, or null when the label must
+ * not paint at all. A script label is locked to its anchor:
+ * TradingView runs no de-collision pass over script labels, so the
+ * box sits at the anchor's own position and overlapping labels paint
+ * over each other in creation order. An anchor outside the visible
+ * price range culls the label — the price scale extrapolates a
+ * coordinate for it beyond the pane, and clamping that back inside
+ * dragged off-range labels onto the pane's edge (the "Break Sup"
+ * ghost under the legend). Only an anchor just inside the range
+ * keeps the near-edge clamp, so a label whose box would spill a few
+ * px past the edge still reads whole.
+ */
+export function labelTopAtAnchor(
+  anchorY: number,
+  offsetY: number,
+  boxHeight: number,
+  mediaHeight: number,
+): number | null {
+  if (anchorY < 0 || anchorY > mediaHeight) {
+    return null
+  }
+  return Math.min(
+    Math.max(anchorY + offsetY - boxHeight / 2, 0),
+    Math.max(mediaHeight - boxHeight, 0),
+  )
 }
 
 // Trade glyph geometry: the glyph floats this far off its anchor, and
@@ -235,8 +266,21 @@ export function buildGraphicsItems(
       const y1 = asNumber(props["y1"]) ?? asNumber(props["top"])
       const x2 = asNumber(props["x2"]) ?? asNumber(props["right"])
       const y2 = asNumber(props["y2"]) ?? asNumber(props["bottom"])
-      const t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined
-      const t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined
+      const extend = asString(props["extend"]) ?? "none"
+      const extendLeft = extend === "left" || extend === "both"
+      const extendRight = extend === "right" || extend === "both"
+      let t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined
+      let t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined
+      // An extended side's anchor may sit outside the loaded bars —
+      // channel boxes anchor their right edge one bar past the last
+      // bar — where no candle time exists. Clamp that side to the
+      // edge bar; the renderer extends from there to the plot edge.
+      if (t1 === undefined && extendLeft && candles.length > 0) {
+        t1 = (candles[0] as PineCandle).time / 1000
+      }
+      if (t2 === undefined && extendRight && candles.length > 0) {
+        t2 = (candles[candles.length - 1] as PineCandle).time / 1000
+      }
       if (t1 !== undefined && t2 !== undefined && y1 !== undefined && y2 !== undefined) {
         items.push({
           kind: "box",
@@ -246,6 +290,8 @@ export function buildGraphicsItems(
           price2: y2,
           background: asString(props["bgcolor"]) ?? asString(props["color"]) ?? DEFAULT_COLOR,
           border: asString(props["border_color"]) ?? DEFAULT_COLOR,
+          extendLeft,
+          extendRight,
         })
       }
     } else if (drawing.kind === "polyline") {
@@ -387,10 +433,12 @@ class GraphicsRenderer {
         }
       }
       ctx.save()
-      // Tags are collected during the pass and painted after it, once
-      // placeTags has de-collided their boxes; everything else paints
-      // in place. Trade markers collect the same way: glyph and tag
-      // place as separate parts through placeMarkerParts.
+      // Plotshape tags are collected during the pass and painted
+      // after it, once placeTags has de-collided their boxes; Pine
+      // drawing labels paint in place at their anchors instead, and
+      // everything else paints in place too. Trade markers collect
+      // the same way as the tags: glyph and tag place as separate
+      // parts through placeMarkerParts.
       const tagJobs: { box: TagBox; paint: (top: number) => void }[] = []
       const markerJobs: {
         parts: MarkerParts
@@ -448,20 +496,43 @@ class GraphicsRenderer {
           ctx.stroke()
           ctx.setLineDash([])
         } else if (item.kind === "box") {
-          const x1 = toX(item.time1)
           const y1 = toY(item.price1)
-          const x2 = toX(item.time2)
           const y2 = toY(item.price2)
-          if (x1 === null || y1 === null || x2 === null || y2 === null) {
+          if (y1 === null || y2 === null) {
             continue
           }
-          const left = Math.min(x1, x2)
+          const x1 = toX(item.time1)
+          const x2 = toX(item.time2)
+          // An extended box runs to the plot edge on that side. Its
+          // anchor can sit outside the loaded range — a channel box
+          // anchored on the last bar extends past it — where the time
+          // scale has no coordinate; the edge stands in for it, and
+          // for an anchor off-screen on the plain side too, since the
+          // visible part of the box starts at the edge either way.
+          const left = item.extendLeft
+            ? plotLeft
+            : x1 !== null && x2 !== null
+              ? Math.min(x1, x2)
+              : x1 === null && x2 !== null
+                ? plotLeft
+                : null
+          const right = item.extendRight
+            ? plotRight
+            : x1 !== null && x2 !== null
+              ? Math.max(x1, x2)
+              : x2 === null && x1 !== null
+                ? plotRight
+                : null
+          if (left === null || right === null) {
+            continue
+          }
           const top = Math.min(y1, y2)
+          const height = Math.abs(y2 - y1)
           ctx.fillStyle = item.background
-          ctx.fillRect(left, top, Math.abs(x2 - x1), Math.abs(y2 - y1))
+          ctx.fillRect(left, top, right - left, height)
           ctx.strokeStyle = item.border
           ctx.lineWidth = 1
-          ctx.strokeRect(left, top, Math.abs(x2 - x1), Math.abs(y2 - y1))
+          ctx.strokeRect(left, top, right - left, height)
         } else if (item.kind === "label") {
           if (item.text.length === 0) {
             continue
@@ -479,27 +550,25 @@ class GraphicsRenderer {
             : item.style.includes("down")
               ? -height / 2 - 4
               : 0
-          // A label anchored near a pane edge would paint past the
-          // canvas and clip mid-text; slide its box back inside the
-          // plot area.
+          // Locked to the anchor, painted in place like TradingView:
+          // no de-collision step may fan clustered labels into a
+          // detached column, and an anchor outside the visible price
+          // range culls the label instead of clamping it into the
+          // pane. Only the box's left edge slides into the plot area,
+          // so the text never paints over the price axis.
+          const top = labelTopAtAnchor(y, offsetY, height, mediaSize.height)
+          if (top === null) {
+            continue
+          }
           const left = clampTagLeft(x, width)
-          const top = Math.min(
-            Math.max(y + offsetY - height / 2, 0),
-            Math.max(mediaSize.height - height, 0),
-          )
-          tagJobs.push({
-            box: { left, top, width, height },
-            paint: (placedTop: number) => {
-              ctx.fillStyle = item.color
-              ctx.beginPath()
-              ctx.roundRect(left, placedTop, width, height, 3)
-              ctx.fill()
-              ctx.fillStyle = item.textColor
-              ctx.textAlign = "center"
-              ctx.textBaseline = "middle"
-              ctx.fillText(item.text, left + width / 2, placedTop + height / 2 + 0.5)
-            },
-          })
+          ctx.fillStyle = item.color
+          ctx.beginPath()
+          ctx.roundRect(left, top, width, height, 3)
+          ctx.fill()
+          ctx.fillStyle = item.textColor
+          ctx.textAlign = "center"
+          ctx.textBaseline = "middle"
+          ctx.fillText(item.text, left + width / 2, top + height / 2 + 0.5)
         } else if (item.kind === "markerLabel") {
           if (item.text.length === 0) {
             continue
@@ -696,9 +765,11 @@ class GraphicsRenderer {
           })
         }
       }
-      // Trade markers place first: their placed glyph and tag boxes
-      // become obstacles for the tag pass, so a script label never
-      // paints over a marker.
+      // Trade markers place first among the collected jobs: their
+      // placed glyph and tag boxes become obstacles for the tag pass.
+      // Pine labels already painted in place during the pass, so a
+      // marker at the same spot paints over the label, never under
+      // it.
       let markerBoxes: TagBox[] = []
       if (markerJobs.length > 0) {
         const placements = placeMarkerParts(

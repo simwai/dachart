@@ -563,6 +563,19 @@ export const usePineStore = defineStore("pine", () => {
     return overrides
   }
 
+  /**
+   * Stop the worker outright, failing every run still parked in it.
+   * A superseded pass cannot cancel the job it already posted — the
+   * worker would chew through it (and every stale job queued behind
+   * it) before the current pass's runs start, which reads to the user
+   * as the study loading again and again. Terminating ends the stale
+   * job now; its caller observes the failure and, in a pane pass,
+   * exits through its generation check.
+   */
+  function terminateWorker(): void {
+    _client.terminate()
+  }
+
   async function run(request: PineRunRequest): Promise<void> {
     _status.value = "running"
     _error.value = undefined
@@ -702,6 +715,7 @@ export const usePineStore = defineStore("pine", () => {
     capRefusedPane,
     overridesFor,
     run,
+    terminateWorker,
     toggleBreakpoint,
     debug,
     stopDebug,

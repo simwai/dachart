@@ -19,13 +19,14 @@ export default {
   openPosition: "Offene Position",
   long: "Long",
   short: "Short",
-  export: "Export",
   exportLabel: "Tester-Ergebnis exportieren",
   exportClose: "Exportmenü schließen",
   exportCsvLabel: "Tester-Ergebnis als CSV exportieren",
   exportPdfLabel: "Tester-Ergebnis als PDF exportieren",
   notAvailable: "nicht verfügbar",
   defaultStrategyName: "Strategie",
+  strategyMenuLabel: "Strategien in diesem Chart",
+  strategyCloseMenu: "Strategienmenü schließen",
   ratioBasisAnnualised:
     "Auf ein Jahr hochgerechnet, aus den Renditen der Equity-Kurve pro Kerze, mit 365,25 Tagen pro Jahr.",
   ratioBasisPerBar:

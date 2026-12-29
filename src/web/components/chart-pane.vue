@@ -13,9 +13,10 @@ import {
   PhMagnifyingGlass,
   PhPencilSimple,
   PhSlidersHorizontal,
+  PhWarning,
   PhX,
 } from "@phosphor-icons/vue"
-import type { LogicalRange } from "lightweight-charts"
+
 import { from } from "super-result"
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
@@ -68,6 +69,7 @@ import type { AxisMenuRequest, ScaleSettings } from "./candle-chart.vue"
 import { closedRunCandles, hideDrawingsAfterCutoff, truncateCandles } from "../pine/replay"
 import { runPaneStudies } from "../pine/run-pane-studies"
 import { legendRightOffsetPx, stackMovesRightOffsetPx } from "../pine/legend-layout"
+import { isNearHistoryEdge, type VisibleTimeRange } from "../pine/pane-range"
 import { buildGraphicsItems } from "../pine/script-graphics"
 import {
   clampStackHeights,
@@ -79,7 +81,7 @@ import {
   transferStackHeight,
   type StackHeightDefaults,
 } from "../pine/stack-heights"
-import { buildLegendValues, type StudyLegendValue } from "../pine/study-legend"
+import { buildLegendValues, firstStudyError, type StudyLegendValue } from "../pine/study-legend"
 import {
   assignMainPaneScales,
   assignSubPaneScales,
@@ -105,6 +107,7 @@ import AppButton from "./app-button.vue"
 import CandleChart, { type HoverBar } from "./candle-chart.vue"
 import DataWindow from "./data-window.vue"
 import DrawingToolbar from "./drawing-toolbar.vue"
+import ReplayBar from "./replay-bar.vue"
 import ScriptInputs from "./script-inputs.vue"
 import SubPaneChart from "./sub-pane-chart.vue"
 import SymbolSearch from "./symbol-search.vue"
@@ -117,7 +120,7 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const emit = defineEmits<{ activate: []; editStudy: [] }>()
+const emit = defineEmits<{ activate: []; editStudy: []; axisWidth: [width: number] }>()
 
 const { t } = useI18n()
 
@@ -515,6 +518,22 @@ const _mainGraphicsItems = computed(() =>
 // All instances ran on this pane's candles, so the first instance's
 // bars are the shared time axis for the merged main-chart graphics.
 const _plotCandles = computed(() => _instances.value[0]?.candles ?? [])
+
+// The candles of the run that produced each main-chart series, keyed
+// by the view object like the scale assignments. Instances applied at
+// different history depths hold different candle arrays; a series
+// aligned through the first instance's array lands its plots and
+// labels on the wrong bars, so the manager aligns each view to its
+// own run's candles.
+const _mainPlotCandles = computed<ReadonlyMap<PineSeriesView, readonly PineCandle[]>>(() => {
+  const merged = new Map<PineSeriesView, readonly PineCandle[]>()
+  for (const inst of _visibleInstances.value) {
+    for (const view of mainSeriesOf(inst)) {
+      merged.set(view, inst.candles)
+    }
+  }
+  return merged
+})
 const _barTimes = computed(() => _plotCandles.value.map((candle) => candle.time / 1000))
 
 function barTimesOf(inst: RenderedStudy): readonly number[] {
@@ -591,6 +610,39 @@ const _admittedPanelInstances = computed(() =>
 // phone budget all speak about exactly this set.
 const _renderedStackKeys = computed<readonly string[]>(() =>
   _stackKeys.value.filter((key) => key === "main" || _admittedPanelIds.value.has(key)),
+)
+
+// The right price-axis width of the stack's bottom surface — the
+// main chart's own axis while it is the only surface, the bottom
+// sub-pane's after that. The view parks its fullscreen button clear
+// of exactly this axis strip, so the width is reported upward
+// whenever it settles.
+const _subAxisWidths = ref<ReadonlyMap<string, number>>(new Map())
+
+function onSubAxisWidth(id: string, width: number): void {
+  if (_subAxisWidths.value.get(id) === width) {
+    return
+  }
+  const next = new Map(_subAxisWidths.value)
+  next.set(id, width)
+  _subAxisWidths.value = next
+}
+
+const _bottomAxisWidth = computed<number>(() => {
+  const keys = _renderedStackKeys.value
+  const bottom = keys[keys.length - 1]
+  if (bottom === undefined || bottom === "main") {
+    return _priceAxisWidth.value
+  }
+  return _subAxisWidths.value.get(bottom) ?? _priceAxisWidth.value
+})
+
+watch(
+  _bottomAxisWidth,
+  (width) => {
+    emit("axisWidth", width)
+  },
+  { immediate: true },
 )
 
 const _heightDefaults = computed<StackHeightDefaults>(() => ({
@@ -1307,12 +1359,16 @@ function legendValuesOf(inst: RenderedStudy): readonly StudyLegendValue[] {
   return buildLegendValues(inst.result.meta?.overlay ? mainSeriesOf(inst) : subSeriesOf(inst))
 }
 
+function errorOf(inst: RenderedStudy): string | undefined {
+  return firstStudyError(inst.result)
+}
+
 // Fewer loaded bars than this off-screen to the left means the user
 // is reading the start of the loaded history: page in older bars.
 const BACKFILL_EDGE_BARS = 100
 
-function onMainRange(range: LogicalRange | null): void {
-  if (range && range.from < BACKFILL_EDGE_BARS) {
+function onMainRange(range: VisibleTimeRange | null): void {
+  if (range && isNearHistoryEdge(range, _display.value, BACKFILL_EDGE_BARS)) {
     void market.loadOlderSeries(auth.accessToken, props.pane)
   }
   if (_syncingRange) {
@@ -1325,7 +1381,7 @@ function onMainRange(range: LogicalRange | null): void {
   _syncingRange = false
 }
 
-function onSubRange(sourceId: string, range: LogicalRange | null): void {
+function onSubRange(sourceId: string, range: VisibleTimeRange | null): void {
   if (_syncingRange) {
     return
   }
@@ -1520,9 +1576,19 @@ function onBarPick(timeMs: number): void {
       <div class="pane-stack-column">
         <div class="chart-workbench flex min-w-0 gap-1" :style="_workbenchStyle">
           <div class="chart-stage relative min-w-0 flex-1 overflow-hidden">
+            <!-- The replay bar floats on the stage's top edge while
+                 this pane anchors the replay; the legend stack slides
+                 below it for exactly that span, so the bar never
+                 covers a legend row. Both are overlays: the stage's
+                 own geometry does not change. -->
+            <ReplayBar v-if="_replayArmedHere" :plot-right-px="_priceAxisWidth" />
             <div
               class="pointer-events-none absolute top-1 left-1 z-10 flex max-h-[calc(100%-0.5rem)] flex-col items-start gap-0.5 overflow-hidden"
-              :style="{ right: `${_legendRight}px` }"
+              :style="{
+                right: `${_legendRight}px`,
+                top: _replayArmedHere ? '2.875rem' : undefined,
+                maxHeight: _replayArmedHere ? 'calc(100% - 3.125rem)' : undefined,
+              }"
             >
               <DataWindow
                 class="max-w-full overflow-hidden rounded bg-surface/85 px-1 py-0.5"
@@ -1567,6 +1633,15 @@ function onBarPick(timeMs: number): void {
                   >
                     {{ value.text }}
                   </span>
+                </span>
+                <span
+                  v-if="errorOf(inst)"
+                  class="flex shrink-0 items-center gap-1 text-danger"
+                  :title="errorOf(inst)"
+                  :aria-label="t('chart.pane.studyError')"
+                >
+                  <PhWarning :size="14" aria-hidden="true" />
+                  {{ t("chart.pane.studyError") }}
                 </span>
                 <span v-if="_isRunningHere" class="shrink-0">{{ t("chart.pane.running") }}</span>
                 <button
@@ -1628,6 +1703,7 @@ function onBarPick(timeMs: number): void {
               :plot-series="_instances.length > 0 ? _mainSeriesAll : undefined"
               :plot-candles="_instances.length > 0 ? _plotCandles : undefined"
               :plot-scale-assignments="_instances.length > 0 ? _mainScaleAssignments : undefined"
+              :plot-candles-by-series="_instances.length > 0 ? _mainPlotCandles : undefined"
               :live-status="
                 props.pane.source !== 'yahoo'
                   ? { active: _isLive, title: _liveTitle, ariaLabel: _liveAriaLabel }
@@ -1677,7 +1753,9 @@ function onBarPick(timeMs: number): void {
           :graphics-bar-times="barTimesOf(inst)"
           :title="inst.result.meta?.title ?? inst.study.name"
           :legend-values="legendValuesOf(inst)"
+          :error="errorOf(inst)"
           @range-change="onSubRange(instanceKey(inst.study), $event)"
+          @axis-width="(width) => onSubAxisWidth(instanceKey(inst.study), width)"
           @move-up="moveStackKey(instanceKey(inst.study), -1)"
           @move-down="moveStackKey(instanceKey(inst.study), 1)"
           @remove="onRemoveStudy(instanceKey(inst.study))"
@@ -2178,8 +2256,8 @@ function onBarPick(timeMs: number): void {
 
 .pane-resize-grip {
   position: relative;
-  width: 32px;
-  height: 3px;
+  width: 24px;
+  height: 2px;
   border-radius: 999px;
   background: var(--color-border);
 }

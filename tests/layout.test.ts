@@ -199,6 +199,49 @@ describe("studiesWithoutInstance", () => {
     expect(result).toEqual([])
   })
 
+  it("gives duplicate id-less entries distinct resolved ids", () => {
+    const pane: PaneState = {
+      ...BASE_PANE,
+      studies: [
+        { name: "RSI", source: "s", inputs: { input_0: 10 } },
+        { name: "RSI", source: "s", inputs: { input_0: 30 } },
+        { name: "RSI", source: "s", inputs: { input_0: 50 } },
+      ],
+    }
+    const ids = studiesOfPane(pane).map((study) => study.id)
+    expect(new Set(ids).size).toBe(3)
+    expect(ids[0]).toBe(LEGACY_STUDY_ID)
+    expect(ids[1]).toBe(`${LEGACY_STUDY_ID}-RSI`)
+  })
+
+  it("removing one id-less namesake keeps the others", () => {
+    const raw = [
+      { name: "RSI", source: "s", inputs: { input_0: 10 } },
+      { name: "RSI", source: "s", inputs: { input_0: 30 } },
+      { name: "EMA", source: "s2" },
+    ]
+    const resolved = studiesOfPane({ ...BASE_PANE, studies: raw })
+    const second = resolved[1]
+    expect(second).toBeDefined()
+    if (!second) {
+      return
+    }
+    // The raw stored list is what removal paths filter; the resolved
+    // id of the second entry must remove exactly that entry.
+    const result = studiesWithoutInstance(raw, second.id)
+    expect(result).toHaveLength(2)
+    expect(result[0]?.inputs).toEqual({ input_0: 10 })
+    expect(result[1]?.name).toBe("EMA")
+    const first = resolved[0]
+    expect(first).toBeDefined()
+    if (!first) {
+      return
+    }
+    const withoutFirst = studiesWithoutInstance(raw, first.id)
+    expect(withoutFirst).toHaveLength(2)
+    expect(withoutFirst[0]?.inputs).toEqual({ input_0: 30 })
+  })
+
   it("leaves the list untouched for an unknown id", () => {
     expect(studiesWithoutInstance(STUDIES, "missing")).toEqual(STUDIES)
     expect(studiesWithoutInstance([], "a")).toEqual([])

@@ -29,6 +29,7 @@ const _legend = computed(() =>
 </script>
 
 <template>
+  <!-- eslint-disable vue/no-v-html -- content is KaTeX output over the constant strings in stern-formula.ts; no user input reaches it -->
   <div class="flex flex-col gap-3" data-testid="tester-stern-formula">
     <h5 class="text-[13px] font-semibold">{{ t("tester.sternInfo.formulaTitle") }}</h5>
     <!-- A wide step scrolls sideways inside its own row instead of
@@ -59,15 +60,20 @@ const _legend = computed(() =>
       </li>
     </ul>
   </div>
+  <!-- eslint-enable vue/no-v-html -->
 </template>
 
 <style scoped>
-/* KaTeX centres display math and gives it a full em of vertical air;
-   in a narrow dialog the centre alignment pushes wide formulas past
-   the left edge where scrolling cannot reach them, and the default
-   margins would double the dialog's height. */
+/* KaTeX centres display math (on the inner .katex, not the wrapper)
+   and gives it a full em of vertical air; in a narrow dialog the
+   centre alignment pushes wide formulas past the left edge where
+   scrolling cannot reach them, and the default margins would double
+   the dialog's height. */
 .stern-step :deep(.katex-display) {
   margin: 0.2em 0;
+}
+
+.stern-step :deep(.katex-display > .katex) {
   text-align: left;
 }
 </style>

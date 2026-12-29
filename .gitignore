@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+# Not a secret: the Umami website id ships in the served page, so
+# the production default is committed; per-environment overrides
+# stay in uncommitted .env.production.local files.
+!.env.production
 
 # dependencies
 node_modules/

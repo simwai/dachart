@@ -11,7 +11,7 @@ export default {
     scriptNote:
       "Das gilt auch für Skript-Alerts: Der Server führt deine gespeicherten Pine-Skripte aus. Auch das geht nur mit Konto, nicht als Gast.",
     createAccount: "Kostenloses Konto erstellen",
-    logIn: "Anmelden",
+    logIn: "Login",
   },
   create: {
     ariaLabel: "Preis-Alert erstellen",

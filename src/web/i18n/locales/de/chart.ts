@@ -52,6 +52,7 @@ export default {
     closeTimeframeMenu: "Timeframe-Menü schließen",
     closeAxisMenu: "Achsenmenü schließen",
     running: "— läuft…",
+    studyError: "Fehler",
     hiddenTester: "Ausgeblendet: nicht die aktive Strategie im Strategietester",
     studySettings: "Studien-Einstellungen",
     removeStudy: "Studie entfernen",
@@ -132,12 +133,5 @@ export default {
   },
   dataWindow: {
     noData: "Keine Daten",
-  },
-  notes: {
-    noClosedBars:
-      "Für {symbol} gibt es noch keine geschlossenen Kerzen, also kann {name} noch nicht laufen.",
-    couldNotRun: "{name} konnte nicht ausgeführt werden.",
-    notStrategy:
-      "{name} ist ein Indikator, keine Strategie. Der Tester hat damit nichts zu rechnen.",
   },
 }

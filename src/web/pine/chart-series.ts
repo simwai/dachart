@@ -19,6 +19,7 @@ import {
 } from "lightweight-charts"
 
 import type { PineCandle, PinePoint, PineSeriesView } from "../../shared/pine.js"
+import type { AxisChipDatum } from "./axis-chips.js"
 import { pineTextSizePx, type GraphicsItem } from "./script-graphics.js"
 import type { SeriesScaleAssignment } from "./series-scale.js"
 
@@ -211,6 +212,13 @@ export interface PlotSeriesResult {
   readonly markerLabels: readonly GraphicsItem[]
   /** The price scale ids the created series attach to. */
   readonly scaleIds: ReadonlySet<string>
+  /**
+   * Last values for the pane's custom axis chips, one per chip-
+   * earning plot, in view order. Only a manager in customAxisChips
+   * mode collects them; the native chips are off for its series, so
+   * these data are the pane's only last-value labels.
+   */
+  readonly axisChips: readonly AxisChipDatum[]
 }
 
 const DEFAULT_ASSIGNMENT: SeriesScaleAssignment = {
@@ -225,6 +233,7 @@ type SeriesApi = ISeriesApi<"Line" | "Histogram" | "Candlestick">
 export class PlotSeriesManager {
   private readonly _chart: IChartApi
   private readonly _hostSeries: () => ISeriesApi<"Candlestick"> | undefined
+  private readonly _customAxisChips: boolean
   private _series: SeriesApi[] = []
   private _assigned: { api: SeriesApi; assignment: SeriesScaleAssignment; scaleId: string }[] = []
   private _markers: ISeriesMarkersPluginApi<Time> | undefined
@@ -234,22 +243,34 @@ export class PlotSeriesManager {
    * @param hostSeries the pane's price series, for marker attachment;
    *   sub-pane charts pass undefined and markers anchor to an invisible
    *   line built from the marker values themselves.
+   * @param options.customAxisChips the sub-pane mode: the library's
+   *   native last-value chips do no collision handling between
+   *   series, so the pane's series are created without them and each
+   *   chip-earning plot's last value is reported in the result for
+   *   the de-collided custom chips (axis-chips.ts) instead.
    */
-  constructor(chart: IChartApi, hostSeries: () => ISeriesApi<"Candlestick"> | undefined) {
+  constructor(
+    chart: IChartApi,
+    hostSeries: () => ISeriesApi<"Candlestick"> | undefined,
+    options?: { readonly customAxisChips?: boolean },
+  ) {
     this._chart = chart
     this._hostSeries = hostSeries
+    this._customAxisChips = options?.customAxisChips === true
   }
 
   setSeries(
     views: readonly PineSeriesView[],
     candles: readonly PineCandle[],
     assignments?: ReadonlyMap<PineSeriesView, SeriesScaleAssignment>,
+    candlesByView?: ReadonlyMap<PineSeriesView, readonly PineCandle[]>,
   ): PlotSeriesResult {
     this._clear()
     const barColors = new Map<number, string>()
     const markers: SeriesMarker<Time>[] = []
     const markerLabels: GraphicsItem[] = []
     const scaleIds = new Set<string>()
+    const axisChips: AxisChipDatum[] = []
     let fallbackIndex = 0
 
     // Assignments key on the view object, not its id: series ids are
@@ -257,6 +278,16 @@ export class PlotSeriesManager {
     // runs into one series set.
     const assignmentOf = (view: PineSeriesView): SeriesScaleAssignment =>
       assignments?.get(view) ?? DEFAULT_ASSIGNMENT
+
+    // Each view's points are bar indices into the candles its own run
+    // computed on. Instances on one pane can hold different candle
+    // arrays — one applied before a history backfill, one after — so
+    // mapping every view through the first instance's array shifts
+    // the later instances' plots and labels off their bars. The
+    // caller passes each view's own array here; views without an
+    // entry fall back to the shared array.
+    const candlesOf = (view: PineSeriesView): readonly PineCandle[] =>
+      candlesByView?.get(view) ?? candles
 
     const track = (api: SeriesApi, view: PineSeriesView): void => {
       const assignment = assignmentOf(view)
@@ -270,9 +301,10 @@ export class PlotSeriesManager {
         continue // Bands are drawn by the graphics primitive.
       }
       if (view.type === "barcolor") {
+        const viewCandles = candlesOf(view)
         for (let index = 0; index < view.data.length; index += 1) {
           const point = view.data[index]
-          const time = barTimeSec(candles, index)
+          const time = barTimeSec(viewCandles, index)
           if (point && "color" in point && time !== undefined) {
             barColors.set(time, point.color)
           }
@@ -280,9 +312,10 @@ export class PlotSeriesManager {
         continue
       }
       if (view.type === "marker" || view.type === "arrow") {
+        const viewCandles = candlesOf(view)
         for (let index = 0; index < view.data.length; index += 1) {
           const point = view.data[index]
-          const time = barTimeSec(candles, index)
+          const time = barTimeSec(viewCandles, index)
           if (!point || time === undefined) {
             continue
           }
@@ -298,7 +331,7 @@ export class PlotSeriesManager {
               color,
             })
             if (view.text !== undefined && view.text.length > 0) {
-              const candle = candles[index]
+              const candle = viewCandles[index]
               if (candle) {
                 markerLabels.push({
                   kind: "markerLabel",
@@ -326,7 +359,7 @@ export class PlotSeriesManager {
               })
             }
             if (view.text !== undefined && view.text.length > 0) {
-              const label = markerLabelFor(view, point, candles[index], time, color)
+              const label = markerLabelFor(view, point, viewCandles[index], time, color)
               if (label) {
                 markerLabels.push(label)
               }
@@ -338,15 +371,28 @@ export class PlotSeriesManager {
 
       const color = seriesColor(view, fallbackIndex)
       fallbackIndex += 1
-      const points = toValuePoints(view, candles)
+      const points = toValuePoints(view, candlesOf(view))
       const assignment = assignmentOf(view)
       // A series the assignment keeps out of the autoscale range
       // still draws at its true values; it only loses its say in
-      // what the scale spans and its chip on the axis.
+      // what the scale spans and its chip on the axis. In the
+      // sub-pane's custom-chips mode the native chip is off even for
+      // chip-earning plots: the de-collided custom chips in the
+      // result are the pane's last-value labels instead.
       const scaleOptions = {
         priceScaleId: assignment.priceScaleId,
-        lastValueVisible: assignment.lastValueVisible,
+        lastValueVisible: assignment.lastValueVisible && !this._customAxisChips,
         ...(assignment.excludeFromAutoscale ? { autoscaleInfoProvider: () => null } : {}),
+      }
+      if (this._customAxisChips && assignment.lastValueVisible) {
+        for (let index = points.length - 1; index >= 0; index -= 1) {
+          const point = points[index]
+          const lastValue = point?.value ?? point?.ohlc?.close
+          if (lastValue !== undefined) {
+            axisChips.push({ value: lastValue, color })
+            break
+          }
+        }
       }
       if (view.type === "candle") {
         const api = this._chart.addSeries(CandlestickSeries, {
@@ -436,7 +482,7 @@ export class PlotSeriesManager {
         this._markers = createSeriesMarkers(anchor, markers)
       }
     }
-    return { barColors, markerLabels, scaleIds }
+    return { barColors, markerLabels, scaleIds, axisChips }
   }
 
   /**

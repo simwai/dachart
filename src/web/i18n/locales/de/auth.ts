@@ -9,15 +9,15 @@ export default {
       "Was du bis jetzt gemacht hast, ist in diesem Browser gespeichert und bleibt dort, so oder so. Mit einem Konto liegt es zusätzlich auf dem Server, dann hast du deinen Workspace auch auf deinen anderen Geräten. Und was du hier schon gemacht hast, zieht bei der Registrierung in dein Konto um.",
     resetRequested:
       "Wenn es ein Konto für diese E-Mail gibt, ist ein Link zum Zurücksetzen unterwegs. Der Link gilt eine Stunde und funktioniert nur einmal.",
-    backToSignIn: "Zurück zur Anmeldung",
+    backToSignIn: "Zurück zum Login",
     email: "E-Mail",
     password: "Passwort",
-    signIn: "Anmelden",
+    signIn: "Login",
     register: "Registrieren",
     sendResetLink: "Link zum Zurücksetzen schicken",
     forgotPassword: "Passwort vergessen?",
     noAccountRegister: "Noch kein Konto? Registrieren",
-    alreadyRegisteredSignIn: "Bereits registriert? Anmelden",
+    alreadyRegisteredSignIn: "Bereits registriert? Login",
     continueWithoutAccount: "Ohne Konto weitermachen",
   },
   reset: {

@@ -14,7 +14,6 @@ import {
   type ISeriesMarkersPluginApi,
   type LineWidth,
   type Logical,
-  type LogicalRange,
   type TickMarkFormatter,
   type Time,
   type TimeFormatterFn,
@@ -52,6 +51,11 @@ import {
 import { ManualDrawingsPrimitive, type ManualDrawingStore } from "../drawings/manual-drawings"
 import { i18n, intlLocale } from "../i18n"
 import { PlotSeriesManager } from "../pine/chart-series"
+import {
+  applyVisibleTimeRange,
+  readVisibleTimeRange,
+  type VisibleTimeRange,
+} from "../pine/pane-range"
 import {
   pineTextSizePx,
   ScriptGraphicsPrimitive,
@@ -104,6 +108,11 @@ interface Props {
    * each study's declared scale and magnitudes. Keyed by the view
    * object: series ids repeat across a pane's merged studies. */
   plotScaleAssignments?: ReadonlyMap<PineSeriesView, SeriesScaleAssignment> | undefined
+  /** The candles each plot series' own run computed on, keyed by the
+   * view object like the scale assignments: merged studies can hold
+   * different history depths, and a series must align to its own
+   * run's bars, not the first study's. */
+  plotCandlesBySeries?: ReadonlyMap<PineSeriesView, readonly PineCandle[]> | undefined
   /**
    * The pane symbol's stream freshness, drawn as a dot in the plot's
    * bottom-right corner: inside the chart it stays with the pane it
@@ -141,7 +150,7 @@ const props = withDefaults(defineProps<Props>(), { height: 320 })
 
 const emit = defineEmits<{
   crosshair: [bar: HoverBar | undefined]
-  rangeChange: [range: LogicalRange | null]
+  rangeChange: [range: VisibleTimeRange | null]
   axisWidth: [width: number]
   axisMenu: [request: AxisMenuRequest]
   drawingAdd: [drawing: Drawing]
@@ -1102,6 +1111,7 @@ function applyPlots(): void {
     props.plotSeries ?? [],
     props.plotCandles ?? [],
     props.plotScaleAssignments,
+    props.plotCandlesBySeries,
   )
   _barColors = result.barColors
   _plotMarkerLabels = result.markerLabels
@@ -1376,9 +1386,9 @@ function goToLatest(): void {
   _chart?.timeScale().scrollToRealTime()
 }
 
-function applyRange(range: LogicalRange | null): void {
+function applyRange(range: VisibleTimeRange | null): void {
   if (_chart && range) {
-    _chart.timeScale().setVisibleLogicalRange(range)
+    applyVisibleTimeRange(_chart.timeScale(), range)
   }
 }
 
@@ -1459,8 +1469,11 @@ onMounted(() => {
       close: data.close,
     })
   })
-  _chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-    emit("rangeChange", range)
+  _chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+    // The pane stack syncs in time, not bar indices: a sub-pane's
+    // series is a run snapshot whose index base backfill has already
+    // shifted away from this chart's (see pane-range.ts).
+    emit("rangeChange", _chart ? readVisibleTimeRange(_chart.timeScale()) : null)
     refreshDrawingItems()
     applyExtremeLines()
   })
@@ -1526,9 +1539,18 @@ watch(
 
 watch(() => props.scaleSettings, applyScaleSettings, { deep: true })
 
-watch(() => [props.plotSeries, props.plotCandles, props.plotScaleAssignments], applyPlots, {
-  deep: false,
-})
+watch(
+  () => [
+    props.plotSeries,
+    props.plotCandles,
+    props.plotScaleAssignments,
+    props.plotCandlesBySeries,
+  ],
+  applyPlots,
+  {
+    deep: false,
+  },
+)
 watch(() => [props.graphicsItems, props.graphicsBarTimes], applyGraphics, { deep: false })
 watch(() => props.tradeMarkers, applyTradeMarkers, { deep: false })
 watch(() => props.debugBarTimeMs, applyDebugMarker, { deep: false })

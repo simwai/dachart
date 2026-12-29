@@ -8,6 +8,8 @@ import guideEn from "../../../docs/user-guide.en.md?raw"
 import AppButton from "../components/app-button.vue"
 import { renderGuideMarkdown } from "../docs-render"
 
+import "katex/dist/katex.min.css"
+
 const emit = defineEmits<{ close: [] }>()
 
 const { t, locale } = useI18n()
@@ -105,5 +107,24 @@ const _guideHtml = computed(() => renderGuideMarkdown(locale.value === "de" ? gu
 
 .docs-body :deep(strong) {
   font-weight: 600;
+}
+
+/* Typeset formulas (the STERN definition): each line scrolls
+   sideways inside its own row on a narrow screen instead of
+   stretching the page, and KaTeX's display margins are tightened
+   to the guide's paragraph rhythm. Left alignment keeps the start
+   of a wide formula reachable, where centred overflow would clip
+   it on the left. */
+.docs-body :deep(.guide-math) {
+  margin: 0.6rem 0;
+}
+
+.docs-body :deep(.guide-math-line) {
+  overflow-x: auto;
+}
+
+.docs-body :deep(.guide-math-line .katex-display) {
+  margin: 0.25em 0;
+  text-align: left;
 }
 </style>

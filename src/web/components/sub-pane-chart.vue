@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { PhArrowDown, PhArrowUp, PhSlidersHorizontal, PhX } from "@phosphor-icons/vue"
-import { createChart, type IChartApi, type ISeriesApi, type LogicalRange } from "lightweight-charts"
+import { PhArrowDown, PhArrowUp, PhSlidersHorizontal, PhWarning, PhX } from "@phosphor-icons/vue"
+import { createChart, type IChartApi, type ISeriesApi } from "lightweight-charts"
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
 import { CHART_THEME } from "../chart-theme"
 import { LegendGestureTracker } from "../legend-gesture"
+import { AxisChipsPrimitive, type AxisChipsStore } from "../pine/axis-chips"
 import { PlotSeriesManager } from "../pine/chart-series"
 import { legendRightOffsetPx, stackMovesRightOffsetPx } from "../pine/legend-layout"
+import {
+  SettledPaneRange,
+  applyVisibleTimeRange,
+  readVisibleTimeRange,
+  type VisibleTimeRange,
+} from "../pine/pane-range"
 import {
   ScriptGraphicsPrimitive,
   type GraphicsItem,
@@ -40,6 +47,8 @@ interface Props {
   title?: string | undefined
   /** The study's plot values for the in-pane legend. */
   legendValues?: readonly StudyLegendValue[] | undefined
+  /** The run's first hard error, shown as the legend's error badge. */
+  error?: string | undefined
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 150 })
@@ -47,7 +56,8 @@ const props = withDefaults(defineProps<Props>(), { height: 150 })
 const { t } = useI18n()
 
 const emit = defineEmits<{
-  rangeChange: [range: LogicalRange | null]
+  rangeChange: [range: VisibleTimeRange | null]
+  axisWidth: [width: number]
   moveUp: []
   moveDown: []
   remove: []
@@ -102,8 +112,10 @@ let _chart: IChartApi | undefined
 let _manager: PlotSeriesManager | undefined
 let _resizeObserver: ResizeObserver | undefined
 const _graphicsStore: GraphicsStore = { items: [], barTimesSec: [] }
+const _chipsStore: AxisChipsStore = { chips: [] }
 let _bottomPrimitive: ScriptGraphicsPrimitive | undefined
 let _topPrimitive: ScriptGraphicsPrimitive | undefined
+let _chipsPrimitive: AxisChipsPrimitive | undefined
 let _primitiveHost: ISeriesApi<"Line" | "Histogram" | "Candlestick"> | undefined
 
 function syncPrimitiveHost(): void {
@@ -111,18 +123,28 @@ function syncPrimitiveHost(): void {
   if (host === _primitiveHost) {
     _bottomPrimitive?.requestRedraw()
     _topPrimitive?.requestRedraw()
+    _chipsPrimitive?.requestRedraw()
     return
   }
-  if (_primitiveHost && _bottomPrimitive && _topPrimitive) {
+  if (_primitiveHost && _bottomPrimitive && _topPrimitive && _chipsPrimitive) {
     _primitiveHost.detachPrimitive(_bottomPrimitive)
     _primitiveHost.detachPrimitive(_topPrimitive)
+    _primitiveHost.detachPrimitive(_chipsPrimitive)
   }
   _primitiveHost = host
-  if (host && _bottomPrimitive && _topPrimitive) {
+  if (host && _bottomPrimitive && _topPrimitive && _chipsPrimitive) {
     host.attachPrimitive(_bottomPrimitive)
     host.attachPrimitive(_topPrimitive)
+    host.attachPrimitive(_chipsPrimitive)
   }
 }
+
+// The window this pane last settled on, restored after every data
+// apply: an unconditional scroll to real time here yanked the pane
+// out of the stack's window on every study re-run and emitted a
+// range change outside the parent's echo guard, which the parent
+// then pushed into the main chart as user input (see pane-range.ts).
+const _rangeAnchor = new SettledPaneRange()
 
 function applyAll(): void {
   if (!_manager || !_chart) {
@@ -134,24 +156,38 @@ function applyAll(): void {
   _chart.applyOptions({ leftPriceScale: { visible: result.scaleIds.has("left") } })
   _graphicsStore.items = [...(props.graphicsItems ?? []), ...result.markerLabels]
   _graphicsStore.barTimesSec = props.graphicsBarTimes ?? []
+  _chipsStore.chips = result.axisChips
   syncPrimitiveHost()
-  _chart.timeScale().scrollToRealTime()
+  const settled = _rangeAnchor.settled()
+  if (settled) {
+    applyVisibleTimeRange(_chart.timeScale(), settled)
+  } else {
+    _chart.timeScale().scrollToRealTime()
+  }
   syncAxisWidth()
 }
 
 // The move arrows park at the plot's top-right corner, so they need
-// the price axis width to stay clear of the axis labels.
+// the price axis width to stay clear of the axis labels. The parent
+// also needs the bottom pane's width (the fullscreen button parks
+// clear of the axis strip), so changes are reported upward.
+let _lastEmittedAxisWidth = -1
 function syncAxisWidth(): void {
   if (!_chart) {
     return
   }
   _axisWidth.value = _chart.priceScale("right").width()
   _leftAxisWidth.value = _chart.priceScale("left").width()
+  if (_axisWidth.value !== _lastEmittedAxisWidth) {
+    _lastEmittedAxisWidth = _axisWidth.value
+    emit("axisWidth", _axisWidth.value)
+  }
 }
 
-function applyRange(range: LogicalRange | null): void {
+function applyRange(range: VisibleTimeRange | null): void {
   if (_chart && range) {
-    _chart.timeScale().setVisibleLogicalRange(range)
+    _rangeAnchor.settle(range)
+    applyVisibleTimeRange(_chart.timeScale(), range)
   }
 }
 
@@ -195,10 +231,16 @@ onMounted(() => {
       ? { rightPriceScale: { scaleMargins: { top: 0.15, bottom: 0.15 } } }
       : {}),
   })
-  _manager = new PlotSeriesManager(_chart, () => undefined)
+  _manager = new PlotSeriesManager(_chart, () => undefined, { customAxisChips: true })
   _bottomPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "bottom")
   _topPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "top")
-  _chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+  _chipsPrimitive = new AxisChipsPrimitive(_chipsStore)
+  _chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+    // The stack syncs in time, not bar indices (see pane-range.ts);
+    // a window this pane settles on — the user's own pan included —
+    // is also the window a later data apply restores.
+    const range = _chart ? readVisibleTimeRange(_chart.timeScale()) : null
+    _rangeAnchor.settle(range)
     emit("rangeChange", range)
   })
   applyAll()
@@ -219,9 +261,10 @@ watch(() => [props.series, props.candles, props.graphicsItems, props.scaleAssign
 onUnmounted(() => {
   _gesture.dispose()
   _resizeObserver?.disconnect()
-  if (_primitiveHost && _bottomPrimitive && _topPrimitive) {
+  if (_primitiveHost && _bottomPrimitive && _topPrimitive && _chipsPrimitive) {
     _primitiveHost.detachPrimitive(_bottomPrimitive)
     _primitiveHost.detachPrimitive(_topPrimitive)
+    _primitiveHost.detachPrimitive(_chipsPrimitive)
   }
   _manager?.dispose()
   _chart?.remove()
@@ -262,6 +305,15 @@ onUnmounted(() => {
         >
           {{ value.text }}
         </span>
+      </span>
+      <span
+        v-if="props.error"
+        class="flex shrink-0 items-center gap-1 text-danger"
+        :title="props.error"
+        :aria-label="t('chart.pane.studyError')"
+      >
+        <PhWarning :size="14" aria-hidden="true" />
+        {{ t("chart.pane.studyError") }}
       </span>
       <button
         type="button"

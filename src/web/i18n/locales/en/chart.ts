@@ -52,6 +52,7 @@ export default {
     closeTimeframeMenu: "Close timeframe menu",
     closeAxisMenu: "Close axis menu",
     running: "— running…",
+    studyError: "Error",
     hiddenTester: "Hidden: not the active strategy in the Strategy Tester",
     studySettings: "Study settings",
     removeStudy: "Remove study",
@@ -132,11 +133,5 @@ export default {
   },
   dataWindow: {
     noData: "No data",
-  },
-  notes: {
-    noClosedBars: "No closed bars for {symbol} yet, so {name} cannot run.",
-    couldNotRun: "{name} could not be run.",
-    notStrategy:
-      "{name} is an indicator, not a strategy, so the tester has nothing to compute for it.",
   },
 }

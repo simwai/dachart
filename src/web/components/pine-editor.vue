@@ -2,8 +2,10 @@
 import {
   PhBug,
   PhCaretDown,
+  PhChartLine,
   PhCheck,
   PhCopy,
+  PhCrosshair,
   PhDotsThreeVertical,
   PhFilePlus,
   PhFloppyDisk,
@@ -37,7 +39,8 @@ import { MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
 import { PINE_FILE_ACCEPT, readPineFile } from "../pine/open-file"
 import { buildConsoleModel, type PineConsoleModel } from "../pine/pine-console"
 import { closedRunCandles } from "../pine/replay"
-import { SAMPLE_SCRIPTS } from "../pine/sample-scripts"
+import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS, type FreePackScript } from "../pine/sample-scripts"
+import { scriptKindOf, type ScriptKind } from "../pine/script-kind"
 import { useAuthStore } from "../stores/auth-store"
 import { useLayoutStore } from "../stores/layout-store"
 import { useMarketStore } from "../stores/market-store"
@@ -201,7 +204,7 @@ function onPickSaved(id: string): void {
 
 function onPickSample(id: string): void {
   _pickerOpen.value = false
-  const sample = SAMPLE_SCRIPTS.find((entry) => entry.id === id)
+  const sample = [...SAMPLE_SCRIPTS, ...FREE_PACK_SCRIPTS].find((entry) => entry.id === id)
   if (sample) {
     pine.newDraft(sample.source, sample.name)
   }
@@ -210,6 +213,47 @@ function onPickSample(id: string): void {
 function onPickNew(): void {
   _pickerOpen.value = false
   pine.newDraft()
+}
+
+// Kind marks come from each script's own declaration (script-kind).
+// The built-in lists resolve once because their sources never
+// change at runtime; saved scripts resolve per list state.
+const _sampleKinds = new Map(
+  SAMPLE_SCRIPTS.map((entry) => [entry.id, scriptKindOf(entry.source)] as const),
+)
+const _packKinds = new Map(
+  FREE_PACK_SCRIPTS.map((entry) => [entry.id, scriptKindOf(entry.source)] as const),
+)
+const _savedKinds = computed(
+  () => new Map(pine.scripts.map((entry) => [entry.id, scriptKindOf(entry.source)] as const)),
+)
+
+function kindLabel(kind: ScriptKind | undefined): string {
+  if (kind === "strategy") {
+    return t("pine.editor.kindStrategy")
+  }
+  if (kind === "indicator") {
+    return t("pine.editor.kindIndicator")
+  }
+  return ""
+}
+
+// The detail line under a pack entry: only the fields the entry's
+// metadata actually carries, each with its label. An entry with no
+// documented field says so instead of showing an empty line.
+function packDetail(entry: FreePackScript): string {
+  const rec = entry.recommendation
+  const parts: string[] = []
+  if (rec.symbols) {
+    parts.push(`${t("pine.editor.recSymbols")}: ${rec.symbols}`)
+  }
+  if (rec.timeframes) {
+    parts.push(`${t("pine.editor.recTimeframes")}: ${rec.timeframes}`)
+  }
+  if (rec.parameters) {
+    parts.push(`${t("pine.editor.recParameters")}: ${rec.parameters}`)
+  }
+  return parts.length > 0 ? parts.join(" · ") : t("pine.editor.noRecommendation")
 }
 
 function onName(event: Event): void {
@@ -571,7 +615,7 @@ onUnmounted(() => {
             @click="_pickerOpen = false"
           />
           <div
-            class="absolute top-full left-0 z-50 mt-1 flex max-h-[60dvh] w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
+            class="absolute top-full left-0 z-50 mt-1 flex max-h-[60dvh] w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
             data-testid="script-picker-menu"
             role="menu"
             :aria-label="t('pine.editor.openScript')"
@@ -600,7 +644,24 @@ onUnmounted(() => {
                 role="menuitem"
                 @click="onPickSaved(script.id)"
               >
+                <PhCrosshair
+                  v-if="_savedKinds.get(script.id) === 'strategy'"
+                  :size="15"
+                  class="shrink-0 text-muted"
+                  :title="kindLabel('strategy')"
+                  aria-hidden="true"
+                />
+                <PhChartLine
+                  v-else-if="_savedKinds.get(script.id) === 'indicator'"
+                  :size="15"
+                  class="shrink-0 text-muted"
+                  :title="kindLabel('indicator')"
+                  aria-hidden="true"
+                />
                 <span class="min-w-0 flex-1 truncate">{{ script.name }}</span>
+                <span v-if="_savedKinds.get(script.id)" class="sr-only">
+                  {{ kindLabel(_savedKinds.get(script.id)) }}
+                </span>
                 <PhCheck v-if="script.id === pine.activeId" :size="16" aria-hidden="true" />
               </button>
             </template>
@@ -616,7 +677,58 @@ onUnmounted(() => {
               role="menuitem"
               @click="onPickSample(sample.id)"
             >
+              <PhCrosshair
+                v-if="_sampleKinds.get(sample.id) === 'strategy'"
+                :size="15"
+                class="shrink-0 text-muted"
+                :title="kindLabel('strategy')"
+                aria-hidden="true"
+              />
+              <PhChartLine
+                v-else-if="_sampleKinds.get(sample.id) === 'indicator'"
+                :size="15"
+                class="shrink-0 text-muted"
+                :title="kindLabel('indicator')"
+                aria-hidden="true"
+              />
               <span class="min-w-0 flex-1 truncate">{{ sample.name }}</span>
+              <span v-if="_sampleKinds.get(sample.id)" class="sr-only">
+                {{ kindLabel(_sampleKinds.get(sample.id)) }}
+              </span>
+            </button>
+            <p class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase">
+              {{ t("pine.editor.freePackGroup") }}
+            </p>
+            <button
+              v-for="packScript in FREE_PACK_SCRIPTS"
+              :key="packScript.id"
+              type="button"
+              class="script-picker-row script-picker-row--stacked"
+              :data-testid="`script-picker-sample-${packScript.id}`"
+              role="menuitem"
+              @click="onPickSample(packScript.id)"
+            >
+              <span class="flex w-full min-w-0 items-center gap-2">
+                <PhCrosshair
+                  v-if="_packKinds.get(packScript.id) === 'strategy'"
+                  :size="15"
+                  class="shrink-0 text-muted"
+                  :title="kindLabel('strategy')"
+                  aria-hidden="true"
+                />
+                <PhChartLine
+                  v-else-if="_packKinds.get(packScript.id) === 'indicator'"
+                  :size="15"
+                  class="shrink-0 text-muted"
+                  :title="kindLabel('indicator')"
+                  aria-hidden="true"
+                />
+                <span class="min-w-0 flex-1 truncate">{{ packScript.name }}</span>
+                <span v-if="_packKinds.get(packScript.id)" class="sr-only">
+                  {{ kindLabel(_packKinds.get(packScript.id)) }}
+                </span>
+              </span>
+              <span class="script-picker-detail">{{ packDetail(packScript) }}</span>
             </button>
           </div>
         </template>
@@ -766,7 +878,7 @@ onUnmounted(() => {
             @click="_pickerOpen = false"
           />
           <div
-            class="absolute top-full left-0 z-50 mt-1 flex max-h-[60dvh] w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
+            class="absolute top-full left-0 z-50 mt-1 flex max-h-[60dvh] w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
             data-testid="script-picker-menu"
             role="menu"
             :aria-label="t('pine.editor.openScript')"
@@ -795,7 +907,24 @@ onUnmounted(() => {
                 role="menuitem"
                 @click="onPickSaved(script.id)"
               >
+                <PhCrosshair
+                  v-if="_savedKinds.get(script.id) === 'strategy'"
+                  :size="15"
+                  class="shrink-0 text-muted"
+                  :title="kindLabel('strategy')"
+                  aria-hidden="true"
+                />
+                <PhChartLine
+                  v-else-if="_savedKinds.get(script.id) === 'indicator'"
+                  :size="15"
+                  class="shrink-0 text-muted"
+                  :title="kindLabel('indicator')"
+                  aria-hidden="true"
+                />
                 <span class="min-w-0 flex-1 truncate">{{ script.name }}</span>
+                <span v-if="_savedKinds.get(script.id)" class="sr-only">
+                  {{ kindLabel(_savedKinds.get(script.id)) }}
+                </span>
                 <PhCheck v-if="script.id === pine.activeId" :size="16" aria-hidden="true" />
               </button>
             </template>
@@ -811,7 +940,58 @@ onUnmounted(() => {
               role="menuitem"
               @click="onPickSample(sample.id)"
             >
+              <PhCrosshair
+                v-if="_sampleKinds.get(sample.id) === 'strategy'"
+                :size="15"
+                class="shrink-0 text-muted"
+                :title="kindLabel('strategy')"
+                aria-hidden="true"
+              />
+              <PhChartLine
+                v-else-if="_sampleKinds.get(sample.id) === 'indicator'"
+                :size="15"
+                class="shrink-0 text-muted"
+                :title="kindLabel('indicator')"
+                aria-hidden="true"
+              />
               <span class="min-w-0 flex-1 truncate">{{ sample.name }}</span>
+              <span v-if="_sampleKinds.get(sample.id)" class="sr-only">
+                {{ kindLabel(_sampleKinds.get(sample.id)) }}
+              </span>
+            </button>
+            <p class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase">
+              {{ t("pine.editor.freePackGroup") }}
+            </p>
+            <button
+              v-for="packScript in FREE_PACK_SCRIPTS"
+              :key="packScript.id"
+              type="button"
+              class="script-picker-row script-picker-row--stacked"
+              :data-testid="`script-picker-sample-${packScript.id}`"
+              role="menuitem"
+              @click="onPickSample(packScript.id)"
+            >
+              <span class="flex w-full min-w-0 items-center gap-2">
+                <PhCrosshair
+                  v-if="_packKinds.get(packScript.id) === 'strategy'"
+                  :size="15"
+                  class="shrink-0 text-muted"
+                  :title="kindLabel('strategy')"
+                  aria-hidden="true"
+                />
+                <PhChartLine
+                  v-else-if="_packKinds.get(packScript.id) === 'indicator'"
+                  :size="15"
+                  class="shrink-0 text-muted"
+                  :title="kindLabel('indicator')"
+                  aria-hidden="true"
+                />
+                <span class="min-w-0 flex-1 truncate">{{ packScript.name }}</span>
+                <span v-if="_packKinds.get(packScript.id)" class="sr-only">
+                  {{ kindLabel(_packKinds.get(packScript.id)) }}
+                </span>
+              </span>
+              <span class="script-picker-detail">{{ packDetail(packScript) }}</span>
             </button>
           </div>
         </template>
@@ -923,22 +1103,39 @@ onUnmounted(() => {
       class="flex items-start gap-2 max-[1100px]:flex-col"
       :class="_compactHeader ? 'min-h-0 flex-1' : ''"
     >
+      <!-- Editor and console are one docked panel: code on top, the
+           console as the panel's bottom strip, nothing between them.
+           The panel owns the frame, so the editor renders unframed
+           and the console strip carries only the seam line. The
+           run/status lines stay below the whole panel. -->
       <div
-        class="min-w-0 flex-1 max-[1100px]:w-full"
-        :class="_compactHeader ? 'flex min-h-0 flex-col max-[1100px]:h-full' : ''"
+        class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[var(--radius-card)] border border-border max-[1100px]:w-full"
+        :class="_compactHeader ? 'min-h-0 max-[1100px]:h-full' : ''"
       >
-        <CodeEditor
-          ref="_editor"
-          :model-value="pine.source"
-          :theme="settings.editorTheme"
-          :errors="_errors"
-          :breakpoints="pine.breakpoints"
-          :halt-line="pine.debugHalt?.line ?? undefined"
-          :height="props.overlay ? 320 : 280"
-          :fill-height="_compactHeader"
-          @update:model-value="pine.setSource"
-          @cursor="onCursor"
-          @toggle-breakpoint="pine.toggleBreakpoint"
+        <div :class="_compactHeader ? 'flex min-h-0 flex-1 flex-col' : ''">
+          <CodeEditor
+            ref="_editor"
+            :model-value="pine.source"
+            :theme="settings.editorTheme"
+            :errors="_errors"
+            :breakpoints="pine.breakpoints"
+            :halt-line="pine.debugHalt?.line ?? undefined"
+            :height="props.overlay ? 320 : 280"
+            :fill-height="_compactHeader"
+            :framed="false"
+            @update:model-value="pine.setSource"
+            @cursor="onCursor"
+            @toggle-breakpoint="pine.toggleBreakpoint"
+          />
+        </div>
+        <PineConsole
+          :model="_consoleModel"
+          :logs-total="_result?.logsTotal ?? 0"
+          :logs-capped="_result?.logsCapped ?? false"
+          :logs-cap="MAX_PINE_LOG_ENTRIES"
+          :open="_consoleOpen"
+          @update:open="_consoleOpen = $event"
+          @jump="jumpToError"
         />
       </div>
       <div
@@ -961,16 +1158,6 @@ onUnmounted(() => {
       @step="onDebugStep"
       @run-to-bar="onDebugRunToBar"
       @stop="pine.stopDebug"
-    />
-
-    <PineConsole
-      :model="_consoleModel"
-      :logs-total="_result?.logsTotal ?? 0"
-      :logs-capped="_result?.logsCapped ?? false"
-      :logs-cap="MAX_PINE_LOG_ENTRIES"
-      :open="_consoleOpen"
-      @update:open="_consoleOpen = $event"
-      @jump="jumpToError"
     />
 
     <p v-if="_dragActive" class="text-[12px] text-accent" data-testid="script-drop-hint">
@@ -1112,9 +1299,15 @@ onUnmounted(() => {
 }
 
 /* Same row geometry as the layout picker's rows, so every "pick the
-   active entry" list in the app reads and taps the same way. */
+   active entry" list in the app reads and taps the same way. flex:
+   none is load-bearing: the menu is a height-capped scroll column,
+   and a shrinkable row whose detail line wraps gets compressed to
+   fewer lines than its content — the wrapped line then paints over
+   the next row instead of pushing it down. Rows size to their
+   content and the menu scrolls. */
 .script-picker-row {
   display: flex;
+  flex: none;
   width: 100%;
   min-height: 36px;
   align-items: center;
@@ -1128,6 +1321,23 @@ onUnmounted(() => {
 
 .script-picker-row:hover {
   background: var(--color-surface-muted);
+}
+
+/* Pack rows stack the metadata line under the name instead of
+   squeezing it into the name's line, where it would truncate. */
+.script-picker-row--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.125rem;
+  padding-top: 0.375rem;
+  padding-bottom: 0.375rem;
+}
+
+.script-picker-detail {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--color-muted);
+  white-space: normal;
 }
 
 @media (max-width: 1100px) {

@@ -33,12 +33,24 @@ describe("renderGuideMarkdown", () => {
 
   it("renders a fenced block verbatim, without inline markup", () => {
     const html = renderGuideMarkdown(
-      "Before.\n\n```latex\nr_i = \\frac{a}{b} ** raw\nsecond <line>\n```\n\nAfter.",
+      "Before.\n\n```\nr_i = \\frac{a}{b} ** raw\nsecond <line>\n```\n\nAfter.",
     )
     expect(html).toContain("<pre><code>r_i = \\frac{a}{b} ** raw\nsecond &lt;line&gt;</code></pre>")
     expect(html).toContain("<p>Before.</p>")
     expect(html).toContain("<p>After.</p>")
     expect(html).not.toContain("<strong>")
+  })
+
+  it("typesets a latex fence with KaTeX instead of showing the source", () => {
+    const html = renderGuideMarkdown("Before.\n\n```latex\nr_i = \\frac{a}{b}\n```\n\nAfter.")
+    expect(html).toContain('<div class="guide-math">')
+    expect(html).toContain('class="katex"')
+    // No verbatim source block: KaTeX keeps the TeX only inside its
+    // accessibility annotation, never as visible text.
+    expect(html).not.toContain("<pre>")
+    // A formula KaTeX could not parse would carry its error marker;
+    // the guide's definition must never ship in that state.
+    expect(html).not.toContain("katex-error")
   })
 
   it("closes an unterminated fence at the end of the input", () => {
@@ -61,6 +73,15 @@ describe("user guides", () => {
       expect(html).toContain("<h1>")
       expect(html).toContain("<h2>")
       expect(html).toContain("<li>")
+    }
+  })
+
+  it("both guides typeset the STERN definition instead of showing its source", () => {
+    for (const guide of [guideEn, guideDe]) {
+      const html = renderGuideMarkdown(guide)
+      expect(html).toContain('<div class="guide-math">')
+      expect(html).toContain('class="katex"')
+      expect(html).not.toContain("katex-error")
     }
   })
 })

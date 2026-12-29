@@ -1,0 +1,250 @@
+// Every free-pack script must run through the app's own Pine path with
+// no errors over the reference data set, and must produce the series /
+// drawing counts recorded when the pack was ported. The counts pin the
+// shipped sources: editing a .pine file under src/web/pine/free-pack
+// changes the author's script (or, for the five strategy readings, the
+// programme's tested reading), so a count change here is a deliberate
+// act, never drift. The five strategies are additionally pinned on
+// their closed-trade counts and on determinism: two runs over the same
+// data must agree on everything except the wall-clock elapsedMs.
+//
+// Reference data: the engine-test BTCUSDT 1h candles (2,000 bars), the
+// same file the corpus baseline runs against.
+import { readFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
+
+import { describe, expect, it } from "vitest"
+
+import { PINE_PROTOCOL_VERSION, type PineCandle } from "../src/shared/pine.js"
+import { runPineScript } from "../src/shared/pine-runner.js"
+import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from "../src/web/pine/sample-scripts.js"
+import { scriptKindOf, type ScriptKind } from "../src/web/pine/script-kind.js"
+
+const CSV = join(homedir(), "workspace/tv-clone/engine-test/candles_btcusdt_1h.csv")
+
+function loadCandles(): PineCandle[] {
+  return readFileSync(CSV, "utf8")
+    .trim()
+    .split("\n")
+    .slice(1)
+    .map((line) => {
+      const [time, open, high, low, close, volume] = line.split(",")
+      return {
+        time: Date.parse(time as string),
+        open: Number(open),
+        high: Number(high),
+        low: Number(low),
+        close: Number(close),
+        volume: Number(volume),
+      }
+    })
+}
+
+const EXPECTED: Readonly<Record<string, { series: number; drawings: number }>> = {
+  "pack-squeeze-momentum": { series: 2, drawings: 0 },
+  "pack-ut-bot-alerts": { series: 4, drawings: 0 },
+  "pack-msb-order-block": { series: 0, drawings: 204 },
+  "pack-sr-channels": { series: 6, drawings: 6 },
+  "pack-high-volume-boxes": { series: 4, drawings: 44 },
+  "pack-volume-profile-fixed-range": { series: 0, drawings: 50 },
+  "pack-macd-custom-mtf": { series: 5, drawings: 0 },
+  "pack-adx-di": { series: 4, drawings: 0 },
+  "pack-cm-ultimate-ma-mtf-v4": { series: 4, drawings: 0 },
+  "pack-alphatrend": { series: 4, drawings: 0 },
+  "pack-supertrend": { series: 7, drawings: 0 },
+  "pack-pivot-point-supertrend": { series: 8, drawings: 0 },
+  "pack-macd-zero-cross-state": { series: 2, drawings: 0 },
+  "pack-candlestick-trend-confirmed": { series: 1, drawings: 0 },
+  "pack-pivot-filtered-break": { series: 2, drawings: 0 },
+  "pack-hull-suite-state": { series: 1, drawings: 0 },
+  "pack-parabolic-sar-state": { series: 1, drawings: 0 },
+}
+
+// The pack's strategy readings, pinned on the closed trades the tester
+// run produces over the reference data and on whether the window ends
+// with a position still open.
+const STRATEGY_EXPECTED: Readonly<Record<string, { trades: number; openPosition: boolean }>> = {
+  "pack-macd-zero-cross-state": { trades: 39, openPosition: false },
+  "pack-candlestick-trend-confirmed": { trades: 83, openPosition: true },
+  "pack-pivot-filtered-break": { trades: 10, openPosition: false },
+  "pack-hull-suite-state": { trades: 45, openPosition: false },
+  "pack-parabolic-sar-state": { trades: 65, openPosition: true },
+}
+
+describe("free pack scripts run clean through the app runner", () => {
+  const candles = loadCandles()
+
+  it("pack contains exactly the expected scripts", () => {
+    expect(FREE_PACK_SCRIPTS.map((script) => script.id).sort()).toEqual(
+      Object.keys(EXPECTED).sort(),
+    )
+  })
+
+  for (const script of FREE_PACK_SCRIPTS) {
+    it(script.id, { timeout: 240_000 }, () => {
+      const result = runPineScript({
+        protocolVersion: PINE_PROTOCOL_VERSION,
+        source: script.source,
+        symbol: "BTCUSDT",
+        timeframe: "60",
+        candles,
+        inputs: {},
+      })
+      const expected = EXPECTED[script.id] as { series: number; drawings: number }
+      expect(result.errors).toEqual([])
+      expect(result.barsProcessed).toBe(candles.length)
+      expect(result.series.length).toBe(expected.series)
+      expect(result.drawings.length).toBe(expected.drawings)
+    })
+  }
+})
+
+describe("free pack strategies produce complete, deterministic tester runs", () => {
+  const candles = loadCandles()
+  const strategies = FREE_PACK_SCRIPTS.filter((script) => script.id in STRATEGY_EXPECTED)
+
+  it("pack contains exactly the expected strategies", () => {
+    expect(strategies.map((script) => script.id).sort()).toEqual(
+      Object.keys(STRATEGY_EXPECTED).sort(),
+    )
+  })
+
+  // elapsedMs is wall-clock, not strategy output; everything else in
+  // the result must be identical between two runs over the same data.
+  const fingerprint = (result: unknown): string =>
+    JSON.stringify(result, (key, value) => (key === "elapsedMs" ? undefined : value))
+
+  for (const script of strategies) {
+    it(script.id, { timeout: 240_000 }, () => {
+      const run = () =>
+        runPineScript({
+          protocolVersion: PINE_PROTOCOL_VERSION,
+          source: script.source,
+          symbol: "BTCUSDT",
+          timeframe: "60",
+          candles,
+          inputs: {},
+        })
+      const first = run()
+      const second = run()
+      const expected = STRATEGY_EXPECTED[script.id] as {
+        trades: number
+        openPosition: boolean
+      }
+      expect(first.errors).toEqual([])
+      expect(first.barsProcessed).toBe(candles.length)
+      expect(first.trades.length).toBe(expected.trades)
+      expect(first.openPosition !== undefined).toBe(expected.openPosition)
+      expect(fingerprint(second)).toBe(fingerprint(first))
+    })
+  }
+})
+
+// The picker's kind marks and metadata lines are pinned here so the
+// no-fabrication rule is mechanical, not a promise: the kind must
+// match the source's own declaration, the parameters string must
+// match the recorded shipped defaults exactly, every number in it
+// must occur in the shipped source, symbols/timeframes stay unset
+// (no original in the pack states either), and no field may carry
+// performance language.
+const EXPECTED_KIND: Readonly<Record<string, ScriptKind>> = {
+  "pack-squeeze-momentum": "indicator",
+  "pack-ut-bot-alerts": "indicator",
+  "pack-msb-order-block": "indicator",
+  "pack-sr-channels": "indicator",
+  "pack-high-volume-boxes": "indicator",
+  "pack-volume-profile-fixed-range": "indicator",
+  "pack-macd-custom-mtf": "indicator",
+  "pack-adx-di": "indicator",
+  "pack-cm-ultimate-ma-mtf-v4": "indicator",
+  "pack-alphatrend": "indicator",
+  "pack-supertrend": "indicator",
+  "pack-pivot-point-supertrend": "indicator",
+  "pack-macd-zero-cross-state": "strategy",
+  "pack-candlestick-trend-confirmed": "strategy",
+  "pack-pivot-filtered-break": "strategy",
+  "pack-hull-suite-state": "strategy",
+  "pack-parabolic-sar-state": "strategy",
+}
+
+const EXPECTED_PARAMETERS: Readonly<Record<string, string>> = {
+  "pack-squeeze-momentum": "BB Length 20 · BB MultFactor 2.0 · KC Length 20 · KC MultFactor 1.5",
+  "pack-ut-bot-alerts": "Key Value 1 · ATR Period 10",
+  "pack-msb-order-block": "ZigZag Length 9 · Fib Factor 0.33",
+  "pack-sr-channels": "Pivot Period 10 · Max Channel Width 5% · Max S/R 6 · Loopback 290",
+  "pack-high-volume-boxes": "Lookback Period 20 · Delta Volume Filter Length 2 · Box Width 1",
+  "pack-volume-profile-fixed-range": "Number of Bars 150 · Row Size 24 · Value Area 70%",
+  "pack-macd-custom-mtf": "Fast Length 12 · Slow Length 26 · Signal Length 9 · Custom Timeframe 60",
+  "pack-adx-di": "Length 14 · Threshold 20",
+  "pack-cm-ultimate-ma-mtf-v4": "Fast MA Length 20 (SMA) · Slow MA Length 50 (SMA)",
+  "pack-alphatrend": "Multiplier 1 · Common Period 14",
+  "pack-supertrend": "ATR Period 10 · ATR Multiplier 3.0",
+  "pack-pivot-point-supertrend": "Pivot Point Period 2 · ATR Factor 3 · ATR Period 10",
+  "pack-macd-zero-cross-state":
+    "Fast 12 · Slow 26 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+  "pack-candlestick-trend-confirmed":
+    "Hull Confirmation 20 · MACD 12/26/9 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+  "pack-pivot-filtered-break":
+    "Mode Break · Monthly Pivots · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+  "pack-hull-suite-state":
+    "Mode HMA · Length 55 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+  "pack-parabolic-sar-state":
+    "SAR Start 0.02 · Increment 0.02 · Max 0.20 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+}
+
+const PERFORMANCE_LANGUAGE =
+  /\b(best|profit|profits|edge|guarantee|guaranteed|returns?|win rate)\b/i
+
+describe("free pack picker kind marks and recommendation metadata", () => {
+  it("every pack entry's kind matches its own declaration", () => {
+    for (const script of FREE_PACK_SCRIPTS) {
+      expect(scriptKindOf(script.source), script.id).toBe(EXPECTED_KIND[script.id])
+    }
+  })
+
+  it("sample kinds resolve from their declarations", () => {
+    const byId = new Map(SAMPLE_SCRIPTS.map((entry) => [entry.id, scriptKindOf(entry.source)]))
+    expect(byId.get("ema-rsi")).toBe("indicator")
+    expect(byId.get("ema-cross-strategy")).toBe("strategy")
+    expect(byId.get("ema-50-200-strategy")).toBe("strategy")
+  })
+
+  for (const script of FREE_PACK_SCRIPTS) {
+    it(`${script.id} metadata traces to its source`, () => {
+      const rec = script.recommendation
+      // No original in the pack states a symbol or timeframe
+      // recommendation; both fields stay unset rather than filled.
+      expect(rec.symbols).toBeUndefined()
+      expect(rec.timeframes).toBeUndefined()
+      expect(rec.parameters).toBe(EXPECTED_PARAMETERS[script.id])
+      // Every number shown must occur in the shipped source: an
+      // invented default cannot pass this.
+      for (const token of rec.parameters?.match(/\d+(?:\.\d+)?/g) ?? []) {
+        expect(script.source.includes(token), `${script.id}: ${token}`).toBe(true)
+      }
+      for (const field of [rec.symbols, rec.timeframes, rec.parameters]) {
+        if (field !== undefined) {
+          expect(field).not.toMatch(PERFORMANCE_LANGUAGE)
+        }
+      }
+    })
+  }
+})
+
+describe("scriptKindOf", () => {
+  it("reads the declaration, not the name or the body", () => {
+    expect(scriptKindOf('strategy("S", overlay=true)\nstrategy.entry("L", strategy.long)')).toBe(
+      "strategy",
+    )
+    expect(scriptKindOf('indicator("I", overlay=true)')).toBe("indicator")
+    expect(scriptKindOf('study("Old", overlay=true)')).toBe("indicator")
+    expect(scriptKindOf('library("L")')).toBeUndefined()
+    expect(scriptKindOf("plot(close)")).toBeUndefined()
+    expect(scriptKindOf('strategy.entry("L", strategy.long)')).toBeUndefined()
+  })
+
+  it("ignores commented-out declarations", () => {
+    expect(scriptKindOf('// strategy("Old")\nindicator("I")')).toBe("indicator")
+  })
+})

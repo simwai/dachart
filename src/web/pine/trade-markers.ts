@@ -190,12 +190,14 @@ function entryMarker(trade: PineTradeView, showTag: boolean, anchors: AnchorLook
 // An exit shares its bar with the next entry on a reversing strategy,
 // so it gets a shape entries never use, its own colour, and a label
 // naming the close and the trade's result: that is what makes it read
-// as an exit. Its side of the anchor is the trade's own side -- under
-// the smoothed close for a long, over it for a short, the same side
-// as the entry. (The exit originally sat on the opposite side; that
-// was Simon's own earlier mistake, corrected 2026-12-28.) Same-side
-// neighbours are the marker unit placer's problem: it stacks whole
-// units outward, so a stacked entry and exit stay legible.
+// as an exit. Its side of the anchor is the opposite of its entry's:
+// over the smoothed close for a long exit, under it for a short exit
+// -- the Octopus template's placement. (Marker correction v2 coded
+// the exits same-side as the entries, from a statement Simon has
+// since retracted; his 2026-12-29 correction restores the opposite
+// sides.) A same-bar neighbour on the exit's side -- the next entry
+// of a reversal -- is the marker unit placer's problem: it stacks
+// whole units outward, so a stacked entry and exit stay legible.
 function exitMarker(
   trade: PineTradeView,
   showExitLabels: boolean,
@@ -206,7 +208,7 @@ function exitMarker(
   return {
     timeMs: trade.exitTimeMs,
     anchorPrice: anchors.at(trade.exitBarIndex, trade.exitTimeMs, trade.exitPrice),
-    placement: long ? "below" : "above",
+    placement: long ? "above" : "below",
     shape: "circle",
     color: long ? LONG_EXIT_COLOR : SHORT_EXIT_COLOR,
     text: showExitLabels ? `${label} (${formatPnl(trade.pnl)})` : "",
@@ -243,12 +245,13 @@ export interface TradeMarkerOptions {
 /**
  * The markers for one applied run: entries and exits of every closed
  * trade, plus the open position's entry. Every glyph anchors to the
- * invisible smoothed close at its bar and sits on its trade's side of
- * it -- an up arrow under it for a long entry, a circle under it for
- * the long exit, both mirrored over it for a short — the marker style
- * of Simon's Pine strategy template. Non-strategy runs have no fills
- * to mark. An entry the script names with its own label keeps its
- * arrow but not its tag: one entry, one name.
+ * invisible smoothed close at its bar: entries sit on the trade's
+ * side of it (an up arrow under it for a long entry, a down arrow
+ * over it for a short entry) and exits on the opposite side (a circle
+ * over it for the long exit, under it for the short exit) — the
+ * marker style of Simon's Pine strategy template. Non-strategy runs
+ * have no fills to mark. An entry the script names with its own label
+ * keeps its arrow but not its tag: one entry, one name.
  */
 export function buildTradeMarkers(
   result: PineRunResult,

@@ -24,7 +24,6 @@ import {
   resolvePanelSnap,
   type PanelSnap,
 } from "../pine/bottom-panel-height.js"
-import { buildTesterPicker, scriptIdFromTesterKey } from "../pine/tester-picker.js"
 import { useLayoutMode } from "../composables/use-layout-mode.js"
 import { useTesterSelectionStore } from "../stores/tester-selection-store.js"
 import PineTables from "./pine-tables.vue"
@@ -42,22 +41,14 @@ export interface TesterPanelEntry {
   readonly source: CandleSource | undefined
   /**
    * The tester window stored on the strategy's layout instance;
-   * absent = the full range. Standalone entries carry none and keep
-   * their selection inside the tester instead.
+   * absent = the full range.
    */
   readonly testerRange?: TesterRangeSelection | undefined
   /**
    * The tester property overrides stored on the strategy's layout
-   * instance; absent = the script's declared values. Standalone
-   * entries carry the session's overrides instead.
+   * instance; absent = the script's declared values.
    */
   readonly testerProperties?: TesterProperties | undefined
-  /**
-   * A run the tester picker started for a saved script that is not
-   * plotted on the chart. Standalone entries never govern the chart,
-   * so the tester-selection publishing skips them.
-   */
-  readonly standalone?: boolean
 }
 
 export interface TablesPanelEntry {
@@ -74,11 +65,6 @@ interface Props {
   /** The layout the entries belong to; the panel's selection is
    * remembered per layout, so it needs the layout's identity. */
   layoutId?: string | undefined
-  /** Saved scripts the tester picker offers below the chart's own
-   * strategies; picking one emits `pickSaved` for the parent to run. */
-  savedScripts?: readonly { readonly id: string; readonly name: string }[] | undefined
-  /** Why the last saved-script pick produced no tester entry. */
-  standaloneNote?: string | undefined
 }
 
 const props = defineProps<Props>()
@@ -86,7 +72,6 @@ const props = defineProps<Props>()
 const { t } = useI18n()
 
 const emit = defineEmits<{
-  pickSaved: [scriptId: string]
   testerRangeChange: [key: string, range: TesterRangeSelection]
   testerPropertiesChange: [key: string, properties: TesterProperties]
 }>()
@@ -123,33 +108,21 @@ function persistSelection(next: PanelSelection): void {
 const _testers = computed(() =>
   props.entries.filter((entry): entry is TesterPanelEntry => entry.kind === "tester"),
 )
+
+// The heading menu's choices are the tester entries themselves:
+// the strategies on the chart, in chart order.
+const _strategyOptions = computed(() =>
+  _testers.value.map((tester) => ({ key: tester.key, name: tester.name })),
+)
 const _tablesEntries = computed(() =>
   props.entries.filter((entry): entry is TablesPanelEntry => entry.kind === "tables"),
 )
 
-const _standaloneTester = computed(() => _testers.value.find((tester) => tester.standalone))
-
-const _picker = computed(() =>
-  buildTesterPicker({
-    chartTesters: _testers.value
-      .filter((tester) => !tester.standalone)
-      .map((tester) => ({ key: tester.key, name: tester.name })),
-    savedScripts: props.savedScripts ?? [],
-    standalone:
-      _standaloneTester.value === undefined
-        ? undefined
-        : { key: _standaloneTester.value.key, name: _standaloneTester.value.name },
-  }),
-)
-
-// The tester section exists when the chart carries a strategy or
-// when saved scripts give the picker something to run: a layout
-// without a plotted strategy still gets a working tester.
+// The tester section exists when the chart carries a strategy:
+// the tester governs a strategy chosen on the chart, never one
+// picked inside the panel.
 const _sections = computed(() =>
-  buildPanelSections(
-    _testers.value.length > 0 || (props.savedScripts?.length ?? 0) > 0,
-    _tablesEntries.value,
-  ),
+  buildPanelSections(_testers.value.length > 0, _tablesEntries.value),
 )
 
 const _activeSectionKey = computed(() =>
@@ -215,7 +188,7 @@ const _panelStyle = computed(() =>
 )
 
 function headerHeightPx(): number {
-  return _handleEl.value?.offsetHeight ?? 24
+  return _handleEl.value?.offsetHeight ?? 16
 }
 
 function onHandlePointerDown(event: PointerEvent): void {
@@ -371,20 +344,12 @@ const testerSelection = useTesterSelectionStore()
 // resolved key, not the raw stored pick, because a removed
 // strategy's pick falls back here first and the chart must follow
 // the fallback, not the stale key.
-// A standalone pick governs nothing on the chart: while it is the
-// active tester the chart shows every governed strategy again,
-// because blending follows the panel's pick and the standalone is
-// not one of the chart's strategies.
 watch(
   () => {
-    const active = _activeTester.value
-    const standaloneActive = active?.standalone === true
     return {
       layoutId: props.layoutId,
-      strategyKeys: standaloneActive
-        ? []
-        : _testers.value.filter((tester) => !tester.standalone).map((tester) => tester.key),
-      activeStrategyKey: standaloneActive ? undefined : active?.key,
+      strategyKeys: _testers.value.map((tester) => tester.key),
+      activeStrategyKey: _activeTester.value?.key,
     }
   },
   (state) => {
@@ -404,11 +369,6 @@ onBeforeUnmount(() => {
 // height.
 const _showTabs = computed(() => _sections.value.length > 1)
 
-// One chart strategy and nothing saved needs no picker: its tester
-// already heads itself with the strategy's name. The dropdown exists
-// for choosing between several, as in TradingView's tester.
-const _showStrategySelect = computed(() => _picker.value.showPicker)
-
 const _tabButtons = ref<(HTMLButtonElement | undefined)[]>([])
 
 function bindTabButton(index: number, el: unknown): void {
@@ -418,6 +378,13 @@ function bindTabButton(index: number, el: unknown): void {
 
 function selectSection(key: string): void {
   persistSelection({ ..._selection.value, sectionKey: key })
+}
+
+// A heading pick is the same stored selection the chart already
+// follows; the panel re-renders from the picked entry's stored
+// run, so switching strategies never re-runs one.
+function selectStrategy(key: string): void {
+  persistSelection({ ..._selection.value, strategyKey: key })
 }
 
 // The tables tabs are captioned with the view name alone, so the
@@ -449,32 +416,6 @@ function onTabKeydown(event: KeyboardEvent): void {
   }
   selectSection(target.key)
   _tabButtons.value[next]?.focus()
-}
-
-// The saved pick the parent is still running: once its standalone
-// entry lands in the entries, the pick becomes the stored selection
-// like any chart strategy's.
-const _pendingSavedKey = ref<string | undefined>(undefined)
-
-watch(_testers, (testers) => {
-  const pending = _pendingSavedKey.value
-  if (pending !== undefined && testers.some((tester) => tester.key === pending)) {
-    _pendingSavedKey.value = undefined
-    persistSelection({ ..._selection.value, strategyKey: pending })
-  }
-})
-
-function onStrategyChange(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
-  if (_testers.value.some((tester) => tester.key === value)) {
-    persistSelection({ ..._selection.value, strategyKey: value })
-    return
-  }
-  const scriptId = scriptIdFromTesterKey(value)
-  if (scriptId !== undefined) {
-    _pendingSavedKey.value = value
-    emit("pickSaved", scriptId)
-  }
 }
 </script>
 
@@ -545,63 +486,21 @@ function onStrategyChange(event: Event): void {
       </button>
     </div>
     <template v-if="_activeSection?.kind === 'tester'">
-      <div v-if="_showStrategySelect" class="flex items-center gap-2">
-        <span class="text-[12px] text-muted" aria-hidden="true">{{
-          t("pine.panel.strategy")
-        }}</span>
-        <select
-          :value="_activeTester?.key"
-          data-testid="tester-strategy-select"
-          :aria-label="t('pine.panel.activeStrategy')"
-          class="h-8 min-w-0 rounded-md border border-border bg-surface-muted px-1.5 py-0 text-[13px] text-fg"
-          @change="onStrategyChange"
-        >
-          <template v-if="_picker.savedOptions.length > 0">
-            <optgroup v-if="_picker.chartOptions.length > 0" :label="t('pine.panel.onChart')">
-              <option v-for="option in _picker.chartOptions" :key="option.key" :value="option.key">
-                {{ option.name }}
-              </option>
-            </optgroup>
-            <optgroup :label="t('pine.panel.savedScripts')">
-              <option v-for="option in _picker.savedOptions" :key="option.key" :value="option.key">
-                {{ option.name }}
-              </option>
-            </optgroup>
-          </template>
-          <option
-            v-for="option in _picker.chartOptions"
-            v-else
-            :key="option.key"
-            :value="option.key"
-          >
-            {{ option.name }}
-          </option>
-        </select>
-      </div>
-      <p
-        v-if="props.standaloneNote"
-        class="text-[12px] text-muted"
-        data-testid="tester-standalone-note"
-      >
-        {{ props.standaloneNote }}
-      </p>
-      <p v-else-if="!_activeTester" class="text-[12px] text-muted" data-testid="tester-picker-hint">
-        {{ t("pine.panel.pickerHint") }}
-      </p>
       <StrategyTester
         v-if="_activeTester"
         :heading="_activeTester.name"
+        :strategies="_strategyOptions"
+        :active-strategy-key="_activeTester.key"
         :result="_activeTester.result"
         :candles="_activeTester.candles"
         :timeframe="_activeTester.timeframe"
         :symbol-id="_activeTester.symbolId"
         :source="_activeTester.source"
-        :tester-range="
-          _activeTester.standalone ? undefined : (_activeTester.testerRange ?? DEFAULT_TESTER_RANGE)
-        "
+        :tester-range="_activeTester.testerRange ?? DEFAULT_TESTER_RANGE"
         :tester-properties="_activeTester.testerProperties"
         @range-change="emit('testerRangeChange', _activeTester.key, $event)"
         @properties-change="emit('testerPropertiesChange', _activeTester.key, $event)"
+        @strategy-change="selectStrategy"
       />
     </template>
     <PineTables
@@ -617,12 +516,13 @@ function onStrategyChange(event: Event): void {
    resizes the panel on every layout, and all that remains visible
    of it in the minimized state. It follows the chart pane resize
    handles' shape (a centred grip that lights up on hover, focus
-   and drag); the visible grip stays slim while the full row is
-   the grab area, so the bar reads quiet but is easy to catch.
+   and drag); the bar is 16px — the full row is the grab area and a
+   tap toggles the snap, so the slim bar stays easy to catch while
+   it costs the phone layout as little height as a header can.
    touch-action stays off so a drag is never stolen by scrolling. */
 .panel-resize-handle {
   display: flex;
-  height: 24px;
+  height: 16px;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -633,8 +533,8 @@ function onStrategyChange(event: Event): void {
 }
 
 .panel-resize-grip {
-  width: 32px;
-  height: 3px;
+  width: 24px;
+  height: 2px;
   border-radius: 999px;
   background: var(--color-border);
 }

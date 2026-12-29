@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   PhArrowsIn,
+  PhArrowsLeftRight,
   PhArrowsOut,
   PhBell,
   PhBookOpen,
@@ -27,10 +28,10 @@ import {
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import { FUNDING_SOURCES, timeframeMs, type SymbolRef } from "../../shared/candle.js"
-import { PINE_PROTOCOL_VERSION, toPineTimeframe, type PineRunResult } from "../../shared/pine.js"
+import { FUNDING_SOURCES, type SymbolRef } from "../../shared/candle.js"
+import { type PineRunResult } from "../../shared/pine.js"
 import type { TesterRangeSelection } from "../../shared/tester-range.js"
-import { toPropertyOverrideRecord, type TesterProperties } from "../../shared/tester-properties.js"
+import { type TesterProperties } from "../../shared/tester-properties.js"
 import {
   gridColumns,
   LEGACY_STUDY_ID,
@@ -50,7 +51,6 @@ import ChartPane from "../components/chart-pane.vue"
 import FeedbackDialog from "../components/feedback-dialog.vue"
 import LayoutBar from "../components/layout-bar.vue"
 import PineEditor from "../components/pine-editor.vue"
-import ReplayBar from "../components/replay-bar.vue"
 import TickerRow from "../components/ticker-row.vue"
 import WatchlistPanel from "../components/watchlist-panel.vue"
 import { useFullscreen } from "../composables/use-fullscreen"
@@ -58,14 +58,13 @@ import { useLayoutMode } from "../composables/use-layout-mode"
 import { usePendingView } from "../composables/use-pending-view"
 import { importGuestWorkspace } from "../guest/guest-migration"
 import AlertsView from "./alerts-view.vue"
+import PaperView from "./paper-view.vue"
 import DocsView from "./docs-view.vue"
 import FeedbackInboxView from "./feedback-inbox-view.vue"
 import McpView from "./mcp-view.vue"
 import ResultsView from "./results-view.vue"
-import { closedRunCandles } from "../pine/replay"
 import { runPaneStudies } from "../pine/run-pane-studies"
 import { collectTableTabs } from "../pine/table-grid"
-import { savedTesterKey, scriptIdFromTesterKey } from "../pine/tester-picker"
 import { useAuthStore } from "../stores/auth-store"
 import { useDrawingStore } from "../stores/drawing-store"
 import { useLayoutStore } from "../stores/layout-store"
@@ -95,6 +94,30 @@ const _activePane = ref(0)
 const _paneGridEl = ref<HTMLElement | undefined>(undefined)
 const { isFullscreen: _isChartFullscreen, toggle: _toggleChartFullscreen } =
   useFullscreen(_paneGridEl)
+
+// The button parks in the bottom chart's plot-area corner, never on
+// its right price-axis strip: parked at the grid's own right edge it
+// covered the bottom pane's last-value tags and blocked axis drags
+// in that corner. Each pane reports its bottom surface's axis width;
+// before the first report lands, a typical axis width stands in so
+// the button never starts out on the strip either.
+const AXIS_WIDTH_FALLBACK_PX = 76
+const _paneAxisWidths = ref<ReadonlyMap<number, number>>(new Map())
+
+function onPaneAxisWidth(index: number, width: number): void {
+  if (_paneAxisWidths.value.get(index) === width) {
+    return
+  }
+  const next = new Map(_paneAxisWidths.value)
+  next.set(index, width)
+  _paneAxisWidths.value = next
+}
+
+const _fullscreenButtonRight = computed(() => {
+  const index = _isPhone.value ? _activePane.value : layout.panes.length - 1
+  const width = _paneAxisWidths.value.get(index) ?? 0
+  return `${(width > 0 ? width : AXIS_WIDTH_FALLBACK_PX) + 8}px`
+})
 
 // Study removal and settings stay with the pane component that owns
 // the applied results and the settings sheet; the phone menu reaches
@@ -166,120 +189,8 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
     tables: tab.tables,
   }))
   const entries: BottomPanelEntry[] = [...testers, ...tables]
-  if (_standaloneTester.value !== undefined) {
-    entries.splice(testers.length, 0, _standaloneTester.value)
-  }
   return entries
 })
-
-const _standaloneTester = ref<TesterPanelEntry | undefined>(undefined)
-const _standaloneNote = ref<string | undefined>(undefined)
-
-// Saved scripts the tester picker offers below the chart's own
-// strategies: a script already running on a visible pane is not
-// offered twice.
-const _savedScriptOptions = computed(() => {
-  const paneIndexes = _isPhone.value ? [_activePane.value] : layout.panes.map((_, index) => index)
-  const onChart = new Set<string>()
-  for (const index of paneIndexes) {
-    const pane = layout.panes[index]
-    if (!pane) {
-      continue
-    }
-    for (const study of studiesOfPane(pane)) {
-      if (study.scriptId !== undefined) {
-        onChart.add(study.scriptId)
-      }
-    }
-  }
-  return pine.scripts
-    .filter((script) => !onChart.has(script.id))
-    .map((script) => ({ id: script.id, name: script.name }))
-})
-
-/**
- * Run a saved script for the tester alone: the run is marked as a
- * bare pane run, so its result lands under a one-off id the layout
- * never references and nothing is plotted; the tester entry is
- * assembled here from the run instead. The run follows the house
- * candle rules -- closed bars only, ending at the replay cutoff
- * while a replay runs.
- */
-async function runSavedStrategy(scriptId: string, properties?: TesterProperties): Promise<void> {
-  const token = auth.accessToken
-  const script = pine.scripts.find((entry) => entry.id === scriptId)
-  const pane = layout.panes[_activePane.value]
-  if (!script || !pane) {
-    return
-  }
-  _standaloneNote.value = undefined
-  await market.loadSeries(token, pane)
-  const pineTimeframe = toPineTimeframe(pane.timeframe)
-  if (!pineTimeframe) {
-    return
-  }
-  const barMs = timeframeMs(pane.timeframe) ?? 0
-  const candles = closedRunCandles(
-    market.seriesFor(pane),
-    barMs,
-    Date.now(),
-    replay.active ? replay.cutoffMs : undefined,
-  )
-  if (candles.length === 0) {
-    _standaloneNote.value = t("chart.notes.noClosedBars", {
-      symbol: pane.symbolId,
-      name: script.name,
-    })
-    return
-  }
-  pine.setTargetPane(_activePane.value)
-  pine.markRunPane(_activePane.value)
-  await pine.run({
-    protocolVersion: PINE_PROTOCOL_VERSION,
-    source: script.source,
-    symbol: pane.symbolId,
-    timeframe: pineTimeframe,
-    candles,
-    inputs: {},
-    ...(properties !== undefined ? { properties: toPropertyOverrideRecord(properties) } : {}),
-  })
-  const result = pine.result
-  if (pine.status !== "done" || !result) {
-    _standaloneNote.value = pine.error ?? t("chart.notes.couldNotRun", { name: script.name })
-    return
-  }
-  if (result.meta?.kind !== "strategy") {
-    _standaloneTester.value = undefined
-    _standaloneNote.value = t("chart.notes.notStrategy", { name: script.name })
-    return
-  }
-  _standaloneTester.value = {
-    kind: "tester",
-    key: savedTesterKey(scriptId),
-    name: result.meta.title,
-    result,
-    candles: pine.runCandles,
-    timeframe: pane.timeframe,
-    symbolId: FUNDING_SOURCES.includes(pane.source) ? pane.symbolId : undefined,
-    source: FUNDING_SOURCES.includes(pane.source) ? pane.source : undefined,
-    testerProperties: properties,
-    standalone: true,
-  }
-}
-
-// A standalone result belongs to the pane context it was computed
-// in: switching layout, pane, symbol, source or timeframe retires
-// it instead of letting it pose as a result for the new context.
-watch(
-  () => {
-    const pane = layout.panes[_activePane.value]
-    return pane ? `${_activePane.value}|${pane.symbolId}|${pane.source}|${pane.timeframe}` : ""
-  },
-  () => {
-    _standaloneTester.value = undefined
-    _standaloneNote.value = undefined
-  },
-)
 
 function studyInstanceId(study: PaneStudyInstance): string {
   return study.id ?? LEGACY_STUDY_ID
@@ -289,8 +200,7 @@ function studyInstanceId(study: PaneStudyInstance): string {
  * A tester range pick belongs to the strategy instance it measures:
  * it is written into that instance's layout entry, so the layout
  * save carries it and a layout switch restores it. Keys that do not
- * name a pane instance (standalone tester runs) own no entry and are
- * ignored.
+ * name a pane instance own no entry and are ignored.
  */
 function onTesterRangeChange(key: string, range: TesterRangeSelection): void {
   const separator = key.indexOf(":")
@@ -318,15 +228,8 @@ function onTesterRangeChange(key: string, range: TesterRangeSelection): void {
  * written back and re-run, and the tester re-renders from the new
  * result. An empty override set clears the stored field, so "reset
  * to script values" returns the entry to its pre-properties shape.
- * A standalone key names a saved script instead: its overrides live
- * on the session's tester entry and the script simply re-runs.
  */
 function onTesterPropertiesChange(key: string, properties: TesterProperties): void {
-  const scriptId = scriptIdFromTesterKey(key)
-  if (scriptId !== undefined) {
-    void runSavedStrategy(scriptId, properties)
-    return
-  }
   const separator = key.indexOf(":")
   if (separator < 0) {
     return
@@ -362,6 +265,7 @@ const _mcpOpen = ref(false)
 // opens the guide directly instead of leaving the visitor in the chart.
 const _docsOpen = ref(typeof window !== "undefined" && window.location.hash === "#docs")
 const _alertsOpen = ref(false)
+const _paperOpen = ref(false)
 const _feedbackOpen = ref(false)
 const _feedbackInboxOpen = ref(false)
 const _actionsOpen = ref(false)
@@ -376,6 +280,7 @@ const _overlayOpen = computed(
     _mcpOpen.value ||
     _docsOpen.value ||
     _alertsOpen.value ||
+    _paperOpen.value ||
     _feedbackInboxOpen.value ||
     _sheetOpen.value ||
     (_isCompact.value && (_watchlistOpen.value || _pineOpen.value || _actionsOpen.value)),
@@ -499,8 +404,6 @@ watch(
     const token = auth.accessToken
     if (id !== previousId) {
       replay.exit()
-      _standaloneTester.value = undefined
-      _standaloneNote.value = undefined
     }
     if (id !== undefined && id !== drawing.layoutId) {
       void drawing.attachLayout(token, id)
@@ -705,6 +608,7 @@ function openResults(): void {
   _mcpOpen.value = false
   _docsOpen.value = false
   _alertsOpen.value = false
+  _paperOpen.value = false
   _feedbackInboxOpen.value = false
   _resultsOpen.value = true
 }
@@ -715,6 +619,7 @@ function openDocs(): void {
   _resultsOpen.value = false
   _mcpOpen.value = false
   _alertsOpen.value = false
+  _paperOpen.value = false
   _feedbackInboxOpen.value = false
   _docsOpen.value = true
 }
@@ -725,6 +630,7 @@ function openMcp(): void {
   _resultsOpen.value = false
   _docsOpen.value = false
   _alertsOpen.value = false
+  _paperOpen.value = false
   _feedbackInboxOpen.value = false
   _mcpOpen.value = true
 }
@@ -735,8 +641,20 @@ function openAlerts(): void {
   _resultsOpen.value = false
   _mcpOpen.value = false
   _docsOpen.value = false
+  _paperOpen.value = false
   _feedbackInboxOpen.value = false
   _alertsOpen.value = true
+}
+
+function openPaper(): void {
+  _actionsOpen.value = false
+  _sheetOpen.value = false
+  _resultsOpen.value = false
+  _mcpOpen.value = false
+  _docsOpen.value = false
+  _alertsOpen.value = false
+  _feedbackInboxOpen.value = false
+  _paperOpen.value = true
 }
 
 function openFeedback(): void {
@@ -1002,6 +920,13 @@ function openAuth(mode: "sign-in" | "register"): void {
       />
       <AppButton
         class="shrink-0 max-[1100px]:hidden"
+        :icon="PhArrowsLeftRight"
+        :tooltip="t('paper.title')"
+        testid="paper-button"
+        @click="openPaper"
+      />
+      <AppButton
+        class="shrink-0 max-[1100px]:hidden"
         :icon="PhPlugsConnected"
         :tooltip="t('chart.header.mcpAccess')"
         testid="mcp-button"
@@ -1086,9 +1011,11 @@ function openAuth(mode: "sign-in" | "register"): void {
           :removable="layout.panes.length > 1"
           @activate="_activePane = index"
           @edit-study="onEditStudy(index)"
+          @axis-width="(width) => onPaneAxisWidth(index, width)"
         />
         <AppButton
-          class="absolute right-1 bottom-1 z-20"
+          class="absolute bottom-1 z-20"
+          :style="{ right: _fullscreenButtonRight }"
           :icon="_isChartFullscreen ? PhArrowsIn : PhArrowsOut"
           :tooltip="t(_isChartFullscreen ? 'chart.fullscreen.exit' : 'chart.fullscreen.enter')"
           testid="chart-fullscreen"
@@ -1097,14 +1024,10 @@ function openAuth(mode: "sign-in" | "register"): void {
       </div>
       <WatchlistPanel v-if="_isDesktop" @load="onWatchlistLoad" />
     </div>
-    <ReplayBar v-if="replay.mode !== 'off'" />
     <BottomPanel
-      v-if="_panelEntries.length > 0 || _savedScriptOptions.length > 0"
+      v-if="_panelEntries.length > 0"
       :entries="_panelEntries"
       :layout-id="layout.activeId"
-      :saved-scripts="_savedScriptOptions"
-      :standalone-note="_standaloneNote"
-      @pick-saved="runSavedStrategy"
       @tester-range-change="onTesterRangeChange"
       @tester-properties-change="onTesterPropertiesChange"
     />
@@ -1116,6 +1039,7 @@ function openAuth(mode: "sign-in" | "register"): void {
       :initial-timeframe="_activePaneState?.timeframe"
       @close="_alertsOpen = false"
     />
+    <PaperView v-if="_paperOpen" @close="_paperOpen = false" />
     <McpView v-if="_mcpOpen" @close="_mcpOpen = false" />
     <DocsView v-if="_docsOpen" @close="_docsOpen = false" />
     <FeedbackDialog v-if="_feedbackOpen" @close="_feedbackOpen = false" />
@@ -1272,6 +1196,10 @@ function openAuth(mode: "sign-in" | "register"): void {
         <button type="button" class="sheet-row" data-testid="sheet-alerts" @click="openAlerts">
           <PhBell :size="18" aria-hidden="true" />
           {{ t("chart.header.priceAlerts") }}
+        </button>
+        <button type="button" class="sheet-row" data-testid="sheet-paper" @click="openPaper">
+          <PhArrowsLeftRight :size="18" aria-hidden="true" />
+          {{ t("paper.title") }}
         </button>
         <button type="button" class="sheet-row" data-testid="sheet-mcp" @click="openMcp">
           <PhPlugsConnected :size="18" aria-hidden="true" />
@@ -1444,10 +1372,6 @@ function openAuth(mode: "sign-in" | "register"): void {
     max-height: 100%;
     overflow-y: auto;
   }
-
-  .replay-bar {
-    flex: none;
-  }
 }
 
 @media (max-width: 768px) {
@@ -1481,12 +1405,6 @@ function openAuth(mode: "sign-in" | "register"): void {
   .pane-grid {
     grid-template-rows: minmax(0, 1fr);
     min-height: 0;
-  }
-
-  /* The replay bar is one row of controls: it takes its height out
-     of the same fixed viewport and the pane area flexes around it. */
-  .replay-bar {
-    flex: none;
   }
 }
 

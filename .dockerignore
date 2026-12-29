@@ -1,0 +1,11 @@
+.git
+node_modules
+dist
+dist-server
+data
+.npm
+.cache
+# A local per-environment override must never bake into an image;
+# the website id belongs to the deployment, not the build.
+.env
+.env*.local

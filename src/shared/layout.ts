@@ -83,22 +83,41 @@ export const LEGACY_STUDY_ID = "legacy"
  */
 export function studiesOfPane(pane: PaneState): readonly PaneStudyInstance[] {
   if (pane.studies !== undefined) {
-    let legacyUsed = false
-    return pane.studies.map((study) => {
-      if (study.id !== undefined) {
-        return study
-      }
-      if (!legacyUsed) {
-        legacyUsed = true
-        return { ...study, id: LEGACY_STUDY_ID }
-      }
-      return { ...study, id: `${LEGACY_STUDY_ID}-${study.name}` }
-    })
+    return resolveStudyIds(pane.studies)
   }
   if (pane.study !== undefined) {
     return [{ ...pane.study, id: LEGACY_STUDY_ID }]
   }
   return []
+}
+
+/**
+ * Stamp every entry with the id it answers to. Entries that carry an
+ * id keep it; id-less entries take the legacy fallback for the first
+ * of them and a name suffix for the next, and any further namesakes
+ * (or a collision with an id another entry already carries) get a
+ * counter suffix. The resolved ids must be unique per entry: removal
+ * and applied results key on them, so two entries resolving to one
+ * id would make deleting one study delete its namesakes with it.
+ */
+function resolveStudyIds(studies: readonly PaneStudyInstance[]): readonly PaneStudyInstance[] {
+  const usedIds = new Set(studies.flatMap((study) => (study.id !== undefined ? [study.id] : [])))
+  return studies.map((study) => {
+    if (study.id !== undefined) {
+      return study
+    }
+    let id = LEGACY_STUDY_ID
+    if (usedIds.has(id)) {
+      id = `${LEGACY_STUDY_ID}-${study.name}`
+    }
+    let counter = 2
+    while (usedIds.has(id)) {
+      id = `${LEGACY_STUDY_ID}-${study.name}-${counter}`
+      counter += 1
+    }
+    usedIds.add(id)
+    return { ...study, id }
+  })
 }
 
 /** Panel (non-overlay) studies are the ones the sub-pane cap counts. */
@@ -109,16 +128,18 @@ export function panelStudyCount(studies: readonly PaneStudyInstance[]): number {
 /**
  * The instance list with one instance removed, as fresh objects: a
  * removal writes the survivors back into the layout, whose stored
- * entries are readonly, so they are copied rather than shared. An
- * id-less instance answers to the legacy id, the same resolution
- * studiesOfPane applies when it hands instances out.
+ * entries are readonly, so they are copied rather than shared. The
+ * list is resolved through the same unique-id assignment studiesOfPane
+ * applies, so removing one id-less entry removes exactly that entry —
+ * filtering on the bare legacy fallback would match every id-less
+ * entry at once and delete them all.
  */
 export function studiesWithoutInstance(
   studies: readonly PaneStudyInstance[],
   instanceId: string,
 ): PaneStudyInstance[] {
-  return studies
-    .filter((study) => (study.id ?? LEGACY_STUDY_ID) !== instanceId)
+  return resolveStudyIds(studies)
+    .filter((study) => study.id !== instanceId)
     .map((study) => ({ ...study }))
 }
 
