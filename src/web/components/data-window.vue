@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue"
+import { useI18n } from "vue-i18n"
 
+import { formatNumber } from "../i18n"
+import { formatIsoMinute } from "../time-format"
 import type { HoverBar } from "./candle-chart.vue"
 
 interface Props {
@@ -8,6 +11,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const { t } = useI18n()
 
 const _changePct = computed(() => {
   const bar = props.bar
@@ -26,40 +31,57 @@ const _directionClass = computed(() => {
 })
 
 function formatPrice(value: number): string {
-  return value.toLocaleString("en-US", {
+  return formatNumber(value, {
     minimumFractionDigits: 2,
     maximumFractionDigits: value < 10 ? 4 : 2,
   })
-}
-
-function formatTime(timeMs: number): string {
-  return new Date(timeMs).toISOString().replace("T", " ").slice(0, 16)
 }
 </script>
 
 <template>
   <div
-    class="numeric flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-muted"
+    class="data-window numeric flex flex-nowrap items-baseline gap-x-3 text-xs text-muted"
     data-testid="data-window"
   >
     <template v-if="props.bar">
-      <span>{{ formatTime(props.bar.timeMs) }} UTC</span>
-      <span
+      <span class="shrink-0">{{ formatIsoMinute(props.bar.timeMs) }} UTC</span>
+      <span class="shrink-0"
         >O <span class="text-fg">{{ formatPrice(props.bar.open) }}</span></span
       >
-      <span
+      <span class="shrink-0"
         >H <span class="text-fg">{{ formatPrice(props.bar.high) }}</span></span
       >
-      <span
+      <span class="shrink-0"
         >L <span class="text-fg">{{ formatPrice(props.bar.low) }}</span></span
       >
-      <span
+      <span class="shrink-0"
         >C <span class="text-fg">{{ formatPrice(props.bar.close) }}</span></span
       >
-      <span v-if="_changePct !== undefined" :class="_directionClass">
+      <span v-if="_changePct !== undefined" class="shrink-0" :class="_directionClass">
         {{ _changePct >= 0 ? "+" : "" }}{{ _changePct.toFixed(2) }}%
       </span>
     </template>
-    <span v-else>No data</span>
+    <span v-else>{{ t("chart.dataWindow.noData") }}</span>
   </div>
 </template>
+
+<style scoped>
+/* One line, always: the readout shares the legends' blend-out
+   model, so on a narrow pane the box clips what does not fit
+   instead of wrapping into the chart or sliding under the axis. */
+.data-window {
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+@media (max-width: 560px) {
+  .data-window {
+    gap: 0.5rem;
+    font-size: 11px;
+  }
+
+  .data-window > span:first-child {
+    display: none;
+  }
+}
+</style>

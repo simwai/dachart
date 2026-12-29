@@ -4,15 +4,24 @@
 
 import { PhChartLine, PhCurrencyBtc, PhPlus, PhX } from "@phosphor-icons/vue"
 import { ref } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { SymbolHit } from "../../shared/api-types.js"
-import type { SymbolRef } from "../../shared/candle.js"
+import { sourceDisplayName, type SymbolRef } from "../../shared/candle.js"
 import { useAuthStore } from "../stores/auth-store"
 import { useWatchlistStore } from "../stores/watchlist-store"
 import AppButton from "./app-button.vue"
 import SymbolSearch from "./symbol-search.vue"
 
-const emit = defineEmits<{ load: [ref: SymbolRef] }>()
+interface Props {
+  overlay?: boolean
+}
+
+const props = withDefaults(defineProps<Props>(), { overlay: false })
+
+const emit = defineEmits<{ load: [ref: SymbolRef]; close: [] }>()
+
+const { t } = useI18n()
 
 const auth = useAuthStore()
 const watchlist = useWatchlistStore()
@@ -21,44 +30,51 @@ const _searchOpen = ref(false)
 
 function onAdd(hit: SymbolHit): void {
   _searchOpen.value = false
-  const token = auth.accessToken
-  if (token) {
-    void watchlist.add(token, { symbolId: hit.symbolId, source: hit.source })
-  }
+  void watchlist.add(auth.accessToken, { symbolId: hit.symbolId, source: hit.source })
 }
 
 function onRemove(itemId: string): void {
-  const token = auth.accessToken
-  if (token) {
-    void watchlist.remove(token, itemId)
-  }
+  void watchlist.remove(auth.accessToken, itemId)
 }
 </script>
 
 <template>
   <aside
-    class="flex w-60 shrink-0 flex-col gap-1 rounded-[var(--radius-card)] border border-border bg-surface p-2"
+    :class="
+      props.overlay
+        ? 'fixed inset-0 z-40 flex w-full flex-col gap-2 overflow-y-auto bg-surface p-3'
+        : 'flex w-60 shrink-0 flex-col gap-1 rounded-[var(--radius-card)] border border-border bg-surface p-2'
+    "
     data-testid="watchlist"
+    :aria-label="props.overlay ? t('watchlist.overlay') : undefined"
   >
-    <header class="flex items-center gap-1.5">
-      <h2 class="text-[13px] font-semibold tracking-wide">Watchlist</h2>
+    <header class="flex items-center gap-1.5 max-[1100px]:min-h-11">
+      <h2 class="text-[13px] font-semibold tracking-wide">{{ t("watchlist.title") }}</h2>
       <span class="flex-1" />
       <div class="relative">
         <AppButton
           :icon="PhPlus"
-          tooltip="Add symbol to watchlist"
+          :tooltip="t('watchlist.addSymbol')"
           variant="ghost"
           testid="watchlist-add"
           @click="_searchOpen = !_searchOpen"
         />
         <SymbolSearch v-if="_searchOpen" @select="onAdd" @close="_searchOpen = false" />
       </div>
+      <AppButton
+        v-if="props.overlay"
+        :icon="PhX"
+        :tooltip="t('watchlist.close')"
+        variant="ghost"
+        testid="watchlist-close"
+        @click="emit('close')"
+      />
     </header>
     <p v-if="watchlist.error" class="text-xs text-danger" role="alert">
       {{ watchlist.error }}
     </p>
     <p v-if="watchlist.items.length === 0" class="py-2 text-xs text-muted">
-      No symbols yet. Add one with the plus button.
+      {{ t("watchlist.empty") }}
     </p>
     <ul v-else class="flex flex-col">
       <li
@@ -68,25 +84,25 @@ function onRemove(itemId: string): void {
       >
         <button
           type="button"
-          class="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-surface-muted"
+          class="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-surface-muted max-[1100px]:min-h-11"
           :data-testid="`watchlist-load-${item.symbolId}`"
-          :title="`Load ${item.symbolId} into the active pane`"
+          :title="t('watchlist.loadTitle', { symbol: item.symbolId })"
           @click="emit('load', { symbolId: item.symbolId, source: item.source })"
         >
           <component
-            :is="item.source === 'bybit' ? PhCurrencyBtc : PhChartLine"
+            :is="item.source === 'yahoo' ? PhChartLine : PhCurrencyBtc"
             :size="16"
             class="shrink-0 text-muted"
             aria-hidden="true"
           />
           <span class="truncate font-medium text-fg">{{ item.symbolId }}</span>
           <span class="ml-auto shrink-0 text-[11px] uppercase tracking-wide text-muted">
-            {{ item.source === "bybit" ? "Bybit" : "Yahoo" }}
+            {{ sourceDisplayName(item.source) }}
           </span>
         </button>
         <AppButton
           :icon="PhX"
-          tooltip="Remove from watchlist"
+          :tooltip="t('watchlist.remove')"
           variant="ghost"
           :testid="`watchlist-remove-${item.symbolId}`"
           @click="onRemove(item.id)"

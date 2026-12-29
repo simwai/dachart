@@ -1,8 +1,10 @@
 import { z } from "zod"
 
+import type { AlertCondition } from "./alert.js"
 import {
   candleSchema,
   candleSourceSchema,
+  SYMBOL_ID_PATTERN,
   symbolRefSchema,
   type Candle,
   type CandleSource,
@@ -27,12 +29,70 @@ export interface AuthResponse {
 export interface UserView {
   readonly id: string
   readonly email: string
+  /** True when the account is on the operator's admin list (feedback inbox). */
+  readonly isAdmin: boolean
 }
 
 export const userViewSchema = z.object({
   id: z.string(),
   email: z.string(),
+  isAdmin: z.boolean(),
 })
+
+export const passwordResetRequestSchema = z.object({
+  email: z.string(),
+})
+
+export type PasswordResetRequest = z.infer<typeof passwordResetRequestSchema>
+
+export const passwordResetConfirmSchema = z.object({
+  token: z.string(),
+  password: z.string(),
+})
+
+export type PasswordResetConfirm = z.infer<typeof passwordResetConfirmSchema>
+
+/** The uniform answer to a reset request: it never reveals whether the email has an account. */
+export const passwordResetAcceptedSchema = z.object({
+  accepted: z.literal(true),
+})
+
+export const passwordResetConfirmedSchema = z.object({
+  reset: z.literal(true),
+})
+
+export const feedbackCategorySchema = z.enum(["bug", "idea", "other"])
+
+export type FeedbackCategory = z.infer<typeof feedbackCategorySchema>
+
+export const submitFeedbackRequestSchema = z.object({
+  category: feedbackCategorySchema,
+  message: z.string(),
+  // Only meaningful for a signed-out sender; a signed-in submission is
+  // tied to the account and the field is ignored.
+  email: z.string().optional(),
+})
+
+export type SubmitFeedbackRequest = z.infer<typeof submitFeedbackRequestSchema>
+
+export interface FeedbackView {
+  readonly id: string
+  readonly category: FeedbackCategory
+  /** The sender's account email, or the address a signed-out sender typed. */
+  readonly email: string | null
+  readonly message: string
+  readonly createdAt: string
+}
+
+export const feedbackViewSchema = z.object({
+  id: z.string(),
+  category: feedbackCategorySchema,
+  email: z.string().nullable(),
+  message: z.string(),
+  createdAt: z.string(),
+})
+
+export type FeedbackListResponse = ListResponse<FeedbackView>
 
 export const authResponseSchema = z.object({
   accessToken: z.string(),
@@ -64,23 +124,61 @@ export const candleSeriesResponseSchema = z.object({
   candles: z.array(candleSchema),
 })
 
+export const fundingRatePointSchema = z.object({
+  timeMs: z.number(),
+  rate: z.number(),
+})
+
+export type FundingRatePoint = z.infer<typeof fundingRatePointSchema>
+
+export interface FundingHistoryResponse {
+  readonly symbolId: string
+  readonly points: readonly FundingRatePoint[]
+}
+
+export const fundingHistoryResponseSchema = z.object({
+  symbolId: z.string(),
+  points: z.array(fundingRatePointSchema),
+})
+
+export const fundingHistoryQuerySchema = z.object({
+  sinceMs: z.coerce.number().int().nonnegative(),
+  untilMs: z.coerce.number().int().positive(),
+})
+
+export type FundingHistoryQuery = z.infer<typeof fundingHistoryQuerySchema>
+
 export interface StreamSubscribeMessage {
   readonly type: "subscribe"
   readonly symbolId: string
   readonly timeframe: string
+  // Absent means the native Bybit stream: subscriptions predate
+  // per-exchange sources on this socket.
+  readonly source?: CandleSource | undefined
 }
 
 export interface StreamUnsubscribeMessage {
   readonly type: "unsubscribe"
   readonly symbolId: string
   readonly timeframe: string
+  readonly source?: CandleSource | undefined
 }
 
 export type StreamClientMessage = StreamSubscribeMessage | StreamUnsubscribeMessage
 
 export const streamClientMessageSchema = z.union([
-  z.object({ type: z.literal("subscribe"), symbolId: z.string(), timeframe: z.string() }),
-  z.object({ type: z.literal("unsubscribe"), symbolId: z.string(), timeframe: z.string() }),
+  z.object({
+    type: z.literal("subscribe"),
+    symbolId: z.string(),
+    timeframe: z.string(),
+    source: candleSourceSchema.optional(),
+  }),
+  z.object({
+    type: z.literal("unsubscribe"),
+    symbolId: z.string(),
+    timeframe: z.string(),
+    source: candleSourceSchema.optional(),
+  }),
 ])
 
 export function parseStreamClientMessage(value: unknown): StreamClientMessage | undefined {
@@ -101,6 +199,8 @@ export interface ListResponse<T> {
 export function listResponseSchema<T>(itemSchema: z.ZodType<T>) {
   return z.object({ data: z.array(itemSchema), nextCursor: z.string().nullable() })
 }
+
+export const feedbackListResponseSchema = listResponseSchema(feedbackViewSchema)
 
 export interface LayoutView {
   readonly id: string
@@ -181,6 +281,11 @@ export interface SymbolHit {
   readonly symbolId: string
   readonly source: CandleSource
   readonly label: string
+  // The exchange's own name as CCXT reports it, set on hits from the
+  // runtime exchange registry: the client's curated display-name map
+  // covers the well-known sources, so a long-tail hit would otherwise
+  // show its bare exchange id.
+  readonly sourceName?: string | undefined
 }
 
 export interface SymbolSearchResponse {
@@ -191,6 +296,7 @@ export const symbolHitSchema = z.object({
   symbolId: z.string(),
   source: candleSourceSchema,
   label: z.string(),
+  sourceName: z.string().optional(),
 })
 
 export const symbolSearchResponseSchema = z.object({
@@ -245,3 +351,143 @@ export function parseStreamServerMessage(value: unknown): StreamServerMessage | 
   const parsed = streamServerMessageSchema.safeParse(value)
   return parsed.success ? parsed.data : undefined
 }
+
+export const alertConditionSchema = z.enum(["crosses_above", "crosses_below"])
+
+export interface AlertView {
+  readonly id: string
+  readonly symbolId: string
+  readonly timeframe: string
+  readonly condition: AlertCondition
+  readonly level: number
+  readonly active: boolean
+  readonly createdAt: string
+  readonly lastTriggeredAt: string | null
+}
+
+export const alertViewSchema = z.object({
+  id: z.string(),
+  symbolId: z.string(),
+  timeframe: z.string(),
+  condition: alertConditionSchema,
+  level: z.number(),
+  active: z.boolean(),
+  createdAt: z.string(),
+  lastTriggeredAt: z.string().nullable(),
+})
+
+export type AlertListResponse = ListResponse<AlertView>
+
+export const alertListResponseSchema = listResponseSchema(alertViewSchema)
+
+export const createAlertRequestSchema = z.object({
+  symbolId: z.string().regex(SYMBOL_ID_PATTERN),
+  timeframe: z.string(),
+  condition: alertConditionSchema,
+  level: z.number().positive().finite(),
+})
+
+export type CreateAlertRequest = z.infer<typeof createAlertRequestSchema>
+
+export const updateAlertRequestSchema = z.object({
+  active: z.boolean(),
+})
+
+export type UpdateAlertRequest = z.infer<typeof updateAlertRequestSchema>
+
+export interface AlertTriggerView {
+  readonly id: string
+  readonly alertId: string
+  readonly triggeredAt: string
+  readonly price: number
+}
+
+export const alertTriggerViewSchema = z.object({
+  id: z.string(),
+  alertId: z.string(),
+  triggeredAt: z.string(),
+  price: z.number(),
+})
+
+export type AlertTriggerListResponse = ListResponse<AlertTriggerView>
+
+export const alertTriggerListResponseSchema = listResponseSchema(alertTriggerViewSchema)
+
+export interface ScriptAlertView {
+  readonly id: string
+  readonly scriptId: string
+  readonly scriptName: string
+  readonly symbolId: string
+  readonly timeframe: string
+  readonly conditionTitle: string
+  readonly active: boolean
+  readonly createdAt: string
+  readonly lastTriggeredAt: string | null
+}
+
+export const scriptAlertViewSchema = z.object({
+  id: z.string(),
+  scriptId: z.string(),
+  scriptName: z.string(),
+  symbolId: z.string(),
+  timeframe: z.string(),
+  conditionTitle: z.string(),
+  active: z.boolean(),
+  createdAt: z.string(),
+  lastTriggeredAt: z.string().nullable(),
+})
+
+export type ScriptAlertListResponse = ListResponse<ScriptAlertView>
+
+export const scriptAlertListResponseSchema = listResponseSchema(scriptAlertViewSchema)
+
+export const createScriptAlertRequestSchema = z.object({
+  scriptId: z.string().regex(/^[0-9]+$/),
+  symbolId: z.string().regex(SYMBOL_ID_PATTERN),
+  timeframe: z.string(),
+  conditionTitle: z.string().min(1).max(200),
+})
+
+export type CreateScriptAlertRequest = z.infer<typeof createScriptAlertRequestSchema>
+
+export interface ScriptAlertTriggerView {
+  readonly id: string
+  readonly alertId: string
+  readonly barTimeMs: number
+  readonly title: string
+  readonly message: string
+  readonly price: number
+  readonly triggeredAt: string
+}
+
+export const scriptAlertTriggerViewSchema = z.object({
+  id: z.string(),
+  alertId: z.string(),
+  barTimeMs: z.number(),
+  title: z.string(),
+  message: z.string(),
+  price: z.number(),
+  triggeredAt: z.string(),
+})
+
+export type ScriptAlertTriggerListResponse = ListResponse<ScriptAlertTriggerView>
+
+export const scriptAlertTriggerListResponseSchema = listResponseSchema(scriptAlertTriggerViewSchema)
+
+export interface ScriptAlertConditionView {
+  readonly title: string
+  readonly message: string
+}
+
+export const scriptAlertConditionViewSchema = z.object({
+  title: z.string(),
+  message: z.string(),
+})
+
+export interface ScriptAlertConditionsResponse {
+  readonly conditions: readonly ScriptAlertConditionView[]
+}
+
+export const scriptAlertConditionsResponseSchema = z.object({
+  conditions: z.array(scriptAlertConditionViewSchema),
+})

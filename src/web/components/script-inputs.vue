@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { PineInputValue, PineInputView } from "../../shared/pine.js"
 
@@ -9,6 +10,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const { t } = useI18n()
 
 const emit = defineEmits<{ change: [id: string, value: PineInputValue] }>()
 
@@ -64,7 +67,8 @@ function isNumberInput(input: PineInputView): boolean {
       <label
         v-for="input in group.inputs"
         :key="input.id"
-        class="flex items-center justify-between gap-3 text-[13px]"
+        class="flex items-center justify-between gap-3 text-[13px] max-[768px]:flex-col max-[768px]:items-stretch max-[768px]:gap-1"
+        :class="input.type === 'bool' ? 'max-[1100px]:min-h-11' : ''"
         :title="input.tooltip"
       >
         <span class="text-fg">{{ input.title }}</span>
@@ -78,7 +82,7 @@ function isNumberInput(input: PineInputView): boolean {
         />
         <select
           v-else-if="input.options && input.options.length > 0"
-          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg"
+          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg max-[768px]:w-full"
           :value="String(valueOf(input))"
           :data-testid="`input-${input.id}`"
           @change="onText(input, $event)"
@@ -89,17 +93,17 @@ function isNumberInput(input: PineInputView): boolean {
         </select>
         <select
           v-else-if="input.type === 'source'"
-          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-muted"
+          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-muted max-[768px]:w-full"
           disabled
-          :title="'Source inputs run with the script\u2019s declared default in this engine version.'"
+          :title="t('pine.inputs.sourceDefaultNote')"
           :data-testid="`input-${input.id}`"
         >
-          <option>As scripted</option>
+          <option>{{ t("pine.inputs.asScripted") }}</option>
         </select>
         <input
           v-else-if="isNumberInput(input)"
           type="number"
-          class="numeric w-28 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg"
+          class="numeric w-28 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg max-[768px]:w-full"
           :value="Number(valueOf(input))"
           :min="input.minval"
           :max="input.maxval"
@@ -110,7 +114,7 @@ function isNumberInput(input: PineInputView): boolean {
         <input
           v-else
           type="text"
-          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg"
+          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg max-[768px]:w-full"
           :value="String(valueOf(input))"
           :data-testid="`input-${input.id}`"
           @change="onText(input, $event)"
@@ -118,7 +122,7 @@ function isNumberInput(input: PineInputView): boolean {
       </label>
     </div>
     <p v-if="props.inputs.length === 0" class="text-[13px] text-muted">
-      This script declares no inputs.
+      {{ t("pine.inputs.noInputs") }}
     </p>
   </div>
 </template>

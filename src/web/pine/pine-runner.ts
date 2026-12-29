@@ -7,6 +7,8 @@ import type {
   Drawing,
   EngineError,
   InputView,
+  LogEntry,
+  PropertyView,
   RenderSeries,
   SimResult,
 } from "openpinescript"
@@ -17,6 +19,7 @@ import { z } from "zod"
 type RenderPoint = RenderSeries["data"][number]
 
 import {
+  MAX_PINE_LOG_ENTRIES,
   MAX_SCRIPT_DRAWINGS,
   PINE_PROTOCOL_VERSION,
   type PineDrawingView,
@@ -24,12 +27,21 @@ import {
   type PineFillView,
   type PineInputValue,
   type PineInputView,
+  type PineLogView,
   type PinePoint,
+  type PinePropertyView,
   type PineRunRequest,
   type PineRunResult,
   type PineSeriesView,
+  type PineTableCellView,
+  type PineTableView,
   type PineTradeView,
 } from "../../shared/pine.js"
+import {
+  effectivePropertyViews,
+  filterPropertyOverrides,
+  type TesterProperties,
+} from "../../shared/tester-properties.js"
 
 /** The engine types `SimResult.trades` as any[]; this is its real shape. */
 interface EngineTradeLike {
@@ -71,6 +83,36 @@ export function toInputView(input: InputView): PineInputView {
   }
 }
 
+export function toPropertyView(view: PropertyView): PinePropertyView {
+  return {
+    key: view.key,
+    title: view.title,
+    type: view.type,
+    current: toInputValue(view.current),
+    declared: toInputValue(view.declared),
+    ...(view.options !== undefined ? { options: [...view.options] } : {}),
+    ...(view.unit !== undefined ? { unit: view.unit } : {}),
+    ...(view.minval !== undefined ? { minval: view.minval } : {}),
+    ...(view.group !== undefined ? { group: view.group } : {}),
+  }
+}
+
+/**
+ * The overrides a run applies and the property rows it reports: the
+ * request's overrides filtered to the keys this script exposes and
+ * the values the schema accepts, folded into the compiled views so
+ * the result states the values the run actually used (the compiled
+ * views alone predate the overrides).
+ */
+export function appliedProperties(
+  compiled: Compiled,
+  requested: Readonly<Record<string, PineInputValue>> | undefined,
+): { applied: TesterProperties; views: readonly PinePropertyView[] } {
+  const base = compiled.properties.map(toPropertyView)
+  const applied = filterPropertyOverrides(requested, base)
+  return { applied, views: effectivePropertyViews(base, applied) }
+}
+
 export function toErrorView(error: EngineError): PineErrorView {
   return {
     phase: error.phase,
@@ -80,6 +122,10 @@ export function toErrorView(error: EngineError): PineErrorView {
     ...(error.col !== undefined ? { col: error.col } : {}),
     ...(error.bar !== undefined ? { bar: error.bar } : {}),
   }
+}
+
+export function toLogView(entry: LogEntry): PineLogView {
+  return { level: entry.level, message: entry.message, bar: entry.bar, timeMs: entry.time }
 }
 
 export function exceptionError(phase: PineErrorView["phase"], error: unknown): PineErrorView {
@@ -135,17 +181,156 @@ function toSeriesView(series: RenderSeries): PineSeriesView {
     ...(series.linewidth !== undefined ? { linewidth: series.linewidth } : {}),
     ...(series.location !== undefined ? { location: series.location } : {}),
     ...(series.text !== undefined ? { text: series.text } : {}),
+    ...(series.size !== undefined ? { size: series.size } : {}),
+    ...(series.textcolor !== undefined ? { textColor: series.textcolor } : {}),
     data: series.data.map(toPoint),
   }
 }
 
 function toDrawingView(drawing: Drawing): PineDrawingView {
+  if (drawing.kind === "table") {
+    // A table's cells travel in the run's `tables`, projected into
+    // plain values; the drawing entry keeps the table's own fields
+    // only, because the engine's cell map is an engine object, not a
+    // wire value.
+    const props: Record<string, unknown> = { ...drawing.props }
+    delete props["cells"]
+    return { id: drawing.id, kind: drawing.kind, bar: drawing.bar, props }
+  }
   return {
     id: drawing.id,
     kind: drawing.kind,
     bar: drawing.bar,
     props: drawing.props,
   }
+}
+
+// A cell written only through `table.cell_set_*` calls carries just
+// the fields those calls set, so every field degrades on its own
+// (catch) instead of sinking the cell; the grid position is the core.
+const engineTableCellSchema = z.object({
+  text: z.union([z.string(), z.number()]).catch(""),
+  text_color: z.union([z.string(), z.undefined()]).catch(undefined),
+  bgcolor: z.union([z.string(), z.null()]).catch(null),
+  text_size: z.union([z.string(), z.undefined()]).catch(undefined),
+  text_halign: z.union([z.string(), z.undefined()]).catch(undefined),
+  text_valign: z.union([z.string(), z.undefined()]).catch(undefined),
+  tooltip: z.union([z.string(), z.undefined()]).catch(undefined),
+  merged: z
+    .union([z.object({ endColumn: z.number(), endRow: z.number() }), z.undefined()])
+    .catch(undefined),
+})
+
+const engineTablePropsSchema = z.object({
+  position: z.string().catch("top_right"),
+  columns: z.number().catch(0),
+  rows: z.number().catch(0),
+  bgcolor: z.union([z.string(), z.null()]).catch(null),
+  border_color: z.union([z.string(), z.null()]).catch(null),
+  border_width: z.union([z.number(), z.undefined()]).catch(undefined),
+  frame_color: z.union([z.string(), z.null()]).catch(null),
+  frame_width: z.union([z.number(), z.undefined()]).catch(undefined),
+  text_color: z.union([z.string(), z.null(), z.undefined()]).catch(undefined),
+  text_size: z.union([z.string(), z.null(), z.undefined()]).catch(undefined),
+})
+
+/** The engine keys its cell map "column,row"; anything else is not a cell. */
+function parseCellKey(key: string): { column: number; row: number } | undefined {
+  const parts = key.split(",")
+  if (parts.length !== 2) {
+    return undefined
+  }
+  const column = Number(parts[0])
+  const row = Number(parts[1])
+  if (!Number.isInteger(column) || !Number.isInteger(row) || column < 0 || row < 0) {
+    return undefined
+  }
+  return { column, row }
+}
+
+function toTableView(drawing: Drawing): PineTableView | undefined {
+  const props = engineTablePropsSchema.safeParse(drawing.props)
+  if (!props.success) {
+    return undefined
+  }
+  // The engine holds the cells in a Map; after any JSON round trip
+  // the same data arrives as a plain object. Both carry "column,row"
+  // keys, so the projection reads entries either way.
+  const rawCells: unknown = drawing.props["cells"]
+  const entries: readonly (readonly [string, unknown])[] =
+    rawCells instanceof Map
+      ? [...rawCells.entries()]
+      : rawCells !== null && typeof rawCells === "object"
+        ? Object.entries(rawCells)
+        : []
+  const cells: PineTableCellView[] = []
+  for (const [key, raw] of entries) {
+    const position = parseCellKey(key)
+    if (!position) {
+      continue
+    }
+    const parsed = engineTableCellSchema.safeParse(raw)
+    if (!parsed.success) {
+      continue
+    }
+    const cell = parsed.data
+    cells.push({
+      column: position.column,
+      row: position.row,
+      text: String(cell.text),
+      ...(cell.text_color !== undefined ? { textColor: cell.text_color } : {}),
+      ...(cell.bgcolor !== null ? { backgroundColor: cell.bgcolor } : {}),
+      ...(cell.text_size !== undefined ? { textSize: cell.text_size } : {}),
+      ...(cell.text_halign !== undefined ? { textHAlign: cell.text_halign } : {}),
+      ...(cell.text_valign !== undefined ? { textVAlign: cell.text_valign } : {}),
+      ...(cell.tooltip !== undefined && cell.tooltip !== "" ? { tooltip: cell.tooltip } : {}),
+      ...(cell.merged !== undefined
+        ? { mergedEndColumn: cell.merged.endColumn, mergedEndRow: cell.merged.endRow }
+        : {}),
+    })
+  }
+  cells.sort((a, b) => a.row - b.row || a.column - b.column)
+  // A table whose declared size went missing still has the size its
+  // cells (and their merges) span; the grid is never smaller than the
+  // content it must show.
+  let columns = props.data.columns
+  let rows = props.data.rows
+  for (const cell of cells) {
+    columns = Math.max(columns, (cell.mergedEndColumn ?? cell.column) + 1)
+    rows = Math.max(rows, (cell.mergedEndRow ?? cell.row) + 1)
+  }
+  return {
+    id: drawing.id,
+    position: props.data.position,
+    columns,
+    rows,
+    ...(props.data.bgcolor !== null ? { backgroundColor: props.data.bgcolor } : {}),
+    ...(props.data.border_color !== null ? { borderColor: props.data.border_color } : {}),
+    ...(props.data.border_width !== undefined ? { borderWidth: props.data.border_width } : {}),
+    ...(props.data.frame_color !== null ? { frameColor: props.data.frame_color } : {}),
+    ...(props.data.frame_width !== undefined ? { frameWidth: props.data.frame_width } : {}),
+    ...(props.data.text_color !== null && props.data.text_color !== undefined
+      ? { textColor: props.data.text_color }
+      : {}),
+    ...(props.data.text_size !== null && props.data.text_size !== undefined
+      ? { textSize: props.data.text_size }
+      : {}),
+    cells,
+  }
+}
+
+function toTableViews(drawings: readonly Drawing[]): PineTableView[] {
+  const tables: PineTableView[] = []
+  for (const drawing of drawings) {
+    if (drawing.kind !== "table") {
+      continue
+    }
+    const view = toTableView(drawing)
+    if (view) {
+      tables.push(view)
+    }
+  }
+  return tables
 }
 
 // The optional fields degrade individually (catch) instead of sinking
@@ -187,30 +372,44 @@ function toTradeView(trade: EngineTradeLike): PineTradeView | undefined {
   }
 }
 
-function emptyResult(compiled: Compiled, startedAt: number): PineRunResult {
+function emptyResult(
+  compiled: Compiled,
+  startedAt: number,
+  properties: readonly PinePropertyView[],
+): PineRunResult {
   return {
     protocolVersion: PINE_PROTOCOL_VERSION,
     meta: compiled.meta
       ? { kind: compiled.meta.kind, title: compiled.meta.title, overlay: compiled.meta.overlay }
       : undefined,
     inputs: compiled.inputs.map(toInputView),
+    properties,
     series: [],
     fills: [],
     drawings: [],
     drawingsTotal: 0,
     drawingsCapped: false,
+    tables: [],
     trades: [],
     openPosition: undefined,
     summary: undefined,
     equity: [],
     errors: compiled.errors.map(toErrorView),
     warnings: [],
+    logs: [],
+    logsTotal: 0,
+    logsCapped: false,
     barsProcessed: 0,
     elapsedMs: Date.now() - startedAt,
   }
 }
 
-function projectResult(compiled: Compiled, result: SimResult, startedAt: number): PineRunResult {
+function projectResult(
+  compiled: Compiled,
+  result: SimResult,
+  startedAt: number,
+  properties: readonly PinePropertyView[],
+): PineRunResult {
   const trades: PineTradeView[] = []
   for (const raw of result.trades as EngineTradeLike[]) {
     const view = toTradeView(raw)
@@ -232,11 +431,16 @@ function projectResult(compiled: Compiled, result: SimResult, startedAt: number)
       ? { kind: compiled.meta.kind, title: compiled.meta.title, overlay: compiled.meta.overlay }
       : undefined,
     inputs: compiled.inputs.map(toInputView),
+    properties,
     series: result.series.map(toSeriesView),
     fills,
     drawings: result.drawings.slice(0, MAX_SCRIPT_DRAWINGS).map(toDrawingView),
     drawingsTotal: result.drawings.length,
     drawingsCapped: result.drawings.length > MAX_SCRIPT_DRAWINGS,
+    // Tables project from the full drawing list, not the capped one:
+    // the cap exists for chart objects, and a script's few tables must
+    // not fall off it behind hundreds of lines and labels.
+    tables: toTableViews(result.drawings),
     trades,
     openPosition:
       position && position.size !== 0
@@ -263,7 +467,20 @@ function projectResult(compiled: Compiled, result: SimResult, startedAt: number)
       : undefined,
     equity: result.equity.map((point) => ({ timeMs: point.time, equity: point.equity })),
     errors: result.errors.map(toErrorView),
-    warnings: result.warnings,
+    // The engine names every argument it does not implement and so
+    // ignored; those belong with the run's other diagnostics instead
+    // of being dropped here, or a script would silently lose the
+    // output those arguments shaped.
+    warnings: [
+      ...result.warnings,
+      ...result.droppedArguments.map((dropped) => `Ignored unsupported argument: ${dropped}`),
+    ],
+    // The console reads the tail of a chatty script, not its first
+    // thousand lines: the most recent entries survive the cap, and
+    // the total beside it keeps the cut visible.
+    logs: result.logs.slice(-MAX_PINE_LOG_ENTRIES).map(toLogView),
+    logsTotal: result.logs.length,
+    logsCapped: result.logs.length > MAX_PINE_LOG_ENTRIES,
     barsProcessed: result.barsProcessed,
     elapsedMs: Date.now() - startedAt,
   }
@@ -288,25 +505,32 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
       protocolVersion: PINE_PROTOCOL_VERSION,
       meta: undefined,
       inputs: [],
+      properties: [],
       series: [],
       fills: [],
       drawings: [],
       drawingsTotal: 0,
       drawingsCapped: false,
+      tables: [],
       trades: [],
       openPosition: undefined,
       summary: undefined,
       equity: [],
       errors: [exceptionError("parse", compiledAttempt.error)],
       warnings: [],
+      logs: [],
+      logsTotal: 0,
+      logsCapped: false,
       barsProcessed: 0,
       elapsedMs: Date.now() - startedAt,
     }
   }
   const compiled: Compiled = compiledAttempt.value
 
+  const { applied, views } = appliedProperties(compiled, request.properties)
+
   if (compiled.errors.some((error) => error.severity === "error")) {
-    return emptyResult(compiled, startedAt)
+    return emptyResult(compiled, startedAt, views)
   }
 
   // Overrides apply by engine input id; unknown ids are dropped rather
@@ -322,6 +546,12 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
     session.setInputs(overrides)
   }
 
+  // Properties must be set before the run: the engine seeds the
+  // account from them at declaration, so there is no post-hoc fix-up.
+  if (Object.keys(applied).length > 0) {
+    session.setProperties({ ...applied })
+  }
+
   const runAttempt = from(() =>
     session.runHistory(
       request.candles.map((candle) => ({
@@ -335,8 +565,8 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
     ),
   )
   if (!runAttempt.ok) {
-    const base = emptyResult(compiled, startedAt)
+    const base = emptyResult(compiled, startedAt, views)
     return { ...base, errors: [...base.errors, exceptionError("runtime", runAttempt.error)] }
   }
-  return projectResult(compiled, runAttempt.value, startedAt)
+  return projectResult(compiled, runAttempt.value, startedAt, views)
 }

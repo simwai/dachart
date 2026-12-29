@@ -1,29 +1,103 @@
 <script setup lang="ts">
+import { PhArrowDown, PhArrowUp, PhSlidersHorizontal, PhX } from "@phosphor-icons/vue"
 import { createChart, type IChartApi, type ISeriesApi, type LogicalRange } from "lightweight-charts"
-import { onMounted, onUnmounted, ref, watch } from "vue"
+import { computed, onMounted, onUnmounted, ref, watch } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
 import { CHART_THEME } from "../chart-theme"
+import { LegendGestureTracker } from "../legend-gesture"
 import { PlotSeriesManager } from "../pine/chart-series"
+import { legendRightOffsetPx, stackMovesRightOffsetPx } from "../pine/legend-layout"
 import {
   ScriptGraphicsPrimitive,
   type GraphicsItem,
   type GraphicsStore,
 } from "../pine/script-graphics"
+import type { SeriesScaleAssignment } from "../pine/series-scale"
+import type { StudyLegendValue } from "../pine/study-legend"
 
 interface Props {
   series: readonly PineSeriesView[]
   candles: readonly PineCandle[]
+  /** Scale assignment per series: every plot attaches to the pane's
+   * single scale. Keyed by the view object, as series ids repeat
+   * across runs. */
+  scaleAssignments?: ReadonlyMap<PineSeriesView, SeriesScaleAssignment> | undefined
   graphicsItems?: readonly GraphicsItem[] | undefined
   graphicsBarTimes?: readonly number[] | undefined
   height?: number | undefined
+  /** Phone: the main chart's time axis governs the stack, so this
+   * panel hides its own; the short panel also gets price-scale
+   * margins so extreme-value labels stay inside its bounded height. */
+  hideTimeAxis?: boolean | undefined
+  /** Stack-move controls: undefined hides the arrows entirely. */
+  moveUpEnabled?: boolean | undefined
+  moveDownEnabled?: boolean | undefined
+  /** Names this panel's controls when several panels are stacked. */
+  instanceId?: string | undefined
+  /** The study's name for the in-pane legend; undefined hides it. */
+  title?: string | undefined
+  /** The study's plot values for the in-pane legend. */
+  legendValues?: readonly StudyLegendValue[] | undefined
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 150 })
 
-const emit = defineEmits<{ rangeChange: [range: LogicalRange | null] }>()
+const { t } = useI18n()
+
+const emit = defineEmits<{
+  rangeChange: [range: LogicalRange | null]
+  moveUp: []
+  moveDown: []
+  remove: []
+  settings: []
+}>()
+
+// The legend gesture model: a double tap or a long press on the
+// panel opens the study's settings, a short tap never does -- the
+// same tracker the main pane's legends use. Presses that start on
+// one of the panel's buttons belong to that button.
+const _gesture = new LegendGestureTracker(() => {
+  emit("settings")
+})
+
+function gestureId(): string {
+  return props.instanceId ?? "sub"
+}
+
+function onGestureDown(event: PointerEvent): void {
+  if (event.button !== 0) {
+    return
+  }
+  if ((event.target as HTMLElement).closest("button")) {
+    return
+  }
+  _gesture.pointerDown(gestureId(), event.clientX, event.clientY)
+}
+
+function onGestureMove(event: PointerEvent): void {
+  _gesture.pointerMove(event.clientX, event.clientY)
+}
+
+function onGestureUp(): void {
+  _gesture.pointerUp(gestureId())
+}
+
+function onGestureCancel(): void {
+  _gesture.pointerCancel()
+}
 
 const container = ref<HTMLDivElement | undefined>(undefined)
+const _axisWidth = ref(0)
+const _leftAxisWidth = ref(0)
+
+// One condition drives both the arrows and the legend's clearance,
+// so the legend can never reserve room for arrows that are not
+// there -- or forget the ones that are.
+const _arrowsVisible = computed(
+  () => props.moveUpEnabled !== undefined || props.moveDownEnabled !== undefined,
+)
 let _chart: IChartApi | undefined
 let _manager: PlotSeriesManager | undefined
 let _resizeObserver: ResizeObserver | undefined
@@ -54,11 +128,25 @@ function applyAll(): void {
   if (!_manager || !_chart) {
     return
   }
-  _manager.setSeries(props.series, props.candles)
-  _graphicsStore.items = props.graphicsItems ?? []
+  const result = _manager.setSeries(props.series, props.candles, props.scaleAssignments)
+  // The chart only shows the left axis while a series actually
+  // uses it; a panel study's plots all sit on the pane's one scale.
+  _chart.applyOptions({ leftPriceScale: { visible: result.scaleIds.has("left") } })
+  _graphicsStore.items = [...(props.graphicsItems ?? []), ...result.markerLabels]
   _graphicsStore.barTimesSec = props.graphicsBarTimes ?? []
   syncPrimitiveHost()
   _chart.timeScale().scrollToRealTime()
+  syncAxisWidth()
+}
+
+// The move arrows park at the plot's top-right corner, so they need
+// the price axis width to stay clear of the axis labels.
+function syncAxisWidth(): void {
+  if (!_chart) {
+    return
+  }
+  _axisWidth.value = _chart.priceScale("right").width()
+  _leftAxisWidth.value = _chart.priceScale("left").width()
 }
 
 function applyRange(range: LogicalRange | null): void {
@@ -67,18 +155,27 @@ function applyRange(range: LogicalRange | null): void {
   }
 }
 
-defineExpose({ applyRange })
+// The library renders the screenshot itself (axes included) at the
+// chart's own pixel ratio; the pane composites these per-chart
+// canvases into the exported image.
+function screenshotCanvas(): HTMLCanvasElement | null {
+  return _chart ? _chart.takeScreenshot() : null
+}
+
+defineExpose({ applyRange, screenshotCanvas })
 
 onMounted(() => {
   if (!container.value) {
     return
   }
   _chart = createChart(container.value, {
+    width: container.value.clientWidth,
     height: props.height,
     layout: {
       background: { color: CHART_THEME.background },
       textColor: CHART_THEME.text,
       fontFamily: "Consolas, 'Cascadia Code', monospace",
+      attributionLogo: false,
     },
     grid: {
       vertLines: { color: CHART_THEME.grid },
@@ -88,7 +185,15 @@ onMounted(() => {
       vertLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
       horzLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
     },
-    timeScale: { timeVisible: true, secondsVisible: false },
+    // One shared time axis per stack: with the axis hidden, the main
+    // chart's axis governs and the range sync keeps the panel aligned.
+    timeScale: { timeVisible: true, secondsVisible: false, visible: !props.hideTimeAxis },
+    // A short panel puts an oscillator's extreme values on its edges,
+    // where their last-value labels would paint half outside the
+    // widget; the margins keep the whole scale inside the height.
+    ...(props.hideTimeAxis
+      ? { rightPriceScale: { scaleMargins: { top: 0.15, bottom: 0.15 } } }
+      : {}),
   })
   _manager = new PlotSeriesManager(_chart, () => undefined)
   _bottomPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "bottom")
@@ -100,15 +205,19 @@ onMounted(() => {
   _resizeObserver = new ResizeObserver((entries) => {
     const entry = entries[0]
     if (entry && _chart) {
-      _chart.applyOptions({ width: entry.contentRect.width })
+      _chart.resize(entry.contentRect.width, props.height)
+      syncAxisWidth()
     }
   })
   _resizeObserver.observe(container.value)
 })
 
-watch(() => [props.series, props.candles, props.graphicsItems], applyAll, { deep: false })
+watch(() => [props.series, props.candles, props.graphicsItems, props.scaleAssignments], applyAll, {
+  deep: false,
+})
 
 onUnmounted(() => {
+  _gesture.dispose()
   _resizeObserver?.disconnect()
   if (_primitiveHost && _bottomPrimitive && _topPrimitive) {
     _primitiveHost.detachPrimitive(_bottomPrimitive)
@@ -123,11 +232,194 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="container" class="sub-pane-chart" data-testid="sub-pane-chart" />
+  <div
+    class="sub-pane-wrap"
+    :style="{ height: `${props.height}px` }"
+    data-testid="sub-pane-chart"
+    @pointerdown="onGestureDown"
+    @pointermove="onGestureMove"
+    @pointerup="onGestureUp"
+    @pointercancel="onGestureCancel"
+  >
+    <div ref="container" class="sub-pane-chart" />
+    <div
+      v-if="props.title !== undefined"
+      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-[11px] text-muted select-none"
+      :style="{
+        right: `${legendRightOffsetPx(_axisWidth, _arrowsVisible)}px`,
+        left: `${4 + _leftAxisWidth}px`,
+      }"
+      data-testid="study-legend-sub"
+    >
+      <span class="max-w-[45%] min-w-0 shrink-0 truncate">{{ props.title }}</span>
+      <span class="sub-pane-legend-values">
+        <span
+          v-for="value in props.legendValues ?? []"
+          :key="value.title"
+          class="numeric shrink-0"
+          :style="value.color ? { color: value.color } : undefined"
+          :title="value.title"
+        >
+          {{ value.text }}
+        </span>
+      </span>
+      <button
+        type="button"
+        class="legend-btn pointer-events-auto"
+        :data-testid="`study-settings-sub-${props.instanceId ?? 'sub'}`"
+        :aria-label="t('chart.pane.studySettings')"
+        @click="emit('settings')"
+      >
+        <PhSlidersHorizontal :size="14" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="legend-btn pointer-events-auto"
+        :data-testid="`study-remove-sub-${props.instanceId ?? 'sub'}`"
+        :aria-label="t('chart.pane.removeStudy')"
+        @click="emit('remove')"
+      >
+        <PhX :size="14" aria-hidden="true" />
+      </button>
+    </div>
+    <div
+      v-if="_arrowsVisible"
+      class="stack-moves"
+      :style="{ right: `${stackMovesRightOffsetPx(_axisWidth)}px` }"
+    >
+      <button
+        type="button"
+        class="stack-move-btn"
+        :disabled="props.moveUpEnabled !== true"
+        :data-testid="`stack-up-sub-${props.instanceId ?? 'sub'}`"
+        :aria-label="t('chart.pane.moveIndicatorPaneUp')"
+        @click="emit('moveUp')"
+      >
+        <PhArrowUp :size="16" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="stack-move-btn"
+        :disabled="props.moveDownEnabled !== true"
+        :data-testid="`stack-down-sub-${props.instanceId ?? 'sub'}`"
+        :aria-label="t('chart.pane.moveIndicatorPaneDown')"
+        @click="emit('moveDown')"
+      >
+        <PhArrowDown :size="16" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
 </template>
 
 <style scoped>
+/* The explicit height plus flex:none keep the panel at its bounded
+   height inside the pane's flex column: the pane grows around it
+   instead of the chart spilling past the pane's bottom edge. */
+.sub-pane-wrap {
+  position: relative;
+  width: 100%;
+  flex: none;
+  overflow: hidden;
+}
+
 .sub-pane-chart {
   width: 100%;
+  height: 100%;
+}
+
+/* Above the legend (z-10): where the legend ends beside the arrows,
+   the arrows stay the topmost hit target. */
+.stack-moves {
+  position: absolute;
+  top: 2px;
+  z-index: 20;
+  display: flex;
+  gap: 4px;
+}
+
+/* The values give up their width before anything else may move: a
+   study with many plots clips its excess values inside the legend
+   instead of pushing the settings and remove buttons out of the
+   legend's box and onto the stack-move arrows. The clip blends out
+   at the right edge, so a value the box cannot fit fades where the
+   buttons begin instead of ending mid-digit against them. */
+.sub-pane-legend-values {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, black calc(100% - 12px), transparent);
+}
+
+/* The visible chrome stays small and quiet like TradingView's; the
+   touch target is generous only through invisible padding. */
+.stack-move-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--color-surface) 82%, transparent);
+  color: var(--color-muted);
+}
+
+.stack-move-btn:disabled {
+  opacity: 0.35;
+}
+
+/* The legend answers to long-press and double-tap gestures, so the
+   OS text callout must never fight the press. */
+.sub-pane-legend {
+  -webkit-touch-callout: none;
+}
+
+/* The legend's buttons match the main pane's legend chrome: a small
+   quiet glyph whose touch target grows through invisible padding. */
+.legend-btn {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  color: var(--color-muted);
+}
+
+.legend-btn:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+@media (min-width: 769px) {
+  /* Desktop reveals the arrows on pane hover, like TradingView;
+     touch layouts cannot hover, so there they stay visible. */
+  .stack-moves {
+    opacity: 0;
+  }
+
+  .sub-pane-wrap:hover .stack-moves {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 768px) {
+  .stack-move-btn::after {
+    content: "";
+    position: absolute;
+    inset: -11px -4px;
+  }
+
+  .legend-btn::after {
+    content: "";
+    position: absolute;
+    inset: -12px -6px;
+  }
 }
 </style>

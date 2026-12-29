@@ -4,8 +4,11 @@ import { describe, expect, it } from "vitest"
 
 import {
   buildDrawingRenderItems,
+  distanceBetweenSegments,
   fibLevelPrices,
   hitTestDrawingItems,
+  hitTestDrawingItemsAlongSegment,
+  MAX_BRUSH_POINTS,
   parseDrawingSet,
   snapAnchorToOHLC,
   type Drawing,
@@ -237,5 +240,103 @@ describe("hitTestDrawingItems", () => {
     // Midpoint of the segment is (945, 190); 3 px above it still hits.
     expect(hitTestDrawingItems(items, 945, 187)?.part).toBe("body")
     expect(hitTestDrawingItems(items, 945, 100)).toBeUndefined()
+  })
+})
+
+const BRUSH: Drawing = {
+  id: "b1",
+  paneIndex: 0,
+  kind: "brush",
+  anchors: [
+    { timeMs: A1_MS, price: 100 },
+    { timeMs: A2_MS, price: 110 },
+  ],
+  points: [
+    { timeMs: A1_MS, price: 100 },
+    { timeMs: (A1_MS + A2_MS) / 2, price: 105 },
+    { timeMs: A2_MS, price: 110 },
+  ],
+  color: "#9a8ac6",
+}
+
+describe("brush drawings", () => {
+  it("round-trips through the set parser with its points intact", () => {
+    const parsed = parseDrawingSet(JSON.parse(JSON.stringify({ drawings: [BRUSH] })) as unknown)
+    expect(parsed?.drawings[0]).toEqual(BRUSH)
+  })
+
+  it("rejects a brush without points instead of degrading it to a line", () => {
+    const parsed = parseDrawingSet({ drawings: [{ ...BRUSH, points: undefined }] })
+    expect(parsed).toBeUndefined()
+  })
+
+  it("rejects a brush past the point cap", () => {
+    const points = Array.from({ length: MAX_BRUSH_POINTS + 1 }, (_, index) => ({
+      timeMs: A1_MS + index * 1000,
+      price: 100,
+    }))
+    const parsed = parseDrawingSet({ drawings: [{ ...BRUSH, points }] })
+    expect(parsed).toBeUndefined()
+  })
+
+  it("renders one body segment per point pair and handles only at the ends", () => {
+    const items = buildDrawingRenderItems([BRUSH], makeView(), "b1")
+    expect(items.filter((item) => item.kind === "segment")).toHaveLength(2)
+    expect(items.filter((item) => item.kind === "handle")).toHaveLength(2)
+    const unselected = buildDrawingRenderItems([BRUSH], makeView(), undefined)
+    expect(unselected.filter((item) => item.kind === "handle")).toHaveLength(0)
+  })
+
+  it("is hit by the point test on a middle segment", () => {
+    const items = buildDrawingRenderItems([BRUSH], makeView(), undefined)
+    // First segment runs (90, 200) -> (945, 190); its midpoint is (517.5, 195).
+    expect(hitTestDrawingItems(items, 517.5, 195)?.drawingId).toBe("b1")
+  })
+})
+
+describe("distanceBetweenSegments", () => {
+  it("is zero for crossing segments and exact for parallel ones", () => {
+    expect(distanceBetweenSegments(0, 0, 10, 10, 0, 10, 10, 0)).toBe(0)
+    expect(distanceBetweenSegments(0, 0, 10, 0, 0, 4, 10, 4)).toBe(4)
+  })
+
+  it("reduces degenerate segments to point distances", () => {
+    expect(distanceBetweenSegments(5, 3, 5, 3, 0, 0, 10, 0)).toBe(3)
+    expect(distanceBetweenSegments(0, 0, 0, 0, 3, 4, 3, 4)).toBe(5)
+  })
+})
+
+describe("hitTestDrawingItemsAlongSegment (eraser wipe)", () => {
+  const items = buildDrawingRenderItems([TRENDLINE], makeView(), undefined)
+
+  it("hits a drawing the path crosses between two far-apart samples", () => {
+    // Both endpoints sit ~90 px from the line; only the segment
+    // between them crosses it. Point sampling would miss entirely.
+    expect(hitTestDrawingItemsAlongSegment(items, 940, 100, 950, 280)).toEqual(["d1"])
+  })
+
+  it("hits on a plain tap (degenerate path) and misses a distant path", () => {
+    expect(hitTestDrawingItemsAlongSegment(items, 945, 190, 945, 190)).toEqual(["d1"])
+    expect(hitTestDrawingItemsAlongSegment(items, 0, 0, 50, 0)).toEqual([])
+  })
+
+  it("collects every drawing on the path, each once", () => {
+    const two = buildDrawingRenderItems([TRENDLINE, BRUSH], makeView(), undefined)
+    const hits = hitTestDrawingItemsAlongSegment(two, 940, 100, 950, 280)
+    expect(hits).toEqual(["d1", "b1"])
+  })
+
+  it("hits a position through its zone, away from every line", () => {
+    const position: Drawing = {
+      ...TRENDLINE,
+      id: "p1",
+      kind: "position-long",
+      targetPrice: 110,
+      stopPrice: 90,
+    }
+    const positionItems = buildDrawingRenderItems([position], makeView(), undefined)
+    // The profit zone spans y 180..200 for x 90..1800; y 190 at
+    // x 200..300 is inside the zone but 10 px from the entry line.
+    expect(hitTestDrawingItemsAlongSegment(positionItems, 200, 190, 300, 190)).toEqual(["p1"])
   })
 })

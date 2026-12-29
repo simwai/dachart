@@ -3,8 +3,14 @@ import { describe, expect, it } from "vitest"
 import {
   defaultLayoutState,
   gridColumns,
+  LEGACY_STUDY_ID,
+  panelStudyCount,
   parseLayoutState,
   parsePaneState,
+  studiesOfPane,
+  studiesWithoutInstance,
+  type PaneState,
+  type PaneStudyInstance,
 } from "../src/shared/layout.js"
 
 describe("parsePaneState", () => {
@@ -27,9 +33,18 @@ describe("parsePaneState", () => {
     ).toEqual({ symbolId: "SAP.DE", source: "yahoo", timeframe: "1d", chartType: "candles" })
   })
 
-  it("rejects a stock pane on a crypto timeframe and an unknown chart type", () => {
+  it("accepts a stock pane on a served intraday timeframe", () => {
     expect(
       parsePaneState({ symbolId: "AAPL", source: "yahoo", timeframe: "1h", chartType: "candles" }),
+    ).toEqual({ symbolId: "AAPL", source: "yahoo", timeframe: "1h", chartType: "candles" })
+    expect(
+      parsePaneState({ symbolId: "AAPL", source: "yahoo", timeframe: "1m", chartType: "candles" }),
+    ).toEqual({ symbolId: "AAPL", source: "yahoo", timeframe: "1m", chartType: "candles" })
+  })
+
+  it("rejects a stock pane on the unserved 4h timeframe and an unknown chart type", () => {
+    expect(
+      parsePaneState({ symbolId: "AAPL", source: "yahoo", timeframe: "4h", chartType: "candles" }),
     ).toBeUndefined()
     expect(
       parsePaneState({ symbolId: "BTCUSDT", source: "bybit", timeframe: "1h", chartType: "line" }),
@@ -73,5 +88,126 @@ describe("gridColumns", () => {
     expect(gridColumns(2)).toBe(2)
     expect(gridColumns(3)).toBe(2)
     expect(gridColumns(4)).toBe(2)
+  })
+})
+
+const BASE_PANE: PaneState = {
+  symbolId: "BTCUSDT",
+  source: "bybit",
+  timeframe: "1m",
+  chartType: "candles",
+}
+
+describe("study instances", () => {
+  it("loads a legacy singular-study layout losslessly as one instance", () => {
+    const parsed = parseLayoutState({
+      panes: [
+        {
+          ...BASE_PANE,
+          study: { name: "RSI", source: "src", inputs: { input_0: 21 } },
+        },
+      ],
+    })
+    expect(parsed).toBeDefined()
+    const pane = parsed?.panes[0]
+    expect(pane).toBeDefined()
+    if (pane) {
+      const studies = studiesOfPane(pane)
+      expect(studies).toHaveLength(1)
+      expect(studies[0]).toMatchObject({
+        id: LEGACY_STUDY_ID,
+        name: "RSI",
+        source: "src",
+        inputs: { input_0: 21 },
+      })
+    }
+  })
+
+  it("parses a multi-instance pane with distinct ids and per-instance inputs", () => {
+    const parsed = parsePaneState({
+      ...BASE_PANE,
+      studies: [
+        { id: "a", name: "RSI", source: "src", inputs: { input_0: 10 }, overlay: false },
+        { id: "b", name: "RSI", source: "src", inputs: { input_0: 30 }, overlay: false },
+        { id: "c", name: "EMA", source: "src2", overlay: true },
+      ],
+      stackOrder: ["main", "b", "a", "c"],
+    })
+    expect(parsed).toBeDefined()
+    if (parsed) {
+      const studies = studiesOfPane(parsed)
+      expect(studies.map((study) => study.id)).toEqual(["a", "b", "c"])
+      expect(studies[0]?.inputs).toEqual({ input_0: 10 })
+      expect(studies[1]?.inputs).toEqual({ input_0: 30 })
+      expect(parsed.stackOrder).toEqual(["main", "b", "a", "c"])
+    }
+  })
+
+  it("round-trips the per-instance order-labels choice, absent stays absent", () => {
+    const parsed = parsePaneState({
+      ...BASE_PANE,
+      studies: [
+        { id: "a", name: "Strat", source: "s", showOrderLabels: false },
+        { id: "b", name: "RSI", source: "s" },
+      ],
+    })
+    expect(parsed).toBeDefined()
+    if (parsed) {
+      const studies = studiesOfPane(parsed)
+      expect(studies[0]?.showOrderLabels).toBe(false)
+      expect(studies[1]?.showOrderLabels).toBeUndefined()
+    }
+  })
+
+  it("counts only panel studies toward the cap", () => {
+    const pane: PaneState = {
+      ...BASE_PANE,
+      studies: [
+        { id: "a", name: "RSI", source: "s", overlay: false },
+        { id: "b", name: "MACD", source: "s" },
+        { id: "c", name: "EMA", source: "s", overlay: true },
+      ],
+    }
+    // An instance whose placement was never learned counts as panel.
+    expect(panelStudyCount(studiesOfPane(pane))).toBe(2)
+    expect(panelStudyCount([])).toBe(0)
+    expect(studiesOfPane(BASE_PANE)).toEqual([])
+  })
+})
+
+describe("studiesWithoutInstance", () => {
+  const STUDIES: PaneStudyInstance[] = [
+    { id: "a", name: "RSI", source: "s", inputs: { input_0: 10 }, overlay: false },
+    { id: "b", name: "RSI", source: "s", inputs: { input_0: 30 }, overlay: false },
+    { id: "c", name: "EMA", source: "s2", overlay: true },
+  ]
+
+  it("removes exactly the named instance and keeps the rest in order", () => {
+    const result = studiesWithoutInstance(STUDIES, "a")
+    expect(result.map((study) => study.id)).toEqual(["b", "c"])
+    expect(result[0]?.inputs).toEqual({ input_0: 30 })
+  })
+
+  it("removes one of two instances of the same script, not both", () => {
+    const result = studiesWithoutInstance(STUDIES, "b")
+    expect(result.map((study) => study.id)).toEqual(["a", "c"])
+    expect(result[0]?.inputs).toEqual({ input_0: 10 })
+  })
+
+  it("removes an id-less instance through the legacy id", () => {
+    const result = studiesWithoutInstance([{ name: "RSI", source: "s" }], LEGACY_STUDY_ID)
+    expect(result).toEqual([])
+  })
+
+  it("leaves the list untouched for an unknown id", () => {
+    expect(studiesWithoutInstance(STUDIES, "missing")).toEqual(STUDIES)
+    expect(studiesWithoutInstance([], "a")).toEqual([])
+  })
+
+  it("returns copies, not the stored objects", () => {
+    const result = studiesWithoutInstance(STUDIES, "c")
+    expect(result).toHaveLength(2)
+    expect(result[0]).toEqual(STUDIES[0])
+    expect(result[0]).not.toBe(STUDIES[0])
   })
 })

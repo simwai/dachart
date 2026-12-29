@@ -3,7 +3,7 @@ import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
 import { parseLayoutState, type LayoutState } from "../../shared/layout.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { LayoutEntity } from "../db/entities.js"
+import { LayoutEntity, LayoutShareEntity, ShareSnapshotEntity } from "../db/entities.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
@@ -80,6 +80,24 @@ export class LayoutService {
     return { items, nextCursor: cut.nextCursor }
   }
 
+  async get(userId: number, layoutId: number): Promise<Result<LayoutRecord, HttpProblem>> {
+    const existing = await this._findOwned(userId, layoutId)
+    if (!existing) {
+      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
+    }
+    const state = decodeState(existing)
+    if (!state) {
+      return err(
+        new HttpProblem(
+          500,
+          "Layout Unreadable",
+          "The stored layout state does not match the layout contract.",
+        ),
+      )
+    }
+    return ok(toRecord(existing, state))
+  }
+
   async create(
     userId: number,
     name: string,
@@ -146,6 +164,16 @@ export class LayoutService {
   }
 
   async remove(userId: number, layoutId: number): Promise<Result<void, HttpProblem>> {
+    const owned = await this._findOwned(userId, layoutId)
+    if (!owned) {
+      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
+    }
+    // Share links and the published snapshot belong to the layout and
+    // die with it: a link whose layout is gone can never resolve, so
+    // the rows are removed first instead of blocking the delete on
+    // their foreign keys.
+    await this._db.getRepository(ShareSnapshotEntity).delete({ layoutId })
+    await this._db.getRepository(LayoutShareEntity).delete({ layoutId })
     const deleted = await this._layouts().delete({ id: layoutId, userId })
     if (!deleted.affected) {
       return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))

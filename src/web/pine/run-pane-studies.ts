@@ -1,0 +1,86 @@
+import { timeframeMs } from "../../shared/candle.js"
+import { LEGACY_STUDY_ID, studiesOfPane, type PaneState } from "../../shared/layout.js"
+import { toPropertyOverrideRecord } from "../../shared/tester-properties.js"
+import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "../../shared/pine.js"
+import { closedRunCandles } from "./replay"
+import { useLayoutStore } from "../stores/layout-store"
+import { useMarketStore } from "../stores/market-store"
+import { usePineStore } from "../stores/pine-store"
+
+// One generation per pane: starting a new pass invalidates any pass
+// still in flight for that pane, so a result computed from a previous
+// symbol or timeframe can never land on the newer candles.
+const generations = new Map<number, number>()
+
+function nextGeneration(index: number): number {
+  const generation = (generations.get(index) ?? 0) + 1
+  generations.set(index, generation)
+  return generation
+}
+
+/**
+ * Run every study instance a pane carries, sequentially: the pine
+ * store's run state is global, so parallel runs would attach results
+ * to the wrong instance. Runs feed on closed candles only, because a
+ * forming bar would repaint the study under the user's cursor. A
+ * replay cutoff additionally ends the series at the replay bar, so a
+ * study in replay computes exactly what it would have live then.
+ */
+export async function runPaneStudies(
+  index: number,
+  pane: PaneState,
+  token: string | undefined,
+  cutoffMs?: number,
+): Promise<void> {
+  const market = useMarketStore()
+  const pine = usePineStore()
+  const layout = useLayoutStore()
+  const generation = nextGeneration(index)
+  const studies = studiesOfPane(pane)
+  if (studies.length === 0) {
+    return
+  }
+  await market.loadSeries(token, pane)
+  if (generations.get(index) !== generation) {
+    return
+  }
+  const pineTimeframe = toPineTimeframe(pane.timeframe)
+  if (!pineTimeframe) {
+    return
+  }
+  const barMs = timeframeMs(pane.timeframe) ?? 0
+  const candles = closedRunCandles(market.seriesFor(pane), barMs, Date.now(), cutoffMs)
+  if (candles.length === 0) {
+    return
+  }
+  for (const study of studies) {
+    const instanceId = study.id ?? LEGACY_STUDY_ID
+    pine.setTargetPane(index)
+    pine.markRunInstance(index, instanceId)
+    await pine.run({
+      protocolVersion: PINE_PROTOCOL_VERSION,
+      source: study.source,
+      symbol: pane.symbolId,
+      timeframe: pineTimeframe,
+      candles,
+      inputs: { ...(study.inputs ?? {}) },
+      ...(study.testerProperties !== undefined
+        ? { properties: toPropertyOverrideRecord(study.testerProperties) }
+        : {}),
+    })
+    if (generations.get(index) !== generation) {
+      return
+    }
+    // Learn the placement the run declared into the stored instance,
+    // so the pane cap and the MCP surface count from the layout alone.
+    const applied = pine.appliedInstance(index, instanceId)
+    if (applied && study.overlay === undefined && applied.result.meta) {
+      const overlay = applied.result.meta.overlay === true
+      layout.updatePane(index, {
+        studies: studiesOfPane(layout.panes[index] ?? pane).map((entry) =>
+          entry.id === instanceId ? { ...entry, overlay } : entry,
+        ),
+      })
+    }
+  }
+}

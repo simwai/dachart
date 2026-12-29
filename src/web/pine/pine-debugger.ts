@@ -22,8 +22,9 @@ import {
   type PineDebugVariableView,
   type PineErrorView,
   type PineInputValue,
+  type PinePropertyView,
 } from "../../shared/pine.js"
-import { exceptionError, toErrorView, toInputView } from "./pine-runner"
+import { appliedProperties, exceptionError, toErrorView, toInputView } from "./pine-runner"
 
 const GEN_PREFIX = "opsv2_"
 
@@ -130,28 +131,95 @@ export function breakpointLineKinds(
   return kinds
 }
 
-export function displayVariableName(generatedName: string): string {
-  const name = generatedName.startsWith(GEN_PREFIX)
-    ? generatedName.slice(GEN_PREFIX.length)
-    : generatedName
-  // Function locals are scoped: `$fn_<fn>$opsv2_<local>` -> `<fn>.<local>`.
-  const scoped = /^\$fn_([^$]+)\$opsv2_(.+)$/.exec(name)
-  if (scoped) {
-    return `${scoped[1]}.${scoped[2]}`
+interface CallFrame {
+  readonly fn: string
+  readonly line: number
+  /** 0-based column, exactly as the anchor carries it. */
+  readonly col: number
+}
+
+type ParsedGeneratedName =
+  | { readonly kind: "global"; readonly name: string }
+  | {
+      readonly kind: "local"
+      readonly frames: readonly CallFrame[]
+      /** The function that owns the local (the leaf segment's function). */
+      readonly fn: string
+      readonly local: string
+    }
+
+const FRAME_PATTERN = /^\$fn_(.+)@L(\d+):C(\d+)$/
+const LEAF_PATTERN = /^\$fn_([^$]+)\$opsv2_(.+)$/
+const IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+/**
+ * Decode an engine variable name back to its source-level identity.
+ *
+ * The compiler instantiates a function's locals once per call site, and
+ * the generated name encodes that instantiation in full:
+ * `opsv2_$fn_<fn>@L<line>:C<col>|opsv2_$fn_<fn>$opsv2_<local>`, with one
+ * `opsv2_$fn_<fn>@L<line>:C<col>|` frame per nesting level when a
+ * function is called from inside another function. A local registered
+ * without a call chain is just `opsv2_$fn_<fn>$opsv2_<local>`, and a
+ * global is `opsv2_<name>`. Anything else carrying `$`/`|` segments is
+ * a compiler artefact with no source-level counterpart; it does not
+ * parse, and the caller hides it instead of leaking the raw encoding.
+ */
+function parseGeneratedName(generatedName: string): ParsedGeneratedName | null {
+  const segments = generatedName
+    .split("|")
+    .map((segment) => (segment.startsWith(GEN_PREFIX) ? segment.slice(GEN_PREFIX.length) : segment))
+  const leafSegment = segments[segments.length - 1] ?? ""
+  if (segments.length === 1 && IDENTIFIER_PATTERN.test(leafSegment)) {
+    return { kind: "global", name: leafSegment }
   }
-  return name
+  const leaf = LEAF_PATTERN.exec(leafSegment)
+  // The local must be a real Pine identifier; a generated holder like
+  // `$fn_f$opsv2_$ret0` names no variable the user wrote.
+  if (!leaf?.[1] || !leaf[2] || !IDENTIFIER_PATTERN.test(leaf[2])) {
+    return null
+  }
+  const frames: CallFrame[] = []
+  for (const segment of segments.slice(0, -1)) {
+    const frame = FRAME_PATTERN.exec(segment)
+    if (!frame?.[1]) {
+      return null
+    }
+    frames.push({ fn: frame[1], line: Number(frame[2]), col: Number(frame[3]) })
+  }
+  return { kind: "local", frames, fn: leaf[1], local: leaf[2] }
+}
+
+export function displayVariableName(generatedName: string): string {
+  const parsed = parseGeneratedName(generatedName)
+  if (!parsed) {
+    // Unreachable for listed variables -- isInspectable filters first.
+    // Keep the raw name rather than inventing a mapping.
+    return generatedName
+  }
+  if (parsed.kind === "global") {
+    return parsed.name
+  }
+  // The call chain is the identity of this instantiation: the same
+  // local of the same function exists once per call site, so the
+  // frames (with their 1-based positions, as error views print them)
+  // are what tell two rows apart. The owning function is the innermost
+  // frame; it is repeated only when the leaf disagrees with it.
+  const parts = parsed.frames.map((frame) => `${frame.fn} (line ${frame.line}:${frame.col + 1})`)
+  const innermost = parsed.frames[parsed.frames.length - 1]
+  if (!innermost || innermost.fn !== parsed.fn) {
+    parts.push(parsed.fn)
+  }
+  parts.push(parsed.local)
+  return parts.join(" → ")
 }
 
 function isInspectable(generatedName: string): boolean {
-  const name = generatedName.startsWith(GEN_PREFIX)
-    ? generatedName.slice(GEN_PREFIX.length)
-    : generatedName
-  if (BUILTIN_NAMES.has(name)) {
+  const parsed = parseGeneratedName(generatedName)
+  if (!parsed) {
     return false
   }
-  // Anonymous intermediate series carry generated `$` names; function
-  // locals (`$fn_...`) are named variables and stay inspectable.
-  return !name.startsWith("$") || name.startsWith("$fn_")
+  return parsed.kind !== "global" || !BUILTIN_NAMES.has(parsed.name)
 }
 
 function serializeValue(value: unknown): number | string | boolean | null {
@@ -186,6 +254,7 @@ function emptyDebugResult(
   compiled: Compiled,
   startedAt: number,
   errors: readonly PineErrorView[],
+  properties: readonly PinePropertyView[] = [],
 ): PineDebugResult {
   return {
     protocolVersion: PINE_PROTOCOL_VERSION,
@@ -193,6 +262,7 @@ function emptyDebugResult(
       ? { kind: compiled.meta.kind, title: compiled.meta.title, overlay: compiled.meta.overlay }
       : undefined,
     inputs: compiled.inputs.map(toInputView),
+    properties,
     errors,
     warnings: [],
     halt: null,
@@ -223,6 +293,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
       protocolVersion: PINE_PROTOCOL_VERSION,
       meta: undefined,
       inputs: [],
+      properties: [],
       errors: [exceptionError("parse", compiledAttempt.error)],
       warnings: [],
       halt: null,
@@ -231,11 +302,19 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     }
   }
   const compiled: Compiled = compiledAttempt.value
+  // The debug run carries the same property overrides as a normal
+  // run: the debugger's contract is to execute exactly what a normal
+  // run executes, and a different capital or cost basis would make
+  // every halt's values a different strategy's.
+  const { applied: appliedProps, views: propertyViews } = appliedProperties(
+    compiled,
+    request.properties,
+  )
   if (compiled.errors.some((error) => error.severity === "error")) {
-    return emptyDebugResult(compiled, startedAt, compiled.errors.map(toErrorView))
+    return emptyDebugResult(compiled, startedAt, compiled.errors.map(toErrorView), propertyViews)
   }
   if (candles.length === 0) {
-    return emptyDebugResult(compiled, startedAt, [])
+    return emptyDebugResult(compiled, startedAt, [], propertyViews)
   }
 
   const knownIds = new Set(compiled.inputs.map((input) => input.id))
@@ -254,7 +333,12 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     return { js: letToVar(compiledLow.js), profile: compiledLow.profile }
   })
   if (!lowAttempt.ok) {
-    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", lowAttempt.error)])
+    return emptyDebugResult(
+      compiled,
+      startedAt,
+      [exceptionError("transpile", lowAttempt.error)],
+      propertyViews,
+    )
   }
   const js: string = lowAttempt.value.js
   const profile: CompileResult["profile"] = lowAttempt.value.profile
@@ -292,6 +376,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
   ctx.resolution = request.timeframe
   ctx.provideSymbolInfo({ symbol: request.symbol })
   Object.assign(ctx.userInputs, overrides)
+  Object.assign(ctx.propertyOverrides, appliedProps)
   const lastCandle = candles[candles.length - 1]
   if (lastCandle) {
     ctx.provideDatasetExtent(candles.length, lastCandle.time)
@@ -432,7 +517,12 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
 
   const execAttempt = from(() => compile(js, ctx, Object.create(null)))
   if (!execAttempt.ok) {
-    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", execAttempt.error)])
+    return emptyDebugResult(
+      compiled,
+      startedAt,
+      [exceptionError("transpile", execAttempt.error)],
+      propertyViews,
+    )
   }
   const exec: () => unknown = execAttempt.value
 
@@ -485,6 +575,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
       ? { kind: compiled.meta.kind, title: compiled.meta.title, overlay: compiled.meta.overlay }
       : undefined,
     inputs: compiled.inputs.map(toInputView),
+    properties: propertyViews,
     errors,
     warnings: [],
     halt,

@@ -10,6 +10,7 @@
     "http-proxy-agent": "^7.0.2",
     "https-proxy-agent": "^7.0.6",
     "jose": "^6.3.1",
+    "katex": "^0.16.47",
     "lightweight-charts": "^5.4.0",
     "openpinescript": "0.2.2",
     "pinia": "^4.1.1",
@@ -18,15 +19,17 @@
     "tailwindcss": "^4.3.5",
     "typeorm": "^1.1.4",
     "vue": "^3.5.48",
+    "vue-i18n": "^11.7.2",
     "ws": "^8.18.3",
     "yahoo-finance2": "^4.0.6",
     "zod": "^4.6.7"
   },
-  "description": "DaChart -- private TradingView-style workstation (Phase 1: skeleton, auth, data layer, first live chart).",
+  "description": "DaChart -- TradingView-style charting workstation: multi-pane charts, Pine editor and strategy tester, drawings, alerts, share links and an MCP interface.",
   "devDependencies": {
     "@swc-node/register": "^1.12.1",
     "@swc/cli": "^0.8.2",
     "@swc/core": "^1.16.32",
+    "@types/katex": "^0.16.8",
     "@types/node": "^24.0.0",
     "@types/ws": "^8.18.1",
     "@vitejs/plugin-vue": "^6.0.3",
@@ -35,6 +38,7 @@
     "eslint-plugin-vue": "^10.6.2",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
+    "patch-package": "^8.0.1",
     "prettier": "^3.7.4",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.50.0",
@@ -50,6 +54,7 @@
     ],
     "*.{css,json,md,html}": "prettier --write"
   },
+  "license": "AGPL-3.0",
   "name": "dachart",
   "private": true,
   "scripts": {
@@ -61,6 +66,7 @@
     "dev:web": "vite",
     "format": "prettier --write .",
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/.eslintcache && prettier --check .",
+    "postinstall": "patch-package",
     "prepare": "husky",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && vue-tsc --noEmit -p tsconfig.web.json"

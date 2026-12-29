@@ -15,4 +15,15 @@ export interface MarketDataAdapter {
     timeframe: string,
     limit?: number,
   ): Promise<Result<readonly Candle[], Error>>
+  // The page of bars whose bar end is at or before endMs, walking back
+  // from that point: chart backfill asks for history older than the
+  // latest page, which fetchCandles cannot address. Optional because
+  // only the candle-serving adapters can walk a range; a source
+  // without it simply cannot backfill.
+  fetchCandlesBefore?(
+    symbolId: string,
+    timeframe: string,
+    endMs: number,
+    limit: number,
+  ): Promise<Result<readonly Candle[], Error>>
 }
