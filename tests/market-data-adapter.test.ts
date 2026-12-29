@@ -17,12 +17,18 @@ const yahooStub = vi.hoisted(() => ({
   searchPayload: { quotes: [] as unknown[] },
   chartCalls: 0,
   lastQuotesCount: 0,
+  lastChartOptions: undefined as
+    { period1: Date; period2: Date; interval: string; return: string } | undefined,
 }))
 
 vi.mock("yahoo-finance2", () => ({
   default: class {
-    async chart(): Promise<unknown> {
+    async chart(
+      _symbol: string,
+      options: { period1: Date; period2: Date; interval: string; return: string },
+    ): Promise<unknown> {
       yahooStub.chartCalls += 1
+      yahooStub.lastChartOptions = options
       return yahooStub.chartPayload
     }
 
@@ -111,18 +117,82 @@ function fakeCandle(source: CandleSource, timeMs: number, close: number): Candle
 }
 
 describe("YahooAdapter against the MarketDataAdapter contract", () => {
-  it("rejects a non-daily timeframe without calling Yahoo", async () => {
+  it("rejects the 4h timeframe Yahoo has no interval for, without calling Yahoo", async () => {
     const adapter = new YahooAdapter()
     yahooStub.chartCalls = 0
 
-    const result = await adapter.fetchCandles("AAPL", "1h")
+    const result = await adapter.fetchCandles("AAPL", "4h")
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
-      expect(result.error.message).toContain("1h")
-      expect(result.error.message).toContain("daily")
+      expect(result.error.message).toContain("4h")
     }
     expect(yahooStub.chartCalls).toBe(0)
+  })
+
+  it("serves 1h candles through Yahoo's 60m interval inside its retention window", async () => {
+    const adapter = new YahooAdapter()
+    yahooStub.chartPayload = { quotes: [chartQuote(1, 100), chartQuote(2, 101)] }
+
+    const result = await adapter.fetchCandles("AAPL", "1h")
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value).toHaveLength(2)
+      expect(result.value[0]).toMatchObject({ symbolId: "AAPL", timeframe: "1h", source: "yahoo" })
+    }
+    const options = yahooStub.lastChartOptions
+    expect(options?.interval).toBe("60m")
+    if (options) {
+      const spanMs = options.period2.getTime() - options.period1.getTime()
+      // Yahoo refuses hourly windows wider than ~730 days.
+      expect(spanMs).toBeLessThanOrEqual(730 * 86_400_000)
+      expect(spanMs).toBeGreaterThan(700 * 86_400_000)
+    }
+  })
+
+  it("serves 1m candles inside Yahoo's 7-day retention window", async () => {
+    const adapter = new YahooAdapter()
+    yahooStub.chartPayload = { quotes: [chartQuote(1, 100)] }
+
+    const result = await adapter.fetchCandles("AAPL", "1m")
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value[0]).toMatchObject({ timeframe: "1m", source: "yahoo" })
+    }
+    const options = yahooStub.lastChartOptions
+    expect(options?.interval).toBe("1m")
+    if (options) {
+      const spanMs = options.period2.getTime() - options.period1.getTime()
+      // Yahoo refuses 1m windows wider than ~7 days; a wider ask would
+      // error upstream and the pane would stay on daily bars.
+      expect(spanMs).toBeLessThanOrEqual(7 * 86_400_000)
+      expect(spanMs).toBeGreaterThan(6 * 86_400_000)
+    }
+  })
+
+  it("serves the page of 15m bars ending at endMs through fetchCandlesBefore", async () => {
+    const adapter = new YahooAdapter()
+    const base = Date.UTC(2026, 0, 5, 15, 0)
+    const quotes = [0, 1, 2, 3].map((index) => ({
+      date: new Date(base + index * 900_000),
+      open: 100,
+      high: 101,
+      low: 99,
+      close: 100 + index,
+      volume: 10,
+    }))
+    yahooStub.chartPayload = { quotes }
+
+    const result = await adapter.fetchCandlesBefore("AAPL", "15m", base + 2 * 900_000, 10)
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      // Only the bars whose bar end is at or before endMs join the page.
+      expect(result.value.map((candle) => candle.close)).toEqual([100, 101])
+      expect(result.value[0]?.timeframe).toBe("15m")
+    }
   })
 
   it("returns parsed daily candles for the 1d timeframe", async () => {
@@ -197,7 +267,10 @@ describe("consumers against a fake MarketDataAdapter", () => {
 
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.value.map((hit) => hit.symbolId)).toEqual(["BTCUSDT", "BTC/USDT", "AAPL"])
+      // AAPL is the only prefix match for "a", so the merged ranking
+      // lifts it above the two hits no local tier claims; between
+      // themselves the BTC hits keep merge order (bybit before ccxt).
+      expect(result.value.map((hit) => hit.symbolId)).toEqual(["AAPL", "BTCUSDT", "BTC/USDT"])
     }
     expect(bybit.searchLimits).toEqual([8])
     expect(yahoo.searchLimits).toEqual([6])
@@ -350,6 +423,39 @@ describe("CandleStore against fake MarketDataAdapters", () => {
     if (result.ok) {
       expect(result.value.map((candle) => candle.close)).toEqual([50, 51])
       expect(result.value[0]?.source).toBe("yahoo")
+    }
+  })
+
+  it("serves stock intraday history on the requested timeframe, not daily", async () => {
+    const now = Date.now()
+    const bybit = new FakeAdapter("bybit", ok([]), ok([]))
+    const yahoo = new FakeAdapter(
+      "yahoo",
+      ok([fakeCandle("yahoo", now - 900_000, 60), fakeCandle("yahoo", now, 61)]),
+      ok([]),
+    )
+    const store = new CandleStore(db, bybit, yahoo)
+
+    const result = await store.stockHistory("MSFT", "15m", 2)
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value.map((candle) => candle.close)).toEqual([60, 61])
+      expect(result.value[0]?.source).toBe("yahoo")
+      expect(result.value[0]?.timeframe).toBe("15m")
+    }
+  })
+
+  it("refuses a stock timeframe Yahoo does not serve instead of fetching daily bars", async () => {
+    const bybit = new FakeAdapter("bybit", ok([]), ok([]))
+    const yahoo = new FakeAdapter("yahoo", ok([]), ok([]))
+    const store = new CandleStore(db, bybit, yahoo)
+
+    const result = await store.stockHistory("MSFT", "4h", 2)
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error.message).toContain("4h")
     }
   })
 })

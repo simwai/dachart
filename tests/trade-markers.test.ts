@@ -2,11 +2,16 @@ import { describe, expect, it } from "vitest"
 
 import type {
   PineCandle,
+  PineDrawingView,
   PineOpenPositionView,
   PineRunResult,
   PineTradeView,
 } from "../src/shared/pine.js"
-import { buildTradeMarkers, SMOOTHED_CLOSE_LENGTH } from "../src/web/pine/trade-markers.js"
+import {
+  buildTradeMarkers,
+  compactExitLabel,
+  SMOOTHED_CLOSE_LENGTH,
+} from "../src/web/pine/trade-markers.js"
 
 function trade(overrides: Partial<PineTradeView> = {}): PineTradeView {
   return {
@@ -30,18 +35,24 @@ function candle(time: number, close: number): PineCandle {
 // means 100, 105 and 110 at the three bars.
 const CANDLES: readonly PineCandle[] = [candle(1_000, 100), candle(2_000, 110), candle(3_000, 120)]
 
+function labelDrawing(bar: number, text: string): PineDrawingView {
+  return { id: `label-${bar}`, kind: "label", bar, props: { x: bar, text } }
+}
+
 function result(
   trades: readonly PineTradeView[],
   openPosition?: PineOpenPositionView,
   kind: "strategy" | "study" = "strategy",
+  drawings: readonly PineDrawingView[] = [],
 ): PineRunResult {
   return {
     protocolVersion: 1,
     meta: { kind, title: "Fixture", overlay: true },
     inputs: [],
+    properties: [],
     series: [],
     fills: [],
-    drawings: [],
+    drawings,
     drawingsTotal: 0,
     drawingsCapped: false,
     tables: [],
@@ -51,6 +62,9 @@ function result(
     equity: [],
     errors: [],
     warnings: [],
+    logs: [],
+    logsTotal: 0,
+    logsCapped: false,
     barsProcessed: 0,
     elapsedMs: 0,
   }
@@ -75,12 +89,15 @@ describe("buildTradeMarkers", () => {
     })
   })
 
-  it("marks a long exit as a mint circle above the smoothed close, naming the close and its P&L", () => {
-    const [, exit] = buildTradeMarkers(result([trade({ pnl: 25.5 })]), { candles: CANDLES })
+  it("marks a long exit as a mint circle below the smoothed close, on its entry's side, naming the close and its P&L", () => {
+    const [, exit] = buildTradeMarkers(result([trade({ pnl: 25.5 })]), {
+      candles: CANDLES,
+      showExitLabels: true,
+    })
     expect(exit).toMatchObject({
       timeMs: 2_000,
       anchorPrice: 105,
-      placement: "above",
+      placement: "below",
       shape: "circle",
       color: "#abedc6",
       text: "Close Long (+25.50)",
@@ -90,13 +107,32 @@ describe("buildTradeMarkers", () => {
   it("uses the exit id when the strategy names one, and signs a losing P&L", () => {
     const [, exit] = buildTradeMarkers(result([trade({ exitId: "Stop Loss", pnl: -40 })]), {
       candles: CANDLES,
+      showExitLabels: true,
     })
     expect(exit).toMatchObject({ shape: "circle", text: "Stop Loss (-40.00)" })
+  })
+
+  it("hides the exit tags by default while the entry tags stay", () => {
+    const [entry, exit] = buildTradeMarkers(result([trade({ entryId: "Breakout", pnl: 25.5 })]), {
+      candles: CANDLES,
+    })
+    expect(entry?.text).toBe("Breakout")
+    expect(exit?.text).toBe("")
+    expect(exit?.shape).toBe("circle")
+  })
+
+  it("compacts the engine's verbose close name when exit tags are shown", () => {
+    const [, exit] = buildTradeMarkers(
+      result([trade({ exitId: "Close entry(s) order Short", direction: "short", pnl: 143.36 })]),
+      { candles: CANDLES, showExitLabels: true },
+    )
+    expect(exit?.text).toBe("Close Short (+143.36)")
   })
 
   it("mirrors the sides and colours for a short trade", () => {
     const [entry, exit] = buildTradeMarkers(result([trade({ direction: "short", pnl: -5 })]), {
       candles: CANDLES,
+      showExitLabels: true,
     })
     expect(entry).toMatchObject({
       placement: "above",
@@ -104,7 +140,7 @@ describe("buildTradeMarkers", () => {
       color: "#ef922e",
     })
     expect(exit).toMatchObject({
-      placement: "below",
+      placement: "above",
       shape: "circle",
       color: "#f2a654",
       text: "Close Short (-5.00)",
@@ -141,13 +177,13 @@ describe("buildTradeMarkers", () => {
           pnl: -2,
         }),
       ]),
-      { candles: CANDLES },
+      { candles: CANDLES, showExitLabels: true },
     )
     const onSharedBar = markers.filter((marker) => marker.timeMs === 2_000)
     expect(onSharedBar).toHaveLength(2)
     const [exit, entry] = onSharedBar
-    expect(exit).toMatchObject({ shape: "circle", text: "Close Long (+10.00)" })
-    expect(entry).toMatchObject({ shape: "arrowDown", text: "Entry" })
+    expect(exit).toMatchObject({ shape: "circle", placement: "below", text: "Close Long (+10.00)" })
+    expect(entry).toMatchObject({ shape: "arrowDown", placement: "above", text: "Entry" })
     expect(exit?.shape).not.toBe(entry?.shape)
     expect(exit?.color).not.toBe(entry?.color)
     expect(exit?.text).not.toBe(entry?.text)
@@ -172,6 +208,43 @@ describe("buildTradeMarkers", () => {
     expect(buildTradeMarkers(fixture, { showLabels: true })).toEqual(buildTradeMarkers(fixture))
   })
 
+  it("drops the entry tag when the script names the entry with its own label", () => {
+    const [entry, exit] = buildTradeMarkers(
+      result([trade({ entryId: "Long" })], undefined, "strategy", [labelDrawing(0, "LONG ACE")]),
+      { candles: CANDLES },
+    )
+    expect(entry).toMatchObject({ shape: "arrowUp", color: "#68df99", text: "" })
+    expect(exit?.shape).toBe("circle")
+  })
+
+  it("drops the short entry tag for the script's own short label", () => {
+    const [entry] = buildTradeMarkers(
+      result([trade({ direction: "short", entryId: "Short" })], undefined, "strategy", [
+        labelDrawing(0, "SHORT ACE"),
+      ]),
+      { candles: CANDLES },
+    )
+    expect(entry).toMatchObject({ shape: "arrowDown", text: "" })
+  })
+
+  it("keeps the entry tag when the script's label at the entry bar says something else", () => {
+    const [entry] = buildTradeMarkers(
+      result([trade({ entryId: "Long" })], undefined, "strategy", [
+        labelDrawing(0, "Breakout zone"),
+      ]),
+      { candles: CANDLES },
+    )
+    expect(entry?.text).toBe("Long")
+  })
+
+  it("keeps the entry tag when the script names an entry on a different bar", () => {
+    const [entry] = buildTradeMarkers(
+      result([trade({ entryId: "Long" })], undefined, "strategy", [labelDrawing(1, "LONG ACE")]),
+      { candles: CANDLES },
+    )
+    expect(entry?.text).toBe("Long")
+  })
+
   it("keeps the open position's entry marker as an arrow at its bar's smoothed close", () => {
     const markers = buildTradeMarkers(
       result([], { size: -0.5, avgPrice: 100, entryTimeMs: 2_000 }),
@@ -186,5 +259,22 @@ describe("buildTradeMarkers", () => {
         text: "Open",
       }),
     ])
+  })
+})
+
+describe("compactExitLabel", () => {
+  it("shortens the engine's generated close name to side only", () => {
+    expect(compactExitLabel("Close entry(s) order Long", "long")).toBe("Close Long")
+    expect(compactExitLabel("Close entry(s) order Short", "short")).toBe("Close Short")
+  })
+
+  it("keeps a script's own exit name untouched", () => {
+    expect(compactExitLabel("Stop Loss", "long")).toBe("Stop Loss")
+    expect(compactExitLabel("TP1", "short")).toBe("TP1")
+  })
+
+  it("falls back to the side's close name when the exit is unnamed", () => {
+    expect(compactExitLabel(undefined, "long")).toBe("Close Long")
+    expect(compactExitLabel(undefined, "short")).toBe("Close Short")
   })
 })

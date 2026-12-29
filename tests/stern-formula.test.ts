@@ -1,0 +1,98 @@
+// STERN is Simon's own score and exists nowhere else, so its dialog
+// must show the full formula, not prose. These guards pin the formula
+// listing (src/web/stern-formula.ts) so it cannot silently regress:
+// every step must render in KaTeX, carry its defining fragments in
+// the defined order, have a legend and zero-rule text in both
+// locales, be wired into the tester dialog, and appear verbatim in
+// both user guides.
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+
+import katex from "katex"
+import { describe, expect, it } from "vitest"
+
+import guideDe from "../docs/user-guide.de.md?raw"
+import guideEn from "../docs/user-guide.en.md?raw"
+import de from "../src/web/i18n/locales/de/tester.js"
+import en from "../src/web/i18n/locales/en/tester.js"
+import {
+  STERN_FORMULA_STEPS,
+  STERN_LEGEND_ENTRIES,
+  STERN_ZERO_RULE_KEYS,
+} from "../src/web/stern-formula.js"
+
+function sourceFile(relative: string): string {
+  return readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8")
+}
+
+describe("STERN formula listing", () => {
+  it("renders every step in KaTeX without an error marker", () => {
+    expect(STERN_FORMULA_STEPS.length).toBe(9)
+    for (const step of STERN_FORMULA_STEPS) {
+      const html = katex.renderToString(step, { displayMode: true, throwOnError: false })
+      expect(html, step).toContain("katex")
+      expect(html, step).not.toContain("katex-error")
+    }
+  })
+
+  it("carries the defining fragments in the defined order", () => {
+    const [returns, sigma, cagr, equity, drawdown, penalty, confidence, raw, stern] =
+      STERN_FORMULA_STEPS
+    expect(returns).toContain("r_i = \\frac{\\mathrm{PnL}_i}{K}")
+    expect(sigma).toContain("\\sigma_{\\mathrm{down}}")
+    expect(sigma).toContain("\\min(r_i - \\mathrm{MAR},\\, 0)^2")
+    expect(sigma).toContain("\\sqrt{365}")
+    expect(cagr).toContain("\\mathrm{CAGR}")
+    expect(cagr).toContain("\\prod_{i=1}^{n} (1 + r_i)")
+    expect(cagr).toContain("^{365/n}")
+    expect(equity).toContain("E_t = \\prod_{i=1}^{t} (1 + r_i)")
+    expect(equity).toContain("\\mathrm{DD}_t")
+    expect(drawdown).toContain("\\mathrm{MDD} = -\\min_{t} \\mathrm{DD}_t")
+    expect(drawdown).toContain("\\mathrm{UI}")
+    expect(penalty).toContain("\\frac{\\mathrm{MDD}}{0.10}")
+    expect(penalty).toContain("\\lambda \\cdot \\frac{\\mathrm{UI}}{0.04}")
+    expect(confidence).toContain("e^{-0.1\\,(n - 20)}")
+    expect(raw).toContain("\\mathrm{raw} = \\frac{\\mathrm{CAGR}}{\\sigma_{\\mathrm{down}}}")
+    expect(stern).toContain("\\operatorname{clamp}")
+    expect(stern).toContain("20 \\cdot \\log_{10}(\\mathrm{raw} + 1)")
+    expect(stern).toContain("0,\\; 100")
+  })
+
+  it("has legend and zero-rule text for every entry in both locales", () => {
+    for (const locale of [en, de]) {
+      for (const key of ["formulaTitle", "legendTitle", "zeroTitle", "zeroIntro"] as const) {
+        expect(locale.sternInfo[key].trim().length, key).toBeGreaterThan(0)
+      }
+      for (const entry of STERN_LEGEND_ENTRIES) {
+        const text = locale.sternInfo.legend[entry.id as keyof typeof locale.sternInfo.legend]
+        expect(typeof text, entry.id).toBe("string")
+        expect((text as string).trim().length, entry.id).toBeGreaterThan(0)
+        const symbolHtml = katex.renderToString(entry.tex, { throwOnError: false })
+        expect(symbolHtml, entry.tex).not.toContain("katex-error")
+      }
+      for (const key of STERN_ZERO_RULE_KEYS) {
+        const text = locale.sternInfo.zero[key as keyof typeof locale.sternInfo.zero]
+        expect(typeof text, key).toBe("string")
+        expect((text as string).trim().length, key).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it("is wired into the tester dialog, not just present in a data file", () => {
+    const tester = sourceFile("../src/web/components/strategy-tester.vue")
+    expect(tester).toContain("SternFormula")
+    expect(tester).toContain('formula: "stern"')
+    const component = sourceFile("../src/web/components/stern-formula.vue")
+    expect(component).toContain("renderToString")
+    expect(component).toContain('data-testid="tester-stern-formula"')
+  })
+
+  it("appears verbatim in both user guides", () => {
+    for (const guide of [guideEn, guideDe]) {
+      expect(guide).toContain("```latex")
+      for (const step of STERN_FORMULA_STEPS) {
+        expect(guide, step).toContain(step)
+      }
+    }
+  })
+})

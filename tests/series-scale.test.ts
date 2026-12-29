@@ -164,7 +164,7 @@ describe("assignSubPaneScales", () => {
     }
   })
 
-  it("keeps two magnitude worlds on the pane's one scale", () => {
+  it("keeps two magnitude worlds on the pane's one scale, owned by the dominant cluster", () => {
     const assignments = assignSubPaneScales([
       ramp("ema-fast", 48_300, 49_400),
       ramp("ema-slow", 48_900, 49_900),
@@ -172,15 +172,26 @@ describe("assignSubPaneScales", () => {
       flat("h70", 70),
       flat("h30", 30),
     ])
-    // A price-magnitude plot inside a panel study earns no price
-    // axis of its own, and the oscillator no second axis beside it:
-    // the pane carries the study's single scale throughout.
-    for (const id of ["ema-fast", "ema-slow", "rsi", "h70", "h30"]) {
+    // One axis for both worlds -- no plot leaves the pane's right
+    // scale -- but the oscillator cluster (three plots against the
+    // EMA pair's two) owns it: its values earn the chips and set
+    // the autoscale range, while the price-magnitude plots draw at
+    // their true values without stretching the axis to the tens of
+    // thousands and leaving the oscillator's scale unreadable.
+    for (const id of ["rsi", "h70", "h30"]) {
       expect(assignments.get(id)).toEqual({
         priceScaleId: "right",
         followsPaneSide: false,
         lastValueVisible: true,
         excludeFromAutoscale: false,
+      })
+    }
+    for (const id of ["ema-fast", "ema-slow"]) {
+      expect(assignments.get(id)).toEqual({
+        priceScaleId: "right",
+        followsPaneSide: false,
+        lastValueVisible: false,
+        excludeFromAutoscale: true,
       })
     }
   })
@@ -193,8 +204,36 @@ describe("assignSubPaneScales", () => {
     ])
     for (const id of ["ema", "rsi", "macd-pct"]) {
       expect(assignments.get(id)?.priceScaleId).toBe("right")
+    }
+    // Three single-plot worlds tie at one member each, so the
+    // first-appearing cluster owns the scale and the other two
+    // keep their true positions without an autoscale say.
+    expect(assignments.get("ema")?.lastValueVisible).toBe(true)
+    expect(assignments.get("ema")?.excludeFromAutoscale).toBe(false)
+    for (const id of ["rsi", "macd-pct"]) {
+      expect(assignments.get(id)?.lastValueVisible).toBe(false)
+      expect(assignments.get(id)?.excludeFromAutoscale).toBe(true)
+    }
+  })
+
+  it("lets a price-magnitude panel study own its scale outright", () => {
+    const assignments = assignSubPaneScales([
+      ramp("ema-fast", 48_300, 49_400),
+      ramp("ema-slow", 48_900, 49_900),
+    ])
+    for (const id of ["ema-fast", "ema-slow"]) {
       expect(assignments.get(id)?.lastValueVisible).toBe(true)
       expect(assignments.get(id)?.excludeFromAutoscale).toBe(false)
     }
+  })
+
+  it("gives a plot with no values the owner treatment", () => {
+    const assignments = assignSubPaneScales([ramp("rsi", 29.8, 68.5), line("empty", [])])
+    expect(assignments.get("empty")).toEqual({
+      priceScaleId: "right",
+      followsPaneSide: false,
+      lastValueVisible: true,
+      excludeFromAutoscale: false,
+    })
   })
 })

@@ -21,9 +21,14 @@ describe("buildPanelSections", () => {
     const sections = buildPanelSections(true, TABLES)
     expect(sections).toEqual([
       { key: TESTER_SECTION_KEY, kind: "tester", label: TESTER_SECTION_LABEL },
-      { key: "tables:0:alpha", kind: "tables", label: "Alpha Dashboard" },
-      { key: "tables:1:beta", kind: "tables", label: "Beta Grid" },
+      { key: "tables:0:alpha", kind: "tables", label: "Tables 1" },
+      { key: "tables:1:beta", kind: "tables", label: "Tables 2" },
     ])
+  })
+
+  it("captions a lone tables tab with the view name, never the script's name", () => {
+    const sections = buildPanelSections(true, [{ key: "tables:0:alpha", name: "Alpha Dashboard" }])
+    expect(sections[1]).toEqual({ key: "tables:0:alpha", kind: "tables", label: "Tables" })
   })
 
   it("omits the tester section when the layout carries no strategy", () => {

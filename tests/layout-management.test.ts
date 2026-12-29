@@ -125,7 +125,7 @@ describe("createLayout", () => {
   it("rejects a pane combination the layout contract forbids", async () => {
     const created = await management.createLayout(userA, {
       name: "Bad combo",
-      panes: [{ symbolId: "AAPL", source: "yahoo", timeframe: "1h", chartType: "candles" }],
+      panes: [{ symbolId: "AAPL", source: "yahoo", timeframe: "4h", chartType: "candles" }],
     })
     expect(created.ok).toBe(false)
     if (!created.ok) {
@@ -545,14 +545,14 @@ describe("setPaneSymbol", () => {
     }
   })
 
-  it("rejects a stock pane on a crypto timeframe", async () => {
+  it("rejects a stock pane on the unserved 4h timeframe", async () => {
     const layoutId = await createLayout(userA, "Bad retarget")
     const moved = await management.setPaneSymbol(userA, {
       layoutId,
       paneIndex: 0,
       symbolId: "AAPL",
       source: "yahoo",
-      timeframe: "1h",
+      timeframe: "4h",
     })
     expect(moved.ok).toBe(false)
     if (!moved.ok) {
