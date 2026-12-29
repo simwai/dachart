@@ -1,4 +1,5 @@
 import type { PinePoint, PineSeriesView } from "../../shared/pine.js"
+import { formatNumber } from "../i18n"
 
 /** One plot value as a pane legend shows it: text in the plot's colour. */
 export interface StudyLegendValue {
@@ -8,7 +9,7 @@ export interface StudyLegendValue {
 }
 
 function formatLegendValue(value: number): string {
-  return value.toLocaleString("en-US", {
+  return formatNumber(value, {
     minimumFractionDigits: 2,
     maximumFractionDigits: Math.abs(value) < 10 ? 4 : 2,
   })

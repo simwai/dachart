@@ -95,3 +95,62 @@ describe("layout store updatePane", () => {
     expect(store.panes).toBe(before)
   })
 })
+
+describe("layout store addPane", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it("appends a pane carrying the chosen symbol and returns its index", () => {
+    const store = useLayoutStore()
+    // The default layout starts with two panes (BTCUSDT, AAPL).
+    const index = store.addPane({ symbolId: "ETHUSDT", source: "bybit" }, "4h")
+    expect(index).toBe(2)
+    expect(store.panes).toHaveLength(3)
+    expect(store.panes[2]).toMatchObject({
+      symbolId: "ETHUSDT",
+      source: "bybit",
+      timeframe: "4h",
+      chartType: "candles",
+    })
+    expect(store.saveState).toBe("saving")
+  })
+
+  it("forces the daily timeframe for a stock pane on an unserved timeframe", () => {
+    const store = useLayoutStore()
+    const index = store.addPane({ symbolId: "MSFT", source: "yahoo" }, "4h")
+    expect(store.panes[index]?.timeframe).toBe("1d")
+  })
+
+  it("keeps a served intraday timeframe for a stock pane", () => {
+    const store = useLayoutStore()
+    const index = store.addPane({ symbolId: "MSFT", source: "yahoo" }, "15m")
+    expect(store.panes[index]?.timeframe).toBe("15m")
+  })
+
+  it("keeps an intraday timeframe when a stock pane is switched to it", () => {
+    const store = useLayoutStore()
+    const index = store.addPane({ symbolId: "MSFT", source: "yahoo" })
+    store.updatePane(index, { timeframe: "1m" })
+    expect(store.panes[index]?.timeframe).toBe("1m")
+    // And an unserved one falls back to daily instead of stranding the pane.
+    store.updatePane(index, { timeframe: "4h" })
+    expect(store.panes[index]?.timeframe).toBe("1d")
+  })
+
+  it("refuses to grow past the pane cap", () => {
+    const store = useLayoutStore()
+    store.addPane({ symbolId: "ETHUSDT", source: "bybit" })
+    store.addPane({ symbolId: "SOLUSDT", source: "bybit" })
+    const before = store.panes
+    expect(store.addPane({ symbolId: "XRPUSDT", source: "bybit" })).toBe(-1)
+    expect(store.panes).toBe(before)
+    expect(store.panes).toHaveLength(4)
+  })
+})

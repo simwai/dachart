@@ -16,13 +16,16 @@ import {
   PhX,
 } from "@phosphor-icons/vue"
 import type { LogicalRange } from "lightweight-charts"
+import { from } from "super-result"
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watch } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { SymbolHit } from "../../shared/api-types.js"
 import {
   CRYPTO_TIMEFRAMES,
   sourceDisplayName,
   timeframeMs,
+  timeframesForSource,
   type Candle,
 } from "../../shared/candle.js"
 import { toHeikinAshi } from "../../shared/heikin-ashi.js"
@@ -50,7 +53,13 @@ import {
   type LastValueMode,
   type TimeFormatId,
 } from "../chart-scale"
-import { compositePaneCanvases, downloadCanvasPng, screenshotFilename } from "../chart-screenshot"
+import brandMarkUrl from "../assets/dachart-mark.svg"
+import {
+  compositePaneCanvases,
+  downloadCanvasPng,
+  screenshotFilename,
+  type BrandMarkOptions,
+} from "../chart-screenshot"
 import { CHART_THEME } from "../chart-theme"
 import { useLayoutMode } from "../composables/use-layout-mode"
 import { LegendGestureTracker } from "../legend-gesture"
@@ -66,6 +75,7 @@ import {
   fitStackHeightsToTotal,
   rebalanceStackMembership,
   resetStackSplit,
+  scaleStackHeightsToTotal,
   transferStackHeight,
   type StackHeightDefaults,
 } from "../pine/stack-heights"
@@ -78,6 +88,12 @@ import {
 } from "../pine/series-scale"
 import { buildSubPaneStack, MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
 import { buildTradeMarkers } from "../pine/trade-markers"
+import {
+  filterResultToWindow,
+  resolveTesterWindow,
+  testerDataBounds,
+} from "../../shared/tester-range.js"
+import { toPropertyOverrideRecord, type TesterProperties } from "../../shared/tester-properties.js"
 import { useAuthStore } from "../stores/auth-store"
 import { useDrawingStore } from "../stores/drawing-store"
 import { useLayoutStore } from "../stores/layout-store"
@@ -103,6 +119,8 @@ const props = defineProps<Props>()
 
 const emit = defineEmits<{ activate: []; editStudy: [] }>()
 
+const { t } = useI18n()
+
 const auth = useAuthStore()
 const layout = useLayoutStore()
 const market = useMarketStore()
@@ -122,6 +140,18 @@ const _paneDrawings = computed(() => {
 
 const _searchOpen = ref(false)
 const _timeframeMenuOpen = ref(false)
+// The one-line answer shown when a timeframe the pane's source does
+// not serve is picked: the pick must never be a silent no-op, so the
+// menu keeps the entry and the pane explains why nothing switched.
+const _timeframeNotice = ref<string | undefined>(undefined)
+
+const _timeframeOptions = computed(() => timeframesForSource(props.pane.source))
+// Timeframes the menu shows but this source cannot serve (for a
+// stock pane: 4h, which Yahoo has no interval for). Crypto sources
+// serve the whole list, so this is empty there.
+const _unservedTimeframes = computed(() =>
+  CRYPTO_TIMEFRAMES.filter((timeframe) => !_timeframeOptions.value.includes(timeframe)),
+)
 const _timeframeMenuAnchor = ref<{ x: number; y: number }>({ x: 0, y: 0 })
 
 // The menu overlay is fixed-positioned at the component root (the
@@ -210,28 +240,29 @@ const _streamStatus = computed(() =>
 const _isLive = computed(() => _streamStatus.value === "live")
 const _liveTitle = computed(() => {
   if (_streamStatus.value === "live") {
-    return "Live"
+    return t("chart.live.live")
   }
   if (_streamStatus.value === "stale") {
-    return `No ticks for ${props.pane.symbolId}`
+    return t("chart.live.noTicks", { symbol: props.pane.symbolId })
   }
   return market.streamState
 })
 const _liveAriaLabel = computed(() => {
   if (_streamStatus.value === "live") {
-    return "Live data"
+    return t("chart.live.liveData")
   }
   if (_streamStatus.value === "stale") {
-    return `No recent ticks for ${props.pane.symbolId}`
+    return t("chart.live.noRecentTicks", { symbol: props.pane.symbolId })
   }
-  return `Stream ${market.streamState}`
+  return t("chart.live.streamState", { state: market.streamState })
 })
 
 const { isPhone: _isPhone } = useLayoutMode()
 
 // On a phone the chart fills the pane's leftover height (fill-height),
 // so these fixed heights are only its pre-layout fallback there; on
-// larger screens the height is the main chart's share of the stack.
+// larger screens the height is the main chart's fitted share of the
+// stack (see _heightsPx), which the stage then fills exactly.
 const _chartHeight = computed(() => {
   if (_isPhone.value) {
     return _hasSubPane.value ? 250 : 300
@@ -246,24 +277,37 @@ let _paneObserver: ResizeObserver | undefined
 let _liveClock: ReturnType<typeof setInterval> | undefined
 const _observedChildren = new Set<Element>()
 
-// The phone stack lives under a hard total -- the pane column is
-// exactly the viewport -- so the budget the stack heights are fitted
-// into is what the fixed rows (strip, draw row, notices) leave of the
-// pane. It is measured from the DOM because those rows' heights are
-// their own components' state, not something this pane can compute
-// from its props.
+// The stack lives under a hard total at every size -- the pane
+// column is exactly the stage the view hands it -- so the budget the
+// stack heights are fitted into is what the fixed rows (strip, draw
+// row, notices) leave of the pane. It is measured from the DOM
+// because those rows' heights are their own components' state, not
+// something this pane can compute from its props.
 function measureStackBudget(): void {
   const section = _sectionEl.value
-  if (!section || !_isPhone.value || _paneHeight.value === 0) {
+  if (!section || _paneHeight.value === 0) {
     return
   }
   let fixed = 0
   let flowChildren = 0
-  for (const child of section.children) {
-    const el = child as HTMLElement
+  // The stack rows sit one wrapper deeper than the fixed rows: the
+  // stack body hands the stack's height to its column, so the walk
+  // descends into the column and classifies its children the same
+  // way. The wrapper itself counts as nothing -- the seam and gap
+  // arithmetic stays exactly what the flat layout's was.
+  const visit = (el: HTMLElement): void => {
     const position = getComputedStyle(el).position
     if (position === "fixed" || position === "absolute") {
-      continue
+      return
+    }
+    if (el.classList.contains("pane-stack-body")) {
+      const column = el.querySelector(".pane-stack-column")
+      if (column) {
+        for (const child of column.children) {
+          visit(child as HTMLElement)
+        }
+      }
+      return
     }
     flowChildren += 1
     if (
@@ -271,9 +315,12 @@ function measureStackBudget(): void {
       el.classList.contains("pane-subpane") ||
       el.classList.contains("pane-resize-handle")
     ) {
-      continue
+      return
     }
     fixed += el.offsetHeight
+  }
+  for (const child of section.children) {
+    visit(child as HTMLElement)
   }
   const gaps = Math.max(0, flowChildren - 1) * 2
   const budget = Math.floor(_paneHeight.value - fixed - gaps)
@@ -556,8 +603,11 @@ const _dragUpper = ref<string | undefined>(undefined)
 
 // The heights the stack renders at: an in-flight drag's working copy
 // while one runs, otherwise the stored heights fitted to the device
-// -- scaled into the measured phone budget, merely minimum-clamped
-// on a desktop, whose pane column is content-sized.
+// -- on the phone the sub-panes hold their px and the main chart
+// flexes around them, on larger screens every pane is scaled
+// proportionally into the measured budget so the stack fills the
+// stage at any window size. Until a budget is measured (the first
+// frame) the stored heights are merely minimum-clamped.
 const _heightsPx = computed<Readonly<Record<string, number>>>(() => {
   if (_dragHeights.value !== undefined) {
     return _dragHeights.value
@@ -570,6 +620,9 @@ const _heightsPx = computed<Readonly<Record<string, number>>>(() => {
   if (_isPhone.value && _stackBudget.value > 0) {
     return fitStackHeightsToTotal(desired, _renderedStackKeys.value, _stackBudget.value)
   }
+  if (_stackBudget.value > 0) {
+    return scaleStackHeightsToTotal(desired, _renderedStackKeys.value, _stackBudget.value)
+  }
   return clampStackHeights(desired, _renderedStackKeys.value)
 })
 
@@ -577,15 +630,14 @@ function heightOf(key: string): number {
   return Math.round(_heightsPx.value[key] ?? _heightDefaults.value.sub)
 }
 
-// On the phone the main chart normally flexes into the leftover
-// height; once a budget is measured and a split exists to resize, it
-// takes its distributed share as a fixed height like every other
-// stack member, so a drag moves the boundary instead of the flex
-// absorbing it. With no sub-pane there is no split and the flex
-// layout stands.
+// The main chart normally flexes into the leftover height; once a
+// budget is measured and a split exists to resize, it takes its
+// distributed share as a fixed height like every other stack member,
+// so a drag moves the boundary instead of the flex absorbing it.
+// With no sub-pane there is no split and the flex layout stands.
 const _workbenchStyle = computed(() => {
   const style: { order: number; height?: string; flex?: string } = { order: _mainStackOrder.value }
-  if (_isPhone.value && _stackBudget.value > 0 && _resizePairs.value.length > 0) {
+  if (_stackBudget.value > 0 && _resizePairs.value.length > 0) {
     const main = _heightsPx.value["main"]
     if (main !== undefined) {
       style.height = `${Math.round(main)}px`
@@ -620,7 +672,7 @@ function pairShare(pair: StackResizePair): number {
 }
 
 function paneLabel(key: string): string {
-  return key === "main" ? "main chart" : "indicator pane"
+  return key === "main" ? t("chart.pane.mainChart") : t("chart.pane.indicatorPane")
 }
 
 function commitHeights(px: Readonly<Record<string, number>>): void {
@@ -817,6 +869,7 @@ let _settingsTimer: ReturnType<typeof setTimeout> | undefined
 function buildStudyRequest(
   source: string,
   inputs: Record<string, PineInputValue>,
+  properties?: TesterProperties,
 ): PineRunRequest | undefined {
   const pane = props.pane
   const pineTimeframe = toPineTimeframe(pane.timeframe)
@@ -840,6 +893,7 @@ function buildStudyRequest(
     timeframe: pineTimeframe,
     candles,
     inputs,
+    ...(properties !== undefined ? { properties: toPropertyOverrideRecord(properties) } : {}),
   }
 }
 
@@ -908,11 +962,15 @@ async function openStudySettings(instanceId: string): Promise<void> {
       pine.newDraft(study.source, study.name)
     }
   }
-  const token = auth.accessToken
-  if (token) {
-    await market.loadSeries(token, props.pane)
-  }
-  const request = buildStudyRequest(study.source, { ...(study.inputs ?? {}) })
+  // A guest's undefined token is a valid load: the candles endpoint
+  // serves public market data to guests and accounts alike.
+  await market.loadSeries(auth.accessToken, props.pane)
+  pine.setSessionTesterProperties(study.testerProperties)
+  const request = buildStudyRequest(
+    study.source,
+    { ...(study.inputs ?? {}) },
+    study.testerProperties,
+  )
   if (!request) {
     return
   }
@@ -950,7 +1008,11 @@ async function rerunStudy(): Promise<void> {
   if (instanceId === undefined) {
     return
   }
-  const request = buildStudyRequest(pine.source, pine.overridesFor(pine.inputs))
+  const request = buildStudyRequest(
+    pine.source,
+    pine.overridesFor(pine.inputs),
+    pine.sessionTesterProperties,
+  )
   if (!request) {
     return
   }
@@ -973,6 +1035,10 @@ async function rerunStudy(): Promise<void> {
               // explicitly or an input edit would silently reset it.
               ...(entry.showOrderLabels !== undefined
                 ? { showOrderLabels: entry.showOrderLabels }
+                : {}),
+              ...(entry.testerRange !== undefined ? { testerRange: entry.testerRange } : {}),
+              ...(entry.testerProperties !== undefined
+                ? { testerProperties: entry.testerProperties }
                 : {}),
             }
           : { ...entry },
@@ -1020,12 +1086,17 @@ function onLegendPressCancel(): void {
   _legendGesture.pointerCancel()
 }
 
-const SCALE_MODES = [
-  { id: "regular", label: "Regular" },
-  { id: "percentage", label: "Percentage" },
-  { id: "indexed", label: "Indexed to 100" },
-  { id: "logarithmic", label: "Logarithmic" },
-] as const
+// Option labels resolve through the translator, so the arrays are
+// computeds: a language switch re-labels the open menus in place.
+const SCALE_MODES = computed(
+  () =>
+    [
+      { id: "regular", label: t("chart.axisMenu.regular") },
+      { id: "percentage", label: t("chart.axisMenu.percentage") },
+      { id: "indexed", label: t("chart.axisMenu.indexed") },
+      { id: "logarithmic", label: t("chart.axisMenu.logarithmic") },
+    ] as const,
+)
 
 const _scaleSettings = computed<ScaleSettings>(() => resolveScaleSettings(props.pane.scale))
 
@@ -1041,18 +1112,18 @@ function onOpenScaleSheet(): void {
   _scaleSheetOpen.value = true
 }
 
-const LAST_VALUE_OPTIONS: readonly { id: LastValueMode; label: string }[] = [
-  { id: "value-line", label: "Value + line" },
-  { id: "value", label: "Value only" },
-  { id: "line", label: "Line only" },
-  { id: "hidden", label: "Hidden" },
-]
+const LAST_VALUE_OPTIONS = computed<readonly { id: LastValueMode; label: string }[]>(() => [
+  { id: "value-line", label: t("chart.scaleSheet.valueLine") },
+  { id: "value", label: t("chart.scaleSheet.valueOnly") },
+  { id: "line", label: t("chart.scaleSheet.lineOnly") },
+  { id: "hidden", label: t("chart.scaleSheet.hidden") },
+])
 
-const HIGH_LOW_OPTIONS: readonly { id: HighLowMode; label: string }[] = [
-  { id: "hidden", label: "Hidden" },
-  { id: "line", label: "Line" },
-  { id: "value-line", label: "Value + line" },
-]
+const HIGH_LOW_OPTIONS = computed<readonly { id: HighLowMode; label: string }[]>(() => [
+  { id: "hidden", label: t("chart.scaleSheet.hidden") },
+  { id: "line", label: t("chart.scaleSheet.line") },
+  { id: "value-line", label: t("chart.scaleSheet.valueLine") },
+])
 
 const DATE_FORMAT_OPTIONS: readonly { id: DateFormatId; label: string }[] = [
   { id: "weekday-slash", label: "Mon 29/09/1997" },
@@ -1061,10 +1132,10 @@ const DATE_FORMAT_OPTIONS: readonly { id: DateFormatId; label: string }[] = [
   { id: "dot", label: "29.09.1997" },
 ]
 
-const TIME_FORMAT_OPTIONS: readonly { id: TimeFormatId; label: string }[] = [
-  { id: "24h", label: "24-hour" },
-  { id: "12h", label: "12-hour" },
-]
+const TIME_FORMAT_OPTIONS = computed<readonly { id: TimeFormatId; label: string }[]>(() => [
+  { id: "24h", label: t("chart.scaleSheet.hour24") },
+  { id: "12h", label: t("chart.scaleSheet.hour12") },
+])
 
 function onSheetSide(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
@@ -1075,7 +1146,7 @@ function onSheetSide(event: Event): void {
 
 function onSheetLastValue(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
-  const option = LAST_VALUE_OPTIONS.find((entry) => entry.id === value)
+  const option = LAST_VALUE_OPTIONS.value.find((entry) => entry.id === value)
   if (option) {
     updateScale({ lastValue: option.id })
   }
@@ -1083,7 +1154,7 @@ function onSheetLastValue(event: Event): void {
 
 function onSheetHighLow(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
-  const option = HIGH_LOW_OPTIONS.find((entry) => entry.id === value)
+  const option = HIGH_LOW_OPTIONS.value.find((entry) => entry.id === value)
   if (option) {
     updateScale({ highLow: option.id })
   }
@@ -1099,7 +1170,7 @@ function onSheetDateFormat(event: Event): void {
 
 function onSheetTimeFormat(event: Event): void {
   const value = (event.target as HTMLSelectElement).value
-  const option = TIME_FORMAT_OPTIONS.find((entry) => entry.id === value)
+  const option = TIME_FORMAT_OPTIONS.value.find((entry) => entry.id === value)
   if (option) {
     updateScale({ timeFormat: option.id })
   }
@@ -1141,6 +1212,27 @@ function onAxisGoToLatest(): void {
   _axisMenu.value = undefined
 }
 
+// A canvas cannot draw the pane's SVG brand element, so the export
+// paints a rasterised copy of the same mark; the image loads once and
+// every later export reuses it.
+let _brandMarkImage: Promise<HTMLImageElement> | undefined
+
+function loadBrandMarkImage(): Promise<HTMLImageElement> {
+  if (!_brandMarkImage) {
+    _brandMarkImage = new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image()
+      image.addEventListener("load", () => {
+        resolve(image)
+      })
+      image.addEventListener("error", () => {
+        reject(new Error("The DaChart brand mark could not be loaded."))
+      })
+      image.src = brandMarkUrl
+    })
+  }
+  return _brandMarkImage
+}
+
 // The export walks the rendered stack in its on-screen order, so a
 // stack the user rearranged exports rearranged; a chart that has not
 // mounted yet (or was never admitted to the stack) contributes
@@ -1160,18 +1252,19 @@ async function onScreenshot(): Promise<void> {
       canvases.push(canvas)
     }
   }
-  const composite = compositePaneCanvases(
-    canvases,
-    CHART_THEME.background,
-    mainIndex >= 0
-      ? {
-          mainIndex,
-          pixelRatio: window.devicePixelRatio || 1,
-          textColor: CHART_THEME.text,
-          accentColor: CHART_THEME.crosshair,
-        }
-      : undefined,
-  )
+  let brand: BrandMarkOptions | undefined
+  if (mainIndex >= 0) {
+    const mark = await from(loadBrandMarkImage())
+    if (mark.ok) {
+      brand = {
+        mainIndex,
+        pixelRatio: window.devicePixelRatio || 1,
+        textColor: CHART_THEME.text,
+        markImage: mark.value,
+      }
+    }
+  }
+  const composite = compositePaneCanvases(canvases, CHART_THEME.background, brand)
   if (!composite) {
     return
   }
@@ -1189,13 +1282,21 @@ const _debugTimeMs = computed<number | undefined>(() => {
   return pine.debugCandles[halt.bar]?.time
 })
 
+// The chart shows what the tester measured: an instance whose
+// tester range is narrower than the full history contributes only
+// the markers of trades entered inside that window.
 const _tradeMarkers = computed(() =>
-  _visibleInstances.value.flatMap((inst) =>
-    buildTradeMarkers(inst.result, {
+  _visibleInstances.value.flatMap((inst) => {
+    const resolution = resolveTesterWindow(inst.study.testerRange, testerDataBounds(inst.candles))
+    const ranged =
+      resolution.status === "ok"
+        ? filterResultToWindow(inst.result, resolution.window)
+        : inst.result
+    return buildTradeMarkers(ranged, {
       showExitLabels: inst.study.showOrderLabels === true,
       candles: inst.candles,
-    }),
-  ),
+    })
+  }),
 )
 
 // A legend shows the values of the plots that belong to its own
@@ -1206,7 +1307,14 @@ function legendValuesOf(inst: RenderedStudy): readonly StudyLegendValue[] {
   return buildLegendValues(inst.result.meta?.overlay ? mainSeriesOf(inst) : subSeriesOf(inst))
 }
 
+// Fewer loaded bars than this off-screen to the left means the user
+// is reading the start of the loaded history: page in older bars.
+const BACKFILL_EDGE_BARS = 100
+
 function onMainRange(range: LogicalRange | null): void {
+  if (range && range.from < BACKFILL_EDGE_BARS) {
+    void market.loadOlderSeries(auth.accessToken, props.pane)
+  }
   if (_syncingRange) {
     return
   }
@@ -1232,10 +1340,7 @@ function onSubRange(sourceId: string, range: LogicalRange | null): void {
 }
 
 function _load(): void {
-  const token = auth.accessToken
-  if (token) {
-    void market.loadSeries(token, props.pane)
-  }
+  void market.loadSeries(auth.accessToken, props.pane)
 }
 
 onMounted(_load)
@@ -1248,13 +1353,12 @@ watch(
   () => [props.pane.symbolId, props.pane.source, props.pane.timeframe],
   () => {
     _load()
-    const token = auth.accessToken
-    if (token && _studies.value.length > 0) {
+    if (_studies.value.length > 0) {
       pine.clearAppliedFor(props.index)
       void runPaneStudies(
         props.index,
         props.pane,
-        token,
+        auth.accessToken,
         replay.active ? replay.cutoffMs : undefined,
       )
     }
@@ -1263,7 +1367,13 @@ watch(
 
 function onTimeframeSelect(timeframe: string): void {
   _timeframeMenuOpen.value = false
+  _timeframeNotice.value = undefined
   layout.updatePane(props.index, { timeframe })
+}
+
+function onTimeframeUnavailable(timeframe: string): void {
+  _timeframeMenuOpen.value = false
+  _timeframeNotice.value = t("chart.pane.stockTimeframeUnavailable", { timeframe })
 }
 
 function onChartType(chartType: ChartType): void {
@@ -1272,6 +1382,7 @@ function onChartType(chartType: ChartType): void {
 
 function onSelectSymbol(hit: SymbolHit): void {
   _searchOpen.value = false
+  _timeframeNotice.value = undefined
   layout.updatePane(props.index, { symbolId: hit.symbolId, source: hit.source })
 }
 
@@ -1316,18 +1427,22 @@ function onBarPick(timeMs: number): void {
           class="pane-symbol-button max-w-full"
           :icon="PhMagnifyingGlass"
           :label="props.pane.symbolId"
-          :tooltip="`Change symbol (${sourceDisplayName(props.pane.source)})`"
+          :tooltip="t('chart.pane.changeSymbol', { source: sourceDisplayName(props.pane.source) })"
           testid="pane-symbol"
           @click="_searchOpen = !_searchOpen"
         />
-        <SymbolSearch v-if="_searchOpen" @select="onSelectSymbol" @close="_searchOpen = false" />
+        <SymbolSearch
+          v-if="_searchOpen"
+          :preferred-source="props.pane.source"
+          @select="onSelectSymbol"
+          @close="_searchOpen = false"
+        />
       </div>
       <button
-        v-if="props.pane.source !== 'yahoo'"
         type="button"
-        class="flex h-11 shrink-0 items-center gap-1 rounded-md border border-border bg-surface-muted px-2 text-[13px] whitespace-nowrap text-fg min-[1101px]:h-7"
+        class="flex h-9 shrink-0 items-center gap-1 rounded-md border border-border bg-surface-muted px-2 text-[13px] whitespace-nowrap text-fg min-[769px]:h-11 min-[1101px]:h-7"
         data-testid="pane-timeframe"
-        aria-label="Timeframe"
+        :aria-label="t('chart.pane.timeframe')"
         aria-haspopup="listbox"
         :aria-expanded="_timeframeMenuOpen"
         @click="onTimeframeToggle"
@@ -1335,16 +1450,14 @@ function onBarPick(timeMs: number): void {
         <span>{{ props.pane.timeframe }}</span>
         <PhCaretDown :size="14" aria-hidden="true" />
       </button>
-      <span
-        v-else
-        class="flex h-11 shrink-0 items-center rounded-md border border-border bg-surface-muted px-2 text-[13px] text-muted min-[1101px]:h-7"
+      <div
+        class="chart-type-switch flex gap-1"
+        role="group"
+        :aria-label="t('chart.pane.chartType')"
       >
-        1d
-      </span>
-      <div class="chart-type-switch flex gap-1" role="group" aria-label="Chart type">
         <AppButton
           :icon="PhChartBar"
-          tooltip="Candles"
+          :tooltip="t('chart.pane.candles')"
           :active="props.pane.chartType === 'candles'"
           variant="ghost"
           testid="chart-type-candles"
@@ -1352,7 +1465,7 @@ function onBarPick(timeMs: number): void {
         />
         <AppButton
           :icon="PhChartLineUp"
-          tooltip="Heikin Ashi"
+          :tooltip="t('chart.pane.heikinAshi')"
           :active="props.pane.chartType === 'heikin-ashi'"
           variant="ghost"
           testid="chart-type-heikin"
@@ -1361,7 +1474,7 @@ function onBarPick(timeMs: number): void {
       </div>
       <AppButton
         :icon="PhClockCounterClockwise"
-        tooltip="Bar replay"
+        :tooltip="t('chart.pane.barReplay')"
         :active="_replayArmedHere"
         variant="ghost"
         testid="replay-toggle"
@@ -1370,7 +1483,7 @@ function onBarPick(timeMs: number): void {
       <AppButton
         v-if="_isPhone"
         :icon="PhPencilSimple"
-        tooltip="Drawing tools"
+        :tooltip="t('tools.drawing.toolbar')"
         :active="_showDrawRow"
         variant="ghost"
         testid="draw-group-toggle"
@@ -1379,15 +1492,16 @@ function onBarPick(timeMs: number): void {
       <span class="flex-1" />
       <AppButton
         :icon="PhCamera"
-        tooltip="Save chart image"
+        :tooltip="t('chart.pane.saveChartImage')"
         variant="ghost"
         testid="pane-screenshot"
         @click="onScreenshot"
       />
       <AppButton
         v-if="props.removable"
+        class="max-[768px]:hidden"
         :icon="PhX"
-        tooltip="Remove pane"
+        :tooltip="t('chart.pane.removePane')"
         variant="ghost"
         testid="pane-remove"
         @click="layout.removePane(props.index)"
@@ -1401,214 +1515,230 @@ function onBarPick(timeMs: number): void {
     >
       <DrawingToolbar :pane-index="props.index" />
     </div>
-    <div class="chart-workbench flex min-w-0 gap-1" :style="_workbenchStyle">
-      <DrawingToolbar v-if="!_isPhone" :pane-index="props.index" />
-      <div class="chart-stage relative min-w-0 flex-1 overflow-hidden">
-        <div
-          class="pointer-events-none absolute top-1 left-1 z-10 flex max-h-[calc(100%-0.5rem)] flex-col items-start gap-0.5 overflow-hidden"
-          :style="{ right: `${_legendRight}px` }"
-        >
-          <DataWindow
-            class="max-w-full overflow-hidden rounded bg-surface/85 px-1 py-0.5"
-            :bar="_windowBar"
-          />
-          <div
-            v-for="inst in _mainLegendInstances"
-            :key="instanceKey(inst.study)"
-            class="flex w-full items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-[11px] text-muted"
-            :class="{ 'opacity-60': isTesterHidden(inst) }"
-            data-testid="study-legend-main"
-          >
-            <span
-              v-if="isTesterHidden(inst)"
-              class="pointer-events-auto shrink-0"
-              role="img"
-              aria-label="Hidden: not the active strategy in the Strategy Tester"
-              title="Hidden: not the active strategy in the Strategy Tester"
-              :data-testid="`study-legend-tester-hidden-${instanceKey(inst.study)}`"
+    <div class="pane-stack-body" :style="{ order: 3 }">
+      <DrawingToolbar v-if="!_isPhone" class="pane-stack-rail" :pane-index="props.index" />
+      <div class="pane-stack-column">
+        <div class="chart-workbench flex min-w-0 gap-1" :style="_workbenchStyle">
+          <div class="chart-stage relative min-w-0 flex-1 overflow-hidden">
+            <div
+              class="pointer-events-none absolute top-1 left-1 z-10 flex max-h-[calc(100%-0.5rem)] flex-col items-start gap-0.5 overflow-hidden"
+              :style="{ right: `${_legendRight}px` }"
             >
-              <PhEyeSlash :size="14" aria-hidden="true" />
-            </span>
-            <span
-              class="pointer-events-auto max-w-[45%] min-w-0 shrink-0 cursor-pointer truncate"
-              :data-testid="`study-legend-name-${instanceKey(inst.study)}`"
-              @pointerdown="onLegendPressDown($event, instanceKey(inst.study))"
-              @pointermove="onLegendPressMove"
-              @pointerup="onLegendPressUp(instanceKey(inst.study))"
-              @pointercancel="onLegendPressCancel"
-            >
-              {{ inst.result.meta?.title ?? inst.study.name }}
-            </span>
-            <span
-              class="study-legend-values flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
-            >
-              <span
-                v-for="value in legendValuesOf(inst)"
-                :key="value.title"
-                class="numeric shrink-0"
-                :style="value.color ? { color: value.color } : undefined"
-                :title="value.title"
+              <DataWindow
+                class="max-w-full overflow-hidden rounded bg-surface/85 px-1 py-0.5"
+                :bar="_windowBar"
+              />
+              <div
+                v-for="inst in _mainLegendInstances"
+                :key="instanceKey(inst.study)"
+                class="study-legend-row flex w-full items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-[11px] text-muted select-none"
+                :class="{ 'opacity-60': isTesterHidden(inst) }"
+                data-testid="study-legend-main"
               >
-                {{ value.text }}
-              </span>
-            </span>
-            <span v-if="_isRunningHere" class="shrink-0">— running…</span>
-            <button
-              type="button"
-              class="study-settings-btn pointer-events-auto shrink-0"
-              data-testid="study-settings-main"
-              aria-label="Study settings"
-              @click="openStudySettings(instanceKey(inst.study))"
+                <span
+                  v-if="isTesterHidden(inst)"
+                  class="pointer-events-auto shrink-0"
+                  role="img"
+                  :aria-label="t('chart.pane.hiddenTester')"
+                  :title="t('chart.pane.hiddenTester')"
+                  :data-testid="`study-legend-tester-hidden-${instanceKey(inst.study)}`"
+                >
+                  <PhEyeSlash :size="14" aria-hidden="true" />
+                </span>
+                <span
+                  class="pointer-events-auto max-w-[45%] min-w-0 shrink-0 cursor-pointer truncate"
+                  :data-testid="`study-legend-name-${instanceKey(inst.study)}`"
+                  @pointerdown="onLegendPressDown($event, instanceKey(inst.study))"
+                  @pointermove="onLegendPressMove"
+                  @pointerup="onLegendPressUp(instanceKey(inst.study))"
+                  @pointercancel="onLegendPressCancel"
+                >
+                  {{ inst.result.meta?.title ?? inst.study.name }}
+                </span>
+                <span
+                  class="study-legend-values flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
+                >
+                  <span
+                    v-for="value in legendValuesOf(inst)"
+                    :key="value.title"
+                    class="numeric shrink-0"
+                    :style="value.color ? { color: value.color } : undefined"
+                    :title="value.title"
+                  >
+                    {{ value.text }}
+                  </span>
+                </span>
+                <span v-if="_isRunningHere" class="shrink-0">{{ t("chart.pane.running") }}</span>
+                <button
+                  type="button"
+                  class="study-settings-btn pointer-events-auto shrink-0"
+                  data-testid="study-settings-main"
+                  :aria-label="t('chart.pane.studySettings')"
+                  @click="openStudySettings(instanceKey(inst.study))"
+                >
+                  <PhSlidersHorizontal :size="14" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  class="study-remove-btn pointer-events-auto shrink-0"
+                  data-testid="study-remove-main"
+                  :aria-label="t('chart.pane.removeStudy')"
+                  @click="onRemoveStudy(instanceKey(inst.study))"
+                >
+                  <PhX :size="14" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            <div
+              v-if="_hasSubPane"
+              class="stack-moves"
+              :style="{ right: `${stackMovesRightOffsetPx(_priceAxisWidth)}px` }"
             >
-              <PhSlidersHorizontal :size="14" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              class="study-remove-btn pointer-events-auto shrink-0"
-              data-testid="study-remove-main"
-              aria-label="Remove study"
-              @click="onRemoveStudy(instanceKey(inst.study))"
-            >
-              <PhX :size="14" aria-hidden="true" />
-            </button>
+              <button
+                type="button"
+                class="stack-move-btn"
+                :disabled="_mainStackIndex <= 0"
+                data-testid="stack-up-main"
+                :aria-label="t('chart.pane.moveMainPaneUp')"
+                @click="onMainMoveUp"
+              >
+                <PhArrowUp :size="16" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="stack-move-btn"
+                :disabled="_mainStackIndex >= _stackKeys.length - 1"
+                data-testid="stack-down-main"
+                :aria-label="t('chart.pane.moveMainPaneDown')"
+                @click="onMainMoveDown"
+              >
+                <PhArrowDown :size="16" aria-hidden="true" />
+              </button>
+            </div>
+            <CandleChart
+              ref="_mainChart"
+              :candles="_display"
+              :live-candle="_displayLive"
+              :height="_chartHeight"
+              :fill-height="_isPhone"
+              :grow-height="!_isPhone"
+              watermark
+              :scale-settings="_scaleSettings"
+              :bar-duration-ms="timeframeMs(props.pane.timeframe)"
+              :plot-series="_instances.length > 0 ? _mainSeriesAll : undefined"
+              :plot-candles="_instances.length > 0 ? _plotCandles : undefined"
+              :plot-scale-assignments="_instances.length > 0 ? _mainScaleAssignments : undefined"
+              :live-status="
+                props.pane.source !== 'yahoo'
+                  ? { active: _isLive, title: _liveTitle, ariaLabel: _liveAriaLabel }
+                  : undefined
+              "
+              :graphics-items="_instances.length > 0 ? _mainGraphicsItems : undefined"
+              :graphics-bar-times="_barTimes"
+              :trade-markers="_tradeMarkers"
+              :debug-bar-time-ms="_debugTimeMs"
+              :drawings="_paneDrawings"
+              :drawing-tool="drawing.tool"
+              :magnet="drawing.magnet"
+              :selected-drawing-id="drawing.selectedId"
+              :pane-index="props.index"
+              :pick-mode="replay.picking && replay.paneIndex === props.index"
+              @bar-pick="onBarPick"
+              @crosshair="_hover = $event"
+              @axis-width="_priceAxisWidth = $event"
+              @axis-menu="onAxisMenu"
+              @range-change="onMainRange"
+              @drawing-add="drawing.addDrawing"
+              @drawing-update="drawing.updateDrawing"
+              @drawing-select="drawing.select"
+              @drawing-delete-selected="drawing.removeSelected"
+              @drawing-remove="drawing.removeDrawing"
+              @drawing-erase-start="drawing.beginDrawingBatch"
+              @drawing-erase-end="drawing.endDrawingBatch"
+              @drawing-tool-change="drawing.setTool"
+            />
           </div>
         </div>
-        <div
-          v-if="_hasSubPane"
-          class="stack-moves"
-          :style="{ right: `${stackMovesRightOffsetPx(_priceAxisWidth)}px` }"
-        >
-          <button
-            type="button"
-            class="stack-move-btn"
-            :disabled="_mainStackIndex <= 0"
-            data-testid="stack-up-main"
-            aria-label="Move main pane up"
-            @click="onMainMoveUp"
-          >
-            <PhArrowUp :size="16" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="stack-move-btn"
-            :disabled="_mainStackIndex >= _stackKeys.length - 1"
-            data-testid="stack-down-main"
-            aria-label="Move main pane down"
-            @click="onMainMoveDown"
-          >
-            <PhArrowDown :size="16" aria-hidden="true" />
-          </button>
-        </div>
-        <CandleChart
-          ref="_mainChart"
-          :candles="_display"
-          :live-candle="_displayLive"
-          :height="_chartHeight"
-          :fill-height="_isPhone"
-          :scale-settings="_scaleSettings"
-          :bar-duration-ms="timeframeMs(props.pane.timeframe)"
-          :plot-series="_instances.length > 0 ? _mainSeriesAll : undefined"
-          :plot-candles="_instances.length > 0 ? _plotCandles : undefined"
-          :plot-scale-assignments="_instances.length > 0 ? _mainScaleAssignments : undefined"
-          :live-status="
-            props.pane.source !== 'yahoo'
-              ? { active: _isLive, title: _liveTitle, ariaLabel: _liveAriaLabel }
-              : undefined
-          "
-          :graphics-items="_instances.length > 0 ? _mainGraphicsItems : undefined"
-          :graphics-bar-times="_barTimes"
-          :trade-markers="_tradeMarkers"
-          :debug-bar-time-ms="_debugTimeMs"
-          :drawings="_paneDrawings"
-          :drawing-tool="drawing.tool"
-          :magnet="drawing.magnet"
-          :selected-drawing-id="drawing.selectedId"
-          :pane-index="props.index"
-          :pick-mode="replay.picking && replay.paneIndex === props.index"
-          @bar-pick="onBarPick"
-          @crosshair="_hover = $event"
-          @axis-width="_priceAxisWidth = $event"
-          @axis-menu="onAxisMenu"
-          @range-change="onMainRange"
-          @drawing-add="drawing.addDrawing"
-          @drawing-update="drawing.updateDrawing"
-          @drawing-select="drawing.select"
-          @drawing-delete-selected="drawing.removeSelected"
-          @drawing-remove="drawing.removeDrawing"
-          @drawing-erase-start="drawing.beginDrawingBatch"
-          @drawing-erase-end="drawing.endDrawingBatch"
-          @drawing-tool-change="drawing.setTool"
+        <SubPaneChart
+          v-for="inst in _admittedPanelInstances"
+          :key="instanceKey(inst.study)"
+          :ref="(el) => bindSubChart(instanceKey(inst.study), el)"
+          class="pane-subpane"
+          :style="{ order: stackOrderOf(instanceKey(inst.study)) }"
+          :height="heightOf(instanceKey(inst.study))"
+          :hide-time-axis="_isPhone"
+          :instance-id="instanceKey(inst.study)"
+          :move-up-enabled="stackIndexOf(instanceKey(inst.study)) > 0"
+          :move-down-enabled="stackIndexOf(instanceKey(inst.study)) < _stackKeys.length - 1"
+          :series="subSeriesOf(inst)"
+          :scale-assignments="subScaleAssignmentsOf(inst)"
+          :candles="inst.candles"
+          :graphics-items="subGraphicsOf(inst).items"
+          :graphics-bar-times="barTimesOf(inst)"
+          :title="inst.result.meta?.title ?? inst.study.name"
+          :legend-values="legendValuesOf(inst)"
+          @range-change="onSubRange(instanceKey(inst.study), $event)"
+          @move-up="moveStackKey(instanceKey(inst.study), -1)"
+          @move-down="moveStackKey(instanceKey(inst.study), 1)"
+          @remove="onRemoveStudy(instanceKey(inst.study))"
+          @settings="openStudySettings(instanceKey(inst.study))"
         />
-        <div class="chart-brand" data-testid="chart-brand" aria-hidden="true">
-          <span class="chart-brand-mark" />
-          <span>DaChart</span>
+        <div
+          v-for="pair in _resizePairs"
+          :key="`resize-${pair.upper}-${pair.lower}`"
+          class="pane-resize-handle"
+          :class="{ 'is-dragging': _dragUpper === pair.upper }"
+          :style="{ order: pair.order }"
+          role="separator"
+          aria-orientation="horizontal"
+          :aria-label="
+            t('chart.pane.resizeSplit', {
+              upper: paneLabel(pair.upper),
+              lower: paneLabel(pair.lower),
+            })
+          "
+          :aria-valuenow="pairShare(pair)"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-valuetext="t('chart.pane.pixels', { count: heightOf(pair.upper) })"
+          tabindex="0"
+          :data-testid="`pane-resize-${pair.upper}`"
+          @pointerdown="onResizePointerDown($event, pair)"
+          @pointermove="onResizePointerMove"
+          @pointerup="onResizePointerUp"
+          @pointercancel="onResizePointerCancel"
+          @contextmenu.prevent
+          @dblclick="onResizeDblClick(pair)"
+          @keydown="onResizeKeydown($event, pair)"
+        >
+          <span class="pane-resize-line" aria-hidden="true" />
+          <span class="pane-resize-grip" aria-hidden="true" />
         </div>
+        <p
+          v-if="_subStack.capHit || pine.capRefusedPane === props.index"
+          class="pane-cap-notice px-1.5 text-[11px] text-muted"
+          role="status"
+          data-testid="sub-pane-cap-notice"
+          :style="{ order: _fixedOrder.notice }"
+        >
+          {{ t("chart.pane.maxIndicatorPanes", { count: MAX_INDICATOR_PANES }) }}
+        </p>
+        <p
+          v-if="_timeframeNotice"
+          class="pane-timeframe-notice px-1.5 text-[11px] text-muted"
+          role="status"
+          data-testid="pane-timeframe-notice"
+          :style="{ order: _fixedOrder.notice }"
+        >
+          {{ _timeframeNotice }}
+        </p>
       </div>
     </div>
-    <SubPaneChart
-      v-for="inst in _admittedPanelInstances"
-      :key="instanceKey(inst.study)"
-      :ref="(el) => bindSubChart(instanceKey(inst.study), el)"
-      class="pane-subpane"
-      :style="{ order: stackOrderOf(instanceKey(inst.study)) }"
-      :height="heightOf(instanceKey(inst.study))"
-      :hide-time-axis="_isPhone"
-      :instance-id="instanceKey(inst.study)"
-      :move-up-enabled="stackIndexOf(instanceKey(inst.study)) > 0"
-      :move-down-enabled="stackIndexOf(instanceKey(inst.study)) < _stackKeys.length - 1"
-      :series="subSeriesOf(inst)"
-      :scale-assignments="subScaleAssignmentsOf(inst)"
-      :candles="inst.candles"
-      :graphics-items="subGraphicsOf(inst).items"
-      :graphics-bar-times="barTimesOf(inst)"
-      :title="inst.result.meta?.title ?? inst.study.name"
-      :legend-values="legendValuesOf(inst)"
-      @range-change="onSubRange(instanceKey(inst.study), $event)"
-      @move-up="moveStackKey(instanceKey(inst.study), -1)"
-      @move-down="moveStackKey(instanceKey(inst.study), 1)"
-      @remove="onRemoveStudy(instanceKey(inst.study))"
-      @settings="openStudySettings(instanceKey(inst.study))"
-    />
-    <div
-      v-for="pair in _resizePairs"
-      :key="`resize-${pair.upper}-${pair.lower}`"
-      class="pane-resize-handle"
-      :class="{ 'is-dragging': _dragUpper === pair.upper }"
-      :style="{ order: pair.order }"
-      role="separator"
-      aria-orientation="horizontal"
-      :aria-label="`Resize split between ${paneLabel(pair.upper)} and ${paneLabel(pair.lower)}`"
-      :aria-valuenow="pairShare(pair)"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      :aria-valuetext="`${heightOf(pair.upper)} pixels`"
-      tabindex="0"
-      :data-testid="`pane-resize-${pair.upper}`"
-      @pointerdown="onResizePointerDown($event, pair)"
-      @pointermove="onResizePointerMove"
-      @pointerup="onResizePointerUp"
-      @pointercancel="onResizePointerCancel"
-      @contextmenu.prevent
-      @dblclick="onResizeDblClick(pair)"
-      @keydown="onResizeKeydown($event, pair)"
-    >
-      <span class="pane-resize-line" aria-hidden="true" />
-      <span class="pane-resize-grip" aria-hidden="true" />
-    </div>
-    <p
-      v-if="_subStack.capHit || pine.capRefusedPane === props.index"
-      class="pane-cap-notice px-1.5 text-[11px] text-muted"
-      role="status"
-      data-testid="sub-pane-cap-notice"
-      :style="{ order: _fixedOrder.notice }"
-    >
-      Maximum of {{ MAX_INDICATOR_PANES }} indicator panes reached
-    </p>
     <div v-if="_timeframeMenuOpen" class="fixed inset-0 z-50">
       <button
         type="button"
         class="absolute inset-0 h-full w-full cursor-default"
-        aria-label="Close timeframe menu"
+        :aria-label="t('chart.pane.closeTimeframeMenu')"
         data-testid="pane-timeframe-backdrop"
         @click="_timeframeMenuOpen = false"
       />
@@ -1619,11 +1749,11 @@ function onBarPick(timeMs: number): void {
           top: `${_timeframeMenuAnchor.y + 4}px`,
         }"
         role="listbox"
-        aria-label="Timeframe"
+        :aria-label="t('chart.pane.timeframe')"
         data-testid="pane-timeframe-menu"
       >
         <button
-          v-for="timeframe in CRYPTO_TIMEFRAMES"
+          v-for="timeframe in _timeframeOptions"
           :key="timeframe"
           type="button"
           class="timeframe-menu-row"
@@ -1635,6 +1765,18 @@ function onBarPick(timeMs: number): void {
           <span class="flex-1">{{ timeframe }}</span>
           <PhCheck v-if="timeframe === props.pane.timeframe" :size="14" aria-hidden="true" />
         </button>
+        <button
+          v-for="timeframe in _unservedTimeframes"
+          :key="timeframe"
+          type="button"
+          class="timeframe-menu-row text-muted"
+          role="option"
+          aria-selected="false"
+          :data-testid="`pane-timeframe-option-${timeframe}`"
+          @click="onTimeframeUnavailable(timeframe)"
+        >
+          <span class="flex-1">{{ timeframe }}</span>
+        </button>
       </div>
     </div>
     <div v-if="_axisMenu" class="fixed inset-0 z-50">
@@ -1642,7 +1784,7 @@ function onBarPick(timeMs: number): void {
         type="button"
         class="absolute inset-0 h-full w-full"
         :class="_isPhone ? 'bg-black/50' : ''"
-        aria-label="Close axis menu"
+        :aria-label="t('chart.pane.closeAxisMenu')"
         data-testid="axis-menu-backdrop"
         @click="_axisMenu = undefined"
       />
@@ -1655,7 +1797,9 @@ function onBarPick(timeMs: number): void {
         "
         :style="_axisMenuStyle"
         data-testid="axis-menu"
-        :aria-label="_axisMenu.kind === 'price' ? 'Price axis menu' : 'Time axis menu'"
+        :aria-label="
+          _axisMenu.kind === 'price' ? t('chart.axisMenu.price') : t('chart.axisMenu.time')
+        "
       >
         <template v-if="_axisMenu.kind === 'price'">
           <button
@@ -1664,10 +1808,10 @@ function onBarPick(timeMs: number): void {
             data-testid="axis-auto-scale"
             @click="updateScale({ auto: !_scaleSettings.auto })"
           >
-            <span class="flex-1">Auto scale</span>
+            <span class="flex-1">{{ t("chart.axisMenu.autoScale") }}</span>
             <PhCheck v-if="_scaleSettings.auto" :size="16" aria-hidden="true" />
           </button>
-          <p class="axis-menu-label">Scale mode</p>
+          <p class="axis-menu-label">{{ t("chart.axisMenu.scaleMode") }}</p>
           <button
             v-for="mode in SCALE_MODES"
             :key="mode.id"
@@ -1685,7 +1829,7 @@ function onBarPick(timeMs: number): void {
             data-testid="axis-invert"
             @click="updateScale({ inverted: !_scaleSettings.inverted })"
           >
-            <span class="flex-1">Invert scale</span>
+            <span class="flex-1">{{ t("chart.axisMenu.invertScale") }}</span>
             <PhCheck v-if="_scaleSettings.inverted" :size="16" aria-hidden="true" />
           </button>
           <button
@@ -1695,7 +1839,11 @@ function onBarPick(timeMs: number): void {
             @click="updateScale({ side: _scaleSettings.side === 'right' ? 'left' : 'right' })"
           >
             <span class="flex-1">
-              Move scale to the {{ _scaleSettings.side === "right" ? "left" : "right" }}
+              {{
+                _scaleSettings.side === "right"
+                  ? t("chart.axisMenu.moveScaleToLeft")
+                  : t("chart.axisMenu.moveScaleToRight")
+              }}
             </span>
           </button>
           <button
@@ -1705,7 +1853,7 @@ function onBarPick(timeMs: number): void {
             @click="onOpenScaleSheet"
           >
             <PhSlidersHorizontal :size="16" aria-hidden="true" />
-            <span class="flex-1">Scale and lines…</span>
+            <span class="flex-1">{{ t("chart.axisMenu.scaleAndLines") }}</span>
           </button>
         </template>
         <template v-else>
@@ -1715,7 +1863,7 @@ function onBarPick(timeMs: number): void {
             data-testid="axis-reset-view"
             @click="onAxisResetView"
           >
-            <span class="flex-1">Reset view</span>
+            <span class="flex-1">{{ t("chart.axisMenu.resetView") }}</span>
           </button>
           <button
             type="button"
@@ -1723,9 +1871,9 @@ function onBarPick(timeMs: number): void {
             data-testid="axis-go-latest"
             @click="onAxisGoToLatest"
           >
-            <span class="flex-1">Go to latest</span>
+            <span class="flex-1">{{ t("chart.axisMenu.goToLatest") }}</span>
           </button>
-          <p class="axis-menu-label">Timezone</p>
+          <p class="axis-menu-label">{{ t("chart.axisMenu.timezone") }}</p>
           <button
             type="button"
             class="axis-menu-row"
@@ -1741,7 +1889,7 @@ function onBarPick(timeMs: number): void {
             data-testid="axis-tz-local"
             @click="updateScale({ timeZone: 'local' })"
           >
-            <span class="flex-1">Local</span>
+            <span class="flex-1">{{ t("chart.axisMenu.local") }}</span>
             <PhCheck v-if="_scaleSettings.timeZone === 'local'" :size="16" aria-hidden="true" />
           </button>
           <button
@@ -1751,7 +1899,7 @@ function onBarPick(timeMs: number): void {
             @click="onOpenScaleSheet"
           >
             <PhSlidersHorizontal :size="16" aria-hidden="true" />
-            <span class="flex-1">Scale and lines…</span>
+            <span class="flex-1">{{ t("chart.axisMenu.scaleAndLines") }}</span>
           </button>
         </template>
       </section>
@@ -1761,7 +1909,7 @@ function onBarPick(timeMs: number): void {
         type="button"
         class="absolute inset-0 h-full w-full"
         :class="_isPhone ? 'bg-black/50' : ''"
-        aria-label="Close scale and lines settings"
+        :aria-label="t('chart.scaleSheet.close')"
         data-testid="scale-sheet-backdrop"
         @click="_scaleSheetOpen = false"
       />
@@ -1773,33 +1921,35 @@ function onBarPick(timeMs: number): void {
             : 'top-1/2 left-1/2 max-h-[82dvh] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto'
         "
         data-testid="scale-sheet"
-        aria-label="Scale and lines"
+        :aria-label="t('chart.scaleSheet.title')"
       >
         <div class="flex min-h-11 items-center gap-2">
-          <h3 class="min-w-0 flex-1 truncate text-sm font-semibold">Scale and lines</h3>
+          <h3 class="min-w-0 flex-1 truncate text-sm font-semibold">
+            {{ t("chart.scaleSheet.title") }}
+          </h3>
           <AppButton
             :icon="PhX"
-            tooltip="Close settings"
+            :tooltip="t('chart.scaleSheet.closeSettings')"
             variant="ghost"
             testid="scale-sheet-close"
             @click="_scaleSheetOpen = false"
           />
         </div>
-        <h4 class="axis-menu-label">Price scale</h4>
+        <h4 class="sheet-section-label">{{ t("chart.scaleSheet.priceScale") }}</h4>
         <label class="scale-sheet-row">
-          <span class="text-fg">Scale placement</span>
+          <span class="text-fg">{{ t("chart.scaleSheet.scalePlacement") }}</span>
           <select
             class="scale-sheet-select"
             :value="_scaleSettings.side"
             data-testid="scale-sheet-side"
             @change="onSheetSide"
           >
-            <option value="right">Right</option>
-            <option value="left">Left</option>
+            <option value="right">{{ t("chart.scaleSheet.right") }}</option>
+            <option value="left">{{ t("chart.scaleSheet.left") }}</option>
           </select>
         </label>
         <label class="scale-sheet-row">
-          <span class="text-fg">Symbol</span>
+          <span class="text-fg">{{ t("chart.scaleSheet.lastValueSymbol") }}</span>
           <select
             class="scale-sheet-select"
             :value="_scaleSettings.lastValue"
@@ -1812,7 +1962,7 @@ function onBarPick(timeMs: number): void {
           </select>
         </label>
         <label class="scale-sheet-row">
-          <span class="text-fg">High and low</span>
+          <span class="text-fg">{{ t("chart.scaleSheet.highLow") }}</span>
           <select
             class="scale-sheet-select"
             :value="_scaleSettings.highLow"
@@ -1825,7 +1975,7 @@ function onBarPick(timeMs: number): void {
           </select>
         </label>
         <label class="scale-sheet-row">
-          <span class="text-fg">Countdown to bar close</span>
+          <span class="text-fg">{{ t("chart.scaleSheet.countdown") }}</span>
           <input
             type="checkbox"
             class="h-4 w-4 shrink-0 accent-(--color-accent)"
@@ -1834,9 +1984,9 @@ function onBarPick(timeMs: number): void {
             @change="onSheetCountdown"
           />
         </label>
-        <h4 class="axis-menu-label">Time scale</h4>
+        <h4 class="sheet-section-label">{{ t("chart.scaleSheet.timeScale") }}</h4>
         <label class="scale-sheet-row">
-          <span class="text-fg">Weekday on labels</span>
+          <span class="text-fg">{{ t("chart.scaleSheet.weekday") }}</span>
           <input
             type="checkbox"
             class="h-4 w-4 shrink-0 accent-(--color-accent)"
@@ -1846,7 +1996,7 @@ function onBarPick(timeMs: number): void {
           />
         </label>
         <label class="scale-sheet-row">
-          <span class="text-fg">Date format</span>
+          <span class="text-fg">{{ t("chart.scaleSheet.dateFormat") }}</span>
           <select
             class="scale-sheet-select"
             :value="_scaleSettings.dateFormat"
@@ -1859,7 +2009,7 @@ function onBarPick(timeMs: number): void {
           </select>
         </label>
         <label class="scale-sheet-row">
-          <span class="text-fg">Time format</span>
+          <span class="text-fg">{{ t("chart.scaleSheet.timeFormat") }}</span>
           <select
             class="scale-sheet-select"
             :value="_scaleSettings.timeFormat"
@@ -1878,7 +2028,7 @@ function onBarPick(timeMs: number): void {
         type="button"
         class="absolute inset-0 h-full w-full"
         :class="_isPhone ? 'bg-black/50' : ''"
-        aria-label="Close study settings"
+        :aria-label="t('chart.studySettings.close')"
         data-testid="study-settings-backdrop"
         @click="_settingsOpen = false"
       />
@@ -1890,15 +2040,15 @@ function onBarPick(timeMs: number): void {
             : 'top-1/2 left-1/2 max-h-[82dvh] w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto'
         "
         data-testid="study-settings"
-        aria-label="Study settings"
+        :aria-label="t('chart.pane.studySettings')"
       >
         <div class="flex min-h-11 items-center gap-2">
           <h3 class="min-w-0 flex-1 truncate text-sm font-semibold">
-            {{ _settingsStudy?.name ?? "Study" }}
+            {{ _settingsStudy?.name ?? t("chart.pane.studyFallback") }}
           </h3>
           <AppButton
             :icon="PhX"
-            tooltip="Close settings"
+            :tooltip="t('chart.scaleSheet.closeSettings')"
             variant="ghost"
             testid="study-settings-close"
             @click="_settingsOpen = false"
@@ -1906,7 +2056,7 @@ function onBarPick(timeMs: number): void {
         </div>
         <AppButton
           :icon="PhCode"
-          label="Edit in Pine editor"
+          :label="t('chart.studySettings.editInEditor')"
           testid="study-edit-in-editor"
           @click="onEditStudyInEditor"
         />
@@ -1916,9 +2066,9 @@ function onBarPick(timeMs: number): void {
           @change="onStudyInputChange"
         />
         <template v-if="_settingsIsStrategy">
-          <h4 class="axis-menu-label">Style</h4>
+          <h4 class="sheet-section-label">{{ t("chart.studySettings.style") }}</h4>
           <label class="scale-sheet-row">
-            <span class="text-fg">Close order labels</span>
+            <span class="text-fg">{{ t("chart.studySettings.closeOrderLabels") }}</span>
             <input
               type="checkbox"
               class="h-4 w-4 shrink-0 accent-(--color-accent)"
@@ -1934,6 +2084,62 @@ function onBarPick(timeMs: number): void {
 </template>
 
 <style scoped>
+/* The stage is a flex column at every size, so the main chart can
+   grow into the stage's full height: the workbench is exactly the
+   main chart's fitted stack share, and a chart that kept a smaller
+   fixed height would leave a dead band under its time axis. */
+.chart-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The stack body carries the whole stack (workbench, sub-panes,
+   handles) beside the drawing toolbar's rail: the rail spans the
+   full stack height, TradingView-style, so the main chart's height
+   is its fitted share of the stage and never the accidental height
+   of the toolbar's button column. The column reproduces the pane's
+   own 2px row gap, so the stack's internal seams are unchanged. */
+.pane-stack-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.pane-stack-column {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  gap: 0.125rem;
+}
+
+/* The rail only ever scrolls when the stage is squeezed below the
+   button column's natural height (a short window, the bottom panel
+   open over several sub-panes): the buttons stay reachable and no
+   scrollbar shows for it. */
+.pane-stack-rail {
+  flex: none;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.pane-stack-rail::-webkit-scrollbar {
+  display: none;
+}
+
+/* In a fullscreen pane grid the pane column gains real height to
+   hand down: the workbench takes the leftover (the phone layout does
+   the same), so the main chart grows past its stack-height floor
+   instead of leaving a dead band under its time axis. */
+.pane-grid:fullscreen .chart-workbench {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 /* Above the legend stack (z-10): where a legend row ends beside the
    arrows, the arrows stay the topmost hit target. */
 .stack-moves {
@@ -1972,7 +2178,7 @@ function onBarPick(timeMs: number): void {
 
 .pane-resize-grip {
   position: relative;
-  width: 36px;
+  width: 32px;
   height: 3px;
   border-radius: 999px;
   background: var(--color-border);
@@ -2009,6 +2215,12 @@ function onBarPick(timeMs: number): void {
 
 .stack-move-btn:disabled {
   opacity: 0.35;
+}
+
+/* The legend row answers to long-press and double-tap gestures, so
+   the OS text callout must never fight the press. */
+.study-legend-row {
+  -webkit-touch-callout: none;
 }
 
 /* A legend's excess values blend out at the row's right edge, so a
@@ -2096,6 +2308,18 @@ function onBarPick(timeMs: number): void {
   color: var(--color-muted);
 }
 
+/* Same label typography as the axis menus, but sheet rows sit flush at
+   the section edge, so the horizontal menu padding would indent the
+   heading against everything below it. */
+.sheet-section-label {
+  padding: 0.375rem 0 0.125rem;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
 .axis-menu-more {
   margin-top: 0.25rem;
   border-top: 1px solid var(--color-border);
@@ -2142,6 +2366,15 @@ function onBarPick(timeMs: number): void {
     inset: -11px -4px;
   }
 
+  /* The legend glyph buttons grow their hit area the same way the
+     stack-move arrows do: small chrome, generous invisible target. */
+  .study-remove-btn::after,
+  .study-settings-btn::after {
+    content: "";
+    position: absolute;
+    inset: -12px -6px;
+  }
+
   .axis-menu-row {
     min-height: 44px;
   }
@@ -2155,9 +2388,25 @@ function onBarPick(timeMs: number): void {
   }
 }
 
+@media (min-width: 769px) {
+  /* The pane column fills the grid row the view gives it, and the
+     workbench takes whatever height the fitted sub-panes leave over
+     when there is no split to pin it to (with a split, the inline
+     style pins it to its fitted share instead). */
+  .chart-pane {
+    height: 100%;
+    min-height: 0;
+  }
+
+  .chart-workbench {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
 @media (min-width: 1101px) {
   .pane-header {
-    height: 32px;
+    height: 28px;
   }
 
   .pane-header :deep(.app-button) {
@@ -2207,55 +2456,38 @@ function onBarPick(timeMs: number): void {
     display: none;
   }
 
-  .chart-stage {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  /* The export brand: visible on the live chart the way TradingView's
-     mark is, so a headless render of the page carries it too. It sits
-     above the time axis at the plot area's bottom-left and never
-     takes pointer events. */
-  .chart-brand {
-    position: absolute;
-    left: 8px;
-    bottom: 25px;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-    color: var(--color-muted);
-    opacity: 0.8;
-    pointer-events: none;
-    user-select: none;
-  }
-
-  .chart-brand-mark {
-    width: 7px;
-    height: 7px;
-    border-radius: 1.5px;
-    background: var(--color-accent);
-  }
-
   /* Stack order comes from the inline order bindings (control strip
      first, then the main chart and the indicator panels): the pane
      header is the strip's main row (symbol, timeframe, chart type,
      drawing-group toggle) above the chart, and the drawing tools
      move to the strip's second row while active. */
+  /* The strip fits the phone viewport instead of scrolling: a
+     scrollable strip with a hidden scrollbar rested wherever a touch
+     left it, which pushed the symbol button off the left edge and
+     clipped the timeframe selector's first digit with no visible cue
+     that the row could scroll at all. The controls are sized to fit
+     (36px buttons, the symbol button icon-only, no remove button --
+     the Menu sheet carries pane removal), so the row never needs to
+     scroll. 36px is the compact touch floor: the strip's height
+     belongs to the chart, and the targets stay comfortably tappable.
+     The strip also drops the 44px pane-header floor the tablet rules
+     set -- its own 36px buttons set the height instead. The pane
+     switcher tab above the strip already names the symbol and
+     timeframe in text. */
   .pane-header {
     flex-wrap: nowrap;
-    overflow-x: auto;
+    min-height: 0;
     border-bottom: 1px solid var(--color-border);
-    padding-top: 0.25rem;
-    padding-bottom: 0.25rem;
-    scrollbar-width: none;
+    padding-top: 0.125rem;
+    padding-bottom: 0.125rem;
   }
 
-  .pane-header::-webkit-scrollbar {
+  .pane-header :deep(.app-button) {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .pane-header :deep(.pane-symbol-button > span) {
     display: none;
   }
 

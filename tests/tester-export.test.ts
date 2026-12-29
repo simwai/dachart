@@ -4,12 +4,12 @@ import type { PineRunResult, PineTradeView } from "../src/shared/pine.js"
 import type { StrategyMetrics } from "../src/shared/strategy-metrics.js"
 import {
   buildTesterCsv,
-  buildTesterPdf,
   buildTesterReportLines,
   testerDisclosureRows,
   testerExportFilename,
   type TesterExportContext,
 } from "../src/web/pine/tester-export.js"
+import { buildTesterReportPdf } from "../src/web/pine/tester-report-pdf.js"
 
 function trade(overrides: Partial<PineTradeView> = {}): PineTradeView {
   return {
@@ -29,6 +29,7 @@ const RESULT: PineRunResult = {
   protocolVersion: 1,
   meta: { kind: "strategy", title: "ACE SR Break", overlay: true },
   inputs: [],
+  properties: [],
   series: [],
   fills: [],
   drawings: [],
@@ -55,6 +56,9 @@ const RESULT: PineRunResult = {
   ],
   errors: [],
   warnings: [],
+  logs: [],
+  logsTotal: 0,
+  logsCapped: false,
   barsProcessed: 100,
   elapsedMs: 5,
 }
@@ -80,6 +84,8 @@ const METRICS: StrategyMetrics = {
   sharpeRatio: undefined,
   sortinoRatio: undefined,
   ratiosAnnualised: false,
+  calmarRatio: 1.85,
+  sternScore: 42.5,
   buyAndHoldReturnPct: undefined,
 }
 
@@ -106,6 +112,8 @@ describe("buildTesterCsv", () => {
     expect(lines).toContain("Funding,9.25")
     expect(lines).toContain("Net profit incl. funding,102.61")
     expect(lines).toContain("Total closed trades,2")
+    expect(lines).toContain("Calmar ratio,1.85")
+    expect(lines).toContain("STERN score,42.5")
   })
 
   it("writes the trade columns in the fixed order, R empty, funding last", () => {
@@ -148,10 +156,9 @@ describe("testerDisclosureRows", () => {
   })
 })
 
-describe("buildTesterPdf", () => {
-  it("produces a readable PDF whose text carries the disclosure blocks", () => {
-    const lines = buildTesterReportLines(RESULT, METRICS, CONTEXT)
-    const pdf = buildTesterPdf(lines, "DaChart Strategy Tester -- ACE SR Break")
+describe("buildTesterReportPdf", () => {
+  it("produces a laid-out PDF whose text carries the same data as the CSV", () => {
+    const pdf = buildTesterReportPdf(RESULT, METRICS, CONTEXT)
     const text = Buffer.from(pdf).toString("latin1")
     expect(text.startsWith("%PDF-1.4")).toBe(true)
     expect(text).toContain("%%EOF")
@@ -161,15 +168,32 @@ describe("buildTesterPdf", () => {
     expect(text).toContain("(Gate variants)")
     expect(text).toContain("not supplied")
     expect(text).toContain("No walk-forward gate variants were supplied with this result.")
-    expect(text).toContain("Net profit: 93.36")
+    expect(text).toContain("Net profit")
+    expect(text).toContain("93.36")
+    expect(text).toContain("(Equity curve)")
+    expect(text).toMatch(/\(Page 1 of \d+\)/)
+    expect(text).toContain("/Title (DaChart Strategy Tester -- ACE SR Break)")
   })
 
-  it("paginates long reports instead of overflowing one page", () => {
-    const lines = Array.from({ length: 200 }, (_, index) => `Line ${index}`)
-    const pdf = buildTesterPdf(lines, "Long")
+  it("paginates a long trade table and repeats its header row", () => {
+    const manyTrades: PineTradeView[] = Array.from({ length: 80 }, (_, index) =>
+      trade({
+        id: `t-${index}`,
+        entryTimeMs: Date.UTC(2026, 11, 1, 0, 0) + index * 3_600_000,
+        exitTimeMs: Date.UTC(2026, 11, 1, 0, 0) + (index + 1) * 3_600_000,
+      }),
+    )
+    const pdf = buildTesterReportPdf({ ...RESULT, trades: manyTrades }, METRICS, CONTEXT)
     const text = Buffer.from(pdf).toString("latin1")
-    expect(text).toContain("/Count 4")
-    expect(text).toContain("(Line 199)")
+    expect(text).not.toContain("/Count 1")
+    const headerEmissions = text.split("Entry time").length - 1
+    expect(headerEmissions).toBeGreaterThanOrEqual(2)
+  })
+
+  it("keeps the plain-text report lines available for the same run", () => {
+    const lines = buildTesterReportLines(RESULT, METRICS, CONTEXT)
+    expect(lines[0]).toBe("DaChart Strategy Tester -- ACE SR Break")
+    expect(lines).toContain("Net profit: 93.36 (0.93%)")
   })
 })
 

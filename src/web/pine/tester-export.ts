@@ -1,4 +1,5 @@
-import type { PineRunResult } from "../../shared/pine.js"
+import type { PinePropertyView, PineRunResult } from "../../shared/pine.js"
+import { propertyByKey } from "../../shared/tester-properties.js"
 import {
   computeCostFragility,
   computeOutlierStats,
@@ -7,6 +8,8 @@ import {
 } from "../../shared/result-blocks.js"
 import type { ResultTrade } from "../../shared/results.js"
 import type { StrategyMetrics } from "../../shared/strategy-metrics.js"
+import { formatNumber as formatLocaleNumber, i18n } from "../i18n"
+import { formatIsoMinute, pad2 } from "../time-format"
 
 // The tester export exists so a result can be talked about honestly
 // away from the screen, so it carries the same disclosure blocks the
@@ -29,6 +32,12 @@ export interface TesterExportContext {
   readonly fundingByTrade?: readonly (number | null)[] | undefined
   /** Total funding over the result; null when not available. */
   readonly fundingTotal?: number | null | undefined
+  /**
+   * The effective strategy properties of the run, so the export's
+   * origin block states the capital and cost basis the result was
+   * measured on. Absent for results that carry none (studies).
+   */
+  readonly properties?: readonly PinePropertyView[] | undefined
 }
 
 export interface TesterExportRow {
@@ -42,21 +51,21 @@ export interface TesterDisclosureRow {
   readonly value: string
 }
 
-const NOT_SUPPLIED = "not supplied"
+// Resolved at call time, never cached: an export follows the locale
+// active when it is generated, not the one at module load.
+function notSupplied(): string {
+  return i18n.global.t("results.export.notSupplied")
+}
 
 function formatNumber(value: number, digits = 2): string {
-  return value.toLocaleString("en-US", {
+  return formatLocaleNumber(value, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   })
 }
 
 function blockValue(value: number | undefined): string {
-  return value === undefined ? NOT_SUPPLIED : formatNumber(value)
-}
-
-function formatTimeMs(timeMs: number): string {
-  return new Date(timeMs).toISOString().slice(0, 16).replace("T", " ")
+  return value === undefined ? notSupplied() : formatNumber(value)
 }
 
 // The shared block math speaks the research pipeline's trade shape.
@@ -81,13 +90,14 @@ export function testerSummaryRows(
   metrics: StrategyMetrics,
   context: TesterExportContext,
 ): TesterExportRow[] {
+  const t = (key: string): string => i18n.global.t(key)
   const money = (value: number | undefined): string =>
-    value === undefined ? NOT_SUPPLIED : formatNumber(value)
+    value === undefined ? notSupplied() : formatNumber(value)
   const pct = (value: number | undefined, digits = 2): string =>
-    value === undefined ? NOT_SUPPLIED : `${formatNumber(value, digits)}%`
+    value === undefined ? notSupplied() : `${formatNumber(value, digits)}%`
   const rows: TesterExportRow[] = [
     {
-      label: "Net profit",
+      label: t("results.export.summaryLabels.netProfit"),
       value:
         metrics.netProfitPct === undefined
           ? formatNumber(metrics.netProfit)
@@ -96,48 +106,128 @@ export function testerSummaryRows(
   ]
   if (context.symbolId !== undefined) {
     const total = context.fundingTotal ?? undefined
+    const notAvailable = t("results.export.notAvailable")
     rows.push(
-      { label: "Funding", value: total === undefined ? "not available" : formatNumber(total) },
       {
-        label: "Net profit incl. funding",
-        value: total === undefined ? "not available" : formatNumber(metrics.netProfit + total),
+        label: t("results.export.summaryLabels.funding"),
+        value: total === undefined ? notAvailable : formatNumber(total),
+      },
+      {
+        label: t("results.export.summaryLabels.netProfitInclFunding"),
+        value: total === undefined ? notAvailable : formatNumber(metrics.netProfit + total),
       },
     )
   }
   rows.push(
-    { label: "Gross profit", value: money(metrics.grossProfit) },
-    { label: "Gross loss", value: money(metrics.grossLoss) },
-    { label: "Profit factor", value: money(metrics.profitFactor) },
+    { label: t("results.export.summaryLabels.grossProfit"), value: money(metrics.grossProfit) },
+    { label: t("results.export.summaryLabels.grossLoss"), value: money(metrics.grossLoss) },
+    { label: t("results.export.summaryLabels.profitFactor"), value: money(metrics.profitFactor) },
     {
-      label: "Max drawdown",
+      label: t("results.export.summaryLabels.maxDrawdown"),
       value:
         metrics.maxDrawdown === undefined
-          ? NOT_SUPPLIED
+          ? notSupplied()
           : metrics.maxDrawdownPct === undefined
             ? formatNumber(-Math.abs(metrics.maxDrawdown))
             : `${formatNumber(-Math.abs(metrics.maxDrawdown))} (${pct(-Math.abs(metrics.maxDrawdownPct))})`,
     },
-    { label: "Buy & hold return", value: pct(metrics.buyAndHoldReturnPct) },
-    { label: "Total closed trades", value: String(metrics.totalTrades) },
-    { label: "Percent profitable", value: pct(metrics.percentProfitable, 1) },
-    { label: "Winning trades", value: String(metrics.winningTrades) },
-    { label: "Losing trades", value: String(metrics.losingTrades) },
-    { label: "Avg trade", value: money(metrics.avgTrade) },
-    { label: "Avg winning trade", value: money(metrics.avgWinningTrade) },
-    { label: "Avg losing trade", value: money(metrics.avgLosingTrade) },
-    { label: "Largest winning trade", value: money(metrics.largestWinningTrade) },
-    { label: "Largest losing trade", value: money(metrics.largestLosingTrade) },
     {
-      label: "Avg bars in trade",
+      label: t("results.export.summaryLabels.buyAndHoldReturn"),
+      value: pct(metrics.buyAndHoldReturnPct),
+    },
+    {
+      label: t("results.export.summaryLabels.totalClosedTrades"),
+      value: String(metrics.totalTrades),
+    },
+    {
+      label: t("results.export.summaryLabels.percentProfitable"),
+      value: pct(metrics.percentProfitable, 1),
+    },
+    {
+      label: t("results.export.summaryLabels.winningTrades"),
+      value: String(metrics.winningTrades),
+    },
+    {
+      label: t("results.export.summaryLabels.losingTrades"),
+      value: String(metrics.losingTrades),
+    },
+    { label: t("results.export.summaryLabels.avgTrade"), value: money(metrics.avgTrade) },
+    {
+      label: t("results.export.summaryLabels.avgWinningTrade"),
+      value: money(metrics.avgWinningTrade),
+    },
+    {
+      label: t("results.export.summaryLabels.avgLosingTrade"),
+      value: money(metrics.avgLosingTrade),
+    },
+    {
+      label: t("results.export.summaryLabels.largestWinningTrade"),
+      value: money(metrics.largestWinningTrade),
+    },
+    {
+      label: t("results.export.summaryLabels.largestLosingTrade"),
+      value: money(metrics.largestLosingTrade),
+    },
+    {
+      label: t("results.export.summaryLabels.avgBarsInTrade"),
       value:
         metrics.avgBarsInTrade === undefined
-          ? NOT_SUPPLIED
+          ? notSupplied()
           : formatNumber(metrics.avgBarsInTrade, 1),
     },
-    { label: "Sharpe ratio", value: money(metrics.sharpeRatio) },
-    { label: "Sortino ratio", value: money(metrics.sortinoRatio) },
+    { label: t("results.export.summaryLabels.sharpeRatio"), value: money(metrics.sharpeRatio) },
+    { label: t("results.export.summaryLabels.sortinoRatio"), value: money(metrics.sortinoRatio) },
+    { label: t("results.export.summaryLabels.calmarRatio"), value: money(metrics.calmarRatio) },
+    {
+      label: t("results.export.summaryLabels.sternScore"),
+      value: formatNumber(metrics.sternScore, 1),
+    },
   )
   return rows
+}
+
+// The run's capital and cost basis, as origin rows: an exported
+// result that hides whether it ran with 0% commission and 0
+// slippage carries the tester's old defect in portable form.
+function propertyDisclosureRows(context: TesterExportContext): TesterDisclosureRow[] {
+  const views = context.properties ?? []
+  const capital = propertyByKey(views, "initial_capital")
+  if (capital === undefined) {
+    return []
+  }
+  const t = (key: string): string => i18n.global.t(key)
+  const origin = t("results.blocks.origin")
+  const num = (value: number): string =>
+    formatLocaleNumber(value, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+  const valueText = (view: PinePropertyView | undefined): string =>
+    view === undefined
+      ? notSupplied()
+      : typeof view.current === "number"
+        ? num(view.current)
+        : String(view.current)
+  const qtyType = propertyByKey(views, "default_qty_type")
+  const qtyValue = propertyByKey(views, "default_qty_value")
+  const commissionType = propertyByKey(views, "commission_type")
+  const commissionValue = propertyByKey(views, "commission_value")
+  const slippage = propertyByKey(views, "slippage")
+  return [
+    { block: origin, item: t("results.origin.initialCapital"), value: valueText(capital) },
+    {
+      block: origin,
+      item: t("results.origin.orderSize"),
+      value: `${valueText(qtyValue)} (${valueText(qtyType)})`,
+    },
+    {
+      block: origin,
+      item: t("results.origin.commission"),
+      value: `${valueText(commissionValue)} (${valueText(commissionType)})`,
+    },
+    {
+      block: origin,
+      item: t("results.origin.slippage"),
+      value: `${valueText(slippage)} ${t("results.origin.ticks")}`,
+    },
+  ]
 }
 
 export function testerDisclosureRows(
@@ -153,101 +243,133 @@ export function testerDisclosureRows(
   const outliers = computeOutlierStats(metrics, trades)
   const costs = computeCostFragility(metrics, trades, context.timeframe ?? "")
   const gates = resolveGateVariants(metrics)
+  const t = (key: string, named?: Record<string, unknown>): string =>
+    named === undefined ? i18n.global.t(key) : i18n.global.t(key, named)
+  const origin = t("results.blocks.origin")
+  const outlierBlock = t("results.blocks.outliers")
+  const costBlock = t("results.blocks.costFragility")
+  const gateBlock = t("results.blocks.gateVariants")
   const rows: TesterDisclosureRow[] = [
     {
-      block: "Origin",
-      item: "Fidelity",
-      value: "Engine output for these bars and settings -- visual check only, not a measurement.",
+      block: origin,
+      item: t("results.origin.fidelity"),
+      value: t("results.export.fidelityValue"),
     },
-    { block: "Origin", item: "Fill model", value: NOT_SUPPLIED },
-    { block: "Origin", item: "Universe", value: NOT_SUPPLIED },
+    { block: origin, item: t("results.origin.fillModel"), value: notSupplied() },
+    { block: origin, item: t("results.origin.universe"), value: notSupplied() },
     {
-      block: "Origin",
-      item: "Symbol / Source",
+      block: origin,
+      item: t("results.export.symbolSource"),
       value:
         context.symbolId === undefined
-          ? NOT_SUPPLIED
-          : `${context.symbolId} / ${context.source ?? NOT_SUPPLIED}`,
+          ? notSupplied()
+          : `${context.symbolId} / ${context.source ?? notSupplied()}`,
     },
-    { block: "Origin", item: "Timeframe", value: context.timeframe ?? NOT_SUPPLIED },
-    { block: "Origin", item: "Trades / month", value: blockValue(span.tradesPerMonth) },
     {
-      block: "Origin",
-      item: "Period",
+      block: origin,
+      item: t("results.origin.timeframe"),
+      value: context.timeframe ?? notSupplied(),
+    },
+    ...propertyDisclosureRows(context),
+    {
+      block: origin,
+      item: t("results.origin.tradesPerMonth"),
+      value: blockValue(span.tradesPerMonth),
+    },
+    {
+      block: origin,
+      item: t("results.origin.period"),
       value:
         span.startMs === undefined || span.endMs === undefined
-          ? NOT_SUPPLIED
-          : `${formatTimeMs(span.startMs)} - ${formatTimeMs(span.endMs)}`,
+          ? notSupplied()
+          : `${formatIsoMinute(span.startMs)} - ${formatIsoMinute(span.endMs)}`,
     },
-    { block: "Outliers", item: "Avg R", value: blockValue(outliers.avgR) },
-    { block: "Outliers", item: "Avg R ex top 5", value: blockValue(outliers.avgRExTop5) },
-    { block: "Outliers", item: "Avg R ex best trade", value: blockValue(outliers.avgRExBest) },
-    { block: "Outliers", item: "Median R", value: blockValue(outliers.medianR) },
+    { block: outlierBlock, item: t("results.export.avgR"), value: blockValue(outliers.avgR) },
     {
-      block: "Outliers",
-      item: "Top-5 share of total R %",
+      block: outlierBlock,
+      item: t("results.outliers.avgRExTop5"),
+      value: blockValue(outliers.avgRExTop5),
+    },
+    {
+      block: outlierBlock,
+      item: t("results.outliers.avgRExBest"),
+      value: blockValue(outliers.avgRExBest),
+    },
+    {
+      block: outlierBlock,
+      item: t("results.outliers.medianR"),
+      value: blockValue(outliers.medianR),
+    },
+    {
+      block: outlierBlock,
+      item: t("results.outliers.top5Share"),
       value: blockValue(outliers.top5SharePct),
     },
   ]
   if (outliers.outlierCarried) {
     rows.push({
-      block: "Outliers",
-      item: "Label",
-      value:
-        "OUTLIER-CARRIED -- avg R ex top 5 is not positive; the headline rests on the five best trades.",
+      block: outlierBlock,
+      item: t("results.export.label"),
+      value: t("results.export.outlierCarried"),
     })
   }
   rows.push(
     {
-      block: "Cost fragility",
-      item: "Median hold (bars)",
+      block: costBlock,
+      item: t("results.cost.medianHoldBars"),
       value: blockValue(costs.medianHoldBars),
     },
     {
-      block: "Cost fragility",
-      item: "Total costs, share of gross R %",
+      block: costBlock,
+      item: t("results.cost.totalCostShare"),
       value: blockValue(costs.totalCostSharePct),
     },
     {
-      block: "Cost fragility",
-      item: "Net avg R @2x costs",
+      block: costBlock,
+      item: t("results.cost.netAvgRAt2x"),
       value: blockValue(costs.netAvgRAt2xCosts),
     },
   )
   if (costs.costFragile) {
     rows.push({
-      block: "Cost fragility",
-      item: "Label",
-      value: "COST-FRAGILE -- the sign flips at 2x total costs.",
+      block: costBlock,
+      item: t("results.export.label"),
+      value: t("results.export.costFragile"),
     })
   }
   if (gates === undefined) {
     rows.push({
-      block: "Gate variants",
-      item: "Note",
-      value: "No walk-forward gate variants were supplied with this result.",
+      block: gateBlock,
+      item: t("results.export.note"),
+      value: t("results.blocks.gatesNone"),
     })
   }
   for (const [item, variant] of [
-    ["Ungated", gates?.ungated],
-    ["Fold-gated", gates?.foldGated],
-    ["Pair-gated", gates?.pairGated],
-    ["Both gates", gates?.bothGated],
+    [t("results.gates.ungated"), gates?.ungated],
+    [t("results.gates.foldGated"), gates?.foldGated],
+    [t("results.gates.pairGated"), gates?.pairGated],
+    [t("results.gates.bothGated"), gates?.bothGated],
   ] as const) {
     const parts: string[] = []
     if (variant?.avgR !== undefined) {
-      parts.push(`avg R ${formatNumber(variant.avgR)}`)
+      parts.push(t("results.gates.avgR", { value: formatNumber(variant.avgR) }))
     }
     if (variant?.totalR !== undefined) {
-      parts.push(`total R ${formatNumber(variant.totalR)}`)
+      parts.push(t("results.gates.totalR", { value: formatNumber(variant.totalR) }))
     }
     if (variant?.trades !== undefined) {
-      parts.push(`${formatNumber(variant.trades, 0)} trades`)
+      parts.push(
+        i18n.global.t(
+          "results.list.trades",
+          { count: formatNumber(variant.trades, 0) },
+          variant.trades,
+        ),
+      )
     }
     rows.push({
-      block: "Gate variants",
+      block: gateBlock,
       item,
-      value: parts.length > 0 ? parts.join(" / ") : NOT_SUPPLIED,
+      value: parts.length > 0 ? parts.join(" / ") : notSupplied(),
     })
   }
   return rows
@@ -261,49 +383,59 @@ function csvRow(cells: readonly string[]): string {
   return cells.map(csvCell).join(",")
 }
 
-export const TESTER_TRADE_COLUMNS: readonly string[] = [
-  "Entry time (UTC)",
-  "Exit time (UTC)",
-  "Side",
-  "Entry price",
-  "Exit price",
-  "Qty",
-  "R",
-  "PnL",
-]
+// The trade table's headings, built per call: they are display text
+// in the exported file (nothing parses them back), so they follow the
+// active locale like every other export string.
+export function testerTradeColumns(): readonly string[] {
+  const t = (key: string): string => i18n.global.t(key)
+  return [
+    t("results.export.columns.entryTime"),
+    t("results.export.columns.exitTime"),
+    t("results.export.columns.side"),
+    t("results.export.columns.entryPrice"),
+    t("results.export.columns.exitPrice"),
+    t("results.export.columns.qty"),
+    t("results.export.columns.r"),
+    t("results.export.columns.pnl"),
+  ]
+}
 
 export function buildTesterCsv(
   result: PineRunResult,
   metrics: StrategyMetrics,
   context: TesterExportContext,
 ): string {
+  const t = (key: string): string => i18n.global.t(key)
   const lines: string[] = []
-  lines.push(csvRow(["DaChart Strategy Tester export"]))
-  lines.push(csvRow(["Strategy", context.strategyName]))
-  lines.push(csvRow(["Symbol", context.symbolId ?? NOT_SUPPLIED]))
-  lines.push(csvRow(["Source", context.source ?? NOT_SUPPLIED]))
-  lines.push(csvRow(["Timeframe", context.timeframe ?? NOT_SUPPLIED]))
-  lines.push(csvRow(["Exported (UTC)", context.exportedAt.toISOString()]))
+  lines.push(csvRow([t("results.export.title")]))
+  lines.push(csvRow([t("results.export.strategy"), context.strategyName]))
+  lines.push(csvRow([t("results.export.symbol"), context.symbolId ?? notSupplied()]))
+  lines.push(csvRow([t("results.export.source"), context.source ?? notSupplied()]))
+  lines.push(csvRow([t("results.export.timeframe"), context.timeframe ?? notSupplied()]))
+  lines.push(csvRow([t("results.export.exportedUtc"), context.exportedAt.toISOString()]))
   lines.push("")
-  lines.push(csvRow(["Summary"]))
-  lines.push(csvRow(["Metric", "Value"]))
+  lines.push(csvRow([t("results.export.summary")]))
+  lines.push(csvRow([t("results.export.metric"), t("results.export.value")]))
   for (const row of testerSummaryRows(metrics, context)) {
     lines.push(csvRow([row.label, row.value]))
   }
   lines.push("")
-  lines.push(csvRow(["Disclosure"]))
-  lines.push(csvRow(["Block", "Item", "Value"]))
+  lines.push(csvRow([t("results.export.disclosure")]))
+  lines.push(
+    csvRow([t("results.export.block"), t("results.export.item"), t("results.export.value")]),
+  )
   for (const row of testerDisclosureRows(result, context)) {
     lines.push(csvRow([row.block, row.item, row.value]))
   }
   lines.push("")
-  lines.push(csvRow(["Trades"]))
+  lines.push(csvRow([t("results.export.trades")]))
   const hasFunding = context.fundingByTrade !== undefined
-  lines.push(csvRow(hasFunding ? [...TESTER_TRADE_COLUMNS, "Funding"] : TESTER_TRADE_COLUMNS))
+  const columns = testerTradeColumns()
+  lines.push(csvRow(hasFunding ? [...columns, t("results.export.columns.funding")] : columns))
   result.trades.forEach((trade, index) => {
     const cells = [
-      formatTimeMs(trade.entryTimeMs),
-      formatTimeMs(trade.exitTimeMs),
+      formatIsoMinute(trade.entryTimeMs),
+      formatIsoMinute(trade.exitTimeMs),
       trade.direction === "long" ? "Long" : "Short",
       formatNumber(trade.entryPrice),
       formatNumber(trade.exitPrice),
@@ -325,19 +457,25 @@ export function buildTesterReportLines(
   metrics: StrategyMetrics,
   context: TesterExportContext,
 ): string[] {
+  const t = (key: string, named?: Record<string, unknown>): string =>
+    named === undefined ? i18n.global.t(key) : i18n.global.t(key, named)
   const lines: string[] = []
-  lines.push(`DaChart Strategy Tester -- ${context.strategyName}`)
+  lines.push(t("results.export.reportTitle", { name: context.strategyName }))
   lines.push(
-    `Symbol: ${context.symbolId ?? NOT_SUPPLIED}  Source: ${context.source ?? NOT_SUPPLIED}  Timeframe: ${context.timeframe ?? NOT_SUPPLIED}`,
+    t("results.export.reportMeta", {
+      symbol: context.symbolId ?? notSupplied(),
+      source: context.source ?? notSupplied(),
+      timeframe: context.timeframe ?? notSupplied(),
+    }),
   )
-  lines.push(`Exported (UTC): ${context.exportedAt.toISOString()}`)
+  lines.push(t("results.export.exportedLine", { stamp: context.exportedAt.toISOString() }))
   lines.push("")
-  lines.push("Summary")
+  lines.push(t("results.export.summary"))
   for (const row of testerSummaryRows(metrics, context)) {
     lines.push(`${row.label}: ${row.value}`)
   }
   lines.push("")
-  lines.push("Disclosure")
+  lines.push(t("results.export.disclosure"))
   let block: string | undefined
   for (const row of testerDisclosureRows(result, context)) {
     if (row.block !== block) {
@@ -347,28 +485,24 @@ export function buildTesterReportLines(
     lines.push(`  ${row.item}: ${row.value}`)
   }
   lines.push("")
-  lines.push("Trades")
+  lines.push(t("results.export.trades"))
   if (result.trades.length === 0) {
-    lines.push("No closed trades on these bars.")
+    lines.push(t("results.export.noClosedTrades"))
   }
   result.trades.forEach((trade, index) => {
     const funding = context.fundingByTrade?.[index]
     const fundingText =
       context.fundingByTrade === undefined
         ? ""
-        : `  Funding ${funding === undefined || funding === null ? "n/a" : formatNumber(funding)}`
+        : `  ${t("results.export.funding")} ${funding === undefined || funding === null ? t("results.export.na") : formatNumber(funding)}`
     lines.push(
-      `${formatTimeMs(trade.entryTimeMs)} -> ${formatTimeMs(trade.exitTimeMs)}  ` +
+      `${formatIsoMinute(trade.entryTimeMs)} -> ${formatIsoMinute(trade.exitTimeMs)}  ` +
         `${trade.direction === "long" ? "Long" : "Short"}  ` +
         `${formatNumber(trade.entryPrice)} -> ${formatNumber(trade.exitPrice)}  ` +
-        `Qty ${formatNumber(trade.qty, 4)}  PnL ${formatNumber(trade.pnl)}${fundingText}`,
+        `${t("results.export.qty")} ${formatNumber(trade.qty, 4)}  ${t("results.export.pnl")} ${formatNumber(trade.pnl)}${fundingText}`,
     )
   })
   return lines
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, "0")
 }
 
 function sanitizeSegment(value: string): string {
@@ -390,114 +524,6 @@ export function testerExportFilename(
     .map(sanitizeSegment)
     .filter((segment) => segment !== "")
   return `${segments.join("-")}-${stamp}.${extension}`
-}
-
-// A hand-rolled minimal PDF writer instead of a library: the report
-// is plain text lines, and a full PDF library (jsPDF, ~350 KB) buys
-// nothing for laying out lines on A4 pages. The streams stay
-// uncompressed so the document's text remains greppable, which is
-// what makes the disclosure blocks verifiable in the file itself.
-const PDF_PAGE_WIDTH = 595
-const PDF_PAGE_HEIGHT = 842
-const PDF_MARGIN = 48
-const PDF_LEADING = 13
-const PDF_BODY_SIZE = 9.5
-const PDF_TITLE_SIZE = 13
-const PDF_LINES_PER_PAGE = Math.floor((PDF_PAGE_HEIGHT - PDF_MARGIN * 2) / PDF_LEADING)
-
-function pdfEscapeText(text: string): string {
-  let escaped = ""
-  for (const char of text) {
-    const code = char.codePointAt(0) ?? 63
-    if (char === "\\" || char === "(" || char === ")") {
-      escaped += `\\${char}`
-    } else if (code >= 32 && code <= 126) {
-      escaped += char
-    } else if (char === "—") {
-      escaped += "\\227"
-    } else if (char === "–") {
-      escaped += "\\226"
-    } else if (char === "·") {
-      escaped += "\\267"
-    } else {
-      escaped += "?"
-    }
-  }
-  return escaped
-}
-
-function pdfPageContent(lines: readonly string[], firstPage: boolean): string {
-  const parts: string[] = ["BT"]
-  let y = PDF_PAGE_HEIGHT - PDF_MARGIN
-  lines.forEach((line, index) => {
-    const isTitle = firstPage && index === 0
-    parts.push(
-      `/${isTitle ? "F2" : "F1"} ${isTitle ? PDF_TITLE_SIZE : PDF_BODY_SIZE} Tf`,
-      `1 0 0 1 ${PDF_MARGIN} ${y} Tm`,
-      `(${pdfEscapeText(line)}) Tj`,
-    )
-    y -= PDF_LEADING
-  })
-  parts.push("ET")
-  return parts.join("\n")
-}
-
-export function buildTesterPdf(lines: readonly string[], title: string): Uint8Array<ArrayBuffer> {
-  const pages: string[][] = []
-  for (let index = 0; index < lines.length; index += PDF_LINES_PER_PAGE) {
-    pages.push(lines.slice(index, index + PDF_LINES_PER_PAGE))
-  }
-  if (pages.length === 0) {
-    pages.push([])
-  }
-  const objects: string[] = []
-  // Object ids: 1 catalog, 2 pages, 3/4 fonts, then page + content
-  // pairs from 5 on.
-  let nextId = 5
-  const pageIds: number[] = []
-  const contentIds: number[] = []
-  for (let page = 0; page < pages.length; page += 1) {
-    pageIds.push(nextId)
-    nextId += 1
-    contentIds.push(nextId)
-    nextId += 1
-  }
-  objects[1] = `<< /Type /Catalog /Pages 2 0 R /Title (${pdfEscapeText(title)}) >>`
-  objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`
-  objects[3] = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`
-  objects[4] = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>`
-  pages.forEach((pageLines, pageIndex) => {
-    const pageId = pageIds[pageIndex] ?? 0
-    const contentId = contentIds[pageIndex] ?? 0
-    const content = pdfPageContent(pageLines, pageIndex === 0)
-    objects[pageId] =
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF_PAGE_WIDTH} ${PDF_PAGE_HEIGHT}] ` +
-      `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`
-    objects[contentId] = content
-  })
-  let pdf = "%PDF-1.4\n"
-  const offsets: number[] = [0]
-  for (let id = 1; id < nextId; id += 1) {
-    offsets[id] = pdf.length
-    const body = objects[id] ?? ""
-    if (contentIds.includes(id)) {
-      pdf += `${id} 0 obj\n<< /Length ${body.length} >>\nstream\n${body}\nendstream\nendobj\n`
-    } else {
-      pdf += `${id} 0 obj\n${body}\nendobj\n`
-    }
-  }
-  const xrefStart = pdf.length
-  pdf += `xref\n0 ${nextId}\n`
-  pdf += "0000000000 65535 f \n"
-  for (let id = 1; id < nextId; id += 1) {
-    pdf += `${String(offsets[id] ?? 0).padStart(10, "0")} 00000 n \n`
-  }
-  pdf += `trailer\n<< /Size ${nextId} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`
-  const bytes = new Uint8Array(pdf.length)
-  for (let index = 0; index < pdf.length; index += 1) {
-    bytes[index] = pdf.charCodeAt(index) & 0xff
-  }
-  return bytes
 }
 
 export function downloadTesterExport(blob: Blob, filename: string): void {

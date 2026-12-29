@@ -9,22 +9,32 @@ import { AuthService } from "./auth/auth-service.js"
 import { loadConfig } from "./config.js"
 import { createDatabase, migrateDatabase } from "./db/client.js"
 import { AlertEvaluator } from "./data/alert-evaluator.js"
+import { ScriptAlertEvaluator } from "./data/script-alert-evaluator.js"
+import { ScriptAlertRunner } from "./data/script-alert-runner.js"
 import { BybitAdapter } from "./data/bybit-adapter.js"
 import { CandleStore } from "./data/candle-store.js"
-import { CcxtAdapter, type CcxtExchangeId } from "./data/ccxt-adapter.js"
+import { CcxtAdapter } from "./data/ccxt-adapter.js"
+import { CcxtExchangeRegistry } from "./data/ccxt-exchange-registry.js"
 import { FundingStore, type FundingDataSource } from "./data/funding-store.js"
 import { LiveStream } from "./data/live-stream.js"
 import { SymbolSearchService } from "./data/symbol-search-service.js"
 import { YahooAdapter } from "./data/yahoo-adapter.js"
+import { PasswordResetService } from "./auth/password-reset-service.js"
+import { createMailer } from "./mail/mailer.js"
 import { ApiTokenService } from "./mcp/api-token-service.js"
 import { LayoutManagementService } from "./mcp/layout-management-service.js"
 import { PendingViewService } from "./mcp/pending-view-service.js"
 import { ResultService } from "./mcp/result-service.js"
 import { SeriesPlotService } from "./mcp/series-plot-service.js"
 import { AlertService } from "./workspace/alert-service.js"
+import { ScriptAlertService } from "./workspace/script-alert-service.js"
+import { FeedbackService } from "./workspace/feedback-service.js"
+import { RoadmapService } from "./workspace/roadmap-service.js"
 import { DrawingService } from "./workspace/drawing-service.js"
 import { LayoutService } from "./workspace/layout-service.js"
 import { ScriptService } from "./workspace/script-service.js"
+import { ScriptGrantService } from "./workspace/script-grant-service.js"
+import { ShareService } from "./workspace/share-service.js"
 import { WatchlistService } from "./workspace/watchlist-service.js"
 
 const SHUTDOWN_TIMEOUT_MS = 5_000
@@ -43,10 +53,15 @@ async function start(): Promise<void> {
     httpsProxy: config.httpsProxy,
   })
   const yahoo = new YahooAdapter()
-  // The enabled CCXT set Simon named (2026-12-26). Binance is confined
-  // to its spot public-data host because the main host refuses this
-  // location; its perpetuals stay honestly unserved until that changes.
-  const ccxtExchangeIds: readonly CcxtExchangeId[] = [
+  // The pinned CCXT venues Simon named (2026-12-26): wired explicitly
+  // because they serve streaming and funding on top of search and
+  // candles. Binance is confined to its spot public-data host because
+  // the main host refuses this location; its perpetuals stay honestly
+  // unserved until that changes. Every other CCXT exchange is the
+  // registry's: searchable once its market list loads without keys,
+  // and chartable through an on-demand adapter (Simon's call,
+  // 2026-12-28: everything CCXT has should be supported).
+  const pinnedExchangeIds: readonly string[] = [
     "binance",
     "bitget",
     "gate",
@@ -55,7 +70,7 @@ async function start(): Promise<void> {
     "krakenfutures",
     "okx",
   ]
-  const ccxtAdapters = ccxtExchangeIds.map(
+  const ccxtAdapters = pinnedExchangeIds.map(
     (exchangeId) =>
       new CcxtAdapter({
         exchangeId,
@@ -64,9 +79,15 @@ async function start(): Promise<void> {
           exchangeId === "binance" ? `https://${config.binanceHostname}/api/v3` : undefined,
       }),
   )
-  const ccxtById = new Map(ccxtAdapters.map((adapter) => [adapter.source, adapter]))
-  const authService = new AuthService(db, config.jwtSecret)
-  const candleStore = new CandleStore(db, bybit, yahoo, ccxtAdapters)
+  const registry = new CcxtExchangeRegistry({
+    httpsProxy: config.httpsProxy,
+    pinnedAdapters: ccxtAdapters,
+  })
+  const authService = new AuthService(db, config.jwtSecret, config.adminEmails)
+  const passwordResetService = new PasswordResetService(db, authService, createMailer(config))
+  const candleStore = new CandleStore(db, bybit, yahoo, ccxtAdapters, (source) =>
+    registry.adapterFor(source),
+  )
   // The unified Kraken exchange and Binance are absent here on purpose:
   // unified Kraken serves no perpetuals, and Binance perpetuals are
   // unreachable from this location, so neither has funding to supply.
@@ -74,18 +95,34 @@ async function start(): Promise<void> {
   // other perpetual venues.
   const fundingSources: Partial<Record<CandleSource, FundingDataSource>> = { bybit }
   for (const exchangeId of ["bitget", "gate", "bitfinex", "krakenfutures", "okx"] as const) {
-    const adapter = ccxtById.get(exchangeId)
+    const adapter = registry.adapterFor(exchangeId)
     if (adapter !== undefined) {
       fundingSources[exchangeId] = adapter
     }
   }
   const fundingStore = new FundingStore(db, fundingSources)
-  const liveStream = new LiveStream(bybit, ccxtAdapters)
+  const liveStream = new LiveStream(bybit, ccxtAdapters, (source) =>
+    registry.streamingAdapterFor(source),
+  )
+
+  const symbolSearchService = new SymbolSearchService(bybit, yahoo, ccxtAdapters, registry)
 
   const layoutService = new LayoutService(db)
   const scriptService = new ScriptService(db)
   const alertService = new AlertService(db)
   const alertEvaluator = new AlertEvaluator(alertService, candleStore)
+  const scriptAlertRunner = new ScriptAlertRunner()
+  const scriptAlertService = new ScriptAlertService(
+    db,
+    scriptService,
+    scriptAlertRunner,
+    candleStore,
+  )
+  const scriptAlertEvaluator = new ScriptAlertEvaluator(
+    scriptAlertService,
+    scriptAlertRunner,
+    candleStore,
+  )
 
   const server = createApiServer({
     authService,
@@ -96,13 +133,20 @@ async function start(): Promise<void> {
     drawingService: new DrawingService(db),
     watchlistService: new WatchlistService(db),
     alertService,
+    scriptAlertService,
     scriptService,
-    symbolSearchService: new SymbolSearchService(bybit, yahoo, ccxtAdapters),
+    symbolSearchService,
     apiTokenService: new ApiTokenService(db),
     layoutManagementService: new LayoutManagementService(layoutService, scriptService),
     resultService: new ResultService(db),
     seriesPlotService: new SeriesPlotService(db),
     pendingViewService: new PendingViewService(db),
+    shareService: new ShareService(db, layoutService),
+    scriptGrantService: new ScriptGrantService(db),
+    passwordResetService,
+    feedbackService: new FeedbackService(db),
+    roadmapService: new RoadmapService(db),
+    publicBaseUrl: config.publicBaseUrl,
     jwtSecret: config.jwtSecret,
   })
 
@@ -111,6 +155,10 @@ async function start(): Promise<void> {
   })
   process.stderr.write(`dachart api listening on port ${config.port}\n`)
   alertEvaluator.start()
+  scriptAlertEvaluator.start()
+  // Off the request path on purpose: the first search after a restart
+  // must not pay the cold catalogue load (see SymbolSearchService).
+  void symbolSearchService.warmUp()
 
   let shuttingDown = false
   const shutdown = (signal: string): void => {
@@ -119,6 +167,7 @@ async function start(): Promise<void> {
     }
     shuttingDown = true
     alertEvaluator.stop()
+    scriptAlertEvaluator.stop()
     const force = setTimeout(() => {
       process.stderr.write(`dachart api shutdown timed out after ${signal}\n`)
       process.exit(1)

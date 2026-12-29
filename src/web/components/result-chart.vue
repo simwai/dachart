@@ -18,6 +18,7 @@ import {
   type WhitespaceData,
 } from "lightweight-charts"
 import { onMounted, onUnmounted, ref, watch } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { Candle } from "../../shared/candle.js"
 import type { ResultTrade, SeriesPlotView } from "../../shared/results.js"
@@ -32,6 +33,8 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 320 })
+
+const { t } = useI18n()
 
 const FALLBACK_COLORS: readonly string[] = ["#9a8ac6", "#7d9fc4", "#c4a97d", "#5ca89d"]
 
@@ -114,14 +117,17 @@ function applyAll(): void {
       position: long ? "belowBar" : "aboveBar",
       shape: long ? "arrowUp" : "arrowDown",
       color: long ? CHART_THEME.up : CHART_THEME.down,
-      text: trade.rMultiple === undefined ? "Entry" : `Entry ${trade.rMultiple.toFixed(2)}R`,
+      text:
+        trade.rMultiple === undefined
+          ? t("tester.chart.entry")
+          : t("tester.chart.entryWithR", { r: trade.rMultiple.toFixed(2) }),
     })
     markers.push({
       time: Math.floor(trade.exitTimeMs / 1000) as UTCTimestamp,
       position: long ? "aboveBar" : "belowBar",
       shape: long ? "arrowDown" : "arrowUp",
       color: long ? CHART_THEME.up : CHART_THEME.down,
-      text: trade.exitReason ?? "Exit",
+      text: trade.exitReason ?? t("tester.chart.exit"),
     })
   }
   for (const plot of props.plots) {

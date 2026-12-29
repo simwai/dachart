@@ -8,6 +8,7 @@ import {
   fillStackHeights,
   fitStackHeightsToTotal,
   rebalanceStackMembership,
+  scaleStackHeightsToTotal,
   resetStackSplit,
   transferStackHeight,
   type StackHeightDefaults,
@@ -95,6 +96,69 @@ describe("fitStackHeightsToTotal", () => {
     expect(fitStackHeightsToTotal({ main: 340, a: 10 }, ["main", "a"], 700)).toEqual({
       main: 700 - SUB_PANE_MIN_HEIGHT,
       a: SUB_PANE_MIN_HEIGHT,
+    })
+  })
+})
+
+describe("scaleStackHeightsToTotal", () => {
+  it("scales every pane by the same factor when the stage grows", () => {
+    expect(scaleStackHeightsToTotal({ main: 340, a: 150 }, ["main", "a"], 980)).toEqual({
+      main: 680,
+      a: 300,
+    })
+  })
+
+  it("scales every pane down when the stage shrinks", () => {
+    expect(
+      scaleStackHeightsToTotal({ main: 340, a: 150, b: 150 }, ["main", "a", "b"], 320),
+    ).toEqual({ main: 170, a: 75, b: 75 })
+  })
+
+  it("sums exactly to the total, the main chart absorbing the rounding residual", () => {
+    const fitted = scaleStackHeightsToTotal({ main: 340, a: 150, b: 150 }, ["main", "a", "b"], 776)
+    expect((fitted["main"] ?? 0) + (fitted["a"] ?? 0) + (fitted["b"] ?? 0)).toBe(776)
+    expect(fitted).toEqual({ main: 412, a: 182, b: 182 })
+  })
+
+  it("pins a pane whose scaled share falls below its minimum and re-shares the rest", () => {
+    expect(scaleStackHeightsToTotal({ main: 700, a: 100 }, ["main", "a"], 200)).toEqual({
+      main: 152,
+      a: SUB_PANE_MIN_HEIGHT,
+    })
+  })
+
+  it("guarantees the main chart at least half the total with a lone sub-pane", () => {
+    expect(scaleStackHeightsToTotal({ main: 130, sub: 237 }, ["main", "sub"], 367)).toEqual({
+      main: 184,
+      sub: 183,
+    })
+  })
+
+  it("hands a main-only stack the whole total", () => {
+    expect(scaleStackHeightsToTotal({ main: 340 }, ["main"], 800)).toEqual({ main: 800 })
+  })
+
+  it("raises a sub-pane stored below its minimum before scaling", () => {
+    const fitted = scaleStackHeightsToTotal({ main: 340, a: 10 }, ["main", "a"], 700)
+    expect((fitted["main"] ?? 0) + (fitted["a"] ?? 0)).toBe(700)
+    expect(fitted["a"]).toBeGreaterThanOrEqual(SUB_PANE_MIN_HEIGHT)
+    expect(fitted["main"]).toBeGreaterThanOrEqual(350)
+  })
+
+  it("delegates a total too small for the minimums to the squeeze fit", () => {
+    expect(
+      scaleStackHeightsToTotal({ main: 340, a: 150, b: 150 }, ["main", "a", "b"], 200),
+    ).toEqual({
+      main: 200 - 2 * SUB_PANE_MIN_HEIGHT,
+      a: SUB_PANE_MIN_HEIGHT,
+      b: SUB_PANE_MIN_HEIGHT,
+    })
+  })
+
+  it("clamps instead of fitting when no budget is measured yet", () => {
+    expect(scaleStackHeightsToTotal({ main: 90, a: 150 }, ["main", "a"], 0)).toEqual({
+      main: MAIN_PANE_MIN_HEIGHT,
+      a: 150,
     })
   })
 })

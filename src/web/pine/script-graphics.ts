@@ -17,7 +17,7 @@ import type {
   PineFillView,
   PineSeriesView,
 } from "../../shared/pine.js"
-import { placeTags, type TagBox } from "./tag-collision.js"
+import { placeMarkerParts, placeTags, type MarkerParts, type TagBox } from "./tag-collision.js"
 
 const polylinePointsSchema = z.array(z.unknown())
 const polylinePointSchema = z.record(z.string(), z.unknown())
@@ -93,6 +93,29 @@ export type GraphicsItem =
       readonly shape: "arrowUp" | "arrowDown" | "circle"
       readonly color: string
     }
+  | {
+      // A strategy fill drawn as one marker: the glyph (arrow or
+      // circle) anchored to the invisible smoothed close at its bar,
+      // floating on the trade's side of that line -- below it for a
+      // long, above it for a short, entries and exits alike -- with
+      // its text tag riding past the glyph on the same side. Glyph
+      // and tag place separately (the glyph first, the tag riding
+      // it), so a tag collision never drags the glyph off the line
+      // and a dense cluster's tags step by tag heights instead of
+      // whole marker heights; the tag's box never reaches into the
+      // price axis: its left edge is clamped to the plot area.
+      readonly kind: "tradeMarker"
+      readonly time: number
+      /** The invisible smoothed close the glyph anchors to. */
+      readonly price: number
+      readonly placement: "above" | "below"
+      readonly shape: "arrowUp" | "arrowDown" | "circle"
+      readonly color: string
+      /** The tag text; empty draws the glyph alone. */
+      readonly text: string
+      readonly textColor: string
+      readonly sizePx: number
+    }
 
 const DEFAULT_COLOR = "#787b86"
 const LABEL_SIZE_PX: Readonly<Record<string, number>> = {
@@ -115,6 +138,7 @@ const GLYPH_GAP_PX = 3
 const GLYPH_HEIGHT_PX = 9
 const GLYPH_WIDTH_PX = 9
 const GLYPH_CIRCLE_RADIUS_PX = 3.5
+const TAG_GAP_PX = 2
 export const TRADE_GLYPH_CLEARANCE_PX = GLYPH_GAP_PX + GLYPH_HEIGHT_PX + 2
 
 function asNumber(value: unknown): number | undefined {
@@ -343,6 +367,14 @@ class GraphicsRenderer {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       const toX = (time: number): number | null => timeScale.timeToCoordinate(time as Time)
       const toY = (price: number): number | null => series.priceToCoordinate(price)
+      // The media space spans the whole pane including the price
+      // axes, so a tag centred on a bar near the edge would paint
+      // over the axis labels. Tag boxes clamp to the plot area
+      // between the two axes instead.
+      const plotLeft = chart.priceScale("left").width()
+      const plotRight = Math.max(plotLeft, mediaSize.width - chart.priceScale("right").width())
+      const clampTagLeft = (centerX: number, width: number): number =>
+        Math.min(Math.max(centerX - width / 2, plotLeft), Math.max(plotRight - width, plotLeft))
       // Bar pitch (fill strokes and bands are one bar wide) from the
       // first two bar times; falls back to a thin stroke when unknown.
       let pitch = 3
@@ -357,8 +389,13 @@ class GraphicsRenderer {
       ctx.save()
       // Tags are collected during the pass and painted after it, once
       // placeTags has de-collided their boxes; everything else paints
-      // in place.
+      // in place. Trade markers collect the same way: glyph and tag
+      // place as separate parts through placeMarkerParts.
       const tagJobs: { box: TagBox; paint: (top: number) => void }[] = []
+      const markerJobs: {
+        parts: MarkerParts
+        paint: (glyphOffsetPx: number, tagOffsetPx: number, showTag: boolean) => void
+      }[] = []
       for (const item of store.items) {
         if (this._layer === "bottom" && item.kind !== "band" && item.kind !== "fill") {
           continue
@@ -443,8 +480,9 @@ class GraphicsRenderer {
               ? -height / 2 - 4
               : 0
           // A label anchored near a pane edge would paint past the
-          // canvas and clip mid-text; slide its box back inside.
-          const left = Math.min(Math.max(x - width / 2, 0), Math.max(mediaSize.width - width, 0))
+          // canvas and clip mid-text; slide its box back inside the
+          // plot area.
+          const left = clampTagLeft(x, width)
           const top = Math.min(
             Math.max(y + offsetY - height / 2, 0),
             Math.max(mediaSize.height - height, 0),
@@ -494,7 +532,7 @@ class GraphicsRenderer {
                   ? y + height / 2 + gap
                   : y
           }
-          const left = Math.min(Math.max(x - width / 2, 0), Math.max(mediaSize.width - width, 0))
+          const left = clampTagLeft(x, width)
           const top = Math.min(
             Math.max(centerY - height / 2, 0),
             Math.max(mediaSize.height - height, 0),
@@ -541,12 +579,157 @@ class GraphicsRenderer {
             ctx.closePath()
           }
           ctx.fill()
+        } else if (item.kind === "tradeMarker") {
+          const x = toX(item.time)
+          const anchorY = toY(item.price)
+          if (x === null || anchorY === null || x < plotLeft - 40 || x > plotRight + 40) {
+            continue
+          }
+          const below = item.placement === "below"
+          // Glyph geometry, matching the tradeGlyph shapes: an
+          // arrow's tip points at the anchor from its own side (an
+          // up arrow floats below it, a down arrow above), a circle
+          // floats just off the anchor on its placement side.
+          let glyphTop: number
+          let glyphHeight: number
+          if (item.shape === "circle") {
+            glyphHeight = GLYPH_CIRCLE_RADIUS_PX * 2
+            glyphTop = below ? anchorY + GLYPH_GAP_PX : anchorY - GLYPH_GAP_PX - glyphHeight
+          } else if (item.shape === "arrowUp") {
+            glyphHeight = GLYPH_HEIGHT_PX
+            glyphTop = anchorY + GLYPH_GAP_PX
+          } else {
+            glyphHeight = GLYPH_HEIGHT_PX
+            glyphTop = anchorY - GLYPH_GAP_PX - glyphHeight
+          }
+          const glyphLeft = x - GLYPH_WIDTH_PX / 2
+          // The tag rides past the glyph on the same side, centred on
+          // the bar but clamped into the plot area.
+          let tagLeft = 0
+          let tagTop = 0
+          let tagWidth = 0
+          let tagHeight = 0
+          const hasTag = item.text.length > 0
+          if (hasTag) {
+            ctx.font = `${item.sizePx}px sans-serif`
+            tagWidth = ctx.measureText(item.text).width + 8
+            tagHeight = item.sizePx + 6
+            tagLeft = clampTagLeft(x, tagWidth)
+            tagTop = below ? glyphTop + glyphHeight + TAG_GAP_PX : glyphTop - TAG_GAP_PX - tagHeight
+          }
+          // The marker as a whole (glyph plus tag) slides into the
+          // pane when it would spill past the top or bottom edge, so
+          // an edge bar's marker stays whole; placement then works
+          // from the slid base boxes, glyph and tag separately.
+          const rawTop = hasTag ? Math.min(glyphTop, tagTop) : glyphTop
+          const rawBottom = hasTag
+            ? Math.max(glyphTop + glyphHeight, tagTop + tagHeight)
+            : glyphTop + glyphHeight
+          const unitHeight = rawBottom - rawTop
+          const unitTop = Math.min(Math.max(rawTop, 0), Math.max(mediaSize.height - unitHeight, 0))
+          const clampShift = unitTop - rawTop
+          const parts: MarkerParts = hasTag
+            ? {
+                glyph: {
+                  left: glyphLeft,
+                  top: glyphTop + clampShift,
+                  width: GLYPH_WIDTH_PX,
+                  height: glyphHeight,
+                },
+                tag: {
+                  left: tagLeft,
+                  top: tagTop + clampShift,
+                  width: tagWidth,
+                  height: tagHeight,
+                },
+                direction: below ? 1 : -1,
+              }
+            : {
+                glyph: {
+                  left: glyphLeft,
+                  top: glyphTop + clampShift,
+                  width: GLYPH_WIDTH_PX,
+                  height: glyphHeight,
+                },
+                direction: below ? 1 : -1,
+              }
+          markerJobs.push({
+            parts,
+            paint: (glyphOffsetPx: number, tagOffsetPx: number, showTag: boolean) => {
+              const dy = clampShift + glyphOffsetPx
+              ctx.fillStyle = item.color
+              ctx.beginPath()
+              if (item.shape === "circle") {
+                ctx.arc(
+                  x,
+                  glyphTop + dy + GLYPH_CIRCLE_RADIUS_PX,
+                  GLYPH_CIRCLE_RADIUS_PX,
+                  0,
+                  Math.PI * 2,
+                )
+              } else if (item.shape === "arrowUp") {
+                const tipY = glyphTop + dy
+                ctx.moveTo(x, tipY)
+                ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
+                ctx.lineTo(x + GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
+                ctx.closePath()
+              } else {
+                const tipY = glyphTop + dy + GLYPH_HEIGHT_PX
+                ctx.moveTo(x, tipY)
+                ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY - GLYPH_HEIGHT_PX)
+                ctx.lineTo(x + GLYPH_WIDTH_PX / 2, tipY - GLYPH_HEIGHT_PX)
+                ctx.closePath()
+              }
+              ctx.fill()
+              if (showTag && hasTag) {
+                const top = tagTop + clampShift + tagOffsetPx
+                ctx.fillStyle = item.color
+                ctx.beginPath()
+                ctx.roundRect(tagLeft, top, tagWidth, tagHeight, 3)
+                ctx.fill()
+                ctx.fillStyle = item.textColor
+                ctx.textAlign = "center"
+                ctx.textBaseline = "middle"
+                ctx.fillText(item.text, tagLeft + tagWidth / 2, top + tagHeight / 2 + 0.5)
+              }
+            },
+          })
         }
+      }
+      // Trade markers place first: their placed glyph and tag boxes
+      // become obstacles for the tag pass, so a script label never
+      // paints over a marker.
+      let markerBoxes: TagBox[] = []
+      if (markerJobs.length > 0) {
+        const placements = placeMarkerParts(
+          markerJobs.map((job) => job.parts),
+          mediaSize.height,
+        )
+        markerBoxes = markerJobs.flatMap((job, index) => {
+          const placement = placements[index]
+          if (!placement) {
+            return []
+          }
+          const boxes: TagBox[] = [
+            { ...job.parts.glyph, top: job.parts.glyph.top + placement.glyphOffsetPx },
+          ]
+          if (job.parts.tag && placement.tagVisible) {
+            boxes.push({ ...job.parts.tag, top: job.parts.tag.top + placement.tagOffsetPx })
+          }
+          return boxes
+        })
+        markerJobs.forEach((job, index) => {
+          const placement = placements[index]
+          if (placement) {
+            job.paint(placement.glyphOffsetPx, placement.tagOffsetPx, placement.tagVisible)
+          }
+        })
       }
       if (tagJobs.length > 0) {
         const placed = placeTags(
           tagJobs.map((job) => job.box),
           mediaSize.height,
+          markerBoxes,
         )
         tagJobs.forEach((job, index) => {
           const placement = placed[index]

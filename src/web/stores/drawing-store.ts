@@ -5,14 +5,13 @@ import { drawingsResponseSchema, type SaveDrawingsRequest } from "../../shared/a
 import type { Drawing } from "../../shared/drawing.js"
 import { getJson, putJson } from "../api/http-client"
 import { createDrawingHistory, type DrawingHistory } from "../drawings/drawing-history"
-import type { SaveState } from "./layout-store"
+import { guestDrawingsFor, setGuestDrawings } from "../guest/guest-workspace"
+import { SAVE_DEBOUNCE_MS, type SaveState } from "./layout-store"
 
 export type { SaveState }
 
 export type DrawingTool =
   "cursor" | "trendline" | "ray" | "fib" | "position-long" | "position-short" | "brush" | "eraser"
-
-const SAVE_DEBOUNCE_MS = 700
 
 export const useDrawingStore = defineStore("drawing", () => {
   const _layoutId = ref<string | undefined>(undefined)
@@ -29,6 +28,9 @@ export const useDrawingStore = defineStore("drawing", () => {
   const _historyTick = ref(0)
 
   let _token: string | undefined
+  // Local mode mirrors the layout store's: without a token the sets
+  // live in the guest workspace instead of on the server.
+  let _local = false
   let _saveTimer: ReturnType<typeof setTimeout> | undefined
 
   const layoutId = computed(() => _layoutId.value)
@@ -72,9 +74,15 @@ export const useDrawingStore = defineStore("drawing", () => {
     }
   }
 
-  async function load(token: string, nextLayoutId: string): Promise<void> {
+  async function load(token: string | undefined, nextLayoutId: string): Promise<void> {
     _token = token
+    _local = token === undefined
     _layoutId.value = nextLayoutId
+    if (_local) {
+      _resetHistory()
+      _adopt(guestDrawingsFor(nextLayoutId))
+      return
+    }
     const result = await getJson(
       `/api/v1/layouts/${nextLayoutId}/drawings`,
       drawingsResponseSchema,
@@ -97,13 +105,26 @@ export const useDrawingStore = defineStore("drawing", () => {
    * set is pushed up instead of being discarded; otherwise the server
    * set wins. Calling it again for the layout already attached is a no-op.
    */
-  async function attachLayout(token: string, nextLayoutId: string): Promise<void> {
+  async function attachLayout(token: string | undefined, nextLayoutId: string): Promise<void> {
     if (_layoutId.value === nextLayoutId && _token === token) {
       return
     }
     _token = token
+    _local = token === undefined
     // Set synchronously so a concurrent call for the same layout no-ops.
     _layoutId.value = nextLayoutId
+    if (_local) {
+      const stored = guestDrawingsFor(nextLayoutId)
+      if (stored.length === 0 && _drawings.value.length > 0) {
+        // Same rule as the server path: the in-memory set is kept and
+        // written back as this layout's set, not replaced by emptiness.
+        _scheduleSave()
+        return
+      }
+      _resetHistory()
+      _adopt(stored)
+      return
+    }
     const result = await getJson(
       `/api/v1/layouts/${nextLayoutId}/drawings`,
       drawingsResponseSchema,
@@ -242,9 +263,17 @@ export const useDrawingStore = defineStore("drawing", () => {
   }
 
   async function _save(): Promise<void> {
-    const token = _token
     const targetId = _layoutId.value
-    if (token === undefined || targetId === undefined) {
+    if (targetId === undefined) {
+      return
+    }
+    if (_local) {
+      setGuestDrawings(targetId, _drawings.value)
+      _saveState.value = "saved"
+      return
+    }
+    const token = _token
+    if (token === undefined) {
       return
     }
     const body: SaveDrawingsRequest = { drawings: _drawings.value }

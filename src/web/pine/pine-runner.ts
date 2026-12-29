@@ -7,6 +7,8 @@ import type {
   Drawing,
   EngineError,
   InputView,
+  LogEntry,
+  PropertyView,
   RenderSeries,
   SimResult,
 } from "openpinescript"
@@ -17,6 +19,7 @@ import { z } from "zod"
 type RenderPoint = RenderSeries["data"][number]
 
 import {
+  MAX_PINE_LOG_ENTRIES,
   MAX_SCRIPT_DRAWINGS,
   PINE_PROTOCOL_VERSION,
   type PineDrawingView,
@@ -24,7 +27,9 @@ import {
   type PineFillView,
   type PineInputValue,
   type PineInputView,
+  type PineLogView,
   type PinePoint,
+  type PinePropertyView,
   type PineRunRequest,
   type PineRunResult,
   type PineSeriesView,
@@ -32,6 +37,11 @@ import {
   type PineTableView,
   type PineTradeView,
 } from "../../shared/pine.js"
+import {
+  effectivePropertyViews,
+  filterPropertyOverrides,
+  type TesterProperties,
+} from "../../shared/tester-properties.js"
 
 /** The engine types `SimResult.trades` as any[]; this is its real shape. */
 interface EngineTradeLike {
@@ -73,6 +83,36 @@ export function toInputView(input: InputView): PineInputView {
   }
 }
 
+export function toPropertyView(view: PropertyView): PinePropertyView {
+  return {
+    key: view.key,
+    title: view.title,
+    type: view.type,
+    current: toInputValue(view.current),
+    declared: toInputValue(view.declared),
+    ...(view.options !== undefined ? { options: [...view.options] } : {}),
+    ...(view.unit !== undefined ? { unit: view.unit } : {}),
+    ...(view.minval !== undefined ? { minval: view.minval } : {}),
+    ...(view.group !== undefined ? { group: view.group } : {}),
+  }
+}
+
+/**
+ * The overrides a run applies and the property rows it reports: the
+ * request's overrides filtered to the keys this script exposes and
+ * the values the schema accepts, folded into the compiled views so
+ * the result states the values the run actually used (the compiled
+ * views alone predate the overrides).
+ */
+export function appliedProperties(
+  compiled: Compiled,
+  requested: Readonly<Record<string, PineInputValue>> | undefined,
+): { applied: TesterProperties; views: readonly PinePropertyView[] } {
+  const base = compiled.properties.map(toPropertyView)
+  const applied = filterPropertyOverrides(requested, base)
+  return { applied, views: effectivePropertyViews(base, applied) }
+}
+
 export function toErrorView(error: EngineError): PineErrorView {
   return {
     phase: error.phase,
@@ -82,6 +122,10 @@ export function toErrorView(error: EngineError): PineErrorView {
     ...(error.col !== undefined ? { col: error.col } : {}),
     ...(error.bar !== undefined ? { bar: error.bar } : {}),
   }
+}
+
+export function toLogView(entry: LogEntry): PineLogView {
+  return { level: entry.level, message: entry.message, bar: entry.bar, timeMs: entry.time }
 }
 
 export function exceptionError(phase: PineErrorView["phase"], error: unknown): PineErrorView {
@@ -328,13 +372,18 @@ function toTradeView(trade: EngineTradeLike): PineTradeView | undefined {
   }
 }
 
-function emptyResult(compiled: Compiled, startedAt: number): PineRunResult {
+function emptyResult(
+  compiled: Compiled,
+  startedAt: number,
+  properties: readonly PinePropertyView[],
+): PineRunResult {
   return {
     protocolVersion: PINE_PROTOCOL_VERSION,
     meta: compiled.meta
       ? { kind: compiled.meta.kind, title: compiled.meta.title, overlay: compiled.meta.overlay }
       : undefined,
     inputs: compiled.inputs.map(toInputView),
+    properties,
     series: [],
     fills: [],
     drawings: [],
@@ -347,12 +396,20 @@ function emptyResult(compiled: Compiled, startedAt: number): PineRunResult {
     equity: [],
     errors: compiled.errors.map(toErrorView),
     warnings: [],
+    logs: [],
+    logsTotal: 0,
+    logsCapped: false,
     barsProcessed: 0,
     elapsedMs: Date.now() - startedAt,
   }
 }
 
-function projectResult(compiled: Compiled, result: SimResult, startedAt: number): PineRunResult {
+function projectResult(
+  compiled: Compiled,
+  result: SimResult,
+  startedAt: number,
+  properties: readonly PinePropertyView[],
+): PineRunResult {
   const trades: PineTradeView[] = []
   for (const raw of result.trades as EngineTradeLike[]) {
     const view = toTradeView(raw)
@@ -374,6 +431,7 @@ function projectResult(compiled: Compiled, result: SimResult, startedAt: number)
       ? { kind: compiled.meta.kind, title: compiled.meta.title, overlay: compiled.meta.overlay }
       : undefined,
     inputs: compiled.inputs.map(toInputView),
+    properties,
     series: result.series.map(toSeriesView),
     fills,
     drawings: result.drawings.slice(0, MAX_SCRIPT_DRAWINGS).map(toDrawingView),
@@ -417,6 +475,12 @@ function projectResult(compiled: Compiled, result: SimResult, startedAt: number)
       ...result.warnings,
       ...result.droppedArguments.map((dropped) => `Ignored unsupported argument: ${dropped}`),
     ],
+    // The console reads the tail of a chatty script, not its first
+    // thousand lines: the most recent entries survive the cap, and
+    // the total beside it keeps the cut visible.
+    logs: result.logs.slice(-MAX_PINE_LOG_ENTRIES).map(toLogView),
+    logsTotal: result.logs.length,
+    logsCapped: result.logs.length > MAX_PINE_LOG_ENTRIES,
     barsProcessed: result.barsProcessed,
     elapsedMs: Date.now() - startedAt,
   }
@@ -441,6 +505,7 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
       protocolVersion: PINE_PROTOCOL_VERSION,
       meta: undefined,
       inputs: [],
+      properties: [],
       series: [],
       fills: [],
       drawings: [],
@@ -453,14 +518,19 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
       equity: [],
       errors: [exceptionError("parse", compiledAttempt.error)],
       warnings: [],
+      logs: [],
+      logsTotal: 0,
+      logsCapped: false,
       barsProcessed: 0,
       elapsedMs: Date.now() - startedAt,
     }
   }
   const compiled: Compiled = compiledAttempt.value
 
+  const { applied, views } = appliedProperties(compiled, request.properties)
+
   if (compiled.errors.some((error) => error.severity === "error")) {
-    return emptyResult(compiled, startedAt)
+    return emptyResult(compiled, startedAt, views)
   }
 
   // Overrides apply by engine input id; unknown ids are dropped rather
@@ -476,6 +546,12 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
     session.setInputs(overrides)
   }
 
+  // Properties must be set before the run: the engine seeds the
+  // account from them at declaration, so there is no post-hoc fix-up.
+  if (Object.keys(applied).length > 0) {
+    session.setProperties({ ...applied })
+  }
+
   const runAttempt = from(() =>
     session.runHistory(
       request.candles.map((candle) => ({
@@ -489,8 +565,8 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
     ),
   )
   if (!runAttempt.ok) {
-    const base = emptyResult(compiled, startedAt)
+    const base = emptyResult(compiled, startedAt, views)
     return { ...base, errors: [...base.errors, exceptionError("runtime", runAttempt.error)] }
   }
-  return projectResult(compiled, runAttempt.value, startedAt)
+  return projectResult(compiled, runAttempt.value, startedAt, views)
 }

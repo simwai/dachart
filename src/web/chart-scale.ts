@@ -1,4 +1,5 @@
 import type { PaneScale } from "../shared/layout.js"
+import { intlLocale } from "./i18n"
 
 export type LastValueMode = "value-line" | "value" | "line" | "hidden"
 export type HighLowMode = "hidden" | "line" | "value-line"
@@ -68,7 +69,7 @@ interface DateParts {
 function dateParts(date: Date, timeZone: "utc" | "local"): DateParts {
   const zone = timeZone === "utc" ? "UTC" : undefined
   const parts = new Map<string, string>()
-  const numeric = new Intl.DateTimeFormat("en-GB", {
+  const numeric = new Intl.DateTimeFormat(intlLocale(), {
     timeZone: zone,
     weekday: "short",
     day: "numeric",
@@ -78,7 +79,7 @@ function dateParts(date: Date, timeZone: "utc" | "local"): DateParts {
   for (const part of numeric.formatToParts(date)) {
     parts.set(part.type, part.value)
   }
-  const monthShort = new Intl.DateTimeFormat("en-GB", {
+  const monthShort = new Intl.DateTimeFormat(intlLocale(), {
     timeZone: zone,
     month: "short",
   }).format(date)
@@ -142,7 +143,7 @@ export function formatTimeLabel(
   withSeconds: boolean,
   timeZone: "utc" | "local",
 ): string {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(intlLocale(), {
     timeZone: timeZone === "utc" ? "UTC" : undefined,
     hour: "2-digit",
     minute: "2-digit",

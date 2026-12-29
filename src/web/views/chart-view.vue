@@ -1,31 +1,36 @@
 <script setup lang="ts">
 import {
+  PhArrowsIn,
+  PhArrowsOut,
   PhBell,
+  PhBookOpen,
   PhChartLine,
   PhChartLineUp,
+  PhChatText,
   PhCheck,
   PhCode,
   PhDotsThreeVertical,
   PhFilePlus,
   PhFolderOpen,
-  PhGearSix,
+  PhGlobe,
   PhListBullets,
   PhPlugsConnected,
   PhPlus,
+  PhSignIn,
   PhSignOut,
   PhSlidersHorizontal,
   PhTrash,
+  PhTray,
+  PhUserPlus,
   PhX,
 } from "@phosphor-icons/vue"
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
+import { useI18n } from "vue-i18n"
 
-import {
-  FUNDING_SOURCES,
-  sourceDisplayName,
-  timeframeMs,
-  type SymbolRef,
-} from "../../shared/candle.js"
+import { FUNDING_SOURCES, timeframeMs, type SymbolRef } from "../../shared/candle.js"
 import { PINE_PROTOCOL_VERSION, toPineTimeframe, type PineRunResult } from "../../shared/pine.js"
+import type { TesterRangeSelection } from "../../shared/tester-range.js"
+import { toPropertyOverrideRecord, type TesterProperties } from "../../shared/tester-properties.js"
 import {
   gridColumns,
   LEGACY_STUDY_ID,
@@ -34,6 +39,7 @@ import {
   type PaneState,
   type PaneStudyInstance,
 } from "../../shared/layout.js"
+import brandMarkUrl from "../assets/dachart-mark.svg"
 import AppButton from "../components/app-button.vue"
 import BottomPanel, {
   type BottomPanelEntry,
@@ -41,20 +47,25 @@ import BottomPanel, {
   type TesterPanelEntry,
 } from "../components/bottom-panel.vue"
 import ChartPane from "../components/chart-pane.vue"
+import FeedbackDialog from "../components/feedback-dialog.vue"
 import LayoutBar from "../components/layout-bar.vue"
 import PineEditor from "../components/pine-editor.vue"
 import ReplayBar from "../components/replay-bar.vue"
+import TickerRow from "../components/ticker-row.vue"
 import WatchlistPanel from "../components/watchlist-panel.vue"
+import { useFullscreen } from "../composables/use-fullscreen"
 import { useLayoutMode } from "../composables/use-layout-mode"
 import { usePendingView } from "../composables/use-pending-view"
+import { importGuestWorkspace } from "../guest/guest-migration"
 import AlertsView from "./alerts-view.vue"
+import DocsView from "./docs-view.vue"
+import FeedbackInboxView from "./feedback-inbox-view.vue"
 import McpView from "./mcp-view.vue"
 import ResultsView from "./results-view.vue"
-import { EDITOR_THEMES } from "../pine/editor-themes"
 import { closedRunCandles } from "../pine/replay"
 import { runPaneStudies } from "../pine/run-pane-studies"
 import { collectTableTabs } from "../pine/table-grid"
-import { savedTesterKey } from "../pine/tester-picker"
+import { savedTesterKey, scriptIdFromTesterKey } from "../pine/tester-picker"
 import { useAuthStore } from "../stores/auth-store"
 import { useDrawingStore } from "../stores/drawing-store"
 import { useLayoutStore } from "../stores/layout-store"
@@ -63,6 +74,8 @@ import { usePineStore } from "../stores/pine-store"
 import { useReplayStore } from "../stores/replay-store"
 import { useSettingsStore } from "../stores/settings-store"
 import { useWatchlistStore } from "../stores/watchlist-store"
+
+const { t } = useI18n()
 
 const auth = useAuthStore()
 const layout = useLayoutStore()
@@ -75,6 +88,13 @@ const settings = useSettingsStore()
 const { mode: _layoutMode, isPhone: _isPhone, isDesktop: _isDesktop } = useLayoutMode()
 
 const _activePane = ref(0)
+
+// The fullscreen button in the pane grid's bottom-right corner takes
+// the grid itself fullscreen (not a single pane, not the whole page),
+// so the watchlist and panels stay out and the panes split the screen.
+const _paneGridEl = ref<HTMLElement | undefined>(undefined)
+const { isFullscreen: _isChartFullscreen, toggle: _toggleChartFullscreen } =
+  useFullscreen(_paneGridEl)
 
 // Study removal and settings stay with the pane component that owns
 // the applied results and the settings sheet; the phone menu reaches
@@ -131,6 +151,8 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
           timeframe: pane.timeframe,
           symbolId: FUNDING_SOURCES.includes(pane.source) ? pane.symbolId : undefined,
           source: FUNDING_SOURCES.includes(pane.source) ? pane.source : undefined,
+          testerRange: study.testerRange,
+          testerProperties: study.testerProperties,
         })
       }
     }
@@ -183,11 +205,11 @@ const _savedScriptOptions = computed(() => {
  * candle rules -- closed bars only, ending at the replay cutoff
  * while a replay runs.
  */
-async function runSavedStrategy(scriptId: string): Promise<void> {
+async function runSavedStrategy(scriptId: string, properties?: TesterProperties): Promise<void> {
   const token = auth.accessToken
   const script = pine.scripts.find((entry) => entry.id === scriptId)
   const pane = layout.panes[_activePane.value]
-  if (!token || !script || !pane) {
+  if (!script || !pane) {
     return
   }
   _standaloneNote.value = undefined
@@ -204,7 +226,10 @@ async function runSavedStrategy(scriptId: string): Promise<void> {
     replay.active ? replay.cutoffMs : undefined,
   )
   if (candles.length === 0) {
-    _standaloneNote.value = `No closed bars for ${pane.symbolId} yet, so ${script.name} cannot run.`
+    _standaloneNote.value = t("chart.notes.noClosedBars", {
+      symbol: pane.symbolId,
+      name: script.name,
+    })
     return
   }
   pine.setTargetPane(_activePane.value)
@@ -216,15 +241,16 @@ async function runSavedStrategy(scriptId: string): Promise<void> {
     timeframe: pineTimeframe,
     candles,
     inputs: {},
+    ...(properties !== undefined ? { properties: toPropertyOverrideRecord(properties) } : {}),
   })
   const result = pine.result
   if (pine.status !== "done" || !result) {
-    _standaloneNote.value = pine.error ?? `${script.name} could not be run.`
+    _standaloneNote.value = pine.error ?? t("chart.notes.couldNotRun", { name: script.name })
     return
   }
   if (result.meta?.kind !== "strategy") {
     _standaloneTester.value = undefined
-    _standaloneNote.value = `${script.name} is an indicator, not a strategy, so the tester has nothing to compute for it.`
+    _standaloneNote.value = t("chart.notes.notStrategy", { name: script.name })
     return
   }
   _standaloneTester.value = {
@@ -236,6 +262,7 @@ async function runSavedStrategy(scriptId: string): Promise<void> {
     timeframe: pane.timeframe,
     symbolId: FUNDING_SOURCES.includes(pane.source) ? pane.symbolId : undefined,
     source: FUNDING_SOURCES.includes(pane.source) ? pane.source : undefined,
+    testerProperties: properties,
     standalone: true,
   }
 }
@@ -257,12 +284,86 @@ watch(
 function studyInstanceId(study: PaneStudyInstance): string {
   return study.id ?? LEGACY_STUDY_ID
 }
-const _settingsOpen = ref(false)
+
+/**
+ * A tester range pick belongs to the strategy instance it measures:
+ * it is written into that instance's layout entry, so the layout
+ * save carries it and a layout switch restores it. Keys that do not
+ * name a pane instance (standalone tester runs) own no entry and are
+ * ignored.
+ */
+function onTesterRangeChange(key: string, range: TesterRangeSelection): void {
+  const separator = key.indexOf(":")
+  if (separator < 0) {
+    return
+  }
+  const paneIndex = Number(key.slice(0, separator))
+  const instanceId = key.slice(separator + 1)
+  const pane = layout.panes[paneIndex]
+  if (!pane || !Number.isInteger(paneIndex)) {
+    return
+  }
+  layout.updatePane(paneIndex, {
+    studies: studiesOfPane(pane).map((study) =>
+      studyInstanceId(study) === instanceId
+        ? { ...study, id: instanceId, testerRange: range }
+        : { ...study },
+    ),
+  })
+}
+
+/**
+ * A properties change is not a re-read of the finished run like the
+ * range: it changes what the strategy runs with, so the instance is
+ * written back and re-run, and the tester re-renders from the new
+ * result. An empty override set clears the stored field, so "reset
+ * to script values" returns the entry to its pre-properties shape.
+ * A standalone key names a saved script instead: its overrides live
+ * on the session's tester entry and the script simply re-runs.
+ */
+function onTesterPropertiesChange(key: string, properties: TesterProperties): void {
+  const scriptId = scriptIdFromTesterKey(key)
+  if (scriptId !== undefined) {
+    void runSavedStrategy(scriptId, properties)
+    return
+  }
+  const separator = key.indexOf(":")
+  if (separator < 0) {
+    return
+  }
+  const paneIndex = Number(key.slice(0, separator))
+  const instanceId = key.slice(separator + 1)
+  const pane = layout.panes[paneIndex]
+  if (!pane || !Number.isInteger(paneIndex)) {
+    return
+  }
+  const hasOverrides = Object.keys(properties).length > 0
+  layout.updatePane(paneIndex, {
+    studies: studiesOfPane(pane).map((study) =>
+      studyInstanceId(study) === instanceId
+        ? {
+            ...study,
+            id: instanceId,
+            testerProperties: hasOverrides ? { ...properties } : undefined,
+          }
+        : { ...study },
+    ),
+  })
+  const updated = layout.panes[paneIndex]
+  if (updated) {
+    void runPaneStudies(paneIndex, updated, auth.accessToken)
+  }
+}
 const _watchlistOpen = ref(false)
 const _pineOpen = ref(false)
 const _resultsOpen = ref(false)
 const _mcpOpen = ref(false)
+// The landing page's documentation link lands on /app/#docs: the hash
+// opens the guide directly instead of leaving the visitor in the chart.
+const _docsOpen = ref(typeof window !== "undefined" && window.location.hash === "#docs")
 const _alertsOpen = ref(false)
+const _feedbackOpen = ref(false)
+const _feedbackInboxOpen = ref(false)
 const _actionsOpen = ref(false)
 const _sheetOpen = ref(false)
 const _loadListOpen = ref(false)
@@ -271,10 +372,11 @@ const _sheetNameDraft = ref(layout.name)
 const _isCompact = computed(() => _layoutMode.value !== "desktop")
 const _overlayOpen = computed(
   () =>
-    _settingsOpen.value ||
     _resultsOpen.value ||
     _mcpOpen.value ||
+    _docsOpen.value ||
     _alertsOpen.value ||
+    _feedbackInboxOpen.value ||
     _sheetOpen.value ||
     (_isCompact.value && (_watchlistOpen.value || _pineOpen.value || _actionsOpen.value)),
 )
@@ -297,11 +399,11 @@ usePendingView(
 const _sheetSaveText = computed(() => {
   switch (layout.saveState) {
     case "saving":
-      return "Saving…"
+      return t("layout.saving")
     case "saved":
-      return "Saved"
+      return t("layout.saved")
     case "error":
-      return "Save failed"
+      return t("layout.saveFailed")
     default:
       return ""
   }
@@ -341,13 +443,17 @@ const _firstError = computed(
  * shared runner keeps each pane's instances sequential, because the
  * pine store's run state is global.
  */
-async function restorePaneStudy(token: string, index: number, pane: PaneState): Promise<void> {
+async function restorePaneStudy(
+  token: string | undefined,
+  index: number,
+  pane: PaneState,
+): Promise<void> {
   await runPaneStudies(index, pane, token)
 }
 
 let _restoreGeneration = 0
 
-async function restoreStudies(token: string): Promise<void> {
+async function restoreStudies(token: string | undefined): Promise<void> {
   // A fast layout switch starts a newer restore; the older one must
   // not land its results on the new layout's panes.
   const generation = ++_restoreGeneration
@@ -361,9 +467,16 @@ async function restoreStudies(token: string): Promise<void> {
 }
 
 onMounted(async () => {
+  // The boot runs the same for guests and accounts; the stores take
+  // the possibly-undefined token and bind to the local guest
+  // workspace when there is none.
   const token = auth.accessToken
-  if (!token) {
-    return
+  if (token !== undefined) {
+    // A guest who just signed in brings local work: it moves into
+    // the account before the account state loads, so the loads below
+    // already see the imported layouts and scripts. A failed import
+    // keeps the local copy and resumes on a later sign-in.
+    await importGuestWorkspace(token)
   }
   await Promise.all([layout.load(token), watchlist.load(token), pine.load(token)])
   if (layout.activeId !== undefined) {
@@ -384,9 +497,6 @@ watch(
   () => layout.activeId,
   (id, previousId) => {
     const token = auth.accessToken
-    if (!token) {
-      return
-    }
     if (id !== previousId) {
       replay.exit()
       _standaloneTester.value = undefined
@@ -457,9 +567,6 @@ let _replayRerunPending = false
  */
 async function rerunStudiesForReplay(): Promise<void> {
   const token = auth.accessToken
-  if (!token) {
-    return
-  }
   if (_replayRerunInFlight) {
     _replayRerunPending = true
     return
@@ -592,38 +699,60 @@ function selectPane(index: number): void {
   _activePane.value = index
 }
 
-function openSettings(): void {
-  _actionsOpen.value = false
-  _sheetOpen.value = false
-  _alertsOpen.value = false
-  _settingsOpen.value = true
-}
-
 function openResults(): void {
   _actionsOpen.value = false
   _sheetOpen.value = false
-  _settingsOpen.value = false
+  _mcpOpen.value = false
+  _docsOpen.value = false
+  _alertsOpen.value = false
+  _feedbackInboxOpen.value = false
+  _resultsOpen.value = true
+}
+
+function openDocs(): void {
+  _actionsOpen.value = false
+  _sheetOpen.value = false
+  _resultsOpen.value = false
   _mcpOpen.value = false
   _alertsOpen.value = false
-  _resultsOpen.value = true
+  _feedbackInboxOpen.value = false
+  _docsOpen.value = true
 }
 
 function openMcp(): void {
   _actionsOpen.value = false
   _sheetOpen.value = false
-  _settingsOpen.value = false
   _resultsOpen.value = false
+  _docsOpen.value = false
   _alertsOpen.value = false
+  _feedbackInboxOpen.value = false
   _mcpOpen.value = true
 }
 
 function openAlerts(): void {
   _actionsOpen.value = false
   _sheetOpen.value = false
-  _settingsOpen.value = false
   _resultsOpen.value = false
   _mcpOpen.value = false
+  _docsOpen.value = false
+  _feedbackInboxOpen.value = false
   _alertsOpen.value = true
+}
+
+function openFeedback(): void {
+  _actionsOpen.value = false
+  _sheetOpen.value = false
+  _feedbackOpen.value = true
+}
+
+function openFeedbackInbox(): void {
+  _actionsOpen.value = false
+  _sheetOpen.value = false
+  _resultsOpen.value = false
+  _mcpOpen.value = false
+  _docsOpen.value = false
+  _alertsOpen.value = false
+  _feedbackInboxOpen.value = true
 }
 
 function onPineRunApplied(): void {
@@ -636,7 +765,6 @@ function onEditStudy(index: number): void {
   _activePane.value = index
   _watchlistOpen.value = false
   _sheetOpen.value = false
-  _settingsOpen.value = false
   _resultsOpen.value = false
   _mcpOpen.value = false
   _alertsOpen.value = false
@@ -647,7 +775,6 @@ function onTabChart(): void {
   _watchlistOpen.value = false
   _pineOpen.value = false
   _sheetOpen.value = false
-  _settingsOpen.value = false
   _resultsOpen.value = false
   _mcpOpen.value = false
   _alertsOpen.value = false
@@ -656,7 +783,6 @@ function onTabChart(): void {
 function onTabWatchlist(): void {
   _pineOpen.value = false
   _sheetOpen.value = false
-  _settingsOpen.value = false
   _resultsOpen.value = false
   _mcpOpen.value = false
   _alertsOpen.value = false
@@ -666,7 +792,6 @@ function onTabWatchlist(): void {
 function onTabPine(): void {
   _watchlistOpen.value = false
   _sheetOpen.value = false
-  _settingsOpen.value = false
   _resultsOpen.value = false
   _mcpOpen.value = false
   _alertsOpen.value = false
@@ -728,15 +853,29 @@ function signOut(): void {
   market.disconnectStream()
   auth.logout()
 }
+
+// The guest's way into an account: the auth screen mounts over the
+// app entry, and dismissing it lands right back in this workspace.
+function openAuth(mode: "sign-in" | "register"): void {
+  _actionsOpen.value = false
+  _sheetOpen.value = false
+  _alertsOpen.value = false
+  _mcpOpen.value = false
+  auth.requestAuthScreen(mode)
+}
 </script>
 
 <template>
+  <!-- The desktop frame runs edge to edge like TradingView: no
+       centred column and no horizontal page inset. The phone keeps
+       its own zero-inset rule in the <=768px block below. -->
   <main
-    class="chart-view-main mx-auto flex min-h-screen w-full max-w-[1600px] min-w-0 flex-col gap-1 overflow-x-clip p-2 pt-1"
+    class="chart-view-main flex min-h-screen w-full min-w-0 flex-col gap-1 overflow-x-clip py-2 pt-1"
   >
     <header
-      class="app-toolbar flex min-w-0 flex-wrap items-center gap-1.5 px-1 min-[1101px]:h-10 min-[1101px]:flex-nowrap max-[768px]:hidden"
+      class="app-toolbar flex min-w-0 flex-wrap items-center gap-1 px-1 min-[1101px]:h-9 min-[1101px]:flex-nowrap max-[768px]:hidden"
     >
+      <img :src="brandMarkUrl" alt="" class="h-5 w-auto shrink-0" data-testid="app-brand-mark" />
       <h1 class="shrink-0 text-sm font-semibold tracking-tight">DaChart</h1>
       <span class="max-w-44 min-w-0 truncate text-xs text-muted max-[1400px]:hidden">
         {{ auth.user?.email }}
@@ -748,19 +887,19 @@ function signOut(): void {
         <AppButton
           class="compact-watchlist-button"
           :icon="PhListBullets"
-          label="Watchlist"
+          :label="t('watchlist.title')"
           testid="watchlist-open"
           @click="_watchlistOpen = true"
         />
         <AppButton
           :icon="PhCode"
-          tooltip="Open Pine editor"
+          :tooltip="t('chart.header.openPineEditor')"
           testid="pine-open"
           @click="_pineOpen = true"
         />
         <AppButton
           :icon="PhDotsThreeVertical"
-          tooltip="More actions"
+          :tooltip="t('chart.header.moreActions')"
           :active="_actionsOpen"
           testid="header-actions"
           @click="_actionsOpen = !_actionsOpen"
@@ -772,31 +911,76 @@ function signOut(): void {
         >
           <AppButton
             :icon="PhChartLineUp"
-            label="Results"
+            :label="t('chart.header.results')"
             testid="results-button-compact"
             @click="openResults"
           />
           <AppButton
             :icon="PhBell"
-            label="Price alerts"
+            :label="t('chart.header.priceAlerts')"
             testid="alerts-button-compact"
             @click="openAlerts"
           />
           <AppButton
             :icon="PhPlugsConnected"
-            label="MCP access"
+            :label="t('chart.header.mcpAccess')"
             testid="mcp-button-compact"
             @click="openMcp"
           />
           <AppButton
-            :icon="PhGearSix"
-            label="Settings"
-            testid="settings-button-compact"
-            @click="openSettings"
+            :icon="PhBookOpen"
+            :label="t('chart.header.documentation')"
+            testid="docs-button-compact"
+            @click="openDocs"
+          />
+          <!-- No settings detour: the language is picked right in
+               this menu, and the editor theme lives in the Pine
+               editor's own picker. -->
+          <label class="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-fg">
+            <PhGlobe :size="18" aria-hidden="true" class="shrink-0 text-muted" />
+            <span class="min-w-0 flex-1">{{ t("common.language") }}</span>
+            <select
+              class="rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg"
+              :value="settings.language"
+              data-testid="menu-language"
+              :aria-label="t('common.language')"
+              @change="settings.setLanguage(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="en">English</option>
+              <option value="de">Deutsch</option>
+            </select>
+          </label>
+          <AppButton
+            :icon="PhChatText"
+            :label="t('chart.header.feedback')"
+            testid="feedback-button-compact"
+            @click="openFeedback"
           />
           <AppButton
+            v-if="auth.user?.isAdmin"
+            :icon="PhTray"
+            :label="t('chart.header.feedbackInbox')"
+            testid="feedback-inbox-button-compact"
+            @click="openFeedbackInbox"
+          />
+          <AppButton
+            v-if="!auth.isAuthenticated"
+            :icon="PhUserPlus"
+            :label="t('account.signUpToSave')"
+            testid="guest-signup-compact"
+            @click="openAuth('register')"
+          />
+          <AppButton
+            v-if="!auth.isAuthenticated"
+            :icon="PhSignIn"
+            :label="t('account.logIn')"
+            testid="guest-login-compact"
+            @click="openAuth('sign-in')"
+          />
+          <AppButton
+            v-if="auth.isAuthenticated"
             :icon="PhSignOut"
-            label="Sign out"
+            :label="t('account.signOut')"
             testid="sign-out-compact"
             @click="signOut"
           />
@@ -805,136 +989,93 @@ function signOut(): void {
       <AppButton
         class="shrink-0 max-[1100px]:hidden"
         :icon="PhChartLineUp"
-        tooltip="Results"
+        :tooltip="t('chart.header.results')"
         testid="results-button"
         @click="openResults"
       />
       <AppButton
         class="shrink-0 max-[1100px]:hidden"
         :icon="PhBell"
-        tooltip="Price alerts"
+        :tooltip="t('chart.header.priceAlerts')"
         testid="alerts-button"
         @click="openAlerts"
       />
       <AppButton
         class="shrink-0 max-[1100px]:hidden"
         :icon="PhPlugsConnected"
-        tooltip="MCP access"
+        :tooltip="t('chart.header.mcpAccess')"
         testid="mcp-button"
         @click="openMcp"
       />
-      <div class="relative shrink-0 max-[1100px]:hidden">
-        <AppButton
-          :icon="PhGearSix"
-          tooltip="Settings"
-          testid="settings-button"
-          @click="_settingsOpen = !_settingsOpen"
-        />
-        <div
-          v-if="_settingsOpen && _isDesktop"
-          class="absolute right-0 z-10 mt-1 w-64 rounded-md border border-border bg-surface p-2 shadow-lg"
-          data-testid="settings-panel"
-        >
-          <label class="flex flex-col gap-1 text-[13px]">
-            <span class="text-muted">Pine editor theme</span>
-            <select
-              class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
-              :value="settings.editorThemeId"
-              data-testid="settings-editor-theme"
-              aria-label="Pine editor theme"
-              @change="settings.setEditorTheme(($event.target as HTMLSelectElement).value)"
-            >
-              <option v-for="theme in EDITOR_THEMES" :key="theme.id" :value="theme.id">
-                {{ theme.label }}
-              </option>
-            </select>
-          </label>
-          <p class="pt-1.5 text-[11px] text-muted">
-            Restyles the Pine editor only; the same setting sits in the editor's status bar.
-          </p>
-        </div>
-      </div>
+      <!-- The language select sits directly in the toolbar: there
+           is no settings panel behind a gear any more, and the
+           editor theme is picked in the Pine editor itself. -->
+      <select
+        class="h-8 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg max-[1100px]:hidden"
+        :value="settings.language"
+        data-testid="settings-language"
+        :aria-label="t('common.language')"
+        @change="settings.setLanguage(($event.target as HTMLSelectElement).value)"
+      >
+        <option value="en">English</option>
+        <option value="de">Deutsch</option>
+      </select>
       <AppButton
         class="shrink-0 max-[1100px]:hidden"
+        :icon="PhChatText"
+        :tooltip="t('chart.header.sendFeedback')"
+        testid="feedback-button"
+        @click="openFeedback"
+      />
+      <AppButton
+        v-if="auth.user?.isAdmin"
+        class="shrink-0 max-[1100px]:hidden"
+        :icon="PhTray"
+        :tooltip="t('chart.header.feedbackInbox')"
+        testid="feedback-inbox-button"
+        @click="openFeedbackInbox"
+      />
+      <AppButton
+        v-if="!auth.isAuthenticated"
+        class="shrink-0 max-[1100px]:hidden"
+        :icon="PhUserPlus"
+        :label="t('account.signUpToSave')"
+        variant="primary"
+        testid="guest-signup"
+        @click="openAuth('register')"
+      />
+      <AppButton
+        v-if="!auth.isAuthenticated"
+        class="shrink-0 max-[1100px]:hidden"
+        :icon="PhSignIn"
+        :tooltip="t('account.logIn')"
+        testid="guest-login"
+        @click="openAuth('sign-in')"
+      />
+      <AppButton
+        v-if="auth.isAuthenticated"
+        class="shrink-0 max-[1100px]:hidden"
         :icon="PhSignOut"
-        tooltip="Sign out"
+        :tooltip="t('account.signOut')"
         testid="sign-out"
         @click="signOut"
       />
     </header>
-    <section
-      v-if="_settingsOpen && !_isDesktop"
-      class="fixed inset-x-3 top-16 z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-md border border-border bg-surface p-3 shadow-lg"
-      data-testid="settings-panel"
-      aria-label="Settings"
-    >
-      <div class="mb-2 flex min-h-11 items-center gap-2">
-        <h2 class="text-sm font-semibold">Settings</h2>
-        <span class="flex-1" />
-        <AppButton
-          :icon="PhX"
-          tooltip="Close settings"
-          variant="ghost"
-          testid="settings-close"
-          @click="_settingsOpen = false"
-        />
-      </div>
-      <label class="flex flex-col gap-1 text-[13px]">
-        <span class="text-muted">Pine editor theme</span>
-        <select
-          class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
-          :value="settings.editorThemeId"
-          data-testid="settings-editor-theme"
-          aria-label="Pine editor theme"
-          @change="settings.setEditorTheme(($event.target as HTMLSelectElement).value)"
-        >
-          <option v-for="theme in EDITOR_THEMES" :key="theme.id" :value="theme.id">
-            {{ theme.label }}
-          </option>
-        </select>
-      </label>
-      <p class="pt-1.5 text-[11px] text-muted">
-        Restyles the Pine editor only; the same setting sits in the editor's status bar.
-      </p>
-    </section>
     <p v-if="_firstError" class="px-1 text-sm text-danger" role="alert">
       {{ _firstError }}
     </p>
-    <nav
-      v-if="_isPhone && layout.panes.length > 1"
-      class="grid min-w-0 gap-1"
-      :style="{
-        gridTemplateColumns: `repeat(${layout.panes.length}, minmax(0, 1fr))`,
-      }"
-      aria-label="Chart panes"
-      data-testid="pane-switcher"
-    >
-      <button
-        v-for="(pane, index) in layout.panes"
-        :key="index"
-        type="button"
-        class="min-h-11 min-w-0 rounded-md border px-2 py-1 text-left"
-        :class="
-          index === _activePane
-            ? 'border-accent bg-surface-muted text-fg'
-            : 'border-border bg-surface text-muted'
-        "
-        :aria-current="index === _activePane ? 'page' : undefined"
-        :aria-label="`Show pane ${index + 1}: ${pane.symbolId}, ${pane.timeframe}`"
-        :title="`Pane ${index + 1}: ${pane.symbolId} · ${pane.timeframe}`"
-        :data-testid="`pane-tab-${index}`"
-        @click="selectPane(index)"
-      >
-        <span class="block truncate text-[13px] font-medium">
-          {{ index + 1 }}. {{ pane.symbolId }}
-        </span>
-        <span class="block truncate text-[11px]">
-          {{ pane.timeframe }} · {{ sourceDisplayName(pane.source) }}
-        </span>
-      </button>
-    </nav>
+    <!-- The ticker row replaces the old phone-only pane tabs: it is
+         always on screen (even with a single ticker, where the tabs
+         never appeared at all) and carries the add/remove controls
+         for the tickers themselves, not just switching. -->
+    <TickerRow :active-index="_activePane" @select="selectPane" />
     <div class="pane-area flex min-w-0 items-start gap-2">
-      <div class="pane-grid grid min-w-0 flex-1 gap-2" :style="_gridStyle" data-testid="pane-grid">
+      <div
+        ref="_paneGridEl"
+        class="pane-grid relative grid min-w-0 flex-1 gap-2"
+        :style="_gridStyle"
+        data-testid="pane-grid"
+      >
         <ChartPane
           v-for="(pane, index) in layout.panes"
           v-show="!_isPhone || index === _activePane"
@@ -945,6 +1086,13 @@ function signOut(): void {
           :removable="layout.panes.length > 1"
           @activate="_activePane = index"
           @edit-study="onEditStudy(index)"
+        />
+        <AppButton
+          class="absolute right-1 bottom-1 z-20"
+          :icon="_isChartFullscreen ? PhArrowsIn : PhArrowsOut"
+          :tooltip="t(_isChartFullscreen ? 'chart.fullscreen.exit' : 'chart.fullscreen.enter')"
+          testid="chart-fullscreen"
+          @click="_toggleChartFullscreen"
         />
       </div>
       <WatchlistPanel v-if="_isDesktop" @load="onWatchlistLoad" />
@@ -957,6 +1105,8 @@ function signOut(): void {
       :saved-scripts="_savedScriptOptions"
       :standalone-note="_standaloneNote"
       @pick-saved="runSavedStrategy"
+      @tester-range-change="onTesterRangeChange"
+      @tester-properties-change="onTesterPropertiesChange"
     />
     <PineEditor v-if="_isDesktop" @applied="onPineRunApplied" />
     <ResultsView v-if="_resultsOpen" @close="_resultsOpen = false" @open-mcp="openMcp" />
@@ -967,6 +1117,9 @@ function signOut(): void {
       @close="_alertsOpen = false"
     />
     <McpView v-if="_mcpOpen" @close="_mcpOpen = false" />
+    <DocsView v-if="_docsOpen" @close="_docsOpen = false" />
+    <FeedbackDialog v-if="_feedbackOpen" @close="_feedbackOpen = false" />
+    <FeedbackInboxView v-if="_feedbackInboxOpen" @close="_feedbackInboxOpen = false" />
     <WatchlistPanel
       v-if="_watchlistOpen && !_isDesktop"
       overlay
@@ -983,27 +1136,27 @@ function signOut(): void {
       <button
         type="button"
         class="absolute inset-0 h-full w-full bg-black/50"
-        aria-label="Close menu"
+        :aria-label="t('chart.sheet.closeMenu')"
         data-testid="sheet-backdrop"
         @click="_sheetOpen = false"
       />
       <section
-        class="absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-surface p-2"
+        class="absolute inset-x-0 bottom-0 max-h-[82dvh] overflow-y-auto rounded-t-2xl border-t border-border bg-surface p-2 pb-[var(--safe-area-inset-bottom)]"
         data-testid="tools-sheet"
-        aria-label="Menu"
+        :aria-label="t('chart.sheet.menu')"
       >
         <div class="mb-1 flex min-h-11 items-center gap-2 px-1">
-          <h2 class="text-sm font-semibold">Menu</h2>
+          <h2 class="text-sm font-semibold">{{ t("chart.sheet.menu") }}</h2>
           <span class="flex-1" />
           <AppButton
             :icon="PhX"
-            tooltip="Close menu"
+            :tooltip="t('chart.sheet.closeMenu')"
             variant="ghost"
             testid="sheet-close"
             @click="_sheetOpen = false"
           />
         </div>
-        <p class="sheet-group-label">Chart</p>
+        <p class="sheet-group-label">{{ t("chart.sheet.chartGroup") }}</p>
         <button
           type="button"
           class="sheet-row"
@@ -1012,7 +1165,7 @@ function signOut(): void {
           @click="onSheetAddPane"
         >
           <PhPlus :size="18" aria-hidden="true" />
-          Add pane
+          {{ t("chart.sheet.addPane") }}
         </button>
         <button
           v-if="layout.panes.length > 1"
@@ -1022,10 +1175,10 @@ function signOut(): void {
           @click="onSheetRemovePane"
         >
           <PhX :size="18" aria-hidden="true" />
-          Remove current pane
+          {{ t("chart.sheet.removeCurrentPane") }}
         </button>
         <template v-if="_activeStudies.length > 0">
-          <p class="sheet-group-label">Studies</p>
+          <p class="sheet-group-label">{{ t("chart.sheet.studiesGroup") }}</p>
           <div
             v-for="study in _activeStudies"
             :key="studyInstanceId(study)"
@@ -1035,21 +1188,21 @@ function signOut(): void {
             <span class="min-w-0 flex-1 truncate">{{ study.name }}</span>
             <AppButton
               :icon="PhSlidersHorizontal"
-              tooltip="Study settings"
+              :tooltip="t('chart.pane.studySettings')"
               variant="ghost"
               :testid="`sheet-study-settings-${studyInstanceId(study)}`"
               @click="onSheetStudySettings(studyInstanceId(study))"
             />
             <AppButton
               :icon="PhX"
-              tooltip="Remove study"
+              :tooltip="t('chart.pane.removeStudy')"
               variant="ghost"
               :testid="`sheet-study-remove-${studyInstanceId(study)}`"
               @click="onSheetStudyRemove(studyInstanceId(study))"
             />
           </div>
         </template>
-        <p class="sheet-group-label">Layout</p>
+        <p class="sheet-group-label">{{ t("chart.sheet.layoutGroup") }}</p>
         <button
           type="button"
           class="sheet-row"
@@ -1058,14 +1211,14 @@ function signOut(): void {
           @click="_loadListOpen = !_loadListOpen"
         >
           <PhFolderOpen :size="18" aria-hidden="true" />
-          Load layout
+          {{ t("layout.loadLayout") }}
           <span class="min-w-0 flex-1 truncate text-right text-[13px] text-muted">
             {{ layout.name }}
           </span>
         </button>
         <template v-if="_loadListOpen">
           <p v-if="layout.layouts.length === 0" class="px-2 py-1 text-[13px] text-muted">
-            No saved layouts yet
+            {{ t("layout.noSavedLayouts") }}
           </p>
           <button
             v-for="entry in layout.layouts"
@@ -1080,11 +1233,11 @@ function signOut(): void {
           </button>
         </template>
         <label class="flex flex-col gap-1 px-2 py-1 text-[13px] text-muted">
-          Layout name
+          {{ t("layout.layoutName") }}
           <input
             v-model="_sheetNameDraft"
             type="text"
-            aria-label="Layout name"
+            :aria-label="t('layout.layoutName')"
             data-testid="sheet-layout-name"
             maxlength="60"
             class="w-full min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg outline-none focus:border-accent"
@@ -1099,7 +1252,7 @@ function signOut(): void {
           @click="onSheetNewLayout"
         >
           <PhFilePlus :size="18" aria-hidden="true" />
-          New layout
+          {{ t("layout.newLayout") }}
         </button>
         <button
           type="button"
@@ -1109,49 +1262,110 @@ function signOut(): void {
           @click="onSheetDeleteLayout"
         >
           <PhTrash :size="18" aria-hidden="true" />
-          Delete layout
+          {{ t("layout.deleteLayout") }}
         </button>
-        <p class="sheet-group-label">App</p>
+        <p class="sheet-group-label">{{ t("chart.sheet.appGroup") }}</p>
         <button type="button" class="sheet-row" data-testid="sheet-results" @click="openResults">
           <PhChartLineUp :size="18" aria-hidden="true" />
-          Results
+          {{ t("chart.header.results") }}
         </button>
         <button type="button" class="sheet-row" data-testid="sheet-alerts" @click="openAlerts">
           <PhBell :size="18" aria-hidden="true" />
-          Price alerts
+          {{ t("chart.header.priceAlerts") }}
         </button>
         <button type="button" class="sheet-row" data-testid="sheet-mcp" @click="openMcp">
           <PhPlugsConnected :size="18" aria-hidden="true" />
-          MCP access
+          {{ t("chart.header.mcpAccess") }}
         </button>
-        <button type="button" class="sheet-row" data-testid="sheet-settings" @click="openSettings">
-          <PhGearSix :size="18" aria-hidden="true" />
-          Settings
+        <button type="button" class="sheet-row" data-testid="sheet-docs" @click="openDocs">
+          <PhBookOpen :size="18" aria-hidden="true" />
+          {{ t("chart.header.documentation") }}
         </button>
-        <button type="button" class="sheet-row" data-testid="sheet-sign-out" @click="signOut">
+        <!-- The language is picked right here in the menu; there
+             is no settings screen behind it any more. -->
+        <div class="sheet-row" data-testid="sheet-language-row">
+          <PhGlobe :size="18" aria-hidden="true" />
+          <span class="min-w-0 flex-1">{{ t("common.language") }}</span>
+          <select
+            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg"
+            :value="settings.language"
+            data-testid="sheet-language"
+            :aria-label="t('common.language')"
+            @change="settings.setLanguage(($event.target as HTMLSelectElement).value)"
+          >
+            <option value="en">English</option>
+            <option value="de">Deutsch</option>
+          </select>
+        </div>
+        <button type="button" class="sheet-row" data-testid="sheet-feedback" @click="openFeedback">
+          <PhChatText :size="18" aria-hidden="true" />
+          {{ t("chart.header.feedback") }}
+        </button>
+        <button
+          v-if="auth.user?.isAdmin"
+          type="button"
+          class="sheet-row"
+          data-testid="sheet-feedback-inbox"
+          @click="openFeedbackInbox"
+        >
+          <PhTray :size="18" aria-hidden="true" />
+          {{ t("chart.header.feedbackInbox") }}
+        </button>
+        <button
+          v-if="auth.isAuthenticated"
+          type="button"
+          class="sheet-row"
+          data-testid="sheet-sign-out"
+          @click="signOut"
+        >
           <PhSignOut :size="18" aria-hidden="true" />
-          Sign out
+          {{ t("account.signOut") }}
+        </button>
+        <button
+          v-if="!auth.isAuthenticated"
+          type="button"
+          class="sheet-row"
+          data-testid="sheet-sign-up"
+          @click="openAuth('register')"
+        >
+          <PhUserPlus :size="18" aria-hidden="true" />
+          {{ t("account.signUpToSave") }}
+        </button>
+        <button
+          v-if="!auth.isAuthenticated"
+          type="button"
+          class="sheet-row"
+          data-testid="sheet-log-in"
+          @click="openAuth('sign-in')"
+        >
+          <PhSignIn :size="18" aria-hidden="true" />
+          {{ t("account.logIn") }}
         </button>
         <p class="px-2 pt-2 pb-1 text-xs text-muted" data-testid="sheet-info">
-          {{ auth.user?.email }}<span v-if="_sheetSaveText"> · {{ _sheetSaveText }}</span>
+          <template v-if="auth.isAuthenticated">
+            {{ auth.user?.email }}<span v-if="_sheetSaveText"> · {{ _sheetSaveText }}</span>
+          </template>
+          <template v-else>
+            {{ t("account.guestNote") }}<span v-if="_sheetSaveText"> · {{ _sheetSaveText }}</span>
+          </template>
         </p>
       </section>
     </div>
     <nav
       v-if="_isPhone"
-      class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
-      aria-label="Main navigation"
+      class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-surface pb-[var(--safe-area-inset-bottom)]"
+      :aria-label="t('chart.tabs.mainNavigation')"
       data-testid="tab-bar"
     >
       <button
         type="button"
         class="tab-button"
-        :data-active="!_watchlistOpen && !_pineOpen && !_sheetOpen && !_settingsOpen"
+        :data-active="!_watchlistOpen && !_pineOpen && !_sheetOpen"
         data-testid="tab-chart"
         @click="onTabChart"
       >
         <PhChartLine :size="22" aria-hidden="true" />
-        <span>Chart</span>
+        <span>{{ t("chart.tabs.chart") }}</span>
       </button>
       <button
         type="button"
@@ -1161,7 +1375,7 @@ function signOut(): void {
         @click="onTabWatchlist"
       >
         <PhListBullets :size="22" aria-hidden="true" />
-        <span>Watchlist</span>
+        <span>{{ t("watchlist.title") }}</span>
       </button>
       <button
         type="button"
@@ -1171,7 +1385,7 @@ function signOut(): void {
         @click="onTabPine"
       >
         <PhCode :size="22" aria-hidden="true" />
-        <span>Pine</span>
+        <span>{{ t("chart.tabs.pine") }}</span>
       </button>
       <button
         type="button"
@@ -1181,17 +1395,65 @@ function signOut(): void {
         @click="_sheetOpen = !_sheetOpen"
       >
         <PhDotsThreeVertical :size="22" aria-hidden="true" />
-        <span>Menu</span>
+        <span>{{ t("chart.tabs.menu") }}</span>
       </button>
     </nav>
   </main>
 </template>
 
 <style scoped>
+/* Fullscreen chart grid: the browser paints the fullscreen backdrop
+   black, so the grid carries the app background itself, and its rows
+   stretch the panes over the full height. Outside fullscreen the grid
+   is content-sized and the rows follow the panes' own heights. */
+.pane-grid:fullscreen {
+  background: var(--color-bg);
+  padding: 0.5rem;
+  grid-auto-rows: minmax(0, 1fr);
+}
+
+@media (min-width: 769px) {
+  /* The desktop shell is viewport-fitted the way the phone's is:
+     the view takes exactly the dynamic viewport height and the pane
+     area flexes into what the toolbars and the bottom rows leave of
+     it, so the pane stack fills the stage at every window size
+     instead of sizing itself by its content -- a stack taller than
+     the window pushed the page into a scroll and a shorter one left
+     the leftover height dead under the last pane. The grid's rows
+     share the area the same way its columns already do. The
+     watchlist keeps its content height beside the stretched grid
+     and scrolls internally once it outgrows the area. */
+  .chart-view-main {
+    height: 100dvh;
+    min-height: 100dvh;
+  }
+
+  .pane-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .pane-grid {
+    grid-auto-rows: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .pane-area > aside {
+    align-self: flex-start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .replay-bar {
+    flex: none;
+  }
+}
+
 @media (max-width: 768px) {
   /* The phone pane column must end exactly where the fixed tab bar
      begins: the view takes the dynamic viewport height, reserves the
-     tab bar's exact height (56px buttons + 1px border + safe area) as
+     tab bar's exact height (50px buttons + 1px border + safe area) as
      bottom padding, and the pane area flexes into the space between
      the pane switcher and that line. The height is fixed, not a
      minimum: with only a minimum, a taller pane stack (sub-panes, a
@@ -1228,14 +1490,21 @@ function signOut(): void {
   }
 }
 
+/* The button is only as tall as its content needs: a taller box
+   centres the icon and label and strands the leftover height as a
+   dead band of bar surface under the labels. The label's line box
+   is pinned for the same reason -- the default line height adds
+   phantom space under the glyphs. The safe-area inset in the bar's
+   own bottom padding is the only space left below the labels. */
 .tab-button {
   display: flex;
-  min-height: 56px;
+  min-height: 50px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
   font-size: 10px;
+  line-height: 1;
   color: var(--color-muted);
 }
 
@@ -1284,6 +1553,16 @@ function signOut(): void {
   .app-toolbar :deep(.layout-toolbar) {
     flex-basis: 100%;
     order: 3;
+  }
+}
+
+@media (max-width: 480px) {
+  /* The pane tab is one line now: symbol and timeframe share it and
+     the symbol truncates. The source is the first label to give --
+     on a narrow phone it is what pushes the line over, and the
+     tab's title and aria-label still carry it. */
+  .pane-tab-source {
+    display: none;
   }
 }
 

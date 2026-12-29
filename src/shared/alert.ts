@@ -18,6 +18,21 @@ export function crossedLevel(
   return previousClose >= level && latestClose < level
 }
 
+/**
+ * The anti-spam ceiling on script alerts: at most this many may be
+ * active for one user at once. Price alerts stay uncapped because they
+ * cost a comparison; a script alert costs a full script run per minute.
+ */
+export const MAX_ACTIVE_SCRIPT_ALERTS = 50
+
+/**
+ * Script alerts run over at most this many closed candles. The bound
+ * keeps a per-minute server run cheap and covers the lookback of any
+ * realistic indicator; a script needing more history than this is a
+ * chart tool, not an alert.
+ */
+export const SCRIPT_ALERT_HISTORY_LIMIT = 500
+
 export interface ClosedPair {
   readonly previous: Candle
   readonly latest: Candle
@@ -43,4 +58,11 @@ export function lastClosedPair(
     return undefined
   }
   return { previous, latest }
+}
+
+// The closed-only prefix of a series, under the same end-time rule as
+// lastClosedPair: a script run over this slice can never see, and so
+// never fire on, the forming bar.
+export function closedSeries(candles: readonly Candle[], stepMs: number, nowMs: number): Candle[] {
+  return candles.filter((candle) => candle.timeMs + stepMs <= nowMs)
 }

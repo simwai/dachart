@@ -33,7 +33,13 @@ export const useResultsStore = defineStore("results", () => {
   const error = computed(() => _error.value)
   const busy = computed(() => _busy.value)
 
-  async function loadList(token: string): Promise<void> {
+  async function loadList(token: string | undefined): Promise<void> {
+    // Results are records pushed into an account from outside (the
+    // MCP API); a guest has none and the list simply stays empty.
+    if (token === undefined) {
+      _items.value = []
+      return
+    }
     _busy.value = true
     const result = await getJson("/api/v1/results?limit=100", resultListSchema, token)
     _busy.value = false
@@ -71,7 +77,7 @@ export const useResultsStore = defineStore("results", () => {
     const path =
       run.source !== "yahoo"
         ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000&source=${run.source}`
-        : `/api/v1/candles/stock?symbolId=${encodeURIComponent(run.symbolId)}`
+        : `/api/v1/candles/stock?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000`
     const candlesResult = await getJson(path, candleSeriesResponseSchema, token)
     _busy.value = false
     if (candlesResult.ok) {

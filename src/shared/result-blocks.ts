@@ -1,5 +1,6 @@
 import { timeframeMs } from "./candle.js"
 import type { EquityPoint, GateVariants, ResultMetrics, ResultTrade } from "./results.js"
+import { mean, sum } from "./stats.js"
 
 export interface OutlierStats {
   readonly avgR: number | undefined
@@ -24,17 +25,6 @@ export interface RunSpan {
 }
 
 const MS_PER_MONTH = (365.25 / 12) * 86_400_000
-
-function sum(values: readonly number[]): number {
-  return values.reduce((total, value) => total + value, 0)
-}
-
-function mean(values: readonly number[]): number | undefined {
-  if (values.length === 0) {
-    return undefined
-  }
-  return sum(values) / values.length
-}
 
 function median(values: readonly number[]): number | undefined {
   if (values.length === 0) {

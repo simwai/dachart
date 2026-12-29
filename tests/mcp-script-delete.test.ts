@@ -10,6 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { createApiServer } from "../src/server/api/http-server.js"
 import { AuthService } from "../src/server/auth/auth-service.js"
+import { PasswordResetService } from "../src/server/auth/password-reset-service.js"
+import { LogMailer } from "../src/server/mail/mailer.js"
 import { BybitAdapter } from "../src/server/data/bybit-adapter.js"
 import { CandleStore } from "../src/server/data/candle-store.js"
 import { FundingStore } from "../src/server/data/funding-store.js"
@@ -28,10 +30,16 @@ import { LayoutManagementService } from "../src/server/mcp/layout-management-ser
 import { PendingViewService } from "../src/server/mcp/pending-view-service.js"
 import { ResultService } from "../src/server/mcp/result-service.js"
 import { SeriesPlotService } from "../src/server/mcp/series-plot-service.js"
+import { ScriptAlertRunner } from "../src/server/data/script-alert-runner.js"
 import { AlertService } from "../src/server/workspace/alert-service.js"
+import { ScriptAlertService } from "../src/server/workspace/script-alert-service.js"
 import { DrawingService } from "../src/server/workspace/drawing-service.js"
+import { FeedbackService } from "../src/server/workspace/feedback-service.js"
+import { RoadmapService } from "../src/server/workspace/roadmap-service.js"
 import { LayoutService } from "../src/server/workspace/layout-service.js"
 import { ScriptService } from "../src/server/workspace/script-service.js"
+import { ScriptGrantService } from "../src/server/workspace/script-grant-service.js"
+import { ShareService } from "../src/server/workspace/share-service.js"
 import { WatchlistService } from "../src/server/workspace/watchlist-service.js"
 
 const SOURCE = '//@version=5\nindicator("Delete Me")\nplot(close)\n'
@@ -66,8 +74,9 @@ beforeAll(async () => {
   const yahoo = new YahooAdapter()
   const layoutService = new LayoutService(db)
   const scriptService = new ScriptService(db)
+  const authService = new AuthService(db, "test-secret")
   server = createApiServer({
-    authService: new AuthService(db, "test-secret"),
+    authService,
     candleStore: new CandleStore(db, bybit, yahoo),
     fundingStore: new FundingStore(db, {}),
     liveStream: new LiveStream(bybit),
@@ -75,6 +84,12 @@ beforeAll(async () => {
     drawingService: new DrawingService(db),
     watchlistService: new WatchlistService(db),
     alertService: new AlertService(db),
+    scriptAlertService: new ScriptAlertService(
+      db,
+      scriptService,
+      new ScriptAlertRunner(),
+      new CandleStore(db, bybit, yahoo),
+    ),
     scriptService,
     symbolSearchService: new SymbolSearchService(bybit, yahoo),
     apiTokenService: tokens,
@@ -82,6 +97,12 @@ beforeAll(async () => {
     resultService: new ResultService(db),
     seriesPlotService: new SeriesPlotService(db),
     pendingViewService: new PendingViewService(db),
+    shareService: new ShareService(db, layoutService),
+    scriptGrantService: new ScriptGrantService(db),
+    passwordResetService: new PasswordResetService(db, authService, new LogMailer()),
+    feedbackService: new FeedbackService(db),
+    roadmapService: new RoadmapService(db),
+    publicBaseUrl: undefined,
     jwtSecret: "test-secret",
   })
   await new Promise<void>((resolve) => {

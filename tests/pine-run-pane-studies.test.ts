@@ -42,6 +42,7 @@ vi.mock("../src/web/stores/pine-store", () => ({
         protocolVersion: 1,
         meta: { kind: "indicator", title: "Study", overlay: harness.appliedOverlay },
         inputs: [],
+        properties: [],
         series: [],
         fills: [],
         drawings: [],

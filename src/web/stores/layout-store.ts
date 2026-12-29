@@ -7,9 +7,10 @@ import {
   type LayoutView,
   type SaveLayoutRequest,
 } from "../../shared/api-types.js"
-import { STOCK_TIMEFRAME } from "../../shared/candle.js"
+import { STOCK_TIMEFRAME, STOCK_TIMEFRAMES, type SymbolRef } from "../../shared/candle.js"
 import {
   defaultLayoutState,
+  defaultPaneState,
   MAX_PANES,
   studiesOfPane,
   type LayoutState,
@@ -18,16 +19,19 @@ import {
 } from "../../shared/layout.js"
 import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
 import { resolveScaleSettings, type ResolvedScaleSettings } from "../chart-scale"
+import { i18n } from "../i18n"
+import type { ExampleLayout } from "../example-layouts"
+import {
+  deleteGuestLayout,
+  guestTimestamp,
+  loadGuestWorkspace,
+  newGuestId,
+  upsertGuestLayout,
+} from "../guest/guest-workspace"
 
 export type SaveState = "idle" | "saving" | "saved" | "error"
 
-const SAVE_DEBOUNCE_MS = 700
-const DEFAULT_PANE: PaneState = {
-  symbolId: "BTCUSDT",
-  source: "bybit",
-  timeframe: "1m",
-  chartType: "candles",
-}
+export const SAVE_DEBOUNCE_MS = 700
 
 const RESOLVED_SCALE_KEYS: readonly (keyof ResolvedScaleSettings)[] = [
   "mode",
@@ -107,12 +111,16 @@ function _paneEquals(a: PaneState, b: PaneState): boolean {
 export const useLayoutStore = defineStore("layout", () => {
   const _layouts = ref<readonly LayoutView[]>([])
   const _activeId = ref<string | undefined>(undefined)
-  const _name = ref("Default")
+  const _name = ref(i18n.global.t("layout.defaultName"))
   const _panes = ref<readonly PaneState[]>(defaultLayoutState().panes)
   const _saveState = ref<SaveState>("idle")
   const _error = ref<string | undefined>(undefined)
 
   let _token: string | undefined
+  // Local mode is the guest workspace: load() without a token binds
+  // the store to the browser's local storage instead of the API, with
+  // the same view shapes on both sides.
+  let _local = false
   let _saveTimer: ReturnType<typeof setTimeout> | undefined
 
   const layouts = computed(() => _layouts.value)
@@ -144,12 +152,24 @@ export const useLayoutStore = defineStore("layout", () => {
 
   function _seedDefault(): void {
     _activeId.value = undefined
-    _name.value = "Default"
+    _name.value = i18n.global.t("layout.defaultName")
     _panes.value = defaultLayoutState().panes
   }
 
-  async function load(token: string): Promise<void> {
+  async function load(token: string | undefined): Promise<void> {
     _token = token
+    _local = token === undefined
+    if (_local) {
+      _layouts.value = loadGuestWorkspace().layouts
+      const first = _layouts.value[0]
+      if (first) {
+        _activate(first)
+      } else {
+        // A new guest starts on the default layout; the first edit saves it.
+        _seedDefault()
+      }
+      return
+    }
     const result = await getJson("/api/v1/layouts", layoutListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
@@ -179,12 +199,25 @@ export const useLayoutStore = defineStore("layout", () => {
     }
   }
 
+  /**
+   * Load a built-in example into the workspace without persisting
+   * it: the example becomes the active, unsaved layout, and the
+   * first edit saves it as the user's own copy under the example's
+   * name -- the layout twin of loading a sample script.
+   */
+  function loadExample(example: ExampleLayout): void {
+    _activeId.value = undefined
+    _name.value = example.name
+    _panes.value = example.state.panes.map(_normalizePane)
+    _saveState.value = "idle"
+  }
+
   function startNew(): void {
     const taken = new Set(_layouts.value.map((entry) => entry.name))
-    let candidate = "New layout"
+    let candidate = i18n.global.t("layout.newLayout")
     let counter = 2
     while (taken.has(candidate)) {
-      candidate = `New layout ${counter}`
+      candidate = i18n.global.t("layout.newLayoutNumbered", { count: counter })
       counter += 1
     }
     _activeId.value = undefined
@@ -194,9 +227,23 @@ export const useLayoutStore = defineStore("layout", () => {
   }
 
   async function removeActive(): Promise<void> {
-    const token = _token
     const id = _activeId.value
-    if (token === undefined || id === undefined) {
+    if (id === undefined) {
+      return
+    }
+    if (_local) {
+      deleteGuestLayout(id)
+      _layouts.value = _layouts.value.filter((entry) => entry.id !== id)
+      const first = _layouts.value[0]
+      if (first) {
+        _activate(first)
+      } else {
+        _seedDefault()
+      }
+      return
+    }
+    const token = _token
+    if (token === undefined) {
       return
     }
     const result = await deleteJson(`/api/v1/layouts/${id}`, token)
@@ -224,9 +271,14 @@ export const useLayoutStore = defineStore("layout", () => {
       return
     }
     const merged: PaneState = { ...current, ...patch }
-    // A stock pane has exactly one timeframe; keep the pair consistent.
+    // A stock pane keeps any timeframe Yahoo serves; one it does not
+    // serve (a 4h carried over from a crypto pane, say) falls back to
+    // daily instead of stranding the pane on a series that can never
+    // load.
     const consistent: PaneState =
-      merged.source === "yahoo" ? { ...merged, timeframe: STOCK_TIMEFRAME } : merged
+      merged.source === "yahoo" && !STOCK_TIMEFRAMES.includes(merged.timeframe)
+        ? { ...merged, timeframe: STOCK_TIMEFRAME }
+        : merged
     if (_paneEquals(current, consistent)) {
       return
     }
@@ -246,11 +298,41 @@ export const useLayoutStore = defineStore("layout", () => {
     } else {
       const next = [..._panes.value]
       while (next.length < target) {
-        next.push({ ...DEFAULT_PANE })
+        next.push(defaultPaneState())
       }
       _panes.value = next
     }
     _scheduleSave()
+  }
+
+  /**
+   * Append a pane carrying the chosen symbol (the header ticker
+   * row's add flow) and return its index, or -1 at the pane cap.
+   * The pane starts from the default state so it behaves exactly
+   * like one added by the pane-count buttons; a stock inherits the
+   * looked-at timeframe when Yahoo serves it and starts daily
+   * otherwise, a crypto pane may inherit the timeframe of the pane
+   * the user was looking at.
+   */
+  function addPane(ref: SymbolRef, timeframe?: string): number {
+    if (_panes.value.length >= MAX_PANES) {
+      return -1
+    }
+    const base = defaultPaneState()
+    const pane: PaneState = {
+      ...base,
+      symbolId: ref.symbolId,
+      source: ref.source,
+      timeframe:
+        ref.source === "yahoo"
+          ? timeframe !== undefined && STOCK_TIMEFRAMES.includes(timeframe)
+            ? timeframe
+            : STOCK_TIMEFRAME
+          : (timeframe ?? base.timeframe),
+    }
+    _panes.value = [..._panes.value, pane]
+    _scheduleSave()
+    return _panes.value.length - 1
   }
 
   function removePane(index: number): void {
@@ -272,6 +354,22 @@ export const useLayoutStore = defineStore("layout", () => {
   }
 
   async function _save(): Promise<void> {
+    if (_local) {
+      const now = guestTimestamp()
+      const existing = _layouts.value.find((entry) => entry.id === _activeId.value)
+      const view: LayoutView = {
+        id: _activeId.value ?? newGuestId(),
+        name: _name.value,
+        state: { panes: _panes.value },
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      }
+      upsertGuestLayout(view)
+      _activeId.value = view.id
+      _layouts.value = [view, ..._layouts.value.filter((entry) => entry.id !== view.id)]
+      _saveState.value = "saved"
+      return
+    }
     const token = _token
     if (token === undefined) {
       return
@@ -304,11 +402,13 @@ export const useLayoutStore = defineStore("layout", () => {
     error,
     load,
     activate,
+    loadExample,
     startNew,
     removeActive,
     rename,
     updatePane,
     setPaneCount,
+    addPane,
     removePane,
   }
 })

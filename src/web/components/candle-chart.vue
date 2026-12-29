@@ -21,7 +21,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts"
 import { from } from "super-result"
-import { onMounted, onUnmounted, ref, watch } from "vue"
+import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
 import type { Candle } from "../../shared/candle.js"
 import {
@@ -38,6 +38,7 @@ import {
   type DrawingView,
 } from "../../shared/drawing.js"
 import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
+import brandMarkUrl from "../assets/dachart-mark.svg"
 import { CHART_THEME } from "../chart-theme"
 import {
   formatCountdown,
@@ -49,16 +50,17 @@ import {
   type ResolvedScaleSettings,
 } from "../chart-scale"
 import { ManualDrawingsPrimitive, type ManualDrawingStore } from "../drawings/manual-drawings"
+import { i18n, intlLocale } from "../i18n"
 import { PlotSeriesManager } from "../pine/chart-series"
 import {
   pineTextSizePx,
   ScriptGraphicsPrimitive,
-  TRADE_GLYPH_CLEARANCE_PX,
   type GraphicsItem,
   type GraphicsStore,
 } from "../pine/script-graphics"
 import type { SeriesScaleAssignment } from "../pine/series-scale"
 import type { TradeMarker } from "../pine/trade-markers"
+import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from "../pine/watermark-insets"
 import type { DrawingTool } from "../stores/drawing-store"
 
 export type { TradeMarker } from "../pine/trade-markers"
@@ -88,6 +90,13 @@ interface Props {
   height?: number | undefined
   /** Fill the parent flex column instead of using the fixed height. */
   fillHeight?: boolean | undefined
+  /**
+   * Grow past the fixed height to fill the parent flex column when
+   * the column is taller (the desktop stage is as tall as the
+   * drawing toolbar beside it), but never shrink below the fixed
+   * height: the fixed height stays the floor the stack model owns.
+   */
+  growHeight?: boolean | undefined
   plotSeries?: readonly PineSeriesView[] | undefined
   /** The same candles in engine shape, for plot-series time alignment. */
   plotCandles?: readonly PineCandle[] | undefined
@@ -102,6 +111,13 @@ interface Props {
    * below. Absent for panes whose market has no stream to report.
    */
   liveStatus?: { active: boolean; title: string; ariaLabel: string } | undefined
+  /**
+   * The DaChart watermark engraved in the plot's bottom-right
+   * corner: small, monochrome and quiet against the background, the
+   * way an etched maker's mark sits on glass. Absent on helper
+   * charts (results, tester) that are not the chart a user reads.
+   */
+  watermark?: boolean | undefined
   graphicsItems?: readonly GraphicsItem[] | undefined
   graphicsBarTimes?: readonly number[] | undefined
   tradeMarkers?: readonly TradeMarker[] | undefined
@@ -147,7 +163,15 @@ const container = ref<HTMLDivElement | undefined>(undefined)
 let _chart: IChartApi | undefined
 let _series: ISeriesApi<"Candlestick"> | undefined
 let _resizeObserver: ResizeObserver | undefined
+/** The size the chart widget was last told to paint at; the size
+ * sync compares the container against it, because the widget's
+ * painted size is what the watermark parks against. */
+let _appliedWidth = 0
+let _appliedHeight = 0
+let _sizeSyncFrame: number | undefined
 let _lastBarTimeMs = 0
+let _appliedFirstTimeMs: number | undefined
+let _appliedCount = 0
 let _lastAxisWidth = -1
 let _manager: PlotSeriesManager | undefined
 let _debugMarkersPlugin: ISeriesMarkersPluginApi<Time> | undefined
@@ -160,6 +184,20 @@ const _countdownTop = ref(0)
 const _countdownWidth = ref(0)
 const _liveDotRight = ref(0)
 const _liveDotBottom = ref(0)
+// The watermark's right inset is a fixed number (see
+// watermark-insets): it depends only on pane-level state -- the price
+// scale's side and whether the live dot holds the corner -- never on
+// the chart's live geometry, so ticks and resizes cannot move the
+// mark sideways. Its bottom inset is built from the time-axis
+// strip's measured height, because that height is set by the axis
+// font metrics of the device rendering the chart: a constant
+// measured on one machine parks the mark off the plot's bottom edge
+// on another. The measurement is refreshed whenever the chart's size
+// settles (see syncChartSize), never per tick.
+const _axisHeightPx = ref(WATERMARK_TIME_AXIS_PX)
+const _watermarkInsets = computed(() =>
+  watermarkInsets(activeScaleSide(), props.liveStatus !== undefined, _axisHeightPx.value),
+)
 
 const DEBUG_ACCENT = "#9a8ac6"
 let _barColors: ReadonlyMap<number, string> = new Map()
@@ -169,8 +207,7 @@ let _topPrimitive: ScriptGraphicsPrimitive | undefined
 const _markerLabelStore: GraphicsStore = { items: [], barTimesSec: [] }
 let _markerLabelPrimitive: ScriptGraphicsPrimitive | undefined
 let _plotMarkerLabels: readonly GraphicsItem[] = []
-let _tradeMarkerLabels: readonly GraphicsItem[] = []
-let _tradeGlyphs: readonly GraphicsItem[] = []
+let _tradeMarkers: readonly GraphicsItem[] = []
 
 // Pointer drags run against a local render-only override map and are
 // emitted once, on pointerup.
@@ -911,10 +948,26 @@ function applyCandles(candles: readonly Candle[]): void {
   if (!_series) {
     return
   }
+  const first = candles[0]
+  const added = candles.length - _appliedCount
+  // A pure prepend (a backfilled page) keeps every previously applied
+  // bar, shifted by the page size: the view stays on the bars the user
+  // is reading instead of jumping to real time. Anything else — first
+  // load, a symbol switch, a replay cut — keeps the existing
+  // scroll-to-latest behaviour.
+  const isPrepend =
+    added > 0 && _appliedFirstTimeMs !== undefined && candles[added]?.timeMs === _appliedFirstTimeMs
+  const range = isPrepend ? _chart?.timeScale().getVisibleLogicalRange() : undefined
   _series.setData(candles.map(toBar))
   const last = candles[candles.length - 1]
   _lastBarTimeMs = last ? last.timeMs : 0
-  _chart?.timeScale().scrollToRealTime()
+  _appliedCount = candles.length
+  _appliedFirstTimeMs = first?.timeMs
+  if (isPrepend && range && _chart) {
+    _chart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added })
+  } else {
+    _chart?.timeScale().scrollToRealTime()
+  }
   syncAxisWidth()
   applyExtremeLines()
   updateCountdown()
@@ -1037,7 +1090,7 @@ function applyExtremeLines(): void {
 }
 
 function syncMarkerLabels(): void {
-  _markerLabelStore.items = [..._plotMarkerLabels, ..._tradeGlyphs, ..._tradeMarkerLabels]
+  _markerLabelStore.items = [..._plotMarkerLabels, ..._tradeMarkers]
   _markerLabelPrimitive?.requestRedraw()
 }
 
@@ -1073,36 +1126,25 @@ function applyTradeMarkers(): void {
     return
   }
   const markers = props.tradeMarkers ?? []
-  // Glyph and tag both ride the graphics primitive at the marker's
-  // own anchor price: the library's marker layer can only place a
-  // glyph above or below a whole bar, but the template style floats
-  // the glyph at the invisible smoothed close of its bar. The tag
-  // starts past the glyph, on the same side of the anchor.
-  _tradeGlyphs = markers.map((marker): GraphicsItem => ({
-    kind: "tradeGlyph",
-    time: Math.floor(marker.timeMs / 1000),
-    price: marker.anchorPrice,
-    placement: marker.placement,
-    shape: marker.shape,
-    color: marker.color,
-  }))
-  _tradeMarkerLabels = markers.flatMap((marker): GraphicsItem[] => {
-    if (marker.text.length === 0) {
-      return []
+  // A marker anchors to the invisible smoothed close at its bar and
+  // floats on its trade's side of that line, never on the bar's
+  // extreme: the smoothed anchor is what ties the glyph to its trade
+  // at any bar size, where an extreme anchor would scatter markers
+  // across tall bars. Glyph and tag travel as one item: the graphics
+  // primitive places the unit, stacking neighbours outward instead
+  // of scattering them.
+  _tradeMarkers = markers.map((marker): GraphicsItem => {
+    return {
+      kind: "tradeMarker",
+      time: Math.floor(marker.timeMs / 1000),
+      price: marker.anchorPrice,
+      placement: marker.placement,
+      shape: marker.shape,
+      color: marker.color,
+      text: marker.text,
+      textColor: "#ffffff",
+      sizePx: pineTextSizePx("normal"),
     }
-    return [
-      {
-        kind: "markerLabel",
-        time: Math.floor(marker.timeMs / 1000),
-        price: marker.anchorPrice,
-        placement: marker.placement,
-        gapPx: TRADE_GLYPH_CLEARANCE_PX,
-        text: marker.text,
-        color: marker.color,
-        textColor: "#ffffff",
-        sizePx: pineTextSizePx("normal"),
-      },
-    ]
   })
   syncMarkerLabels()
 }
@@ -1126,7 +1168,7 @@ function applyDebugMarker(): void {
       position: "inBar",
       shape: "circle",
       color: DEBUG_ACCENT,
-      text: "Debug halt",
+      text: i18n.global.t("chart.pane.debugHalt"),
     },
   ])
   const candle = props.candles.find((entry) => entry.timeMs === props.debugBarTimeMs)
@@ -1137,6 +1179,80 @@ function applyDebugMarker(): void {
 
 function activeScaleSide(): "right" | "left" {
   return props.scaleSettings?.side ?? "right"
+}
+
+// The painted height of the widget's time-axis strip (its table's
+// last row). Read from the DOM rather than assumed, because the
+// strip's height follows the rendering device's font metrics.
+function measureAxisHeight(): void {
+  const table = container.value?.querySelector("table")
+  const lastRow = table?.rows[table.rows.length - 1]
+  const height = lastRow?.clientHeight ?? 0
+  if (height > 0 && height !== _axisHeightPx.value) {
+    _axisHeightPx.value = height
+  }
+}
+
+// Bring the widget's painted size back to the container's size. The
+// library applies a resize on its next draw pass, and a busy main
+// thread -- a Pine run finishing, the tester panel mounting, a pane
+// stack reflow, all in the same seconds -- can postpone that pass
+// long past the layout change itself; until it lands, the painted
+// chart (and its bottom edge) sits at the old size inside the new
+// container, which is the state the watermark was reported floating
+// in. So a size change is re-asserted frame by frame until the
+// painted widget matches, and the one-second countdown tick calls
+// this as a backstop for any resize pass that never arrived.
+function syncChartSize(): void {
+  if (!_chart || !container.value) {
+    return
+  }
+  // In fill and grow mode the layout owns the height; a hidden
+  // (v-show) pane reports 0 and must not collapse the chart.
+  const layoutSized = props.fillHeight || props.growHeight
+  const width = container.value.clientWidth
+  const height = layoutSized ? container.value.clientHeight : props.height
+  if (width <= 0 || height <= 0) {
+    return
+  }
+  if (width !== _appliedWidth || height !== _appliedHeight) {
+    _appliedWidth = width
+    _appliedHeight = height
+    _chart.resize(width, height)
+    refreshDrawingItems()
+    syncAxisWidth()
+  }
+  scheduleSizeVerification()
+}
+
+function scheduleSizeVerification(): void {
+  if (_sizeSyncFrame !== undefined) {
+    return
+  }
+  let frames = 0
+  const verify = () => {
+    _sizeSyncFrame = undefined
+    if (!_chart || !container.value) {
+      return
+    }
+    const widget = container.value.firstElementChild as HTMLElement | null
+    const settled =
+      !widget ||
+      (widget.clientWidth === container.value.clientWidth &&
+        widget.clientHeight === container.value.clientHeight)
+    if (settled) {
+      measureAxisHeight()
+      return
+    }
+    _chart.resize(_appliedWidth, _appliedHeight)
+    frames += 1
+    if (frames < 12) {
+      _sizeSyncFrame = requestAnimationFrame(verify)
+    } else {
+      measureAxisHeight()
+    }
+  }
+  _sizeSyncFrame = requestAnimationFrame(verify)
 }
 
 // The OHLC legend overlays the chart from outside this component but
@@ -1176,7 +1292,7 @@ function formatAxisTime(
   timeZone: "utc" | "local",
   options: Intl.DateTimeFormatOptions,
 ): string {
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(intlLocale(), {
     timeZone: timeZone === "utc" ? "UTC" : undefined,
     ...options,
   }).format(new Date(timeSec * 1000))
@@ -1281,9 +1397,13 @@ onMounted(() => {
   }
   _chart = createChart(container.value, {
     width: container.value.clientWidth,
-    // In fill mode the flex column has already sized the container by
-    // mount time; the fixed height is only the pre-layout fallback.
-    height: props.fillHeight ? container.value.clientHeight || props.height : props.height,
+    // In fill and grow mode the flex column has already sized the
+    // container by mount time; the fixed height is only the
+    // pre-layout fallback.
+    height:
+      props.fillHeight || props.growHeight
+        ? container.value.clientHeight || props.height
+        : props.height,
     layout: {
       background: { color: CHART_THEME.background },
       textColor: CHART_THEME.text,
@@ -1300,6 +1420,11 @@ onMounted(() => {
     },
     timeScale: { timeVisible: true, secondsVisible: false },
   })
+  _appliedWidth = container.value.clientWidth
+  _appliedHeight =
+    props.fillHeight || props.growHeight
+      ? container.value.clientHeight || props.height
+      : props.height
   _series = _chart.addSeries(CandlestickSeries, {
     upColor: CHART_THEME.up,
     downColor: CHART_THEME.down,
@@ -1348,16 +1473,13 @@ onMounted(() => {
   refreshDrawingItems()
   applyInteractionLock()
   applyScaleSettings()
-  _countdownTimer = setInterval(updateCountdown, 1000)
-  _resizeObserver = new ResizeObserver((entries) => {
-    const entry = entries[0]
-    if (entry && _chart) {
-      // In fill mode the observed height is the layout's height; a
-      // hidden (v-show) pane reports 0 and must not collapse the chart.
-      const height = props.fillHeight ? entry.contentRect.height : props.height
-      if (!props.fillHeight || height > 0) {
-        _chart.resize(entry.contentRect.width, height)
-      }
+  _countdownTimer = setInterval(() => {
+    updateCountdown()
+    syncChartSize()
+  }, 1000)
+  _resizeObserver = new ResizeObserver(() => {
+    if (_chart) {
+      syncChartSize()
       refreshDrawingItems()
       syncAxisWidth()
     }
@@ -1417,6 +1539,10 @@ onUnmounted(() => {
     clearInterval(_countdownTimer)
     _countdownTimer = undefined
   }
+  if (_sizeSyncFrame !== undefined) {
+    cancelAnimationFrame(_sizeSyncFrame)
+    _sizeSyncFrame = undefined
+  }
   _resizeObserver?.disconnect()
   _debugMarkersPlugin?.detach()
   _manager?.dispose()
@@ -1432,7 +1558,7 @@ onUnmounted(() => {
     class="candle-chart-wrap"
     :style="{
       height: props.fillHeight ? 'auto' : `${props.height}px`,
-      flex: props.fillHeight ? '1 1 auto' : undefined,
+      flex: props.fillHeight ? '1 1 auto' : props.growHeight ? '1 0 auto' : undefined,
       minHeight: props.fillHeight ? '0' : undefined,
       cursor: chartCursor(),
     }"
@@ -1450,6 +1576,16 @@ onUnmounted(() => {
       @dblclick="onDoubleClick"
       @keydown="onKeyDown"
     />
+    <div
+      v-if="props.watermark"
+      class="chart-watermark"
+      data-testid="chart-watermark"
+      aria-hidden="true"
+      :style="{ right: `${_watermarkInsets.rightPx}px`, bottom: `${_watermarkInsets.bottomPx}px` }"
+    >
+      <img class="chart-watermark-mark" :src="brandMarkUrl" alt="" />
+      <span class="chart-watermark-word">DaChart</span>
+    </div>
     <span
       v-if="_countdownText"
       class="countdown-label"
@@ -1496,6 +1632,38 @@ onUnmounted(() => {
   /* Pointer gestures on the chart belong to the chart (pan, axis
      scaling, drawing drags), never to page scrolling. */
   touch-action: none;
+}
+
+/* The brand engraved in the plot's bottom-right corner: greyscaled
+   and quiet against the background, so it reads as etched into the
+   pane rather than printed on it. Its insets come from
+   watermark-insets (the bottom one from the painted axis strip's
+   measured height), so no data pass can shift it; it takes no
+   pointer events. */
+.chart-watermark {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--color-muted);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
+.chart-watermark-mark {
+  display: block;
+  width: auto;
+  height: 16px;
+  filter: grayscale(1);
+}
+
+.chart-watermark-word {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
 }
 
 /* The countdown sits on the axis strip under the last-value label;

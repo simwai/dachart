@@ -45,7 +45,7 @@ describe("stackScreenshotGeometry", () => {
 })
 
 describe("brandMarkLayout", () => {
-  const brand = { pixelRatio: 2, textColor: "#8f8c96", accentColor: "#9a8ac6" }
+  const brand = { pixelRatio: 2 }
 
   it("anchors the brand at the main canvas's bottom-left, above the time axis", () => {
     const sizes = [
@@ -54,7 +54,14 @@ describe("brandMarkLayout", () => {
     ]
     const geometry = stackScreenshotGeometry(sizes)
     const layout = brandMarkLayout(geometry, sizes, { ...brand, mainIndex: 0 })
-    expect(layout).toEqual({ x: 20, baselineY: 340 - 60, fontPx: 24, squarePx: 14, gapPx: 10 })
+    expect(layout).toEqual({
+      x: 20,
+      baselineY: 340 - 60,
+      fontPx: 24,
+      markWidthPx: 48,
+      markHeightPx: 36,
+      gapPx: 10,
+    })
   })
 
   it("follows the main canvas when a sub-pane stacks above it", () => {

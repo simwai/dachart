@@ -1,5 +1,6 @@
 import { timeframeMs } from "./candle.js"
 import type { PineCandle, PineRunResult, PineTradeView } from "./pine.js"
+import { mean, sum } from "./stats.js"
 
 export interface StrategyMetrics {
   readonly netProfit: number
@@ -24,6 +25,9 @@ export interface StrategyMetrics {
   readonly sortinoRatio: number | undefined
   /** False when the timeframe is unknown and the ratios are per-bar. */
   readonly ratiosAnnualised: boolean
+  readonly calmarRatio: number | undefined
+  /** Always a number: STERN scores an unscoreable run as 0, by design. */
+  readonly sternScore: number
   readonly buyAndHoldReturnPct: number | undefined
 }
 
@@ -38,17 +42,6 @@ export interface StrategyMetricsInput {
 // of bars is the annualisation basis (the same 365.25-day year the
 // results pipeline uses for its per-month rates).
 const MS_PER_YEAR = 365.25 * 86_400_000
-
-function sum(values: readonly number[]): number {
-  return values.reduce((total, value) => total + value, 0)
-}
-
-function mean(values: readonly number[]): number | undefined {
-  if (values.length === 0) {
-    return undefined
-  }
-  return sum(values) / values.length
-}
 
 function sampleStd(values: readonly number[], centre: number): number | undefined {
   if (values.length < 2) {
@@ -117,6 +110,107 @@ function equityRatios(equity: readonly number[], timeframe: string | undefined):
   return { sharpe, sortino, annualised: barMs !== undefined }
 }
 
+// Calmar as the research programme computes it: the compound annual
+// growth of the equity curve over its own time span (365-day year),
+// divided by the maximum drawdown as a fraction of the peak. The
+// programme's pair gate substitutes 999 when a book has no drawdown;
+// the tester instead reports the score as unavailable, like every
+// other figure here that the data cannot carry.
+function equityCalmar(
+  equity: readonly { readonly timeMs: number; readonly equity: number }[],
+  drawdown: Drawdown | undefined,
+): number | undefined {
+  if (equity.length < 2 || drawdown === undefined) {
+    return undefined
+  }
+  const first = equity[0] as { readonly timeMs: number; readonly equity: number }
+  const last = equity[equity.length - 1] as { readonly timeMs: number; readonly equity: number }
+  const days = (last.timeMs - first.timeMs) / 86_400_000
+  if (days <= 0 || first.equity <= 0 || last.equity <= 0) {
+    return undefined
+  }
+  const drawdownFraction = (drawdown.pct ?? 0) / 100
+  if (drawdownFraction <= 0) {
+    return undefined
+  }
+  const annualised = (last.equity / first.equity) ** (365 / days) - 1
+  return annualised / drawdownFraction
+}
+
+// STERN, ported line for line from the authoritative definition in
+// Simon's perplexity-prompts system (prompt-system/01-personas.md,
+// "Performance Metric -- STERN preferred"): a 0-100 score combining
+// CAGR over downside deviation, a survival penalty for drawdown depth
+// and ulcer index, and a confidence term that grows with the trade
+// count. Every reference parameter keeps its default (mdd_ref 0.10,
+// ui_ref 0.04, lambda 1.0, MAR 0, 365 periods per year, minimum 20
+// trades), and every "cannot score" case returns 0.0 exactly as the
+// reference does -- 0 is the score's own unscoreable value, never a
+// fallback to another metric.
+const STERN_MDD_REF = 0.1
+const STERN_UI_REF = 0.04
+const STERN_LAMBDA = 1.0
+const STERN_MAR = 0.0
+const STERN_PERIODS_PER_YEAR = 365
+const STERN_MIN_TRADES = 20
+
+export function computeSternScore(
+  pnls: readonly number[],
+  riskCapital: number | undefined,
+): number {
+  const n = pnls.length
+  if (n < 2 || riskCapital === undefined || !(riskCapital > 0)) {
+    return 0
+  }
+  const returns = pnls.map((pnl) => pnl / riskCapital)
+  if (!returns.every((value) => Number.isFinite(value))) {
+    return 0
+  }
+  if (n < STERN_MIN_TRADES) {
+    return 0
+  }
+  const downsideSquares = returns.map((value) => Math.min(value - STERN_MAR, 0) ** 2)
+  const sigmaDownside = Math.sqrt(sum(downsideSquares) / n) * Math.sqrt(STERN_PERIODS_PER_YEAR)
+  if (sigmaDownside < 1e-8) {
+    return 0
+  }
+  // A single period that wipes out the capital ends the run's story;
+  // the reference treats it as ruin and refuses the score.
+  if (returns.some((value) => 1 + value <= 0)) {
+    return 0
+  }
+  const totalEquity = Math.exp(sum(returns.map((value) => Math.log1p(value))))
+  const years = n / STERN_PERIODS_PER_YEAR
+  const cagr = years > 0 ? totalEquity ** (1 / years) - 1 : 0
+  if (cagr <= 0) {
+    return 0
+  }
+  let equity = 1
+  let peak = Number.NEGATIVE_INFINITY
+  let maxDrawdown = 0
+  let drawdownSquares = 0
+  for (const value of returns) {
+    equity *= 1 + value
+    if (equity > peak) {
+      peak = equity
+    }
+    const drawdown = equity / peak - 1
+    if (-drawdown > maxDrawdown) {
+      maxDrawdown = -drawdown
+    }
+    drawdownSquares += drawdown ** 2
+  }
+  const ulcerIndex = Math.sqrt(drawdownSquares / n)
+  const survivalPenalty =
+    1 + maxDrawdown / STERN_MDD_REF + STERN_LAMBDA * (ulcerIndex / STERN_UI_REF)
+  const confidence = 1 / (1 + Math.exp(-0.1 * (n - STERN_MIN_TRADES)))
+  const rawScore = (cagr / sigmaDownside) * (1 / survivalPenalty) * confidence
+  if (!Number.isFinite(rawScore) || rawScore <= 0) {
+    return 0
+  }
+  return Math.min(Math.max(Math.log10(rawScore + 1) * 20, 0), 100)
+}
+
 function avgBars(trades: readonly PineTradeView[]): number | undefined {
   const spans: number[] = []
   for (const trade of trades) {
@@ -125,6 +219,18 @@ function avgBars(trades: readonly PineTradeView[]): number | undefined {
     }
   }
   return mean(spans)
+}
+
+// The engine divides gross profit by gross loss, so a run without losers
+// reports Infinity or NaN; neither may reach the display, which renders an
+// absent factor as "—", the same as a drawdown-free Calmar.
+function profitFactor(
+  engineValue: number | undefined,
+  grossProfit: number,
+  grossLoss: number,
+): number | undefined {
+  if (engineValue !== undefined && Number.isFinite(engineValue)) return engineValue
+  return grossLoss < 0 ? grossProfit / Math.abs(grossLoss) : undefined
 }
 
 // The engine's summary is the run's own audited headline, so its figures
@@ -156,8 +262,7 @@ export function computeStrategyMetrics(
         : undefined,
     grossProfit,
     grossLoss,
-    profitFactor:
-      summary?.profitFactor ?? (grossLoss < 0 ? grossProfit / Math.abs(grossLoss) : undefined),
+    profitFactor: profitFactor(summary?.profitFactor, grossProfit, grossLoss),
     maxDrawdown: summary?.maxDrawdown ?? drawdown?.absolute,
     maxDrawdownPct: drawdown?.pct,
     totalTrades,
@@ -176,6 +281,8 @@ export function computeStrategyMetrics(
     sharpeRatio: ratios.sharpe,
     sortinoRatio: ratios.sortino,
     ratiosAnnualised: ratios.annualised,
+    calmarRatio: equityCalmar(result.equity, drawdown),
+    sternScore: computeSternScore(pnls, startingEquity),
     buyAndHoldReturnPct:
       firstClose !== undefined && lastClose !== undefined && firstClose !== 0
         ? (lastClose / firstClose - 1) * 100

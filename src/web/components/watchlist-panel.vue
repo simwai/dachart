@@ -4,6 +4,7 @@
 
 import { PhChartLine, PhCurrencyBtc, PhPlus, PhX } from "@phosphor-icons/vue"
 import { ref } from "vue"
+import { useI18n } from "vue-i18n"
 
 import type { SymbolHit } from "../../shared/api-types.js"
 import { sourceDisplayName, type SymbolRef } from "../../shared/candle.js"
@@ -20,6 +21,8 @@ const props = withDefaults(defineProps<Props>(), { overlay: false })
 
 const emit = defineEmits<{ load: [ref: SymbolRef]; close: [] }>()
 
+const { t } = useI18n()
+
 const auth = useAuthStore()
 const watchlist = useWatchlistStore()
 
@@ -27,17 +30,11 @@ const _searchOpen = ref(false)
 
 function onAdd(hit: SymbolHit): void {
   _searchOpen.value = false
-  const token = auth.accessToken
-  if (token) {
-    void watchlist.add(token, { symbolId: hit.symbolId, source: hit.source })
-  }
+  void watchlist.add(auth.accessToken, { symbolId: hit.symbolId, source: hit.source })
 }
 
 function onRemove(itemId: string): void {
-  const token = auth.accessToken
-  if (token) {
-    void watchlist.remove(token, itemId)
-  }
+  void watchlist.remove(auth.accessToken, itemId)
 }
 </script>
 
@@ -49,15 +46,15 @@ function onRemove(itemId: string): void {
         : 'flex w-60 shrink-0 flex-col gap-1 rounded-[var(--radius-card)] border border-border bg-surface p-2'
     "
     data-testid="watchlist"
-    :aria-label="props.overlay ? 'Watchlist overlay' : undefined"
+    :aria-label="props.overlay ? t('watchlist.overlay') : undefined"
   >
     <header class="flex items-center gap-1.5 max-[1100px]:min-h-11">
-      <h2 class="text-[13px] font-semibold tracking-wide">Watchlist</h2>
+      <h2 class="text-[13px] font-semibold tracking-wide">{{ t("watchlist.title") }}</h2>
       <span class="flex-1" />
       <div class="relative">
         <AppButton
           :icon="PhPlus"
-          tooltip="Add symbol to watchlist"
+          :tooltip="t('watchlist.addSymbol')"
           variant="ghost"
           testid="watchlist-add"
           @click="_searchOpen = !_searchOpen"
@@ -67,7 +64,7 @@ function onRemove(itemId: string): void {
       <AppButton
         v-if="props.overlay"
         :icon="PhX"
-        tooltip="Close watchlist"
+        :tooltip="t('watchlist.close')"
         variant="ghost"
         testid="watchlist-close"
         @click="emit('close')"
@@ -77,7 +74,7 @@ function onRemove(itemId: string): void {
       {{ watchlist.error }}
     </p>
     <p v-if="watchlist.items.length === 0" class="py-2 text-xs text-muted">
-      No symbols yet. Add one with the plus button.
+      {{ t("watchlist.empty") }}
     </p>
     <ul v-else class="flex flex-col">
       <li
@@ -87,9 +84,9 @@ function onRemove(itemId: string): void {
       >
         <button
           type="button"
-          class="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-surface-muted max-[1100px]:min-h-11"
+          class="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-surface-muted max-[1100px]:min-h-11"
           :data-testid="`watchlist-load-${item.symbolId}`"
-          :title="`Load ${item.symbolId} into the active pane`"
+          :title="t('watchlist.loadTitle', { symbol: item.symbolId })"
           @click="emit('load', { symbolId: item.symbolId, source: item.source })"
         >
           <component
@@ -105,7 +102,7 @@ function onRemove(itemId: string): void {
         </button>
         <AppButton
           :icon="PhX"
-          tooltip="Remove from watchlist"
+          :tooltip="t('watchlist.remove')"
           variant="ghost"
           :testid="`watchlist-remove-${item.symbolId}`"
           @click="onRemove(item.id)"

@@ -1,5 +1,7 @@
 import { err, from, ok, type Result } from "super-result"
 
+import { pad2 } from "./time-format"
+
 export interface CanvasSize {
   readonly width: number
   readonly height: number
@@ -34,14 +36,16 @@ export interface BrandMarkOptions {
   readonly mainIndex: number
   readonly pixelRatio: number
   readonly textColor: string
-  readonly accentColor: string
+  /** The loaded Candle-D mark image, drawn left of the wordmark. */
+  readonly markImage: HTMLImageElement
 }
 
 export interface BrandMarkLayout {
   readonly x: number
   readonly baselineY: number
   readonly fontPx: number
-  readonly squarePx: number
+  readonly markWidthPx: number
+  readonly markHeightPx: number
   readonly gapPx: number
 }
 
@@ -52,13 +56,17 @@ const BRAND_LEFT_CSS_PX = 10
 // area without covering candles or the axis labels.
 const BRAND_BOTTOM_CSS_PX = 30
 const BRAND_FONT_CSS_PX = 12
-const BRAND_SQUARE_CSS_PX = 7
+// The mark stands half again as tall as the wordmark font so the D
+// carries the same visual weight as the text beside it; its width
+// follows the artwork's 4:3 viewBox.
+const BRAND_MARK_HEIGHT_CSS_PX = 18
+const BRAND_MARK_ASPECT = 4 / 3
 const BRAND_GAP_CSS_PX = 5
 
 export function brandMarkLayout(
   geometry: StackGeometry,
   sizes: readonly CanvasSize[],
-  brand: BrandMarkOptions,
+  brand: Pick<BrandMarkOptions, "mainIndex" | "pixelRatio">,
 ): BrandMarkLayout | undefined {
   const offset = geometry.offsets[brand.mainIndex]
   const main = sizes[brand.mainIndex]
@@ -66,11 +74,13 @@ export function brandMarkLayout(
     return undefined
   }
   const ratio = brand.pixelRatio > 0 ? brand.pixelRatio : 1
+  const markHeightPx = Math.round(BRAND_MARK_HEIGHT_CSS_PX * ratio)
   return {
     x: offset.x + Math.round(BRAND_LEFT_CSS_PX * ratio),
     baselineY: offset.y + main.height - Math.round(BRAND_BOTTOM_CSS_PX * ratio),
     fontPx: Math.round(BRAND_FONT_CSS_PX * ratio),
-    squarePx: Math.round(BRAND_SQUARE_CSS_PX * ratio),
+    markWidthPx: Math.round(markHeightPx * BRAND_MARK_ASPECT),
+    markHeightPx,
     gapPx: Math.round(BRAND_GAP_CSS_PX * ratio),
   }
 }
@@ -82,26 +92,21 @@ function drawBrandMark(
 ): void {
   context.save()
   context.globalAlpha = 0.85
-  context.fillStyle = brand.accentColor
-  context.beginPath()
-  context.roundRect(
+  // The mark's base sits on the wordmark baseline, the way the D in
+  // the lockup rests on the same line as the letters next to it.
+  context.drawImage(
+    brand.markImage,
     layout.x,
-    layout.baselineY - layout.squarePx + 1,
-    layout.squarePx,
-    layout.squarePx,
-    1.5,
+    layout.baselineY - layout.markHeightPx,
+    layout.markWidthPx,
+    layout.markHeightPx,
   )
-  context.fill()
   context.font = `600 ${layout.fontPx}px Inter, system-ui, sans-serif`
   context.textAlign = "left"
   context.textBaseline = "alphabetic"
   context.fillStyle = brand.textColor
-  context.fillText(BRAND_TEXT, layout.x + layout.squarePx + layout.gapPx, layout.baselineY)
+  context.fillText(BRAND_TEXT, layout.x + layout.markWidthPx + layout.gapPx, layout.baselineY)
   context.restore()
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, "0")
 }
 
 export function screenshotFilename(symbolId: string, timeframe: string, now: Date): string {

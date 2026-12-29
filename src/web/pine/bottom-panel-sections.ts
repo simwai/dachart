@@ -1,6 +1,8 @@
 import { from } from "super-result"
 import { z } from "zod"
 
+import { i18n } from "../i18n"
+
 /**
  * The one section every strategy tester on the layout shares.
  * TradingView's tester is a single panel view whose strategy is
@@ -8,13 +10,29 @@ import { z } from "zod"
  * wide button for every strategy on the layout.
  */
 export const TESTER_SECTION_KEY = "tester"
+// The English caption as a stable constant for callers that only need
+// the fallback text; the sections built below translate at call time.
 export const TESTER_SECTION_LABEL = "Strategy Tester"
 
 export interface PanelSection {
   readonly key: string
   readonly kind: "tester" | "tables"
-  /** Tab caption: the fixed tester label, or the table script's name. */
+  /**
+   * Tab caption: the view's fixed name. A script's own name heads
+   * its section instead — as a tab caption it sat beside the tester
+   * tab reading as a second strategy title.
+   */
   readonly label: string
+}
+
+/**
+ * The tables tab caption: the fixed view name, numbered only when
+ * several scripts produced tables and the tabs must stay apart.
+ */
+export function tablesSectionLabel(index: number, total: number): string {
+  return total > 1
+    ? i18n.global.t("results.sections.tablesNumbered", { index: index + 1 })
+    : i18n.global.t("results.sections.tables")
 }
 
 /**
@@ -28,11 +46,19 @@ export function buildPanelSections(
 ): PanelSection[] {
   const sections: PanelSection[] = []
   if (hasTesters) {
-    sections.push({ key: TESTER_SECTION_KEY, kind: "tester", label: TESTER_SECTION_LABEL })
+    sections.push({
+      key: TESTER_SECTION_KEY,
+      kind: "tester",
+      label: i18n.global.t("results.sections.tester"),
+    })
   }
-  for (const entry of tables) {
-    sections.push({ key: entry.key, kind: "tables", label: entry.name })
-  }
+  tables.forEach((entry, index) => {
+    sections.push({
+      key: entry.key,
+      kind: "tables",
+      label: tablesSectionLabel(index, tables.length),
+    })
+  })
   return sections
 }
 

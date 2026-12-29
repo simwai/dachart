@@ -1,0 +1,233 @@
+// de messages for the tester area. Keys are camelCase; the parity test
+// (tests/i18n.test.ts) requires both locales to carry identical keys.
+export default {
+  title: "Strategietester",
+  togglePanel: "Strategietester-Panel ein-/ausblenden",
+  hide: "Ausblenden",
+  show: "Einblenden",
+  views: "Ansichten des Strategietesters",
+  overview: "Übersicht",
+  tradesTab: "Liste der Trades",
+  engineNote:
+    "Was die Engine für diese Kerzen und Einstellungen ausgibt: nur zum Anschauen, keine Messung.",
+  closedCandlesNote:
+    "Nur geschlossene Kerzen: Signale zählen erst, wenn ihre Kerze geschlossen ist. Ein- und Ausstiege passieren zur Eröffnung der nächsten Kerze. Kein Repainting.",
+  closedCandlesShort: "Nur geschlossene Kerzen · Kein Repainting",
+  closedCandlesTitle: "Nur geschlossene Kerzen",
+  closedCandlesAbout: "Über das Ausführungsmodell",
+  closedCandlesClose: "Schließen",
+  openPosition: "Offene Position",
+  long: "Long",
+  short: "Short",
+  export: "Export",
+  exportLabel: "Tester-Ergebnis exportieren",
+  exportClose: "Exportmenü schließen",
+  exportCsvLabel: "Tester-Ergebnis als CSV exportieren",
+  exportPdfLabel: "Tester-Ergebnis als PDF exportieren",
+  notAvailable: "nicht verfügbar",
+  defaultStrategyName: "Strategie",
+  ratioBasisAnnualised:
+    "Auf ein Jahr hochgerechnet, aus den Renditen der Equity-Kurve pro Kerze, mit 365,25 Tagen pro Jahr.",
+  ratioBasisPerBar:
+    "Pro Kerze, aus den Renditen der Equity-Kurve. Welcher Timeframe im Chart läuft, ist hier nicht bekannt, also wurde nichts auf ein Jahr hochgerechnet.",
+  range: {
+    help: "Gezählt werden Trades nach ihrer Einstiegszeit. Die Strategie rechnet vorher trotzdem über die ganze Historie, damit die Indikatoren ihren Anlauf haben. Eine Position, die vor dem Zeitraum eröffnet wurde, zählt nicht mit.",
+    menuLabel: "Zeitraum",
+    closeMenu: "Zeitraum-Menü schließen",
+    startLabel: "Startdatum des Bereichs",
+    endLabel: "Enddatum des Bereichs",
+    presets: {
+      all: "Alle",
+      "1y": "1J",
+      "6m": "6M",
+      "3m": "3M",
+      "1m": "1M",
+      custom: "Benutzerdefiniert",
+    },
+    errors: {
+      pickBothDates: "Wähle ein Start- und ein Enddatum.",
+      unreadableDates: "Die angegebenen Daten sind nicht lesbar.",
+      startAfterEnd: "Das Startdatum liegt nach dem Enddatum.",
+    },
+  },
+  properties: {
+    openLabel: "Strategie-Eigenschaften",
+    title: "Eigenschaften",
+    close: "Schließen",
+    apply: "Anwenden & neu berechnen",
+    cancel: "Abbrechen",
+    resetAll: "Auf Skriptwerte zurücksetzen",
+    resetRow: "{label} auf den Skriptwert zurücksetzen",
+    resetRowShort: "Zurücksetzen",
+    declaredHint: "Skript: {value}",
+    groupTrading: "Trading",
+    groupCosts: "Kosten",
+    initialCapital: "Startkapital",
+    orderSize: "Ordergröße",
+    orderSizeValue: "Ordergröße (Wert)",
+    qtyFixed: "Kontrakte",
+    qtyCash: "Geldbetrag",
+    qtyPercent: "% des Kapitals",
+    pyramiding: "Pyramiding",
+    commissionType: "Kommission (Art)",
+    commission: "Kommission",
+    commissionPercent: "% des Orderwerts",
+    commissionPerContract: "Betrag pro Kontrakt",
+    commissionPerOrder: "Betrag pro Order",
+    perContract: "pro Kontrakt",
+    perOrder: "pro Order",
+    slippage: "Slippage",
+    ticks: "Ticks",
+    riskFreeRate: "Risikofreier Zinssatz",
+    errors: {
+      positive: "Gib einen Wert über 0 ein.",
+      nonNegative: "Gib 0 oder mehr ein.",
+      integer: "Gib eine ganze Zahl ein.",
+      tooLarge: "Dieser Wert ist zu groß.",
+    },
+    disclosureLine:
+      "Kapital {capital} · Größe {size} · Kommission {commission} · Slippage {slippage}",
+    disclosureNote:
+      "Dieser Lauf wurde gemessen mit: {line}. Das sind die Werte, die der Lauf tatsächlich verwendet hat, inklusive einer Kommission oder Slippage von null, wo das Skript keine deklariert.",
+    fundingNote:
+      "Funding ist nicht Teil des Nettogewinns oder der Equity-Kurve. Es wird aus echter Funding-Historie der Börse abgerechnet, bewertet an Kerzenschlüssen, und separat ausgewiesen; wo die Historie einen Trade nicht abdeckt, steht dort nicht verfügbar, nie null.",
+  },
+  metrics: {
+    netProfit: "Nettogewinn",
+    funding: "Funding",
+    netProfitInclFunding: "Nettogewinn inkl. Funding",
+    fundingIncludedTitle: "Im Nettogewinn inkl. Funding enthalten",
+    grossProfit: "Bruttogewinn",
+    grossLoss: "Bruttoverlust",
+    profitFactor: "Profitfaktor",
+    maxDrawdown: "Max. Drawdown",
+    buyAndHoldReturn: "Buy-&-Hold-Rendite",
+    totalClosedTrades: "Trades gesamt",
+    percentProfitable: "Prozent profitabel",
+    winningTrades: "Gewinntrades",
+    losingTrades: "Verlusttrades",
+    avgTrade: "Ø Trade",
+    avgWinningTrade: "Ø Gewinntrade",
+    avgLosingTrade: "Ø Verlusttrade",
+    largestWinningTrade: "Größter Gewinntrade",
+    largestLosingTrade: "Größter Verlusttrade",
+    avgBarsInTrade: "Ø Bars im Trade",
+    sharpeRatio: "Sharpe Ratio",
+    sortinoRatio: "Sortino Ratio",
+    calmarRatio: "Calmar Ratio",
+    sternScore: "STERN Score",
+  },
+  // One plain explanation per score, opened from the info icon next to
+  // its label. Every key under metrics (except fundingIncludedTitle,
+  // which is a tooltip, not a score) carries an entry here; a test
+  // holds that line.
+  metricInfo: {
+    openLabel: "Über {label}",
+    close: "Schließen",
+    netProfit:
+      "Gewinn oder Verlust aller geschlossenen Trades zusammen. Positiv heißt: Der Lauf hat insgesamt Geld verdient.",
+    funding:
+      "Das Funding, das auf den Positionen dieses Laufs während ihrer Laufzeit abgerechnet wurde, über alle Trades summiert. Es steckt schon im Nettogewinn inkl. Funding.",
+    netProfitInclFunding:
+      "Nettogewinn plus das abgerechnete Funding. Das ist das Ergebnis des Laufs, wenn man das Funding der Positionen mitzählt.",
+    grossProfit:
+      "Die Summe aller Gewinntrades, bevor die Verluste abgezogen werden. Allein sagt die Zahl nichts darüber, ob der Lauf Geld verdient hat.",
+    grossLoss:
+      "Die Summe aller Verlusttrades, als negative Zahl. Zusammen mit dem Bruttogewinn ergibt sie den Nettogewinn.",
+    profitFactor:
+      "Bruttogewinn geteilt durch Bruttoverlust. Über 1 überwiegen die Gewinne, unter 1 die Verluste.",
+    maxDrawdown:
+      "Der größte Rückgang der Equity-Kurve von einem Hoch zu einem späteren Tief, in Geld und in Prozent. Er zeigt die schlimmste Strecke, die man in diesem Lauf hätte aushalten müssen.",
+    buyAndHoldReturn:
+      "Was einfaches Kaufen an der ersten Kerze und Halten bis zur letzten gebracht hätte, in Prozent. Die Messlatte, die die Strategie schlagen muss.",
+    totalClosedTrades:
+      "Wie viele Trades der Lauf geschlossen hat. Bei sehr kleinen Zahlen kann der Zufall jede andere Kennzahl hier stark bewegen.",
+    percentProfitable:
+      "Der Anteil der geschlossenen Trades, die mit Gewinn endeten. Ein hoher Anteil kann trotzdem Geld verlieren, wenn die Verluste größer sind als die Gewinne.",
+    winningTrades: "Wie viele geschlossene Trades mit Gewinn endeten.",
+    losingTrades: "Wie viele geschlossene Trades mit Verlust endeten.",
+    avgTrade:
+      "Nettogewinn geteilt durch die Zahl der geschlossenen Trades: das durchschnittliche Ergebnis eines Trades in diesem Lauf.",
+    avgWinningTrade: "Der durchschnittliche Gewinn der Gewinntrades.",
+    avgLosingTrade: "Der durchschnittliche Verlust der Verlusttrades, als negative Zahl.",
+    largestWinningTrade:
+      "Der einzelne größte Gewinntrade. Liegt er nahe am ganzen Nettogewinn, hängt das Ergebnis an einem Trade.",
+    largestLosingTrade: "Der einzelne größte Verlusttrade.",
+    avgBarsInTrade:
+      "Wie viele Kerzen ein Trade im Schnitt offen war, von der Einstiegs- bis zur Ausstiegskerze.",
+    sharpeRatio:
+      "Rendite pro Einheit Schwankung der Equity-Kurve, aus den Renditen pro Kerze. Höher heißt: Die Kurve stieg gleichmäßiger. Schwankungen in beide Richtungen zählen dagegen.",
+    sortinoRatio:
+      "Wie die Sharpe Ratio, aber nur Schwankungen nach unten zählen als Risiko. Höher heißt: weniger und kleinere Rückgänge für die erreichte Rendite.",
+    calmarRatio:
+      "Auf ein Jahr gerechnete Rendite geteilt durch den größten Drawdown. Höher heißt mehr Rendite für den schlimmsten Rückgang des Laufs; unter 0 hat der Lauf im Zeitraum Geld verloren.",
+    sternScore:
+      "Eine Punktzahl von 0 bis 100. Sie verbindet das Wachstum pro Jahr, die Schwankungen nach unten und die Tiefe des Drawdowns und traut dem Ergebnis mehr, je mehr Trades es sind. Höher ist besser. Sie braucht mindestens 20 geschlossene Trades und ein positives Wachstum; darunter bleibt sie 0, das heißt: noch nicht bewertbar.",
+  },
+  // Der erweiterte Teil des STERN-Dialogs: Überschriften, die Legende
+  // unter der Formel und die Null-Regeln. Die Formel selbst ist
+  // sprachneutrale Mathematik und liegt in src/web/stern-formula.ts;
+  // die Legenden-Schlüssel dort (STERN_LEGEND_ENTRIES) und die
+  // Null-Schlüssel (STERN_ZERO_RULE_KEYS) benennen die Einträge hier.
+  sternInfo: {
+    formulaTitle: "Die Formel",
+    legendTitle: "Symbole und Parameter",
+    zeroTitle: "Wann der Score 0 ist",
+    zeroIntro:
+      "STERN ist 0, der Lauf ist also nicht bewertbar, sobald einer dieser Fälle eintritt:",
+    legend: {
+      n: "Die Anzahl der geschlossenen Trades im Lauf.",
+      pnl: "Der Gewinn oder Verlust von Trade i, in Geld.",
+      r: "Die Rendite von Trade i, gemessen am Risikokapital.",
+      k: "Das Risikokapital: das Kapital, an dem das Ergebnis jedes Trades gemessen wird. In DaChart ist das das Startkapital des Laufs.",
+      mar: "Minimale akzeptable Rendite, MAR = 0: Jede Rendite unter 0 zählt voll, nichts wird verziehen.",
+      sigmaDown:
+        "Downside Deviation: die Wurzel aus dem Mittel der quadrierten negativen Renditen, mit der Wurzel aus 365 auf ein Jahr gerechnet.",
+      cagr: "Zusammengesetzte jährliche Wachstumsrate: die aufgezinsten Trade-Renditen, ausgedrückt als Wachstum pro Jahr.",
+      equity: "Das Kapital nach Trade t, beginnend bei 1, aufgezinst mit jeder Trade-Rendite.",
+      dd: "Der Drawdown nach Trade t: wie weit das Kapital unter seinem bisherigen Höchststand liegt, als negative Bruchzahl.",
+      mdd: "Maximaler Drawdown: der tiefste Drawdown des Laufs, als positive Bruchzahl.",
+      ui: "Ulcer Index: die Wurzel aus dem Mittel aller quadrierten Drawdowns, Tiefe und Dauer zählen also zusammen.",
+      penalty:
+        "Survival Penalty: wächst mit der Drawdown-Tiefe und dem Ulcer Index und teilt den Rohscore.",
+      lambda: "Das Gewicht des Ulcer Index in der Survival Penalty, Lambda = 1.0.",
+      mddRef:
+        "Referenz-Drawdown, mdd_ref = 0.10 (10%): Ein maximaler Drawdown von 10% addiert genau 1 zur Penalty.",
+      uiRef:
+        "Referenz-Ulcer-Index, ui_ref = 0.04 (4%): Ein Ulcer Index von 4% addiert genau Lambda zur Penalty.",
+      confidence:
+        "Confidence: eine Sigmoidfunktion der Trade-Anzahl. Bei 20 Trades ist sie genau 0.5 und nähert sich mit mehr Trades der 1.",
+      raw: "Der unskalierte Score, bevor die Log-Transformation ihn auf 0 bis 100 begrenzt.",
+      periods:
+        "Perioden pro Jahr: 365. Jeder Trade zählt als eine Periode, die Annualisierung läuft also über Trades, nicht über Kalenderzeit in Kerzen.",
+      minTrades:
+        "Mindeststichprobe: Die Formel gilt erst ab 20 geschlossenen Trades; darunter ist der Score 0.",
+    },
+    zero: {
+      fewTrades: "Weniger als 20 geschlossene Trades (n < 20).",
+      growth: "Das aufgezinste Wachstum ist nicht positiv (CAGR ist 0 oder negativ).",
+      downside:
+        "Die Downside Deviation ist praktisch null (kleiner als 0.00000001): Kein Verlusttrade hat das Ergebnis bewegt, also gibt es kein Risiko, zu dem das Wachstum ins Verhältnis gesetzt werden könnte.",
+      ruin: "Ein einzelner Trade verliert das ganze Risikokapital oder mehr (1 + r_i ist 0 oder negativ): Ruin.",
+      finite:
+        "Eine Trade-Rendite ist keine endliche Zahl, oder der Rohscore kommt nicht endlich und positiv heraus.",
+    },
+  },
+  trades: {
+    entry: "Einstieg",
+    side: "Seite",
+    entryPrice: "Einstiegspreis",
+    exit: "Ausstieg",
+    exitPrice: "Ausstiegspreis",
+    qty: "Menge",
+    pnl: "P&L",
+    funding: "Funding",
+    showingLast: "Anzeige der letzten {max} von {total} Trades.",
+    noTrades: "Keine geschlossenen Trades auf diesen Kerzen.",
+  },
+  chart: {
+    entry: "Einstieg",
+    entryWithR: "Einstieg {r}R",
+    exit: "Ausstieg",
+  },
+}

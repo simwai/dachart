@@ -22,8 +22,9 @@ import {
   type PineDebugVariableView,
   type PineErrorView,
   type PineInputValue,
+  type PinePropertyView,
 } from "../../shared/pine.js"
-import { exceptionError, toErrorView, toInputView } from "./pine-runner"
+import { appliedProperties, exceptionError, toErrorView, toInputView } from "./pine-runner"
 
 const GEN_PREFIX = "opsv2_"
 
@@ -253,6 +254,7 @@ function emptyDebugResult(
   compiled: Compiled,
   startedAt: number,
   errors: readonly PineErrorView[],
+  properties: readonly PinePropertyView[] = [],
 ): PineDebugResult {
   return {
     protocolVersion: PINE_PROTOCOL_VERSION,
@@ -260,6 +262,7 @@ function emptyDebugResult(
       ? { kind: compiled.meta.kind, title: compiled.meta.title, overlay: compiled.meta.overlay }
       : undefined,
     inputs: compiled.inputs.map(toInputView),
+    properties,
     errors,
     warnings: [],
     halt: null,
@@ -290,6 +293,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
       protocolVersion: PINE_PROTOCOL_VERSION,
       meta: undefined,
       inputs: [],
+      properties: [],
       errors: [exceptionError("parse", compiledAttempt.error)],
       warnings: [],
       halt: null,
@@ -298,11 +302,19 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     }
   }
   const compiled: Compiled = compiledAttempt.value
+  // The debug run carries the same property overrides as a normal
+  // run: the debugger's contract is to execute exactly what a normal
+  // run executes, and a different capital or cost basis would make
+  // every halt's values a different strategy's.
+  const { applied: appliedProps, views: propertyViews } = appliedProperties(
+    compiled,
+    request.properties,
+  )
   if (compiled.errors.some((error) => error.severity === "error")) {
-    return emptyDebugResult(compiled, startedAt, compiled.errors.map(toErrorView))
+    return emptyDebugResult(compiled, startedAt, compiled.errors.map(toErrorView), propertyViews)
   }
   if (candles.length === 0) {
-    return emptyDebugResult(compiled, startedAt, [])
+    return emptyDebugResult(compiled, startedAt, [], propertyViews)
   }
 
   const knownIds = new Set(compiled.inputs.map((input) => input.id))
@@ -321,7 +333,12 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     return { js: letToVar(compiledLow.js), profile: compiledLow.profile }
   })
   if (!lowAttempt.ok) {
-    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", lowAttempt.error)])
+    return emptyDebugResult(
+      compiled,
+      startedAt,
+      [exceptionError("transpile", lowAttempt.error)],
+      propertyViews,
+    )
   }
   const js: string = lowAttempt.value.js
   const profile: CompileResult["profile"] = lowAttempt.value.profile
@@ -359,6 +376,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
   ctx.resolution = request.timeframe
   ctx.provideSymbolInfo({ symbol: request.symbol })
   Object.assign(ctx.userInputs, overrides)
+  Object.assign(ctx.propertyOverrides, appliedProps)
   const lastCandle = candles[candles.length - 1]
   if (lastCandle) {
     ctx.provideDatasetExtent(candles.length, lastCandle.time)
@@ -499,7 +517,12 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
 
   const execAttempt = from(() => compile(js, ctx, Object.create(null)))
   if (!execAttempt.ok) {
-    return emptyDebugResult(compiled, startedAt, [exceptionError("transpile", execAttempt.error)])
+    return emptyDebugResult(
+      compiled,
+      startedAt,
+      [exceptionError("transpile", execAttempt.error)],
+      propertyViews,
+    )
   }
   const exec: () => unknown = execAttempt.value
 
@@ -552,6 +575,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
       ? { kind: compiled.meta.kind, title: compiled.meta.title, overlay: compiled.meta.overlay }
       : undefined,
     inputs: compiled.inputs.map(toInputView),
+    properties: propertyViews,
     errors,
     warnings: [],
     halt,

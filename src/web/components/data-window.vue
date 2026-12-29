@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from "vue"
+import { useI18n } from "vue-i18n"
 
+import { formatNumber } from "../i18n"
+import { formatIsoMinute } from "../time-format"
 import type { HoverBar } from "./candle-chart.vue"
 
 interface Props {
@@ -8,6 +11,8 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+
+const { t } = useI18n()
 
 const _changePct = computed(() => {
   const bar = props.bar
@@ -26,14 +31,10 @@ const _directionClass = computed(() => {
 })
 
 function formatPrice(value: number): string {
-  return value.toLocaleString("en-US", {
+  return formatNumber(value, {
     minimumFractionDigits: 2,
     maximumFractionDigits: value < 10 ? 4 : 2,
   })
-}
-
-function formatTime(timeMs: number): string {
-  return new Date(timeMs).toISOString().replace("T", " ").slice(0, 16)
 }
 </script>
 
@@ -43,7 +44,7 @@ function formatTime(timeMs: number): string {
     data-testid="data-window"
   >
     <template v-if="props.bar">
-      <span class="shrink-0">{{ formatTime(props.bar.timeMs) }} UTC</span>
+      <span class="shrink-0">{{ formatIsoMinute(props.bar.timeMs) }} UTC</span>
       <span class="shrink-0"
         >O <span class="text-fg">{{ formatPrice(props.bar.open) }}</span></span
       >
@@ -60,7 +61,7 @@ function formatTime(timeMs: number): string {
         {{ _changePct >= 0 ? "+" : "" }}{{ _changePct.toFixed(2) }}%
       </span>
     </template>
-    <span v-else>No data</span>
+    <span v-else>{{ t("chart.dataWindow.noData") }}</span>
   </div>
 </template>
 

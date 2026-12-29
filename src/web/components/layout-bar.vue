@@ -2,29 +2,87 @@
 import {
   PhCheck,
   PhColumns,
+  PhCopy,
   PhDotsThreeVertical,
   PhFilePlus,
   PhFolderOpen,
   PhGridFour,
   PhPlus,
+  PhShareNetwork,
   PhSpinner,
   PhSquare,
   PhTrash,
   PhWarning,
 } from "@phosphor-icons/vue"
 import { computed, ref, watch } from "vue"
+import { useI18n } from "vue-i18n"
 
 import { MAX_PANES } from "../../shared/layout.js"
+import { copyTextToClipboard } from "../clipboard"
+import { formatDate } from "../i18n"
+import { EXAMPLE_LAYOUTS, type ExampleLayout } from "../example-layouts"
 import { useLayoutMode } from "../composables/use-layout-mode"
+import { useAuthStore } from "../stores/auth-store"
 import { useLayoutStore } from "../stores/layout-store"
+import { useShareStore } from "../stores/share-store"
 import AppButton from "./app-button.vue"
 
+const { t } = useI18n()
+
 const layout = useLayoutStore()
+const auth = useAuthStore()
+const share = useShareStore()
 const { isDesktop: _isDesktop } = useLayoutMode()
 
 const _nameDraft = ref(layout.name)
 const _actionsOpen = ref(false)
 const _loadOpen = ref(false)
+const _shareOpen = ref(false)
+const _copied = ref(false)
+
+watch(_shareOpen, (open) => {
+  if (open) {
+    _copied.value = false
+    share.clearCreatedUrl()
+    const token = auth.accessToken
+    const layoutId = layout.activeId
+    if (token && layoutId !== undefined) {
+      void share.loadLinks(token, layoutId)
+    }
+  }
+})
+
+async function onCreateShare(): Promise<void> {
+  const token = auth.accessToken
+  const layoutId = layout.activeId
+  if (!token || layoutId === undefined) {
+    return
+  }
+  await share.createLink(token, layoutId)
+}
+
+async function onCopyShareUrl(): Promise<void> {
+  const url = share.createdUrl
+  if (url === undefined) {
+    return
+  }
+  const copied = await copyTextToClipboard(url)
+  _copied.value = copied.ok
+}
+
+async function onRevokeShare(shareId: string): Promise<void> {
+  const token = auth.accessToken
+  const layoutId = layout.activeId
+  if (!token || layoutId === undefined) {
+    return
+  }
+  await share.revokeLink(token, layoutId, shareId)
+}
+
+function shareCreatedLabel(createdAt: string): string {
+  const seconds = Number(createdAt)
+  return Number.isFinite(seconds) && seconds > 0 ? formatDate(new Date(seconds * 1000)) : createdAt
+}
 
 watch(
   () => layout.name,
@@ -55,11 +113,11 @@ const _saveIcon = computed(() => {
 const _saveText = computed(() => {
   switch (layout.saveState) {
     case "saving":
-      return "Saving…"
+      return t("layout.saving")
     case "saved":
-      return "Saved"
+      return t("layout.saved")
     case "error":
-      return "Save failed"
+      return t("layout.saveFailed")
     default:
       return ""
   }
@@ -68,6 +126,11 @@ const _saveText = computed(() => {
 function onLoad(id: string): void {
   _loadOpen.value = false
   layout.activate(id)
+}
+
+function onLoadExample(example: ExampleLayout): void {
+  _loadOpen.value = false
+  layout.loadExample(example)
 }
 
 function onRename(): void {
@@ -82,14 +145,14 @@ function onRename(): void {
 
 <template>
   <div
-    class="layout-toolbar relative flex max-w-full min-w-0 flex-1 flex-wrap items-center gap-1.5"
+    class="layout-toolbar relative flex max-w-full min-w-0 flex-1 flex-wrap items-center gap-1"
     data-testid="layout-bar"
   >
     <div class="relative min-w-0 shrink max-[1100px]:flex-1">
       <AppButton
         class="layout-load-button"
         :icon="PhFolderOpen"
-        label="Load layout"
+        :label="t('layout.loadLayout')"
         :active="_loadOpen"
         testid="layout-load"
         @click="_loadOpen = !_loadOpen"
@@ -98,7 +161,7 @@ function onRename(): void {
         <button
           type="button"
           class="fixed inset-0 z-40 h-full w-full cursor-default"
-          aria-label="Close layout list"
+          :aria-label="t('layout.closeLayoutList')"
           data-testid="layout-load-backdrop"
           @click="_loadOpen = false"
         />
@@ -106,10 +169,10 @@ function onRename(): void {
           class="absolute top-full left-0 z-50 mt-1 flex max-h-[60dvh] w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
           data-testid="layout-load-menu"
           role="menu"
-          aria-label="Load layout"
+          :aria-label="t('layout.loadLayout')"
         >
           <p v-if="layout.layouts.length === 0" class="px-2 py-1.5 text-[13px] text-muted">
-            No saved layouts yet
+            {{ t("layout.noSavedLayouts") }}
           </p>
           <button
             v-for="entry in layout.layouts"
@@ -123,6 +186,99 @@ function onRename(): void {
             <span class="min-w-0 flex-1 truncate">{{ entry.name }}</span>
             <PhCheck v-if="entry.id === layout.activeId" :size="16" aria-hidden="true" />
           </button>
+          <p class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase">
+            {{ t("layout.examples") }}
+          </p>
+          <button
+            v-for="example in EXAMPLE_LAYOUTS"
+            :key="example.id"
+            type="button"
+            class="layout-load-row"
+            :data-testid="`layout-example-${example.id}`"
+            role="menuitem"
+            @click="onLoadExample(example)"
+          >
+            <span class="min-w-0 flex-1 truncate">{{ example.name }}</span>
+            <span class="shrink-0 rounded border border-border px-1 py-px text-[10px] text-muted">
+              {{ t("layout.example") }}
+            </span>
+          </button>
+        </div>
+      </template>
+    </div>
+
+    <div class="relative shrink-0">
+      <AppButton
+        :icon="PhShareNetwork"
+        :tooltip="t('layout.shareLayout')"
+        :active="_shareOpen"
+        :disabled="layout.activeId === undefined"
+        testid="layout-share"
+        @click="_shareOpen = !_shareOpen"
+      />
+      <template v-if="_shareOpen">
+        <button
+          type="button"
+          class="fixed inset-0 z-40 h-full w-full cursor-default"
+          :aria-label="t('layout.closeSharePanel')"
+          data-testid="layout-share-backdrop"
+          @click="_shareOpen = false"
+        />
+        <div
+          class="absolute top-full left-0 z-50 mt-1 flex w-80 max-w-[calc(100vw-1rem)] flex-col gap-2 rounded-md border border-border bg-surface p-2 shadow-lg"
+          data-testid="layout-share-menu"
+          role="dialog"
+          :aria-label="t('layout.shareLayout')"
+        >
+          <p class="text-[13px] text-muted">
+            {{ t("layout.shareNote") }}
+          </p>
+          <AppButton
+            :icon="PhShareNetwork"
+            :label="t('layout.createShareLink')"
+            :disabled="share.busy"
+            testid="share-create"
+            @click="onCreateShare"
+          />
+          <div v-if="share.createdUrl" class="flex items-center gap-1">
+            <input
+              :value="share.createdUrl"
+              type="text"
+              readonly
+              :aria-label="t('layout.shareLink')"
+              data-testid="share-url"
+              class="min-w-0 flex-1 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[12px] text-fg outline-none"
+            />
+            <AppButton
+              :icon="_copied ? PhCheck : PhCopy"
+              :label="_copied ? t('common.copied') : t('common.copy')"
+              testid="share-copy"
+              @click="onCopyShareUrl"
+            />
+          </div>
+          <p v-if="share.error" class="text-[13px] text-danger" role="alert">{{ share.error }}</p>
+          <div v-if="share.links.length > 0" class="flex flex-col gap-1">
+            <div
+              v-for="link in share.links"
+              :key="link.id"
+              class="flex items-center gap-2 text-[13px]"
+              :data-testid="`share-link-${link.id}`"
+            >
+              <span class="min-w-0 flex-1 truncate">
+                {{ t("layout.linkFrom", { date: shareCreatedLabel(link.createdAt) }) }}
+              </span>
+              <span v-if="link.revokedAt" class="text-muted">{{ t("layout.revoked") }}</span>
+              <button
+                v-else
+                type="button"
+                class="text-danger"
+                :data-testid="`share-revoke-${link.id}`"
+                @click="onRevokeShare(link.id)"
+              >
+                {{ t("layout.revoke") }}
+              </button>
+            </div>
+          </div>
         </div>
       </template>
     </div>
@@ -131,7 +287,7 @@ function onRename(): void {
       <input
         v-model="_nameDraft"
         type="text"
-        aria-label="Layout name"
+        :aria-label="t('layout.layoutName')"
         data-testid="layout-name"
         maxlength="60"
         class="w-32 min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg outline-none focus:border-accent"
@@ -140,44 +296,44 @@ function onRename(): void {
       />
       <AppButton
         :icon="PhFilePlus"
-        tooltip="New layout"
+        :tooltip="t('layout.newLayout')"
         testid="layout-new"
         @click="layout.startNew()"
       />
       <AppButton
         :icon="PhTrash"
-        tooltip="Delete this layout"
+        :tooltip="t('layout.deleteThisLayout')"
         variant="danger"
         :disabled="layout.activeId === undefined"
         testid="layout-delete"
         @click="layout.removeActive()"
       />
       <span class="mx-0.5 h-5 w-px bg-border" aria-hidden="true" />
-      <div class="flex gap-0.5" role="group" aria-label="Pane count">
+      <div class="flex gap-0.5" role="group" :aria-label="t('layout.paneCount')">
         <AppButton
           :icon="PhSquare"
-          tooltip="One pane"
+          :tooltip="t('layout.onePane')"
           :active="layout.panes.length === 1"
           testid="panes-1"
           @click="layout.setPaneCount(1)"
         />
         <AppButton
           :icon="PhColumns"
-          tooltip="Two panes"
+          :tooltip="t('layout.twoPanes')"
           :active="layout.panes.length === 2"
           testid="panes-2"
           @click="layout.setPaneCount(2)"
         />
         <AppButton
           :icon="PhGridFour"
-          tooltip="Four panes"
+          :tooltip="t('layout.fourPanes')"
           :active="layout.panes.length === 4"
           testid="panes-4"
           @click="layout.setPaneCount(4)"
         />
         <AppButton
           :icon="PhPlus"
-          tooltip="Add a pane"
+          :tooltip="t('layout.addPane')"
           :disabled="layout.panes.length >= MAX_PANES"
           testid="panes-add"
           @click="layout.setPaneCount(layout.panes.length + 1)"
@@ -203,7 +359,7 @@ function onRename(): void {
       <AppButton
         class="max-[768px]:hidden"
         :icon="PhDotsThreeVertical"
-        tooltip="Layout actions"
+        :tooltip="t('layout.layoutActions')"
         :active="_actionsOpen"
         testid="layout-actions"
         @click="_actionsOpen = !_actionsOpen"
@@ -214,11 +370,11 @@ function onRename(): void {
         data-testid="layout-actions-menu"
       >
         <label class="flex flex-col gap-1 text-[13px] text-muted">
-          Layout name
+          {{ t("layout.layoutName") }}
           <input
             v-model="_nameDraft"
             type="text"
-            aria-label="Layout name"
+            :aria-label="t('layout.layoutName')"
             data-testid="layout-name"
             maxlength="60"
             class="w-full min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg outline-none focus:border-accent"
@@ -229,13 +385,13 @@ function onRename(): void {
         <div class="grid grid-cols-2 gap-1">
           <AppButton
             :icon="PhFilePlus"
-            label="New layout"
+            :label="t('layout.newLayout')"
             testid="layout-new"
             @click="layout.startNew()"
           />
           <AppButton
             :icon="PhTrash"
-            label="Delete layout"
+            :label="t('layout.deleteLayout')"
             variant="danger"
             :disabled="layout.activeId === undefined"
             testid="layout-delete"
@@ -243,32 +399,32 @@ function onRename(): void {
           />
         </div>
         <div class="flex items-center gap-1">
-          <span class="mr-1 text-[13px] text-muted">Panes</span>
-          <div class="flex gap-1" role="group" aria-label="Pane count">
+          <span class="mr-1 text-[13px] text-muted">{{ t("layout.panes") }}</span>
+          <div class="flex gap-1" role="group" :aria-label="t('layout.paneCount')">
             <AppButton
               :icon="PhSquare"
-              tooltip="One pane"
+              :tooltip="t('layout.onePane')"
               :active="layout.panes.length === 1"
               testid="panes-1"
               @click="layout.setPaneCount(1)"
             />
             <AppButton
               :icon="PhColumns"
-              tooltip="Two panes"
+              :tooltip="t('layout.twoPanes')"
               :active="layout.panes.length === 2"
               testid="panes-2"
               @click="layout.setPaneCount(2)"
             />
             <AppButton
               :icon="PhGridFour"
-              tooltip="Four panes"
+              :tooltip="t('layout.fourPanes')"
               :active="layout.panes.length === 4"
               testid="panes-4"
               @click="layout.setPaneCount(4)"
             />
             <AppButton
               :icon="PhPlus"
-              tooltip="Add a pane"
+              :tooltip="t('layout.addPane')"
               :disabled="layout.panes.length >= MAX_PANES"
               testid="panes-add"
               @click="layout.setPaneCount(layout.panes.length + 1)"
@@ -320,7 +476,7 @@ function onRename(): void {
 
 @media (min-width: 1101px) {
   .layout-toolbar {
-    height: 40px;
+    height: 36px;
     flex-wrap: nowrap;
   }
 

@@ -7,6 +7,14 @@ export const PINE_PROTOCOL_VERSION = 1
 
 export const MAX_SCRIPT_DRAWINGS = 500
 
+/**
+ * Log lines a run result carries. The engine retains a script's last
+ * 10,000 messages; the wire and the console keep the most recent 1,000,
+ * which is past what anyone reads in an editor panel, and the result
+ * states the true total beside the cap.
+ */
+export const MAX_PINE_LOG_ENTRIES = 1000
+
 export function toPineTimeframe(timeframe: string): string | undefined {
   switch (timeframe) {
     case "1m":
@@ -41,6 +49,37 @@ export interface PineInputView {
   readonly group?: string
 }
 
+/**
+ * One overridable `strategy()` declaration argument, projected from
+ * the engine's property view: `current` is the value the run
+ * actually used (host override folded in), `declared` the script's
+ * own, which is what a reset returns to.
+ */
+export interface PinePropertyView {
+  readonly key: string
+  readonly title: string
+  /** Engine type: "float" | "integer" | "string". */
+  readonly type: string
+  readonly current: PineInputValue
+  readonly declared: PineInputValue
+  readonly options?: string[]
+  readonly unit?: string
+  readonly minval?: number
+  readonly group?: string
+}
+
+export const pinePropertyViewSchema = z.object({
+  key: z.string(),
+  title: z.string(),
+  type: z.string(),
+  current: z.union([z.number(), z.string(), z.boolean()]),
+  declared: z.union([z.number(), z.string(), z.boolean()]),
+  options: z.array(z.string()).optional(),
+  unit: z.string().optional(),
+  minval: z.number().optional(),
+  group: z.string().optional(),
+})
+
 /** An engine error anchored to a Pine source position (1-based line). */
 export interface PineErrorView {
   readonly phase: "parse" | "transpile" | "runtime"
@@ -51,6 +90,16 @@ export interface PineErrorView {
   readonly severity: "error" | "warning"
   /** 0-based bar a runtime error was raised on, when known. */
   readonly bar?: number
+}
+
+/** One `log.info` / `log.warning` / `log.error` line a script emitted. */
+export interface PineLogView {
+  readonly level: "info" | "warning" | "error"
+  readonly message: string
+  /** 0-based bar the line was emitted on. */
+  readonly bar: number
+  /** The bar's open time, epoch ms. */
+  readonly timeMs: number
 }
 
 export interface PineMetaView {
@@ -228,6 +277,8 @@ export interface PineRunResult {
   readonly protocolVersion: number
   readonly meta: PineMetaView | undefined
   readonly inputs: readonly PineInputView[]
+  /** The strategy properties the run used; empty for studies. */
+  readonly properties: readonly PinePropertyView[]
   readonly series: readonly PineSeriesView[]
   readonly fills: readonly PineFillView[]
   readonly drawings: readonly PineDrawingView[]
@@ -242,6 +293,11 @@ export interface PineRunResult {
   readonly equity: readonly PineEquityPoint[]
   readonly errors: readonly PineErrorView[]
   readonly warnings: readonly string[]
+  /** The script's `log.*` output, most recent entries up to the cap. */
+  readonly logs: readonly PineLogView[]
+  /** Log lines the run produced before the cap was applied. */
+  readonly logsTotal: number
+  readonly logsCapped: boolean
   readonly barsProcessed: number
   readonly elapsedMs: number
 }
@@ -351,6 +407,11 @@ export interface PineRunRequest {
   /** Input overrides by engine input id; absent keys keep script defaults. */
   readonly inputs: Readonly<Record<string, PineInputValue>>
   /**
+   * Strategy property overrides by engine property key; absent keys
+   * keep the script's declared values (the same contract as inputs).
+   */
+  readonly properties?: Readonly<Record<string, PineInputValue>>
+  /**
    * Library sources keyed by import path ("user/name/version"). There is
    * no library store yet, so the web client sends none and scripts that
    * import libraries fail compile with the engine's own message.
@@ -399,6 +460,8 @@ export interface PineDebugResult {
   readonly protocolVersion: number
   readonly meta: PineMetaView | undefined
   readonly inputs: readonly PineInputView[]
+  /** The strategy properties the debug run used; empty for studies. */
+  readonly properties: readonly PinePropertyView[]
   readonly errors: readonly PineErrorView[]
   readonly warnings: readonly string[]
   /** The halt, or null when the run reached its end without halting. */

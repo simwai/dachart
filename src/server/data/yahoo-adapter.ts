@@ -28,34 +28,30 @@ const YahooFinanceConstructor = YahooFinance as unknown as new () => YahooFinanc
 const yahooClient = new YahooFinanceConstructor()
 
 import type { SymbolHit } from "../../shared/api-types.js"
-import { SYMBOL_ID_PATTERN, type Candle, type CandleSource } from "../../shared/candle.js"
+import {
+  STOCK_TIMEFRAMES,
+  SYMBOL_ID_PATTERN,
+  timeframeMs,
+  type Candle,
+  type CandleSource,
+} from "../../shared/candle.js"
+import { withRetries } from "./async-helpers.js"
 import type { MarketDataAdapter } from "./market-data-adapter.js"
 
 const CALL_TIMEOUT_MS = 30_000
 const MAX_ATTEMPTS = 3
 const RETRY_DELAY_MS = 500
-const HISTORY_WINDOW_MS = 90 * 24 * 60 * 60 * 1000
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
-}
-
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`yahoo call timed out after ${timeoutMs}ms`))
-    }, timeoutMs)
-  })
-  try {
-    return await Promise.race([promise, timeout])
-  } finally {
-    if (timer) {
-      clearTimeout(timer)
-    }
-  }
+const DAY_MS = 24 * 60 * 60 * 1000
+// Yahoo refuses a window wider than the interval's retention, so each
+// timeframe's window stops a step short of the stated limit: 1m bars
+// reach back ~7 days, 15m ~60 days, hourly ~730 days, and daily bars
+// the full five years the stock charts have always shown (~1,260
+// rows, cheap because daily bars are few).
+const TIMEFRAME_WINDOWS: Readonly<Record<string, { interval: string; windowMs: number }>> = {
+  "1m": { interval: "1m", windowMs: 7 * DAY_MS - 3_600_000 },
+  "15m": { interval: "15m", windowMs: 60 * DAY_MS - 3_600_000 },
+  "1h": { interval: "60m", windowMs: 730 * DAY_MS - 3_600_000 },
+  "1d": { interval: "1d", windowMs: 5 * 365 * DAY_MS },
 }
 
 const chartPayloadSchema = z.object({ quotes: z.array(z.unknown()) })
@@ -70,7 +66,7 @@ const chartEntrySchema = z.object({
   date: z.date(),
 })
 
-function parseChartResult(raw: unknown, symbolId: string): Candle[] {
+function parseChartResult(raw: unknown, symbolId: string, timeframe: string): Candle[] {
   const payload = chartPayloadSchema.safeParse(raw)
   if (!payload.success) {
     throw new Error("yahoo chart payload has no quotes array")
@@ -89,7 +85,7 @@ function parseChartResult(raw: unknown, symbolId: string): Candle[] {
       close: parsed.data.close,
       volume: parsed.data.volume,
       symbolId,
-      timeframe: "1d",
+      timeframe,
       source: "yahoo",
     })
   }
@@ -136,24 +132,17 @@ export class YahooAdapter implements MarketDataAdapter {
     timeframe: string,
     limit?: number,
   ): Promise<Result<readonly Candle[], Error>> {
-    if (timeframe !== "1d") {
-      return err(new Error(`yahoo adapter serves daily candles only, not timeframe ${timeframe}`))
+    const spec = TIMEFRAME_WINDOWS[timeframe]
+    if (spec === undefined) {
+      return err(
+        new Error(
+          `yahoo adapter does not serve timeframe ${timeframe} (serves ${STOCK_TIMEFRAMES.join(", ")})`,
+        ),
+      )
     }
     const period2 = new Date()
-    const period1 = new Date(period2.getTime() - HISTORY_WINDOW_MS)
-    const attempted = await from(() =>
-      this._withRetries(async () =>
-        parseChartResult(
-          await yahooClient.chart(symbolId, {
-            period1,
-            period2,
-            interval: "1d",
-            return: "array",
-          }),
-          symbolId,
-        ),
-      ),
-    )
+    const period1 = new Date(period2.getTime() - spec.windowMs)
+    const attempted = await this._fetchWindow(symbolId, timeframe, spec.interval, period1, period2)
     if (!attempted.ok) {
       return attempted
     }
@@ -161,6 +150,36 @@ export class YahooAdapter implements MarketDataAdapter {
       return ok(attempted.value)
     }
     return ok(attempted.value.slice(Math.max(0, attempted.value.length - limit)))
+  }
+
+  // The page of bars ending at or before endMs: the window ending at
+  // endMs is fetched whole (Yahoo has no paging cursor) and the page
+  // is its newest `limit` bars whose bar end is at or before endMs.
+  // Near a timeframe's retention edge the window holds fewer bars
+  // than the page asked for, which the caller reads as exhaustion.
+  async fetchCandlesBefore(
+    symbolId: string,
+    timeframe: string,
+    endMs: number,
+    limit: number,
+  ): Promise<Result<readonly Candle[], Error>> {
+    const spec = TIMEFRAME_WINDOWS[timeframe]
+    const step = timeframeMs(timeframe)
+    if (spec === undefined || step === undefined) {
+      return err(
+        new Error(
+          `yahoo adapter does not serve timeframe ${timeframe} (serves ${STOCK_TIMEFRAMES.join(", ")})`,
+        ),
+      )
+    }
+    const period2 = new Date(endMs)
+    const period1 = new Date(endMs - spec.windowMs)
+    const attempted = await this._fetchWindow(symbolId, timeframe, spec.interval, period1, period2)
+    if (!attempted.ok) {
+      return attempted
+    }
+    const ended = attempted.value.filter((candle) => candle.timeMs + step <= endMs)
+    return ok(ended.slice(Math.max(0, ended.length - limit)))
   }
 
   async searchSymbols(query: string, limit: number): Promise<Result<readonly SymbolHit[], Error>> {
@@ -172,18 +191,36 @@ export class YahooAdapter implements MarketDataAdapter {
     return attempted.ok ? ok(attempted.value) : attempted
   }
 
+  private async _fetchWindow(
+    symbolId: string,
+    timeframe: string,
+    interval: string,
+    period1: Date,
+    period2: Date,
+  ): Promise<Result<readonly Candle[], Error>> {
+    return from(() =>
+      this._withRetries(async () =>
+        parseChartResult(
+          await yahooClient.chart(symbolId, {
+            period1,
+            period2,
+            interval,
+            return: "array",
+          }),
+          symbolId,
+          timeframe,
+        ),
+      ),
+    )
+  }
+
   private async _withRetries<T>(operation: () => Promise<T>): Promise<T> {
-    let lastError: Error = new Error("yahoo call did not run")
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-      try {
-        return await withTimeout(operation(), CALL_TIMEOUT_MS)
-      } catch (error) {
-        lastError = error instanceof Error ? error : new Error("yahoo call failed")
-        if (attempt < MAX_ATTEMPTS) {
-          await delay(RETRY_DELAY_MS * attempt)
-        }
-      }
-    }
-    throw lastError
+    return withRetries(operation, {
+      timeoutMs: CALL_TIMEOUT_MS,
+      maxAttempts: MAX_ATTEMPTS,
+      retryDelayMs: RETRY_DELAY_MS,
+      timeoutLabel: "yahoo",
+      errorLabel: "yahoo",
+    })
   }
 }
