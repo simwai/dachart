@@ -146,6 +146,49 @@ export const fundingHistoryQuerySchema = z.object({
   untilMs: z.coerce.number().int().positive(),
 })
 
+/**
+ * The fundamentals fields of one stock symbol, exactly as the source
+ * reported them. Every field is nullable because the source answers
+ * per symbol, not per contract: a field it carries no value for
+ * stays null and the client renders a dash, never an estimate.
+ */
+export interface StockFundamentalsData {
+  readonly currency: string | null
+  /** Latest price from the same quote, used only to place the 52-week range marker. */
+  readonly price: number | null
+  readonly marketCap: number | null
+  readonly trailingPe: number | null
+  readonly epsTtm: number | null
+  /** Dividend yield as a fraction (0.005 means 0.5%), as the source reports it. */
+  readonly dividendYield: number | null
+  readonly fiftyTwoWeekHigh: number | null
+  readonly fiftyTwoWeekLow: number | null
+  /** ISO calendar date (yyyy-mm-dd) of the next earnings report, when the source names one. */
+  readonly nextEarningsDate: string | null
+}
+
+export interface StockFundamentalsResponse extends StockFundamentalsData {
+  readonly symbolId: string
+  readonly source: "yahoo"
+  /** ISO timestamp of the server-side retrieval this block was built from. */
+  readonly fetchedAt: string
+}
+
+export const stockFundamentalsResponseSchema = z.object({
+  symbolId: z.string(),
+  source: z.literal("yahoo"),
+  fetchedAt: z.string(),
+  currency: z.string().nullable(),
+  price: z.number().nullable(),
+  marketCap: z.number().nullable(),
+  trailingPe: z.number().nullable(),
+  epsTtm: z.number().nullable(),
+  dividendYield: z.number().nullable(),
+  fiftyTwoWeekHigh: z.number().nullable(),
+  fiftyTwoWeekLow: z.number().nullable(),
+  nextEarningsDate: z.string().nullable(),
+})
+
 export type FundingHistoryQuery = z.infer<typeof fundingHistoryQuerySchema>
 
 export interface StreamSubscribeMessage {

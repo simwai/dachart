@@ -16,7 +16,9 @@ import { FundingStore } from "../src/server/data/funding-store.js"
 import { LiveStream } from "../src/server/data/live-stream.js"
 import type { MarketDataAdapter } from "../src/server/data/market-data-adapter.js"
 import { ScriptAlertRunner } from "../src/server/data/script-alert-runner.js"
+import { StockFundamentalsService } from "../src/server/data/stock-fundamentals-service.js"
 import { SymbolSearchService } from "../src/server/data/symbol-search-service.js"
+import { YahooAdapter } from "../src/server/data/yahoo-adapter.js"
 import { createDatabase, migrateDatabase, type Database } from "../src/server/db/client.js"
 import { LogMailer } from "../src/server/mail/mailer.js"
 import { ApiTokenService } from "../src/server/mcp/api-token-service.js"
@@ -289,6 +291,7 @@ describe("candles endpoint end parameter", () => {
       passwordResetService: new PasswordResetService(db, authService, new LogMailer()),
       feedbackService: new FeedbackService(db),
       roadmapService: new RoadmapService(db),
+      stockFundamentalsService: new StockFundamentalsService(new YahooAdapter()),
       publicBaseUrl: undefined,
       jwtSecret: "test-secret",
     })

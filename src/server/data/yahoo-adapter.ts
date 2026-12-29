@@ -22,12 +22,13 @@ interface YahooFinanceClient {
     options: { period1: Date; period2: Date; interval: string; return: string },
   ): Promise<unknown>
   search(query: string, options: { quotesCount: number; newsCount: number }): Promise<unknown>
+  quote(symbol: string): Promise<unknown>
 }
 
 const YahooFinanceConstructor = YahooFinance as unknown as new () => YahooFinanceClient
 const yahooClient = new YahooFinanceConstructor()
 
-import type { SymbolHit } from "../../shared/api-types.js"
+import type { StockFundamentalsData, SymbolHit } from "../../shared/api-types.js"
 import {
   resampleCandles,
   STOCK_TIMEFRAMES,
@@ -143,6 +144,60 @@ function parseSearchResult(raw: unknown): SymbolHit[] {
   return hits
 }
 
+// One quote call carries every fundamentals field the block shows,
+// so quoteSummary's heavier module machinery is not needed. A field
+// that is absent or unusable reads as undefined here and as null in
+// the result: the block shows a dash for it, never a guess.
+const optionalQuoteNumber = z.number().optional().catch(undefined)
+const optionalQuoteDate = z.date().optional().catch(undefined)
+
+const quotePayloadSchema = z.object({
+  currency: z.string().min(1).optional().catch(undefined),
+  regularMarketPrice: optionalQuoteNumber,
+  marketCap: optionalQuoteNumber,
+  trailingPE: optionalQuoteNumber,
+  epsTrailingTwelveMonths: optionalQuoteNumber,
+  dividendYield: optionalQuoteNumber,
+  trailingAnnualDividendYield: optionalQuoteNumber,
+  fiftyTwoWeekHigh: optionalQuoteNumber,
+  fiftyTwoWeekLow: optionalQuoteNumber,
+  earningsTimestamp: optionalQuoteDate,
+  earningsTimestampStart: optionalQuoteDate,
+})
+
+function finiteOrNull(value: number | undefined): number | null {
+  return value !== undefined && Number.isFinite(value) ? value : null
+}
+
+function parseQuoteResult(raw: unknown): StockFundamentalsData {
+  const payload = quotePayloadSchema.safeParse(raw)
+  if (!payload.success) {
+    throw new Error("yahoo quote payload does not match the expected shape")
+  }
+  const quote = payload.data
+  // Yahoo names the upcoming earnings date either directly or as the
+  // start of its estimate window. A date that has already passed is
+  // a stale leftover, not a next date, so it reads as missing.
+  const earnings = quote.earningsTimestampStart ?? quote.earningsTimestamp
+  const earningsDate =
+    earnings !== undefined && earnings.getTime() >= new Date().setUTCHours(0, 0, 0, 0)
+      ? earnings.toISOString().slice(0, 10)
+      : null
+  return {
+    currency: quote.currency ?? null,
+    price: finiteOrNull(quote.regularMarketPrice),
+    marketCap: finiteOrNull(quote.marketCap),
+    trailingPe: finiteOrNull(quote.trailingPE),
+    epsTtm: finiteOrNull(quote.epsTrailingTwelveMonths),
+    // The plain yield is the headline figure; the trailing annual
+    // yield is the same quantity on symbols that report only that.
+    dividendYield: finiteOrNull(quote.dividendYield ?? quote.trailingAnnualDividendYield),
+    fiftyTwoWeekHigh: finiteOrNull(quote.fiftyTwoWeekHigh),
+    fiftyTwoWeekLow: finiteOrNull(quote.fiftyTwoWeekLow),
+    nextEarningsDate: earningsDate,
+  }
+}
+
 export class YahooAdapter implements MarketDataAdapter {
   readonly source: CandleSource = "yahoo"
 
@@ -233,6 +288,13 @@ export class YahooAdapter implements MarketDataAdapter {
       this._withRetries(async () =>
         parseSearchResult(await yahooClient.search(query, { quotesCount: limit, newsCount: 0 })),
       ),
+    )
+    return attempted.ok ? ok(attempted.value) : attempted
+  }
+
+  async fetchFundamentals(symbolId: string): Promise<Result<StockFundamentalsData, Error>> {
+    const attempted = await from(() =>
+      this._withRetries(async () => parseQuoteResult(await yahooClient.quote(symbolId))),
     )
     return attempted.ok ? ok(attempted.value) : attempted
   }

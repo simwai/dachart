@@ -11,6 +11,7 @@ import authDe from "./locales/de/auth"
 import chartDe from "./locales/de/chart"
 import commonDe from "./locales/de/common"
 import feedbackDe from "./locales/de/feedback"
+import fundamentalsDe from "./locales/de/fundamentals"
 import layoutDe from "./locales/de/layout"
 import mcpDe from "./locales/de/mcp"
 import paperDe from "./locales/de/paper"
@@ -26,6 +27,7 @@ import authEn from "./locales/en/auth"
 import chartEn from "./locales/en/chart"
 import commonEn from "./locales/en/common"
 import feedbackEn from "./locales/en/feedback"
+import fundamentalsEn from "./locales/en/fundamentals"
 import layoutEn from "./locales/en/layout"
 import mcpEn from "./locales/en/mcp"
 import paperEn from "./locales/en/paper"
@@ -73,6 +75,7 @@ export const i18n = createI18n({
       chart: chartEn,
       common: commonEn,
       feedback: feedbackEn,
+      fundamentals: fundamentalsEn,
       layout: layoutEn,
       mcp: mcpEn,
       paper: paperEn,
@@ -90,6 +93,7 @@ export const i18n = createI18n({
       chart: chartDe,
       common: commonDe,
       feedback: feedbackDe,
+      fundamentals: fundamentalsDe,
       layout: layoutDe,
       mcp: mcpDe,
       paper: paperDe,

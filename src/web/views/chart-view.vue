@@ -60,6 +60,7 @@ import ChartPane from "../components/chart-pane.vue"
 import FeedbackDialog from "../components/feedback-dialog.vue"
 import LayoutBar from "../components/layout-bar.vue"
 import PineEditor from "../components/pine-editor.vue"
+import FundamentalsPanel from "../components/fundamentals-panel.vue"
 import TickerRow from "../components/ticker-row.vue"
 import WatchlistPanel from "../components/watchlist-panel.vue"
 import { useFullscreen } from "../composables/use-fullscreen"
@@ -1202,7 +1203,16 @@ function openAuth(mode: "sign-in" | "register"): void {
           @click="_toggleChartFullscreen"
         />
       </div>
-      <WatchlistPanel v-if="_isDesktop" @load="onWatchlistLoad" />
+      <!-- The right rail: the watchlist, with the active symbol's
+           fundamentals under it (the block renders only for stock
+           symbols, so a crypto layout's rail is the watchlist alone). -->
+      <div v-if="_isDesktop" class="rail-column flex w-60 shrink-0 flex-col gap-2">
+        <WatchlistPanel @load="onWatchlistLoad" />
+        <FundamentalsPanel
+          :symbol-id="_activePaneState?.symbolId"
+          :source="_activePaneState?.source"
+        />
+      </div>
     </div>
     <BottomPanel
       v-if="_panelEntries.length > 0"
@@ -1229,7 +1239,12 @@ function openAuth(mode: "sign-in" | "register"): void {
       overlay
       @load="onWatchlistLoad"
       @close="_watchlistOpen = false"
-    />
+    >
+      <FundamentalsPanel
+        :symbol-id="_activePaneState?.symbolId"
+        :source="_activePaneState?.source"
+      />
+    </WatchlistPanel>
     <PineEditor
       v-if="_pineOpen && !_isDesktop"
       overlay
@@ -1528,9 +1543,9 @@ function openAuth(mode: "sign-in" | "register"): void {
      instead of sizing itself by its content -- a stack taller than
      the window pushed the page into a scroll and a shorter one left
      the leftover height dead under the last pane. The grid's rows
-     share the area the same way its columns already do. The
-     watchlist keeps its content height beside the stretched grid
-     and scrolls internally once it outgrows the area. */
+     share the area the same way its columns already do. The right
+     rail keeps its content height beside the stretched grid and
+     scrolls internally once it outgrows the area. */
   .chart-view-main {
     height: 100dvh;
     min-height: 100dvh;
@@ -1547,7 +1562,7 @@ function openAuth(mode: "sign-in" | "register"): void {
     min-height: 0;
   }
 
-  .pane-area > aside {
+  .pane-area > .rail-column {
     align-self: flex-start;
     max-height: 100%;
     overflow-y: auto;
