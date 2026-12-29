@@ -58,6 +58,7 @@
   "name": "dachart",
   "private": true,
   "scripts": {
+    "bench:paper": "node --import @swc-node/register/esm-register scripts/paper-benchmark.ts",
     "build:server": "swc src/server src/shared -d dist-server --strip-leading-paths",
     "build:web": "vite build",
     "db:migrate": "node --import @swc-node/register/esm-register ./node_modules/typeorm/cli.js -d src/server/db/data-source.ts migration:run",
