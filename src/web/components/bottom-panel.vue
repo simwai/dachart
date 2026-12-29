@@ -7,6 +7,7 @@ import { useI18n } from "vue-i18n"
 import type { CandleSource } from "../../shared/candle.js"
 import type { PineCandle, PineRunResult, PineTableView } from "../../shared/pine.js"
 import type { TesterProperties } from "../../shared/tester-properties.js"
+import type { WfoConfig, WfoResultSummary } from "../../shared/wfo.js"
 import { DEFAULT_TESTER_RANGE, type TesterRangeSelection } from "../../shared/tester-range.js"
 import {
   buildPanelSections,
@@ -58,6 +59,16 @@ export interface TesterPanelEntry {
    * so the tester-selection publishing skips them.
    */
   readonly standalone?: boolean
+  /** The script source the walk-forward mode runs candidates from;
+   * absent = the entry cannot offer WFO. */
+  readonly scriptSource?: string | undefined
+  /** The pane's symbol, the identity WFO candidates execute on. */
+  readonly symbol?: string | undefined
+  /** The walk-forward config stored on the strategy's layout
+   * instance; absent = no WFO run configured yet. */
+  readonly wfoConfig?: WfoConfig | undefined
+  /** The headline summary of the instance's last WFO result. */
+  readonly wfoResultSummary?: WfoResultSummary | undefined
 }
 
 export interface TablesPanelEntry {
@@ -89,6 +100,8 @@ const emit = defineEmits<{
   pickSaved: [scriptId: string]
   testerRangeChange: [key: string, range: TesterRangeSelection]
   testerPropertiesChange: [key: string, properties: TesterProperties]
+  testerWfoConfigChange: [key: string, config: WfoConfig]
+  testerWfoResultSummaryChange: [key: string, summary: WfoResultSummary]
 }>()
 
 function loadSelection(layoutId: string | undefined): PanelSelection {
@@ -600,8 +613,14 @@ function onStrategyChange(event: Event): void {
           _activeTester.standalone ? undefined : (_activeTester.testerRange ?? DEFAULT_TESTER_RANGE)
         "
         :tester-properties="_activeTester.testerProperties"
+        :script-source="_activeTester.scriptSource"
+        :symbol="_activeTester.symbol"
+        :wfo-config="_activeTester.standalone ? undefined : _activeTester.wfoConfig"
+        :wfo-result-summary="_activeTester.standalone ? undefined : _activeTester.wfoResultSummary"
         @range-change="emit('testerRangeChange', _activeTester.key, $event)"
         @properties-change="emit('testerPropertiesChange', _activeTester.key, $event)"
+        @wfo-config-change="emit('testerWfoConfigChange', _activeTester.key, $event)"
+        @wfo-result-summary-change="emit('testerWfoResultSummaryChange', _activeTester.key, $event)"
       />
     </template>
     <PineTables

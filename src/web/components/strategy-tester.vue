@@ -9,6 +9,7 @@ import {
   PhGearSix,
   PhInfo,
   PhListBullets,
+  PhSteps,
   PhX,
 } from "@phosphor-icons/vue"
 import {
@@ -28,13 +29,15 @@ import {
   type FundingReport,
 } from "../../shared/funding.js"
 import type { CandleSource } from "../../shared/candle.js"
-import type {
-  PineCandle,
-  PineInputValue,
-  PinePropertyView,
-  PineRunResult,
-  PineTradeView,
+import {
+  toPineTimeframe,
+  type PineCandle,
+  type PineInputValue,
+  type PinePropertyView,
+  type PineRunResult,
+  type PineTradeView,
 } from "../../shared/pine.js"
+import type { WfoConfig, WfoResultSummary } from "../../shared/wfo.js"
 import { computeStrategyMetrics } from "../../shared/strategy-metrics.js"
 import {
   isTesterPropertyKey,
@@ -69,6 +72,7 @@ import {
 import { buildTesterReportPdf } from "../pine/tester-report-pdf"
 import { useAuthStore } from "../stores/auth-store"
 import SternFormula from "./stern-formula.vue"
+import WfoPanel from "./wfo-panel.vue"
 
 interface Props {
   result: PineRunResult
@@ -96,6 +100,18 @@ interface Props {
    * overrides for the session (standalone runs have no layout entry).
    */
   testerProperties?: TesterProperties | undefined
+  /**
+   * The strategy's script source, which the walk-forward mode runs
+   * its candidates from. Absent = the entry cannot offer WFO (its
+   * owner did not supply the source), so the button stays hidden.
+   */
+  scriptSource?: string | undefined
+  /** The pane's symbol, the run identity WFO candidates execute on. */
+  symbol?: string | undefined
+  /** The walk-forward config stored on the layout instance. */
+  wfoConfig?: WfoConfig | undefined
+  /** The headline summary of the instance's last WFO result. */
+  wfoResultSummary?: WfoResultSummary | undefined
 }
 
 const props = defineProps<Props>()
@@ -105,6 +121,8 @@ const { t } = useI18n()
 const emit = defineEmits<{
   rangeChange: [range: TesterRangeSelection]
   propertiesChange: [properties: TesterProperties]
+  wfoConfigChange: [config: WfoConfig]
+  wfoResultSummaryChange: [summary: WfoResultSummary]
 }>()
 
 const MAX_TRADE_ROWS = 200
@@ -135,6 +153,30 @@ const _resolution = computed(() =>
 const _window = computed(() =>
   _resolution.value.status === "ok" ? _resolution.value.window : undefined,
 )
+
+// Walk-forward is a mode beside the normal tester view: the same
+// panel, the same instance, but the batch procedure owns the body
+// while it is open. Its data window is the tester's resolved range,
+// so a WFO run measures exactly the window the tester is showing.
+const _wfoOpen = ref(false)
+const _wfoCandles = computed<readonly PineCandle[]>(() => {
+  if (props.candles === undefined) {
+    return []
+  }
+  return _window.value === undefined
+    ? props.candles
+    : (candlesInWindow(props.candles, _window.value) ?? [])
+})
+
+// The WFO mode replaces the tester body, which unmounts the equity
+// chart's container; coming back must rebuild the chart on the fresh
+// node instead of leaving it bound to the detached one.
+watch(_wfoOpen, (open) => {
+  if (!open) {
+    destroyEquityChart()
+    void nextTick(syncEquityChart)
+  }
+})
 
 // The range filters the finished run, so the strategy's calculation
 // keeps its full warm-up; only trades entered inside the window are
@@ -1011,6 +1053,18 @@ onUnmounted(destroyEquityChart)
         </h3>
         <span class="flex items-center gap-1">
           <button
+            v-if="props.scriptSource !== undefined"
+            type="button"
+            class="flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            data-testid="tester-wfo-button"
+            :aria-label="t('tester.wfo.openButton')"
+            :title="t('tester.wfo.openButton')"
+            @click="_wfoOpen = !_wfoOpen"
+          >
+            <PhSteps :size="14" aria-hidden="true" />
+            <span class="max-[480px]:hidden">{{ t("tester.wfo.openButton") }}</span>
+          </button>
+          <button
             v-if="_hasProperties"
             type="button"
             class="flex min-h-8 items-center rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
@@ -1155,12 +1209,34 @@ onUnmounted(destroyEquityChart)
         </span>
       </div>
     </header>
+    <WfoPanel
+      v-if="_wfoOpen && props.scriptSource !== undefined"
+      :source="props.scriptSource"
+      :symbol="props.symbol ?? props.symbolId ?? ''"
+      :timeframe="props.timeframe ?? ''"
+      :pine-timeframe="toPineTimeframe(props.timeframe ?? '') ?? ''"
+      :candles="_wfoCandles"
+      :inputs="props.result.inputs"
+      :properties-views="props.result.properties"
+      :properties-overrides="props.testerProperties"
+      :symbol-id="props.symbolId"
+      :candle-source="props.source"
+      :heading="props.heading ?? props.result.meta?.title"
+      :initial-config="props.wfoConfig"
+      :stored-summary="props.wfoResultSummary"
+      @config-change="emit('wfoConfigChange', $event)"
+      @result-summary="emit('wfoResultSummaryChange', $event)"
+      @close="_wfoOpen = false"
+    />
     <!-- On the phone the bottom panel itself is the scroll
          container (it caps at its snap height), so this wrapper
          must not trap a second scroll region inside it; the cap
          below only governs the wider layouts, where the panel is
          in the page flow. -->
-    <div class="overflow-y-auto max-[768px]:overflow-visible min-[769px]:max-h-[52vh]">
+    <div
+      v-if="!_wfoOpen"
+      class="overflow-y-auto max-[768px]:overflow-visible min-[769px]:max-h-[52vh]"
+    >
       <div class="flex flex-col gap-1.5 min-[769px]:gap-3">
         <div
           ref="container"

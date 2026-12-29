@@ -31,6 +31,7 @@ import { FUNDING_SOURCES, timeframeMs, type SymbolRef } from "../../shared/candl
 import { PINE_PROTOCOL_VERSION, toPineTimeframe, type PineRunResult } from "../../shared/pine.js"
 import type { TesterRangeSelection } from "../../shared/tester-range.js"
 import { toPropertyOverrideRecord, type TesterProperties } from "../../shared/tester-properties.js"
+import type { WfoConfig, WfoResultSummary } from "../../shared/wfo.js"
 import {
   gridColumns,
   LEGACY_STUDY_ID,
@@ -153,6 +154,10 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
           source: FUNDING_SOURCES.includes(pane.source) ? pane.source : undefined,
           testerRange: study.testerRange,
           testerProperties: study.testerProperties,
+          scriptSource: study.source,
+          symbol: pane.symbolId,
+          wfoConfig: study.wfoConfig,
+          wfoResultSummary: study.wfoResultSummary,
         })
       }
     }
@@ -263,6 +268,8 @@ async function runSavedStrategy(scriptId: string, properties?: TesterProperties)
     symbolId: FUNDING_SOURCES.includes(pane.source) ? pane.symbolId : undefined,
     source: FUNDING_SOURCES.includes(pane.source) ? pane.source : undefined,
     testerProperties: properties,
+    scriptSource: script.source,
+    symbol: pane.symbolId,
     standalone: true,
   }
 }
@@ -310,6 +317,42 @@ function onTesterRangeChange(key: string, range: TesterRangeSelection): void {
         : { ...study },
     ),
   })
+}
+
+/**
+ * A walk-forward config or result summary belongs to the strategy
+ * instance it was measured on, written back like the tester range:
+ * the layout carries the config and the headline, the fold record
+ * itself stays in the computing device's IndexedDB. Standalone keys
+ * name no pane instance and are ignored, as with the range.
+ */
+function updateTesterInstance(
+  key: string,
+  patch: (study: PaneStudyInstance) => PaneStudyInstance,
+): void {
+  const separator = key.indexOf(":")
+  if (separator < 0) {
+    return
+  }
+  const paneIndex = Number(key.slice(0, separator))
+  const instanceId = key.slice(separator + 1)
+  const pane = layout.panes[paneIndex]
+  if (!pane || !Number.isInteger(paneIndex)) {
+    return
+  }
+  layout.updatePane(paneIndex, {
+    studies: studiesOfPane(pane).map((study) =>
+      studyInstanceId(study) === instanceId ? patch({ ...study, id: instanceId }) : { ...study },
+    ),
+  })
+}
+
+function onTesterWfoConfigChange(key: string, config: WfoConfig): void {
+  updateTesterInstance(key, (study) => ({ ...study, wfoConfig: config }))
+}
+
+function onTesterWfoResultSummaryChange(key: string, summary: WfoResultSummary): void {
+  updateTesterInstance(key, (study) => ({ ...study, wfoResultSummary: summary }))
 }
 
 /**
@@ -1107,6 +1150,8 @@ function openAuth(mode: "sign-in" | "register"): void {
       @pick-saved="runSavedStrategy"
       @tester-range-change="onTesterRangeChange"
       @tester-properties-change="onTesterPropertiesChange"
+      @tester-wfo-config-change="onTesterWfoConfigChange"
+      @tester-wfo-result-summary-change="onTesterWfoResultSummaryChange"
     />
     <PineEditor v-if="_isDesktop" @applied="onPineRunApplied" />
     <ResultsView v-if="_resultsOpen" @close="_resultsOpen = false" @open-mcp="openMcp" />
