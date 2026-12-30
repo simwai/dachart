@@ -11,6 +11,7 @@ import { from } from "super-result"
 import type { Candle } from "../../shared/candle.js"
 import {
   buildDrawingRenderItems,
+  channelOffsetForPoint,
   DEFAULT_DRAWING_COLOR,
   FIB_LABEL_MIN_PITCH_PX,
   hitTestDrawingItems,
@@ -20,8 +21,10 @@ import {
   type Drawing,
   type DrawingAnchor,
   type DrawingPart,
+  type DrawingRenderItem,
   type DrawingView,
 } from "../../shared/drawing.js"
+import { i18n } from "../i18n"
 import type { DrawingTool } from "../stores/drawing-store"
 import { ManualDrawingsPrimitive, type ManualDrawingStore } from "./manual-drawings"
 
@@ -93,6 +96,12 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
   let draft: Drawing | undefined
   /** True once the first click of a click-click creation has landed. */
   let draftAwaitingSecondClick = false
+  /** The channel is the one three-click tool: stage 1 places the base
+   * line's anchors, stage 2 only sets the offset. */
+  let draftStage: 1 | 2 = 1
+  /** Hit targets exclude locked drawings (they render but take no
+   * pointer input); the paint items keep everything visible. */
+  let hitItems: readonly DrawingRenderItem[] = []
   let draftStartPixel: { x: number; y: number } | undefined
   // Pointer drags run against a local render-only override map and are
   // emitted once, on pointerup.
@@ -208,7 +217,13 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       height: container.clientHeight,
       showFibLabels: barSpacing >= FIB_LABEL_MIN_PITCH_PX,
     }
-    store.items = buildDrawingRenderItems(renderedDrawings(), view, host.selectedId())
+    const rendered = renderedDrawings()
+    store.items = buildDrawingRenderItems(rendered, view, host.selectedId())
+    hitItems = buildDrawingRenderItems(
+      rendered.filter((drawing) => drawing.locked !== true),
+      view,
+      host.selectedId(),
+    )
     primitive.requestRedraw()
   }
 
@@ -354,6 +369,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
   function cancelDraft(): void {
     draft = undefined
     draftAwaitingSecondClick = false
+    draftStage = 1
     draftStartPixel = undefined
     lastDraftAnchor = undefined
     applyInteractionLock()
@@ -365,19 +381,77 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       return
     }
     const first = draft.anchors[0]
-    // A position's second anchor only sets the box width; its price
-    // stays on the entry line wherever the second click lands.
-    const second: DrawingAnchor =
-      draft.kind === "position-long" || draft.kind === "position-short"
-        ? { timeMs: anchor.timeMs, price: first.price }
-        : anchor
-    const finished: Drawing = { ...draft, anchors: [first, second] }
+    let finished: Drawing
+    if (draft.kind === "parallel-channel") {
+      // The third click never becomes an anchor: it only sets the
+      // offset, so the finished channel is base line + offset.
+      const second = draft.anchors[1]
+      finished = {
+        ...draft,
+        anchors: [first, second],
+        channelOffset: channelOffsetForPoint(first, second, anchor),
+      }
+    } else {
+      // A position's second anchor only sets the box width; its price
+      // stays on the entry line wherever the second click lands.
+      const second: DrawingAnchor =
+        draft.kind === "position-long" || draft.kind === "position-short"
+          ? { timeMs: anchor.timeMs, price: first.price }
+          : anchor
+      finished = { ...draft, anchors: [first, second] }
+    }
     draft = undefined
     draftAwaitingSecondClick = false
+    draftStage = 1
     draftStartPixel = undefined
     lastDraftAnchor = undefined
     applyInteractionLock()
     host.emitAdd(finished)
+    refreshItems()
+  }
+
+  /** One placement click: two-click tools finish here, the channel
+   * first advances to its offset stage. */
+  function advanceDraft(anchor: DrawingAnchor): void {
+    if (!draft) {
+      return
+    }
+    if (draft.kind === "parallel-channel" && draftStage === 1) {
+      draft = { ...draft, anchors: [draft.anchors[0], anchor], channelOffset: 0 }
+      draftStage = 2
+      draftAwaitingSecondClick = true
+      lastDraftAnchor = anchor
+      refreshItems()
+      return
+    }
+    completeDraft(anchor)
+  }
+
+  /** Tools whose whole geometry is one point place on the first
+   * click; there is no second anchor to wait for. */
+  function isSingleClickTool(
+    tool: DrawingTool,
+  ): tool is "horizontal-line" | "horizontal-ray" | "vertical-line" | "text" {
+    return (
+      tool === "horizontal-line" ||
+      tool === "horizontal-ray" ||
+      tool === "vertical-line" ||
+      tool === "text"
+    )
+  }
+
+  function placeSingleClick(tool: DrawingTool, anchor: DrawingAnchor): void {
+    if (!isSingleClickTool(tool)) {
+      return
+    }
+    host.emitAdd({
+      id: crypto.randomUUID(),
+      paneIndex: host.paneIndex(),
+      kind: tool,
+      anchors: [anchor, anchor],
+      color: DEFAULT_DRAWING_COLOR,
+      ...(tool === "text" ? { text: i18n.global.t("tools.drawing.newText") } : {}),
+    })
     refreshItems()
   }
 
@@ -388,7 +462,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
     const anchor = pixelToAnchor(event.clientX - rect.left, event.clientY - rect.top)
     if (anchor) {
-      completeDraft(anchor)
+      advanceDraft(anchor)
     }
   }
 
@@ -396,7 +470,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     // Same coarse-pointer widening as selection: a finger wiping across
     // the chart gets the same forgiving slop as a finger tapping one.
     const tolerance = erasePointerType === "touch" || erasePointerType === "pen" ? 3 : 1
-    const hits = hitTestDrawingItemsAlongSegment(store.items, x1, y1, x2, y2, tolerance)
+    const hits = hitTestDrawingItemsAlongSegment(hitItems, x1, y1, x2, y2, tolerance)
     for (const id of hits) {
       if (erasedThisDrag.has(id)) {
         continue
@@ -466,8 +540,12 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       return
     }
     if (tool !== "cursor") {
+      if (isSingleClickTool(tool)) {
+        placeSingleClick(tool, anchor)
+        return
+      }
       if (draft && draftAwaitingSecondClick) {
-        completeDraft(anchor)
+        advanceDraft(anchor)
         return
       }
       if (!draft) {
@@ -482,6 +560,9 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
           ...(tool === "position-long" || tool === "position-short"
             ? positionDefaults(tool, anchor.price)
             : {}),
+          // The schema requires the offset from the start; stage 2
+          // replaces this placeholder with the real one.
+          ...(tool === "parallel-channel" ? { channelOffset: 0 } : {}),
         }
         draftStartPixel = { x, y }
         ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -493,7 +574,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     // A finger needs a wider hit slop than a mouse or drawings cannot
     // be selected on the phone at all; the visuals stay the same size.
     const tolerance = event.pointerType === "touch" || event.pointerType === "pen" ? 3 : 1
-    const hit = hitTestDrawingItems(store.items, x, y, tolerance)
+    const hit = hitTestDrawingItems(hitItems, x, y, tolerance)
     if (!hit) {
       host.emitSelect(undefined)
       return
@@ -526,6 +607,11 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     }
     if (isPosition && drag.part === "stop") {
       return { ...original, stopPrice: current.price }
+    }
+    if (drag.part === "offset" && original.kind === "parallel-channel") {
+      // The offset handle re-derives the offset from the pointer,
+      // exactly like the channel's third placement click.
+      return { ...original, channelOffset: channelOffsetForPoint(first, second, current) }
     }
     if (drag.part === "body") {
       const deltaTime = current.timeMs - drag.start.timeMs
@@ -612,7 +698,16 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       const anchor = pixelToAnchor(x, y)
       if (anchor) {
         lastDraftAnchor = anchor
-        draft = { ...draft, anchors: [draft.anchors[0], anchor] }
+        if (draft.kind === "parallel-channel" && draftStage === 2) {
+          // Stage 2 moves no anchor: the pointer only widens or
+          // narrows the channel against its fixed base line.
+          draft = {
+            ...draft,
+            channelOffset: channelOffsetForPoint(draft.anchors[0], draft.anchors[1], anchor),
+          }
+        } else {
+          draft = { ...draft, anchors: [draft.anchors[0], anchor] }
+        }
         refreshItems()
       }
       return
@@ -647,7 +742,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       if (moved) {
         const anchor = pixelToAnchor(x, y)
         if (anchor) {
-          completeDraft(anchor)
+          advanceDraft(anchor)
           return
         }
       }
@@ -686,7 +781,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       // Enter finishes the drawing where the preview currently ends,
       // the keyboard twin of the second click.
       event.preventDefault()
-      completeDraft(lastDraftAnchor)
+      advanceDraft(lastDraftAnchor)
       return
     }
     if (event.key === "Escape") {

@@ -11,7 +11,21 @@ import { SAVE_DEBOUNCE_MS, type SaveState } from "./layout-store"
 export type { SaveState }
 
 export type DrawingTool =
-  "cursor" | "trendline" | "ray" | "fib" | "position-long" | "position-short" | "brush" | "eraser"
+  | "cursor"
+  | "trendline"
+  | "ray"
+  | "extended-line"
+  | "horizontal-line"
+  | "horizontal-ray"
+  | "vertical-line"
+  | "parallel-channel"
+  | "rectangle"
+  | "text"
+  | "fib"
+  | "position-long"
+  | "position-short"
+  | "brush"
+  | "eraser"
 
 export const useDrawingStore = defineStore("drawing", () => {
   const _layoutId = ref<string | undefined>(undefined)
