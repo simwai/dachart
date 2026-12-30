@@ -69,7 +69,6 @@ import {
 import { CHART_THEME } from "../chart-theme"
 import { useLayoutMode } from "../composables/use-layout-mode"
 import { LegendGestureTracker } from "../legend-gesture"
-import { symbolStreamStatus } from "../stream-freshness"
 import type { AxisMenuRequest, ScaleSettings } from "./candle-chart.vue"
 import { closedRunCandles, hideDrawingsAfterCutoff, truncateCandles } from "../pine/replay"
 import { runPaneStudies } from "../pine/run-pane-studies"
@@ -318,34 +317,6 @@ const _windowBar = computed<HoverBar | undefined>(() => {
   }
 })
 
-// The dot answers for this pane's symbol alone: the socket being
-// live says nothing about a quiet symbol, so freshness is judged
-// from this stream's last tick. The clock ref re-evaluates it once
-// a second so a symbol that goes quiet greys out on its own.
-const _nowMs = ref(Date.now())
-const _streamStatus = computed(() =>
-  symbolStreamStatus(market.streamState, market.lastTickAtFor(props.pane), _nowMs.value),
-)
-const _isLive = computed(() => _streamStatus.value === "live")
-const _liveTitle = computed(() => {
-  if (_streamStatus.value === "live") {
-    return t("chart.live.live")
-  }
-  if (_streamStatus.value === "stale") {
-    return t("chart.live.noTicks", { symbol: props.pane.symbolId })
-  }
-  return market.streamState
-})
-const _liveAriaLabel = computed(() => {
-  if (_streamStatus.value === "live") {
-    return t("chart.live.liveData")
-  }
-  if (_streamStatus.value === "stale") {
-    return t("chart.live.noRecentTicks", { symbol: props.pane.symbolId })
-  }
-  return t("chart.live.streamState", { state: market.streamState })
-})
-
 const { isPhone: _isPhone } = useLayoutMode()
 
 // On a phone the chart fills the pane's leftover height (fill-height),
@@ -363,7 +334,6 @@ const _sectionEl = ref<HTMLElement | undefined>(undefined)
 const _paneHeight = ref(0)
 const _stackBudget = ref(0)
 let _paneObserver: ResizeObserver | undefined
-let _liveClock: ReturnType<typeof setInterval> | undefined
 const _observedChildren = new Set<Element>()
 
 // The stack lives under a hard total at every size -- the pane
@@ -445,9 +415,6 @@ onMounted(() => {
   }
   observePaneChildren()
   measureStackBudget()
-  _liveClock = setInterval(() => {
-    _nowMs.value = Date.now()
-  }, 1000)
 })
 
 onUpdated(() => {
@@ -458,10 +425,6 @@ onUpdated(() => {
 onBeforeUnmount(() => {
   _paneObserver?.disconnect()
   _legendGesture.dispose()
-  if (_liveClock) {
-    clearInterval(_liveClock)
-    _liveClock = undefined
-  }
 })
 
 /** One study instance as the pane renders it: layout entry + its run. */
@@ -1901,11 +1864,6 @@ function onBarPick(timeMs: number): void {
               :plot-candles="_instances.length > 0 ? _plotCandles : undefined"
               :plot-scale-assignments="_instances.length > 0 ? _mainScaleAssignments : undefined"
               :plot-candles-by-series="_instances.length > 0 ? _mainPlotCandles : undefined"
-              :live-status="
-                props.pane.source !== 'yahoo'
-                  ? { active: _isLive, title: _liveTitle, ariaLabel: _liveAriaLabel }
-                  : undefined
-              "
               :graphics-items="_instances.length > 0 ? _mainGraphicsItems : undefined"
               :graphics-bar-times="_barTimes"
               :trade-markers="_tradeMarkers"

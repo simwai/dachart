@@ -1,10 +1,10 @@
 import type { StreamState } from "./stores/market-store"
 
 /**
- * Per-symbol stream freshness for the pane toolbar's live dot. The
- * socket's global state says nothing about one symbol: a quiet pair
- * can stop ticking while every other symbol streams on, so the dot
- * is judged from the last tick of the pane's own stream.
+ * Per-symbol stream freshness. The socket's global state says
+ * nothing about one symbol: a quiet pair can stop ticking while
+ * every other symbol streams on, so freshness is judged from the
+ * last tick of the pane's own stream.
  */
 
 /** A symbol counts as live while its last tick is at most this old. */

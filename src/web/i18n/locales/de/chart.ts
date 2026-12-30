@@ -79,13 +79,6 @@ export default {
       "Yahoo liefert für Aktien keine {timeframe}-Kerzen — verfügbar: 1m, 15m, 1h, 1d.",
     debugHalt: "Debug-Stopp",
   },
-  live: {
-    live: "Live",
-    noTicks: "Keine Ticks für {symbol}",
-    liveData: "Live-Daten",
-    noRecentTicks: "Keine aktuellen Ticks für {symbol}",
-    streamState: "Stream {state}",
-  },
   axisMenu: {
     price: "Preisachsen-Menü",
     time: "Zeitachsen-Menü",

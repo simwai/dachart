@@ -2,8 +2,8 @@
  * Where the DaChart watermark sits inside a chart pane: the plot's
  * bottom-left corner, the one corner nothing else parks in. The top
  * left carries the legend and the OHLC line, the top right the axis
- * tags and pane buttons, and the bottom right the last-value tag and
- * the live dot; the bottom left is free on every pane.
+ * tags and pane buttons, and the bottom right the last-value tag;
+ * the bottom left is free on every pane.
  *
  * The insets are fixed numbers, chosen once, because the mark used
  * to be re-anchored from the chart's live geometry on every tick:

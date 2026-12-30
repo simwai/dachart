@@ -79,13 +79,6 @@ export default {
       "Yahoo does not serve {timeframe} bars for stocks — available: 1m, 15m, 1h, 1d.",
     debugHalt: "Debug halt",
   },
-  live: {
-    live: "Live",
-    noTicks: "No ticks for {symbol}",
-    liveData: "Live data",
-    noRecentTicks: "No recent ticks for {symbol}",
-    streamState: "Stream {state}",
-  },
   axisMenu: {
     price: "Price axis menu",
     time: "Time axis menu",

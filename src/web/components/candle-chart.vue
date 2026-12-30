@@ -115,13 +115,6 @@ interface Props {
    * run's bars, not the first study's. */
   plotCandlesBySeries?: ReadonlyMap<PineSeriesView, readonly PineCandle[]> | undefined
   /**
-   * The pane symbol's stream freshness, drawn as a dot in the plot's
-   * bottom-right corner: inside the chart it stays with the pane it
-   * describes, clear of the axis chips on its right and the time axis
-   * below. Absent for panes whose market has no stream to report.
-   */
-  liveStatus?: { active: boolean; title: string; ariaLabel: string } | undefined
-  /**
    * The DaChart watermark engraved in the plot's bottom-left
    * corner: small, monochrome and quiet against the background, the
    * way an etched maker's mark sits on glass. Absent on helper
@@ -198,8 +191,6 @@ let _countdownTimer: ReturnType<typeof setInterval> | undefined
 const _countdownText = ref("")
 const _countdownTop = ref(0)
 const _countdownWidth = ref(0)
-const _liveDotRight = ref(0)
-const _liveDotBottom = ref(0)
 // The watermark's left inset is a fixed number (see
 // watermark-insets): it depends only on pane-level state -- the
 // price scale's side -- never on the chart's live geometry, so ticks
@@ -1286,17 +1277,6 @@ function syncAxisWidth(): void {
     _lastAxisWidth = width
     emit("axisWidth", width)
   }
-  // The live dot parks inside the plot's bottom-right corner: one
-  // axis width plus a gap from the right edge keeps it clear of the
-  // last-value chip and the countdown (both live on the axis strip),
-  // and the strip below the plot -- the container's remainder under
-  // the pane height -- plus a gap keeps it off the time axis.
-  const paneHeight = _chart.panes()[0]?.getHeight() ?? 0
-  const containerHeight = container.value?.clientHeight ?? 0
-  if (paneHeight > 0 && containerHeight > paneHeight) {
-    _liveDotRight.value = width + 8
-    _liveDotBottom.value = containerHeight - paneHeight + 6
-  }
 }
 
 const PRICE_SCALE_MODES = {
@@ -1631,21 +1611,6 @@ onUnmounted(() => {
     >
       {{ _countdownText }}
     </span>
-    <span
-      v-if="props.liveStatus"
-      class="live-status"
-      data-testid="live-status"
-      role="status"
-      :title="props.liveStatus.title"
-      :aria-label="props.liveStatus.ariaLabel"
-      :style="{ right: `${_liveDotRight}px`, bottom: `${_liveDotBottom}px` }"
-    >
-      <span
-        class="inline-block h-1.5 w-1.5 rounded-full"
-        :class="props.liveStatus.active ? 'bg-long' : 'bg-muted'"
-      />
-      <span class="sr-only">{{ props.liveStatus.title }}</span>
-    </span>
   </div>
 </template>
 
@@ -1710,16 +1675,6 @@ onUnmounted(() => {
   font-size: var(--text-caption);
   line-height: 16px;
   text-align: center;
-  pointer-events: none;
-}
-
-/* The stream dot reports; it never intercepts: chart gestures pass
-   through it, and its meaning rides the title and the status role. */
-.live-status {
-  position: absolute;
-  z-index: 5;
-  display: flex;
-  padding: 4px;
   pointer-events: none;
 }
 </style>
