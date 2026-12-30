@@ -92,7 +92,6 @@ describe("buildTradeMarkers", () => {
   it("marks a long exit as a mint circle above its bar's high, on the side opposite its entry, naming the close and its P&L", () => {
     const [, exit] = buildTradeMarkers(result([trade({ pnl: 25.5 })]), {
       candles: CANDLES,
-      showExitLabels: true,
     })
     expect(exit).toMatchObject({
       timeMs: 2_000,
@@ -107,24 +106,23 @@ describe("buildTradeMarkers", () => {
   it("uses the exit id when the strategy names one, and signs a losing P&L", () => {
     const [, exit] = buildTradeMarkers(result([trade({ exitId: "Stop Loss", pnl: -40 })]), {
       candles: CANDLES,
-      showExitLabels: true,
     })
     expect(exit).toMatchObject({ shape: "circle", text: "Stop Loss (-40.00)" })
   })
 
-  it("hides the exit tags by default while the entry tags stay", () => {
+  it("names every exit by default: no trade point is left without its tag", () => {
     const [entry, exit] = buildTradeMarkers(result([trade({ entryId: "Breakout", pnl: 25.5 })]), {
       candles: CANDLES,
     })
     expect(entry?.text).toBe("Breakout")
-    expect(exit?.text).toBe("")
+    expect(exit?.text).toBe("Close Long (+25.50)")
     expect(exit?.shape).toBe("circle")
   })
 
-  it("compacts the engine's verbose close name when exit tags are shown", () => {
+  it("compacts the engine's verbose close name", () => {
     const [, exit] = buildTradeMarkers(
       result([trade({ exitId: "Close entry(s) order Short", direction: "short", pnl: 143.36 })]),
-      { candles: CANDLES, showExitLabels: true },
+      { candles: CANDLES },
     )
     expect(exit?.text).toBe("Close Short (+143.36)")
   })
@@ -132,7 +130,6 @@ describe("buildTradeMarkers", () => {
   it("mirrors the sides, anchors and colours for a short trade", () => {
     const [entry, exit] = buildTradeMarkers(result([trade({ direction: "short", pnl: -5 })]), {
       candles: CANDLES,
-      showExitLabels: true,
     })
     expect(entry).toMatchObject({
       anchorPrice: 112,
@@ -190,7 +187,7 @@ describe("buildTradeMarkers", () => {
           pnl: -2,
         }),
       ]),
-      { candles: CANDLES, showExitLabels: true },
+      { candles: CANDLES },
     )
     const onSharedBar = markers.filter((marker) => marker.timeMs === 2_000)
     expect(onSharedBar).toHaveLength(2)
@@ -212,23 +209,19 @@ describe("buildTradeMarkers", () => {
     expect(exit?.text).not.toBe(entry?.text)
   })
 
-  it("keeps every glyph and blanks every text when the labels are hidden", () => {
-    const fixture = result([trade({ entryId: "Breakout", exitId: "Stop Loss", pnl: -40 })], {
-      size: 1,
-      avgPrice: 100,
-      entryTimeMs: 5_000,
-    })
-    const shown = buildTradeMarkers(fixture, { candles: CANDLES })
-    const hidden = buildTradeMarkers(fixture, { showLabels: false, candles: CANDLES })
-    expect(shown.length).toBeGreaterThan(0)
-    expect(hidden).toEqual(shown.map((marker) => ({ ...marker, text: "" })))
-    expect(hidden.every((marker) => marker.text === "")).toBe(true)
-  })
-
-  it("treats an absent or true option as shown", () => {
-    const fixture = result([trade()])
-    expect(buildTradeMarkers(fixture, {})).toEqual(buildTradeMarkers(fixture))
-    expect(buildTradeMarkers(fixture, { showLabels: true })).toEqual(buildTradeMarkers(fixture))
+  it("labels every entry and exit of a several-hundred-trade run, with no cap", () => {
+    const trades: PineTradeView[] = Array.from({ length: 400 }, (_, index) =>
+      trade({
+        id: `t-${index}`,
+        direction: index % 2 === 0 ? "long" : "short",
+        entryTimeMs: (index * 2 + 1) * 1_000,
+        exitTimeMs: (index * 2 + 2) * 1_000,
+        pnl: index - 200,
+      }),
+    )
+    const markers = buildTradeMarkers(result(trades, { size: 1, avgPrice: 100, entryTimeMs: 1 }))
+    expect(markers).toHaveLength(400 * 2 + 1)
+    expect(markers.every((marker) => marker.text.length > 0)).toBe(true)
   })
 
   it("drops the entry tag when the script names the entry with its own label", () => {

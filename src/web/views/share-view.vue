@@ -180,7 +180,6 @@ function buildPaneModel(pane: PublishedPane): PaneModel {
           ? render.openPosition
           : undefined
       return buildTradeMarkersFromParts(render.meta, trades, openPosition, {
-        showExitLabels: study.showOrderLabels === true,
         candles: render.candles,
         drawings: render.drawings,
       })

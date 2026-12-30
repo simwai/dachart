@@ -40,7 +40,6 @@ export const publishedStudySchema = z.object({
   name: z.string().min(1).max(120),
   meta: pineMetaViewSchema.optional(),
   declaredScale: z.enum(["left", "right", "none"]).optional(),
-  showOrderLabels: z.boolean().optional(),
   // The tester window the owner measured this study over, so the
   // shared view clips its markers to the same window and labels it.
   testerRange: testerRangeSelectionSchema.optional(),

@@ -143,7 +143,7 @@ describe("study instances", () => {
     }
   })
 
-  it("round-trips the per-instance order-labels choice, absent stays absent", () => {
+  it("loads a layout written when the order-labels choice existed, dropping the dead field", () => {
     const parsed = parsePaneState({
       ...BASE_PANE,
       studies: [
@@ -154,8 +154,8 @@ describe("study instances", () => {
     expect(parsed).toBeDefined()
     if (parsed) {
       const studies = studiesOfPane(parsed)
-      expect(studies[0]?.showOrderLabels).toBe(false)
-      expect(studies[1]?.showOrderLabels).toBeUndefined()
+      expect(studies.map((study) => study.id)).toEqual(["a", "b"])
+      expect(studies[0]).not.toHaveProperty("showOrderLabels")
     }
   })
 

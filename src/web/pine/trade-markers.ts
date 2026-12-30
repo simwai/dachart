@@ -164,7 +164,7 @@ function entryBarResolver(
   }
 }
 
-function entryMarker(trade: PineTradeView, showTag: boolean, bars: BarLookup): TradeMarker {
+function entryMarker(trade: PineTradeView, named: boolean, bars: BarLookup): TradeMarker {
   const long = trade.direction === "long"
   const placement = long ? "below" : "above"
   return {
@@ -178,7 +178,7 @@ function entryMarker(trade: PineTradeView, showTag: boolean, bars: BarLookup): T
     placement,
     shape: long ? "arrowUp" : "arrowDown",
     color: long ? LONG_ENTRY_COLOR : SHORT_ENTRY_COLOR,
-    text: showTag ? (trade.entryId ?? i18n.global.t("results.markers.entry")) : "",
+    text: named ? "" : (trade.entryId ?? i18n.global.t("results.markers.entry")),
   }
 }
 
@@ -193,7 +193,7 @@ function entryMarker(trade: PineTradeView, showTag: boolean, bars: BarLookup): T
 // side -- the next entry of a reversal -- is the marker unit placer's
 // problem: it stacks whole units outward, so a stacked entry and exit
 // stay legible.
-function exitMarker(trade: PineTradeView, showExitLabels: boolean, bars: BarLookup): TradeMarker {
+function exitMarker(trade: PineTradeView, bars: BarLookup): TradeMarker {
   const label = compactExitLabel(trade.exitId, trade.direction)
   const long = trade.direction === "long"
   const placement = long ? "above" : "below"
@@ -203,27 +203,12 @@ function exitMarker(trade: PineTradeView, showExitLabels: boolean, bars: BarLook
     placement,
     shape: "circle",
     color: long ? LONG_EXIT_COLOR : SHORT_EXIT_COLOR,
-    text: showExitLabels ? `${label} (${formatPnl(trade.pnl)})` : "",
+    text: `${label} (${formatPnl(trade.pnl)})`,
   }
 }
 
-/** Display choices for one instance's markers, from its settings. */
+/** Inputs for one instance's markers, beyond the run itself. */
 export interface TradeMarkerOptions {
-  /**
-   * Whether the markers carry their text tags. The chart splits each
-   * marker into its glyph (drawn on the graphics primitive) and its
-   * text (a tag beside the glyph) and drops the tag when the text is
-   * empty, so blanking the text hides the tags while the arrows and
-   * circles stay — TradingView's order-labels toggle.
-   */
-  readonly showLabels?: boolean
-  /**
-   * Whether the exit markers carry their tags. Exit tags are the
-   * verbose ones, so unlike the entry tags they are opt-in: absent
-   * means hidden, and the study's order-labels setting is what opts
-   * in. The exit glyphs themselves always draw.
-   */
-  readonly showExitLabels?: boolean
   /** The bars the run executed on; their extremes anchor the glyphs. */
   readonly candles?: readonly PineCandle[]
   /**
@@ -241,9 +226,13 @@ export interface TradeMarkerOptions {
  * (an up arrow under the bar's low for a long entry, a down arrow
  * over its high for a short entry) and exits on the opposite side (a
  * circle over the bar's high for the long exit, under its low for
- * the short exit). Non-strategy runs have no fills to mark. An entry
- * the script names with its own label keeps its arrow but not its
- * tag: one entry, one name.
+ * the short exit). Non-strategy runs have no fills to mark. Every
+ * marker carries its text unconditionally: a tester jump lands on a
+ * trade's bar, and that bar must never be nameless — the only way a
+ * strategy's points lose their labels is the per-instance toggle
+ * that removes the markers wholesale. An entry the script names
+ * with its own label keeps its arrow but not its tag: one entry,
+ * one name.
  */
 export function buildTradeMarkers(
   result: PineRunResult,
@@ -269,8 +258,6 @@ export function buildTradeMarkersFromParts(
   if (meta?.kind !== "strategy") {
     return []
   }
-  const showLabels = options?.showLabels !== false
-  const showExitLabels = options?.showExitLabels === true
   const bars = barLookup(options?.candles)
   const labels = scriptLabels(options?.drawings)
   const entryBar = entryBarResolver(options?.candles)
@@ -281,8 +268,8 @@ export function buildTradeMarkersFromParts(
       entryBar(trade.entryBarIndex, trade.entryTimeMs),
       trade.direction,
     )
-    markers.push(entryMarker(trade, showLabels && !named, bars))
-    markers.push(exitMarker(trade, showExitLabels, bars))
+    markers.push(entryMarker(trade, named, bars))
+    markers.push(exitMarker(trade, bars))
   }
   const open = openPosition
   if (open?.entryTimeMs !== undefined) {
@@ -300,7 +287,7 @@ export function buildTradeMarkersFromParts(
       placement,
       shape: long ? "arrowUp" : "arrowDown",
       color: long ? LONG_ENTRY_COLOR : SHORT_ENTRY_COLOR,
-      text: showLabels && !named ? i18n.global.t("results.markers.open") : "",
+      text: named ? "" : i18n.global.t("results.markers.open"),
     })
   }
   return markers

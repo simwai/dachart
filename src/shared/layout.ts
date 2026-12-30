@@ -71,13 +71,6 @@ export const paneStudyInstanceSchema = paneStudySchema.extend({
   // explicit true hides, so layouts written before the toggle
   // existed load with their markers showing.
   hideMarkers: z.boolean().optional(),
-  // A strategy's exit text tags on the chart (the "Close entry(s)
-  // order ..." pills) are chart chrome the script itself cannot
-  // switch off, so the choice lives on the instance, where
-  // TradingView keeps it in the study's own settings. The entry tags
-  // are short and always shown; the exit tags are verbose, so absent
-  // means hidden and only an explicit true shows them.
-  showOrderLabels: z.boolean().optional(),
   // The Strategy Tester window this instance is measured over. It
   // lives on the instance because it is a property of how this
   // strategy is read, not of the pane; absent means the full range.

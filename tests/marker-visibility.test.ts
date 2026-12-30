@@ -40,8 +40,18 @@ describe("markers toggle (chart pane)", () => {
     expect(CHART_PANE).toContain("hideMarkers: entry.hideMarkers")
   })
 
-  it("keeps the order-labels setting on its own semantics: exit tags only", () => {
-    expect(CHART_PANE).toContain("showExitLabels: inst.study.showOrderLabels === true")
+  it("keeps no label gate: every entry and exit tag prints unconditionally", () => {
+    // The order-labels opt-in used to blank every exit tag unless a
+    // study setting was switched on, so a tester jump could land on
+    // an unnamed point. Labels are unconditional now; the string
+    // must not come back in the pane or the marker builder.
+    expect(CHART_PANE).not.toContain("showOrderLabels")
+    expect(CHART_PANE).not.toContain("showExitLabels")
+  })
+
+  it("hands the chart the jumped-to trade, so its markers place with priority", () => {
+    expect(CHART_PANE).toContain(':focused-trade="_focusedTrade"')
+    expect(CHART_PANE).toContain("_focusedTrade.value = trade")
   })
 })
 

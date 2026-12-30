@@ -103,11 +103,10 @@ export type GraphicsItem =
       // long, above its high for a short), exits on the opposite
       // side -- with its text tag riding past the glyph on the same
       // side. The glyph is exempt from placement and sits exactly at
-      // its anchor; only the tag is placed, beside the glyph, with
-      // at most one tag height of travel before it drops, so a dense
-      // cluster never migrates tags across the chart; the tag's box
-      // never reaches into the price axis: its left edge is clamped
-      // to the plot area.
+      // its anchor; only the tag is placed, stepping outward from
+      // beside the glyph until it finds a free slot, so a fill never
+      // loses its name to density; the tag's box never reaches into
+      // the price axis: its left edge is clamped to the plot area.
       readonly kind: "tradeMarker"
       readonly time: number
       /** The fill bar's extreme the glyph anchors to. */
@@ -119,6 +118,12 @@ export type GraphicsItem =
       readonly text: string
       readonly textColor: string
       readonly sizePx: number
+      /**
+       * The marker belongs to the trade the user last jumped to:
+       * it places before the surrounding markers and paints after
+       * them, so the jump's landing point always carries its tag.
+       */
+      readonly priority?: boolean
     }
 
 const DEFAULT_COLOR = "#787b86"
@@ -440,7 +445,7 @@ class GraphicsRenderer {
       // everything else paints in place too. Trade markers collect
       // the same way, but place under the locked-glyph rule: the
       // glyph is exempt from placement, only its tag is placed,
-      // with a one-step travel cap (placeMarkerParts).
+      // stepping outward until it finds a slot (placeMarkerParts).
       const tagJobs: { box: TagBox; paint: (top: number) => void }[] = []
       const markerJobs: {
         parts: MarkerParts
@@ -714,6 +719,7 @@ class GraphicsRenderer {
                   height: tagHeight,
                 },
                 direction: below ? 1 : -1,
+                ...(item.priority ? { priority: true } : {}),
               }
             : {
                 glyph: {
@@ -723,6 +729,7 @@ class GraphicsRenderer {
                   height: glyphHeight,
                 },
                 direction: below ? 1 : -1,
+                ...(item.priority ? { priority: true } : {}),
               }
           markerJobs.push({
             parts,
@@ -791,7 +798,15 @@ class GraphicsRenderer {
           }
           return boxes
         })
-        markerJobs.forEach((job, index) => {
+        // Priority jobs (the jumped-to trade) paint last, so a
+        // neighbour's glyph cannot paint over the tag the jump
+        // landed on; every other job keeps its input order.
+        const paintOrder = markerJobs
+          .map((job, index) => ({ job, index }))
+          .sort(
+            (a, b) => Number(a.job.parts.priority === true) - Number(b.job.parts.priority === true),
+          )
+        paintOrder.forEach(({ job, index }) => {
           const placement = placements[index]
           if (placement) {
             job.paint(placement.glyphOffsetPx, placement.tagOffsetPx, placement.tagVisible)

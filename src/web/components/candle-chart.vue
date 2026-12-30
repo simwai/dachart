@@ -130,6 +130,12 @@ interface Props {
   graphicsItems?: readonly GraphicsItem[] | undefined
   graphicsBarTimes?: readonly number[] | undefined
   tradeMarkers?: readonly TradeMarker[] | undefined
+  /**
+   * The trade the user last jumped to from the tester: its entry
+   * and exit markers place and paint with priority, so the jump
+   * always lands on labelled points.
+   */
+  focusedTrade?: { entryTimeMs: number; exitTimeMs: number } | undefined
   /** The debugger's halted bar: marked, with the crosshair parked on it. */
   debugBarTimeMs?: number | undefined
   /** This pane's manual drawings, already filtered to the pane. */
@@ -1142,6 +1148,7 @@ function applyTradeMarkers(): void {
   // anchor it replaced drifted away from the bar on fast moves.
   // Glyph and tag travel as one item: the graphics primitive places
   // the unit, stacking neighbours outward instead of scattering them.
+  const focused = props.focusedTrade
   _tradeMarkers = markers.map((marker): GraphicsItem => {
     return {
       kind: "tradeMarker",
@@ -1153,6 +1160,10 @@ function applyTradeMarkers(): void {
       text: marker.text,
       textColor: "#ffffff",
       sizePx: pineTextSizePx("normal"),
+      ...(focused !== undefined &&
+      (marker.timeMs === focused.entryTimeMs || marker.timeMs === focused.exitTimeMs)
+        ? { priority: true }
+        : {}),
     }
   })
   syncMarkerLabels()
@@ -1552,7 +1563,7 @@ watch(
   },
 )
 watch(() => [props.graphicsItems, props.graphicsBarTimes], applyGraphics, { deep: false })
-watch(() => props.tradeMarkers, applyTradeMarkers, { deep: false })
+watch(() => [props.tradeMarkers, props.focusedTrade], applyTradeMarkers, { deep: false })
 watch(() => props.debugBarTimeMs, applyDebugMarker, { deep: false })
 
 onUnmounted(() => {

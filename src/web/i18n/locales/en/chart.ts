@@ -130,8 +130,6 @@ export default {
   studySettings: {
     close: "Close study settings",
     editInEditor: "Edit in Pine editor",
-    style: "Style",
-    closeOrderLabels: "Close order labels",
   },
   symbolSearch: {
     aria: "Symbol search",

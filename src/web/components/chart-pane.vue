@@ -501,10 +501,10 @@ const _visibleInstances = computed<readonly RenderedStudy[]>(() =>
   _instances.value.filter((inst) => !isEyeHidden(inst)),
 )
 
-// The eye writes straight into the layout entry, like the
-// order-labels toggle: no re-run is needed because the pane
-// rebuilds everything it draws from the instance on the next
-// render, and the layout save carries the choice with it.
+// The eye writes straight into the layout entry: no re-run is
+// needed because the pane rebuilds everything it draws from the
+// instance on the next render, and the layout save carries the
+// choice with it.
 function onToggleStudyHidden(instanceId: string): void {
   layout.updatePane(props.index, {
     studies: _studies.value.map((entry) =>
@@ -1032,38 +1032,6 @@ const _settingsStudy = computed(() =>
   _studies.value.find((study) => instanceKey(study) === _settingsStudyId.value),
 )
 
-// Order labels exist only on strategy runs, so the Style section
-// that carries their toggle renders only for a strategy instance.
-const _settingsIsStrategy = computed(
-  () =>
-    _instances.value.find((inst) => instanceKey(inst.study) === _settingsStudyId.value)?.result.meta
-      ?.kind === "strategy",
-)
-
-// The toggle now governs the exit tags only: entry tags are short and
-// always shown, while the verbose close tags stay hidden until the
-// user opts in, so an absent setting reads as unchecked.
-const _settingsShowOrderLabels = computed(() => _settingsStudy.value?.showOrderLabels === true)
-
-// The toggle writes straight into the layout entry, like a scale
-// setting: no re-run is needed because the pane rebuilds its
-// markers from the instance on the next render, and the layout
-// save carries the choice with the instance.
-function onOrderLabelsChange(event: Event): void {
-  const instanceId = _settingsStudyId.value
-  if (instanceId === undefined) {
-    return
-  }
-  const show = (event.target as HTMLInputElement).checked
-  layout.updatePane(props.index, {
-    studies: _studies.value.map((entry) =>
-      instanceKey(entry) === instanceId
-        ? { ...entry, id: instanceId, showOrderLabels: show }
-        : { ...entry },
-    ),
-  })
-}
-
 /**
  * Long-press entry into a study instance's settings (TradingView's
  * model): the settings sheet edits the editor's run state, so the
@@ -1159,12 +1127,6 @@ async function rerunStudy(): Promise<void> {
               ...(pine.activeId !== undefined ? { scriptId: pine.activeId } : {}),
               inputs: { ...request.inputs },
               overlay: pine.result?.meta?.overlay === true,
-              // The rebuilt entry replaces the stored one wholesale,
-              // so the order-labels choice has to be carried over
-              // explicitly or an input edit would silently reset it.
-              ...(entry.showOrderLabels !== undefined
-                ? { showOrderLabels: entry.showOrderLabels }
-                : {}),
               // The eye state is the user's visibility choice, not
               // a property of the run, so it carries over too.
               ...(entry.hidden !== undefined ? { hidden: entry.hidden } : {}),
@@ -1432,7 +1394,6 @@ const _tradeMarkers = computed(() =>
         ? filterResultToWindow(inst.result, resolution.window)
         : inst.result
     return buildTradeMarkers(ranged, {
-      showExitLabels: inst.study.showOrderLabels === true,
       candles: inst.candles,
     })
   }),
@@ -1483,6 +1444,13 @@ function onSubRange(sourceId: string, range: VisibleTimeRange | null): void {
 }
 
 /**
+ * The trade the last tester jump named. Its markers place and
+ * paint with priority in the chart, so the jump's landing point
+ * carries its entry and exit tags even in a dense cluster.
+ */
+const _focusedTrade = ref<{ entryTimeMs: number; exitTimeMs: number } | undefined>(undefined)
+
+/**
  * A tester trade jump lands here: the pane pages its own series
  * back until the trade's window is covered — the tester's run may
  * rest on its full-history load, far deeper than the chart's
@@ -1498,6 +1466,7 @@ async function jumpToTrade(entryTimeMs: number, exitTimeMs: number): Promise<voi
     return
   }
   const trade = { entryTimeMs, exitTimeMs }
+  _focusedTrade.value = trade
   const window = tradeJumpWindowMs(trade, barMs)
   if (window === null) {
     return
@@ -1919,6 +1888,7 @@ function onBarPick(timeMs: number): void {
               :graphics-items="_instances.length > 0 ? _mainGraphicsItems : undefined"
               :graphics-bar-times="_barTimes"
               :trade-markers="_tradeMarkers"
+              :focused-trade="_focusedTrade"
               :debug-bar-time-ms="_debugTimeMs"
               :drawings="_paneDrawings"
               :drawing-tool="drawing.tool"
@@ -2458,19 +2428,6 @@ function onBarPick(timeMs: number): void {
           :values="pine.inputValues"
           @change="onStudyInputChange"
         />
-        <template v-if="_settingsIsStrategy">
-          <h4 class="sheet-section-label">{{ t("chart.studySettings.style") }}</h4>
-          <label class="scale-sheet-row">
-            <span class="text-fg">{{ t("chart.studySettings.closeOrderLabels") }}</span>
-            <input
-              type="checkbox"
-              class="h-4 w-4 shrink-0 accent-(--color-accent)"
-              :checked="_settingsShowOrderLabels"
-              data-testid="study-settings-order-labels"
-              @change="onOrderLabelsChange"
-            />
-          </label>
-        </template>
       </section>
     </div>
   </section>
