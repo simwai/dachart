@@ -1,22 +1,12 @@
 import { type PineRunResult } from "../../shared/pine-run-result.js"
 
+import { type PineConsoleModel } from "./pine-console-model.js"
+
+import { type PineConsoleEntry } from "./pine-console-entry.js"
+
 export type PineConsoleKind = "compile" | "runtime" | "log"
 
 export type PineConsoleLevel = "error" | "warning" | "info"
-
-export interface PineConsoleEntry {
-  readonly kind: PineConsoleKind
-  readonly level: PineConsoleLevel
-  readonly message: string
-  /** 1-based source line, for diagnostics that carry one. */
-  readonly line?: number
-  /** 0-based source column, as the engine reports it. */
-  readonly col?: number
-  /** 0-based bar the entry belongs to, for runtime errors and logs. */
-  readonly bar?: number
-  /** Bar open time (epoch ms), for log entries. */
-  readonly timeMs?: number
-}
 
 /**
  * Entries the console renders at most. The runner already caps a
@@ -25,14 +15,6 @@ export interface PineConsoleEntry {
  * can never hide an error behind log noise.
  */
 export const MAX_CONSOLE_ENTRIES = 1000
-
-export interface PineConsoleModel {
-  readonly entries: readonly PineConsoleEntry[]
-  /** Entries the display cap dropped, 0 when it did not bite. */
-  readonly truncated: number
-  readonly errorCount: number
-  readonly warningCount: number
-}
 
 export function buildConsoleModel(result: PineRunResult): PineConsoleModel {
   const compile: PineConsoleEntry[] = []

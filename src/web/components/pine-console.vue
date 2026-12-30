@@ -3,7 +3,8 @@ import { PhCaretDown, PhCaretUp, PhEraser, PhTerminalWindow } from "@phosphor-ic
 import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { PineConsoleEntry, PineConsoleModel } from "../pine/pine-console"
+import { type PineConsoleEntry } from "../pine/pine-console-entry.js"
+import { type PineConsoleModel } from "../pine/pine-console-model.js"
 import { formatIsoMinute } from "../time-format"
 
 interface Props {

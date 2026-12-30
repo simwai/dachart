@@ -57,13 +57,9 @@ import { formatNumber } from "../i18n"
 import { testerRangeLabelText, testerRangeMessages } from "../i18n/tester-range-label"
 import { formatIsoMinute } from "../time-format"
 import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
-import {
-  buildTesterCsv,
-  downloadTesterExport,
-  testerExportFilename,
-  type TesterExportContext,
-} from "../pine/tester-export"
-import type { TesterCoverage } from "../pine/tester-full-history"
+import { buildTesterCsv, downloadTesterExport, testerExportFilename } from "../pine/tester-export"
+import { type TesterExportContext } from "../pine/tester-export-context.js"
+import { type TesterCoverage } from "../pine/tester-coverage.js"
 import {
   closeTesterRangeDraft,
   EMPTY_TESTER_RANGE_DRAFT,
@@ -74,7 +70,8 @@ import {
   testerRangeDraftError,
   type TesterRangeDraft,
 } from "../pine/tester-range-draft"
-import { buildTesterStrategyMenu, type TesterStrategyOption } from "../pine/tester-strategy-menu"
+import { buildTesterStrategyMenu } from "../pine/tester-strategy-menu"
+import { type TesterStrategyOption } from "../pine/tester-strategy-option.js"
 import { buildTesterReportPdf } from "../pine/tester-report-pdf"
 import { useAuthStore } from "../stores/auth-store"
 import SternFormula from "./stern-formula.vue"

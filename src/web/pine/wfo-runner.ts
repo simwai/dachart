@@ -1,15 +1,25 @@
 import { err, ok, type Result } from "super-result"
 
 import type { FundingRatePoint } from "../../shared/api-types.js"
+
 import { computeFundingReport } from "../../shared/funding.js"
+
 import { type FundingRange } from "../../shared/funding-range.js"
+
 import { PINE_PROTOCOL_VERSION, type PineInputValue } from "../../shared/pine.js"
+
 import { type PineCandle } from "../../shared/pine-candle.js"
+
 import { type PineRunRequest } from "../../shared/pine-run-request.js"
+
 import { type PineRunResult } from "../../shared/pine-run-result.js"
+
 import { computeStrategyMetrics } from "../../shared/strategy-metrics.js"
+
 import { filterResultToWindow } from "../../shared/tester-range.js"
+
 import { type TesterRangeWindow } from "../../shared/tester-range-window.js"
+
 import {
   auditSpace,
   buildFolds,
@@ -23,60 +33,29 @@ import {
   type WfoConfig,
   type WfoStitchSegment,
 } from "../../shared/wfo.js"
+
 import { type WfoFold } from "../../shared/wfo-fold.js"
+
 import { type WfoFoldRecord } from "../../shared/wfo-fold-record.js"
+
 import { type WfoRunRecord } from "../../shared/wfo-run-record.js"
+
 import { type WfoScoredCandidate } from "../../shared/wfo-scored-candidate.js"
+
 import { type WfoSpaceAudit } from "../../shared/wfo-space-audit.js"
 
-/**
- * Walk-forward orchestration over an executor (the worker pool in
- * the app, an in-process runner in tests). The procedure is the
- * spec's §3.3 construction: a fold's train score comes from a run
- * over the series sliced at the fold boundary, the winner's OOS
- * measurement windows that run by entry time, and nothing from an
- * OOS window can reach a selection.
- */
-export interface WfoExecutor {
-  run(request: PineRunRequest): Promise<Result<PineRunResult, Error>>
-}
+import { type WfoRunContext } from "./wfo-run-context.js"
 
-export interface WfoRunContext {
-  readonly source: string
-  readonly symbol: string
-  /** Pine timeframe spelling ("60", "D", ...). */
-  readonly timeframe: string
-  /** App timeframe spelling ("1h", "1d", ...), for annualisation. */
-  readonly appTimeframe: string
-  readonly candles: readonly PineCandle[]
-  readonly baseInputs: Readonly<Record<string, PineInputValue>>
-  readonly properties: Readonly<Record<string, PineInputValue>>
-  readonly config: WfoConfig
-  readonly initialCapital: number
-  readonly strategyTitle: string
-  readonly dataSource: string
-  readonly poolSize: number
-}
+import { type WfoExecutor } from "./wfo-executor.js"
 
-export interface WfoProgress {
-  readonly phase: "probe" | "static" | "fold" | "stitched"
-  readonly foldsCompleted: number
-  readonly foldsTotal: number
-  readonly candidatesCompleted: number
-  readonly candidatesTotal: number
-  readonly elapsedMs: number
-  readonly probeMs: number | undefined
-  readonly estimatedTotalMs: number | undefined
-}
+import { type WfoProgress } from "./wfo-progress.js"
+
+import { type WfoCancelFlag } from "./wfo-cancel-flag.js"
 
 export type WfoRunError =
   | { readonly kind: "too-short"; readonly spanMonths: number; readonly neededMonths: number }
   | { readonly kind: "space-audit"; readonly audit: WfoSpaceAudit }
   | { readonly kind: "probe-failed"; readonly message: string }
-
-export interface WfoCancelFlag {
-  cancelled: boolean
-}
 
 function runRequest(
   ctx: WfoRunContext,

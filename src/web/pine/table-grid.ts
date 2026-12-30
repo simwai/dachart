@@ -1,18 +1,12 @@
 import { type PineRunResult } from "../../shared/pine-run-result.js"
+
 import { type PineTableCellView } from "../../shared/pine-table-cell-view.js"
+
 import { type PineTableView } from "../../shared/pine-table-view.js"
 
-/** One slot of a rendered table grid. */
-export interface TableGridSlot {
-  readonly column: number
-  readonly row: number
-  /** The written cell, or undefined for a position no cell covers. */
-  readonly cell: PineTableCellView | undefined
-  readonly colSpan: number
-  readonly rowSpan: number
-  /** True when a merge starting elsewhere covers this slot. */
-  readonly covered: boolean
-}
+import { type TableGridSlot } from "./table-grid-slot.js"
+
+import { type TableTabEntry } from "./table-tab-entry.js"
 
 /**
  * Lay a table's written cells out over its declared grid. A merge
@@ -55,13 +49,6 @@ export function buildTableGrid(table: PineTableView): TableGridSlot[][] {
     grid.push(slots)
   }
   return grid
-}
-
-/** One script's tables, as the bottom panel's per-script tab shows them. */
-export interface TableTabEntry {
-  readonly key: string
-  readonly name: string
-  readonly tables: readonly PineTableView[]
 }
 
 /**

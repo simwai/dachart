@@ -3,13 +3,8 @@ import { describe, expect, it } from "vitest"
 import { type PineRunResult } from "../src/shared/pine-run-result.js"
 import { type PineTradeView } from "../src/shared/pine-trade-view.js"
 import type { StrategyMetrics } from "../src/shared/strategy-metrics.js"
-import {
-  buildTesterCsv,
-  buildTesterReportLines,
-  testerDisclosureRows,
-  testerExportFilename,
-  type TesterExportContext,
-} from "../src/web/pine/tester-export.js"
+import { buildTesterCsv, buildTesterReportLines, testerDisclosureRows, testerExportFilename } from "../src/web/pine/tester-export.js"
+import { type TesterExportContext } from "../src/web/pine/tester-export-context.js"
 import { buildTesterReportPdf } from "../src/web/pine/tester-report-pdf.js"
 
 function trade(overrides: Partial<PineTradeView> = {}): PineTradeView {

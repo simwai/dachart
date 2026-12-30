@@ -3,38 +3,10 @@ import { computed, ref, type Component, type ComputedRef, type Ref } from "vue"
 import { PhChartBar, PhChartLineUp, PhSquaresFour } from "@phosphor-icons/vue"
 
 import { timeframeMenuEntries } from "../../shared/candle.js"
-import { type TimeframeMenuEntry } from "../../shared/timeframe-menu-entry.js"
+
 import { CHART_TYPES, type ChartType, type PaneState } from "../../shared/layout.js"
 
-export interface ChartTypePresentation {
-  readonly icon: Component
-  readonly labelKey: "chart.pane.candles" | "chart.pane.heikinAshi" | "chart.pane.renko"
-}
-
-export interface ChartTypeOption extends ChartTypePresentation {
-  readonly type: ChartType
-}
-
-export interface PaneMenus {
-  readonly timeframeMenuOpen: Ref<boolean>
-  readonly timeframeNotice: Ref<string | undefined>
-  readonly timeframeMenuEntries: ComputedRef<readonly TimeframeMenuEntry[]>
-  readonly timeframeMenuAnchor: Ref<{ x: number; y: number }>
-  readonly onTimeframeToggle: (event: MouseEvent) => void
-  readonly chartTypeOptions: readonly ChartTypeOption[]
-  readonly activeChartType: ComputedRef<ChartTypePresentation>
-  readonly chartTypeMenuOpen: Ref<boolean>
-  readonly chartTypeMenuAnchor: Ref<{ x: number; y: number }>
-  readonly onChartTypeToggle: (event: MouseEvent) => void
-  readonly onChartTypeSelect: (type: ChartType) => void
-  readonly overflowMenuOpen: Ref<boolean>
-  readonly overflowMenuAnchor: Ref<{ x: number; y: number }>
-  readonly onOverflowToggle: (event: MouseEvent) => void
-  readonly onOverflowChartType: (type: ChartType) => void
-  readonly onOverflowReplay: () => void
-  readonly onOverflowFullscreen: () => void
-  readonly onOverflowScreenshot: () => void
-}
+import { type PaneMenus } from "./pane-menus.js"
 
 export function usePaneMenus(options: {
   pane: () => PaneState

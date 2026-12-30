@@ -1,6 +1,14 @@
 import type { Candle } from "../../shared/candle.js"
+
 import { resolveTesterWindow, type TesterRangeSelection } from "../../shared/tester-range.js"
+
 import { type TesterRangeWindow } from "../../shared/tester-range-window.js"
+
+import { type FullHistoryOptions } from "./full-history-options.js"
+
+import { type FullHistoryResult } from "./full-history-result.js"
+
+import { type TesterCoverage } from "./tester-coverage.js"
 
 /**
  * The Strategy Tester's own history loading. A tester run must not
@@ -17,27 +25,6 @@ import { type TesterRangeWindow } from "../../shared/tester-range-window.js"
 /** One page of the candles endpoint: the newest page (no end), or
  * the page of bars ending at endMs (the endpoint's `end` anchor). */
 export type FetchHistoryPage = (endMs: number | undefined) => Promise<readonly Candle[]>
-
-export interface FullHistoryResult {
-  readonly candles: readonly Candle[]
-  /** The source ran out of bars: a page came back short or empty,
-   * so the first bar is the listing start, not a loading limit. */
-  readonly exhausted: boolean
-  /** The walk stopped at the series cap with older bars remaining. */
-  readonly hitCap: boolean
-}
-
-export interface FullHistoryOptions {
-  /** Bars per endpoint page (the endpoint's own limit). */
-  readonly pageSize: number
-  /** Bar duration of the pane's timeframe. */
-  readonly stepMs: number
-  /** Oldest bar time the walk must reach; undefined = everything
-   * the source holds (up to the cap). */
-  readonly targetStartMs: number | undefined
-  /** The series cap (the chart backfill's MAX_SERIES_BARS). */
-  readonly maxBars: number
-}
 
 /** Prepend one older page: only strictly older bars join, so the
  * boundary bar a page repeats never duplicates. */
@@ -100,18 +87,6 @@ export function testerLoadTargetMs(
     return undefined
   }
   return resolution.window.startMs
-}
-
-export interface TesterCoverage {
-  /** First and last bar the run actually measured over. */
-  readonly fromMs: number
-  readonly toMs: number
-  readonly barCount: number
-  /** The window's requested start, when the selection names one. */
-  readonly requestedFromMs: number | undefined
-  /** The source holds no bars at or before the requested start:
-   * the run covers less than was asked, and the header says so. */
-  readonly shortfall: boolean
 }
 
 /**

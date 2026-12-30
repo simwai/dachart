@@ -1,19 +1,16 @@
 import { err, from, ok, type Result } from "super-result"
 
 import { FONT_FAMILY_BODY } from "./chart-theme"
+
 import { pad2 } from "./time-format"
 
-export interface CanvasSize {
-  readonly width: number
-  readonly height: number
-}
+import { type CanvasSize } from "./canvas-size.js"
 
-export interface StackGeometry {
-  readonly width: number
-  readonly height: number
-  /** Top-left position of each input canvas, in input order. */
-  readonly offsets: readonly { readonly x: number; readonly y: number }[]
-}
+import { type StackGeometry } from "./stack-geometry.js"
+
+import { type BrandMarkOptions } from "./brand-mark-options.js"
+
+import { type BrandMarkLayout } from "./brand-mark-layout.js"
 
 // Every chart in a pane shares the window's pixel ratio, so the
 // canvases Lightweight Charts hands back already agree on scale and
@@ -32,36 +29,24 @@ export function stackScreenshotGeometry(sizes: readonly CanvasSize[]): StackGeom
   return { width, height, offsets }
 }
 
-export interface BrandMarkOptions {
-  /** Index of the main chart's canvas in the composited stack. */
-  readonly mainIndex: number
-  readonly pixelRatio: number
-  readonly textColor: string
-  /** The loaded Candle-D mark image, drawn left of the wordmark. */
-  readonly markImage: HTMLImageElement
-}
-
-export interface BrandMarkLayout {
-  readonly x: number
-  readonly baselineY: number
-  readonly fontPx: number
-  readonly markWidthPx: number
-  readonly markHeightPx: number
-  readonly gapPx: number
-}
-
 const BRAND_TEXT = "DaChart"
+
 const BRAND_LEFT_CSS_PX = 10
+
 // The brand baseline sits above the time-axis strip the chart canvas
 // carries at its bottom edge, so the mark reads as part of the plot
 // area without covering candles or the axis labels.
 const BRAND_BOTTOM_CSS_PX = 30
+
 const BRAND_FONT_CSS_PX = 12
+
 // The mark stands half again as tall as the wordmark font so the D
 // carries the same visual weight as the text beside it; its width
 // follows the artwork's 4:3 viewBox.
 const BRAND_MARK_HEIGHT_CSS_PX = 18
+
 const BRAND_MARK_ASPECT = 4 / 3
+
 const BRAND_GAP_CSS_PX = 5
 
 export function brandMarkLayout(

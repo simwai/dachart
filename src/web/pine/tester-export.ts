@@ -1,56 +1,29 @@
 import { type PinePropertyView } from "../../shared/pine-property-view.js"
+
 import { type PineRunResult } from "../../shared/pine-run-result.js"
+
 import { propertyByKey } from "../../shared/tester-properties.js"
+
 import {
   computeCostFragility,
   computeOutlierStats,
   computeRunSpan,
   resolveGateVariants,
 } from "../../shared/result-blocks.js"
+
 import type { ResultTrade } from "../../shared/results.js"
+
 import type { StrategyMetrics } from "../../shared/strategy-metrics.js"
+
 import { formatNumber as formatLocaleNumber, i18n } from "../i18n"
+
 import { formatIsoMinute, pad2 } from "../time-format"
 
-// The tester export exists so a result can be talked about honestly
-// away from the screen, so it carries the same disclosure blocks the
-// Results view renders, computed by the same shared functions. What a
-// tester run cannot supply stays "not supplied": its trades carry
-// money P&L without a per-trade risk figure, so there is no R, and
-// without R the outlier and cost-share figures do not exist.
+import { type TesterExportContext } from "./tester-export-context.js"
 
-export interface TesterExportContext {
-  readonly strategyName: string
-  readonly symbolId: string | undefined
-  readonly source: string | undefined
-  readonly timeframe: string | undefined
-  readonly exportedAt: Date
-  /**
-   * Funding per trade, aligned with the result's trade order; null
-   * where a trade has no settled funding figure. Absent when the
-   * tester tracks no funding for this result at all.
-   */
-  readonly fundingByTrade?: readonly (number | null)[] | undefined
-  /** Total funding over the result; null when not available. */
-  readonly fundingTotal?: number | null | undefined
-  /**
-   * The effective strategy properties of the run, so the export's
-   * origin block states the capital and cost basis the result was
-   * measured on. Absent for results that carry none (studies).
-   */
-  readonly properties?: readonly PinePropertyView[] | undefined
-}
+import { type TesterExportRow } from "./tester-export-row.js"
 
-export interface TesterExportRow {
-  readonly label: string
-  readonly value: string
-}
-
-export interface TesterDisclosureRow {
-  readonly block: string
-  readonly item: string
-  readonly value: string
-}
+import { type TesterDisclosureRow } from "./tester-disclosure-row.js"
 
 // Resolved at call time, never cached: an export follows the locale
 // active when it is generated, not the one at module load.

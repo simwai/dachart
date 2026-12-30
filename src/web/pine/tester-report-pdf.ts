@@ -2,12 +2,8 @@ import { type PineRunResult } from "../../shared/pine-run-result.js"
 import type { StrategyMetrics } from "../../shared/strategy-metrics.js"
 import { formatNumber as formatLocaleNumber, i18n } from "../i18n"
 import { formatIsoMinute } from "../time-format"
-import {
-  testerDisclosureRows,
-  testerSummaryRows,
-  testerTradeColumns,
-  type TesterExportContext,
-} from "./tester-export.js"
+import { testerDisclosureRows, testerSummaryRows, testerTradeColumns } from "./tester-export.js"
+import { type TesterExportContext } from "./tester-export-context.js"
 
 // The report PDF is the document a run travels as once it leaves the
 // screen, so it is laid out like one: a title block that says what the

@@ -2,11 +2,8 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EMA_CROSS_EXAMPLE } from "../src/web/pine/sample-scripts.js"
-import {
-  parseEditorSession,
-  serializeEditorSession,
-  type PineEditorSession,
-} from "../src/web/pine/editor-session.js"
+import { parseEditorSession, serializeEditorSession } from "../src/web/pine/editor-session.js"
+import { type PineEditorSession } from "../src/web/pine/pine-editor-session.js"
 import {
   editorLoadForStudy,
   startingEditorSession,

@@ -3,7 +3,7 @@ import type { IChartApi } from "lightweight-charts"
 
 import { type PineCandle } from "../src/shared/pine-candle.js"
 import { type PineSeriesView } from "../src/shared/pine-series-view.js"
-import { PlotSeriesManager } from "../src/web/pine/chart-series.js"
+import { PlotSeriesManager } from "../src/web/pine/plot-series-manager.js"
 
 // A recording stand-in for the chart library: the manager only ever
 // calls addSeries / removeSeries and setData on what it created.

@@ -1,22 +1,6 @@
 import type { ITimeScaleApi, Time, UTCTimestamp } from "lightweight-charts"
 
-/**
- * The pane stack's range-sync currency: a visible window in epoch
- * seconds. The stack used to copy logical (bar-index) ranges between
- * the main chart and the sub-pane charts, but the two sides' index
- * bases diverge — the main chart renders the live market series,
- * which history backfill prepends older bars to, while a sub-pane's
- * series is built from its run's frozen candle snapshot, so the same
- * logical range denotes different times in each chart and a deep pan
- * pushed the sub-pane's window past its series' end (the MACD line
- * ending mid-pane). Series points are time-keyed from each run's own
- * candles, so a time window aligns every pane regardless of how many
- * bars each side holds.
- */
-export interface VisibleTimeRange {
-  readonly from: number
-  readonly to: number
-}
+import { type VisibleTimeRange } from "./visible-time-range.js"
 
 type TimeScaleLike = Pick<ITimeScaleApi<Time>, "getVisibleRange" | "setVisibleRange">
 
@@ -76,35 +60,6 @@ export function isNearHistoryEdge(
     return false
   }
   return range.from <= first.timeMs / 1000 + edgeBars * barSeconds
-}
-
-/**
- * The window a sub-pane last settled on — always one the parent's
- * sync applied (a pan of the pane itself reaches it that way too:
- * the parent hands the adopted window back to every pane). A data
- * apply restores it instead of scrolling to the pane's own
- * real-time edge:
- * the unconditional scroll yanked the pane away from the stack's
- * window on every study re-run and emitted a range change outside
- * the parent's echo guard, which the parent then pushed into the
- * main chart as if it were user input — the two charts fought.
- * Before anything has settled (the first applies), there is no
- * window to restore: the caller leaves the chart's default window
- * alone and the parent hands the fresh pane the stack's window,
- * which settles it.
- */
-export class SettledPaneRange {
-  private _range: VisibleTimeRange | null = null
-
-  settle(range: VisibleTimeRange | null): void {
-    if (range) {
-      this._range = range
-    }
-  }
-
-  settled(): VisibleTimeRange | null {
-    return this._range
-  }
 }
 
 /**

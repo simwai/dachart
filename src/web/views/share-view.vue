@@ -26,7 +26,8 @@ import {
 } from "../pine/series-scale"
 import { toRenderStudy, type RenderStudy } from "../pine/share-render"
 import { buildLegendValues, type StudyLegendValue } from "../pine/study-legend"
-import { buildTradeMarkersFromParts, type TradeMarker } from "../pine/trade-markers"
+import { buildTradeMarkersFromParts } from "../pine/trade-markers"
+import { type TradeMarker } from "../pine/trade-marker.js"
 import {
   filterTradesToWindow,
   formatTesterRangeLabel,

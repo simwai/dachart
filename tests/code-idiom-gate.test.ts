@@ -53,6 +53,32 @@ function scriptSources(path: string): string[] {
   return blocks
 }
 
+/**
+ * Files exempt from the one-exported-declaration rule, each with its
+ * reason. Empty today: every src file holds at most one exported
+ * class/interface/enum. A new entry has to be argued here, in the
+ * open, the same way a throw exception is.
+ */
+const DECLARATION_LIMIT_EXCEPTIONS: Readonly<Record<string, string>> = {}
+
+function exportedDeclarationNames(source: string): string[] {
+  const parsed = ts.createSourceFile("gate.ts", source, ts.ScriptTarget.Latest, true)
+  const names: string[] = []
+  for (const statement of parsed.statements) {
+    const isDeclaration =
+      ts.isClassDeclaration(statement) ||
+      ts.isInterfaceDeclaration(statement) ||
+      ts.isEnumDeclaration(statement)
+    const isExported = statement.modifiers?.some(
+      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+    )
+    if (isDeclaration && statement.name !== undefined && isExported) {
+      names.push(statement.name.text)
+    }
+  }
+  return names
+}
+
 function throwLines(source: string): number[] {
   const parsed = ts.createSourceFile("gate.ts", source, ts.ScriptTarget.Latest, true)
   const lines: number[] = []
@@ -78,6 +104,21 @@ describe("code idiom gate", () => {
         for (const line of throwLines(source)) {
           offenders.push(`${rel}:${line}`)
         }
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it("at most one exported class, interface or enum per file", () => {
+    const offenders: string[] = []
+    for (const path of sourceFiles(srcRoot)) {
+      const rel = relative(repoRoot, path)
+      if (rel in DECLARATION_LIMIT_EXCEPTIONS) {
+        continue
+      }
+      const names = scriptSources(path).flatMap((source) => exportedDeclarationNames(source))
+      if (names.length > 1) {
+        offenders.push(`${rel}: ${names.join(", ")}`)
       }
     }
     expect(offenders).toEqual([])

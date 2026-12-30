@@ -21,9 +21,9 @@ import {
   catalogueGroups,
   filterScriptCatalogue,
   type ScriptCatalogueCategory,
-  type ScriptCatalogueEntry,
-  type ScriptCatalogueGroup,
 } from "../pine/script-catalogue"
+import { type ScriptCatalogueEntry } from "../pine/script-catalogue-entry.js"
+import { type ScriptCatalogueGroup } from "../pine/script-catalogue-group.js"
 import { useLayoutStore } from "../stores/layout-store"
 import { usePineStore } from "../stores/pine-store"
 import AppButton from "./app-button.vue"

@@ -8,10 +8,13 @@ import {
   type ComputedRef,
   type Ref,
 } from "vue"
+
 import { useI18n } from "vue-i18n"
 
 import { studiesOfPane, type PaneState, type PaneStudyInstance } from "../../shared/layout.js"
+
 import { legendRightOffsetPx } from "../pine/legend-layout.js"
+
 import {
   clampStackHeights,
   fillStackHeights,
@@ -22,46 +25,14 @@ import {
   transferStackHeight,
   type StackHeightDefaults,
 } from "../pine/stack-heights.js"
+
 import { buildSubPaneStack, type SubPaneStack } from "../pine/sub-pane-stack.js"
+
 import { useLayoutStore } from "../stores/layout-store.js"
 
-export interface StackResizePair {
-  readonly upper: string
-  readonly lower: string
-  readonly order: number
-}
+import { type StackLayout } from "./stack-layout.js"
 
-export interface StackLayout<TInstance extends { study: PaneStudyInstance }> {
-  readonly sectionEl: Ref<HTMLElement | undefined>
-  readonly chartHeight: ComputedRef<number>
-  readonly stackKeys: ComputedRef<readonly string[]>
-  readonly subStack: ComputedRef<SubPaneStack>
-  readonly stackIndexOf: (key: string) => number
-  readonly moveStackKey: (key: string, direction: -1 | 1) => void
-  readonly renderedStackKeys: ComputedRef<readonly string[]>
-  readonly admittedPanelInstances: ComputedRef<readonly TInstance[]>
-  readonly mainLegendInstances: ComputedRef<readonly TInstance[]>
-  readonly hasSubPane: ComputedRef<boolean>
-  readonly mainStackOrder: ComputedRef<number>
-  readonly mainStackIndex: ComputedRef<number>
-  readonly fixedOrder: ComputedRef<{ header: number; notice: number }>
-  readonly legendRight: ComputedRef<number>
-  readonly workbenchStyle: ComputedRef<{ order: number; height?: string; flex?: string }>
-  readonly resizePairs: ComputedRef<readonly StackResizePair[]>
-  readonly dragUpper: Ref<string | undefined>
-  readonly heightOf: (key: string) => number
-  readonly pairShare: (pair: StackResizePair) => number
-  readonly paneLabel: (key: string) => string
-  readonly stackOrderOf: (key: string) => number
-  readonly onResizePointerDown: (event: PointerEvent, pair: StackResizePair) => void
-  readonly onResizePointerMove: (event: PointerEvent) => void
-  readonly onResizePointerUp: (event: PointerEvent) => void
-  readonly onResizePointerCancel: (event: PointerEvent) => void
-  readonly onResizeKeydown: (event: KeyboardEvent, pair: StackResizePair) => void
-  readonly onResizeDblClick: (pair: StackResizePair) => void
-  readonly onMainMoveUp: () => void
-  readonly onMainMoveDown: () => void
-}
+import { type StackResizePair } from "./stack-resize-pair.js"
 
 export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(options: {
   pane: () => PaneState

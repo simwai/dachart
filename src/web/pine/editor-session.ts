@@ -1,21 +1,10 @@
 import { from } from "super-result"
+
 import { z } from "zod"
 
+import { type PineEditorSession } from "./pine-editor-session.js"
+
 export const EDITOR_SESSION_STORAGE_KEY = "dachart.pine.editorSession.v1"
-
-export interface PineEditorCursor {
-  readonly line: number
-  readonly col: number
-}
-
-export interface PineEditorSession {
-  readonly activeId?: string | undefined
-  readonly name: string
-  readonly source: string
-  readonly savedName?: string | undefined
-  readonly savedSource?: string | undefined
-  readonly cursor: PineEditorCursor
-}
 
 const editorSessionSchema = z.object({
   activeId: z.string().min(1).optional(),

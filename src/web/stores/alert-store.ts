@@ -1,7 +1,7 @@
 import { defineStore } from "pinia"
+
 import { computed, ref } from "vue"
 
-import type { AlertCondition } from "../../shared/alert.js"
 import {
   alertListResponseSchema,
   alertTriggerListResponseSchema,
@@ -12,31 +12,24 @@ import {
   scriptAlertViewSchema,
   scriptListResponseSchema,
 } from "../../shared/api-types.js"
+
 import { type AlertTriggerView } from "../../shared/alert-trigger-view.js"
+
 import { type AlertView } from "../../shared/alert-view.js"
+
 import { type ScriptAlertConditionView } from "../../shared/script-alert-condition-view.js"
+
 import { type ScriptAlertTriggerView } from "../../shared/script-alert-trigger-view.js"
+
 import { type ScriptAlertView } from "../../shared/script-alert-view.js"
+
 import { deleteJson, getJson, patchJson, postJson } from "../api/http-client"
 
-export interface NewAlertInput {
-  readonly symbolId: string
-  readonly timeframe: string
-  readonly condition: AlertCondition
-  readonly level: number
-}
+import { type SavedScriptOption } from "./saved-script-option.js"
 
-export interface NewScriptAlertInput {
-  readonly scriptId: string
-  readonly symbolId: string
-  readonly timeframe: string
-  readonly conditionTitle: string
-}
+import { type NewAlertInput } from "./new-alert-input.js"
 
-export interface SavedScriptOption {
-  readonly id: string
-  readonly name: string
-}
+import { type NewScriptAlertInput } from "./new-script-alert-input.js"
 
 export const useAlertStore = defineStore("alerts", () => {
   const _alerts = ref<readonly AlertView[]>([])

@@ -1,3 +1,5 @@
+import { type EditorTheme } from "./editor-theme.js"
+
 // Each theme is its real published palette, mapped onto the tokenizer's
 // token kinds -- do not hand-tweak individual values. A theme restyles
 // only the editor, never the app chrome.
@@ -14,25 +16,6 @@ export type TokenKind =
   | "punctuation"
   | "variable"
   | "plain"
-
-export interface TokenStyle {
-  readonly color: string
-  readonly italic?: boolean
-}
-
-export interface EditorTheme {
-  readonly id: string
-  readonly label: string
-  readonly background: string
-  readonly gutterBackground: string
-  readonly foreground: string
-  readonly lineNumber: string
-  readonly activeLine: string
-  readonly selection: string
-  readonly caret: string
-  readonly error: string
-  readonly tokens: Readonly<Record<TokenKind, TokenStyle>>
-}
 
 export const CATPPUCCIN_MOCHA: EditorTheme = {
   id: "catppuccin-mocha",

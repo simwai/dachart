@@ -1,5 +1,7 @@
 import { defineStore } from "pinia"
+
 import { from, type Result } from "super-result"
+
 import { computed, ref } from "vue"
 
 import {
@@ -7,16 +9,27 @@ import {
   scriptViewSchema,
   type SaveScriptRequest,
 } from "../../shared/api-types.js"
+
 import { type ScriptView } from "../../shared/script-view.js"
+
 import type { PineInputValue } from "../../shared/pine.js"
+
 import { type PineCandle } from "../../shared/pine-candle.js"
+
 import { type PineDebugRequest } from "../../shared/pine-debug-request.js"
+
 import { type PineInputView } from "../../shared/pine-input-view.js"
+
 import { type PineRunRequest } from "../../shared/pine-run-request.js"
+
 import { type PineRunResult } from "../../shared/pine-run-result.js"
+
 import type { TesterProperties } from "../../shared/tester-properties.js"
+
 import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
+
 import { i18n } from "../i18n"
+
 import {
   deleteGuestScript,
   guestTimestamp,
@@ -24,27 +37,32 @@ import {
   newGuestId,
   upsertGuestScript,
 } from "../guest/guest-workspace"
+
 import {
   EDITOR_SESSION_STORAGE_KEY,
   loadEditorSession,
   serializeEditorSession,
-  type PineEditorCursor,
-  type PineEditorSession,
 } from "../pine/editor-session"
+
+import { type PineEditorCursor } from "../pine/pine-editor-cursor.js"
+
+import { type PineEditorSession } from "../pine/pine-editor-session.js"
+
 import { PineClient } from "../pine/pine-client"
+
 import { usePineDebugStore } from "./pine-debug-store"
+
 import { fetchPineHostData } from "../pine/pine-host-fetch"
+
 import { EMA_CROSS_EXAMPLE } from "../pine/sample-scripts"
+
 import { useAuthStore } from "./auth-store"
 
-export type PineRunStatus = "idle" | "running" | "done" | "failed"
+import { type PineStudyEditorSource } from "./pine-study-editor-source.js"
 
-/** One applied study instance on a pane, keyed by its layout instance id. */
-export interface AppliedStudy {
-  readonly id: string
-  readonly result: PineRunResult
-  readonly candles: readonly PineCandle[]
-}
+import { type AppliedStudy } from "./applied-study.js"
+
+export type PineRunStatus = "idle" | "running" | "done" | "failed"
 
 const MAX_SCRIPT_NAME_LENGTH = 60
 
@@ -72,12 +90,6 @@ export function startingEditorSession(restored: PineEditorSession | undefined): 
         cursor: { line: 1, col: 1 },
       }
     : restored
-}
-
-export interface PineStudyEditorSource {
-  readonly name: string
-  readonly source: string
-  readonly scriptId?: string | undefined
 }
 
 export type PineStudyEditorLoad =

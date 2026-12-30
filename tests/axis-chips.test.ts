@@ -4,7 +4,7 @@ import type { IChartApi } from "lightweight-charts"
 import { type PineCandle } from "../src/shared/pine-candle.js"
 import { type PineSeriesView } from "../src/shared/pine-series-view.js"
 import { chipTextColor, layoutAxisChips } from "../src/web/pine/axis-chips.js"
-import { PlotSeriesManager } from "../src/web/pine/chart-series.js"
+import { PlotSeriesManager } from "../src/web/pine/plot-series-manager.js"
 import type { SeriesScaleAssignment } from "../src/web/pine/series-scale.js"
 
 describe("layoutAxisChips", () => {

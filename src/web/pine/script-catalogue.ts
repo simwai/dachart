@@ -8,32 +8,16 @@
 // renders an empty category.
 
 import { type ScriptView } from "../../shared/script-view.js"
-import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS, type PackRecommendation } from "./sample-scripts"
+
+import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from "./sample-scripts"
+
 import { scriptKindOf, type ScriptKind } from "./script-kind"
 
+import { type ScriptCatalogueEntry } from "./script-catalogue-entry.js"
+
+import { type ScriptCatalogueGroup } from "./script-catalogue-group.js"
+
 export type ScriptCatalogueCategory = "mine" | "builtin" | "free-pack"
-
-export interface ScriptCatalogueEntry {
-  readonly key: string
-  readonly category: ScriptCatalogueCategory
-  /** The name the study carries on the chart: the script's own name, unedited. */
-  readonly name: string
-  /** The row's headline. For pack ports this is the shipped name minus
-   * its trailing author bracket, which the row shows separately. */
-  readonly title: string
-  readonly author?: string | undefined
-  readonly kind?: ScriptKind | undefined
-  readonly source: string
-  /** Set for the user's saved scripts only, so an applied study stays
-   * linked to its library entry (the editor resolves it through this id). */
-  readonly scriptId?: string | undefined
-  readonly recommendation?: PackRecommendation | undefined
-}
-
-export interface ScriptCatalogueGroup {
-  readonly category: ScriptCatalogueCategory
-  readonly entries: readonly ScriptCatalogueEntry[]
-}
 
 const CATEGORY_ORDER: readonly ScriptCatalogueCategory[] = ["mine", "builtin", "free-pack"]
 

@@ -14,9 +14,11 @@ import {
   GLYPH_WIDTH_PX,
   TAG_GAP_PX,
   labelTopAtAnchor,
-  type GraphicsStore,
 } from "./script-graphics.js"
-import { placeMarkerParts, placeTags, type MarkerParts, type TagBox } from "./tag-collision.js"
+import { type GraphicsStore } from "./graphics-store.js"
+import { placeMarkerParts, placeTags } from "./tag-collision.js"
+import { type MarkerParts } from "./marker-parts.js"
+import { type TagBox } from "./tag-box.js"
 
 interface PrimitiveOwner {
   readonly store: GraphicsStore

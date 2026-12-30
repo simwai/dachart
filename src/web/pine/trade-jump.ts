@@ -1,13 +1,8 @@
-import type { VisibleTimeRange } from "./pane-range"
+import { type VisibleTimeRange } from "./visible-time-range.js"
 
-/**
- * Where a tester trade lives in time: the two instants the jump
- * needs, in epoch milliseconds (the trade view's own units).
- */
-export interface TradeJumpTrade {
-  readonly entryTimeMs: number
-  readonly exitTimeMs: number
-}
+import { type TradeJumpTrade } from "./trade-jump-trade.js"
+
+import { type TradeJumpWindowMs } from "./trade-jump-window-ms.js"
 
 /**
  * The widest window a trade jump asks for, in bars. A trade longer
@@ -21,11 +16,6 @@ export const TRADE_JUMP_MAX_BARS = 200
 // Context the jump keeps around a short trade on each side, in
 // bars, before the trade's own span is even counted.
 const MIN_PAD_BARS = 10
-
-export interface TradeJumpWindowMs {
-  readonly fromMs: number
-  readonly toMs: number
-}
 
 /**
  * The window a jump to this trade wants, before any clamping to

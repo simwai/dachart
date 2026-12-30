@@ -51,18 +51,14 @@ import {
   restoreWfoDraft,
   wfoDimensionsFromDrafts,
   wfoDraftValues,
-  type WfoDimDraft,
-  type WfoFitAdjustment,
 } from "../pine/wfo-draft"
+import { type WfoDimDraft } from "../pine/wfo-dim-draft.js"
+import { type WfoFitAdjustment } from "../pine/wfo-fit-adjustment.js"
 import { buildWfoCsv, formatWfoValue, wfoDisclosureLines } from "../pine/wfo-export"
 import { WfoPool, wfoPoolSize } from "../pine/wfo-pool"
-import {
-  attachWfoFunding,
-  runBooleanPair,
-  runWalkForward,
-  type WfoProgress,
-  type WfoRunContext,
-} from "../pine/wfo-runner"
+import { attachWfoFunding, runBooleanPair, runWalkForward } from "../pine/wfo-runner"
+import { type WfoProgress } from "../pine/wfo-progress.js"
+import { type WfoRunContext } from "../pine/wfo-run-context.js"
 import { deleteWfoResult, listWfoResults, loadWfoResult, saveWfoResult } from "../pine/wfo-store"
 import { useAuthStore } from "../stores/auth-store"
 

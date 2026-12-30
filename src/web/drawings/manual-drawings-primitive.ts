@@ -8,22 +8,26 @@ import type {
   Time,
 } from "lightweight-charts"
 
-import type { DrawingRenderItem } from "../../shared/drawing.js"
-
 import { FONT_FAMILY_BODY } from "../chart-theme"
 
-export interface ManualDrawingStore {
-  items: readonly DrawingRenderItem[]
-}
+import { type ManualDrawingStore } from "./manual-drawing-store.js"
 
 const SELECTED_UNDERLAY_COLOR = "rgba(232, 230, 240, 0.55)"
+
 const FIB_LABEL_COLOR = "#8f8c96"
+
 const HANDLE_FILL_COLOR = "#9a8ac6"
+
 const HANDLE_BORDER_COLOR = "#121316"
+
 const HANDLE_SIZE_PX = 7
+
 const PROFIT_ZONE_COLOR = "rgba(63, 185, 80, 0.16)"
+
 const LOSS_ZONE_COLOR = "rgba(248, 81, 73, 0.16)"
+
 const POSITION_LABEL_BG = "rgba(18, 19, 22, 0.88)"
+
 const POSITION_LABEL_COLOR = "#e8e6f0"
 
 interface PrimitiveOwner {

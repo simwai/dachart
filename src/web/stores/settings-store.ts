@@ -15,12 +15,8 @@ import {
   EDITOR_DOCK_MAX_HEIGHT_PX,
   EDITOR_DOCK_MIN_HEIGHT_PX,
 } from "../pine/editor-dock-height"
-import {
-  DEFAULT_EDITOR_THEME_ID,
-  EDITOR_THEMES,
-  editorThemeById,
-  type EditorTheme,
-} from "../pine/editor-themes"
+import { DEFAULT_EDITOR_THEME_ID, EDITOR_THEMES, editorThemeById } from "../pine/editor-themes"
+import { type EditorTheme } from "../pine/editor-theme.js"
 
 const STORAGE_KEY = "dachart.settings.editorTheme"
 const EDITOR_DOCK_HEIGHT_STORAGE_KEY = "dachart.settings.editorDockHeight"

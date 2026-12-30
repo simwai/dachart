@@ -7,7 +7,7 @@ import type {
   PublishedStudy,
   PublishShareSnapshotRequest,
 } from "../../shared/share.js"
-import type { AppliedStudy } from "../stores/pine-store"
+import { type AppliedStudy } from "../stores/applied-study.js"
 import { parseDeclaredScale, type DeclaredScale } from "./series-scale.js"
 
 /**

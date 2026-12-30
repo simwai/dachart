@@ -1,7 +1,12 @@
 import { from } from "super-result"
+
 import { z } from "zod"
 
 import { i18n } from "../i18n"
+
+import { type PanelSection } from "./panel-section.js"
+
+import { type PanelSelection } from "./panel-selection.js"
 
 /**
  * The one section every strategy tester on the layout shares.
@@ -10,20 +15,10 @@ import { i18n } from "../i18n"
  * wide button for every strategy on the layout.
  */
 export const TESTER_SECTION_KEY = "tester"
+
 // The English caption as a stable constant for callers that only need
 // the fallback text; the sections built below translate at call time.
 export const TESTER_SECTION_LABEL = "Strategy Tester"
-
-export interface PanelSection {
-  readonly key: string
-  readonly kind: "tester" | "tables"
-  /**
-   * Tab caption: the view's fixed name. A script's own name heads
-   * its section instead — as a tab caption it sat beside the tester
-   * tab reading as a second strategy title.
-   */
-  readonly label: string
-}
 
 /**
  * The tables tab caption: the fixed view name, numbered only when
@@ -73,13 +68,6 @@ export function resolveSelectedKey(
   selectedKey: string | undefined,
 ): string | undefined {
   return selectedKey !== undefined && keys.includes(selectedKey) ? selectedKey : keys[0]
-}
-
-/** What the panel remembers per layout: the open section and the
- * strategy picked inside the tester section. */
-export interface PanelSelection {
-  readonly sectionKey: string | undefined
-  readonly strategyKey: string | undefined
 }
 
 export const EMPTY_PANEL_SELECTION: PanelSelection = {

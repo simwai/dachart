@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  SettledPaneRange,
-  clampVisibleTimeRange,
-  isNearHistoryEdge,
-  syncVisibleTimeRange,
-  type VisibleTimeRange,
-  type readVisibleTimeRange,
-} from "../src/web/pine/pane-range.js"
+import { clampVisibleTimeRange, isNearHistoryEdge, syncVisibleTimeRange, type readVisibleTimeRange } from "../src/web/pine/pane-range.js"
+import { SettledPaneRange } from "../src/web/pine/settled-pane-range.js"
+import { type VisibleTimeRange } from "../src/web/pine/visible-time-range.js"
 
 type TimeScaleLike = Parameters<typeof readVisibleTimeRange>[0]
 

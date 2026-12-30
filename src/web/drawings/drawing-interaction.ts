@@ -6,9 +6,9 @@
 // emit callbacks, so this module never touches Vue or the DOM tree
 // beyond the pointer events it is handed.
 import type { IChartApi, ISeriesApi, Logical, UTCTimestamp } from "lightweight-charts"
+
 import { from } from "super-result"
 
-import type { Candle } from "../../shared/candle.js"
 import {
   buildDrawingRenderItems,
   channelOffsetForPoint,
@@ -23,50 +23,17 @@ import {
   type DrawingPart,
   type DrawingRenderItem,
 } from "../../shared/drawing.js"
+
 import { type DrawingView } from "../../shared/drawing-view.js"
+
 import { i18n } from "../i18n"
+
 import type { DrawingTool } from "../stores/drawing-store"
-import { ManualDrawingsPrimitive, type ManualDrawingStore } from "./manual-drawings"
 
-export interface DrawingInteractionHost {
-  chart(): IChartApi | undefined
-  series(): ISeriesApi<"Candlestick"> | undefined
-  container(): HTMLElement | undefined
-  candles(): readonly Candle[]
-  tool(): DrawingTool
-  magnet(): boolean
-  drawings(): readonly Drawing[]
-  selectedId(): string | undefined
-  paneIndex(): number
-  emitAdd(drawing: Drawing): void
-  emitUpdate(drawing: Drawing): void
-  emitSelect(id: string | undefined): void
-  emitDeleteSelected(): void
-  emitRemove(id: string): void
-  emitEraseStart(): void
-  emitEraseEnd(): void
-  emitToolChange(tool: DrawingTool): void
-}
+import { ManualDrawingsPrimitive } from "./manual-drawings-primitive.js"
+import { type ManualDrawingStore } from "./manual-drawing-store.js"
 
-export interface DrawingInteraction {
-  /** The render-item store the paint primitive reads. */
-  readonly store: ManualDrawingStore
-  readonly primitive: ManualDrawingsPrimitive
-  refreshItems(): void
-  applyInteractionLock(): void
-  cursor(): string
-  onPointerDown(event: PointerEvent): void
-  onPointerMove(event: PointerEvent): void
-  onPointerUp(event: PointerEvent): void
-  onPointerCancel(): void
-  onKeyDown(event: KeyboardEvent): void
-  onDoubleClick(event: MouseEvent): void
-  onToolChanged(): void
-  /** The time at a plot x, for the host's pick mode. */
-  timeAtX(x: number): number | undefined
-  /** The bar nearest a time, for the host's pick mode. */
-  snapTimeToCandle(timeMs: number): number
-}
+import { type DrawingInteractionHost } from "./drawing-interaction-host.js"
 
 // CSS has no eraser cursor; a small outline glyph stands in for one.
 const ERASER_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M5 16 L14 7 L20 13 L15 19 L10 19 L5 16 Z' fill='none' stroke='%23e8e6f0' stroke-width='1.5'/%3E%3C/svg%3E") 5 19, crosshair`
@@ -833,4 +800,24 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     timeAtX,
     snapTimeToCandle,
   }
+}
+
+export interface DrawingInteraction {
+  /** The render-item store the paint primitive reads. */
+  readonly store: ManualDrawingStore
+  readonly primitive: ManualDrawingsPrimitive
+  refreshItems(): void
+  applyInteractionLock(): void
+  cursor(): string
+  onPointerDown(event: PointerEvent): void
+  onPointerMove(event: PointerEvent): void
+  onPointerUp(event: PointerEvent): void
+  onPointerCancel(): void
+  onKeyDown(event: KeyboardEvent): void
+  onDoubleClick(event: MouseEvent): void
+  onToolChanged(): void
+  /** The time at a plot x, for the host's pick mode. */
+  timeAtX(x: number): number | undefined
+  /** The bar nearest a time, for the host's pick mode. */
+  snapTimeToCandle(timeMs: number): number
 }

@@ -15,7 +15,8 @@ import {
   type PaneState,
 } from "../../shared/layout.js"
 import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
-import { resolveScaleSettings, type ResolvedScaleSettings } from "../chart-scale"
+import { resolveScaleSettings } from "../chart-scale"
+import { type ResolvedScaleSettings } from "../resolved-scale-settings.js"
 import { i18n } from "../i18n"
 import type { ExampleLayout } from "../example-layouts"
 import {

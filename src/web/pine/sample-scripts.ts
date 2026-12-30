@@ -2,46 +2,40 @@
 // user saves it.
 
 import adxAndDiSource from "./free-pack/adx-and-di-beikabuoyaji.pine?raw"
+
 import alphaTrendSource from "./free-pack/alphatrend-kivancozbilgic.pine?raw"
+
 import candlestickTrendConfirmedSource from "./free-pack/candlestick-trend-confirmed.pine?raw"
+
 import cmPivotFilteredBreakSource from "./free-pack/cm-pivot-filtered-break.pine?raw"
+
 import highVolumeBoxesSource from "./free-pack/high-volume-boxes-chartprime.pine?raw"
+
 import hullSuiteStateSource from "./free-pack/hull-suite-state.pine?raw"
+
 import macdZeroCrossStateSource from "./free-pack/macd-zero-cross-state.pine?raw"
+
 import msbOrderBlockSource from "./free-pack/msb-order-block-emrekb.pine?raw"
+
 import parabolicSarStateSource from "./free-pack/parabolic-sar-state.pine?raw"
+
 import pivotPointSupertrendSource from "./free-pack/pivot-point-supertrend-ltb.pine?raw"
+
 import pivotPointSupertrendStrategySource from "./free-pack/pivot-point-supertrend-strategy-ltb.pine?raw"
+
 import squeezeMomentumSource from "./free-pack/squeeze-momentum-lazybear.pine?raw"
+
 import supertrendSource from "./free-pack/supertrend-kivancozbilgic.pine?raw"
+
 import supportResistanceChannelsSource from "./free-pack/support-resistance-channels-ltb.pine?raw"
+
 import utBotAlertsSource from "./free-pack/ut-bot-alerts-quantnomad.pine?raw"
+
 import volumeProfileFixedRangeSource from "./free-pack/volume-profile-fixed-range-ltb.pine?raw"
 
-export interface SampleScript {
-  readonly id: string
-  readonly name: string
-  readonly source: string
-}
+import { type SampleScript } from "./sample-script.js"
 
-/**
- * Usage metadata shown under a free-pack entry in the picker. Every
- * field is a fact of the shipped file or of the programme record
- * cited in the comment above the entry: symbols and timeframes stay
- * unset unless the original itself states them, because an invented
- * recommendation would read as advice the author never gave.
- * Parameters are the defaults the file ships with, never a tuned
- * set, and no field carries a performance or quality claim.
- */
-export interface PackRecommendation {
-  readonly symbols?: string
-  readonly timeframes?: string
-  readonly parameters?: string
-}
-
-export interface FreePackScript extends SampleScript {
-  readonly recommendation: PackRecommendation
-}
+import { type FreePackScript } from "./free-pack-script.js"
 
 /**
  * The built-in example strategy every user starts from. Kept as a

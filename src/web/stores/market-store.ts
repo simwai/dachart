@@ -12,7 +12,8 @@ import {
 } from "../../shared/candle.js"
 import type { PaneState } from "../../shared/layout.js"
 import { getJson } from "../api/http-client"
-import { fetchFullHistory, type FullHistoryResult } from "../pine/tester-full-history"
+import { fetchFullHistory } from "../pine/tester-full-history"
+import { type FullHistoryResult } from "../pine/full-history-result.js"
 import { recordTickAt } from "../stream-freshness"
 
 export type StreamState = "idle" | "connecting" | "live" | "closed"

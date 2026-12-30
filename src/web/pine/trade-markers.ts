@@ -1,32 +1,29 @@
 import { type PineCandle } from "../../shared/pine-candle.js"
+
 import { type PineDrawingView } from "../../shared/pine-drawing-view.js"
+
 import { type PineRunResult } from "../../shared/pine-run-result.js"
+
 import { type PineTradeView } from "../../shared/pine-trade-view.js"
+
 import { formatNumber, i18n } from "../i18n"
+
+import { type TradeMarker } from "./trade-marker.js"
+
+import { type TradeMarkerOptions } from "./trade-marker-options.js"
 
 // The marker palette of Simon's Pine strategy template (Octopus),
 // in these colours.
-const LONG_ENTRY_COLOR = "#68df99" // mediumAquamarine
-const SHORT_ENTRY_COLOR = "#ef922e" // carrotOrange
-const LONG_EXIT_COLOR = "#abedc6" // magicMint
-const SHORT_EXIT_COLOR = "#f2a654" // rajah
+const LONG_ENTRY_COLOR = "#68df99"
 
-/** One chart marker for a strategy fill, in the main chart's terms. */
-export interface TradeMarker {
-  readonly timeMs: number
-  /**
-   * The fill bar's own extreme on the glyph's side: its low for a
-   * glyph below the bar, its high for one above. The glyph floats a
-   * fixed screen gap outside this price, so it stays tied to its bar
-   * at any bar size.
-   */
-  readonly anchorPrice: number
-  /** Which side of the bar the glyph sits on. */
-  readonly placement: "above" | "below"
-  readonly shape: "arrowUp" | "arrowDown" | "circle"
-  readonly color: string
-  readonly text: string
-}
+// mediumAquamarine
+const SHORT_ENTRY_COLOR = "#ef922e"
+
+// carrotOrange
+const LONG_EXIT_COLOR = "#abedc6"
+
+// magicMint
+const SHORT_EXIT_COLOR = "#f2a654"
 
 // The engine names its own closes with order-type prose, not with
 // the script's words: a whole-position close is "Close position
@@ -202,18 +199,6 @@ function exitMarker(trade: PineTradeView, bars: BarLookup): TradeMarker {
     color: long ? LONG_EXIT_COLOR : SHORT_EXIT_COLOR,
     text: `${label} (${formatPnl(trade.pnl)})`,
   }
-}
-
-/** Inputs for one instance's markers, beyond the run itself. */
-export interface TradeMarkerOptions {
-  /** The bars the run executed on; their extremes anchor the glyphs. */
-  readonly candles?: readonly PineCandle[]
-  /**
-   * The run's own drawings. An entry the script already names with
-   * its own label keeps the marker's arrow but not its tag, so the
-   * entry carries one name, not two.
-   */
-  readonly drawings?: readonly PineDrawingView[]
 }
 
 /**

@@ -73,12 +73,9 @@ import ResultsView from "./results-view.vue"
 import { closedRunCandles } from "../pine/replay"
 import { runPaneStudies } from "../pine/run-pane-studies"
 import { collectTableTabs } from "../pine/table-grid"
-import {
-  testerCoverage,
-  testerLoadTargetMs,
-  type FullHistoryResult,
-  type TesterCoverage,
-} from "../pine/tester-full-history"
+import { testerCoverage, testerLoadTargetMs } from "../pine/tester-full-history"
+import { type FullHistoryResult } from "../pine/full-history-result.js"
+import { type TesterCoverage } from "../pine/tester-coverage.js"
 import { useAuthStore } from "../stores/auth-store"
 import { useDrawingStore } from "../stores/drawing-store"
 import { useLayoutStore } from "../stores/layout-store"

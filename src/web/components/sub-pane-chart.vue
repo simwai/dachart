@@ -17,17 +17,19 @@ import { type PineCandle } from "../../shared/pine-candle.js"
 import { type PineSeriesView } from "../../shared/pine-series-view.js"
 import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
 import { LegendGestureTracker } from "../legend-gesture"
-import { AxisChipsPrimitive, type AxisChipsStore } from "../pine/axis-chips"
-import { PlotSeriesManager } from "../pine/chart-series"
+import { AxisChipsPrimitive } from "../pine/axis-chips-primitive.js"
+import { type AxisChipsStore } from "../pine/axis-chips-store.js"
+import { PlotSeriesManager } from "../pine/plot-series-manager.js"
 import { legendRightOffsetPx, stackMovesRightOffsetPx } from "../pine/legend-layout"
 import {
-  SettledPaneRange,
   applyVisibleTimeRange,
   clampVisibleTimeRange,
   readVisibleTimeRange,
-  type VisibleTimeRange,
 } from "../pine/pane-range"
-import { type GraphicsItem, type GraphicsStore } from "../pine/script-graphics"
+import { SettledPaneRange } from "../pine/settled-pane-range.js"
+import { type VisibleTimeRange } from "../pine/visible-time-range.js"
+import { type GraphicsItem } from "../pine/script-graphics"
+import { type GraphicsStore } from "../pine/graphics-store.js"
 import { ScriptGraphicsPrimitive } from "../pine/script-graphics-primitive"
 import type { SeriesScaleAssignment } from "../pine/series-scale"
 import type { StudyLegendValue } from "../pine/study-legend"

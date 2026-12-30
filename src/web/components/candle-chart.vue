@@ -33,44 +33,30 @@ import {
   formatTimeLabel,
   lastValueVisibility,
   visibleExtremes,
-  type ResolvedScaleSettings,
 } from "../chart-scale"
+import { type ResolvedScaleSettings } from "../resolved-scale-settings.js"
 import { createDrawingInteraction } from "../drawings/drawing-interaction"
 import { i18n, intlLocale } from "../i18n"
-import { PlotSeriesManager } from "../pine/chart-series"
+import { PlotSeriesManager } from "../pine/plot-series-manager.js"
 import { readableTextOn } from "../pine/label-contrast"
-import {
-  applyVisibleTimeRange,
-  readVisibleTimeRange,
-  type VisibleTimeRange,
-} from "../pine/pane-range"
-import { pineTextSizePx, type GraphicsItem, type GraphicsStore } from "../pine/script-graphics"
+import { applyVisibleTimeRange, readVisibleTimeRange } from "../pine/pane-range"
+import { type VisibleTimeRange } from "../pine/visible-time-range.js"
+import { pineTextSizePx, type GraphicsItem } from "../pine/script-graphics"
+import { type GraphicsStore } from "../pine/graphics-store.js"
 import { ScriptGraphicsPrimitive } from "../pine/script-graphics-primitive"
 import type { SeriesScaleAssignment } from "../pine/series-scale"
-import type { TradeMarker } from "../pine/trade-markers"
+import { type TradeMarker } from "../pine/trade-marker.js"
 import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from "../pine/watermark-insets"
 import type { DrawingTool } from "../stores/drawing-store"
 
-export type { TradeMarker } from "../pine/trade-markers"
-
-/** The bar under the crosshair, in displayed-series values. */
-export interface HoverBar {
-  readonly timeMs: number
-  readonly open: number
-  readonly high: number
-  readonly low: number
-  readonly close: number
-}
+export type { TradeMarker } from "../pine/trade-marker"
+export type { HoverBar } from "./hover-bar"
+export type { AxisMenuRequest } from "./axis-menu-request"
+import type { AxisMenuRequest } from "./axis-menu-request.js"
+import type { HoverBar } from "./hover-bar.js"
 
 /** Resolved axis settings for one pane (defaults applied by the parent). */
 export type ScaleSettings = ResolvedScaleSettings
-
-/** A long-press / right-click on an axis, in client coordinates. */
-export interface AxisMenuRequest {
-  readonly kind: "price" | "time"
-  readonly x: number
-  readonly y: number
-}
 
 interface Props {
   candles: readonly Candle[]

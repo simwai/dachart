@@ -10,62 +10,19 @@
 // never left nameless for mere density -- a tag drops only when its
 // whole outward ray is full or outside the pane.
 
-export interface TagBox {
-  readonly left: number
-  readonly top: number
-  readonly width: number
-  readonly height: number
-}
+import { type MarkerParts } from "./marker-parts.js"
 
-export interface PlacedTag {
-  readonly top: number
-  readonly visible: boolean
-}
+import { type TagBox } from "./tag-box.js"
+
+import { type PlacedMarkerParts } from "./placed-marker-parts.js"
+
+import { type PlacedTag } from "./placed-tag.js"
 
 const MAX_SHIFT_STEPS = 3
+
 const BOX_GAP_PX = 1
+
 const STEP_GAP_PX = 2
-
-/** One trade marker as its two separately placed parts. */
-export interface MarkerParts {
-  /** The glyph's base box, floating just off its anchor line. */
-  readonly glyph: TagBox
-  /**
-   * The tag's base box, riding past the glyph at the glyph's base
-   * position; absent when the marker carries no text.
-   */
-  readonly tag?: TagBox
-  /** Outward stacking direction: 1 stacks downward, -1 upward. */
-  readonly direction: 1 | -1
-  /**
-   * The marker of the trade the user last jumped to. Priority parts
-   * place before all others, so the focused trade's tag claims its
-   * base slot instead of losing it to an earlier trade in a dense
-   * cluster: a tester jump must always land on a labelled point.
-   */
-  readonly priority?: boolean
-}
-
-export interface PlacedMarkerParts {
-  /**
-   * Signed vertical shift applied to the glyph: always 0. The glyph
-   * is exempt from placement and paints exactly at its bar anchor.
-   */
-  readonly glyphOffsetPx: number
-  /**
-   * Signed vertical shift applied to the tag from its base box
-   * beside the glyph: a whole number of outward steps (about one
-   * tag height each), as many as the tag needs to clear what was
-   * placed before it.
-   */
-  readonly tagOffsetPx: number
-  /**
-   * False only when no fully in-pane slot exists along the tag's
-   * outward ray: the caller keeps the glyph and drops the tag.
-   * Also false when the marker carries no tag at all.
-   */
-  readonly tagVisible: boolean
-}
 
 /**
  * Place trade markers under Simon's locked-glyph rule: a glyph sits

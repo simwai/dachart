@@ -5,7 +5,8 @@ import { type PineCandle } from "../src/shared/pine-candle.js"
 import { type PineRunResult } from "../src/shared/pine-run-result.js"
 import { type PineTradeView } from "../src/shared/pine-trade-view.js"
 import { ScriptGraphicsPrimitive } from "../src/web/pine/script-graphics-primitive.js"
-import { type GraphicsItem, type GraphicsStore } from "../src/web/pine/script-graphics.js"
+import { type GraphicsItem } from "../src/web/pine/script-graphics.js"
+import { type GraphicsStore } from "../src/web/pine/graphics-store.js"
 import { buildTradeMarkers } from "../src/web/pine/trade-markers.js"
 
 // The locked-tag rule, pinned at the renderer: a trade tag is

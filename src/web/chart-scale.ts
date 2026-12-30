@@ -1,25 +1,18 @@
 import type { PaneScale } from "../shared/layout.js"
+
 import { intlLocale } from "./i18n"
 
-export type LastValueMode = "value-line" | "value" | "line" | "hidden"
-export type HighLowMode = "hidden" | "line" | "value-line"
-export type DateFormatId = "weekday-slash" | "text" | "iso" | "dot"
-export type TimeFormatId = "24h" | "12h"
+import { type ResolvedScaleSettings } from "./resolved-scale-settings.js"
 
-/** One pane's scale-and-lines settings with every default applied. */
-export interface ResolvedScaleSettings {
-  readonly mode: "regular" | "percentage" | "indexed" | "logarithmic"
-  readonly auto: boolean
-  readonly inverted: boolean
-  readonly side: "right" | "left"
-  readonly timeZone: "utc" | "local"
-  readonly countdown: boolean
-  readonly lastValue: LastValueMode
-  readonly highLow: HighLowMode
-  readonly weekday: boolean
-  readonly dateFormat: DateFormatId
-  readonly timeFormat: TimeFormatId
-}
+import { type PriceExtremes } from "./price-extremes.js"
+
+export type LastValueMode = "value-line" | "value" | "line" | "hidden"
+
+export type HighLowMode = "hidden" | "line" | "value-line"
+
+export type DateFormatId = "weekday-slash" | "text" | "iso" | "dot"
+
+export type TimeFormatId = "24h" | "12h"
 
 export function resolveScaleSettings(scale: PaneScale | undefined): ResolvedScaleSettings {
   return {
@@ -162,11 +155,6 @@ export function formatCountdown(remainingMs: number): string {
     return `${hours}:${pad2(String(minutes))}:${pad2(String(seconds))}`
   }
   return `${pad2(String(minutes))}:${pad2(String(seconds))}`
-}
-
-export interface PriceExtremes {
-  readonly high: number
-  readonly low: number
 }
 
 /**

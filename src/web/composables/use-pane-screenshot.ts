@@ -3,22 +3,22 @@ import type { ComputedRef, Ref } from "vue"
 import { from } from "super-result"
 
 import type { PaneState } from "../../shared/layout.js"
+
 import brandMarkUrl from "../assets/dachart-mark.svg"
+
 import {
   compositePaneCanvases,
   downloadCanvasPng,
   screenshotFilename,
-  type BrandMarkOptions,
 } from "../chart-screenshot.js"
+
+import { type BrandMarkOptions } from "../brand-mark-options.js"
+
 import { CHART_THEME } from "../chart-theme.js"
 
-export interface ScreenshotChartHandle {
-  screenshotCanvas: () => HTMLCanvasElement | null
-}
+import { type ScreenshotChartHandle } from "./screenshot-chart-handle.js"
 
-export interface PaneScreenshot {
-  readonly onScreenshot: () => Promise<void>
-}
+import { type PaneScreenshot } from "./pane-screenshot.js"
 
 export function usePaneScreenshot(options: {
   pane: () => PaneState

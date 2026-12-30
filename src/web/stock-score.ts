@@ -1,9 +1,18 @@
 import { err, ok, type Result } from "super-result"
 
 import type { StockScoreDimensionKey, StockScoreValueFormat } from "../shared/api-types.js"
+
 import { type StockScoreCheckResult } from "../shared/stock-score-check-result.js"
+
 import { type StockScoreDimensionResult } from "../shared/stock-score-dimension-result.js"
+
 import { formatNumber } from "./i18n"
+
+import { type FormattedCheckNumbers } from "./formatted-check-numbers.js"
+
+import { type SnowflakePoint } from "./snowflake-point.js"
+
+import { type SnowflakeAxis } from "./snowflake-axis.js"
 
 // Number formatting for the score block's printed checks. The engine
 // ships raw values with a format tag; every string the panel prints
@@ -33,11 +42,6 @@ export function formatScoreValue(value: number, format: StockScoreValueFormat): 
   }
 }
 
-export interface FormattedCheckNumbers {
-  readonly value: string
-  readonly reference: string | undefined
-}
-
 export function formatCheckNumbers(check: StockScoreCheckResult): FormattedCheckNumbers {
   return {
     value: check.value === null ? "–" : formatScoreValue(check.value, check.format),
@@ -53,21 +57,10 @@ export function dimensionFill(dimension: StockScoreDimensionResult): number | un
   return dimension.run === 0 ? undefined : dimension.passed / dimension.run
 }
 
-export interface SnowflakePoint {
-  readonly x: number
-  readonly y: number
-}
-
-export interface SnowflakeAxis {
-  readonly dimension: StockScoreDimensionResult
-  readonly fill: number | undefined
-  readonly outerPoint: SnowflakePoint
-  readonly point: SnowflakePoint | undefined
-  readonly labelPoint: SnowflakePoint
-}
-
 const SNOWFLAKE_CENTER: SnowflakePoint = { x: 120, y: 102 }
+
 const SNOWFLAKE_RADIUS = 56
+
 const SNOWFLAKE_AXIS_ORDER: readonly StockScoreDimensionKey[] = [
   "valuation",
   "growth",
@@ -75,6 +68,7 @@ const SNOWFLAKE_AXIS_ORDER: readonly StockScoreDimensionKey[] = [
   "health",
   "dividend",
 ]
+
 const SNOWFLAKE_LABEL_POINTS: Readonly<Record<StockScoreDimensionKey, SnowflakePoint>> = {
   valuation: { x: 120, y: 26 },
   growth: { x: 180, y: 76 },

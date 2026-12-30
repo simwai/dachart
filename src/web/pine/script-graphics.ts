@@ -5,12 +5,19 @@
 import { z } from "zod"
 
 import { type PineCandle } from "../../shared/pine-candle.js"
+
 import { type PineDrawingView } from "../../shared/pine-drawing-view.js"
+
 import { type PineFillView } from "../../shared/pine-fill-view.js"
+
 import { type PineSeriesView } from "../../shared/pine-series-view.js"
+
 import { readableTextOn } from "./label-contrast.js"
 
+import { type GraphicsBuild } from "./graphics-build.js"
+
 const polylinePointsSchema = z.array(z.unknown())
+
 const polylinePointSchema = z.record(z.string(), z.unknown())
 
 export type GraphicsItem =
@@ -117,6 +124,7 @@ export type GraphicsItem =
     }
 
 const DEFAULT_COLOR = "#787b86"
+
 const LABEL_SIZE_PX: Readonly<Record<string, number>> = {
   tiny: 8,
   small: 9,
@@ -162,10 +170,15 @@ export function labelTopAtAnchor(
 // a tag on the same side starts past TRADE_GLYPH_CLEARANCE_PX so the
 // two never paint over each other.
 export const GLYPH_GAP_PX = 3
+
 export const GLYPH_HEIGHT_PX = 9
+
 export const GLYPH_WIDTH_PX = 9
+
 export const GLYPH_CIRCLE_RADIUS_PX = 3.5
+
 export const TAG_GAP_PX = 2
+
 export const TRADE_GLYPH_CLEARANCE_PX = GLYPH_GAP_PX + GLYPH_HEIGHT_PX + 2
 
 function asNumber(value: unknown): number | undefined {
@@ -195,12 +208,6 @@ function seriesValueAt(series: PineSeriesView, index: number): number | undefine
     return point.value
   }
   return undefined
-}
-
-export interface GraphicsBuild {
-  readonly items: readonly GraphicsItem[]
-  /** Drawing kinds this renderer does not draw (tables, linefills). */
-  readonly unrenderedKinds: readonly string[]
 }
 
 /**
@@ -370,10 +377,4 @@ export function buildGraphicsItems(
   }
 
   return { items, unrenderedKinds: [...unrendered] }
-}
-
-export interface GraphicsStore {
-  items: readonly GraphicsItem[]
-  /** Bar open times in epoch seconds, for the fill/band stroke pitch. */
-  barTimesSec: readonly number[]
 }

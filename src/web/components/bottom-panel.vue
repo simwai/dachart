@@ -19,66 +19,18 @@ import {
   parsePanelSelection,
   resolveSelectedKey,
   serializePanelSelection,
-  type PanelSelection,
 } from "../pine/bottom-panel-sections.js"
+import { type PanelSelection } from "../pine/panel-selection.js"
 import { useLayoutMode } from "../composables/use-layout-mode.js"
 import { usePanelResize } from "../composables/use-panel-resize.js"
-import type { TesterCoverage } from "../pine/tester-full-history.js"
+import { type TesterCoverage } from "../pine/tester-coverage.js"
 import { allTestersEyeHidden, resolveTesterCandidateKey } from "../pine/tester-candidates.js"
+import type { TablesPanelEntry } from "./tables-panel-entry.js"
+import type { TesterPanelEntry } from "./tester-panel-entry.js"
 import PineTables from "./pine-tables.vue"
+export type { TablesPanelEntry } from "./tables-panel-entry"
+export type { TesterPanelEntry } from "./tester-panel-entry"
 import StrategyTester from "./strategy-tester.vue"
-
-export interface TesterPanelEntry {
-  readonly kind: "tester"
-  readonly key: string
-  readonly name: string
-  /**
-   * The strategy's eye state in its chart legend: an eye-hidden
-   * strategy stays listed (so the panel knows it exists) but is no
-   * tester candidate. Absent means visible.
-   */
-  readonly hidden?: boolean | undefined
-  readonly result: PineRunResult
-  readonly candles: readonly PineCandle[]
-  readonly timeframe: string
-  /** Absent for panes whose source supplies no funding history. */
-  readonly symbolId: string | undefined
-  readonly source: CandleSource | undefined
-  /**
-   * The tester window stored on the strategy's layout instance;
-   * absent = the full range.
-   */
-  readonly testerRange?: TesterRangeSelection | undefined
-  /**
-   * The tester property overrides stored on the strategy's layout
-   * instance; absent = the script's declared values.
-   */
-  readonly testerProperties?: TesterProperties | undefined
-  /**
-   * What the tester's full-history run actually covered; absent
-   * while that run is still loading (the entry then shows the
-   * chart's run).
-   */
-  readonly coverage?: TesterCoverage | undefined
-  readonly standalone?: boolean
-  /** The script source the walk-forward mode runs candidates from;
-   * absent = the entry cannot offer WFO. */
-  readonly scriptSource?: string | undefined
-  /** The pane's symbol, the identity WFO candidates execute on. */
-  readonly symbol?: string | undefined
-  /** The walk-forward config stored on the strategy's layout
-   * instance; absent = no WFO run configured yet. */
-  readonly wfoConfig?: WfoConfig | undefined
-  /** The headline summary of the instance's last WFO result. */
-  readonly wfoResultSummary?: WfoResultSummary | undefined
-}
-
-export interface TablesPanelEntry {
-  readonly kind: "tables"
-  readonly key: string
-  readonly name: string
-  readonly tables: readonly PineTableView[]
-}
 
 export type BottomPanelEntry = TesterPanelEntry | TablesPanelEntry
 
