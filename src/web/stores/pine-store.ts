@@ -30,6 +30,8 @@ import {
   upsertGuestScript,
 } from "../guest/guest-workspace"
 import { PineClient } from "../pine/pine-client"
+import { fetchPineHostData } from "../pine/pine-host-fetch"
+import { useAuthStore } from "./auth-store"
 
 export type PineRunStatus = "idle" | "running" | "done" | "failed"
 
@@ -576,11 +578,31 @@ export const usePineStore = defineStore("pine", () => {
     _client.terminate()
   }
 
+  /**
+   * One run, plus the host-data second pass when the first run names
+   * security series it was never supplied: fetch exactly those
+   * through the candles API and re-run with them, so a script
+   * reading another symbol computes on data instead of na. A script
+   * that asks for nothing external costs the one run it always cost.
+   */
+  async function runWithHostData(request: PineRunRequest): Promise<Result<PineRunResult, Error>> {
+    const first = await _client.run(request)
+    if (!first.ok) {
+      return first
+    }
+    const auth = useAuthStore()
+    const hostData = await fetchPineHostData(request, first.value.warnings, auth.accessToken)
+    if (hostData.securities === undefined || hostData.securities.length === 0) {
+      return first
+    }
+    return _client.run({ ...request, hostData })
+  }
+
   async function run(request: PineRunRequest): Promise<void> {
     _status.value = "running"
     _error.value = undefined
     _runCandles.value = request.candles
-    const outcome = await _client.run(request)
+    const outcome = await runWithHostData(request)
     if (!outcome.ok) {
       _status.value = "failed"
       _error.value = outcome.error.message
@@ -625,7 +647,7 @@ export const usePineStore = defineStore("pine", () => {
    * the chart never showed.
    */
   async function runDetached(request: PineRunRequest): Promise<Result<PineRunResult, Error>> {
-    return _client.run(request)
+    return runWithHostData(request)
   }
 
   function toggleBreakpoint(line: number): void {

@@ -415,6 +415,33 @@ export const pineOpenPositionViewSchema = z.object({
   entryPrice: z.number().optional(),
 })
 
+/** One security series the host fetched for a run, keyed exactly as the script asked for it. */
+export interface PineHostSecurity {
+  /** The symbol spelling the script requested ("NASDAQ:AAPL"), not the app's symbol id. */
+  readonly symbol: string
+  /** The Pine timeframe spelling the script requested ("D", "240"). */
+  readonly timeframe: string
+  readonly candles: readonly PineCandle[]
+}
+
+/** Samples for one `request.currency_rate(from, to)` pair: day-start ms + rate. */
+export interface PineHostCurrencyRate {
+  readonly from: string
+  readonly to: string
+  readonly samples: readonly { readonly time: number; readonly value: number }[]
+}
+
+/**
+ * Data a host fetched on a script's behalf. The engine can only
+ * answer `request.*` calls from what the host supplies; a run
+ * without host data computes those calls as `na` (securities) or
+ * fails (the request-data family — see pine-host-data.ts).
+ */
+export interface PineHostData {
+  readonly securities?: readonly PineHostSecurity[]
+  readonly currencyRates?: readonly PineHostCurrencyRate[]
+}
+
 export interface PineRunRequest {
   readonly protocolVersion: number
   readonly source: string
@@ -422,6 +449,12 @@ export interface PineRunRequest {
   /** Pine timeframe spelling ("60", "D", ...), already mapped. */
   readonly timeframe: string
   readonly candles: readonly PineCandle[]
+  /**
+   * Host-supplied data for the script's `request.*` calls, fetched by
+   * a two-pass host after a first run reported what was missing.
+   * Absent on first passes and on hosts that cannot fetch.
+   */
+  readonly hostData?: PineHostData
   /** Input overrides by engine input id; absent keys keep script defaults. */
   readonly inputs: Readonly<Record<string, PineInputValue>>
   /**

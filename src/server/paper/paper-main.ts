@@ -14,6 +14,7 @@ import { CandleStore } from "../data/candle-store.js"
 import { CcxtAdapter } from "../data/ccxt-adapter.js"
 import { CcxtExchangeRegistry } from "../data/ccxt-exchange-registry.js"
 import { FundingStore, type FundingDataSource } from "../data/funding-store.js"
+import { PineHostDataService } from "../data/pine-host-data.js"
 import { YahooAdapter } from "../data/yahoo-adapter.js"
 import { ScriptService } from "../workspace/script-service.js"
 import { loadPaperConfig } from "./paper-config.js"
@@ -101,11 +102,17 @@ async function start(): Promise<void> {
       warmupBars: config.warmupBars,
     },
   )
-  const evaluator = new PaperEvaluator(service, candleStore, fundingStore, {
-    tickMs: config.tickMs,
-    warmupBars: config.warmupBars,
-    maxRunMs: config.maxRunMs,
-  })
+  const evaluator = new PaperEvaluator(
+    service,
+    candleStore,
+    fundingStore,
+    {
+      tickMs: config.tickMs,
+      warmupBars: config.warmupBars,
+      maxRunMs: config.maxRunMs,
+    },
+    new PineHostDataService(candleStore),
+  )
 
   const app = createPaperApp({ service, jwtSecret: config.server.jwtSecret, startedAtMs })
   const server = serve({ fetch: app.fetch, port: config.port }, (info) => {

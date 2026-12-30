@@ -6,9 +6,10 @@ import { timeframeMs, type Candle, type CandleSource } from "../../shared/candle
 import type { PineInputValue, PineRunResult } from "../../shared/pine.js"
 import type { PaperPosition } from "../../shared/paper.js"
 import type { TesterProperties } from "../../shared/tester-properties.js"
+import type { PineHostDataService } from "../data/pine-host-data.js"
 import { PaperExecutionAdapter, type OrderIntent, type PaperLedgerView } from "./paper-adapter.js"
 import type { PaperInstanceEntity } from "./paper-entities.js"
-import { runStrategy } from "./paper-runner.js"
+import { runStrategyWithHostData } from "./paper-runner.js"
 import {
   groupKeyOf,
   type BookedEvent,
@@ -69,6 +70,7 @@ export class PaperEvaluator {
   private readonly _candles: PaperCandleSource
   private readonly _funding: PaperFundingSource
   private readonly _config: PaperEvaluatorConfig
+  private readonly _hostData: PineHostDataService | undefined
   private _timer: ReturnType<typeof setInterval> | undefined
   private _running = false
 
@@ -77,11 +79,13 @@ export class PaperEvaluator {
     candles: PaperCandleSource,
     funding: PaperFundingSource,
     config: PaperEvaluatorConfig,
+    hostData?: PineHostDataService,
   ) {
     this._service = service
     this._candles = candles
     this._funding = funding
     this._config = config
+    this._hostData = hostData
   }
 
   start(): void {
@@ -179,13 +183,15 @@ export class PaperEvaluator {
     const inputs = parseJson<Record<string, PineInputValue>>(first.inputs, {})
     const properties = parseJson<TesterProperties>(first.properties, {})
     const startedAt = Date.now()
-    const run = runStrategy(
+    const run = await runStrategyWithHostData(
       first.sourceSnapshot,
       first.symbolId,
       first.timeframe,
       closed,
       inputs,
       properties,
+      this._hostData,
+      source,
     )
     if (!run.ok) {
       for (const instance of pending) {
