@@ -324,6 +324,22 @@ const _renkoBox = computed(() => {
   return props.pane.renkoBoxSize ?? (last ? defaultRenkoBoxSize(last.close) : 1)
 })
 
+// The box input edits a local draft: the pane re-renders on every
+// live tick, so binding the input straight to the computed box would
+// clobber the typed value before its change event ever fires. The
+// draft syncs from the computed box only while nobody is editing.
+const _renkoBoxDraft = ref("")
+const _renkoBoxFocused = ref(false)
+watch(
+  _renkoBox,
+  (value) => {
+    if (!_renkoBoxFocused.value) {
+      _renkoBoxDraft.value = String(value)
+    }
+  },
+  { immediate: true },
+)
+
 const _display = computed<readonly Candle[]>(() => {
   if (props.pane.chartType === "renko") {
     const live = _renkoLive.value
@@ -2239,7 +2255,9 @@ function onIndicatorsOpenEditor(): void {
             min="0"
             step="any"
             class="h-7 w-20 rounded border border-border bg-surface-muted px-1.5 text-body text-fg"
-            :value="_renkoBox"
+            :value="_renkoBoxDraft"
+            @focus="_renkoBoxFocused = true"
+            @blur="_renkoBoxFocused = false"
             data-testid="pane-renko-box-input"
             @change="onRenkoBoxChange"
           />
@@ -2302,7 +2320,9 @@ function onIndicatorsOpenEditor(): void {
               min="0"
               step="any"
               class="h-7 w-20 rounded border border-border bg-surface-muted px-1.5 text-body text-fg"
-              :value="_renkoBox"
+              :value="_renkoBoxDraft"
+              @focus="_renkoBoxFocused = true"
+              @blur="_renkoBoxFocused = false"
               data-testid="overflow-renko-box-input"
               @change="onRenkoBoxChange"
             />
