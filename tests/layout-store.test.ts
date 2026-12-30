@@ -38,6 +38,19 @@ describe("layout store updatePane", () => {
     expect(store.panes).toBe(changed)
   })
 
+  it("applies a renko box size patch instead of reading it as no change", () => {
+    const store = useLayoutStore()
+    const before = store.panes
+    // _paneEquals enumerates the pane's fields: a field missing from
+    // it makes its patch a silent no-op (this is the regression pin).
+    store.updatePane(0, { renkoBoxSize: 100 })
+    expect(store.panes).not.toBe(before)
+    expect(store.panes[0]?.renkoBoxSize).toBe(100)
+    const pinned = store.panes
+    store.updatePane(0, { renkoBoxSize: 100 })
+    expect(store.panes).toBe(pinned)
+  })
+
   it("emits a fresh pane and schedules a save for a real change", () => {
     const store = useLayoutStore()
     const before = store.panes
