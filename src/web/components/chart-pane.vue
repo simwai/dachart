@@ -17,6 +17,7 @@ import {
   PhMagnifyingGlass,
   PhPencilSimple,
   PhSlidersHorizontal,
+  PhTag,
   PhWarning,
   PhX,
 } from "@phosphor-icons/vue"
@@ -470,6 +471,34 @@ function onToggleStudyHidden(instanceId: string): void {
     studies: _studies.value.map((entry) =>
       instanceKey(entry) === instanceId
         ? { ...entry, id: instanceId, hidden: entry.hidden !== true }
+        : { ...entry },
+    ),
+  })
+}
+
+/**
+ * Only strategy runs produce trade markers — the same condition
+ * buildTradeMarkers itself applies — so only their legends carry
+ * the markers toggle.
+ */
+function hasTradeMarkers(inst: RenderedStudy): boolean {
+  return inst.result.meta?.kind === "strategy"
+}
+
+function isMarkersHidden(inst: RenderedStudy): boolean {
+  return inst.study.hideMarkers === true
+}
+
+// The markers toggle is display-only chrome next to the eye: the
+// run, its plots and the tester's trade list are untouched, only
+// the glyphs and tags on the main chart go. Like the eye it writes
+// straight into the layout entry, so the choice persists with the
+// instance and needs no re-run.
+function onToggleStudyMarkers(instanceId: string): void {
+  layout.updatePane(props.index, {
+    studies: _studies.value.map((entry) =>
+      instanceKey(entry) === instanceId
+        ? { ...entry, id: instanceId, hideMarkers: entry.hideMarkers !== true }
         : { ...entry },
     ),
   })
@@ -1100,6 +1129,9 @@ async function rerunStudy(): Promise<void> {
               // The eye state is the user's visibility choice, not
               // a property of the run, so it carries over too.
               ...(entry.hidden !== undefined ? { hidden: entry.hidden } : {}),
+              // The markers choice is the same kind of chrome
+              // state, so it carries over on the same terms.
+              ...(entry.hideMarkers !== undefined ? { hideMarkers: entry.hideMarkers } : {}),
               ...(entry.testerRange !== undefined ? { testerRange: entry.testerRange } : {}),
               ...(entry.testerProperties !== undefined
                 ? { testerProperties: entry.testerProperties }
@@ -1352,6 +1384,9 @@ const _debugTimeMs = computed<number | undefined>(() => {
 // the markers of trades entered inside that window.
 const _tradeMarkers = computed(() =>
   _visibleInstances.value.flatMap((inst) => {
+    if (isMarkersHidden(inst)) {
+      return []
+    }
     const resolution = resolveTesterWindow(inst.study.testerRange, testerDataBounds(inst.candles))
     const ranged =
       resolution.status === "ok"
@@ -1755,6 +1790,30 @@ function onBarPick(timeMs: number): void {
                   <PhEye v-else :size="14" aria-hidden="true" />
                 </button>
                 <button
+                  v-if="hasTradeMarkers(inst)"
+                  type="button"
+                  class="study-markers-btn pointer-events-auto shrink-0"
+                  :data-testid="`study-markers-main-${instanceKey(inst.study)}`"
+                  :aria-label="
+                    isMarkersHidden(inst)
+                      ? t('chart.pane.showMarkers')
+                      : t('chart.pane.hideMarkers')
+                  "
+                  :aria-pressed="isMarkersHidden(inst)"
+                  :title="
+                    isMarkersHidden(inst)
+                      ? t('chart.pane.showMarkers')
+                      : t('chart.pane.hideMarkers')
+                  "
+                  @click="onToggleStudyMarkers(instanceKey(inst.study))"
+                >
+                  <PhTag
+                    :size="14"
+                    aria-hidden="true"
+                    :class="{ 'opacity-40': isMarkersHidden(inst) }"
+                  />
+                </button>
+                <button
                   type="button"
                   class="study-settings-btn pointer-events-auto shrink-0"
                   data-testid="study-settings-main"
@@ -1865,7 +1924,10 @@ function onBarPick(timeMs: number): void {
           :legend-values="legendValuesOf(inst)"
           :error="errorOf(inst)"
           :hidden="isEyeHidden(inst)"
+          :markers-hidden="isMarkersHidden(inst)"
+          :show-markers-toggle="hasTradeMarkers(inst)"
           @toggle-hidden="onToggleStudyHidden(instanceKey(inst.study))"
+          @toggle-markers="onToggleStudyMarkers(instanceKey(inst.study))"
           @range-change="onSubRange(instanceKey(inst.study), $event)"
           @move-up="moveStackKey(instanceKey(inst.study), -1)"
           @move-down="moveStackKey(instanceKey(inst.study), 1)"

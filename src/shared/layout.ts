@@ -58,6 +58,14 @@ export const paneStudyInstanceSchema = paneStudySchema.extend({
   // visible; only an explicit true hides, so layouts written before
   // the toggle existed load fully visible.
   hidden: z.boolean().optional(),
+  // Trade markers hidden from this strategy instance's legend: the
+  // study still runs and draws its plots, and the Strategy Tester
+  // still lists every trade — only the entry/exit glyphs and tags
+  // on the main chart are suppressed, because on a busy chart they
+  // bury the plots they annotate. Absent means visible; only an
+  // explicit true hides, so layouts written before the toggle
+  // existed load with their markers showing.
+  hideMarkers: z.boolean().optional(),
   // A strategy's exit text tags on the chart (the "Close entry(s)
   // order ..." pills) are chart chrome the script itself cannot
   // switch off, so the choice lives on the instance, where

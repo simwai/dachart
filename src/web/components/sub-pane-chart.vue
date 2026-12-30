@@ -5,6 +5,7 @@ import {
   PhEye,
   PhEyeSlash,
   PhSlidersHorizontal,
+  PhTag,
   PhWarning,
   PhX,
 } from "@phosphor-icons/vue"
@@ -61,6 +62,12 @@ interface Props {
    * hidden studies out of the stack, so this reads visible in
    * practice — the button below is what flips it. */
   hidden?: boolean | undefined
+  /** Whether the markers toggle renders at all: only strategy
+   * instances produce trade markers on the main chart. */
+  showMarkersToggle?: boolean | undefined
+  /** The instance's markers state from its layout entry; the pane
+   * does the suppressing, this button only reports the flip. */
+  markersHidden?: boolean | undefined
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 150 })
@@ -74,6 +81,7 @@ const emit = defineEmits<{
   remove: []
   settings: []
   toggleHidden: []
+  toggleMarkers: []
 }>()
 
 // The legend gesture model: a double tap or a long press on the
@@ -333,6 +341,20 @@ onUnmounted(() => {
       >
         <PhEyeSlash v-if="props.hidden" :size="14" aria-hidden="true" />
         <PhEye v-else :size="14" aria-hidden="true" />
+      </button>
+      <button
+        v-if="props.showMarkersToggle"
+        type="button"
+        class="legend-btn pointer-events-auto"
+        :data-testid="`study-markers-sub-${props.instanceId ?? 'sub'}`"
+        :aria-label="
+          props.markersHidden ? t('chart.pane.showMarkers') : t('chart.pane.hideMarkers')
+        "
+        :aria-pressed="props.markersHidden === true"
+        :title="props.markersHidden ? t('chart.pane.showMarkers') : t('chart.pane.hideMarkers')"
+        @click="emit('toggleMarkers')"
+      >
+        <PhTag :size="14" aria-hidden="true" :class="{ 'opacity-40': props.markersHidden }" />
       </button>
       <button
         type="button"

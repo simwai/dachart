@@ -177,6 +177,24 @@ describe("study instances", () => {
     }
   })
 
+  it("round-trips the per-instance markers choice, absent stays absent (visible)", () => {
+    const parsed = parsePaneState({
+      ...BASE_PANE,
+      studies: [
+        { id: "a", name: "Strat", source: "s", hideMarkers: true },
+        { id: "b", name: "Strat", source: "s", hideMarkers: false },
+        { id: "c", name: "RSI", source: "s" },
+      ],
+    })
+    expect(parsed).toBeDefined()
+    if (parsed) {
+      const studies = studiesOfPane(parsed)
+      expect(studies[0]?.hideMarkers).toBe(true)
+      expect(studies[1]?.hideMarkers).toBe(false)
+      expect(studies[2]?.hideMarkers).toBeUndefined()
+    }
+  })
+
   it("counts only panel studies toward the cap", () => {
     const pane: PaneState = {
       ...BASE_PANE,

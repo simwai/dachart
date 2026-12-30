@@ -60,6 +60,8 @@ export default {
     studyError: "Fehler",
     hideStudy: "Studie ausblenden",
     showStudy: "Studie einblenden",
+    hideMarkers: "Trade-Marker ausblenden",
+    showMarkers: "Trade-Marker einblenden",
     studySettings: "Studien-Einstellungen",
     removeStudy: "Studie entfernen",
     studyFallback: "Studie",

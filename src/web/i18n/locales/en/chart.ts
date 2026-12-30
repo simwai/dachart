@@ -60,6 +60,8 @@ export default {
     studyError: "Error",
     hideStudy: "Hide study",
     showStudy: "Show study",
+    hideMarkers: "Hide trade markers",
+    showMarkers: "Show trade markers",
     studySettings: "Study settings",
     removeStudy: "Remove study",
     studyFallback: "Study",
