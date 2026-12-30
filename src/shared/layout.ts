@@ -20,7 +20,7 @@ export const MAX_PANES = 4
  */
 export const MAX_INDICATOR_PANES = 6
 
-export const chartTypeSchema = z.enum(["candles", "heikin-ashi"])
+export const chartTypeSchema = z.enum(["candles", "heikin-ashi", "renko"])
 
 export type ChartType = z.infer<typeof chartTypeSchema>
 
@@ -191,6 +191,11 @@ export const paneStateSchema = z
     source: candleSourceSchema,
     timeframe: z.string(),
     chartType: chartTypeSchema,
+    /** Renko only: the fixed box size in price units. Absent derives
+     * ~1% of the last close (the spec's Percentage default); the
+     * derived value is never written back, so the box tracks the
+     * symbol until the user pins one. */
+    renkoBoxSize: z.number().positive().optional(),
     // The pane stack's order: true stacks the indicator sub-pane above
     // the main chart (TradingView's move-pane-up), default below.
     // Superseded by stackOrder when several studies are stacked.

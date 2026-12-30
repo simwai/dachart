@@ -17,6 +17,7 @@ import {
   PhMagnifyingGlass,
   PhPencilSimple,
   PhSlidersHorizontal,
+  PhSquaresFour,
   PhTag,
   PhWarning,
   PhX,
@@ -34,6 +35,7 @@ import {
   type Candle,
 } from "../../shared/candle.js"
 import { toHeikinAshi } from "../../shared/heikin-ashi.js"
+import { buildRenkoBricks, defaultRenkoBoxSize } from "../../shared/renko.js"
 import {
   CHART_TYPES,
   LEGACY_STUDY_ID,
@@ -189,10 +191,11 @@ function onTimeframeToggle(event: MouseEvent): void {
 // a new series type only needs its presentation entry here.
 const CHART_TYPE_PRESENTATION: Record<
   ChartType,
-  { icon: Component; labelKey: "chart.pane.candles" | "chart.pane.heikinAshi" }
+  { icon: Component; labelKey: "chart.pane.candles" | "chart.pane.heikinAshi" | "chart.pane.renko" }
 > = {
   candles: { icon: PhChartBar, labelKey: "chart.pane.candles" },
   "heikin-ashi": { icon: PhChartLineUp, labelKey: "chart.pane.heikinAshi" },
+  renko: { icon: PhSquaresFour, labelKey: "chart.pane.renko" },
 }
 const _chartTypeOptions = CHART_TYPES.map((type) => ({ type, ...CHART_TYPE_PRESENTATION[type] }))
 const _activeChartType = computed(() => CHART_TYPE_PRESENTATION[props.pane.chartType])
@@ -281,14 +284,55 @@ const _raw = computed(() => {
 })
 const _rawLive = computed(() => market.liveFor(props.pane))
 
-const _display = computed<readonly Candle[]>(() =>
-  props.pane.chartType === "heikin-ashi" ? toHeikinAshi(_raw.value) : _raw.value,
-)
+// Renko bricks build from the finest series (1m) whatever timeframe
+// the pane itself shows; stock panes have no finer Yahoo series, so
+// they build from their own bars. Display only (D3/D4): studies,
+// tester and alerts keep the raw series regardless.
+const _renkoBase = computed<readonly Candle[]>(() => {
+  if (props.pane.chartType !== "renko") {
+    return []
+  }
+  if (props.pane.source === "yahoo" || props.pane.timeframe === "1m") {
+    return _raw.value
+  }
+  const finest = market.seriesFor({ ...props.pane, timeframe: "1m" })
+  const cutoff = replay.cutoffMs
+  return replay.active && cutoff !== undefined ? truncateCandles(finest, cutoff) : finest
+})
+
+const _renkoLive = computed<Candle | undefined>(() => {
+  if (props.pane.chartType !== "renko" || replay.active) {
+    return undefined
+  }
+  if (props.pane.source === "yahoo" || props.pane.timeframe === "1m") {
+    return _rawLive.value
+  }
+  return market.liveFor({ ...props.pane, timeframe: "1m" })
+})
+
+const _renkoBox = computed(() => {
+  const last = _renkoBase.value[_renkoBase.value.length - 1]
+  return props.pane.renkoBoxSize ?? (last ? defaultRenkoBoxSize(last.close) : 1)
+})
+
+const _display = computed<readonly Candle[]>(() => {
+  if (props.pane.chartType === "renko") {
+    const live = _renkoLive.value
+    const source = live ? [..._renkoBase.value, live] : _renkoBase.value
+    return buildRenkoBricks(source, _renkoBox.value)
+  }
+  return props.pane.chartType === "heikin-ashi" ? toHeikinAshi(_raw.value) : _raw.value
+})
 
 const _displayLive = computed<Candle | undefined>(() => {
   // Live ticks keep arriving during replay, but the replay bar is
   // the present: a forming bar past the cutoff must not appear.
   if (replay.active) {
+    return undefined
+  }
+  // Renko has no separate live bar: the forming brick is the last
+  // brick of the recomputed series itself.
+  if (props.pane.chartType === "renko") {
     return undefined
   }
   const live = _rawLive.value
@@ -1479,6 +1523,19 @@ function _load(): void {
   void market.loadSeries(auth.accessToken, props.pane)
 }
 
+// A Renko pane on a coarser timeframe needs its 1m base series
+// loaded even though nothing else in the pane asks for it.
+watch(
+  () =>
+    [props.pane.chartType, props.pane.timeframe, props.pane.symbolId, props.pane.source] as const,
+  ([type, timeframe]) => {
+    if (type === "renko" && timeframe !== "1m" && props.pane.source !== "yahoo") {
+      void market.loadSeries(auth.accessToken, { ...props.pane, timeframe: "1m" })
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(_load)
 
 // Applied results are computed from one symbol and timeframe: when
@@ -1521,6 +1578,13 @@ function onTimeframeUnavailable(timeframe: string): void {
 
 function onChartType(chartType: ChartType): void {
   layout.updatePane(props.index, { chartType })
+}
+
+function onRenkoBoxChange(event: Event): void {
+  const value = Number((event.target as HTMLInputElement).value)
+  if (Number.isFinite(value) && value > 0) {
+    layout.updatePane(props.index, { renkoBoxSize: value })
+  }
 }
 
 function onSelectSymbol(hit: SymbolHit): void {
@@ -2081,6 +2145,21 @@ function onIndicatorsOpenEditor(): void {
         >
           {{ t("chart.pane.displayOnlyNote") }}
         </p>
+        <div
+          v-if="props.pane.chartType === 'renko'"
+          class="flex items-center gap-2 border-t border-border px-2 pt-1.5 pb-1"
+        >
+          <span class="flex-1 text-caption text-muted">{{ t("chart.pane.renkoBoxSize") }}</span>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            class="h-7 w-20 rounded border border-border bg-surface-muted px-1.5 text-body text-fg"
+            :value="_renkoBox"
+            data-testid="pane-renko-box-input"
+            @change="onRenkoBoxChange"
+          />
+        </div>
       </div>
     </div>
     <div v-if="_overflowMenuOpen" class="fixed inset-0 z-50">

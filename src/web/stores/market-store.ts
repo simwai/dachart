@@ -304,6 +304,11 @@ export const useMarketStore = defineStore("market", () => {
     for (const pane of panes) {
       if (pane.source !== "yahoo") {
         wanted.add(streamKey(pane.source, pane.symbolId, pane.timeframe))
+        // A Renko pane displays bricks built from the 1m series, so
+        // that stream is wanted even on a coarser pane timeframe.
+        if (pane.chartType === "renko" && pane.timeframe !== "1m") {
+          wanted.add(streamKey(pane.source, pane.symbolId, "1m"))
+        }
       }
     }
     for (const key of wanted) {
