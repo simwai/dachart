@@ -42,7 +42,13 @@ describe("legend eye (chart pane)", () => {
   })
 
   it("carries the eye state over a settings re-run's rebuilt entry", () => {
-    expect(CHART_PANE).toContain("entry.hidden !== undefined ? { hidden: entry.hidden } : {}")
+    // The re-run lives in the pane's study-settings composable since
+    // the chart-pane split; the carry-over is pinned there.
+    const settings = readFileSync(
+      join(process.cwd(), "src/web/composables/use-study-settings.ts"),
+      "utf8",
+    )
+    expect(settings).toContain("entry.hidden !== undefined ? { hidden: entry.hidden } : {}")
   })
 
   it("no longer blends strategies out by the tester pick", () => {

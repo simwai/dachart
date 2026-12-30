@@ -1,7 +1,7 @@
 // The D3 rule, pinned: Heikin Ashi and Renko are display transforms.
 // The Pine engine, the tester and the alerts must keep computing on
 // raw bars, so the transform modules may only ever be imported by
-// the pane component that renders the visible series. If a future
+// the display-series composable the pane renders through. If a future
 // change wires a transform into an engine path, this test fails
 // before the behaviour can silently change.
 import { readdirSync, readFileSync, statSync } from "node:fs"
@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest"
 
 const SRC_ROOT = join(__dirname, "..", "src")
 const TRANSFORM_MODULES = ["shared/heikin-ashi", "shared/renko"]
-const ALLOWED_IMPORTER = join("web", "components", "chart-pane.vue")
+const ALLOWED_IMPORTER = join("web", "composables", "use-display-series.ts")
 
 function sourceFiles(dir: string): string[] {
   const files: string[] = []

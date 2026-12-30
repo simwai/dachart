@@ -7,7 +7,6 @@ import {
   PhCamera,
   PhCaretDown,
   PhChartBar,
-  PhChartLineUp,
   PhCheck,
   PhClockCounterClockwise,
   PhCode,
@@ -17,36 +16,17 @@ import {
   PhMagnifyingGlass,
   PhPencilSimple,
   PhSlidersHorizontal,
-  PhSquaresFour,
   PhTag,
   PhWarning,
   PhX,
 } from "@phosphor-icons/vue"
 
-import { from } from "super-result"
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  onUpdated,
-  ref,
-  watch,
-  type Component,
-} from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { SymbolHit } from "../../shared/api-types.js"
+import { sourceDisplayName, timeframeMs, type Candle } from "../../shared/candle.js"
 import {
-  sourceDisplayName,
-  timeframeMenuEntries,
-  timeframeMs,
-  type Candle,
-} from "../../shared/candle.js"
-import { toHeikinAshi } from "../../shared/heikin-ashi.js"
-import { buildRenkoBricks, defaultRenkoBoxSize } from "../../shared/renko.js"
-import {
-  CHART_TYPES,
   LEGACY_STUDY_ID,
   studiesOfPane,
   studiesWithoutInstance,
@@ -54,48 +34,21 @@ import {
   type PaneState,
   type PaneStudyInstance,
 } from "../../shared/layout.js"
-import {
-  PINE_PROTOCOL_VERSION,
-  toPineTimeframe,
-  type PineCandle,
-  type PineInputValue,
-  type PineRunRequest,
-  type PineRunResult,
-  type PineSeriesView,
-} from "../../shared/pine.js"
-import {
-  resolveScaleSettings,
-  type DateFormatId,
-  type HighLowMode,
-  type LastValueMode,
-  type TimeFormatId,
-} from "../chart-scale"
-import brandMarkUrl from "../assets/dachart-mark.svg"
-import {
-  compositePaneCanvases,
-  downloadCanvasPng,
-  screenshotFilename,
-  type BrandMarkOptions,
-} from "../chart-screenshot"
-import { CHART_THEME } from "../chart-theme"
+import type { PineCandle, PineRunResult, PineSeriesView } from "../../shared/pine.js"
 import { useLayoutMode } from "../composables/use-layout-mode"
 import { LegendGestureTracker } from "../legend-gesture"
-import type { AxisMenuRequest, ScaleSettings } from "./candle-chart.vue"
-import { closedRunCandles, hideDrawingsAfterCutoff, truncateCandles } from "../pine/replay"
+import type { AxisMenuRequest } from "./candle-chart.vue"
+import { useScaleSheet } from "../composables/use-scale-sheet"
+import { usePaneScreenshot } from "../composables/use-pane-screenshot"
+import { useStudySettings } from "../composables/use-study-settings"
+import { hideDrawingsAfterCutoff } from "../pine/replay"
+import { useDisplaySeries } from "../composables/use-display-series"
+import { usePaneMenus } from "../composables/use-pane-menus"
 import { runPaneStudies } from "../pine/run-pane-studies"
-import { legendRightOffsetPx, stackMovesRightOffsetPx } from "../pine/legend-layout"
+import { stackMovesRightOffsetPx } from "../pine/legend-layout"
 import { isNearHistoryEdge, type VisibleTimeRange } from "../pine/pane-range"
 import { buildGraphicsItems } from "../pine/script-graphics"
-import {
-  clampStackHeights,
-  fillStackHeights,
-  fitStackHeightsToTotal,
-  rebalanceStackMembership,
-  resetStackSplit,
-  scaleStackHeightsToTotal,
-  transferStackHeight,
-  type StackHeightDefaults,
-} from "../pine/stack-heights"
+import { useStackLayout } from "../composables/use-stack-layout"
 import { buildLegendValues, firstStudyError, type StudyLegendValue } from "../pine/study-legend"
 import {
   assignMainPaneScales,
@@ -103,7 +56,7 @@ import {
   parseDeclaredScale,
   type SeriesScaleAssignment,
 } from "../pine/series-scale"
-import { buildSubPaneStack, MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
+import { MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
 import { tradeJumpRange, tradeJumpWindowMs } from "../pine/trade-jump"
 import { buildTradeMarkers } from "../pine/trade-markers"
 import {
@@ -111,7 +64,6 @@ import {
   resolveTesterWindow,
   testerDataBounds,
 } from "../../shared/tester-range.js"
-import { toPropertyOverrideRecord, type TesterProperties } from "../../shared/tester-properties.js"
 import { useAuthStore } from "../stores/auth-store"
 import { useDrawingStore } from "../stores/drawing-store"
 import { useLayoutStore } from "../stores/layout-store"
@@ -168,107 +120,33 @@ const _paneDrawings = computed(() => {
 
 const _searchOpen = ref(false)
 const _indicatorsOpen = ref(false)
-const _timeframeMenuOpen = ref(false)
-// The one-line answer shown when a timeframe the pane's source does
-// not serve is picked: the pick must never be a silent no-op, so the
-// menu keeps the entry and the pane explains why nothing switched.
-const _timeframeNotice = ref<string | undefined>(undefined)
 
-// The menu lists the whole timeframe ladder in ascending order,
-// including any entry this source cannot serve. An unserved entry
-// stays in its sorted place instead of trailing the menu (the old
-// layout appended a stock pane's 4h below 1d).
-const _timeframeMenuEntries = computed(() => timeframeMenuEntries(props.pane.source))
-const _timeframeMenuAnchor = ref<{ x: number; y: number }>({ x: 0, y: 0 })
-
-// The menu overlay is fixed-positioned at the component root (the
-// axis menu's pattern), so it anchors to the button's viewport rect
-// rather than to wherever the header happens to sit in the layout.
-function onTimeframeToggle(event: MouseEvent): void {
-  if (_timeframeMenuOpen.value) {
-    _timeframeMenuOpen.value = false
-    return
-  }
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  _timeframeMenuAnchor.value = { x: rect.left, y: rect.bottom }
-  _timeframeMenuOpen.value = true
-}
-
-// Chart type is a single-choice value, so the header carries one
-// dropdown naming the active type rather than one toggle button per
-// type. The option list derives from the layout schema (CHART_TYPES);
-// a new series type only needs its presentation entry here.
-const CHART_TYPE_PRESENTATION: Record<
-  ChartType,
-  { icon: Component; labelKey: "chart.pane.candles" | "chart.pane.heikinAshi" | "chart.pane.renko" }
-> = {
-  candles: { icon: PhChartBar, labelKey: "chart.pane.candles" },
-  "heikin-ashi": { icon: PhChartLineUp, labelKey: "chart.pane.heikinAshi" },
-  renko: { icon: PhSquaresFour, labelKey: "chart.pane.renko" },
-}
-const _chartTypeOptions = CHART_TYPES.map((type) => ({ type, ...CHART_TYPE_PRESENTATION[type] }))
-const _activeChartType = computed(() => CHART_TYPE_PRESENTATION[props.pane.chartType])
-
-const _chartTypeMenuOpen = ref(false)
-const _chartTypeMenuAnchor = ref<{ x: number; y: number }>({ x: 0, y: 0 })
-
-function onChartTypeToggle(event: MouseEvent): void {
-  if (_chartTypeMenuOpen.value) {
-    _chartTypeMenuOpen.value = false
-    return
-  }
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  _chartTypeMenuAnchor.value = { x: rect.left, y: rect.bottom }
-  _chartTypeMenuOpen.value = true
-}
-
-function onChartTypeSelect(type: ChartType): void {
-  _chartTypeMenuOpen.value = false
-  onChartType(type)
-}
-
-const _overflowMenuOpen = ref(false)
-const _overflowMenuAnchor = ref<{ x: number; y: number }>({ x: 0, y: 0 })
-
-// The phone header's overflow: the chart-type pair, bar replay,
-// fullscreen and the chart-image save live here so the strip itself
-// stays one row (Variant B) with as few controls as possible.
-// Anchored like the timeframe menu, but to the button's right edge --
-// the menu opens leftwards from the strip's last control.
-const OVERFLOW_MENU_WIDTH_PX = 208
-
-function onOverflowToggle(event: MouseEvent): void {
-  if (_overflowMenuOpen.value) {
-    _overflowMenuOpen.value = false
-    return
-  }
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  _overflowMenuAnchor.value = {
-    x: Math.max(8, rect.right - OVERFLOW_MENU_WIDTH_PX),
-    y: rect.bottom,
-  }
-  _overflowMenuOpen.value = true
-}
-
-function onOverflowChartType(type: ChartType): void {
-  _overflowMenuOpen.value = false
-  onChartType(type)
-}
-
-function onOverflowReplay(): void {
-  _overflowMenuOpen.value = false
-  onReplayToggle()
-}
-
-function onOverflowFullscreen(): void {
-  _overflowMenuOpen.value = false
-  emit("toggleFullscreen")
-}
-
-function onOverflowScreenshot(): void {
-  _overflowMenuOpen.value = false
-  void onScreenshot()
-}
+const {
+  timeframeMenuOpen: _timeframeMenuOpen,
+  timeframeNotice: _timeframeNotice,
+  timeframeMenuEntries: _timeframeMenuEntries,
+  timeframeMenuAnchor: _timeframeMenuAnchor,
+  onTimeframeToggle,
+  chartTypeOptions: _chartTypeOptions,
+  activeChartType: _activeChartType,
+  chartTypeMenuOpen: _chartTypeMenuOpen,
+  chartTypeMenuAnchor: _chartTypeMenuAnchor,
+  onChartTypeToggle,
+  onChartTypeSelect,
+  overflowMenuOpen: _overflowMenuOpen,
+  overflowMenuAnchor: _overflowMenuAnchor,
+  onOverflowToggle,
+  onOverflowChartType,
+  onOverflowReplay,
+  onOverflowFullscreen,
+  onOverflowScreenshot,
+} = usePaneMenus({
+  pane: () => props.pane,
+  onChartType,
+  onReplayToggle,
+  onScreenshot,
+  onToggleFullscreen: () => emit("toggleFullscreen"),
+})
 const _priceAxisWidth = ref(0)
 const _hover = ref<HoverBar | undefined>(undefined)
 const _mainChart = ref<InstanceType<typeof CandleChart> | undefined>(undefined)
@@ -296,234 +174,20 @@ function bindSubChart(id: string, el: unknown): void {
   }
 }
 
-// Replay ends the series at the shared cutoff: every pane shows
-// only its bars at or before it, aligned by time across symbols and
-// timeframes, and no bar past it exists for the chart or the studies.
-const _raw = computed(() => {
-  const series = market.seriesFor(props.pane)
-  const cutoff = replay.cutoffMs
-  return replay.active && cutoff !== undefined ? truncateCandles(series, cutoff) : series
-})
-const _rawLive = computed(() => market.liveFor(props.pane))
-
-// Renko bricks build from the finest series (1m) whatever timeframe
-// the pane itself shows; stock panes have no finer Yahoo series, so
-// they build from their own bars. Display only (D3/D4): studies,
-// tester and alerts keep the raw series regardless.
-const _renkoBase = computed<readonly Candle[]>(() => {
-  if (props.pane.chartType !== "renko") {
-    return []
-  }
-  if (props.pane.source === "yahoo" || props.pane.timeframe === "1m") {
-    return _raw.value
-  }
-  const finest = market.seriesFor({ ...props.pane, timeframe: "1m" })
-  const cutoff = replay.cutoffMs
-  return replay.active && cutoff !== undefined ? truncateCandles(finest, cutoff) : finest
-})
-
-const _renkoLive = computed<Candle | undefined>(() => {
-  if (props.pane.chartType !== "renko" || replay.active) {
-    return undefined
-  }
-  if (props.pane.source === "yahoo" || props.pane.timeframe === "1m") {
-    return _rawLive.value
-  }
-  return market.liveFor({ ...props.pane, timeframe: "1m" })
-})
-
-const _renkoBox = computed(() => {
-  const last = _renkoBase.value[_renkoBase.value.length - 1]
-  return props.pane.renkoBoxSize ?? (last ? defaultRenkoBoxSize(last.close) : 1)
-})
-
-// The box input edits a local draft: the pane re-renders on every
-// live tick, so binding the input straight to the computed box would
-// clobber the typed value before its change event ever fires. The
-// draft syncs from the computed box only while nobody is editing.
-const _renkoBoxDraft = ref("")
-const _renkoBoxFocused = ref(false)
-watch(
-  _renkoBox,
-  (value) => {
-    if (!_renkoBoxFocused.value) {
-      _renkoBoxDraft.value = String(value)
-    }
-  },
-  { immediate: true },
-)
-
-const _display = computed<readonly Candle[]>(() => {
-  if (props.pane.chartType === "renko") {
-    const live = _renkoLive.value
-    const source = live ? [..._renkoBase.value, live] : _renkoBase.value
-    return buildRenkoBricks(source, _renkoBox.value)
-  }
-  return props.pane.chartType === "heikin-ashi" ? toHeikinAshi(_raw.value) : _raw.value
-})
-
-const _displayLive = computed<Candle | undefined>(() => {
-  // Live ticks keep arriving during replay, but the replay bar is
-  // the present: a forming bar past the cutoff must not appear.
-  if (replay.active) {
-    return undefined
-  }
-  // Renko has no separate live bar: the forming brick is the last
-  // brick of the recomputed series itself.
-  if (props.pane.chartType === "renko") {
-    return undefined
-  }
-  const live = _rawLive.value
-  if (!live) {
-    return undefined
-  }
-  if (props.pane.chartType !== "heikin-ashi") {
-    return live
-  }
-  // The HA live bar is the HA transform of the raw series plus the live bar.
-  const combined = toHeikinAshi([..._raw.value, live])
-  return combined[combined.length - 1]
-})
-
-// The load state of the series this pane displays: a Renko pane on a
-// coarser timeframe waits on its 1m base series, every other pane on
-// its own. Until that fetch settles, the stage shows a loading state,
-// never an empty market.
-const _seriesLoadState = computed(() => {
-  if (
-    props.pane.chartType === "renko" &&
-    props.pane.timeframe !== "1m" &&
-    props.pane.source !== "yahoo"
-  ) {
-    return market.loadStateFor({ ...props.pane, timeframe: "1m" })
-  }
-  return market.loadStateFor(props.pane)
-})
-
-const _windowBar = computed<HoverBar | undefined>(() => {
-  if (_hover.value) {
-    return _hover.value
-  }
-  const last = _displayLive.value ?? _display.value[_display.value.length - 1]
-  if (!last) {
-    return undefined
-  }
-  return {
-    timeMs: last.timeMs,
-    open: last.open,
-    high: last.high,
-    low: last.low,
-    close: last.close,
-  }
-})
+const {
+  raw: _raw,
+  renkoBox: _renkoBox,
+  renkoBoxDraft: _renkoBoxDraft,
+  renkoBoxFocused: _renkoBoxFocused,
+  display: _display,
+  displayLive: _displayLive,
+  seriesLoadState: _seriesLoadState,
+  windowBar: _windowBar,
+} = useDisplaySeries({ pane: () => props.pane, hover: _hover })
 
 const { isPhone: _isPhone } = useLayoutMode()
 
-// On a phone the chart fills the pane's leftover height (fill-height),
-// so these fixed heights are only its pre-layout fallback there; on
-// larger screens the height is the main chart's fitted share of the
-// stack (see _heightsPx), which the stage then fills exactly.
-const _chartHeight = computed(() => {
-  if (_isPhone.value) {
-    return _hasSubPane.value ? 250 : 300
-  }
-  return heightOf("main")
-})
-
-const _sectionEl = ref<HTMLElement | undefined>(undefined)
-const _paneHeight = ref(0)
-const _stackBudget = ref(0)
-let _paneObserver: ResizeObserver | undefined
-const _observedChildren = new Set<Element>()
-
-// The stack lives under a hard total at every size -- the pane
-// column is exactly the stage the view hands it -- so the budget the
-// stack heights are fitted into is what the fixed rows (strip, draw
-// row, notices) leave of the pane. It is measured from the DOM
-// because those rows' heights are their own components' state, not
-// something this pane can compute from its props.
-function measureStackBudget(): void {
-  const section = _sectionEl.value
-  if (!section || _paneHeight.value === 0) {
-    return
-  }
-  let fixed = 0
-  let flowChildren = 0
-  // The stack rows sit one wrapper deeper than the fixed rows: the
-  // stack body hands the stack's height to its column, so the walk
-  // descends into the column and classifies its children the same
-  // way. The wrapper itself counts as nothing -- the seam and gap
-  // arithmetic stays exactly what the flat layout's was.
-  const visit = (el: HTMLElement): void => {
-    const position = getComputedStyle(el).position
-    if (position === "fixed" || position === "absolute") {
-      return
-    }
-    if (el.classList.contains("pane-stack-body")) {
-      const column = el.querySelector(".pane-stack-column")
-      if (column) {
-        for (const child of column.children) {
-          visit(child as HTMLElement)
-        }
-      }
-      return
-    }
-    flowChildren += 1
-    if (
-      el.classList.contains("chart-workbench") ||
-      el.classList.contains("pane-subpane") ||
-      el.classList.contains("pane-resize-handle")
-    ) {
-      return
-    }
-    fixed += el.offsetHeight
-  }
-  for (const child of section.children) {
-    visit(child as HTMLElement)
-  }
-  const gaps = Math.max(0, flowChildren - 1) * 2
-  const budget = Math.floor(_paneHeight.value - fixed - gaps)
-  if (budget > 0 && Math.abs(budget - _stackBudget.value) > 0.5) {
-    _stackBudget.value = budget
-  }
-}
-
-function observePaneChildren(): void {
-  const section = _sectionEl.value
-  if (!section || !_paneObserver) {
-    return
-  }
-  for (const child of section.children) {
-    if (!_observedChildren.has(child)) {
-      _observedChildren.add(child)
-      _paneObserver.observe(child)
-    }
-  }
-}
-
-onMounted(() => {
-  _paneObserver = new ResizeObserver((entries) => {
-    for (const entry of entries) {
-      if (entry.target === _sectionEl.value) {
-        _paneHeight.value = entry.contentRect.height
-      }
-    }
-    measureStackBudget()
-  })
-  if (_sectionEl.value) {
-    _paneObserver.observe(_sectionEl.value)
-  }
-  observePaneChildren()
-  measureStackBudget()
-})
-
-onUpdated(() => {
-  observePaneChildren()
-  measureStackBudget()
-})
-
 onBeforeUnmount(() => {
-  _paneObserver?.disconnect()
   _legendGesture.dispose()
 })
 
@@ -644,6 +308,60 @@ const _panelInstances = computed(() =>
   ),
 )
 
+const {
+  sectionEl: _sectionEl,
+  chartHeight: _chartHeight,
+  stackKeys: _stackKeys,
+  subStack: _subStack,
+  stackIndexOf,
+  moveStackKey,
+  renderedStackKeys: _renderedStackKeys,
+  admittedPanelInstances: _admittedPanelInstances,
+  mainLegendInstances: _mainLegendInstances,
+  hasSubPane: _hasSubPane,
+  mainStackOrder: _mainStackOrder,
+  mainStackIndex: _mainStackIndex,
+  fixedOrder: _fixedOrder,
+  legendRight: _legendRight,
+  workbenchStyle: _workbenchStyle,
+  resizePairs: _resizePairs,
+  dragUpper: _dragUpper,
+  heightOf,
+  pairShare,
+  paneLabel,
+  stackOrderOf,
+  onResizePointerDown,
+  onResizePointerMove,
+  onResizePointerUp,
+  onResizePointerCancel,
+  onResizeKeydown,
+  onResizeDblClick,
+  onMainMoveUp,
+  onMainMoveDown,
+} = useStackLayout({
+  pane: () => props.pane,
+  paneIndex: props.index,
+  panelInstances: _panelInstances,
+  instances: _instances,
+  instanceKey,
+  isPhone: _isPhone,
+  priceAxisWidth: _priceAxisWidth,
+})
+
+const { onScreenshot: _exportScreenshot } = usePaneScreenshot({
+  pane: () => props.pane,
+  renderedStackKeys: _renderedStackKeys,
+  mainChart: _mainChart,
+  subCharts: _subCharts,
+})
+
+// The header menus are wired before the stack exists, so the
+// screenshot entry point stays a hoisted declaration that forwards
+// to the composable once setup has run.
+async function onScreenshot(): Promise<void> {
+  return _exportScreenshot()
+}
+
 const _mainSeriesAll = computed(() => _visibleInstances.value.flatMap((inst) => mainSeriesOf(inst)))
 
 // Scale assignments for the merged main chart, per study: the
@@ -713,326 +431,6 @@ function barTimesOf(inst: RenderedStudy): readonly number[] {
   return inst.candles.map((candle) => candle.time / 1000)
 }
 
-/**
- * The pane stack's top-to-bottom keys for a set of panel-study ids:
- * "main" plus one key per panel study. The stored order wins; a
- * legacy subPaneFirst layout seeds the equivalent order; missing keys
- * (a study added later) append at the bottom, and keys of removed
- * studies drop out.
- */
-function resolveStackKeys(panelIds: readonly string[]): string[] {
-  let keys: string[]
-  const stored = props.pane.stackOrder
-  if (stored !== undefined) {
-    keys = stored.filter((key) => key === "main" || panelIds.includes(key))
-  } else if (props.pane.subPaneFirst === true && panelIds.length > 0) {
-    const first = panelIds[0] as string
-    keys = [first, "main", ...panelIds.slice(1)]
-  } else {
-    keys = ["main", ...panelIds]
-  }
-  if (!keys.includes("main")) {
-    keys.unshift("main")
-  }
-  for (const id of panelIds) {
-    if (!keys.includes(id)) {
-      keys.push(id)
-    }
-  }
-  return keys
-}
-
-const _stackKeys = computed<readonly string[]>(() =>
-  resolveStackKeys(_panelInstances.value.map((inst) => instanceKey(inst.study))),
-)
-
-// The stack's membership as the layout itself states it, before any
-// run lands: the membership the stored heights answer to. It is read
-// from the layout's studies rather than the applied results because
-// results arrive after the layout loads, and a rebalance computed
-// from them would mistake "not run yet" for "removed" and hand a
-// stored height to the main chart that the study still owns.
-const _layoutStackKeys = computed<readonly string[]>(() => {
-  const panelIds = studiesOfPane(props.pane)
-    .filter((study) => study.overlay !== true)
-    .map((study) => instanceKey(study))
-  const resolved = resolveStackKeys(panelIds)
-  const admitted = new Set(buildSubPaneStack(resolved.filter((key) => key !== "main")).admitted)
-  return resolved.filter((key) => key === "main" || admitted.has(key))
-})
-
-function stackIndexOf(key: string): number {
-  return _stackKeys.value.indexOf(key)
-}
-
-function stackOrderOf(key: string): number {
-  return 10 + stackIndexOf(key)
-}
-
-const _subStack = computed(() => buildSubPaneStack(_stackKeys.value.filter((k) => k !== "main")))
-const _admittedPanelIds = computed(() => new Set(_subStack.value.admitted))
-
-const _admittedPanelInstances = computed(() =>
-  _panelInstances.value
-    .filter((inst) => _admittedPanelIds.value.has(instanceKey(inst.study)))
-    .sort((a, b) => stackOrderOf(instanceKey(a.study)) - stackOrderOf(instanceKey(b.study))),
-)
-
-// The stack members actually on screen, in stack order: the main
-// chart plus the admitted sub-panes. Heights, resize handles and the
-// phone budget all speak about exactly this set.
-const _renderedStackKeys = computed<readonly string[]>(() =>
-  _stackKeys.value.filter((key) => key === "main" || _admittedPanelIds.value.has(key)),
-)
-
-const _heightDefaults = computed<StackHeightDefaults>(() => ({
-  main: layout.panes.length <= 2 ? 340 : 280,
-  sub: 150,
-}))
-
-const _dragHeights = ref<Readonly<Record<string, number>> | undefined>(undefined)
-const _dragUpper = ref<string | undefined>(undefined)
-
-// The heights the stack renders at: an in-flight drag's working copy
-// while one runs, otherwise the stored heights fitted to the device
-// -- on the phone the sub-panes hold their px and the main chart
-// flexes around them, on larger screens every pane is scaled
-// proportionally into the measured budget so the stack fills the
-// stage at any window size. Until a budget is measured (the first
-// frame) the stored heights are merely minimum-clamped.
-const _heightsPx = computed<Readonly<Record<string, number>>>(() => {
-  if (_dragHeights.value !== undefined) {
-    return _dragHeights.value
-  }
-  const desired = fillStackHeights(
-    props.pane.stackHeights,
-    _renderedStackKeys.value,
-    _heightDefaults.value,
-  )
-  if (_isPhone.value && _stackBudget.value > 0) {
-    return fitStackHeightsToTotal(desired, _renderedStackKeys.value, _stackBudget.value)
-  }
-  if (_stackBudget.value > 0) {
-    return scaleStackHeightsToTotal(desired, _renderedStackKeys.value, _stackBudget.value)
-  }
-  return clampStackHeights(desired, _renderedStackKeys.value)
-})
-
-function heightOf(key: string): number {
-  return Math.round(_heightsPx.value[key] ?? _heightDefaults.value.sub)
-}
-
-// The main chart normally flexes into the leftover height; once a
-// budget is measured and a split exists to resize, it takes its
-// distributed share as a fixed height like every other stack member,
-// so a drag moves the boundary instead of the flex absorbing it.
-// With no sub-pane there is no split and the flex layout stands.
-const _workbenchStyle = computed(() => {
-  const style: { order: number; height?: string; flex?: string } = { order: _mainStackOrder.value }
-  if (_stackBudget.value > 0 && _resizePairs.value.length > 0) {
-    const main = _heightsPx.value["main"]
-    if (main !== undefined) {
-      style.height = `${Math.round(main)}px`
-      style.flex = "0 0 auto"
-    }
-  }
-  return style
-})
-
-interface StackResizePair {
-  readonly upper: string
-  readonly lower: string
-  readonly order: number
-}
-
-const _resizePairs = computed<readonly StackResizePair[]>(() => {
-  const keys = _renderedStackKeys.value
-  const pairs: StackResizePair[] = []
-  for (let index = 0; index + 1 < keys.length; index += 1) {
-    const upper = keys[index] as string
-    const lower = keys[index + 1] as string
-    pairs.push({ upper, lower, order: stackOrderOf(upper) })
-  }
-  return pairs
-})
-
-function pairShare(pair: StackResizePair): number {
-  const upper = _heightsPx.value[pair.upper] ?? 0
-  const lower = _heightsPx.value[pair.lower] ?? 0
-  const total = upper + lower
-  return total > 0 ? Math.round((upper / total) * 100) : 50
-}
-
-function paneLabel(key: string): string {
-  return key === "main" ? t("chart.pane.mainChart") : t("chart.pane.indicatorPane")
-}
-
-function commitHeights(px: Readonly<Record<string, number>>): void {
-  const rounded: Record<string, number> = {}
-  for (const [key, value] of Object.entries(px)) {
-    rounded[key] = Math.round(value)
-  }
-  layout.updatePane(props.index, { stackHeights: rounded })
-}
-
-let _dragState:
-  | {
-      readonly upper: string
-      readonly lower: string
-      readonly startY: number
-      readonly start: Record<string, number>
-      readonly pointerId: number
-    }
-  | undefined
-
-function onResizePointerDown(event: PointerEvent, pair: StackResizePair): void {
-  if (_dragState !== undefined) {
-    return
-  }
-  const handle = event.currentTarget as HTMLElement
-  handle.setPointerCapture(event.pointerId)
-  _dragState = {
-    upper: pair.upper,
-    lower: pair.lower,
-    startY: event.clientY,
-    start: { ..._heightsPx.value },
-    pointerId: event.pointerId,
-  }
-  _dragHeights.value = _dragState.start
-  _dragUpper.value = pair.upper
-}
-
-function onResizePointerMove(event: PointerEvent): void {
-  const drag = _dragState
-  if (!drag || event.pointerId !== drag.pointerId) {
-    return
-  }
-  _dragHeights.value = transferStackHeight(
-    drag.start,
-    drag.upper,
-    drag.lower,
-    event.clientY - drag.startY,
-  )
-}
-
-function onResizePointerUp(event: PointerEvent): void {
-  const drag = _dragState
-  if (!drag || event.pointerId !== drag.pointerId) {
-    return
-  }
-  const final = _dragHeights.value
-  _dragState = undefined
-  _dragHeights.value = undefined
-  _dragUpper.value = undefined
-  // The layout is written once per gesture, not per pointer move:
-  // every write schedules a debounced server save, so a move stream
-  // would turn one drag into dozens of layout writes.
-  if (final !== undefined) {
-    commitHeights(final)
-  }
-}
-
-function onResizePointerCancel(event: PointerEvent): void {
-  const drag = _dragState
-  if (!drag || event.pointerId !== drag.pointerId) {
-    return
-  }
-  const final = _dragHeights.value
-  _dragState = undefined
-  _dragHeights.value = undefined
-  _dragUpper.value = undefined
-  // A cancel means the browser took the gesture over (scroll
-  // takeover, context menu, interruption), not that the user undid
-  // it: the boundary already moved on screen, so the heights reached
-  // are kept rather than silently snapping back on the next render.
-  if (
-    final !== undefined &&
-    Object.keys(final).some(
-      (key) => Math.round(final[key] ?? 0) !== Math.round(drag.start[key] ?? 0),
-    )
-  ) {
-    commitHeights(final)
-  }
-}
-
-const RESIZE_KEY_STEP_PX = 8
-
-function onResizeKeydown(event: KeyboardEvent, pair: StackResizePair): void {
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
-    return
-  }
-  event.preventDefault()
-  const delta = event.key === "ArrowDown" ? RESIZE_KEY_STEP_PX : -RESIZE_KEY_STEP_PX
-  commitHeights(transferStackHeight(_heightsPx.value, pair.upper, pair.lower, delta))
-}
-
-function onResizeDblClick(pair: StackResizePair): void {
-  commitHeights(resetStackSplit(_heightsPx.value, pair.upper, pair.lower, _heightDefaults.value))
-}
-
-// Stored heights are rebalanced exactly here and in resize gestures,
-// never by rendering: when the layout's stack membership changes, a
-// departed pane's px go to the main chart and a new pane is funded
-// out of it (see rebalanceStackMembership), so survivors keep the
-// heights the user gave them.
-watch(_layoutStackKeys, (keys) => {
-  const stored = props.pane.stackHeights
-  if (stored === undefined) {
-    return
-  }
-  const settled =
-    keys.every((key) => stored[key] !== undefined) && Object.keys(stored).length === keys.length
-  if (settled) {
-    return
-  }
-  layout.updatePane(props.index, {
-    stackHeights: rebalanceStackMembership(stored, keys, _heightDefaults.value),
-  })
-})
-
-const _hasSubPane = computed(() => _panelInstances.value.length > 0)
-
-// Instances without an admitted sub-pane of their own (overlays, and
-// panel studies past the cap) are legend-only on the main chart: the
-// in-chart legend is their remove and settings affordance.
-const _mainLegendInstances = computed(() =>
-  _instances.value.filter((inst) => !_admittedPanelIds.value.has(instanceKey(inst.study))),
-)
-
-const _mainStackOrder = computed(() => stackOrderOf("main"))
-const _mainStackIndex = computed(() => stackIndexOf("main"))
-
-// Fixed rows around the stack: the header is the control strip
-// above the stack on every layout (it carries the symbol switcher,
-// so it must stay where a chart's controls are expected -- over the
-// chart, never under it), and the notice sits below the stack.
-const _fixedOrder = computed(() => ({ header: 1, notice: 80 }))
-
-// The legend stops at the plot edge, and also clears the stack-move
-// arrows parked at the plot's top-right corner when they exist.
-const _legendRight = computed(() => legendRightOffsetPx(_priceAxisWidth.value, _hasSubPane.value))
-
-function moveStackKey(key: string, direction: -1 | 1): void {
-  const keys = [..._stackKeys.value]
-  const at = keys.indexOf(key)
-  const swap = at + direction
-  if (at < 0 || swap < 0 || swap >= keys.length) {
-    return
-  }
-  const other = keys[swap] as string
-  keys[swap] = key
-  keys[at] = other
-  layout.updatePane(props.index, { stackOrder: keys })
-}
-
-function onMainMoveUp(): void {
-  moveStackKey("main", -1)
-}
-
-function onMainMoveDown(): void {
-  moveStackKey("main", 1)
-}
-
 // TradingView removes a study directly, no confirmation; the removal
 // is a layout change like any other and persists with it.
 function onRemoveStudy(instanceId: string): void {
@@ -1053,164 +451,25 @@ const _showDrawRow = computed(
   () => _isPhone.value && (_drawRowOpen.value || drawing.tool !== "cursor"),
 )
 
-const _settingsOpen = ref(false)
-let _settingsTimer: ReturnType<typeof setTimeout> | undefined
+const {
+  settingsOpen: _settingsOpen,
+  settingsStudy: _settingsStudy,
+  openStudySettings,
+  onEditStudyInEditor,
+  onStudyInputChange,
+} = useStudySettings({
+  pane: () => props.pane,
+  paneIndex: props.index,
+  studies: _studies,
+  instanceKey,
+  onEditStudy: () => emit("editStudy"),
+})
 
-// The run request for this pane's study, built the way the editor
-// builds it (closed candles only), with the source and inputs given.
-function buildStudyRequest(
-  source: string,
-  inputs: Record<string, PineInputValue>,
-  properties?: TesterProperties,
-): PineRunRequest | undefined {
-  const pane = props.pane
-  const pineTimeframe = toPineTimeframe(pane.timeframe)
-  if (!pineTimeframe) {
-    return undefined
-  }
-  const barMs = timeframeMs(pane.timeframe) ?? 0
-  const candles = closedRunCandles(
-    market.seriesFor(pane),
-    barMs,
-    Date.now(),
-    replay.active ? replay.cutoffMs : undefined,
-  )
-  if (candles.length === 0) {
-    return undefined
-  }
-  return {
-    protocolVersion: PINE_PROTOCOL_VERSION,
-    source,
-    symbol: pane.symbolId,
-    timeframe: pineTimeframe,
-    candles,
-    inputs,
-    ...(properties !== undefined ? { properties: toPropertyOverrideRecord(properties) } : {}),
-  }
-}
-
-const _settingsStudyId = ref<string | undefined>(undefined)
-
-const _settingsStudy = computed(() =>
-  _studies.value.find((study) => instanceKey(study) === _settingsStudyId.value),
-)
-
-/**
- * Long-press entry into a study instance's settings (TradingView's
- * model): the settings sheet edits the editor's run state, so the
- * editor is first made to hold this instance's study, re-run with its
- * stored inputs, and only then does the sheet open on the study's
- * real input list. The run is marked with the instance id, so only
- * this instance's result changes.
- */
-async function openStudySettings(instanceId: string): Promise<void> {
-  const study = _studies.value.find((entry) => instanceKey(entry) === instanceId)
-  if (!study) {
-    return
-  }
-  _settingsStudyId.value = instanceId
-  const isCurrent =
-    pine.source === study.source &&
-    (study.scriptId === undefined || pine.activeId === study.scriptId)
-  if (!isCurrent) {
-    if (
-      study.scriptId !== undefined &&
-      pine.scripts.some((script) => script.id === study.scriptId)
-    ) {
-      pine.selectScript(study.scriptId)
-    } else {
-      pine.newDraft(study.source, study.name)
-    }
-  }
-  // A guest's undefined token is a valid load: the candles endpoint
-  // serves public market data to guests and accounts alike.
-  await market.loadSeries(auth.accessToken, props.pane)
-  pine.setSessionTesterProperties(study.testerProperties)
-  const request = buildStudyRequest(
-    study.source,
-    { ...(study.inputs ?? {}) },
-    study.testerProperties,
-  )
-  if (!request) {
-    return
-  }
-  pine.setTargetPane(props.index)
-  pine.markRunInstance(props.index, instanceId)
-  await pine.run(request)
-  _settingsOpen.value = true
-}
-
-function onEditStudyInEditor(): void {
-  const study = _settingsStudy.value
-  if (!study) {
-    return
-  }
-  pine.openStudyInEditor(study)
-  _settingsOpen.value = false
-  emit("editStudy")
-}
-
-function onStudyInputChange(id: string, value: PineInputValue): void {
-  pine.setInputValue(id, value)
-  if (_settingsTimer) {
-    clearTimeout(_settingsTimer)
-  }
-  _settingsTimer = setTimeout(() => {
-    void rerunStudy()
-  }, 450)
-}
-
-// A settings change re-runs the instance live and writes the
-// overrides back into its layout entry, exactly like an editor run
-// writes a new instance.
-async function rerunStudy(): Promise<void> {
-  const instanceId = _settingsStudyId.value
-  if (instanceId === undefined) {
-    return
-  }
-  const request = buildStudyRequest(
-    pine.source,
-    pine.overridesFor(pine.inputs),
-    pine.sessionTesterProperties,
-  )
-  if (!request) {
-    return
-  }
-  pine.setTargetPane(props.index)
-  pine.markRunInstance(props.index, instanceId)
-  await pine.run(request)
-  if (pine.status === "done") {
-    layout.updatePane(props.index, {
-      studies: _studies.value.map((entry) =>
-        instanceKey(entry) === instanceId
-          ? {
-              id: instanceId,
-              name: pine.name,
-              source: request.source,
-              ...(pine.activeId !== undefined ? { scriptId: pine.activeId } : {}),
-              inputs: { ...request.inputs },
-              overlay: pine.result?.meta?.overlay === true,
-              // The eye state is the user's visibility choice, not
-              // a property of the run, so it carries over too.
-              ...(entry.hidden !== undefined ? { hidden: entry.hidden } : {}),
-              // The markers choice is the same kind of chrome
-              // state, so it carries over on the same terms.
-              ...(entry.hideMarkers !== undefined ? { hideMarkers: entry.hideMarkers } : {}),
-              ...(entry.testerRange !== undefined ? { testerRange: entry.testerRange } : {}),
-              ...(entry.testerProperties !== undefined
-                ? { testerProperties: entry.testerProperties }
-                : {}),
-            }
-          : { ...entry },
-      ),
-    })
-  }
-}
+// removal path or a second inputs editor.
 
 // The phone menu's study list drives removal and settings through
 // the pane that owns them: the applied results and the settings
 // sheet live here, so the menu calls in instead of growing a second
-// removal path or a second inputs editor.
 defineExpose({
   removeStudy: onRemoveStudy,
   openStudySettings,
@@ -1247,104 +506,30 @@ function onLegendPressCancel(): void {
   _legendGesture.pointerCancel()
 }
 
-// Option labels resolve through the translator, so the arrays are
-// computeds: a language switch re-labels the open menus in place.
-const SCALE_MODES = computed(
-  () =>
-    [
-      { id: "regular", label: t("chart.axisMenu.regular") },
-      { id: "percentage", label: t("chart.axisMenu.percentage") },
-      { id: "indexed", label: t("chart.axisMenu.indexed") },
-      { id: "logarithmic", label: t("chart.axisMenu.logarithmic") },
-    ] as const,
-)
-
-const _scaleSettings = computed<ScaleSettings>(() => resolveScaleSettings(props.pane.scale))
-
-function updateScale(patch: Partial<ScaleSettings>): void {
-  layout.updatePane(props.index, { scale: { ...props.pane.scale, ...patch } })
-  _axisMenu.value = undefined
-}
-
-const _scaleSheetOpen = ref(false)
-
-function onOpenScaleSheet(): void {
-  _axisMenu.value = undefined
-  _scaleSheetOpen.value = true
-}
-
-const LAST_VALUE_OPTIONS = computed<readonly { id: LastValueMode; label: string }[]>(() => [
-  { id: "value-line", label: t("chart.scaleSheet.valueLine") },
-  { id: "value", label: t("chart.scaleSheet.valueOnly") },
-  { id: "line", label: t("chart.scaleSheet.lineOnly") },
-  { id: "hidden", label: t("chart.scaleSheet.hidden") },
-])
-
-const HIGH_LOW_OPTIONS = computed<readonly { id: HighLowMode; label: string }[]>(() => [
-  { id: "hidden", label: t("chart.scaleSheet.hidden") },
-  { id: "line", label: t("chart.scaleSheet.line") },
-  { id: "value-line", label: t("chart.scaleSheet.valueLine") },
-])
-
-const DATE_FORMAT_OPTIONS: readonly { id: DateFormatId; label: string }[] = [
-  { id: "weekday-slash", label: "Mon 29/09/1997" },
-  { id: "text", label: "29 Sep 1997" },
-  { id: "iso", label: "1997-09-29" },
-  { id: "dot", label: "29.09.1997" },
-]
-
-const TIME_FORMAT_OPTIONS = computed<readonly { id: TimeFormatId; label: string }[]>(() => [
-  { id: "24h", label: t("chart.scaleSheet.hour24") },
-  { id: "12h", label: t("chart.scaleSheet.hour12") },
-])
-
-function onSheetSide(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
-  if (value === "left" || value === "right") {
-    updateScale({ side: value })
-  }
-}
-
-function onSheetLastValue(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
-  const option = LAST_VALUE_OPTIONS.value.find((entry) => entry.id === value)
-  if (option) {
-    updateScale({ lastValue: option.id })
-  }
-}
-
-function onSheetHighLow(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
-  const option = HIGH_LOW_OPTIONS.value.find((entry) => entry.id === value)
-  if (option) {
-    updateScale({ highLow: option.id })
-  }
-}
-
-function onSheetDateFormat(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
-  const option = DATE_FORMAT_OPTIONS.find((entry) => entry.id === value)
-  if (option) {
-    updateScale({ dateFormat: option.id })
-  }
-}
-
-function onSheetTimeFormat(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
-  const option = TIME_FORMAT_OPTIONS.value.find((entry) => entry.id === value)
-  if (option) {
-    updateScale({ timeFormat: option.id })
-  }
-}
-
-function onSheetCountdown(event: Event): void {
-  updateScale({ countdown: (event.target as HTMLInputElement).checked })
-}
-
-function onSheetWeekday(event: Event): void {
-  updateScale({ weekday: (event.target as HTMLInputElement).checked })
-}
-
+const {
+  scaleModes: SCALE_MODES,
+  scaleSettings: _scaleSettings,
+  updateScale,
+  scaleSheetOpen: _scaleSheetOpen,
+  onOpenScaleSheet,
+  lastValueOptions: LAST_VALUE_OPTIONS,
+  highLowOptions: HIGH_LOW_OPTIONS,
+  dateFormatOptions: DATE_FORMAT_OPTIONS,
+  timeFormatOptions: TIME_FORMAT_OPTIONS,
+  onSheetSide,
+  onSheetLastValue,
+  onSheetHighLow,
+  onSheetDateFormat,
+  onSheetTimeFormat,
+  onSheetCountdown,
+  onSheetWeekday,
+} = useScaleSheet({
+  pane: () => props.pane,
+  paneIndex: props.index,
+  clearAxisMenu: () => {
+    _axisMenu.value = undefined
+  },
+})
 const _axisMenu = ref<AxisMenuRequest | undefined>(undefined)
 
 const _axisMenuStyle = computed(() => {
@@ -1371,68 +556,6 @@ function onAxisResetView(): void {
 function onAxisGoToLatest(): void {
   _mainChart.value?.goToLatest()
   _axisMenu.value = undefined
-}
-
-// A canvas cannot draw the pane's SVG brand element, so the export
-// paints a rasterised copy of the same mark; the image loads once and
-// every later export reuses it.
-let _brandMarkImage: Promise<HTMLImageElement> | undefined
-
-function loadBrandMarkImage(): Promise<HTMLImageElement> {
-  if (!_brandMarkImage) {
-    _brandMarkImage = new Promise<HTMLImageElement>((resolve, reject) => {
-      const image = new Image()
-      image.addEventListener("load", () => {
-        resolve(image)
-      })
-      image.addEventListener("error", () => {
-        reject(new Error("The DaChart brand mark could not be loaded."))
-      })
-      image.src = brandMarkUrl
-    })
-  }
-  return _brandMarkImage
-}
-
-// The export walks the rendered stack in its on-screen order, so a
-// stack the user rearranged exports rearranged; a chart that has not
-// mounted yet (or was never admitted to the stack) contributes
-// nothing rather than failing the whole image.
-async function onScreenshot(): Promise<void> {
-  const canvases: HTMLCanvasElement[] = []
-  let mainIndex = -1
-  for (const key of _renderedStackKeys.value) {
-    const canvas =
-      key === "main"
-        ? _mainChart.value?.screenshotCanvas()
-        : _subCharts.get(key)?.screenshotCanvas()
-    if (canvas) {
-      if (key === "main") {
-        mainIndex = canvases.length
-      }
-      canvases.push(canvas)
-    }
-  }
-  let brand: BrandMarkOptions | undefined
-  if (mainIndex >= 0) {
-    const mark = await from(loadBrandMarkImage())
-    if (mark.ok) {
-      brand = {
-        mainIndex,
-        pixelRatio: window.devicePixelRatio || 1,
-        textColor: CHART_THEME.text,
-        markImage: mark.value,
-      }
-    }
-  }
-  const composite = compositePaneCanvases(canvases, CHART_THEME.background, brand)
-  if (!composite) {
-    return
-  }
-  await downloadCanvasPng(
-    composite,
-    screenshotFilename(props.pane.symbolId, props.pane.timeframe, new Date()),
-  )
 }
 
 const _debugTimeMs = computed<number | undefined>(() => {

@@ -36,8 +36,14 @@ describe("markers toggle (chart pane)", () => {
   })
 
   it("carries the markers state over a settings re-run's rebuilt entry", () => {
-    expect(CHART_PANE).toContain("entry.hideMarkers !== undefined")
-    expect(CHART_PANE).toContain("hideMarkers: entry.hideMarkers")
+    // The re-run lives in the pane's study-settings composable since
+    // the chart-pane split; the carry-over is pinned there.
+    const settings = readFileSync(
+      join(process.cwd(), "src/web/composables/use-study-settings.ts"),
+      "utf8",
+    )
+    expect(settings).toContain("entry.hideMarkers !== undefined")
+    expect(settings).toContain("hideMarkers: entry.hideMarkers")
   })
 
   it("keeps no label gate: every entry and exit tag prints unconditionally", () => {
