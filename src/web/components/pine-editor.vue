@@ -34,7 +34,14 @@ import {
 } from "../../shared/pine.js"
 import { useLayoutMode } from "../composables/use-layout-mode"
 import { anchoredPanelShiftPx } from "../pine/anchored-panel"
+import {
+  clampEditorDockHeightPx,
+  EDITOR_DOCK_DEFAULT_HEIGHT_PX,
+  EDITOR_DOCK_KEY_STEP_PX,
+  editorDockDragMaxPx,
+} from "../pine/editor-dock-height"
 import { EDITOR_THEMES } from "../pine/editor-themes"
+import { editorTargetSnapshot, shouldRerunForTargetChange } from "../pine/editor-rerun"
 import { MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
 import { PINE_FILE_ACCEPT, readPineFile } from "../pine/open-file"
 import { buildConsoleModel, type PineConsoleModel } from "../pine/pine-console"
@@ -160,6 +167,82 @@ const _consoleModel = computed(() =>
   _result.value ? buildConsoleModel(_result.value) : EMPTY_CONSOLE_MODEL,
 )
 
+// The docked editor's code height: dragged by the handle on the
+// section's top edge, persisted as a client preference. The live
+// value stays local while a drag runs; the store hears only the
+// released height, so a drag does not write storage per pixel.
+const _sectionEl = ref<HTMLElement | undefined>(undefined)
+const _dockHeightPx = ref(settings.editorDockHeightPx)
+const _dockDragging = ref(false)
+let _dockDrag: { startY: number; startHeightPx: number; maxHeightPx: number } | undefined
+
+function dockDragMaxPx(section: HTMLElement, startHeightPx: number): number {
+  // The editor grows into the chart area above the dock; measuring
+  // that area at drag start is what keeps the chart's minimum
+  // height honest at every window size and toolbar wrap.
+  const paneArea = section.closest("main")?.querySelector<HTMLElement>(".pane-area")
+  if (paneArea) {
+    return editorDockDragMaxPx(startHeightPx, paneArea.getBoundingClientRect().height)
+  }
+  return editorDockDragMaxPx(startHeightPx, window.innerHeight)
+}
+
+function onDockResizeStart(event: PointerEvent): void {
+  const section = _sectionEl.value
+  if (!section || _dockDrag !== undefined) {
+    return
+  }
+  _dockDrag = {
+    startY: event.clientY,
+    startHeightPx: _dockHeightPx.value,
+    maxHeightPx: dockDragMaxPx(section, _dockHeightPx.value),
+  }
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  _dockDragging.value = true
+}
+
+function onDockResizeMove(event: PointerEvent): void {
+  const drag = _dockDrag
+  if (!drag) {
+    return
+  }
+  _dockHeightPx.value = clampEditorDockHeightPx(
+    drag.startHeightPx + (drag.startY - event.clientY),
+    drag.maxHeightPx,
+  )
+}
+
+function onDockResizeEnd(): void {
+  if (_dockDrag === undefined) {
+    return
+  }
+  _dockDrag = undefined
+  _dockDragging.value = false
+  settings.setEditorDockHeightPx(_dockHeightPx.value)
+}
+
+function onDockResizeKeydown(event: KeyboardEvent): void {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+    return
+  }
+  event.preventDefault()
+  const section = _sectionEl.value
+  if (!section) {
+    return
+  }
+  const delta = event.key === "ArrowUp" ? EDITOR_DOCK_KEY_STEP_PX : -EDITOR_DOCK_KEY_STEP_PX
+  _dockHeightPx.value = clampEditorDockHeightPx(
+    _dockHeightPx.value + delta,
+    dockDragMaxPx(section, _dockHeightPx.value),
+  )
+  settings.setEditorDockHeightPx(_dockHeightPx.value)
+}
+
+function onDockResizeDblClick(): void {
+  _dockHeightPx.value = EDITOR_DOCK_DEFAULT_HEIGHT_PX
+  settings.setEditorDockHeightPx(_dockHeightPx.value)
+}
+
 // A failed compile must be visible without the reader hunting for
 // it: a result carrying a compile error opens the console on its
 // own. Runtime errors do not force it open -- they arrive with a
@@ -176,9 +259,13 @@ watch(
 const _errorCount = computed(() => _errors.value.filter((e) => e.severity === "error").length)
 const _warningCount = computed(() => _errors.value.filter((e) => e.severity === "warning").length)
 
-const _targetPaneState = computed(() => {
-  const index = pine.targetPane >= 0 ? pine.targetPane : 0
-  return layout.panes[index]
+const _targetPaneIndex = computed(() => (pine.targetPane >= 0 ? pine.targetPane : 0))
+
+const _targetPaneState = computed(() => layout.panes[_targetPaneIndex.value])
+
+const _targetSnapshot = computed(() => {
+  const pane = _targetPaneState.value
+  return pane ? editorTargetSnapshot(_targetPaneIndex.value, pane) : undefined
 })
 
 const _runLabel = computed(() => {
@@ -558,17 +645,19 @@ function jumpToError(line: number | undefined): void {
   }
 }
 
-watch(
-  () => {
-    const pane = _targetPaneState.value
-    return pane ? `${pane.source}|${pane.symbolId}|${pane.timeframe}` : ""
-  },
-  () => {
-    if (pine.status === "done" || pine.status === "failed") {
-      scheduleRun()
-    }
-  },
-)
+// A series change on the targeted pane re-runs the editor's script
+// against the new candles; a switch to another pane only retargets
+// the editor and must not run anything -- the pane landed on already
+// carries its studies, and an editor run would stack a fresh copy
+// of the script onto it (see pine/editor-rerun).
+watch(_targetSnapshot, (next, previous) => {
+  if (!shouldRerunForTargetChange(previous, next)) {
+    return
+  }
+  if (pine.status === "done" || pine.status === "failed") {
+    scheduleRun()
+  }
+})
 
 onUnmounted(() => {
   if (_rerunTimer) {
@@ -579,6 +668,7 @@ onUnmounted(() => {
 
 <template>
   <section
+    ref="_sectionEl"
     :class="[
       props.overlay
         ? 'pine-editor-overlay fixed inset-0 z-40 flex flex-col gap-1 overflow-y-auto bg-surface p-3 max-[768px]:pb-[var(--phone-tab-bar-reserve)]'
@@ -592,6 +682,28 @@ onUnmounted(() => {
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"
   >
+    <!-- The dock's resize handle: the divider between the chart and
+         the dock, draggable on the desktop layout. The overlay
+         editor is a full-screen sheet and has no divider to drag. -->
+    <div
+      v-if="!props.overlay"
+      class="editor-dock-handle"
+      :class="{ 'is-dragging': _dockDragging }"
+      role="separator"
+      aria-orientation="horizontal"
+      tabindex="0"
+      data-testid="editor-dock-resize"
+      :aria-label="t('pine.editor.resizeDock')"
+      @pointerdown="onDockResizeStart"
+      @pointermove="onDockResizeMove"
+      @pointerup="onDockResizeEnd"
+      @pointercancel="onDockResizeEnd"
+      @keydown="onDockResizeKeydown"
+      @dblclick="onDockResizeDblClick"
+      @contextmenu.prevent
+    >
+      <span class="editor-dock-grip" aria-hidden="true" />
+    </div>
     <header v-if="_compactHeader" class="editor-compact-header relative flex items-center gap-1">
       <div class="relative min-w-0 flex-1">
         <button
@@ -1128,7 +1240,7 @@ onUnmounted(() => {
             :errors="_errors"
             :breakpoints="pine.breakpoints"
             :halt-line="pine.debugHalt?.line ?? undefined"
-            :height="props.overlay ? 320 : 280"
+            :height="props.overlay ? 320 : _dockHeightPx"
             :fill-height="_compactHeader"
             :framed="false"
             @update:model-value="pine.setSource"
@@ -1354,5 +1466,38 @@ onUnmounted(() => {
   .script-picker-row {
     min-height: 44px;
   }
+}
+
+/* The dock handle follows the bottom panel's handle shape: a slim
+   bar whose centred grip lights up on hover, focus and drag.
+   touch-action stays off so a drag is never stolen by scrolling. */
+.editor-dock-handle {
+  display: flex;
+  height: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.editor-dock-grip {
+  width: 24px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--color-border);
+}
+
+.editor-dock-handle:hover .editor-dock-grip,
+.editor-dock-handle:focus-visible .editor-dock-grip,
+.editor-dock-handle.is-dragging .editor-dock-grip {
+  background: var(--color-accent);
+}
+
+.editor-dock-handle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 </style>

@@ -21,6 +21,7 @@ export default {
     run: "Ausführen",
     moreActions: "Weitere Aktionen",
     closeEditor: "Pine-Editor schließen",
+    resizeDock: "Editorhöhe ändern",
     closeActionsMenu: "Aktionsmenü schließen",
     closeScriptList: "Skriptliste schließen",
     scriptName: "Skriptname",
