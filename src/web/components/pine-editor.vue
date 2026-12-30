@@ -7,7 +7,6 @@ import {
   PhFloppyDisk,
   PhFolderOpen,
   PhInfo,
-  PhPalette,
   PhPlay,
   PhSlidersHorizontal,
   PhTrash,
@@ -30,14 +29,12 @@ import {
 } from "../../shared/pine.js"
 import { useLayoutMode } from "../composables/use-layout-mode"
 import { useScriptFileOps } from "../composables/use-script-file-ops"
-import { anchoredPanelShiftPx } from "../pine/anchored-panel"
 import {
   clampEditorDockHeightPx,
   EDITOR_DOCK_DEFAULT_HEIGHT_PX,
   EDITOR_DOCK_KEY_STEP_PX,
   editorDockDragMaxPx,
 } from "../pine/editor-dock-height"
-import { EDITOR_THEMES } from "../pine/editor-themes"
 import { editorTargetSnapshot, shouldRerunForTargetChange } from "../pine/editor-rerun"
 import { MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
 import { PINE_FILE_ACCEPT } from "../pine/open-file"
@@ -50,6 +47,7 @@ import { useReplayStore } from "../stores/replay-store"
 import { useSettingsStore } from "../stores/settings-store"
 import AppButton from "./app-button.vue"
 import CodeEditor from "./code-editor.vue"
+import EditorThemePicker from "./editor-theme-picker.vue"
 import PineConsole from "./pine-console.vue"
 import PineDebugger from "./pine-debugger.vue"
 import ScriptInputs from "./script-inputs.vue"
@@ -88,9 +86,6 @@ const {
 const _cursorLine = ref(pine.editorCursor.line)
 const _cursorCol = ref(pine.editorCursor.col)
 const _inputsOpen = ref(false)
-const _themeOpen = ref(false)
-const _themeAnchor = ref<HTMLElement | undefined>(undefined)
-const _themePanelShiftPx = ref(0)
 const _moreOpen = ref(false)
 
 // The execution-model disclosure lives behind this dialog; the editor
@@ -117,31 +112,6 @@ function closeExecutionInfo(): void {
   _executionInfoOpener.value = undefined
 }
 
-// The theme panel's width is its w-52 class (13rem); the viewport
-// clamp below needs the number the class produces, so the two are
-// stated side by side -- here and in the panel's class list.
-const THEME_PANEL_WIDTH_PX = 208
-const THEME_PANEL_MARGIN_PX = 8
-
-// The panel hangs off the button's right edge; on a phone the
-// footer's wrapped row puts that button at the left edge, where the
-// anchored panel would start off-screen, so opening measures the
-// button and shifts the panel back inside the viewport.
-function onToggleThemePicker(): void {
-  if (!_themeOpen.value) {
-    const anchor = _themeAnchor.value
-    if (anchor) {
-      _themePanelShiftPx.value = anchoredPanelShiftPx({
-        anchorEdgePx: anchor.getBoundingClientRect().right,
-        panelWidthPx: THEME_PANEL_WIDTH_PX,
-        viewportWidthPx: window.innerWidth,
-        marginPx: THEME_PANEL_MARGIN_PX,
-      })
-    }
-  }
-  _themeOpen.value = !_themeOpen.value
-}
-
 const { isDesktop: _isDesktop } = useLayoutMode()
 
 // The overlay on a phone or tablet gets one compact primary row
@@ -150,10 +120,6 @@ const { isDesktop: _isDesktop } = useLayoutMode()
 // menu carries every other action, one extra tap away.
 const _compactHeader = computed(() => props.overlay && !_isDesktop.value)
 
-function pickTheme(id: string): void {
-  settings.setEditorTheme(id)
-  _themeOpen.value = false
-}
 const _debugOpen = ref(false)
 let _rerunTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -915,47 +881,7 @@ onUnmounted(() => {
       <span class="numeric">{{
         t("pine.editor.cursorPosition", { line: _cursorLine, col: _cursorCol })
       }}</span>
-      <div ref="_themeAnchor" class="relative">
-        <AppButton
-          :icon="PhPalette"
-          :label="settings.editorTheme.label"
-          variant="ghost"
-          testid="theme-picker-button"
-          @click="onToggleThemePicker"
-        />
-        <div
-          v-if="_themeOpen"
-          class="absolute right-0 bottom-full z-10 mb-1 w-52 rounded-md border border-border bg-surface p-1 shadow-lg"
-          :style="{ transform: `translateX(${_themePanelShiftPx}px)` }"
-          data-testid="theme-picker"
-        >
-          <button
-            v-for="theme in EDITOR_THEMES"
-            :key="theme.id"
-            type="button"
-            class="flex min-h-9 w-full items-center gap-2 rounded px-1.5 py-1.5 text-left text-body hover:bg-surface-muted max-[1100px]:min-h-11"
-            :class="theme.id === settings.editorThemeId ? 'text-accent' : 'text-fg'"
-            :data-testid="`theme-option-${theme.id}`"
-            @click="pickTheme(theme.id)"
-          >
-            <span class="flex gap-0.5" aria-hidden="true">
-              <span
-                class="h-3 w-3 rounded-full border border-border"
-                :style="{ background: theme.tokens.keyword.color }"
-              />
-              <span
-                class="h-3 w-3 rounded-full border border-border"
-                :style="{ background: theme.tokens.string.color }"
-              />
-              <span
-                class="h-3 w-3 rounded-full border border-border"
-                :style="{ background: theme.tokens.number.color }"
-              />
-            </span>
-            {{ theme.label }}
-          </button>
-        </div>
-      </div>
+      <EditorThemePicker />
     </footer>
 
     <section
