@@ -2,7 +2,8 @@ import { from, type Result } from "super-result"
 
 import { crossedLevel, lastClosedPair } from "../../shared/alert.js"
 import { timeframeMs, type Candle } from "../../shared/candle.js"
-import type { AlertService, PriceAlertRecord } from "../workspace/alert-service.js"
+import type { AlertService } from "../workspace/alert-service.js"
+import { type PriceAlertRecord } from "../workspace/price-alert-record.js"
 
 export interface AlertCandleSource {
   cryptoHistory(

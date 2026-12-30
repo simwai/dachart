@@ -18,10 +18,7 @@ import type { MarketDataAdapter } from "../src/server/data/market-data-adapter.j
 import { ScriptAlertRunner } from "../src/server/data/script-alert-runner.js"
 import { StockFundamentalsService } from "../src/server/data/stock-fundamentals-service.js"
 import { StockOwnershipService } from "../src/server/data/stock-ownership-service.js"
-import {
-  StockScoreService,
-  type StockScoreSource,
-} from "../src/server/data/stock-score-service.js"
+import { StockScoreService, type StockScoreSource } from "../src/server/data/stock-score-service.js"
 import { SymbolSearchService } from "../src/server/data/symbol-search-service.js"
 import { YahooAdapter } from "../src/server/data/yahoo-adapter.js"
 import { LogMailer } from "../src/server/mail/mailer.js"
@@ -158,7 +155,7 @@ describe("YahooAdapter.fetchScoreInputs", () => {
   it("reads a payload without financialData as an ETF-shaped answer", async () => {
     yahooStub.payloads = {
       ...FIXTURES,
-      "SPY": {
+      SPY: {
         quote: { currency: "USD", regularMarketPrice: 600 },
         quoteSummary: { summaryDetail: { dividendYield: 0.013, dividendRate: 7.1 } },
       },

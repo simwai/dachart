@@ -7,7 +7,11 @@ import {
   serializeEditorSession,
   type PineEditorSession,
 } from "../src/web/pine/editor-session.js"
-import { editorLoadForStudy, startingEditorSession, usePineStore } from "../src/web/stores/pine-store.js"
+import {
+  editorLoadForStudy,
+  startingEditorSession,
+  usePineStore,
+} from "../src/web/stores/pine-store.js"
 
 class MemoryStorage {
   private readonly _values = new Map<string, string>()

@@ -1,4 +1,5 @@
 import { err, ok, type Result } from "super-result"
+
 import { In, MoreThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
 import {
@@ -6,57 +7,38 @@ import {
   SCRIPT_ALERT_HISTORY_LIMIT,
   closedSeries,
 } from "../../shared/alert.js"
+
 import { timeframeMs } from "../../shared/candle.js"
+
 import { epochSecondsNow, type Database } from "../db/client.js"
+
 import { ScriptAlertEntity } from "../db/script-alert-entity.js"
+
 import { ScriptAlertTriggerEntity } from "../db/script-alert-trigger-entity.js"
+
 import { ScriptEntity } from "../db/script-entity.js"
+
 import type { AlertCandleSource } from "../data/alert-evaluator.js"
+
 import type { ScriptAlertCondition, ScriptAlertRunner } from "../data/script-alert-runner.js"
+
 import { HttpProblem } from "../errors.js"
-import { cutPage, type Page, type PageRequest } from "./pagination.js"
+
+import { cutPage } from "./pagination.js"
+import { type Page } from "./page.js"
+import { type PageRequest } from "./page-request.js"
+
 import type { ScriptService } from "./script-service.js"
 
-export interface ScriptAlertRecord {
-  readonly id: number
-  readonly scriptId: number
-  readonly scriptName: string
-  readonly symbolId: string
-  readonly timeframe: string
-  readonly conditionTitle: string
-  readonly active: boolean
-  readonly createdAt: string
-  readonly lastTriggeredAt: string | null
-  readonly lastEvaluatedBarMs: number | null
-}
+import { type ScriptAlertTriggerRecord } from "./script-alert-trigger-record.js"
 
-export interface ActiveScriptAlert extends ScriptAlertRecord {
-  readonly source: string
-}
+import { type ScriptAlertRecord } from "./script-alert-record.js"
 
-export interface ScriptAlertTriggerRecord {
-  readonly id: number
-  readonly alertId: number
-  readonly barTimeMs: number
-  readonly title: string
-  readonly message: string
-  readonly price: number
-  readonly triggeredAt: string
-}
+import { type NewScriptAlert } from "./new-script-alert.js"
 
-export interface NewScriptAlert {
-  readonly scriptId: number
-  readonly symbolId: string
-  readonly timeframe: string
-  readonly conditionTitle: string
-}
+import { type ActiveScriptAlert } from "./active-script-alert.js"
 
-export interface ScriptAlertFiring {
-  readonly barTimeMs: number
-  readonly title: string
-  readonly message: string
-  readonly price: number
-}
+import { type ScriptAlertFiring } from "./script-alert-firing.js"
 
 function limitProblem(): HttpProblem {
   return new HttpProblem(

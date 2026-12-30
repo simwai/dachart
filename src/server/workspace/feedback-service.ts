@@ -1,34 +1,28 @@
 import { err, ok, type Result } from "super-result"
+
 import { LessThan, type FindOptionsWhere, type Repository } from "typeorm"
 
 import type { FeedbackCategory } from "../../shared/api-types.js"
+
 import { epochSecondsNow, type Database } from "../db/client.js"
+
 import { FeedbackEntity } from "../db/feedback-entity.js"
+
 import { UserEntity } from "../db/user-entity.js"
+
 import { HttpProblem } from "../errors.js"
-import { cutPage, type Page, type PageRequest } from "./pagination.js"
+
+import { cutPage } from "./pagination.js"
+import { type Page } from "./page.js"
+import { type PageRequest } from "./page-request.js"
+
+import { type SubmitFeedbackInput } from "./submit-feedback-input.js"
+
+import { type FeedbackRecord } from "./feedback-record.js"
 
 export const MAX_FEEDBACK_MESSAGE_LENGTH = 4000
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-export interface FeedbackRecord {
-  readonly id: number
-  readonly category: FeedbackCategory
-  /** The sender's account email, or the address a signed-out sender typed; null when neither exists. */
-  readonly email: string | null
-  readonly message: string
-  readonly createdAt: string
-}
-
-export interface SubmitFeedbackInput {
-  /** The authenticated sender, or undefined for a signed-out submission. */
-  readonly userId: number | undefined
-  /** A signed-out sender's optional address; ignored for signed-in submissions. */
-  readonly email: string | undefined
-  readonly category: FeedbackCategory
-  readonly message: string
-}
 
 function toCategory(raw: string): FeedbackCategory {
   return raw === "bug" || raw === "idea" ? raw : "other"

@@ -13,8 +13,9 @@ import {
 } from "../src/server/db/client.js"
 import { UserEntity } from "../src/server/db/user-entity.js"
 import { ScriptAlertService } from "../src/server/workspace/script-alert-service.js"
-import { ScriptService, type ScriptRecord } from "../src/server/workspace/script-service.js"
-import type { PageRequest } from "../src/server/workspace/pagination.js"
+import { ScriptService } from "../src/server/workspace/script-service.js"
+import { type ScriptRecord } from "../src/server/workspace/script-record.js"
+import { type PageRequest } from "../src/server/workspace/page-request.js"
 
 const HOUR_MS = 3_600_000
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }

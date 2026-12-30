@@ -37,9 +37,12 @@ import type {
   SetPaneSymbolRequest,
 } from "../../shared/results.js"
 import { HttpProblem } from "../errors.js"
-import type { LayoutRecord, LayoutService } from "../workspace/layout-service.js"
-import type { Page, PageRequest } from "../workspace/pagination.js"
-import type { ScriptRecord, ScriptService } from "../workspace/script-service.js"
+import type { LayoutService } from "../workspace/layout-service.js"
+import { type LayoutRecord } from "../workspace/layout-record.js"
+import { type Page } from "../workspace/page.js"
+import { type PageRequest } from "../workspace/page-request.js"
+import type { ScriptService } from "../workspace/script-service.js"
+import { type ScriptRecord } from "../workspace/script-record.js"
 import { analyzeScript, type ScriptAnalysis } from "./script-analysis.js"
 
 export class LayoutManagementService {

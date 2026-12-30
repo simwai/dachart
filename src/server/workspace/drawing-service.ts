@@ -1,16 +1,18 @@
 import { err, ok, type Result } from "super-result"
+
 import type { Repository } from "typeorm"
 
 import { parseDrawingSet, type Drawing, type DrawingSet } from "../../shared/drawing.js"
+
 import { epochSecondsNow, type Database } from "../db/client.js"
+
 import { DrawingEntity } from "../db/drawing-entity.js"
+
 import { LayoutEntity } from "../db/layout-entity.js"
+
 import { HttpProblem } from "../errors.js"
 
-export interface DrawingsRecord {
-  readonly layoutId: number
-  readonly drawings: readonly Drawing[]
-}
+import { type DrawingsRecord } from "./drawings-record.js"
 
 function decodeSet(row: DrawingEntity): DrawingSet {
   try {

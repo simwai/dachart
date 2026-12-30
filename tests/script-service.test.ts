@@ -10,7 +10,7 @@ import {
   type Database,
 } from "../src/server/db/client.js"
 import { UserEntity } from "../src/server/db/user-entity.js"
-import type { PageRequest } from "../src/server/workspace/pagination.js"
+import { type PageRequest } from "../src/server/workspace/page-request.js"
 import { ScriptService } from "../src/server/workspace/script-service.js"
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }

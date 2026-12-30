@@ -1,37 +1,24 @@
 import { err, ok, type Result } from "super-result"
+
 import { MoreThan, type FindOptionsWhere, type Repository } from "typeorm"
 
-import type { AlertCondition } from "../../shared/alert.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
+
 import { AlertTriggerEntity } from "../db/alert-trigger-entity.js"
+
 import { PriceAlertEntity } from "../db/price-alert-entity.js"
+
 import { HttpProblem } from "../errors.js"
-import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
-export interface PriceAlertRecord {
-  readonly id: number
-  readonly symbolId: string
-  readonly timeframe: string
-  readonly condition: AlertCondition
-  readonly level: number
-  readonly active: boolean
-  readonly createdAt: string
-  readonly lastTriggeredAt: string | null
-}
+import { cutPage } from "./pagination.js"
+import { type Page } from "./page.js"
+import { type PageRequest } from "./page-request.js"
 
-export interface AlertTriggerRecord {
-  readonly id: number
-  readonly alertId: number
-  readonly triggeredAt: string
-  readonly price: number
-}
+import { type PriceAlertRecord } from "./price-alert-record.js"
 
-export interface NewAlert {
-  readonly symbolId: string
-  readonly timeframe: string
-  readonly condition: AlertCondition
-  readonly level: number
-}
+import { type AlertTriggerRecord } from "./alert-trigger-record.js"
+
+import { type NewAlert } from "./new-alert.js"
 
 function toRecord(row: PriceAlertEntity): PriceAlertRecord {
   return {

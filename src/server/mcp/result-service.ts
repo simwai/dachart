@@ -17,7 +17,9 @@ import { epochSecondsNow, type Database } from "../db/client.js"
 import { ResultPackageEntity } from "../db/result-package-entity.js"
 import { SeriesPlotEntity } from "../db/series-plot-entity.js"
 import { HttpProblem } from "../errors.js"
-import { cutPage, type Page, type PageRequest } from "../workspace/pagination.js"
+import { cutPage } from "../workspace/pagination.js"
+import { type Page } from "../workspace/page.js"
+import { type PageRequest } from "../workspace/page-request.js"
 
 // The JSON columns are written only from schema-validated requests, so a
 // decode failure means the row was damaged outside the API; the parse

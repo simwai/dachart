@@ -1,51 +1,45 @@
 import { err, ok, type Result } from "super-result"
+
 import { IsNull, type Repository } from "typeorm"
 
 import { parseDrawingSet, type Drawing } from "../../shared/drawing.js"
+
 import {
   LEGACY_STUDY_ID,
   parseLayoutState,
   studiesOfPane,
   type LayoutState,
 } from "../../shared/layout.js"
+
 import {
   publishShareSnapshotRequestSchema,
   type PublishedPane,
   type PublishShareSnapshotRequest,
 } from "../../shared/share.js"
+
 import { epochSecondsNow, type Database } from "../db/client.js"
+
 import { DrawingEntity } from "../db/drawing-entity.js"
+
 import { LayoutEntity } from "../db/layout-entity.js"
+
 import { LayoutShareEntity } from "../db/layout-share-entity.js"
+
 import { ShareSnapshotEntity } from "../db/share-snapshot-entity.js"
+
 import { HttpProblem } from "../errors.js"
+
 import type { LayoutService } from "./layout-service.js"
+
 import { generateShareToken, hashShareToken, isShareToken } from "./share-token.js"
 
-export interface ShareLinkRecord {
-  readonly id: number
-  readonly layoutId: number
-  readonly createdAt: string
-  readonly revokedAt: string | null
-}
+import { type ShareLinkRecord } from "./share-link-record.js"
 
-export interface CreatedShare {
-  readonly record: ShareLinkRecord
-  readonly token: string
-}
+import { type CreatedShare } from "./created-share.js"
 
-export interface ResolvedShare {
-  readonly layoutName: string
-  readonly publishedAt: string
-  readonly panes: readonly PublishedPane[]
-  readonly drawings: readonly Drawing[]
-}
+import { type ResolvedShare } from "./resolved-share.js"
 
-export interface SharePaneRef {
-  readonly symbolId: string
-  readonly source: string
-  readonly timeframe: string
-}
+import { type SharePaneRef } from "./share-pane-ref.js"
 
 function toLinkRecord(row: LayoutShareEntity): ShareLinkRecord {
   return { id: row.id, layoutId: row.layoutId, createdAt: row.createdAt, revokedAt: row.revokedAt }
@@ -75,6 +69,55 @@ function unpublishedPanes(state: LayoutState): PublishedPane[] {
       candles: [],
     })),
   }))
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+function parseLayoutStateJson(text: string): LayoutState | undefined {
+  const parsed = parseJson(text)
+  return parsed === undefined ? undefined : parseLayoutState(parsed)
+}
+
+/**
+ * A snapshot must describe the layout it is published under: same
+ * panes, same symbols and timeframes, and study outputs only for
+ * study instances the layout actually carries. Anything else would
+ * let a publish put arbitrary content under a layout's links.
+ */
+function snapshotMismatch(
+  state: LayoutState,
+  request: PublishShareSnapshotRequest,
+): string | undefined {
+  if (request.panes.length !== state.panes.length) {
+    return "The snapshot's pane count does not match the layout."
+  }
+  for (const [index, pane] of state.panes.entries()) {
+    const published = request.panes[index]
+    if (!published) {
+      return "The snapshot is missing a pane of the layout."
+    }
+    if (
+      published.symbolId !== pane.symbolId ||
+      published.source !== pane.source ||
+      published.timeframe !== pane.timeframe ||
+      published.chartType !== pane.chartType
+    ) {
+      return `Snapshot pane ${index + 1} does not match the layout's pane.`
+    }
+    const known = new Set(studiesOfPane(pane).map((study) => study.id ?? LEGACY_STUDY_ID))
+    for (const study of published.studies) {
+      if (!known.has(study.instanceId)) {
+        return `Snapshot pane ${index + 1} carries outputs for a study the layout does not have.`
+      }
+    }
+  }
+  return undefined
 }
 
 export class ShareService {
@@ -269,53 +312,4 @@ export class ShareService {
   private _snapshots(): Repository<ShareSnapshotEntity> {
     return this._db.getRepository(ShareSnapshotEntity)
   }
-}
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return undefined
-  }
-}
-
-function parseLayoutStateJson(text: string): LayoutState | undefined {
-  const parsed = parseJson(text)
-  return parsed === undefined ? undefined : parseLayoutState(parsed)
-}
-
-/**
- * A snapshot must describe the layout it is published under: same
- * panes, same symbols and timeframes, and study outputs only for
- * study instances the layout actually carries. Anything else would
- * let a publish put arbitrary content under a layout's links.
- */
-function snapshotMismatch(
-  state: LayoutState,
-  request: PublishShareSnapshotRequest,
-): string | undefined {
-  if (request.panes.length !== state.panes.length) {
-    return "The snapshot's pane count does not match the layout."
-  }
-  for (const [index, pane] of state.panes.entries()) {
-    const published = request.panes[index]
-    if (!published) {
-      return "The snapshot is missing a pane of the layout."
-    }
-    if (
-      published.symbolId !== pane.symbolId ||
-      published.source !== pane.source ||
-      published.timeframe !== pane.timeframe ||
-      published.chartType !== pane.chartType
-    ) {
-      return `Snapshot pane ${index + 1} does not match the layout's pane.`
-    }
-    const known = new Set(studiesOfPane(pane).map((study) => study.id ?? LEGACY_STUDY_ID))
-    for (const study of published.studies) {
-      if (!known.has(study.instanceId)) {
-        return `Snapshot pane ${index + 1} carries outputs for a study the layout does not have.`
-      }
-    }
-  }
-  return undefined
 }

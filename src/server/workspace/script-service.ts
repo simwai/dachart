@@ -1,27 +1,31 @@
 // The source is stored verbatim: syntax and runtime validation is the Pine
 // engine's job, surfaced in the editor, not this service's.
 import { err, ok, type Result } from "super-result"
+
 import { In, LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
+
 import { ScriptAlertEntity } from "../db/script-alert-entity.js"
+
 import { ScriptAlertTriggerEntity } from "../db/script-alert-trigger-entity.js"
+
 import { ScriptEntity } from "../db/script-entity.js"
+
 import { ScriptGrantEntity } from "../db/script-grant-entity.js"
+
 import { HttpProblem } from "../errors.js"
-import { cutPage, type Page, type PageRequest } from "./pagination.js"
+
+import { cutPage } from "./pagination.js"
+import { type Page } from "./page.js"
+import { type PageRequest } from "./page-request.js"
+
+import { type ScriptRecord } from "./script-record.js"
 
 const MAX_NAME_LENGTH = 60
+
 /** Corpus scripts run to ~200 KB; the cap leaves generous headroom. */
 export const MAX_SCRIPT_SOURCE_LENGTH = 1_000_000
-
-export interface ScriptRecord {
-  readonly id: number
-  readonly name: string
-  readonly source: string
-  readonly createdAt: string
-  readonly updatedAt: string
-}
 
 function toRecord(row: ScriptEntity): ScriptRecord {
   return {

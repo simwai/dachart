@@ -12,7 +12,7 @@ import {
 } from "../src/server/db/client.js"
 import { UserEntity } from "../src/server/db/user-entity.js"
 import { AlertService } from "../src/server/workspace/alert-service.js"
-import type { PageRequest } from "../src/server/workspace/pagination.js"
+import { type PageRequest } from "../src/server/workspace/page-request.js"
 
 const HOUR_MS = 3_600_000
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }

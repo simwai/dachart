@@ -1,23 +1,26 @@
 import { err, ok, type Result } from "super-result"
+
 import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
 import { parseLayoutState, type LayoutState } from "../../shared/layout.js"
+
 import { epochSecondsNow, type Database } from "../db/client.js"
+
 import { LayoutEntity } from "../db/layout-entity.js"
+
 import { LayoutShareEntity } from "../db/layout-share-entity.js"
+
 import { ShareSnapshotEntity } from "../db/share-snapshot-entity.js"
+
 import { HttpProblem } from "../errors.js"
-import { cutPage, type Page, type PageRequest } from "./pagination.js"
+
+import { cutPage } from "./pagination.js"
+import { type Page } from "./page.js"
+import { type PageRequest } from "./page-request.js"
+
+import { type LayoutRecord } from "./layout-record.js"
 
 const MAX_NAME_LENGTH = 60
-
-export interface LayoutRecord {
-  readonly id: number
-  readonly name: string
-  readonly state: LayoutState
-  readonly createdAt: string
-  readonly updatedAt: string
-}
 
 function decodeState(row: LayoutEntity): LayoutState | undefined {
   try {

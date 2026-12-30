@@ -1,18 +1,20 @@
 import { err, ok, type Result } from "super-result"
+
 import { MoreThan, type FindOptionsWhere, type Repository } from "typeorm"
 
 import type { SymbolRef } from "../../shared/candle.js"
-import { epochSecondsNow, type Database } from "../db/client.js"
-import { WatchlistItemEntity } from "../db/watchlist-item-entity.js"
-import { HttpProblem } from "../errors.js"
-import { cutPage, type Page, type PageRequest } from "./pagination.js"
 
-export interface WatchlistItemRecord {
-  readonly id: number
-  readonly symbolId: string
-  readonly source: "bybit" | "yahoo"
-  readonly createdAt: string
-}
+import { epochSecondsNow, type Database } from "../db/client.js"
+
+import { WatchlistItemEntity } from "../db/watchlist-item-entity.js"
+
+import { HttpProblem } from "../errors.js"
+
+import { cutPage } from "./pagination.js"
+import { type Page } from "./page.js"
+import { type PageRequest } from "./page-request.js"
+
+import { type WatchlistItemRecord } from "./watchlist-item-record.js"
 
 function toRecord(row: WatchlistItemEntity): WatchlistItemRecord {
   return {

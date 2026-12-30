@@ -17,7 +17,7 @@ import type {
   RouteDefinition,
   RouteRequest,
 } from "./route-context.js"
-import type { PageRequest } from "../workspace/pagination.js"
+import { type PageRequest } from "../workspace/page-request.js"
 
 function buildRouteRequest(
   deps: ApiDependencies,

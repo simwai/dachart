@@ -1,42 +1,36 @@
 import { err, ok, type Result } from "super-result"
+
 import type { Repository } from "typeorm"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
+
 import { RefreshSessionEntity } from "../db/refresh-session-entity.js"
+
 import { UserEntity } from "../db/user-entity.js"
+
 import { HttpProblem } from "../errors.js"
+
 import { hashPassword, verifyPassword } from "./password.js"
+
 import {
   generateRefreshToken,
   hashRefreshToken,
   REFRESH_TOKEN_TTL_SECONDS,
 } from "./refresh-token.js"
+
 import { ACCESS_TOKEN_TTL_SECONDS, issueAccessToken } from "./token.js"
 
+import { type UserRecord } from "./user-record.js"
+
+import { type SessionRecord } from "./session-record.js"
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 const MAX_EMAIL_LENGTH = 254
+
 const MIN_PASSWORD_LENGTH = 10
+
 const MAX_PASSWORD_LENGTH = 200
-
-export interface UserRecord {
-  readonly id: number
-  readonly email: string
-  readonly isAdmin: boolean
-}
-
-export interface AuthRecord {
-  readonly accessToken: string
-  readonly tokenType: "Bearer"
-  readonly expiresIn: number
-  readonly user: UserRecord
-}
-
-// The raw refresh token travels beside the wire record so the HTTP layer
-// can set it as a cookie; it is never part of the response body.
-export interface SessionRecord {
-  readonly auth: AuthRecord
-  readonly refreshToken: string
-}
 
 export function validatePassword(password: string): HttpProblem | undefined {
   if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {

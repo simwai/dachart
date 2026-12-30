@@ -14,20 +14,20 @@ import type {
   WatchlistItemView,
 } from "../../shared/api-types.js"
 import { resolveShareBaseUrl, shareUrlFor, type ShareLinkView } from "../../shared/share.js"
-import type { AuthRecord, UserRecord } from "../auth/auth-service.js"
+import { type AuthRecord } from "../auth/auth-record.js"
+import { type UserRecord } from "../auth/user-record.js"
 import { HttpProblem } from "../errors.js"
-import type { AlertTriggerRecord, PriceAlertRecord } from "../workspace/alert-service.js"
-import type { DrawingsRecord } from "../workspace/drawing-service.js"
-import type { FeedbackRecord } from "../workspace/feedback-service.js"
-import type { LayoutRecord } from "../workspace/layout-service.js"
-import type { Page } from "../workspace/pagination.js"
-import type {
-  ScriptAlertRecord,
-  ScriptAlertTriggerRecord,
-} from "../workspace/script-alert-service.js"
-import type { ScriptRecord } from "../workspace/script-service.js"
-import type { ShareLinkRecord } from "../workspace/share-service.js"
-import type { WatchlistItemRecord } from "../workspace/watchlist-service.js"
+import { type AlertTriggerRecord } from "../workspace/alert-trigger-record.js"
+import { type PriceAlertRecord } from "../workspace/price-alert-record.js"
+import { type DrawingsRecord } from "../workspace/drawings-record.js"
+import { type FeedbackRecord } from "../workspace/feedback-record.js"
+import { type LayoutRecord } from "../workspace/layout-record.js"
+import { type Page } from "../workspace/page.js"
+import { type ScriptAlertRecord } from "../workspace/script-alert-record.js"
+import { type ScriptAlertTriggerRecord } from "../workspace/script-alert-trigger-record.js"
+import { type ScriptRecord } from "../workspace/script-record.js"
+import { type ShareLinkRecord } from "../workspace/share-link-record.js"
+import { type WatchlistItemRecord } from "../workspace/watchlist-item-record.js"
 import type { ApiDependencies } from "./route-context.js"
 
 export function userToWire(record: UserRecord): UserView {
