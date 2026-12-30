@@ -160,7 +160,7 @@ const _configSnippet = computed(
 }`,
 )
 
-const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
+const buildCommands = "npm install\nnpm run build"
 </script>
 
 <template>

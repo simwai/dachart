@@ -17,7 +17,7 @@ export default {
       account:
         "A free DaChart account and a token. The token is created on this page and works like a key for your workspace.",
       program:
-        "The DaChart MCP program on your computer. It is a small part of DaChart and runs on Node.js, a free tool.",
+        "The DaChart MCP program on your computer. It is a small program of its own, separate from the DaChart app, and runs on Node.js, a free tool.",
       client: "An AI app that supports MCP, for example Claude Desktop, Claude Code or Cursor.",
     },
     setup: {
@@ -31,12 +31,12 @@ export default {
         "If Node.js 18 or newer is not on your computer yet, install it for free from nodejs.org. The MCP program needs it to run.",
       step3Title: "3. Get the MCP program",
       step3Body:
-        "The program ships with DaChart's source code, in the folder named mcp. Download the code from github.com/simwai/dachart (or use the copy you already have), open a terminal in the mcp folder, and run these commands once:",
+        "The program is its own part of the DaChart project, separate from the app: its source is the folder named mcp in the project repository, next to the app code. Download the project from github.com/simwai/dachart (or use the copy you already have), open a terminal in its mcp folder, and run these commands once:",
       step3After:
         "After the build, the program is the file dist/index.js inside that folder -- the next step points to it.",
       step4Title: "4. Paste the connection block into your AI app",
       step4Body:
-        "Copy the block below. Replace PASTE-YOUR-TOKEN-HERE with your token from step 1, and /path/to/dachart with the folder from step 3.",
+        "Copy the block below. Replace PASTE-YOUR-TOKEN-HERE with your token from step 1, and /path/to/dachart with the project folder from step 3.",
       claudeDesktop:
         "Claude Desktop: open Settings, then Developer, then Edit Config. Paste the block into the file that opens, save it, and restart Claude Desktop.",
       claudeCode: "Claude Code: save the block in a file named .mcp.json in your project folder.",

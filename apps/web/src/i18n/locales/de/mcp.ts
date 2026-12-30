@@ -17,7 +17,7 @@ export default {
       account:
         "Ein kostenloses DaChart-Konto und ein Token. Das Token erstellst du auf dieser Seite, es ist wie ein Schlüssel zu deinem Workspace.",
       program:
-        "Das MCP-Programm von DaChart auf deinem Computer. Es ist ein kleines Programm und läuft mit Node.js, das es kostenlos gibt.",
+        "Das MCP-Programm von DaChart auf deinem Computer. Es ist ein eigenes kleines Programm, getrennt von der DaChart-App, und läuft mit Node.js, das es kostenlos gibt.",
       client: "Eine KI-App, die MCP kann, zum Beispiel Claude Desktop, Claude Code oder Cursor.",
     },
     setup: {
@@ -31,12 +31,12 @@ export default {
         "Wenn Node.js 18 oder neuer noch nicht auf deinem Computer ist, lade es kostenlos von nodejs.org herunter. Das MCP-Programm braucht es, um zu laufen.",
       step3Title: "3. Das MCP-Programm holen",
       step3Body:
-        "Das Programm liegt im DaChart-Quellcode, im Ordner mcp. Lade den Code von github.com/simwai/dachart herunter (oder nimm die Kopie, die du schon hast), öffne ein Terminal im Ordner mcp und führe diese Befehle einmal aus:",
+        "Das Programm ist ein eigener Teil des DaChart-Projekts, getrennt von der App: Sein Quellcode ist der Ordner mcp im Projekt-Repository, neben dem App-Code. Lade das Projekt von github.com/simwai/dachart herunter (oder nimm die Kopie, die du schon hast), öffne ein Terminal in seinem Ordner mcp und führe diese Befehle einmal aus:",
       step3After:
         "Danach ist das Programm die Datei dist/index.js in diesem Ordner. Im nächsten Schritt trägst du genau diesen Pfad ein.",
       step4Title: "4. Block in deine KI-App einfügen",
       step4Body:
-        "Kopiere den Block unten. Ersetze PASTE-YOUR-TOKEN-HERE durch dein Token aus Schritt 1 und /path/to/dachart durch den Ordner aus Schritt 3.",
+        "Kopiere den Block unten. Ersetze PASTE-YOUR-TOKEN-HERE durch dein Token aus Schritt 1 und /path/to/dachart durch den Projektordner aus Schritt 3.",
       claudeDesktop:
         "Claude Desktop: Öffne die Einstellungen, dann Developer, dann Edit Config. Füge den Block in die Datei ein, die sich öffnet, speichere sie und starte Claude Desktop neu.",
       claudeCode:
