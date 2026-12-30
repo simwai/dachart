@@ -18,7 +18,11 @@ import { describe, expect, it } from "vitest"
 
 import { PINE_PROTOCOL_VERSION, type PineCandle } from "../src/shared/pine.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
-import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from "../src/web/pine/sample-scripts.js"
+import {
+  EMA_CROSS_EXAMPLE,
+  FREE_PACK_SCRIPTS,
+  SAMPLE_SCRIPTS,
+} from "../src/web/pine/sample-scripts.js"
 import { scriptKindOf, type ScriptKind } from "../src/web/pine/script-kind.js"
 
 const CSV = join(homedir(), "workspace/tv-clone/engine-test/candles_btcusdt_1h.csv")
@@ -224,6 +228,21 @@ describe("free pack picker kind marks and recommendation metadata", () => {
     expect(byId.get("ema-rsi")).toBe("indicator")
     expect(byId.get("ema-cross-strategy")).toBe("strategy")
     expect(byId.get("ema-50-200-strategy")).toBe("strategy")
+  })
+
+  it("the starting example runs clean and produces plots and trades", () => {
+    const result = runPineScript({
+      protocolVersion: PINE_PROTOCOL_VERSION,
+      source: EMA_CROSS_EXAMPLE.source,
+      symbol: "BTCUSDT",
+      timeframe: "60",
+      candles: loadCandles(),
+      inputs: {},
+    })
+
+    expect(result.errors).toEqual([])
+    expect(result.series.map((series) => series.title)).toEqual(["Fast EMA", "Slow EMA"])
+    expect(result.trades.length).toBeGreaterThan(0)
   })
 
   for (const script of FREE_PACK_SCRIPTS) {

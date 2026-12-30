@@ -81,6 +81,31 @@ if deathCross
 `,
 }
 
+/**
+ * The editor's starting example: compact enough to read at a glance,
+ * and a crossover strategy so one Run shows both plots and entry
+ * markers. Its signals use completed bars supplied by the editor and
+ * fill under the engine's next-bar-open model.
+ */
+export const EMA_CROSS_EXAMPLE: SampleScript = {
+  id: "ema-cross-strategy",
+  name: "Sample — EMA Cross Strategy",
+  source: `//@version=5
+// Example script: press Run to plot the EMAs and mark long and short entries.
+strategy("EMA Cross Strategy", shorttitle="EMA Cross", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=100)
+fastLen = input.int(9, "Fast length", minval=2, maxval=100)
+slowLen = input.int(21, "Slow length", minval=2, maxval=200)
+fast = ta.ema(close, fastLen)
+slow = ta.ema(close, slowLen)
+plot(fast, "Fast EMA", color=color.new(#9a8ac6, 0), linewidth=2)
+plot(slow, "Slow EMA", color=color.new(#5ca89d, 0), linewidth=2)
+if ta.crossover(fast, slow)
+    strategy.entry("Long", strategy.long)
+if ta.crossunder(fast, slow)
+    strategy.entry("Short", strategy.short)
+`,
+}
+
 export const SAMPLE_SCRIPTS: readonly SampleScript[] = [
   {
     id: "ema-rsi",
@@ -101,23 +126,7 @@ hline(30, "Oversold", color=color.new(#787b86, 50))
 bgcolor(fast > slow ? color.new(#5ca89d, 92) : color.new(#c58b93, 92), title="Trend")
 `,
   },
-  {
-    id: "ema-cross-strategy",
-    name: "Sample — EMA Cross Strategy",
-    source: `//@version=5
-strategy("EMA Cross Strategy", shorttitle="EMA Cross", overlay=true, initial_capital=10000, default_qty_type=strategy.percent_of_equity, default_qty_value=100)
-fastLen = input.int(9, "Fast length", minval=2, maxval=100)
-slowLen = input.int(21, "Slow length", minval=2, maxval=200)
-fast = ta.ema(close, fastLen)
-slow = ta.ema(close, slowLen)
-plot(fast, "Fast EMA", color=color.new(#9a8ac6, 0), linewidth=2)
-plot(slow, "Slow EMA", color=color.new(#5ca89d, 0), linewidth=2)
-if ta.crossover(fast, slow)
-    strategy.entry("Long", strategy.long)
-if ta.crossunder(fast, slow)
-    strategy.entry("Short", strategy.short)
-`,
-  },
+  EMA_CROSS_EXAMPLE,
   EMA_50_200_EXAMPLE,
 ]
 

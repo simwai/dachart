@@ -31,6 +31,7 @@ import {
 } from "../guest/guest-workspace"
 import { PineClient } from "../pine/pine-client"
 import { fetchPineHostData } from "../pine/pine-host-fetch"
+import { EMA_CROSS_EXAMPLE } from "../pine/sample-scripts"
 import { useAuthStore } from "./auth-store"
 
 export type PineRunStatus = "idle" | "running" | "done" | "failed"
@@ -101,6 +102,32 @@ function loadEditorSession(): PineEditorSession | undefined {
   return parseEditorSession(stored.ok ? stored.value : null)
 }
 
+/**
+ * Resolve the buffer a new store opens with. A restored session is
+ * the visitor's own work whenever it names a saved script, carries a
+ * saved baseline, has a non-default name, or contains any source; it
+ * is returned exactly as stored. Only the absence of a session, or a
+ * default empty draft, earns the starting example, so opening a study
+ * or restoring a layout can replace the example but the example can
+ * never replace a visitor's content.
+ */
+export function startingEditorSession(restored: PineEditorSession | undefined): PineEditorSession {
+  const untitled = i18n.global.t("pine.editor.untitledScript")
+  const untouched =
+    restored === undefined ||
+    (restored.activeId === undefined &&
+      restored.savedSource === undefined &&
+      restored.source.trim().length === 0 &&
+      (restored.name === untitled || restored.name === EMA_CROSS_EXAMPLE.name))
+  return untouched
+    ? {
+        name: EMA_CROSS_EXAMPLE.name,
+        source: EMA_CROSS_EXAMPLE.source,
+        cursor: { line: 1, col: 1 },
+      }
+    : restored
+}
+
 export interface PineStudyEditorSource {
   readonly name: string
   readonly source: string
@@ -156,14 +183,14 @@ function loadBreakpointMap(): Record<string, number[]> {
 }
 
 export const usePineStore = defineStore("pine", () => {
-  const _restoredSession = loadEditorSession()
+  const _restoredSession = startingEditorSession(loadEditorSession())
   const _scripts = ref<readonly ScriptView[]>([])
-  const _activeId = ref<string | undefined>(_restoredSession?.activeId)
-  const _name = ref(_restoredSession?.name ?? i18n.global.t("pine.editor.untitledScript"))
-  const _source = ref(_restoredSession?.source ?? "")
-  const _savedSource = ref<string | undefined>(_restoredSession?.savedSource)
-  const _savedName = ref<string | undefined>(_restoredSession?.savedName)
-  const _editorCursor = ref<PineEditorCursor>(_restoredSession?.cursor ?? { line: 1, col: 1 })
+  const _activeId = ref<string | undefined>(_restoredSession.activeId)
+  const _name = ref(_restoredSession.name)
+  const _source = ref(_restoredSession.source)
+  const _savedSource = ref<string | undefined>(_restoredSession.savedSource)
+  const _savedName = ref<string | undefined>(_restoredSession.savedName)
+  const _editorCursor = ref<PineEditorCursor>(_restoredSession.cursor)
   const _editorLoadRevision = ref(0)
   const _status = ref<PineRunStatus>("idle")
   const _result = ref<PineRunResult | undefined>(undefined)

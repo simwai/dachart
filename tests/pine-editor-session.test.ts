@@ -1,10 +1,12 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { EMA_CROSS_EXAMPLE } from "../src/web/pine/sample-scripts.js"
 import {
   editorLoadForStudy,
   parseEditorSession,
   serializeEditorSession,
+  startingEditorSession,
   usePineStore,
   type PineEditorSession,
 } from "../src/web/stores/pine-store.js"
@@ -68,6 +70,86 @@ describe("Pine editor session", () => {
     expect(restored.name).toBe("Draft")
     expect(restored.source).toBe('//@version=5\nindicator("Draft")\n')
     expect(restored.editorCursor).toEqual({ line: 2, col: 10 })
+  })
+})
+
+describe("starting editor sample", () => {
+  beforeEach(() => {
+    vi.stubGlobal("localStorage", new MemoryStorage())
+    setActivePinia(createPinia())
+  })
+
+  it("preloads the compact EMA cross example for a fresh visitor", () => {
+    const pine = usePineStore()
+
+    expect(pine.activeId).toBeUndefined()
+    expect(pine.name).toBe(EMA_CROSS_EXAMPLE.name)
+    expect(pine.source).toBe(EMA_CROSS_EXAMPLE.source)
+    expect(pine.source.split("\n")).toHaveLength(14)
+    expect(pine.source).toContain("// Example script: press Run")
+    expect(pine.source).toContain('strategy.entry("Long", strategy.long)')
+    expect(pine.source).toContain('strategy.entry("Short", strategy.short)')
+  })
+
+  it("turns a stored default empty draft into the starting example", () => {
+    const empty: PineEditorSession = {
+      name: "Untitled script",
+      source: "",
+      cursor: { line: 1, col: 1 },
+    }
+
+    expect(startingEditorSession(empty)).toEqual({
+      name: EMA_CROSS_EXAMPLE.name,
+      source: EMA_CROSS_EXAMPLE.source,
+      cursor: { line: 1, col: 1 },
+    })
+  })
+
+  it("never replaces a restored buffer or a saved script session", () => {
+    expect(startingEditorSession(SESSION)).toBe(SESSION)
+
+    const ownEmptyDraft: PineEditorSession = {
+      name: "My named draft",
+      source: "",
+      cursor: { line: 1, col: 1 },
+    }
+    expect(startingEditorSession(ownEmptyDraft)).toBe(ownEmptyDraft)
+
+    const savedEmptyScript: PineEditorSession = {
+      activeId: "script-1",
+      name: "Saved script",
+      source: "",
+      savedName: "Saved script",
+      savedSource: "",
+      cursor: { line: 1, col: 1 },
+    }
+    expect(startingEditorSession(savedEmptyScript)).toBe(savedEmptyScript)
+  })
+
+  it("keeps edits to the starting example across store recreation", () => {
+    const first = usePineStore()
+    const edited = `${EMA_CROSS_EXAMPLE.source}// My change\n`
+    first.setSource(edited)
+
+    setActivePinia(createPinia())
+    const restored = usePineStore()
+    expect(restored.name).toBe(EMA_CROSS_EXAMPLE.name)
+    expect(restored.source).toBe(edited)
+  })
+
+  it("lets a script opened from the Indicators modal replace the sample and persist", () => {
+    const first = usePineStore()
+    expect(first.source).toBe(EMA_CROSS_EXAMPLE.source)
+
+    // The modal's read-more action loads its entry through newDraft.
+    const modalSource = '//@version=5\nindicator("Modal script")\n'
+    first.newDraft(modalSource, "Modal script")
+    expect(first.source).toBe(modalSource)
+
+    setActivePinia(createPinia())
+    const restored = usePineStore()
+    expect(restored.name).toBe("Modal script")
+    expect(restored.source).toBe(modalSource)
   })
 })
 
