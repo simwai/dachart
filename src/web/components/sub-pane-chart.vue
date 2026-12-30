@@ -26,11 +26,8 @@ import {
   readVisibleTimeRange,
   type VisibleTimeRange,
 } from "../pine/pane-range"
-import {
-  ScriptGraphicsPrimitive,
-  type GraphicsItem,
-  type GraphicsStore,
-} from "../pine/script-graphics"
+import { type GraphicsItem, type GraphicsStore } from "../pine/script-graphics"
+import { ScriptGraphicsPrimitive } from "../pine/script-graphics-primitive"
 import type { SeriesScaleAssignment } from "../pine/series-scale"
 import type { StudyLegendValue } from "../pine/study-legend"
 

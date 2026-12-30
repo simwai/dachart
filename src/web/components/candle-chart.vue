@@ -43,12 +43,8 @@ import {
   readVisibleTimeRange,
   type VisibleTimeRange,
 } from "../pine/pane-range"
-import {
-  pineTextSizePx,
-  ScriptGraphicsPrimitive,
-  type GraphicsItem,
-  type GraphicsStore,
-} from "../pine/script-graphics"
+import { pineTextSizePx, type GraphicsItem, type GraphicsStore } from "../pine/script-graphics"
+import { ScriptGraphicsPrimitive } from "../pine/script-graphics-primitive"
 import type { SeriesScaleAssignment } from "../pine/series-scale"
 import type { TradeMarker } from "../pine/trade-markers"
 import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from "../pine/watermark-insets"
