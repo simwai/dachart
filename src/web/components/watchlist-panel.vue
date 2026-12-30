@@ -109,5 +109,10 @@ function onRemove(itemId: string): void {
         />
       </li>
     </ul>
+    <!-- Extension point below the list: the chart view slots the
+         active symbol's fundamentals block here, so the phone
+         overlay (where this panel is the whole symbol area) carries
+         it too, not just the desktop rail. -->
+    <slot />
   </aside>
 </template>

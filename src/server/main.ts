@@ -17,6 +17,8 @@ import { CcxtAdapter } from "./data/ccxt-adapter.js"
 import { CcxtExchangeRegistry } from "./data/ccxt-exchange-registry.js"
 import { FundingStore, type FundingDataSource } from "./data/funding-store.js"
 import { LiveStream } from "./data/live-stream.js"
+import { StockFundamentalsService } from "./data/stock-fundamentals-service.js"
+import { StockScoreService } from "./data/stock-score-service.js"
 import { SymbolSearchService } from "./data/symbol-search-service.js"
 import { YahooAdapter } from "./data/yahoo-adapter.js"
 import { PasswordResetService } from "./auth/password-reset-service.js"
@@ -136,6 +138,8 @@ async function start(): Promise<void> {
     scriptAlertService,
     scriptService,
     symbolSearchService,
+    stockFundamentalsService: new StockFundamentalsService(yahoo),
+    stockScoreService: new StockScoreService(yahoo),
     apiTokenService: new ApiTokenService(db),
     layoutManagementService: new LayoutManagementService(layoutService, scriptService),
     resultService: new ResultService(db),
