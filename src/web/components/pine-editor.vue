@@ -29,6 +29,7 @@ import {
   type PineRunRequest,
 } from "../../shared/pine.js"
 import { useLayoutMode } from "../composables/use-layout-mode"
+import { useScriptFileOps } from "../composables/use-script-file-ops"
 import { anchoredPanelShiftPx } from "../pine/anchored-panel"
 import {
   clampEditorDockHeightPx,
@@ -39,10 +40,9 @@ import {
 import { EDITOR_THEMES } from "../pine/editor-themes"
 import { editorTargetSnapshot, shouldRerunForTargetChange } from "../pine/editor-rerun"
 import { MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
-import { PINE_FILE_ACCEPT, readPineFile } from "../pine/open-file"
+import { PINE_FILE_ACCEPT } from "../pine/open-file"
 import { buildConsoleModel, type PineConsoleModel } from "../pine/pine-console"
 import { closedRunCandles } from "../pine/replay"
-import { useAuthStore } from "../stores/auth-store"
 import { useLayoutStore } from "../stores/layout-store"
 import { useMarketStore } from "../stores/market-store"
 import { usePineStore } from "../stores/pine-store"
@@ -65,7 +65,6 @@ const { t } = useI18n()
 
 const emit = defineEmits<{ close: []; applied: [] }>()
 
-const auth = useAuthStore()
 const layout = useLayoutStore()
 const market = useMarketStore()
 const pine = usePineStore()
@@ -73,9 +72,19 @@ const replay = useReplayStore()
 const settings = useSettingsStore()
 
 const _editor = ref<InstanceType<typeof CodeEditor> | undefined>(undefined)
-const _fileInput = ref<HTMLInputElement | undefined>(undefined)
-const _openError = ref<string | undefined>(undefined)
-const _dragActive = ref(false)
+const {
+  fileInput: _fileInput,
+  openError: _openError,
+  dragActive: _dragActive,
+  openFile: onOpenFile,
+  onFilePicked,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  save: onSave,
+  saveAs: onSaveAs,
+  removeScript: onRemove,
+} = useScriptFileOps()
 const _cursorLine = ref(pine.editorCursor.line)
 const _cursorCol = ref(pine.editorCursor.col)
 const _inputsOpen = ref(false)
@@ -272,28 +281,6 @@ function onName(event: Event): void {
   pine.setName((event.target as HTMLInputElement).value)
 }
 
-async function onSave(): Promise<void> {
-  await pine.save(auth.accessToken)
-}
-
-async function onSaveAs(): Promise<void> {
-  await pine.saveAs(auth.accessToken)
-}
-
-async function loadLocalFile(file: File): Promise<void> {
-  const opened = await readPineFile(file)
-  if (!opened.ok) {
-    _openError.value = opened.error.message
-    return
-  }
-  _openError.value = undefined
-  pine.newDraft(opened.value.source, opened.value.title)
-}
-
-function onOpenFile(): void {
-  _fileInput.value?.click()
-}
-
 // The compact header's overflow menu: each entry runs its action and
 // closes the menu, so every desktop-header action stays two taps away.
 function onMenuOpenFile(): void {
@@ -329,41 +316,6 @@ function onMenuInputs(): void {
 function onMenuDebug(): void {
   _moreOpen.value = false
   _debugOpen.value = !_debugOpen.value
-}
-
-async function onFilePicked(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  // Resetting the value lets the same file be picked again after it was
-  // closed or edited on disk; without it the browser suppresses the event.
-  input.value = ""
-  if (file) {
-    await loadLocalFile(file)
-  }
-}
-
-function onDragOver(event: DragEvent): void {
-  if (event.dataTransfer?.types.includes("Files")) {
-    _dragActive.value = true
-  }
-}
-
-function onDragLeave(event: DragEvent): void {
-  if (event.currentTarget === event.target) {
-    _dragActive.value = false
-  }
-}
-
-async function onDrop(event: DragEvent): Promise<void> {
-  _dragActive.value = false
-  const file = event.dataTransfer?.files[0]
-  if (file) {
-    await loadLocalFile(file)
-  }
-}
-
-async function onRemove(): Promise<void> {
-  await pine.remove(auth.accessToken)
 }
 
 function scheduleRun(): void {
