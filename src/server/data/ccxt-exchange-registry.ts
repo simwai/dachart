@@ -13,17 +13,23 @@
 // One exchange failing (geo-block, dead API, keys required) marks only
 // that exchange absent; it never blocks or breaks the others.
 import ccxt from "ccxt"
+
 import type { Result } from "super-result"
 
 import type { SymbolHit } from "../../shared/api-types.js"
+
 import type { CandleSource } from "../../shared/candle.js"
-import {
-  CcxtAdapter,
-  ccxtProConstructor,
-  loadCcxtCatalogue,
-  type CcxtCatalogue,
-} from "./ccxt-adapter.js"
+
+import { CcxtAdapter, ccxtProConstructor, loadCcxtCatalogue } from "./ccxt-adapter.js"
+import { type CcxtCatalogue } from "./ccxt-catalogue.js"
+
 import { rankSymbolHits } from "./symbol-matching.js"
+
+import { type CcxtExchangeRegistryConfig } from "./ccxt-exchange-registry-config.js"
+
+import { type ExchangeCatalogueGroup } from "./exchange-catalogue-group.js"
+
+import { type ExchangeCatalogueStats } from "./exchange-catalogue-stats.js"
 
 // Warm-up and search order for the venues users ask for first; every
 // other exchange follows in CCXT's own enumeration order.
@@ -51,36 +57,14 @@ const PRIORITY_EXCHANGE_IDS: readonly string[] = [
 ]
 
 const WARMUP_CONCURRENCY = 3
+
 const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000
+
 const REGISTRY_SEARCH_LIMIT = 3
+
 const DEFAULT_MAX_ON_DEMAND_ADAPTERS = 8
 
-export interface ExchangeCatalogueGroup {
-  readonly source: CandleSource
-  readonly hits: readonly SymbolHit[]
-}
-
-export interface ExchangeCatalogueStats {
-  readonly knownExchanges: number
-  readonly loadedCatalogues: number
-  readonly failedCatalogues: number
-  readonly pendingCatalogues: number
-  readonly catalogueHits: number
-  readonly onDemandAdapters: number
-}
-
 export type CatalogueLoader = (exchangeId: string) => Promise<Result<CcxtCatalogue, Error>>
-
-export interface CcxtExchangeRegistryConfig {
-  readonly httpsProxy: string | undefined
-  // Adapters the caller constructed for the venues it wires explicitly
-  // (the majors): they serve search, candles, streaming and funding
-  // themselves, so the registry neither catalogues nor recreates them.
-  readonly pinnedAdapters: readonly CcxtAdapter[]
-  // Injectable for tests; production loads through CCXT.
-  readonly loadCatalogue?: CatalogueLoader
-  readonly maxOnDemandAdapters?: number
-}
 
 interface CatalogueEntry {
   readonly exchangeName: string

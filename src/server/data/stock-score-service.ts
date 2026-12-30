@@ -8,11 +8,10 @@
 import { ok, type Result } from "super-result"
 
 import type { StockScoreInputs, StockScoreResponse } from "../../shared/api-types.js"
+
 import { computeStockScore } from "../../shared/stock-score.js"
 
-export interface StockScoreSource {
-  fetchScoreInputs(symbolId: string): Promise<Result<StockScoreInputs, Error>>
-}
+import { type StockScoreSource } from "./stock-score-source.js"
 
 const CACHE_TTL_MS = 15 * 60 * 1000
 

@@ -1,28 +1,8 @@
 import { z } from "zod"
 
-export interface SmtpConfig {
-  readonly host: string
-  readonly port: number
-  readonly user: string | undefined
-  readonly password: string | undefined
-  /** True for implicit TLS (usually port 465); false starts plain and upgrades via STARTTLS when offered. */
-  readonly secure: boolean
-}
+import { type SmtpConfig } from "./smtp-config.js"
 
-export interface ServerConfig {
-  readonly port: number
-  readonly jwtSecret: string
-  readonly dbUrl: string
-  readonly bybitHostname: string
-  readonly binanceHostname: string
-  readonly httpsProxy: string | undefined
-  readonly publicBaseUrl: string | undefined
-  /** Account emails (lowercase) that may read the feedback inbox. Empty means nobody can. */
-  readonly adminEmails: readonly string[]
-  /** Undefined until an SMTP host is configured; reset mail then only logs server-side. */
-  readonly smtp: SmtpConfig | undefined
-  readonly mailFrom: string | undefined
-}
+import { type ServerConfig } from "./server-config.js"
 
 const MIN_JWT_SECRET_LENGTH = 32
 

@@ -1,10 +1,10 @@
 import { err, ok } from "super-result"
 
 import type { StockScoreResponse } from "../../../shared/api-types.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { readSymbolId } from "../request-readers.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 // The score is computed from the same class of public upstream
 // data as the fundamentals block, so it answers guests as well.

@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono"
 import type { Result } from "super-result"
 
-import type { HttpProblem } from "../errors.js"
+import { type HttpProblem } from "../http-problem.js"
 import {
   clientKey,
   optionalUserId,
@@ -11,12 +11,10 @@ import {
 } from "./auth-guards.js"
 import { resultResponse } from "./http-problem.js"
 import { MAX_BODY_BYTES, readJsonBody, readPageRequest, readPathId } from "./request-readers.js"
-import type {
-  ApiDependencies,
-  RouteContext,
-  RouteDefinition,
-  RouteRequest,
-} from "./route-context.js"
+import type { RouteContext } from "./route-context.js"
+import { type ApiDependencies } from "./api-dependencies.js"
+import { type RouteDefinition } from "./route-definition.js"
+import { type RouteRequest } from "./route-request.js"
 import { type PageRequest } from "../workspace/page-request.js"
 
 function buildRouteRequest(

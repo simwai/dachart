@@ -8,13 +8,13 @@
 import { ok, type Result } from "super-result"
 
 import type { StockOwnershipData, StockOwnershipResponse } from "../../shared/api-types.js"
+
 import { summariseInsiderNet } from "../../shared/stock-ownership.js"
 
-export interface StockOwnershipSource {
-  fetchOwnership(symbolId: string): Promise<Result<StockOwnershipData, Error>>
-}
+import { type StockOwnershipSource } from "./stock-ownership-source.js"
 
 const CACHE_TTL_MS = 15 * 60 * 1000
+
 const LISTED_TRANSACTIONS = 10
 
 export class StockOwnershipService {

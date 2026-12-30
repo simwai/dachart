@@ -8,7 +8,8 @@ import { createServer, type Socket } from "node:net"
 
 import { describe, expect, it } from "vitest"
 
-import { envelopeAddress, SmtpMailer } from "../src/server/mail/mailer.js"
+import { envelopeAddress } from "../src/server/mail/smtp-mailer.js"
+import { SmtpMailer } from "../src/server/mail/smtp-mailer.js"
 
 describe("envelopeAddress", () => {
   it("extracts the address from a display-name From", () => {

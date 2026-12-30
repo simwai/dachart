@@ -1,7 +1,7 @@
 import { err, ok } from "super-result"
 
 import { notFoundProblem } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 export default {
   method: "delete",

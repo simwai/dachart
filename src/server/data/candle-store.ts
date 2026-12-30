@@ -1,4 +1,5 @@
 import { err, ok, type Result } from "super-result"
+
 import { LessThanOrEqual, type Repository } from "typeorm"
 
 import {
@@ -8,15 +9,20 @@ import {
   type Candle,
   type CandleSource,
 } from "../../shared/candle.js"
+
 import { epochSecondsNow, type Database } from "../db/client.js"
+
 import { CandleEntity } from "../db/candle-entity.js"
+
 import type { MarketDataAdapter } from "./market-data-adapter.js"
 
 const STOCK_FRESH_MS = 24 * 60 * 60 * 1000
+
 // Five years of daily bars is ~1,260 rows; the read cap must cover the
 // whole Yahoo window or the cache would silently truncate it to the
 // newest rows.
 const STOCK_HISTORY_LIMIT = 1500
+
 const STOCK_DEEP_ENOUGH_BARS = 1000
 
 interface SeriesKey {

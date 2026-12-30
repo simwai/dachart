@@ -4,7 +4,7 @@ import type { Repository } from "typeorm"
 import type { ApiTokenView, CreateApiTokenResponse } from "../../shared/results.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { ApiTokenEntity } from "../db/api-token-entity.js"
-import { HttpProblem } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
 import { generateApiToken, hashApiToken } from "./api-token.js"
 
 // A token used seconds ago does not need a fresh timestamp: writing on

@@ -2,7 +2,7 @@ import { err, ok } from "super-result"
 
 import type { DrawingsResponse } from "../../../shared/api-types.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 import { drawingsToWire } from "../wire-mappers.js"
 
 export default {

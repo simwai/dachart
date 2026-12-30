@@ -8,9 +8,7 @@ import { ok, type Result } from "super-result"
 
 import type { StockFundamentalsData, StockFundamentalsResponse } from "../../shared/api-types.js"
 
-export interface StockFundamentalsSource {
-  fetchFundamentals(symbolId: string): Promise<Result<StockFundamentalsData, Error>>
-}
+import { type StockFundamentalsSource } from "./stock-fundamentals-source.js"
 
 const CACHE_TTL_MS = 15 * 60 * 1000
 

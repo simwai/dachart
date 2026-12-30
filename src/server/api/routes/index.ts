@@ -77,7 +77,7 @@ import watchlistDeleteRoute from "./watchlist.delete.js"
 import watchlistGetRoute from "./watchlist.get.js"
 import watchlistPostRoute from "./watchlist.post.js"
 
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 export const routes: readonly RouteDefinition[] = [
   alertTriggersGetRoute,

@@ -11,7 +11,7 @@ import { problemFromUnknown } from "../errors.js"
 import { FixedWindowRateLimiter } from "../rate-limit.js"
 import { notFoundProblem, problemResponse } from "./http-problem.js"
 import { registerRoutes } from "./register-routes.js"
-import type { ApiDependencies } from "./route-context.js"
+import { type ApiDependencies } from "./api-dependencies.js"
 import { routes } from "./routes/index.js"
 
 const MAX_RESET_REQUESTS_PER_IP_PER_HOUR = 10

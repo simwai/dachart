@@ -7,7 +7,8 @@ import {
   PAPER_MAX_RUN_MS,
   PAPER_WARMUP_BARS,
 } from "../../shared/paper.js"
-import { loadConfig, type ServerConfig } from "../config.js"
+import { loadConfig } from "../config.js"
+import { type ServerConfig } from "../server-config.js"
 
 export interface PaperConfig {
   readonly server: ServerConfig

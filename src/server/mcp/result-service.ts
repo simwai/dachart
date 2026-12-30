@@ -16,7 +16,7 @@ import {
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { ResultPackageEntity } from "../db/result-package-entity.js"
 import { SeriesPlotEntity } from "../db/series-plot-entity.js"
-import { HttpProblem } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
 import { cutPage } from "../workspace/pagination.js"
 import { type Page } from "../workspace/page.js"
 import { type PageRequest } from "../workspace/page-request.js"

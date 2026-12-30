@@ -2,9 +2,9 @@ import { err, ok } from "super-result"
 
 import { parseCandleSource } from "../../../shared/candle.js"
 import type { SymbolSearchResponse } from "../../../shared/api-types.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 export default {
   method: "get",

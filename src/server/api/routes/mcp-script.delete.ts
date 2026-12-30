@@ -1,7 +1,7 @@
 import { err, ok } from "super-result"
 
 import { notFoundProblem } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 // Script deletion is routed here, unlike result and layout deletion:
 // a library script is replaceable working material, and the library

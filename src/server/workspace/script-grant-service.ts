@@ -6,7 +6,7 @@ import { epochSecondsNow, type Database } from "../db/client.js"
 import { ScriptEntity } from "../db/script-entity.js"
 import { ScriptGrantEntity } from "../db/script-grant-entity.js"
 import { UserEntity } from "../db/user-entity.js"
-import { HttpProblem } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
 
 function toView(row: ScriptGrantEntity, granteeEmail: string): ScriptGrantView {
   return {

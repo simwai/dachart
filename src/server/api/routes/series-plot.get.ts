@@ -2,7 +2,7 @@ import { err, ok } from "super-result"
 
 import type { SeriesPlotView } from "../../../shared/results.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 export default {
   method: "get",

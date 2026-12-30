@@ -3,18 +3,27 @@
 // the heavy payload the search path depends on, so recreating the
 // instance per call would refetch them every time.
 import ccxt, { type Exchange, type MarketInterface } from "ccxt"
+
 import { err, from, ok, type Result } from "super-result"
 
 import type { FundingRatePoint, SymbolHit } from "../../shared/api-types.js"
+
 import {
   CRYPTO_TIMEFRAMES,
   timeframeMs,
   type Candle,
   type CandleSource,
 } from "../../shared/candle.js"
+
 import { withRetries } from "./async-helpers.js"
+
 import type { MarketDataAdapter } from "./market-data-adapter.js"
+
 import { rankSymbolHits } from "./symbol-matching.js"
+
+import { type CcxtCatalogue } from "./ccxt-catalogue.js"
+
+import { type CcxtAdapterConfig } from "./ccxt-adapter-config.js"
 
 // Exchange classes are looked up by id on the CCXT module at runtime:
 // the library's own export table is the single source of truth for
@@ -68,24 +77,20 @@ export function ccxtProConstructor(exchangeId: string): ExchangeConstructor | un
   return lookupConstructor(ccxt.pro as unknown as Record<string, unknown>, exchangeId)
 }
 
-export interface CcxtAdapterConfig {
-  // Any CCXT exchange id; the registry enumerates them from the
-  // library, so this is deliberately not a closed union.
-  readonly exchangeId: string
-  readonly httpsProxy: string | undefined
-  // A spot-only public-data host (Binance's, when the main host refuses
-  // the location) serves no perpetual markets; configuring one therefore
-  // also confines the loaded market list to spot.
-  readonly spotApiUrl: string | undefined
-}
-
 const CALL_TIMEOUT_MS = 30_000
+
 const MAX_ATTEMPTS = 3
+
 const RETRY_DELAY_MS = 500
+
 const PAGE_LIMIT = 1_000
+
 const MAX_PAGES = 24
+
 const FUNDING_PAGE_LIMIT = 100
+
 const FUNDING_MAX_PAGES = 60
+
 const DEFAULT_CANDLE_LIMIT = 500
 
 type OhlcvRow = readonly (number | undefined)[]
@@ -162,13 +167,6 @@ async function withCcxtRetries<T>(
     timeoutLabel: "ccxt",
     errorLabel: exchangeId,
   })
-}
-
-export interface CcxtCatalogue {
-  // The exchange's own display name as CCXT reports it ("KuCoin"),
-  // carried onto the hits so the client can name a long-tail source.
-  readonly exchangeName: string
-  readonly hits: readonly SymbolHit[]
 }
 
 // Loads one exchange's market list on a throwaway instance and keeps

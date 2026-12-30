@@ -2,7 +2,7 @@ import { ok } from "super-result"
 
 import type { RoadmapResponse } from "../../../shared/roadmap.js"
 import { jsonResponse } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 // The roadmap is public by design: the landing page renders it for
 // signed-out visitors, and voting needs no account — the browser's

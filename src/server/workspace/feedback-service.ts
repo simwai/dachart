@@ -10,7 +10,7 @@ import { FeedbackEntity } from "../db/feedback-entity.js"
 
 import { UserEntity } from "../db/user-entity.js"
 
-import { HttpProblem } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
 
 import { cutPage } from "./pagination.js"
 import { type Page } from "./page.js"

@@ -1,62 +1,170 @@
 import { from, type Result } from "super-result"
 
-import type { FundingRatePoint } from "../../shared/api-types.js"
 import { closedSeries } from "../../shared/alert.js"
+
 import { timeframeMs, type Candle, type CandleSource } from "../../shared/candle.js"
+
 import type { PineInputValue, PineRunResult } from "../../shared/pine.js"
+
 import type { PaperPosition } from "../../shared/paper.js"
+
 import type { TesterProperties } from "../../shared/tester-properties.js"
-import type { PineHostDataService } from "../data/pine-host-data.js"
-import { PaperExecutionAdapter, type OrderIntent, type PaperLedgerView } from "./paper-adapter.js"
-import type { PaperInstanceEntity } from "./paper-entities.js"
+
+import { type PineHostDataService } from "../data/pine-host-data-service.js"
+
+import { PaperExecutionAdapter } from "./paper-execution-adapter.js"
+
+import { type OrderIntent } from "./order-intent.js"
+
+import { type PaperLedgerView } from "./paper-ledger-view.js"
+
+import { type PaperInstanceEntity } from "./paper-instance-entity.js"
+
 import { runStrategyWithHostData } from "./paper-runner.js"
-import {
-  groupKeyOf,
-  type BookedEvent,
-  type BookedFunding,
-  type BookedPosition,
-  type BookedTrade,
-  type EvaluationBooking,
-  type PaperService,
-} from "./paper-service.js"
 
-export interface PaperCandleSource {
-  cryptoHistory(
-    symbolId: string,
-    timeframe: string,
-    limit: number,
-    source: CandleSource,
-  ): Promise<Result<readonly Candle[], Error>>
-}
+import { groupKeyOf, type PaperService } from "./paper-service.js"
 
-export interface PaperFundingSource {
-  history(
-    symbolId: string,
-    sinceMs: number,
-    untilMs: number,
-    source: CandleSource,
-  ): Promise<Result<readonly FundingRatePoint[], Error>>
-}
+import { type BookedEvent } from "./booked-event.js"
 
-export interface PaperEvaluatorConfig {
-  /** Fallback heartbeat and delay cap. The schedule itself follows
-   * bar closes (see the class comment); this bounds how long an
-   * instance with no group-mates can wait for a retry. */
-  readonly tickMs: number
-  readonly warmupBars: number
-  readonly maxRunMs: number
-}
+import { type BookedFunding } from "./booked-funding.js"
+
+import { type BookedPosition } from "./booked-position.js"
+
+import { type BookedTrade } from "./booked-trade.js"
+
+import { type EvaluationBooking } from "./evaluation-booking.js"
+
+import { type PaperCandleSource } from "./paper-candle-source.js"
+
+import { type PaperFundingSource } from "./paper-funding-source.js"
+
+import { type PaperEvaluatorConfig } from "./paper-evaluator-config.js"
 
 const MAX_CONCURRENT_GROUPS = 2
 
 /** A bar counts as published a moment after it closes: the wake-up
  * is aimed just past the close so the source has the closed bar. */
 const NEXT_CLOSE_BUFFER_MS = 2_000
+
 const MIN_SCHEDULE_DELAY_MS = 250
 
 interface RunGroup {
   readonly key: string
   readonly instances: PaperInstanceEntity[]
+}
+
+/**
+ * The delay until the soonest next bar close among the given
+ * timeframes, aimed just past the close (the buffer lets the source
+ * publish the bar), floored so a close in the past never spins the
+ * loop and capped by the fallback heartbeat.
+ */
+export function nextCloseDelayMs(
+  timeframes: readonly string[],
+  nowMs: number,
+  fallbackMs: number,
+): number {
+  let delay = fallbackMs
+  for (const timeframe of timeframes) {
+    const step = timeframeMs(timeframe)
+    if (step === undefined) {
+      continue
+    }
+    const nextClose = (Math.floor(nowMs / step) + 1) * step + NEXT_CLOSE_BUFFER_MS
+    delay = Math.min(delay, Math.max(MIN_SCHEDULE_DELAY_MS, nextClose - nowMs))
+  }
+  return delay
+}
+
+function priceAtOrBefore(candles: readonly Candle[], timeMs: number): number | undefined {
+  let found: number | undefined
+  for (const candle of candles) {
+    if (candle.timeMs <= timeMs) {
+      found = candle.close
+    } else {
+      break
+    }
+  }
+  return found
+}
+
+function toPosition(result: PineRunResult): PaperPosition | null {
+  const open = result.openPosition
+  if (open === undefined || open.entryTimeMs === undefined) {
+    // Without an entry time the position cannot be placed against
+    // the booking floor or a funding window, so it is not booked.
+    return null
+  }
+  return {
+    direction: open.size > 0 ? "long" : "short",
+    qty: Math.abs(open.size),
+    avgPrice: open.avgPrice,
+    entryTimeMs: open.entryTimeMs,
+    entryBarMs: open.entryTimeMs,
+  }
+}
+
+function ledgerViewOf(
+  instance: PaperInstanceEntity,
+  booked: { position: BookedPosition | null },
+  newTrades: readonly BookedTrade[],
+): PaperLedgerView {
+  return {
+    async fillForIntent(intentId: string) {
+      if (booked.position !== null && booked.position.intentId === intentId) {
+        return {
+          intentId,
+          filledAtMs: booked.position.entryTimeMs,
+          price: booked.position.avgPrice,
+          qty: booked.position.qty,
+          fee: 0,
+        }
+      }
+      for (const trade of newTrades) {
+        if (
+          intentId ===
+          `${instance.id}:${trade.engineTradeId}:${trade.entryTimeMs}:${trade.exitTimeMs}:entry`
+        ) {
+          return {
+            intentId,
+            filledAtMs: trade.entryTimeMs,
+            price: trade.entryPrice,
+            qty: trade.qty,
+            fee: 0,
+          }
+        }
+        if (intentId === trade.intentId) {
+          return {
+            intentId,
+            filledAtMs: trade.exitTimeMs,
+            price: trade.exitPrice,
+            qty: trade.qty,
+            fee: 0,
+          }
+        }
+      }
+      return undefined
+    },
+    async position() {
+      return booked.position === null
+        ? { qty: 0, avgPrice: 0 }
+        : {
+            qty: booked.position.direction === "long" ? booked.position.qty : -booked.position.qty,
+            avgPrice: booked.position.avgPrice,
+          }
+    },
+    async balance() {
+      return { cash: instance.cash, currency: instance.currency }
+    },
+  }
+}
+
+function parseJson<T>(raw: string, fallback: T): T {
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
 }
 
 /**
@@ -502,119 +610,5 @@ export class PaperEvaluator {
       }
     }
     return { lines, incomplete, events }
-  }
-}
-
-/**
- * The delay until the soonest next bar close among the given
- * timeframes, aimed just past the close (the buffer lets the source
- * publish the bar), floored so a close in the past never spins the
- * loop and capped by the fallback heartbeat.
- */
-export function nextCloseDelayMs(
-  timeframes: readonly string[],
-  nowMs: number,
-  fallbackMs: number,
-): number {
-  let delay = fallbackMs
-  for (const timeframe of timeframes) {
-    const step = timeframeMs(timeframe)
-    if (step === undefined) {
-      continue
-    }
-    const nextClose = (Math.floor(nowMs / step) + 1) * step + NEXT_CLOSE_BUFFER_MS
-    delay = Math.min(delay, Math.max(MIN_SCHEDULE_DELAY_MS, nextClose - nowMs))
-  }
-  return delay
-}
-
-function priceAtOrBefore(candles: readonly Candle[], timeMs: number): number | undefined {
-  let found: number | undefined
-  for (const candle of candles) {
-    if (candle.timeMs <= timeMs) {
-      found = candle.close
-    } else {
-      break
-    }
-  }
-  return found
-}
-
-function toPosition(result: PineRunResult): PaperPosition | null {
-  const open = result.openPosition
-  if (open === undefined || open.entryTimeMs === undefined) {
-    // Without an entry time the position cannot be placed against
-    // the booking floor or a funding window, so it is not booked.
-    return null
-  }
-  return {
-    direction: open.size > 0 ? "long" : "short",
-    qty: Math.abs(open.size),
-    avgPrice: open.avgPrice,
-    entryTimeMs: open.entryTimeMs,
-    entryBarMs: open.entryTimeMs,
-  }
-}
-
-function ledgerViewOf(
-  instance: PaperInstanceEntity,
-  booked: { position: BookedPosition | null },
-  newTrades: readonly BookedTrade[],
-): PaperLedgerView {
-  return {
-    async fillForIntent(intentId: string) {
-      if (booked.position !== null && booked.position.intentId === intentId) {
-        return {
-          intentId,
-          filledAtMs: booked.position.entryTimeMs,
-          price: booked.position.avgPrice,
-          qty: booked.position.qty,
-          fee: 0,
-        }
-      }
-      for (const trade of newTrades) {
-        if (
-          intentId ===
-          `${instance.id}:${trade.engineTradeId}:${trade.entryTimeMs}:${trade.exitTimeMs}:entry`
-        ) {
-          return {
-            intentId,
-            filledAtMs: trade.entryTimeMs,
-            price: trade.entryPrice,
-            qty: trade.qty,
-            fee: 0,
-          }
-        }
-        if (intentId === trade.intentId) {
-          return {
-            intentId,
-            filledAtMs: trade.exitTimeMs,
-            price: trade.exitPrice,
-            qty: trade.qty,
-            fee: 0,
-          }
-        }
-      }
-      return undefined
-    },
-    async position() {
-      return booked.position === null
-        ? { qty: 0, avgPrice: 0 }
-        : {
-            qty: booked.position.direction === "long" ? booked.position.qty : -booked.position.qty,
-            avgPrice: booked.position.avgPrice,
-          }
-    },
-    async balance() {
-      return { cash: instance.cash, currency: instance.currency }
-    },
-  }
-}
-
-function parseJson<T>(raw: string, fallback: T): T {
-  try {
-    return JSON.parse(raw) as T
-  } catch {
-    return fallback
   }
 }

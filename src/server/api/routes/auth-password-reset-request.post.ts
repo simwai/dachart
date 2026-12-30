@@ -2,9 +2,9 @@ import { err, ok } from "super-result"
 
 import { passwordResetRequestSchema } from "../../../shared/api-types.js"
 import { validateEmail } from "../../auth/auth-service.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 import { shareBaseUrl } from "../wire-mappers.js"
 
 // The answer is the same whether the email has an account, the

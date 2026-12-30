@@ -5,26 +5,14 @@
 // mapping for its compile-only subset, and the two must agree on what
 // an input is called and what value it carries.
 import { Session, type InputView } from "openpinescript"
+
 import { from } from "super-result"
+
 import { z } from "zod"
 
 import type { DeclaredInputView, InputOverrideValue } from "../../shared/results.js"
 
-export interface ScriptAnalysisError {
-  readonly message: string
-  readonly line?: number
-}
-
-export interface ScriptAnalysis {
-  /** Engine kind: "study" | "indicator" | "strategy" | "library"; undefined when unknown. */
-  readonly kind: string | undefined
-  readonly title: string | undefined
-  /** The script's own overlay declaration; undefined when there is no meta. */
-  readonly overlay: boolean | undefined
-  readonly inputs: readonly DeclaredInputView[]
-  /** Compile errors only (severity "error"); warnings are not the caller's problem here. */
-  readonly errors: readonly ScriptAnalysisError[]
-}
+import { type ScriptAnalysisError } from "./script-analysis-error.js"
 
 const inputValueSchema = z.union([z.number(), z.string(), z.boolean()])
 
@@ -94,4 +82,15 @@ export function analyzeScript(
         ...(error.line !== undefined ? { line: error.line } : {}),
       })),
   }
+}
+
+export interface ScriptAnalysis {
+  /** Engine kind: "study" | "indicator" | "strategy" | "library"; undefined when unknown. */
+  readonly kind: string | undefined
+  readonly title: string | undefined
+  /** The script's own overlay declaration; undefined when there is no meta. */
+  readonly overlay: boolean | undefined
+  readonly inputs: readonly DeclaredInputView[]
+  /** Compile errors only (severity "error"); warnings are not the caller's problem here. */
+  readonly errors: readonly ScriptAnalysisError[]
 }

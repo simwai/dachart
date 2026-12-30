@@ -9,8 +9,34 @@
 // are treated as unknown and narrowed by a runtime shape check before a
 // single value is trusted.
 import YahooFinance from "yahoo-finance2"
+
 import { err, from, ok, type Result } from "super-result"
+
 import { z } from "zod"
+
+import type {
+  InsiderTransaction,
+  InstitutionalHolder,
+  StockFundamentalsData,
+  StockOwnershipData,
+  StockScoreInputs,
+  SymbolHit,
+} from "../../shared/api-types.js"
+
+import {
+  resampleCandles,
+  STOCK_TIMEFRAMES,
+  SYMBOL_ID_PATTERN,
+  timeframeMs,
+  type Candle,
+  type CandleSource,
+} from "../../shared/candle.js"
+
+import { withRetries } from "./async-helpers.js"
+
+import { YahooPayloadError } from "./yahoo-payload-error.js"
+
+import type { MarketDataAdapter } from "./market-data-adapter.js"
 
 // v4's published types declare the default export as the instance type, but
 // at runtime it is the class and the library requires instantiation (its own
@@ -27,32 +53,17 @@ interface YahooFinanceClient {
 }
 
 const YahooFinanceConstructor = YahooFinance as unknown as new () => YahooFinanceClient
+
 const yahooClient = new YahooFinanceConstructor()
 
-import type {
-  InsiderTransaction,
-  InstitutionalHolder,
-  StockFundamentalsData,
-  StockOwnershipData,
-  StockScoreInputs,
-  SymbolHit,
-} from "../../shared/api-types.js"
-import {
-  resampleCandles,
-  STOCK_TIMEFRAMES,
-  SYMBOL_ID_PATTERN,
-  timeframeMs,
-  type Candle,
-  type CandleSource,
-} from "../../shared/candle.js"
-import { withRetries } from "./async-helpers.js"
-import { YahooPayloadError } from "./yahoo-payload-error.js"
-import type { MarketDataAdapter } from "./market-data-adapter.js"
-
 const CALL_TIMEOUT_MS = 30_000
+
 const MAX_ATTEMPTS = 3
+
 const RETRY_DELAY_MS = 500
+
 const DAY_MS = 24 * 60 * 60 * 1000
+
 // Yahoo refuses a window wider than the interval's retention, so each
 // timeframe's window stops a step short of the stated limit: 1m bars
 // reach back ~7 days, 15m ~60 days, hourly ~730 days, and daily bars
@@ -162,6 +173,7 @@ function parseSearchResult(raw: unknown): Result<SymbolHit[], YahooPayloadError>
 // that is absent or unusable reads as undefined here and as null in
 // the result: the block shows a dash for it, never a guess.
 const optionalQuoteNumber = z.number().optional().catch(undefined)
+
 const optionalQuoteDate = z.date().optional().catch(undefined)
 
 const quotePayloadSchema = z.object({
@@ -400,6 +412,7 @@ const OWNERSHIP_SUMMARY_MODULES = [
 ] as const
 
 const MAX_INSIDER_TRANSACTIONS = 100
+
 const MAX_INSTITUTIONAL_HOLDERS = 10
 
 const insiderTransactionEntrySchema = z

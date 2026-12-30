@@ -1,0 +1,17 @@
+import { type CandleSource, type Candle } from "../../shared/candle.js"
+import { type Result } from "super-result"
+
+/** The slice of the candle store the host-data service reads through. */
+export interface PineHostCandleSource {
+  cryptoHistory(
+    symbolId: string,
+    timeframe: string,
+    limit: number,
+    source?: CandleSource,
+  ): Promise<Result<readonly Candle[], Error>>
+  stockHistory(
+    symbolId: string,
+    timeframe: string,
+    limit?: number,
+  ): Promise<Result<readonly Candle[], Error>>
+}

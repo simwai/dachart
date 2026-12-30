@@ -4,9 +4,9 @@ import {
   createApiTokenRequestSchema,
   type CreateApiTokenResponse,
 } from "../../../shared/results.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 // Token management is session-only: an API token can use the routes
 // below, but it can never mint or revoke credentials.

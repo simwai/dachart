@@ -1,29 +1,14 @@
 import { Session } from "openpinescript"
+
 import { err, from, ok, type Result } from "super-result"
 
 import type { Candle } from "../../shared/candle.js"
+
 import { toPineTimeframe, type PineHostData } from "../../shared/pine.js"
+
 import { maxBarsBackError, maxBarsBackViolation } from "../../shared/pine-host-data.js"
 
-export interface ScriptAlertCondition {
-  readonly title: string
-  readonly message: string
-}
-
-export interface ScriptAlertFiring {
-  readonly title: string
-  readonly message: string
-  readonly barIndex: number
-  readonly timeMs: number
-}
-
-export interface ScriptRunOutcome {
-  readonly conditions: readonly ScriptAlertCondition[]
-  readonly firings: readonly ScriptAlertFiring[]
-  readonly errors: readonly string[]
-  /** The run's warnings verbatim; the host-data two-pass reads its missing series from them. */
-  readonly warnings: readonly string[]
-}
+import { type ScriptRunOutcome } from "./script-run-outcome.js"
 
 /**
  * The alert-only read of a Pine run: which alertcondition()s the script

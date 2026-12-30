@@ -2,10 +2,10 @@ import { err, ok } from "super-result"
 
 import type { ScriptAlertConditionsResponse } from "../../../shared/api-types.js"
 import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "../../../shared/candle.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { readPathId } from "../request-readers.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 // The registrar mounts literal segments before parameter ones, so
 // this path wins over /api/v1/script-alerts/:id even though the route

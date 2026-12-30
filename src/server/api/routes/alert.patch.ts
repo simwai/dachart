@@ -1,9 +1,9 @@
 import { err, ok } from "super-result"
 
 import { updateAlertRequestSchema } from "../../../shared/api-types.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 import { alertToWire } from "../wire-mappers.js"
 
 export default {

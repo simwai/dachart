@@ -2,7 +2,7 @@ import { ok } from "super-result"
 
 import { jsonResponse } from "../http-problem.js"
 import { MAX_LAYOUT_BODY_BYTES, readSaveLayoutRequest } from "../request-readers.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 import { layoutToWire } from "../wire-mappers.js"
 
 export default {

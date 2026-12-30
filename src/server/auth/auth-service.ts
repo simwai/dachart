@@ -8,7 +8,7 @@ import { RefreshSessionEntity } from "../db/refresh-session-entity.js"
 
 import { UserEntity } from "../db/user-entity.js"
 
-import { HttpProblem } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
 
 import { hashPassword, verifyPassword } from "./password.js"
 

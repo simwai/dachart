@@ -2,7 +2,7 @@ import { err, ok } from "super-result"
 
 import type { ScriptAlertTriggerListResponse } from "../../../shared/api-types.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 import { pageToWire, scriptAlertTriggerToWire } from "../wire-mappers.js"
 
 export default {

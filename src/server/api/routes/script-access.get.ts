@@ -2,7 +2,7 @@ import { err, ok } from "super-result"
 
 import type { ScriptAccessResponse } from "../../../shared/share.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 // The one question every surface that could hand a script to an
 // account asks first; the answer never includes the source itself.

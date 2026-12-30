@@ -1,10 +1,10 @@
 import { err, ok } from "super-result"
 
 import { pushResultRequestSchema, type ResultDetailView } from "../../../shared/results.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { MAX_RESULT_BODY_BYTES } from "../request-readers.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 export default {
   method: "post",

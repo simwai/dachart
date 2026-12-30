@@ -1,9 +1,9 @@
 import { ok } from "super-result"
 
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { readRefreshCookie, withClearedRefreshCookie, withRefreshCookie } from "../auth-guards.js"
 import { jsonResponse, problemResponse } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 import { authToWire } from "../wire-mappers.js"
 
 export default {

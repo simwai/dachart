@@ -7,7 +7,9 @@ import {
 import { err, ok, type Result } from "super-result"
 
 import { verifyAccessToken } from "../auth/token.js"
-import { HttpProblem, problemFromUnknown, type ProblemDetails } from "../errors.js"
+import { problemFromUnknown } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
+import { type ProblemDetails } from "../problem-details.js"
 import type { PaperService } from "./paper-service.js"
 
 export interface PaperHttpDependencies {

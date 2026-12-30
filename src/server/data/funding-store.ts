@@ -1,18 +1,16 @@
 import { err, ok, type Result } from "super-result"
+
 import { Between, type Repository } from "typeorm"
 
 import type { FundingRatePoint } from "../../shared/api-types.js"
+
 import type { CandleSource } from "../../shared/candle.js"
+
 import { epochSecondsNow, type Database } from "../db/client.js"
+
 import { FundingRateEntity } from "../db/funding-rate-entity.js"
 
-export interface FundingDataSource {
-  fetchFundingHistory(
-    symbolId: string,
-    sinceMs: number,
-    untilMs: number,
-  ): Promise<Result<readonly FundingRatePoint[], Error>>
-}
+import { type FundingDataSource } from "./funding-data-source.js"
 
 interface VerifiedSpan {
   sinceMs: number

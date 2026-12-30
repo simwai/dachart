@@ -3,10 +3,10 @@ import { err, ok } from "super-result"
 import type { DrawingsResponse } from "../../../shared/api-types.js"
 import { MAX_DRAWINGS_PER_LAYOUT } from "../../../shared/drawing.js"
 import { addDrawingRequestSchema, type AddDrawingRequest } from "../../../shared/results.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { MAX_DRAWINGS_BODY_BYTES } from "../request-readers.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 import { drawingsToWire } from "../wire-mappers.js"
 
 export default {

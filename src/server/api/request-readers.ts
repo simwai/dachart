@@ -14,7 +14,7 @@ import {
 } from "../../shared/api-types.js"
 import { SYMBOL_ID_PATTERN, parseCandleSource, type CandleSource } from "../../shared/candle.js"
 import { MAX_PANES } from "../../shared/layout.js"
-import { HttpProblem } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
 import { type PageRequest } from "../workspace/page-request.js"
 import { MAX_SCRIPT_SOURCE_LENGTH } from "../workspace/script-service.js"
 

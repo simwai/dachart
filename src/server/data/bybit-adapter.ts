@@ -4,24 +4,36 @@
 // Egress proxies must be passed explicitly and their modules loaded, or
 // CCXT silently ignores them.
 import ccxt, { type Exchange } from "ccxt"
+
 import { err, from, ok, type Result } from "super-result"
 
 import type { FundingRatePoint, SymbolHit } from "../../shared/api-types.js"
+
 import {
   resampleCandles,
   timeframeMs,
   type Candle,
   type CandleSource,
 } from "../../shared/candle.js"
+
 import { withRetries } from "./async-helpers.js"
+
 import type { MarketDataAdapter } from "./market-data-adapter.js"
+
 import { rankSymbolHits } from "./symbol-matching.js"
 
+import { type BybitAdapterConfig } from "./bybit-adapter-config.js"
+
 const FUNDING_PAGE_LIMIT = 200
+
 const FUNDING_MAX_PAGES = 60
+
 const CALL_TIMEOUT_MS = 30_000
+
 const MAX_ATTEMPTS = 3
+
 const RETRY_DELAY_MS = 500
+
 const OHLCV_PAGE_LIMIT = 1000
 
 // Ladder steps Bybit's API has no native interval for, built by
@@ -50,11 +62,6 @@ const WS_PUBLIC_URLS = {
   inverse: "wss://stream.bybit.com/v5/public/inverse",
   option: "wss://stream.bybit.com/v5/public/option",
   linear: "wss://stream.bybit.com/v5/public/linear",
-}
-
-export interface BybitAdapterConfig {
-  readonly hostname: string
-  readonly httpsProxy: string | undefined
 }
 
 export function toUnifiedSymbol(symbolId: string): string {
@@ -115,6 +122,10 @@ export function perpetualHits(markets: Readonly<Record<string, MarketShape>>): S
     }
   }
   return hits.sort((a, b) => a.symbolId.localeCompare(b.symbolId))
+}
+
+export function watchedRowToCandle(row: OhlcvRow, symbolId: string, timeframe: string): Candle {
+  return toCandle(row, symbolId, timeframe)
 }
 
 export class BybitAdapter implements MarketDataAdapter {
@@ -435,8 +446,4 @@ export class BybitAdapter implements MarketDataAdapter {
     }
     return { ok: true, value: exchange }
   }
-}
-
-export function watchedRowToCandle(row: OhlcvRow, symbolId: string, timeframe: string): Candle {
-  return toCandle(row, symbolId, timeframe)
 }

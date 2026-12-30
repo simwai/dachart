@@ -1,9 +1,9 @@
 import { err, ok } from "super-result"
 
 import { createScriptGrantRequestSchema, type ScriptGrantView } from "../../../shared/share.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 // Grant management is the owner's alone, session-only: a grant is a
 // credential decision, so an API token cannot mint one either.

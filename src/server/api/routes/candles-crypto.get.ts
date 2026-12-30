@@ -2,10 +2,10 @@ import { err, ok } from "super-result"
 
 import { CRYPTO_TIMEFRAMES } from "../../../shared/candle.js"
 import type { CandleSeriesResponse } from "../../../shared/api-types.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { readCryptoSource, readSymbolId } from "../request-readers.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 // Market data is public upstream data (exchange and Yahoo feeds)
 // and carries nothing user-bound, so these routes answer guests as

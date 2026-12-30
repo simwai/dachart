@@ -36,7 +36,7 @@ import type {
   RemoveIndicatorRequest,
   SetPaneSymbolRequest,
 } from "../../shared/results.js"
-import { HttpProblem } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
 import type { LayoutService } from "../workspace/layout-service.js"
 import { type LayoutRecord } from "../workspace/layout-record.js"
 import { type Page } from "../workspace/page.js"

@@ -1,7 +1,7 @@
 import { err, ok } from "super-result"
 
 import { notFoundProblem } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 // Deleting a result is a UI act: the MCP credential that wrote it
 // cannot remove it, so a compromised token cannot erase evidence.

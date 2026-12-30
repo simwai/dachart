@@ -9,7 +9,7 @@ import {
 } from "../../shared/roadmap.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { RoadmapVoteEntity } from "../db/roadmap-vote-entity.js"
-import { HttpProblem } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
 import { hashSecretToken } from "../secret-token.js"
 
 function isUniqueViolation(error: unknown): boolean {

@@ -1,19 +1,17 @@
 import { from, type Result } from "super-result"
 
 import { crossedLevel, lastClosedPair } from "../../shared/alert.js"
+
 import { timeframeMs, type Candle } from "../../shared/candle.js"
+
 import type { AlertService } from "../workspace/alert-service.js"
+
 import { type PriceAlertRecord } from "../workspace/price-alert-record.js"
 
-export interface AlertCandleSource {
-  cryptoHistory(
-    symbolId: string,
-    timeframe: string,
-    limit: number,
-  ): Promise<Result<readonly Candle[], Error>>
-}
+import { type AlertCandleSource } from "./alert-candle-source.js"
 
 const POLL_INTERVAL_MS = 60_000
+
 const HISTORY_LIMIT = 5
 
 interface SeriesGroup {

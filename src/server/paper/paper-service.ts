@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto"
 
 import { err, ok, type Result } from "super-result"
+
 import { In, IsNull, type EntityManager, type Repository } from "typeorm"
 
 import { FUNDING_SOURCES, timeframeMs } from "../../shared/candle.js"
+
 import {
   PAPER_TIMEFRAMES,
   type CreatePaperInstanceRequest,
@@ -17,94 +19,45 @@ import {
   type PaperTradeView,
   type UpdatePaperInstanceRequest,
 } from "../../shared/paper.js"
+
 import { effectivePropertyViews, type TesterProperties } from "../../shared/tester-properties.js"
+
 import { epochSecondsNow } from "../db/client.js"
-import { HttpProblem } from "../errors.js"
+
+import { HttpProblem } from "../http-problem.js"
+
 import type { PaperDatabase } from "./paper-db.js"
+
 import { buildPaperCsv, paperExportFilename } from "./paper-export.js"
-import {
-  PaperEquityEntity,
-  PaperEventEntity,
-  PaperFundingEntity,
-  PaperInstanceEntity,
-  PaperTradeEntity,
-} from "./paper-entities.js"
+
+import { PaperEquityEntity } from "./paper-equity-entity.js"
+
+import { PaperEventEntity } from "./paper-event-entity.js"
+
+import { PaperFundingEntity } from "./paper-funding-entity.js"
+
+import { PaperInstanceEntity } from "./paper-instance-entity.js"
+
+import { PaperTradeEntity } from "./paper-trade-entity.js"
+
 import { inspectScript } from "./paper-runner.js"
 
-export interface PaperScriptSource {
-  getScript(
-    userId: number,
-    scriptId: number,
-  ): Promise<Result<{ readonly name: string; readonly source: string }, HttpProblem>>
-}
+import { type PaperScriptSource } from "./paper-script-source.js"
 
-/**
- * The latest closed bar for a market at start time. Spec §4.3 fixes
- * the booking floor at start, not at the first evaluation that
- * happens to run afterwards: the watermark is initialised to the
- * latest closed bar when the instance starts, so a bar closing in
- * the gap before the first tick is pre-start history, never a fill.
- */
-export interface PaperStartMarkProvider {
-  latestClosedBarMs(target: {
-    readonly symbolId: string
-    readonly timeframe: string
-    readonly source: string
-  }): Promise<number | null>
-}
+import { type PaperLimits } from "./paper-limits.js"
 
-export interface PaperLimits {
-  readonly maxRunningPerUser: number
-  readonly maxInstancesPerUser: number
-  readonly maxRunningGlobal: number
-  readonly warmupBars: number
-}
+import { type PaperStartMarkProvider } from "./paper-start-mark-provider.js"
 
-export interface BookedPosition extends PaperPosition {
-  readonly intentId: string
-}
+import { type BookedPosition } from "./booked-position.js"
 
-export interface BookedTrade {
-  readonly engineTradeId: string
-  readonly intentId: string
-  readonly direction: "long" | "short"
-  readonly entryTimeMs: number
-  readonly exitTimeMs: number
-  readonly entryPrice: number
-  readonly exitPrice: number
-  readonly qty: number
-  readonly pnl: number
-}
-
-export interface BookedFunding {
-  readonly settledAtMs: number
-  readonly rate: number
-  readonly price: number
-  readonly amount: number | null
-}
-
-export interface BookedEvent {
-  readonly type: PaperEventView["type"]
-  readonly detail: Readonly<Record<string, unknown>>
-}
-
-/** Everything one evaluation decided, committed by bookEvaluation in
- * a single transaction with the watermark advance. */
-export interface EvaluationBooking {
-  readonly trades: readonly BookedTrade[]
-  readonly funding: readonly BookedFunding[]
-  readonly fundingIncomplete: boolean
-  readonly position: BookedPosition | null
-  readonly strategyPosition: PaperPosition | null
-  readonly markPrice: number
-  readonly watermarkMs: number
-  readonly startedBarMs?: number
-  readonly events: readonly BookedEvent[]
-}
+import { type EvaluationBooking } from "./evaluation-booking.js"
 
 const EVENT_RING_LIMIT = 500
+
 const LIST_CURVE_POINTS = 60
+
 const AGGREGATE_CURVE_POINTS = 200
+
 const DETAIL_CURVE_POINTS = 1000
 
 function capacityProblem(): HttpProblem {
@@ -141,6 +94,51 @@ export function groupKeyOf(instance: PaperInstanceEntity): string {
     instance.inputs,
     instance.properties,
   ].join("|")
+}
+
+function quoteCurrencyOf(symbolId: string): string | undefined {
+  const slash = symbolId.indexOf("/")
+  if (slash < 0) {
+    return undefined
+  }
+  const rest = symbolId.slice(slash + 1)
+  const colon = rest.indexOf(":")
+  return colon < 0 ? rest : rest.slice(0, colon)
+}
+
+function toTradeView(row: PaperTradeEntity): PaperTradeView {
+  return {
+    id: String(row.id),
+    engineTradeId: row.engineTradeId,
+    direction: row.direction as "long" | "short",
+    entryTimeMs: row.entryTimeMs,
+    exitTimeMs: row.exitTimeMs,
+    entryPrice: row.entryPrice,
+    exitPrice: row.exitPrice,
+    qty: row.qty,
+    pnl: row.pnl,
+    feeTotal: row.feeTotal,
+    fundingTotal: row.fundingTotal,
+  }
+}
+
+function toFundingView(row: PaperFundingEntity): PaperFundingView {
+  return {
+    id: String(row.id),
+    settledAtMs: row.settledAtMs,
+    rate: row.rate,
+    price: row.price,
+    amount: row.amount,
+  }
+}
+
+function toEventView(row: PaperEventEntity): PaperEventView {
+  return {
+    id: String(row.id),
+    type: row.type as PaperEventView["type"],
+    detail: parseJson<Record<string, unknown>>(row.detail, {}),
+    createdAt: row.createdAt,
+  }
 }
 
 export class PaperService {
@@ -962,50 +960,5 @@ export class PaperService {
 
   private _events(): Repository<PaperEventEntity> {
     return this._db.getRepository(PaperEventEntity)
-  }
-}
-
-function quoteCurrencyOf(symbolId: string): string | undefined {
-  const slash = symbolId.indexOf("/")
-  if (slash < 0) {
-    return undefined
-  }
-  const rest = symbolId.slice(slash + 1)
-  const colon = rest.indexOf(":")
-  return colon < 0 ? rest : rest.slice(0, colon)
-}
-
-function toTradeView(row: PaperTradeEntity): PaperTradeView {
-  return {
-    id: String(row.id),
-    engineTradeId: row.engineTradeId,
-    direction: row.direction as "long" | "short",
-    entryTimeMs: row.entryTimeMs,
-    exitTimeMs: row.exitTimeMs,
-    entryPrice: row.entryPrice,
-    exitPrice: row.exitPrice,
-    qty: row.qty,
-    pnl: row.pnl,
-    feeTotal: row.feeTotal,
-    fundingTotal: row.fundingTotal,
-  }
-}
-
-function toFundingView(row: PaperFundingEntity): PaperFundingView {
-  return {
-    id: String(row.id),
-    settledAtMs: row.settledAtMs,
-    rate: row.rate,
-    price: row.price,
-    amount: row.amount,
-  }
-}
-
-function toEventView(row: PaperEventEntity): PaperEventView {
-  return {
-    id: String(row.id),
-    type: row.type as PaperEventView["type"],
-    detail: parseJson<Record<string, unknown>>(row.detail, {}),
-    createdAt: row.createdAt,
   }
 }

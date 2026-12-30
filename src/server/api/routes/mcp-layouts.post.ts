@@ -1,9 +1,9 @@
 import { err, ok } from "super-result"
 
 import { createMcpLayoutRequestSchema, type McpLayoutDetailView } from "../../../shared/results.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 // Layout management: the MCP surface may create layouts and edit
 // their panes and studies, always through the layout persistence the

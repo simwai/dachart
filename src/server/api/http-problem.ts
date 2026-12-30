@@ -1,7 +1,8 @@
 import type { Context } from "hono"
 import type { Result } from "super-result"
 
-import { HttpProblem, type ProblemDetails } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
+import { type ProblemDetails } from "../problem-details.js"
 
 export function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

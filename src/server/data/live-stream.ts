@@ -1,6 +1,7 @@
 import type { WebSocket } from "ws"
 
 import type { StreamServerMessage } from "../../shared/api-types.js"
+
 import {
   CRYPTO_TIMEFRAMES,
   SYMBOL_ID_PATTERN,
@@ -8,8 +9,11 @@ import {
   streamKey,
   type CandleSource,
 } from "../../shared/candle.js"
+
 import { delay } from "./async-helpers.js"
+
 import { toUnifiedSymbol, watchedRowToCandle, type BybitAdapter } from "./bybit-adapter.js"
+
 import { ccxtRowToCandle, type CcxtAdapter } from "./ccxt-adapter.js"
 
 const RECONNECT_DELAY_MS = 2_000

@@ -10,9 +10,9 @@ import type { Candle } from "../src/shared/candle.js"
 import { computeFundingReport } from "../src/shared/funding.js"
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "../src/shared/pine.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
-import { HttpProblem } from "../src/server/errors.js"
+import { HttpProblem } from "../src/server/http-problem.js"
 import { nextCloseDelayMs, PaperEvaluator } from "../src/server/paper/paper-evaluator.js"
-import { PaperInstanceEntity } from "../src/server/paper/paper-entities.js"
+import { PaperInstanceEntity } from "../src/server/paper/paper-instance-entity.js"
 import {
   createPaperDatabase,
   migratePaperDatabase,

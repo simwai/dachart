@@ -2,7 +2,7 @@ import { ok } from "super-result"
 
 import type { McpLayoutSummaryView } from "../../../shared/results.js"
 import { jsonResponse } from "../http-problem.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 import { pageToWire } from "../wire-mappers.js"
 
 export default {

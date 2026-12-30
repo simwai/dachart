@@ -10,7 +10,7 @@ import { ok } from "super-result"
 import { problemFromUnknown } from "../src/server/errors.js"
 import { problemResponse } from "../src/server/api/http-problem.js"
 import { registerRoutes } from "../src/server/api/register-routes.js"
-import type { RouteDefinition } from "../src/server/api/route-context.js"
+import { type RouteDefinition } from "../src/server/api/route-definition.js"
 import { routes } from "../src/server/api/routes/index.js"
 
 const apiDir = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "server", "api")

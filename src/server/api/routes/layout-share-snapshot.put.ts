@@ -1,10 +1,10 @@
 import { err, ok } from "super-result"
 
 import { publishShareSnapshotRequestSchema } from "../../../shared/share.js"
-import { HttpProblem } from "../../errors.js"
+import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import { MAX_SNAPSHOT_BODY_BYTES } from "../request-readers.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 export default {
   method: "put",

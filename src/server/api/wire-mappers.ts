@@ -16,7 +16,7 @@ import type {
 import { resolveShareBaseUrl, shareUrlFor, type ShareLinkView } from "../../shared/share.js"
 import { type AuthRecord } from "../auth/auth-record.js"
 import { type UserRecord } from "../auth/user-record.js"
-import { HttpProblem } from "../errors.js"
+import { HttpProblem } from "../http-problem.js"
 import { type AlertTriggerRecord } from "../workspace/alert-trigger-record.js"
 import { type PriceAlertRecord } from "../workspace/price-alert-record.js"
 import { type DrawingsRecord } from "../workspace/drawings-record.js"
@@ -28,7 +28,7 @@ import { type ScriptAlertTriggerRecord } from "../workspace/script-alert-trigger
 import { type ScriptRecord } from "../workspace/script-record.js"
 import { type ShareLinkRecord } from "../workspace/share-link-record.js"
 import { type WatchlistItemRecord } from "../workspace/watchlist-item-record.js"
-import type { ApiDependencies } from "./route-context.js"
+import { type ApiDependencies } from "./api-dependencies.js"
 
 export function userToWire(record: UserRecord): UserView {
   return { id: String(record.id), email: record.email, isAdmin: record.isAdmin }

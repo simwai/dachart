@@ -1,7 +1,7 @@
 import { ok } from "super-result"
 
 import { readRefreshCookie, withClearedRefreshCookie } from "../auth-guards.js"
-import type { RouteDefinition } from "../route-context.js"
+import { type RouteDefinition } from "../route-definition.js"
 
 export default {
   method: "post",
