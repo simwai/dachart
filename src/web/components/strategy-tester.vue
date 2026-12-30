@@ -54,7 +54,6 @@ import {
   resolveTesterWindow,
   testerDataBounds,
   TESTER_RANGE_PRESETS,
-  toDateInputValue,
   type TesterRangePreset,
   type TesterRangeSelection,
 } from "../../shared/tester-range.js"
@@ -70,6 +69,16 @@ import {
   type TesterExportContext,
 } from "../pine/tester-export"
 import type { TesterCoverage } from "../pine/tester-full-history"
+import {
+  closeTesterRangeDraft,
+  EMPTY_TESTER_RANGE_DRAFT,
+  openTesterRangeDraft,
+  resolveTesterRangeDraft,
+  syncTesterRangeDraft,
+  testerRangeDraftCommit,
+  testerRangeDraftError,
+  type TesterRangeDraft,
+} from "../pine/tester-range-draft"
 import { buildTesterStrategyMenu, type TesterStrategyOption } from "../pine/tester-strategy-menu"
 import { buildTesterReportPdf } from "../pine/tester-report-pdf"
 import { useAuthStore } from "../stores/auth-store"
@@ -242,58 +251,50 @@ const _rangeLabel = computed(() =>
       ),
 )
 
-// The custom dates are a draft until they resolve: an invalid pair
-// shows its message and the applied window stays where it was, so
-// the numbers on screen always belong to the labelled range.
-const _customOpen = ref(false)
-const _customFrom = ref("")
-const _customTo = ref("")
+const _customDraftState = ref<TesterRangeDraft>(EMPTY_TESTER_RANGE_DRAFT)
+const _customOpen = computed(() => _customDraftState.value.open)
+const _customFrom = computed({
+  get: () => _customDraftState.value.from,
+  set: (value: string) => {
+    _customDraftState.value = { ..._customDraftState.value, from: value }
+  },
+})
+const _customTo = computed({
+  get: () => _customDraftState.value.to,
+  set: (value: string) => {
+    _customDraftState.value = { ..._customDraftState.value, to: value }
+  },
+})
 
-function syncCustomDraft(): void {
-  const selection = _selection.value
-  if (selection.preset === "custom") {
-    _customOpen.value = true
-    _customFrom.value = selection.from ?? _customFrom.value
-    _customTo.value = selection.to ?? _customTo.value
-  }
-}
+watch(
+  _selection,
+  (selection) => {
+    _customDraftState.value = syncTesterRangeDraft(_customDraftState.value, selection)
+  },
+  { immediate: true },
+)
 
-watch(_selection, syncCustomDraft, { immediate: true })
-
-const _customDraft = computed<TesterRangeSelection>(() => ({
-  preset: "custom",
-  from: _customFrom.value,
-  to: _customTo.value,
-}))
 const _customResolution = computed(() =>
-  resolveTesterWindow(_customDraft.value, _bounds.value, testerRangeMessages()),
+  resolveTesterRangeDraft(_customDraftState.value, _bounds.value, testerRangeMessages()),
 )
 const _customError = computed(() =>
-  _customOpen.value && _customResolution.value.status === "invalid"
-    ? _customResolution.value.message
-    : undefined,
+  testerRangeDraftError(_customDraftState.value, _customResolution.value),
 )
 
 function onPreset(preset: TesterRangePreset): void {
   if (preset === "custom") {
-    _customOpen.value = true
-    const bounds = _bounds.value
-    if (_customFrom.value === "" && bounds !== undefined) {
-      _customFrom.value = toDateInputValue(bounds.startMs)
-    }
-    if (_customTo.value === "" && bounds !== undefined) {
-      _customTo.value = toDateInputValue(bounds.endMs)
-    }
+    _customDraftState.value = openTesterRangeDraft(_customDraftState.value, _bounds.value)
     commitCustom()
     return
   }
-  _customOpen.value = false
+  _customDraftState.value = closeTesterRangeDraft(_customDraftState.value)
   applyRange({ preset })
 }
 
 function commitCustom(): void {
-  if (_customResolution.value.status === "ok") {
-    applyRange(_customDraft.value)
+  const range = testerRangeDraftCommit(_customDraftState.value, _customResolution.value)
+  if (range !== undefined) {
+    applyRange(range)
   }
 }
 
