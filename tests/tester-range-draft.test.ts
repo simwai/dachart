@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { type TesterRangeMessages } from "../src/shared/tester-range-messages.js"
+import { type TesterRangeMessages } from "../packages/shared/src/tester-range-messages.js"
 import {
   closeTesterRangeDraft,
   EMPTY_TESTER_RANGE_DRAFT,
@@ -11,7 +11,7 @@ import {
   testerRangeDraftError,
   testerRangeDraftSelection,
   type TesterRangeDraft,
-} from "../src/web/pine/tester-range-draft.js"
+} from "../apps/web/src/pine/tester-range-draft.js"
 
 const MESSAGES: TesterRangeMessages = {
   pickBothDates: "pick both",

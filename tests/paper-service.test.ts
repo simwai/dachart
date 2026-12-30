@@ -5,14 +5,14 @@ import { join } from "node:path"
 import { err, ok } from "super-result"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
-import { HttpProblem } from "../src/server/http-problem.js"
+import { HttpProblem } from "../apps/server/src/http-problem.js"
 import {
   createPaperDatabase,
   migratePaperDatabase,
   type PaperDatabase,
-} from "../src/server/paper/paper-db.js"
-import { PaperInstanceEntity } from "../src/server/paper/paper-instance-entity.js"
-import { PaperService } from "../src/server/paper/paper-service.js"
+} from "../apps/server/src/paper/paper-db.js"
+import { PaperInstanceEntity } from "../apps/server/src/paper/paper-instance-entity.js"
+import { PaperService } from "../apps/server/src/paper/paper-service.js"
 
 const STRATEGY_SOURCE = `//@version=5
 strategy("Paper Service Fixture", overlay=true, initial_capital=5000)

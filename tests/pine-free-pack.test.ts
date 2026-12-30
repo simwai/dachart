@@ -1,7 +1,7 @@
 // Every free-pack script must run through the app's own Pine path with
 // no errors over the reference data set, and must produce the series /
 // drawing counts recorded when the pack was ported. The counts pin the
-// shipped sources: editing a .pine file under src/web/pine/free-pack
+// shipped sources: editing a .pine file under apps/web/src/pine/free-pack
 // changes the author's script (or, for the five strategy readings, the
 // programme's tested reading), so a count change here is a deliberate
 // act, never drift. The strategies are additionally pinned on
@@ -16,15 +16,15 @@ import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
-import { type PineCandle } from "../src/shared/pine-candle.js"
-import { runPineScript } from "../src/shared/pine-runner.js"
+import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
 import {
   EMA_CROSS_EXAMPLE,
   FREE_PACK_SCRIPTS,
   SAMPLE_SCRIPTS,
-} from "../src/web/pine/sample-scripts.js"
-import { scriptKindOf, type ScriptKind } from "../src/web/pine/script-kind.js"
+} from "../apps/web/src/pine/sample-scripts.js"
+import { scriptKindOf, type ScriptKind } from "../apps/web/src/pine/script-kind.js"
 
 const CSV = join(homedir(), "workspace/tv-clone/engine-test/candles_btcusdt_1h.csv")
 

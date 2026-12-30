@@ -1,6 +1,7 @@
 // PM2 ecosystem for running DaChart without containers
-// (docs/deployment.md). Build first (npm ci && npm run build:web &&
-// npm run build:server), copy .env.example to .env and fill it in,
+// (docs/deployment.md). Build first (corepack pnpm install
+// --frozen-lockfile && corepack pnpm run build:web && corepack pnpm
+// run build:server), copy .env.example to .env and fill it in,
 // then: pm2 start ecosystem.config.cjs
 //
 // The restart and memory settings mirror the systemd units the

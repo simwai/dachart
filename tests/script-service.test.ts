@@ -8,10 +8,10 @@ import {
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/user-entity.js"
-import { type PageRequest } from "../src/server/workspace/page-request.js"
-import { ScriptService } from "../src/server/workspace/script-service.js"
+} from "../apps/server/src/db/client.js"
+import { UserEntity } from "../apps/server/src/db/user-entity.js"
+import { type PageRequest } from "../apps/server/src/workspace/page-request.js"
+import { ScriptService } from "../apps/server/src/workspace/script-service.js"
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
 

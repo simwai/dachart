@@ -6,7 +6,17 @@ import ts from "typescript"
 import { describe, expect, it } from "vitest"
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
-const srcRoot = join(repoRoot, "src")
+// The workspace packages replaced the single src/ tree; the gate scans
+// every package's sources, keyed by repo-relative paths as before.
+const sourceRoots = [
+  join(repoRoot, "apps", "server", "src"),
+  join(repoRoot, "apps", "web", "src"),
+  join(repoRoot, "packages", "shared", "src"),
+]
+
+function allSourceFiles(): string[] {
+  return sourceRoots.flatMap((root) => sourceFiles(root))
+}
 
 /**
  * The throw allowlist (Simon's rule, 2026-12-30): error flows return
@@ -16,13 +26,13 @@ const srcRoot = join(repoRoot, "src")
  * open, instead of slipping in.
  */
 const THROW_ALLOWLIST: Readonly<Record<string, string>> = {
-  "src/server/config.ts":
+  "apps/server/src/config.ts":
     "Startup configuration: an invalid environment is unrecoverable at boot, so the process refuses to start.",
-  "src/server/paper/paper-config.ts":
+  "apps/server/src/paper/paper-config.ts":
     "Startup configuration of the paper service: the same boot rule as the main config.",
-  "src/server/api/register-routes.ts":
+  "apps/server/src/api/register-routes.ts":
     "Boot-time invariant: a duplicate route definition is a programmer error detected once while the app is composed, never a request outcome.",
-  "src/web/pine/pine-debugger.ts":
+  "apps/web/src/pine/pine-debugger.ts":
     "HaltSignal is the Pine debugger's internal control-flow signal: raised by its own instrumentation hook and caught by its own run loop in the same module; it never crosses a boundary as an error.",
 }
 
@@ -95,7 +105,7 @@ function throwLines(source: string): number[] {
 describe("code idiom gate", () => {
   it("no throw outside the allowlist", () => {
     const offenders: string[] = []
-    for (const path of sourceFiles(srcRoot)) {
+    for (const path of allSourceFiles()) {
       const rel = relative(repoRoot, path)
       if (rel in THROW_ALLOWLIST) {
         continue
@@ -111,7 +121,7 @@ describe("code idiom gate", () => {
 
   it("at most one exported class, interface or enum per file", () => {
     const offenders: string[] = []
-    for (const path of sourceFiles(srcRoot)) {
+    for (const path of allSourceFiles()) {
       const rel = relative(repoRoot, path)
       if (rel in DECLARATION_LIMIT_EXCEPTIONS) {
         continue

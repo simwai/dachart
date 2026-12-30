@@ -3,17 +3,17 @@
 
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { defaultLayoutState, type LayoutState } from "../src/shared/layout.js"
+import { defaultLayoutState, type LayoutState } from "../packages/shared/src/layout.js"
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/user-entity.js"
-import { LayoutService } from "../src/server/workspace/layout-service.js"
-import { type PageRequest } from "../src/server/workspace/page-request.js"
-import { WatchlistService } from "../src/server/workspace/watchlist-service.js"
+} from "../apps/server/src/db/client.js"
+import { UserEntity } from "../apps/server/src/db/user-entity.js"
+import { LayoutService } from "../apps/server/src/workspace/layout-service.js"
+import { type PageRequest } from "../apps/server/src/workspace/page-request.js"
+import { WatchlistService } from "../apps/server/src/workspace/watchlist-service.js"
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
 

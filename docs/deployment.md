@@ -62,9 +62,9 @@ publish on another port). The app service must pass its healthcheck
 ## PM2
 
 ```bash
-npm ci
-npm run build:web
-npm run build:server
+corepack pnpm install --frozen-lockfile
+corepack pnpm run build:web
+corepack pnpm run build:server
 cp .env.example .env   # and fill it in
 pm2 start ecosystem.config.cjs
 pm2 save               # keep the processes across pm2 restarts
@@ -86,9 +86,10 @@ uses).
 - Data: the databases live under `data/` next to the checkout
   (`DACHART_DB_URL`, `DACHART_PAPER_DB_URL`). Back up those files
   while the services are stopped (`pm2 stop all`).
-- Update: `git pull && npm ci && npm run build:web && npm run
-build:server && pm2 restart ecosystem.config.cjs`. Migrations run
-  automatically at app start.
+- Update: `git pull && corepack pnpm install --frozen-lockfile &&
+  corepack pnpm run build:web && corepack pnpm run build:server &&
+  pm2 restart ecosystem.config.cjs`. Migrations run automatically at
+  app start.
 
 ## What stays manual
 

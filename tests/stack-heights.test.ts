@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { parsePaneState } from "../src/shared/layout.js"
+import { parsePaneState } from "../packages/shared/src/layout.js"
 import {
   MAIN_PANE_MIN_HEIGHT,
   SUB_PANE_MIN_HEIGHT,
@@ -12,7 +12,7 @@ import {
   resetStackSplit,
   transferStackHeight,
   type StackHeightDefaults,
-} from "../src/web/pine/stack-heights.js"
+} from "../apps/web/src/pine/stack-heights.js"
 
 const DEFAULTS: StackHeightDefaults = { main: 340, sub: 150 }
 

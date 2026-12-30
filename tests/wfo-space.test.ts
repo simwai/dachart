@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { type PineInputView } from "../src/shared/pine-input-view.js"
+import { type PineInputView } from "../packages/shared/src/pine-input-view.js"
 import {
   auditSpace,
   candidateExcluded,
@@ -15,9 +15,9 @@ import {
   rankCandidates,
   selectWinner,
   type WfoDimension,
-} from "../src/shared/wfo.js"
-import { type WfoCandidate } from "../src/shared/wfo-candidate.js"
-import { type WfoScoredCandidate } from "../src/shared/wfo-scored-candidate.js"
+} from "../packages/shared/src/wfo.js"
+import { type WfoCandidate } from "../packages/shared/src/wfo-candidate.js"
+import { type WfoScoredCandidate } from "../packages/shared/src/wfo-scored-candidate.js"
 
 function view(partial: Partial<PineInputView> & { title: string }): PineInputView {
   return {

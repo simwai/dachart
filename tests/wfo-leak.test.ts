@@ -1,15 +1,15 @@
 import { ok, type Result } from "super-result"
 import { describe, expect, it } from "vitest"
 
-import { type PineCandle } from "../src/shared/pine-candle.js"
-import { type PineRunRequest } from "../src/shared/pine-run-request.js"
-import { type PineRunResult } from "../src/shared/pine-run-result.js"
-import { runPineScript } from "../src/shared/pine-runner.js"
-import { runWalkForward } from "../src/web/pine/wfo-runner.js"
-import { type WfoExecutor } from "../src/web/pine/wfo-executor.js"
-import { type WfoRunContext } from "../src/web/pine/wfo-run-context.js"
-import type { WfoConfig } from "../src/shared/wfo.js"
-import { type WfoRunRecord } from "../src/shared/wfo-run-record.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineRunRequest } from "../packages/shared/src/pine-run-request.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
+import { runWalkForward } from "../apps/web/src/pine/wfo-runner.js"
+import { type WfoExecutor } from "../apps/web/src/pine/wfo-executor.js"
+import { type WfoRunContext } from "../apps/web/src/pine/wfo-run-context.js"
+import type { WfoConfig } from "../packages/shared/src/wfo.js"
+import { type WfoRunRecord } from "../packages/shared/src/wfo-run-record.js"
 
 // The engineered leak case (spec §7.3 tests 2 and 3). The price path
 // is three steps: 100 (bars 0–99), 110 (bars 100–249), 130 (bars

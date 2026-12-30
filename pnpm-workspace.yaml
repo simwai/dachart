@@ -1,0 +1,13 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# The openpinescript patch was a patch-package patch under npm; pnpm
+# applies the same diff through its own mechanism (the file keeps the
+# unified-diff content, only the name follows pnpm's convention).
+patchedDependencies:
+  openpinescript@0.2.2: patches/openpinescript@0.2.2.patch
+
+# Dependency build scripts stay off (pnpm 10 default): the one native
+# module that matters, better-sqlite3, is compiled from source by the
+# deploy script on the target server, never from a prebuilt download.

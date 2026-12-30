@@ -11,7 +11,7 @@ import {
   studiesWithoutInstance,
   type PaneState,
   type PaneStudyInstance,
-} from "../src/shared/layout.js"
+} from "../packages/shared/src/layout.js"
 
 describe("parsePaneState", () => {
   it("accepts a crypto pane and a stock pane", () => {

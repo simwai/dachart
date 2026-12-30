@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import type { PinePoint } from "../src/shared/pine.js"
-import { type PineCandle } from "../src/shared/pine-candle.js"
-import { type PineSeriesView } from "../src/shared/pine-series-view.js"
+import type { PinePoint } from "../packages/shared/src/pine.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineSeriesView } from "../packages/shared/src/pine-series-view.js"
 import {
   assignMainPaneScales,
   assignSubPaneScales,
   parseDeclaredScale,
-} from "../src/web/pine/series-scale.js"
+} from "../apps/web/src/pine/series-scale.js"
 
 function line(id: string, values: readonly number[]): PineSeriesView {
   return {

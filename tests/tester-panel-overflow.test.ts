@@ -19,8 +19,8 @@ import { describe, expect, it } from "vitest"
 // truncating its one flexible text, and the sheet can never hold
 // a horizontal scroll position -- is a source property, so it is
 // pinned here the way the other layout contracts are.
-const TESTER = readFileSync(join(process.cwd(), "src/web/components/strategy-tester.vue"), "utf8")
-const PANEL = readFileSync(join(process.cwd(), "src/web/components/bottom-panel.vue"), "utf8")
+const TESTER = readFileSync(join(process.cwd(), "apps/web/src/components/strategy-tester.vue"), "utf8")
+const PANEL = readFileSync(join(process.cwd(), "apps/web/src/components/bottom-panel.vue"), "utf8")
 
 function openingTag(source: string, testid: string): string {
   const match = new RegExp(`<[a-z]+[^>]*data-testid="${testid}"[^>]*>`).exec(source)

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { type PineCandle } from "../src/shared/pine-candle.js"
-import { type PineRunResult } from "../src/shared/pine-run-result.js"
-import { type PineSummaryView } from "../src/shared/pine-summary-view.js"
-import { type PineTradeView } from "../src/shared/pine-trade-view.js"
-import { computeSternScore, computeStrategyMetrics } from "../src/shared/strategy-metrics.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
+import { type PineSummaryView } from "../packages/shared/src/pine-summary-view.js"
+import { type PineTradeView } from "../packages/shared/src/pine-trade-view.js"
+import { computeSternScore, computeStrategyMetrics } from "../packages/shared/src/strategy-metrics.js"
 
 function trade(pnl: number, entryBar?: number, exitBar?: number): PineTradeView {
   return {

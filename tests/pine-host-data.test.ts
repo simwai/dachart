@@ -8,10 +8,10 @@
 
 import { describe, expect, it } from "vitest"
 
-import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
-import { type PineCandle } from "../src/shared/pine-candle.js"
-import { type PineHostData } from "../src/shared/pine-host-data-interface.js"
-import { type PineRunResult } from "../src/shared/pine-run-result.js"
+import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineHostData } from "../packages/shared/src/pine-host-data-interface.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
 import {
   appSymbolForRequest,
   appTimeframeForPine,
@@ -20,8 +20,8 @@ import {
   parseMissingSecurities,
   requestDataLimitation,
   REQUEST_DATA_LIMITATION,
-} from "../src/shared/pine-host-data.js"
-import { runPineScript } from "../src/shared/pine-runner.js"
+} from "../packages/shared/src/pine-host-data.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS

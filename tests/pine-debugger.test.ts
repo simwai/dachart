@@ -22,12 +22,12 @@ import { join } from "node:path"
 import { requiredLibraries } from "openpinescript"
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
-import { type PineCandle } from "../src/shared/pine-candle.js"
-import { type PineDebugRequest } from "../src/shared/pine-debug-request.js"
-import { type PineRunRequest } from "../src/shared/pine-run-request.js"
-import { breakpointLineKinds, debugPineScript } from "../src/web/pine/pine-debugger.js"
-import { runPineScript } from "../src/shared/pine-runner.js"
+import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineDebugRequest } from "../packages/shared/src/pine-debug-request.js"
+import { type PineRunRequest } from "../packages/shared/src/pine-run-request.js"
+import { breakpointLineKinds, debugPineScript } from "../apps/web/src/pine/pine-debugger.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
 
 const ENGINE_TEST_DIR =
   process.env["DACHART_ENGINE_TEST_DIR"] ?? join(homedir(), "workspace/tv-clone/engine-test")

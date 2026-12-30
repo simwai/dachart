@@ -54,12 +54,12 @@ with an account whose layouts, scripts and watchlist live on the server.
 - **Data:** CCXT for the exchange adapters (dedicated Bybit adapter, a
   Binance public-data host, and the on-demand registry of CCXT exchanges)
   and yahoo-finance2 v4 for stocks. Everything is normalised into one
-  frozen candle format (`src/shared/candle.ts`) and cached in the candle
+  frozen candle format (`packages/shared/src/candle.ts`) and cached in the candle
   store.
 - **Web:** Vue 3 Composition API (`<script setup lang="ts">`), Pinia,
   Lightweight Charts v5, Vite, Tailwind CSS v4, vue-i18n and Phosphor
   icons. Own components only -- no component library. Design tokens are
-  CSS variables (`src/web/styles.css`); every button carries a Phosphor
+  CSS variables (`apps/web/src/styles.css`); every button carries a Phosphor
   icon.
 
 ## Configuration
@@ -94,9 +94,9 @@ For running your own deployment (Docker Compose or PM2) instead of
 developing, see [docs/deployment.md](docs/deployment.md).
 
 ```bash
-npm install        # .npmrc already sets legacy-peer-deps (see the note there)
-npm run dev:server # API on :8787 (migrations apply automatically at start)
-npm run dev:web    # web app on :5173, /api proxied to the API server
+corepack pnpm install # pnpm workspace; the version is pinned in package.json
+corepack pnpm run dev:server # API on :8787 (migrations apply automatically at start)
+corepack pnpm run dev:web    # web app on :5173, /api proxied to the API server
 ```
 
 Open http://localhost:5173. The workspace loads immediately as a guest;
@@ -117,24 +117,30 @@ repaints: a value or signal shown for a bar never changes afterwards.
 
 | Command                      | What it does                                                                                                                                                               |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run typecheck`          | `tsc` (server) + `vue-tsc` (web), both strict.                                                                                                                             |
-| `npm run lint`               | ESLint (correctness) + Prettier `--check` (formatting).                                                                                                                    |
-| `npm run format`             | Prettier `--write`.                                                                                                                                                        |
-| `npm test`                   | Vitest: the full suite in `tests/` -- candle/layout contracts, adapters, the Pine engine and debugger, the strategy tester, guest workspace, alerts, shares, MCP services. |
-| `npm run build:web`          | Vite production build into `dist/`.                                                                                                                                        |
-| `npm run build:server`       | SWC emit into `dist-server/`.                                                                                                                                              |
-| `npm run db:migrate`         | Apply migrations with the TypeORM CLI (the server also migrates at startup).                                                                                               |
-| `npm run db:migrations:show` | List applied and pending migrations (TypeORM CLI, same data source).                                                                                                       |
+| `pnpm run typecheck`          | `tsc` (server) + `vue-tsc` (web), both strict.                                                                                                                             |
+| `pnpm run lint`               | ESLint (correctness) + Prettier `--check` (formatting).                                                                                                                    |
+| `pnpm run format`             | Prettier `--write`.                                                                                                                                                        |
+| `pnpm test`                   | Vitest: the full suite in `tests/` -- candle/layout contracts, adapters, the Pine engine and debugger, the strategy tester, guest workspace, alerts, shares, MCP services. |
+| `pnpm run build:web`          | Vite production build into `dist/`.                                                                                                                                        |
+| `pnpm run build:server`       | SWC emit into `dist-server/`.                                                                                                                                              |
+| `pnpm run db:migrate`         | Apply migrations with the TypeORM CLI (the server also migrates at startup).                                                                                               |
+| `pnpm run db:migrations:show` | List applied and pending migrations (TypeORM CLI, same data source).                                                                                                       |
 
 ## Layout
 
 ```
-src/shared/   the frozen candle format + the API wire contract (api-types, layout, alert, results, drawing)
-src/server/   config, db (entities, client, migrations -- forward-only, never edited after apply), auth (tokens, refresh, password reset), mail, data (adapters, candle/funding stores, live stream, alert evaluators), workspace (layouts, drawings, watchlist, scripts + grants, shares, alerts, feedback), mcp, api
-src/web/      Vue app: views (chart, alerts, results, MCP access, share, feedback inbox), components, stores, the Pine worker engine under pine/, guest workspace, i18n (en/de)
-tests/        Vitest checks beside the contract they pin
-mcp/          the standalone MCP server package (own README and registry runbook, linked above)
+apps/web/          the Vue app: views (chart, alerts, results, MCP access, share, feedback inbox), components, stores, the Pine worker engine under src/pine/, guest workspace, i18n (en/de)
+apps/server/       the API server: config, db (entities, client, migrations -- forward-only, never edited after apply), auth (tokens, refresh, password reset), mail, data (adapters, candle/funding stores, live stream, alert evaluators), workspace (layouts, drawings, watchlist, scripts + grants, shares, alerts, feedback), the in-process MCP services under src/mcp/, api
+packages/shared/   the frozen candle format + the API wire contract (api-types, layout, alert, results, drawing), imported by both apps as @dachart/shared
+tests/             Vitest checks beside the contract they pin, run from the workspace root
+mcp/               the standalone MCP server package (own README and registry runbook, linked above)
 ```
+
+The workspace installs with pnpm's hoisted linker (see `.npmrc`): the
+built server runs from the root (`dist-server/server/main.js`) and
+resolves the flat root `node_modules`, while each package still
+declares exactly the dependencies it uses and cross-app imports are
+rejected by `tests/package-boundaries.test.ts`.
 
 ## API
 

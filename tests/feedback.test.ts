@@ -4,9 +4,9 @@
 
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { AuthService } from "../src/server/auth/auth-service.js"
-import { createDatabase, migrateDatabase, type Database } from "../src/server/db/client.js"
-import { FeedbackService } from "../src/server/workspace/feedback-service.js"
+import { AuthService } from "../apps/server/src/auth/auth-service.js"
+import { createDatabase, migrateDatabase, type Database } from "../apps/server/src/db/client.js"
+import { FeedbackService } from "../apps/server/src/workspace/feedback-service.js"
 
 let db: Database
 let feedback: FeedbackService

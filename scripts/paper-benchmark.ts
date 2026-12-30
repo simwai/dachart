@@ -24,14 +24,14 @@ import { performance } from "node:perf_hooks"
 
 import { err, ok, type Result } from "super-result"
 
-import type { FundingRatePoint } from "../src/shared/api-types.js"
-import { timeframeMs, type Candle } from "../src/shared/candle.js"
-import { HttpProblem } from "../src/server/errors.js"
-import { createPaperDatabase, migratePaperDatabase } from "../src/server/paper/paper-db.js"
-import { PaperInstanceEntity } from "../src/server/paper/paper-entities.js"
-import { PaperEvaluator } from "../src/server/paper/paper-evaluator.js"
-import { runStrategy } from "../src/server/paper/paper-runner.js"
-import { PaperService } from "../src/server/paper/paper-service.js"
+import type { FundingRatePoint } from "../packages/shared/src/api-types.js"
+import { timeframeMs, type Candle } from "../packages/shared/src/candle.js"
+import { HttpProblem } from "../apps/server/src/errors.js"
+import { createPaperDatabase, migratePaperDatabase } from "../apps/server/src/paper/paper-db.js"
+import { PaperInstanceEntity } from "../apps/server/src/paper/paper-entities.js"
+import { PaperEvaluator } from "../apps/server/src/paper/paper-evaluator.js"
+import { runStrategy } from "../apps/server/src/paper/paper-runner.js"
+import { PaperService } from "../apps/server/src/paper/paper-service.js"
 
 const INSTANCE_COUNT = Number(process.env["PAPER_BENCH_INSTANCES"] ?? 200)
 const BAR_COUNT = Number(process.env["PAPER_BENCH_BARS"] ?? 1000)

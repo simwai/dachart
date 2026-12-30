@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest"
 
-import { layoutStateSchema } from "../src/shared/layout.js"
-import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
-import { type PineCandle } from "../src/shared/pine-candle.js"
-import { shareViewSchema } from "../src/shared/share.js"
+import { layoutStateSchema } from "../packages/shared/src/layout.js"
+import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { shareViewSchema } from "../packages/shared/src/share.js"
 import {
   effectivePropertyViews,
   filterPropertyOverrides,
   propertyOverridesFromDraft,
   testerPropertiesSchema,
   validatePropertyValue,
-} from "../src/shared/tester-properties.js"
-import { runPineScript } from "../src/shared/pine-runner.js"
+} from "../packages/shared/src/tester-properties.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
 
 const SCRIPT = `//@version=6
 strategy("Properties probe", overlay=true, initial_capital=10000, default_qty_type=strategy.fixed, default_qty_value=1, commission_type=strategy.commission.percent, commission_value=0, slippage=0)

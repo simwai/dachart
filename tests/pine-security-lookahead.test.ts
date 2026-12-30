@@ -13,10 +13,10 @@
 
 import { describe, expect, it } from "vitest"
 
-import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
-import { type PineCandle } from "../src/shared/pine-candle.js"
-import { type PineRunResult } from "../src/shared/pine-run-result.js"
-import { runPineScript } from "../src/shared/pine-runner.js"
+import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
 
 // 48 hourly bars from 2026-01-05T00:00Z (a Monday, so the 4h periods
 // align to 00/04/08... UTC). The close of hour i is 100 + i, so every

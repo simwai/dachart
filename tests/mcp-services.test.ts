@@ -8,19 +8,19 @@ import {
   pushResultRequestSchema,
   pushSeriesRequestSchema,
   type PushResultRequest,
-} from "../src/shared/results.js"
+} from "../packages/shared/src/results.js"
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/user-entity.js"
-import { ApiTokenService } from "../src/server/mcp/api-token-service.js"
-import { PendingViewService } from "../src/server/mcp/pending-view-service.js"
-import { ResultService } from "../src/server/mcp/result-service.js"
-import { SeriesPlotService } from "../src/server/mcp/series-plot-service.js"
-import { type PageRequest } from "../src/server/workspace/page-request.js"
+} from "../apps/server/src/db/client.js"
+import { UserEntity } from "../apps/server/src/db/user-entity.js"
+import { ApiTokenService } from "../apps/server/src/mcp/api-token-service.js"
+import { PendingViewService } from "../apps/server/src/mcp/pending-view-service.js"
+import { ResultService } from "../apps/server/src/mcp/result-service.js"
+import { SeriesPlotService } from "../apps/server/src/mcp/series-plot-service.js"
+import { type PageRequest } from "../apps/server/src/workspace/page-request.js"
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
 

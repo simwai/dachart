@@ -7,13 +7,13 @@ import { describe, expect, it } from "vitest"
 
 import { ok } from "super-result"
 
-import { problemFromUnknown } from "../src/server/errors.js"
-import { problemResponse } from "../src/server/api/http-problem.js"
-import { registerRoutes } from "../src/server/api/register-routes.js"
-import { type RouteDefinition } from "../src/server/api/route-definition.js"
-import { routes } from "../src/server/api/routes/index.js"
+import { problemFromUnknown } from "../apps/server/src/errors.js"
+import { problemResponse } from "../apps/server/src/api/http-problem.js"
+import { registerRoutes } from "../apps/server/src/api/register-routes.js"
+import { type RouteDefinition } from "../apps/server/src/api/route-definition.js"
+import { routes } from "../apps/server/src/api/routes/index.js"
 
-const apiDir = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "server", "api")
+const apiDir = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "server", "src", "api")
 const routesDir = join(apiDir, "routes")
 
 async function routeFilesOnDisk(): Promise<RouteDefinition[]> {

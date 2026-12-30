@@ -1,15 +1,15 @@
 import { err, ok, type Result } from "super-result"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
-import { type SymbolHit } from "../src/shared/symbol-hit.js"
-import type { Candle, CandleSource } from "../src/shared/candle.js"
-import { createDatabase, migrateDatabase, type Database } from "../src/server/db/client.js"
-import { CandleStore } from "../src/server/data/candle-store.js"
-import { FundingStore } from "../src/server/data/funding-store.js"
-import { type FundingDataSource } from "../src/server/data/funding-data-source.js"
-import type { MarketDataAdapter } from "../src/server/data/market-data-adapter.js"
-import { SymbolSearchService } from "../src/server/data/symbol-search-service.js"
-import { YahooAdapter } from "../src/server/data/yahoo-adapter.js"
+import { type SymbolHit } from "../packages/shared/src/symbol-hit.js"
+import type { Candle, CandleSource } from "../packages/shared/src/candle.js"
+import { createDatabase, migrateDatabase, type Database } from "../apps/server/src/db/client.js"
+import { CandleStore } from "../apps/server/src/data/candle-store.js"
+import { FundingStore } from "../apps/server/src/data/funding-store.js"
+import { type FundingDataSource } from "../apps/server/src/data/funding-data-source.js"
+import type { MarketDataAdapter } from "../apps/server/src/data/market-data-adapter.js"
+import { SymbolSearchService } from "../apps/server/src/data/symbol-search-service.js"
+import { YahooAdapter } from "../apps/server/src/data/yahoo-adapter.js"
 
 // The yahoo client is constructed at module load inside the adapter, so
 // the stub has to replace the library module itself, before the import.

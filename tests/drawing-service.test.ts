@@ -3,17 +3,17 @@
 
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { type DrawingSet } from "../src/shared/drawing-set.js"
-import { defaultLayoutState } from "../src/shared/layout.js"
+import { type DrawingSet } from "../packages/shared/src/drawing-set.js"
+import { defaultLayoutState } from "../packages/shared/src/layout.js"
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/user-entity.js"
-import { DrawingService } from "../src/server/workspace/drawing-service.js"
-import { LayoutService } from "../src/server/workspace/layout-service.js"
+} from "../apps/server/src/db/client.js"
+import { UserEntity } from "../apps/server/src/db/user-entity.js"
+import { DrawingService } from "../apps/server/src/workspace/drawing-service.js"
+import { LayoutService } from "../apps/server/src/workspace/layout-service.js"
 
 let db: Database
 let layouts: LayoutService

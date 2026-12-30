@@ -4,12 +4,12 @@ import {
   PINE_PROTOCOL_VERSION,
   pineTableCellViewSchema,
   pineTableViewSchema,
-} from "../src/shared/pine.js"
-import { type PineCandle } from "../src/shared/pine-candle.js"
-import { type PineRunResult } from "../src/shared/pine-run-result.js"
-import { type PineTableView } from "../src/shared/pine-table-view.js"
-import { runPineScript } from "../src/shared/pine-runner.js"
-import { buildTableGrid, collectTableTabs } from "../src/web/pine/table-grid.js"
+} from "../packages/shared/src/pine.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
+import { type PineTableView } from "../packages/shared/src/pine-table-view.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
+import { buildTableGrid, collectTableTabs } from "../apps/web/src/pine/table-grid.js"
 
 function candles(count: number): PineCandle[] {
   return Array.from({ length: count }, (_, index) => ({

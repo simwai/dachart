@@ -6,8 +6,8 @@ import {
   parseDrawingSet,
   positionLabelText,
   type Drawing,
-} from "../src/shared/drawing.js"
-import { type DrawingView } from "../src/shared/drawing-view.js"
+} from "../packages/shared/src/drawing.js"
+import { type DrawingView } from "../packages/shared/src/drawing-view.js"
 
 const T0 = 1_699_996_400
 const A1_MS = 1_699_996_760_000

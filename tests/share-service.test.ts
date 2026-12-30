@@ -6,19 +6,19 @@
 
 import { beforeAll, describe, expect, it } from "vitest"
 
-import type { LayoutState } from "../src/shared/layout.js"
-import { resolveShareBaseUrl, type PublishShareSnapshotRequest } from "../src/shared/share.js"
+import type { LayoutState } from "../packages/shared/src/layout.js"
+import { resolveShareBaseUrl, type PublishShareSnapshotRequest } from "../packages/shared/src/share.js"
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/user-entity.js"
-import { LayoutService } from "../src/server/workspace/layout-service.js"
-import { ScriptService } from "../src/server/workspace/script-service.js"
-import { ScriptGrantService } from "../src/server/workspace/script-grant-service.js"
-import { ShareService } from "../src/server/workspace/share-service.js"
+} from "../apps/server/src/db/client.js"
+import { UserEntity } from "../apps/server/src/db/user-entity.js"
+import { LayoutService } from "../apps/server/src/workspace/layout-service.js"
+import { ScriptService } from "../apps/server/src/workspace/script-service.js"
+import { ScriptGrantService } from "../apps/server/src/workspace/script-grant-service.js"
+import { ShareService } from "../apps/server/src/workspace/share-service.js"
 
 const SOURCE = '//@version=5\nindicator("Secret Sauce")\nsecretLength = 42\nplot(close)\n'
 

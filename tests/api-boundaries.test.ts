@@ -4,8 +4,8 @@ import {
   parseStreamClientMessage,
   parseStreamServerMessage,
   problemBodySchema,
-} from "../src/shared/api-types.js"
-import { parseBreakpointMap } from "../src/web/stores/pine-debug-store.js"
+} from "../packages/shared/src/api-types.js"
+import { parseBreakpointMap } from "../apps/web/src/stores/pine-debug-store.js"
 
 describe("parseStreamClientMessage", () => {
   it("accepts a subscribe message", () => {

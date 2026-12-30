@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { type PineCandle } from "../src/shared/pine-candle.js"
-import { buildFolds } from "../src/shared/wfo.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { buildFolds } from "../packages/shared/src/wfo.js"
 
 const DAY_MS = 86_400_000
 const START_MS = Date.UTC(2024, 0, 1)

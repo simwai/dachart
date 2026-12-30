@@ -5,7 +5,7 @@ import tseslint from "typescript-eslint"
 // Prettier owns formatting; ESLint owns correctness only.
 export default tseslint.config(
   {
-    ignores: ["dist/**", "dist-server/**", "node_modules/**", "data/**"],
+    ignores: ["**/dist/**", "**/dist-server/**", "**/node_modules/**", "data/**"],
   },
   ...tseslint.configs.recommended,
   ...pluginVue.configs["flat/recommended"],

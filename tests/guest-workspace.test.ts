@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { defaultLayoutState } from "../src/shared/layout.js"
+import { defaultLayoutState } from "../packages/shared/src/layout.js"
 import {
   clearGuestWorkspace,
   deleteGuestLayout,
@@ -12,7 +12,7 @@ import {
   setGuestDrawings,
   upsertGuestLayout,
   type GuestWorkspace,
-} from "../src/web/guest/guest-workspace.js"
+} from "../apps/web/src/guest/guest-workspace.js"
 
 class FakeStorage {
   private _map = new Map<string, string>()

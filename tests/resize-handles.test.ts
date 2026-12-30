@@ -10,11 +10,11 @@ import { describe, expect, it } from "vitest"
 // row, never through a taller bar.
 
 const chartPane = readFileSync(
-  new URL("../src/web/components/chart-pane.vue", import.meta.url),
+  new URL("../apps/web/src/components/chart-pane.vue", import.meta.url),
   "utf8",
 )
 const bottomPanel = readFileSync(
-  new URL("../src/web/components/bottom-panel.vue", import.meta.url),
+  new URL("../apps/web/src/components/bottom-panel.vue", import.meta.url),
   "utf8",
 )
 

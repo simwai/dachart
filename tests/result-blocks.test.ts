@@ -5,21 +5,21 @@ import {
   computeOutlierStats,
   computeRunSpan,
   resolveGateVariants,
-} from "../src/shared/result-blocks.js"
+} from "../packages/shared/src/result-blocks.js"
 import {
   pushResultRequestSchema,
   resultSummaryViewSchema,
   type PushResultRequest,
   type ResultTrade,
-} from "../src/shared/results.js"
+} from "../packages/shared/src/results.js"
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/user-entity.js"
-import { ResultService } from "../src/server/mcp/result-service.js"
+} from "../apps/server/src/db/client.js"
+import { UserEntity } from "../apps/server/src/db/user-entity.js"
+import { ResultService } from "../apps/server/src/mcp/result-service.js"
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000

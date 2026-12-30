@@ -1,11 +1,11 @@
 import { ok, type Result } from "super-result"
 import { describe, expect, it } from "vitest"
 
-import { type SymbolHit } from "../src/shared/symbol-hit.js"
-import type { Candle, CandleSource } from "../src/shared/candle.js"
-import type { MarketDataAdapter } from "../src/server/data/market-data-adapter.js"
-import { rankSymbolHits } from "../src/server/data/symbol-matching.js"
-import { SymbolSearchService } from "../src/server/data/symbol-search-service.js"
+import { type SymbolHit } from "../packages/shared/src/symbol-hit.js"
+import type { Candle, CandleSource } from "../packages/shared/src/candle.js"
+import type { MarketDataAdapter } from "../apps/server/src/data/market-data-adapter.js"
+import { rankSymbolHits } from "../apps/server/src/data/symbol-matching.js"
+import { SymbolSearchService } from "../apps/server/src/data/symbol-search-service.js"
 
 // The fixtures mirror the live catalogues' shapes: local sources
 // label every hit as a pair and rank with the shared local ranking

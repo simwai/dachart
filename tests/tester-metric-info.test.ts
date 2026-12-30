@@ -5,8 +5,8 @@
 // not a score of its own), in both languages.
 import { describe, expect, it } from "vitest"
 
-import de from "../src/web/i18n/locales/de/tester.js"
-import en from "../src/web/i18n/locales/en/tester.js"
+import de from "../apps/web/src/i18n/locales/de/tester.js"
+import en from "../apps/web/src/i18n/locales/en/tester.js"
 
 describe("tester metric info coverage", () => {
   for (const [name, locale] of [

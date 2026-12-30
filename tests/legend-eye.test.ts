@@ -12,10 +12,10 @@ import { describe, expect, it } from "vitest"
 // drawing filter disappears, and if the retired tester-driven
 // blending ever comes back.
 
-const CHART_PANE = readFileSync(join(process.cwd(), "src/web/components/chart-pane.vue"), "utf8")
-const SUB_PANE = readFileSync(join(process.cwd(), "src/web/components/sub-pane-chart.vue"), "utf8")
+const CHART_PANE = readFileSync(join(process.cwd(), "apps/web/src/components/chart-pane.vue"), "utf8")
+const SUB_PANE = readFileSync(join(process.cwd(), "apps/web/src/components/sub-pane-chart.vue"), "utf8")
 const BOTTOM_PANEL = readFileSync(
-  join(process.cwd(), "src/web/components/bottom-panel.vue"),
+  join(process.cwd(), "apps/web/src/components/bottom-panel.vue"),
   "utf8",
 )
 
@@ -45,7 +45,7 @@ describe("legend eye (chart pane)", () => {
     // The re-run lives in the pane's study-settings composable since
     // the chart-pane split; the carry-over is pinned there.
     const settings = readFileSync(
-      join(process.cwd(), "src/web/composables/use-study-settings.ts"),
+      join(process.cwd(), "apps/web/src/composables/use-study-settings.ts"),
       "utf8",
     )
     expect(settings).toContain("entry.hidden !== undefined ? { hidden: entry.hidden } : {}")

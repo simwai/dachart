@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import type { Candle } from "../src/shared/candle.js"
-import { toHeikinAshi } from "../src/shared/heikin-ashi.js"
+import type { Candle } from "../packages/shared/src/candle.js"
+import { toHeikinAshi } from "../packages/shared/src/heikin-ashi.js"
 
 function candle(timeMs: number, open: number, high: number, low: number, close: number): Candle {
   return {

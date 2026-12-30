@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { type SymbolHit } from "../src/shared/symbol-hit.js"
+import { type SymbolHit } from "../packages/shared/src/symbol-hit.js"
 import {
   damerauLevenshtein,
   nameMatchTier,
   rankSymbolHits,
   sortSymbolHits,
   symbolMatchTier,
-} from "../src/server/data/symbol-matching.js"
+} from "../apps/server/src/data/symbol-matching.js"
 
 function hit(symbolId: string): SymbolHit {
   return { symbolId, source: "bybit", label: symbolId }

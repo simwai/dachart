@@ -4,9 +4,9 @@
 
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { createDatabase, migrateDatabase, type Database } from "../src/server/db/client.js"
-import { RoadmapService } from "../src/server/workspace/roadmap-service.js"
-import { ROADMAP_FEATURES } from "../src/shared/roadmap.js"
+import { createDatabase, migrateDatabase, type Database } from "../apps/server/src/db/client.js"
+import { RoadmapService } from "../apps/server/src/workspace/roadmap-service.js"
+import { ROADMAP_FEATURES } from "../packages/shared/src/roadmap.js"
 
 let roadmap: RoadmapService
 

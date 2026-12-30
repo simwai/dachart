@@ -1,9 +1,9 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { Candle } from "../src/shared/candle.js"
-import type { Drawing } from "../src/shared/drawing.js"
-import type { PaneState } from "../src/shared/layout.js"
+import type { Candle } from "../packages/shared/src/candle.js"
+import type { Drawing } from "../packages/shared/src/drawing.js"
+import type { PaneState } from "../packages/shared/src/layout.js"
 import {
   barIndexAtOrBefore,
   barsAfterCutoff,
@@ -13,7 +13,7 @@ import {
   stepBackCutoff,
   stepForwardCutoff,
   truncateCandles,
-} from "../src/web/pine/replay"
+} from "../apps/web/src/pine/replay"
 
 const HOUR = 3_600_000
 const T0 = 1_700_000_000_000
@@ -142,17 +142,17 @@ const harness = vi.hoisted(() => ({
   bars: [] as Candle[],
 }))
 
-vi.mock("../src/web/stores/layout-store", () => ({
+vi.mock("../apps/web/src/stores/layout-store", () => ({
   useLayoutStore: () => ({ panes: harness.panes }),
 }))
 
-vi.mock("../src/web/stores/market-store", () => ({
+vi.mock("../apps/web/src/stores/market-store", () => ({
   useMarketStore: () => ({
     seriesFor: (): readonly Candle[] => harness.bars,
   }),
 }))
 
-import { useReplayStore } from "../src/web/stores/replay-store"
+import { useReplayStore } from "../apps/web/src/stores/replay-store"
 
 describe("replay store", () => {
   beforeEach(() => {

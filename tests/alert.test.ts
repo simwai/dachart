@@ -1,18 +1,18 @@
 import { err, ok, type Result } from "super-result"
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { crossedLevel, lastClosedPair } from "../src/shared/alert.js"
-import type { Candle } from "../src/shared/candle.js"
-import { AlertEvaluator } from "../src/server/data/alert-evaluator.js"
+import { crossedLevel, lastClosedPair } from "../packages/shared/src/alert.js"
+import type { Candle } from "../packages/shared/src/candle.js"
+import { AlertEvaluator } from "../apps/server/src/data/alert-evaluator.js"
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/user-entity.js"
-import { AlertService } from "../src/server/workspace/alert-service.js"
-import { type PageRequest } from "../src/server/workspace/page-request.js"
+} from "../apps/server/src/db/client.js"
+import { UserEntity } from "../apps/server/src/db/user-entity.js"
+import { AlertService } from "../apps/server/src/workspace/alert-service.js"
+import { type PageRequest } from "../apps/server/src/workspace/page-request.js"
 
 const HOUR_MS = 3_600_000
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }

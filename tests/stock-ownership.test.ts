@@ -3,42 +3,42 @@ import type { Server } from "node:http"
 import { err, ok, type Result } from "super-result"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { type InsiderTransaction } from "../src/shared/insider-transaction.js"
-import { type StockOwnershipData } from "../src/shared/stock-ownership-data.js"
-import { type StockOwnershipResponse } from "../src/shared/stock-ownership-response.js"
-import { summariseInsiderNet } from "../src/shared/stock-ownership.js"
-import { createApiServer } from "../src/server/api/http-server.js"
-import { AuthService } from "../src/server/auth/auth-service.js"
-import { PasswordResetService } from "../src/server/auth/password-reset-service.js"
-import { createDatabase, migrateDatabase, type Database } from "../src/server/db/client.js"
-import { BybitAdapter } from "../src/server/data/bybit-adapter.js"
-import { CandleStore } from "../src/server/data/candle-store.js"
-import { FundingStore } from "../src/server/data/funding-store.js"
-import { LiveStream } from "../src/server/data/live-stream.js"
-import type { MarketDataAdapter } from "../src/server/data/market-data-adapter.js"
-import { ScriptAlertRunner } from "../src/server/data/script-alert-runner.js"
-import { StockFundamentalsService } from "../src/server/data/stock-fundamentals-service.js"
-import { StockOwnershipService } from "../src/server/data/stock-ownership-service.js"
-import { type StockOwnershipSource } from "../src/server/data/stock-ownership-source.js"
-import { StockScoreService } from "../src/server/data/stock-score-service.js"
-import { SymbolSearchService } from "../src/server/data/symbol-search-service.js"
-import { YahooAdapter } from "../src/server/data/yahoo-adapter.js"
-import { LogMailer } from "../src/server/mail/log-mailer.js"
-import { ApiTokenService } from "../src/server/mcp/api-token-service.js"
-import { LayoutManagementService } from "../src/server/mcp/layout-management-service.js"
-import { PendingViewService } from "../src/server/mcp/pending-view-service.js"
-import { ResultService } from "../src/server/mcp/result-service.js"
-import { SeriesPlotService } from "../src/server/mcp/series-plot-service.js"
-import { AlertService } from "../src/server/workspace/alert-service.js"
-import { DrawingService } from "../src/server/workspace/drawing-service.js"
-import { FeedbackService } from "../src/server/workspace/feedback-service.js"
-import { LayoutService } from "../src/server/workspace/layout-service.js"
-import { RoadmapService } from "../src/server/workspace/roadmap-service.js"
-import { ScriptAlertService } from "../src/server/workspace/script-alert-service.js"
-import { ScriptGrantService } from "../src/server/workspace/script-grant-service.js"
-import { ScriptService } from "../src/server/workspace/script-service.js"
-import { ShareService } from "../src/server/workspace/share-service.js"
-import { WatchlistService } from "../src/server/workspace/watchlist-service.js"
+import { type InsiderTransaction } from "../packages/shared/src/insider-transaction.js"
+import { type StockOwnershipData } from "../packages/shared/src/stock-ownership-data.js"
+import { type StockOwnershipResponse } from "../packages/shared/src/stock-ownership-response.js"
+import { summariseInsiderNet } from "../packages/shared/src/stock-ownership.js"
+import { createApiServer } from "../apps/server/src/api/http-server.js"
+import { AuthService } from "../apps/server/src/auth/auth-service.js"
+import { PasswordResetService } from "../apps/server/src/auth/password-reset-service.js"
+import { createDatabase, migrateDatabase, type Database } from "../apps/server/src/db/client.js"
+import { BybitAdapter } from "../apps/server/src/data/bybit-adapter.js"
+import { CandleStore } from "../apps/server/src/data/candle-store.js"
+import { FundingStore } from "../apps/server/src/data/funding-store.js"
+import { LiveStream } from "../apps/server/src/data/live-stream.js"
+import type { MarketDataAdapter } from "../apps/server/src/data/market-data-adapter.js"
+import { ScriptAlertRunner } from "../apps/server/src/data/script-alert-runner.js"
+import { StockFundamentalsService } from "../apps/server/src/data/stock-fundamentals-service.js"
+import { StockOwnershipService } from "../apps/server/src/data/stock-ownership-service.js"
+import { type StockOwnershipSource } from "../apps/server/src/data/stock-ownership-source.js"
+import { StockScoreService } from "../apps/server/src/data/stock-score-service.js"
+import { SymbolSearchService } from "../apps/server/src/data/symbol-search-service.js"
+import { YahooAdapter } from "../apps/server/src/data/yahoo-adapter.js"
+import { LogMailer } from "../apps/server/src/mail/log-mailer.js"
+import { ApiTokenService } from "../apps/server/src/mcp/api-token-service.js"
+import { LayoutManagementService } from "../apps/server/src/mcp/layout-management-service.js"
+import { PendingViewService } from "../apps/server/src/mcp/pending-view-service.js"
+import { ResultService } from "../apps/server/src/mcp/result-service.js"
+import { SeriesPlotService } from "../apps/server/src/mcp/series-plot-service.js"
+import { AlertService } from "../apps/server/src/workspace/alert-service.js"
+import { DrawingService } from "../apps/server/src/workspace/drawing-service.js"
+import { FeedbackService } from "../apps/server/src/workspace/feedback-service.js"
+import { LayoutService } from "../apps/server/src/workspace/layout-service.js"
+import { RoadmapService } from "../apps/server/src/workspace/roadmap-service.js"
+import { ScriptAlertService } from "../apps/server/src/workspace/script-alert-service.js"
+import { ScriptGrantService } from "../apps/server/src/workspace/script-grant-service.js"
+import { ScriptService } from "../apps/server/src/workspace/script-service.js"
+import { ShareService } from "../apps/server/src/workspace/share-service.js"
+import { WatchlistService } from "../apps/server/src/workspace/watchlist-service.js"
 
 // The yahoo client is constructed at module load inside the adapter, so
 // the stub has to replace the library module itself, before the import.
@@ -323,14 +323,14 @@ describe("StockOwnershipService", () => {
 
 describe("ownership view model", () => {
   it("signs the net share balance and leaves zero unsigned", async () => {
-    const { formatNetShares } = await import("../src/web/stock-ownership.js")
+    const { formatNetShares } = await import("../apps/web/src/stock-ownership.js")
     expect(formatNetShares(1480)).toBe("+1,480")
     expect(formatNetShares(-1480)).toBe("−1,480")
     expect(formatNetShares(0)).toBe("0")
   })
 
   it("formats stakes as percents and position changes as signed percents", async () => {
-    const { formatPositionChange, formatStake } = await import("../src/web/stock-ownership.js")
+    const { formatPositionChange, formatStake } = await import("../apps/web/src/stock-ownership.js")
     expect(formatStake(0.0796)).toBe("7.96%")
     expect(formatStake(null)).toBeUndefined()
     expect(formatPositionChange(0.1372)).toBe("+13.72%")
@@ -340,7 +340,7 @@ describe("ownership view model", () => {
 
   it("dashes the fields the source did not carry", async () => {
     const { formatFullShareCount, formatMoneyAmount, formatShareCount } =
-      await import("../src/web/stock-ownership.js")
+      await import("../apps/web/src/stock-ownership.js")
     expect(formatFullShareCount(null)).toBeUndefined()
     expect(formatMoneyAmount(null)).toBeUndefined()
     expect(formatShareCount(null)).toBeUndefined()

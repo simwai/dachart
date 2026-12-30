@@ -1,6 +1,6 @@
 // STERN is Simon's own score and exists nowhere else, so its dialog
 // must show the full formula, not prose. These guards pin the formula
-// listing (src/web/stern-formula.ts) so it cannot silently regress:
+// listing (apps/web/src/stern-formula.ts) so it cannot silently regress:
 // every step must render in KaTeX, carry its defining fragments in
 // the defined order, have a legend and zero-rule text in both
 // locales, be wired into the tester dialog, and appear verbatim in
@@ -13,13 +13,13 @@ import { describe, expect, it } from "vitest"
 
 import guideDe from "../docs/user-guide.de.md?raw"
 import guideEn from "../docs/user-guide.en.md?raw"
-import de from "../src/web/i18n/locales/de/tester.js"
-import en from "../src/web/i18n/locales/en/tester.js"
+import de from "../apps/web/src/i18n/locales/de/tester.js"
+import en from "../apps/web/src/i18n/locales/en/tester.js"
 import {
   STERN_FORMULA_STEPS,
   STERN_LEGEND_ENTRIES,
   STERN_ZERO_RULE_KEYS,
-} from "../src/web/stern-formula.js"
+} from "../apps/web/src/stern-formula.js"
 
 function sourceFile(relative: string): string {
   return readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8")
@@ -79,10 +79,10 @@ describe("STERN formula listing", () => {
   })
 
   it("is wired into the tester dialog, not just present in a data file", () => {
-    const tester = sourceFile("../src/web/components/strategy-tester.vue")
+    const tester = sourceFile("../apps/web/src/components/strategy-tester.vue")
     expect(tester).toContain("SternFormula")
     expect(tester).toContain('formula: "stern"')
-    const component = sourceFile("../src/web/components/stern-formula.vue")
+    const component = sourceFile("../apps/web/src/components/stern-formula.vue")
     expect(component).toContain("renderToString")
     expect(component).toContain('data-testid="tester-stern-formula"')
   })
