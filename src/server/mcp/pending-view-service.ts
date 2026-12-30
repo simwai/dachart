@@ -3,7 +3,7 @@ import { IsNull, type Repository } from "typeorm"
 
 import type { OpenChartRequest, PendingViewView } from "../../shared/results.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { PendingViewEntity } from "../db/entities.js"
+import { PendingViewEntity } from "../db/pending-view-entity.js"
 import { HttpProblem } from "../errors.js"
 
 // An open-chart intent is a queue of one: only the newest unconsumed

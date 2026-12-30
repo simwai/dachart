@@ -18,7 +18,7 @@ import {
   migrateDatabase,
   type Database,
 } from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/entities.js"
+import { UserEntity } from "../src/server/db/user-entity.js"
 import { ResultService } from "../src/server/mcp/result-service.js"
 
 const HOUR_MS = 3_600_000

@@ -14,7 +14,7 @@ import {
   migrateDatabase,
   type Database,
 } from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/entities.js"
+import { UserEntity } from "../src/server/db/user-entity.js"
 import { LayoutService } from "../src/server/workspace/layout-service.js"
 import { ScriptService } from "../src/server/workspace/script-service.js"
 import { ScriptGrantService } from "../src/server/workspace/script-grant-service.js"

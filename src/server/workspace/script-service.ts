@@ -4,12 +4,10 @@ import { err, ok, type Result } from "super-result"
 import { In, LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
-import {
-  ScriptAlertEntity,
-  ScriptAlertTriggerEntity,
-  ScriptEntity,
-  ScriptGrantEntity,
-} from "../db/entities.js"
+import { ScriptAlertEntity } from "../db/script-alert-entity.js"
+import { ScriptAlertTriggerEntity } from "../db/script-alert-trigger-entity.js"
+import { ScriptEntity } from "../db/script-entity.js"
+import { ScriptGrantEntity } from "../db/script-grant-entity.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 

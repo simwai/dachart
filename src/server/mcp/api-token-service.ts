@@ -3,7 +3,7 @@ import type { Repository } from "typeorm"
 
 import type { ApiTokenView, CreateApiTokenResponse } from "../../shared/results.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { ApiTokenEntity } from "../db/entities.js"
+import { ApiTokenEntity } from "../db/api-token-entity.js"
 import { HttpProblem } from "../errors.js"
 import { generateApiToken, hashApiToken } from "./api-token.js"
 

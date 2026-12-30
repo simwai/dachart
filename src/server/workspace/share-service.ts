@@ -14,12 +14,10 @@ import {
   type PublishShareSnapshotRequest,
 } from "../../shared/share.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import {
-  DrawingEntity,
-  LayoutEntity,
-  LayoutShareEntity,
-  ShareSnapshotEntity,
-} from "../db/entities.js"
+import { DrawingEntity } from "../db/drawing-entity.js"
+import { LayoutEntity } from "../db/layout-entity.js"
+import { LayoutShareEntity } from "../db/layout-share-entity.js"
+import { ShareSnapshotEntity } from "../db/share-snapshot-entity.js"
 import { HttpProblem } from "../errors.js"
 import type { LayoutService } from "./layout-service.js"
 import { generateShareToken, hashShareToken, isShareToken } from "./share-token.js"

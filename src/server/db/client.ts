@@ -2,30 +2,28 @@ import "reflect-metadata"
 
 import { DataSource } from "typeorm"
 
-import {
-  AlertTriggerEntity,
-  ApiTokenEntity,
-  CandleEntity,
-  DrawingEntity,
-  FundingRateEntity,
-  LayoutEntity,
-  FeedbackEntity,
-  LayoutShareEntity,
-  PasswordResetTokenEntity,
-  PendingViewEntity,
-  PriceAlertEntity,
-  RefreshSessionEntity,
-  ResultPackageEntity,
-  RoadmapVoteEntity,
-  ScriptEntity,
-  ScriptAlertEntity,
-  ScriptAlertTriggerEntity,
-  ScriptGrantEntity,
-  SeriesPlotEntity,
-  ShareSnapshotEntity,
-  UserEntity,
-  WatchlistItemEntity,
-} from "./entities.js"
+import { AlertTriggerEntity } from "./alert-trigger-entity.js"
+import { ApiTokenEntity } from "./api-token-entity.js"
+import { CandleEntity } from "./candle-entity.js"
+import { DrawingEntity } from "./drawing-entity.js"
+import { FundingRateEntity } from "./funding-rate-entity.js"
+import { LayoutEntity } from "./layout-entity.js"
+import { FeedbackEntity } from "./feedback-entity.js"
+import { LayoutShareEntity } from "./layout-share-entity.js"
+import { PasswordResetTokenEntity } from "./password-reset-token-entity.js"
+import { PendingViewEntity } from "./pending-view-entity.js"
+import { PriceAlertEntity } from "./price-alert-entity.js"
+import { RefreshSessionEntity } from "./refresh-session-entity.js"
+import { ResultPackageEntity } from "./result-package-entity.js"
+import { RoadmapVoteEntity } from "./roadmap-vote-entity.js"
+import { ScriptEntity } from "./script-entity.js"
+import { ScriptAlertEntity } from "./script-alert-entity.js"
+import { ScriptAlertTriggerEntity } from "./script-alert-trigger-entity.js"
+import { ScriptGrantEntity } from "./script-grant-entity.js"
+import { SeriesPlotEntity } from "./series-plot-entity.js"
+import { ShareSnapshotEntity } from "./share-snapshot-entity.js"
+import { UserEntity } from "./user-entity.js"
+import { WatchlistItemEntity } from "./watchlist-item-entity.js"
 import { InitialSchema1797984000000 } from "./migrations/1797984000000-InitialSchema.js"
 import { RefreshSession1798070400000 } from "./migrations/1798070400000-RefreshSession.js"
 import { McpIntegration1798156800000 } from "./migrations/1798156800000-McpIntegration.js"
@@ -39,6 +37,9 @@ import { RoadmapVotes1798761600000 } from "./migrations/1798761600000-RoadmapVot
 
 export type Database = DataSource
 
+// The entities carry columns and indexes only; the foreign key constraints
+// are created by the initial migration, so a migrated database and one
+// described by these entities agree column for column.
 const ENTITIES = [
   UserEntity,
   RefreshSessionEntity,

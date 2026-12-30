@@ -10,7 +10,7 @@ import {
   migrateDatabase,
   type Database,
 } from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/entities.js"
+import { UserEntity } from "../src/server/db/user-entity.js"
 import { LayoutService } from "../src/server/workspace/layout-service.js"
 import type { PageRequest } from "../src/server/workspace/pagination.js"
 import { WatchlistService } from "../src/server/workspace/watchlist-service.js"

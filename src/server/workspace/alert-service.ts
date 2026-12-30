@@ -3,7 +3,8 @@ import { MoreThan, type FindOptionsWhere, type Repository } from "typeorm"
 
 import type { AlertCondition } from "../../shared/alert.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { AlertTriggerEntity, PriceAlertEntity } from "../db/entities.js"
+import { AlertTriggerEntity } from "../db/alert-trigger-entity.js"
+import { PriceAlertEntity } from "../db/price-alert-entity.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 

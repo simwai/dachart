@@ -34,7 +34,10 @@ export default {
         ),
       )
     }
-    const result = await ctx.deps.roadmapService.castVote(parsed.data.featureId, parsed.data.voterId)
+    const result = await ctx.deps.roadmapService.castVote(
+      parsed.data.featureId,
+      parsed.data.voterId,
+    )
     if (!result.ok) {
       return result
     }

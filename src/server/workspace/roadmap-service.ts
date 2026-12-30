@@ -8,7 +8,7 @@ import {
   type RoadmapVoteResponse,
 } from "../../shared/roadmap.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { RoadmapVoteEntity } from "../db/entities.js"
+import { RoadmapVoteEntity } from "../db/roadmap-vote-entity.js"
 import { HttpProblem } from "../errors.js"
 import { hashSecretToken } from "../secret-token.js"
 
@@ -73,9 +73,7 @@ export class RoadmapService {
       // Anything else is the unexpected-failure problem, spelled out as
       // a value so it matches what the responder would have made of it.
       if (!isUniqueViolation(error)) {
-        return err(
-          new HttpProblem(500, "Internal Server Error", "An unexpected error occurred."),
-        )
+        return err(new HttpProblem(500, "Internal Server Error", "An unexpected error occurred."))
       }
       return ok({ featureId, votes: await this._countFor(featureId), counted: false })
     }

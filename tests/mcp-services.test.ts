@@ -15,7 +15,7 @@ import {
   migrateDatabase,
   type Database,
 } from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/entities.js"
+import { UserEntity } from "../src/server/db/user-entity.js"
 import { ApiTokenService } from "../src/server/mcp/api-token-service.js"
 import { PendingViewService } from "../src/server/mcp/pending-view-service.js"
 import { ResultService } from "../src/server/mcp/result-service.js"

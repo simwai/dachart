@@ -3,7 +3,7 @@ import { MoreThan, type FindOptionsWhere, type Repository } from "typeorm"
 
 import type { SymbolRef } from "../../shared/candle.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { WatchlistItemEntity } from "../db/entities.js"
+import { WatchlistItemEntity } from "../db/watchlist-item-entity.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 

@@ -3,7 +3,8 @@ import { LessThan, type FindOptionsWhere, type Repository } from "typeorm"
 
 import type { FeedbackCategory } from "../../shared/api-types.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { FeedbackEntity, UserEntity } from "../db/entities.js"
+import { FeedbackEntity } from "../db/feedback-entity.js"
+import { UserEntity } from "../db/user-entity.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 

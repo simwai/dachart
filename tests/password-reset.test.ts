@@ -10,7 +10,7 @@ import { ok, type Result } from "super-result"
 import { AuthService } from "../src/server/auth/auth-service.js"
 import { PasswordResetService } from "../src/server/auth/password-reset-service.js"
 import { createDatabase, migrateDatabase, type Database } from "../src/server/db/client.js"
-import { PasswordResetTokenEntity } from "../src/server/db/entities.js"
+import { PasswordResetTokenEntity } from "../src/server/db/password-reset-token-entity.js"
 import type { Mailer, OutgoingMail } from "../src/server/mail/mailer.js"
 
 const EMAIL = "reset@example.com"

@@ -11,7 +11,7 @@ import {
   migrateDatabase,
   type Database,
 } from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/entities.js"
+import { UserEntity } from "../src/server/db/user-entity.js"
 import { ScriptAlertService } from "../src/server/workspace/script-alert-service.js"
 import { ScriptService, type ScriptRecord } from "../src/server/workspace/script-service.js"
 import type { PageRequest } from "../src/server/workspace/pagination.js"

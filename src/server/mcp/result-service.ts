@@ -14,7 +14,8 @@ import {
   type ResultSummaryView,
 } from "../../shared/results.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { ResultPackageEntity, SeriesPlotEntity } from "../db/entities.js"
+import { ResultPackageEntity } from "../db/result-package-entity.js"
+import { SeriesPlotEntity } from "../db/series-plot-entity.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "../workspace/pagination.js"
 

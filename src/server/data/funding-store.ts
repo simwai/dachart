@@ -4,7 +4,7 @@ import { Between, type Repository } from "typeorm"
 import type { FundingRatePoint } from "../../shared/api-types.js"
 import type { CandleSource } from "../../shared/candle.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { FundingRateEntity } from "../db/entities.js"
+import { FundingRateEntity } from "../db/funding-rate-entity.js"
 
 export interface FundingDataSource {
   fetchFundingHistory(

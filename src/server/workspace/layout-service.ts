@@ -3,7 +3,9 @@ import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
 import { parseLayoutState, type LayoutState } from "../../shared/layout.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { LayoutEntity, LayoutShareEntity, ShareSnapshotEntity } from "../db/entities.js"
+import { LayoutEntity } from "../db/layout-entity.js"
+import { LayoutShareEntity } from "../db/layout-share-entity.js"
+import { ShareSnapshotEntity } from "../db/share-snapshot-entity.js"
 import { HttpProblem } from "../errors.js"
 import { cutPage, type Page, type PageRequest } from "./pagination.js"
 

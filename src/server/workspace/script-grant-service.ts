@@ -3,7 +3,9 @@ import { IsNull, type Repository } from "typeorm"
 
 import type { ScriptAccessLevel, ScriptGrantLevel, ScriptGrantView } from "../../shared/share.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { ScriptEntity, ScriptGrantEntity, UserEntity } from "../db/entities.js"
+import { ScriptEntity } from "../db/script-entity.js"
+import { ScriptGrantEntity } from "../db/script-grant-entity.js"
+import { UserEntity } from "../db/user-entity.js"
 import { HttpProblem } from "../errors.js"
 
 function toView(row: ScriptGrantEntity, granteeEmail: string): ScriptGrantView {

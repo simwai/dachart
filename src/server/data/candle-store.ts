@@ -9,7 +9,7 @@ import {
   type CandleSource,
 } from "../../shared/candle.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { CandleEntity } from "../db/entities.js"
+import { CandleEntity } from "../db/candle-entity.js"
 import type { MarketDataAdapter } from "./market-data-adapter.js"
 
 const STOCK_FRESH_MS = 24 * 60 * 60 * 1000

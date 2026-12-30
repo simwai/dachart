@@ -2,7 +2,8 @@ import { err, ok, type Result } from "super-result"
 import type { Repository } from "typeorm"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
-import { RefreshSessionEntity, UserEntity } from "../db/entities.js"
+import { RefreshSessionEntity } from "../db/refresh-session-entity.js"
+import { UserEntity } from "../db/user-entity.js"
 import { HttpProblem } from "../errors.js"
 import { hashPassword, verifyPassword } from "./password.js"
 import {
