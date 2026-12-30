@@ -10,6 +10,7 @@ import { loadConfig } from "./config.js"
 import { createDatabase, migrateDatabase } from "./db/client.js"
 import { AlertEvaluator } from "./data/alert-evaluator.js"
 import { ScriptAlertEvaluator } from "./data/script-alert-evaluator.js"
+import { PineHostDataService } from "./data/pine-host-data.js"
 import { ScriptAlertRunner } from "./data/script-alert-runner.js"
 import { BybitAdapter } from "./data/bybit-adapter.js"
 import { CandleStore } from "./data/candle-store.js"
@@ -124,6 +125,7 @@ async function start(): Promise<void> {
     scriptAlertService,
     scriptAlertRunner,
     candleStore,
+    new PineHostDataService(candleStore),
   )
 
   const server = createApiServer({

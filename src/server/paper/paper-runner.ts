@@ -5,12 +5,15 @@ import type { Candle } from "../../shared/candle.js"
 import {
   PINE_PROTOCOL_VERSION,
   toPineTimeframe,
+  type PineHostData,
   type PineInputValue,
   type PineInputView,
   type PinePropertyView,
   type PineRunResult,
 } from "../../shared/pine.js"
+import { parseMissingSecurities } from "../../shared/pine-host-data.js"
 import { runPineScript, toInputView, toPropertyView } from "../../shared/pine-runner.js"
+import type { PineHostChartContext, PineHostDataService } from "../data/pine-host-data.js"
 import type { TesterProperties } from "../../shared/tester-properties.js"
 import { toPropertyOverrideRecord } from "../../shared/tester-properties.js"
 
@@ -60,6 +63,7 @@ export function runStrategy(
   candles: readonly Candle[],
   inputs: Readonly<Record<string, PineInputValue>>,
   properties: TesterProperties,
+  hostData?: PineHostData,
 ): Result<PineRunResult, Error> {
   const pineTimeframe = toPineTimeframe(timeframe)
   if (pineTimeframe === undefined) {
@@ -81,6 +85,48 @@ export function runStrategy(
       })),
       inputs,
       properties: toPropertyOverrideRecord(properties),
+      ...(hostData !== undefined ? { hostData } : {}),
     }),
   )
+}
+
+/**
+ * The two-pass form of `runStrategy`: a first run reports which
+ * `request.security` series the host never supplied, the host-data
+ * service fetches exactly those, and a second run computes with
+ * them. A script that asks for nothing external costs exactly the
+ * one run it always cost.
+ */
+export async function runStrategyWithHostData(
+  source: string,
+  symbolId: string,
+  timeframe: string,
+  candles: readonly Candle[],
+  inputs: Readonly<Record<string, PineInputValue>>,
+  properties: TesterProperties,
+  hostDataService: PineHostDataService | undefined,
+  chartSource?: Candle["source"],
+): Promise<Result<PineRunResult, Error>> {
+  const first = runStrategy(source, symbolId, timeframe, candles, inputs, properties)
+  if (!first.ok || hostDataService === undefined) {
+    return first
+  }
+  const missing = parseMissingSecurities(first.value.warnings)
+  const firstCandle = candles[0]
+  const lastCandle = candles[candles.length - 1]
+  if (missing.length === 0 || firstCandle === undefined || lastCandle === undefined) {
+    return first
+  }
+  const chart: PineHostChartContext = {
+    symbolId,
+    timeframe,
+    ...(chartSource !== undefined ? { source: chartSource } : {}),
+    firstTimeMs: firstCandle.timeMs,
+    lastTimeMs: lastCandle.timeMs,
+  }
+  const hostData = await hostDataService.fetchSecurities(missing, chart)
+  if (hostData.securities === undefined || hostData.securities.length === 0) {
+    return first
+  }
+  return runStrategy(source, symbolId, timeframe, candles, inputs, properties, hostData)
 }

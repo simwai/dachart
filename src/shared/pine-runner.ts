@@ -40,6 +40,11 @@ import {
   type PineTradeView,
 } from "./pine.js"
 import {
+  maxBarsBackError,
+  maxBarsBackViolation,
+  withRequestDataLimitations,
+} from "./pine-host-data.js"
+import {
   effectivePropertyViews,
   filterPropertyOverrides,
   type TesterProperties,
@@ -396,7 +401,7 @@ function emptyResult(
     openPosition: undefined,
     summary: undefined,
     equity: [],
-    errors: compiled.errors.map(toErrorView),
+    errors: [...withRequestDataLimitations(compiled.errors.map(toErrorView))],
     warnings: [],
     logs: [],
     logsTotal: 0,
@@ -468,7 +473,7 @@ function projectResult(
         }
       : undefined,
     equity: result.equity.map((point) => ({ timeMs: point.time, equity: point.equity })),
-    errors: result.errors.map(toErrorView),
+    errors: [...withRequestDataLimitations(result.errors.map(toErrorView))],
     // The engine names every argument it does not implement and so
     // ignored; those belong with the run's other diagnostics instead
     // of being dropped here, or a script would silently lose the
@@ -496,6 +501,26 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
   const startedAt = Date.now()
   const session = new Session()
   session.setChart({ symbol: request.symbol, timeframe: request.timeframe })
+
+  // Host data goes in before compile: the session keeps the
+  // securities and rates and re-applies them to every run context,
+  // and the compile dry run already sees the currency rates. The
+  // engine keys securities by the exact spelling the script asks
+  // with, so the host supplies them under the requested spelling.
+  for (const security of request.hostData?.securities ?? []) {
+    session.provideData(
+      security.symbol,
+      security.timeframe,
+      security.candles.map((candle) => ({ ...candle })),
+    )
+  }
+  for (const rate of request.hostData?.currencyRates ?? []) {
+    session.provideCurrencyRate(
+      rate.from,
+      rate.to,
+      rate.samples.map((sample) => ({ ...sample })),
+    )
+  }
 
   const compiledAttempt = from(() =>
     session.compile(request.source, {
@@ -533,6 +558,16 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
 
   if (compiled.errors.some((error) => error.severity === "error")) {
     return emptyResult(compiled, startedAt, views)
+  }
+
+  // The max_bars_back floor: the engine's stub would let a constant
+  // read past a declared buffer return values TradingView refuses
+  // (RE10143), so the run is refused here instead — the static subset
+  // the app can prove without touching the engine.
+  const violation = maxBarsBackViolation(request.source)
+  if (violation !== undefined) {
+    const base = emptyResult(compiled, startedAt, views)
+    return { ...base, errors: [...base.errors, maxBarsBackError(violation)] }
   }
 
   // Overrides apply by engine input id; unknown ids are dropped rather
