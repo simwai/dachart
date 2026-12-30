@@ -1277,7 +1277,11 @@ function openAuth(mode: "sign-in" | "register"): void {
           @open-scripts="_pineOpen = true"
         >
           <template v-if="_isPhone" #header-lead>
-            <div class="relative">
+            <!-- Clicks inside the switcher must not bubble to the
+                 pane's activate handler: choosing another pane would
+                 be undone at once by the current pane re-activating
+                 itself. -->
+            <div class="relative" @click.stop>
               <AppButton
                 :icon="PhStack"
                 :tooltip="t('chart.pane.switchPane')"
