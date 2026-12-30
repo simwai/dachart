@@ -3,13 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EMA_CROSS_EXAMPLE } from "../src/web/pine/sample-scripts.js"
 import {
-  editorLoadForStudy,
   parseEditorSession,
   serializeEditorSession,
-  startingEditorSession,
-  usePineStore,
   type PineEditorSession,
-} from "../src/web/stores/pine-store.js"
+} from "../src/web/pine/editor-session.js"
+import { editorLoadForStudy, startingEditorSession, usePineStore } from "../src/web/stores/pine-store.js"
 
 class MemoryStorage {
   private readonly _values = new Map<string, string>()
