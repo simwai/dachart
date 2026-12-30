@@ -131,11 +131,11 @@ async function startInstanceAtFirstBar(userId = 7): Promise<string> {
     properties: { initial_capital: 10_000 },
   })
   if (!created.ok) {
-    throw new Error(`create failed: ${created.error.message}`)
+    throw new Error(`create failed: ${created.error.detail}`)
   }
   const started = await service.start(userId, created.value.id)
   if (!started.ok) {
-    throw new Error(`start failed: ${started.error.message}`)
+    throw new Error(`start failed: ${started.error.detail}`)
   }
   // The fixture starts the instance before the first signal bar: the
   // booking floor is the bar before the series, so every fixture

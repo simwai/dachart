@@ -80,7 +80,7 @@ describe("paper instance creation", () => {
     const service = makeService()
     const created = await service.create(11, { ...baseRequest, scriptId: "1" })
     if (!created.ok) {
-      throw new Error(`create failed: ${created.error.message}`)
+      throw new Error(`create failed: ${created.error.detail}`)
     }
     expect(created.value.status).toBe("stopped")
     expect(created.value.capital).toBe(5000)

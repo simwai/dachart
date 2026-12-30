@@ -86,7 +86,7 @@ async function createLayout(userId: number, name: string): Promise<string> {
     panes: [{ symbolId: "BTCUSDT", source: "bybit", timeframe: "4h", chartType: "candles" }],
   })
   if (!created.ok) {
-    throw new Error(`layout fixture failed: ${created.error.message}`)
+    throw new Error(`layout fixture failed: ${created.error.detail}`)
   }
   return created.value.id
 }
@@ -296,7 +296,7 @@ describe("addIndicator", () => {
     expect(seventh.ok).toBe(false)
     if (!seventh.ok) {
       expect(seventh.error.status).toBe(400)
-      expect(seventh.error.message).toContain("Maximum of 6 indicator panes reached")
+      expect(seventh.error.detail).toContain("Maximum of 6 indicator panes reached")
     }
     const overlay = await management.addIndicator(userA, {
       layoutId,
@@ -320,7 +320,7 @@ describe("addIndicator", () => {
     expect(applied.ok).toBe(false)
     if (!applied.ok) {
       expect(applied.error.title).toBe("Unknown Input")
-      expect(applied.error.message).toContain("input_0")
+      expect(applied.error.detail).toContain("input_0")
     }
   })
 
