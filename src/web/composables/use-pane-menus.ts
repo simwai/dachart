@@ -30,7 +30,6 @@ export interface PaneMenus {
   readonly overflowMenuAnchor: Ref<{ x: number; y: number }>
   readonly onOverflowToggle: (event: MouseEvent) => void
   readonly onOverflowChartType: (type: ChartType) => void
-  readonly onOverflowReplay: () => void
   readonly onOverflowFullscreen: () => void
   readonly onOverflowScreenshot: () => void
 }
@@ -38,7 +37,6 @@ export interface PaneMenus {
 export function usePaneMenus(options: {
   pane: () => PaneState
   onChartType: (type: ChartType) => void
-  onReplayToggle: () => void
   onScreenshot: () => Promise<void>
   onToggleFullscreen: () => void
 }): PaneMenus {
@@ -110,9 +108,11 @@ export function usePaneMenus(options: {
   const overflowMenuOpen = ref(false)
   const overflowMenuAnchor = ref<{ x: number; y: number }>({ x: 0, y: 0 })
 
-  // The phone header's overflow: the chart-type pair, bar replay,
-  // fullscreen and the chart-image save live here so the strip itself
-  // stays one row (Variant B) with as few controls as possible.
+  // The phone header's overflow: the chart types, fullscreen and the
+  // chart-image save live here so the strip itself stays one row
+  // (Variant B) with as few controls as possible. Bar replay is not a
+  // menu row: it is a mode with a visible on/off state, so the strip
+  // carries it as its own toggle button instead.
   // Anchored like the timeframe menu, but to the button's right edge --
   // the menu opens leftwards from the strip's last control.
   const OVERFLOW_MENU_WIDTH_PX = 208
@@ -133,11 +133,6 @@ export function usePaneMenus(options: {
   function onOverflowChartType(type: ChartType): void {
     overflowMenuOpen.value = false
     options.onChartType(type)
-  }
-
-  function onOverflowReplay(): void {
-    overflowMenuOpen.value = false
-    options.onReplayToggle()
   }
 
   function onOverflowFullscreen(): void {
@@ -165,7 +160,6 @@ export function usePaneMenus(options: {
     overflowMenuAnchor,
     onOverflowToggle,
     onOverflowChartType,
-    onOverflowReplay,
     onOverflowFullscreen,
     onOverflowScreenshot,
   }

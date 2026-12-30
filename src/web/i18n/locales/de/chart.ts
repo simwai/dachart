@@ -46,7 +46,7 @@ export default {
     chartType: "Charttyp",
     candles: "Kerzen",
     heikinAshi: "Heikin Ashi",
-    renko: "Renko · Pilot",
+    renko: "Renko",
     renkoBoxSize: "Boxgröße",
     displayOnlyNote: "Nur Anzeige — Skripte, Tester und Alerts rechnen auf Roh-Kerzen",
     barReplay: "Bar-Replay",

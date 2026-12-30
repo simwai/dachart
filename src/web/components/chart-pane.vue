@@ -137,13 +137,11 @@ const {
   overflowMenuAnchor: _overflowMenuAnchor,
   onOverflowToggle,
   onOverflowChartType,
-  onOverflowReplay,
   onOverflowFullscreen,
   onOverflowScreenshot,
 } = usePaneMenus({
   pane: () => props.pane,
   onChartType,
-  onReplayToggle,
   onScreenshot,
   onToggleFullscreen: () => emit("toggleFullscreen"),
 })
@@ -919,6 +917,7 @@ function onIndicatorsOpenEditor(): void {
         :icon="PhClockCounterClockwise"
         :tooltip="t('chart.pane.barReplay')"
         :active="_replayArmedHere"
+        :aria-pressed="_replayArmedHere"
         variant="ghost"
         testid="replay-toggle"
         @click="onReplayToggle"
@@ -947,6 +946,22 @@ function onIndicatorsOpenEditor(): void {
         testid="draw-group-toggle"
         @click="_drawRowOpen = !_drawRowOpen"
       />
+      <!-- Replay is a mode with an on/off state, not a menu action: the
+           phone strip carries it as a toggle so the state stays visible
+           without opening the overflow menu. -->
+      <button
+        v-if="_isPhone"
+        type="button"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted"
+        :class="_replayArmedHere ? 'text-accent' : 'text-fg'"
+        data-testid="replay-toggle-phone"
+        :aria-label="t('chart.pane.barReplay')"
+        :title="t('chart.pane.barReplay')"
+        :aria-pressed="_replayArmedHere"
+        @click="onReplayToggle"
+      >
+        <PhClockCounterClockwise :size="18" aria-hidden="true" />
+      </button>
       <AppButton
         class="max-[768px]:hidden"
         :icon="PhCamera"
@@ -1005,19 +1020,9 @@ function onIndicatorsOpenEditor(): void {
       <div class="pane-stack-column">
         <div class="chart-workbench flex min-w-0 gap-1" :style="_workbenchStyle">
           <div class="chart-stage relative min-w-0 flex-1 overflow-hidden">
-            <!-- The replay bar floats on the stage's top edge while
-                 this pane anchors the replay; the legend stack slides
-                 below it for exactly that span, so the bar never
-                 covers a legend row. Both are overlays: the stage's
-                 own geometry does not change. -->
-            <ReplayBar v-if="_replayArmedHere" :plot-right-px="_priceAxisWidth" />
             <div
               class="pointer-events-none absolute top-1 left-1 z-10 flex max-h-[calc(100%-0.5rem)] flex-col items-start gap-0.5 overflow-hidden"
-              :style="{
-                right: `${_legendRight}px`,
-                top: _replayArmedHere ? '2.875rem' : undefined,
-                maxHeight: _replayArmedHere ? 'calc(100% - 3.125rem)' : undefined,
-              }"
+              :style="{ right: `${_legendRight}px` }"
             >
               <DataWindow
                 class="max-w-full overflow-hidden rounded bg-surface/85 px-1 py-0.5"
@@ -1317,6 +1322,11 @@ function onIndicatorsOpenEditor(): void {
         </p>
       </div>
     </div>
+    <!-- The replay surface is a row of the pane below the chart stack,
+         not an overlay on it: it reserves its own height, so the
+         controls never cover candles or legends and the panels below
+         the pane keep their place. -->
+    <ReplayBar v-if="_replayArmedHere" :style="{ order: 4 }" />
     <div v-if="_timeframeMenuOpen" class="fixed inset-0 z-50">
       <button
         type="button"
@@ -1485,16 +1495,6 @@ function onIndicatorsOpenEditor(): void {
             />
           </div>
         </div>
-        <button
-          type="button"
-          class="timeframe-menu-row"
-          data-testid="overflow-replay"
-          @click="onOverflowReplay"
-        >
-          <PhClockCounterClockwise :size="14" aria-hidden="true" />
-          <span class="flex-1">{{ t("chart.pane.barReplay") }}</span>
-          <PhCheck v-if="_replayArmedHere" :size="14" aria-hidden="true" />
-        </button>
         <button
           type="button"
           class="timeframe-menu-row"

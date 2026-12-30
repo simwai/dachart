@@ -46,7 +46,7 @@ export default {
     chartType: "Chart type",
     candles: "Candles",
     heikinAshi: "Heikin Ashi",
-    renko: "Renko · Pilot",
+    renko: "Renko",
     renkoBoxSize: "Box size",
     displayOnlyNote: "Display only — scripts, tester and alerts use raw candles",
     barReplay: "Bar replay",
