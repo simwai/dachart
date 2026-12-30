@@ -143,6 +143,43 @@ export function deleteJson(path: string, token: string): Promise<Result<void, Er
   return deleteRequest(path, token, false)
 }
 
+async function textRequest(
+  path: string,
+  token: string,
+  retried: boolean,
+): Promise<Result<{ text: string; filename: string | undefined }, Error>> {
+  const headers: Record<string, string> = { authorization: `Bearer ${token}` }
+  const fetched = await from(fetch(path, { method: "GET", headers }))
+  if (!fetched.ok) {
+    return err(fetched.error)
+  }
+  const response = fetched.value
+  if (response.status === 401) {
+    const renewed = await renewToken(token, retried)
+    if (renewed !== undefined) {
+      return textRequest(path, renewed, true)
+    }
+  }
+  if (!response.ok) {
+    return err(await parseProblem(response))
+  }
+  const body = await from(response.text())
+  if (!body.ok) {
+    return err(body.error)
+  }
+  const disposition = response.headers.get("content-disposition")
+  const filename = /filename="([^"]+)"/.exec(disposition ?? "")?.[1]
+  return ok({ text: body.value, filename })
+}
+
+/** GET a text body (e.g. a CSV export) with its download filename. */
+export function getText(
+  path: string,
+  token: string,
+): Promise<Result<{ text: string; filename: string | undefined }, Error>> {
+  return textRequest(path, token, false)
+}
+
 /** POST whose success body is empty (204), e.g. logout. */
 export async function postNoContent(path: string): Promise<Result<void, Error>> {
   const fetched = await from(fetch(path, { method: "POST" }))

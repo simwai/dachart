@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 
 import { err, ok, type Result } from "super-result"
-import { IsNull, type EntityManager, type Repository } from "typeorm"
+import { In, IsNull, type EntityManager, type Repository } from "typeorm"
 
 import { FUNDING_SOURCES, timeframeMs } from "../../shared/candle.js"
 import {
@@ -15,11 +15,13 @@ import {
   type PaperInstanceView,
   type PaperPosition,
   type PaperTradeView,
+  type UpdatePaperInstanceRequest,
 } from "../../shared/paper.js"
 import { effectivePropertyViews, type TesterProperties } from "../../shared/tester-properties.js"
 import { epochSecondsNow } from "../db/client.js"
 import { HttpProblem } from "../errors.js"
 import type { PaperDatabase } from "./paper-db.js"
+import { buildPaperCsv, paperExportFilename } from "./paper-export.js"
 import {
   PaperEquityEntity,
   PaperEventEntity,
@@ -34,6 +36,21 @@ export interface PaperScriptSource {
     userId: number,
     scriptId: number,
   ): Promise<Result<{ readonly name: string; readonly source: string }, HttpProblem>>
+}
+
+/**
+ * The latest closed bar for a market at start time. Spec §4.3 fixes
+ * the booking floor at start, not at the first evaluation that
+ * happens to run afterwards: the watermark is initialised to the
+ * latest closed bar when the instance starts, so a bar closing in
+ * the gap before the first tick is pre-start history, never a fill.
+ */
+export interface PaperStartMarkProvider {
+  latestClosedBarMs(target: {
+    readonly symbolId: string
+    readonly timeframe: string
+    readonly source: string
+  }): Promise<number | null>
 }
 
 export interface PaperLimits {
@@ -88,6 +105,7 @@ export interface EvaluationBooking {
 const EVENT_RING_LIMIT = 500
 const LIST_CURVE_POINTS = 60
 const AGGREGATE_CURVE_POINTS = 200
+const DETAIL_CURVE_POINTS = 1000
 
 function capacityProblem(): HttpProblem {
   return new HttpProblem(
@@ -129,11 +147,18 @@ export class PaperService {
   private readonly _db: PaperDatabase
   private readonly _scripts: PaperScriptSource
   private readonly _limits: PaperLimits
+  private readonly _startMark: PaperStartMarkProvider | undefined
 
-  constructor(db: PaperDatabase, scripts: PaperScriptSource, limits: PaperLimits) {
+  constructor(
+    db: PaperDatabase,
+    scripts: PaperScriptSource,
+    limits: PaperLimits,
+    startMark?: PaperStartMarkProvider,
+  ) {
     this._db = db
     this._scripts = scripts
     this._limits = limits
+    this._startMark = startMark
   }
 
   async create(
@@ -279,6 +304,11 @@ export class PaperService {
       order: { id: "DESC" },
       take: 100,
     })
+    const equityRows = await this._equity().find({
+      where: { instanceId },
+      order: { barTimeMs: "DESC" },
+      take: DETAIL_CURVE_POINTS,
+    })
     const inspection = inspectScript(instance.sourceSnapshot)
     const stored = parseJson<TesterProperties>(instance.properties, {})
     const effective =
@@ -293,10 +323,79 @@ export class PaperService {
     return ok({
       instance: view,
       effectiveProperties: effective,
+      equity: equityRows
+        .map((point) => ({ timeMs: point.barTimeMs, equity: point.equity }))
+        .reverse(),
       trades: trades.map(toTradeView),
       funding: funding.map(toFundingView),
       events: events.map(toEventView),
     })
+  }
+
+  /** The §7.3 CSV export, built from the same rows the detail view
+   * serves, so the file and the screen can never disagree. */
+  async exportCsv(
+    userId: number,
+    instanceId: string,
+  ): Promise<Result<{ filename: string; content: string }, HttpProblem>> {
+    const detail = await this.detail(userId, instanceId)
+    if (!detail.ok) {
+      return detail
+    }
+    const exportedAt = new Date()
+    return ok({
+      filename: paperExportFilename(detail.value.instance, exportedAt),
+      content: buildPaperCsv({
+        instance: detail.value.instance,
+        effectiveProperties: detail.value.effectiveProperties,
+        trades: detail.value.trades,
+        funding: detail.value.funding,
+        exportedAt,
+      }),
+    })
+  }
+
+  /**
+   * Editing an instance that has never started (spec §11 Phase 1.5):
+   * inputs and properties are pre-start configuration, so they may
+   * still change; once the first start has happened the record's
+   * basis is fixed, and a change means a new instance — the same
+   * rule that snapshots the script source at creation.
+   */
+  async update(
+    userId: number,
+    instanceId: string,
+    input: UpdatePaperInstanceRequest,
+  ): Promise<Result<PaperInstanceView, HttpProblem>> {
+    const owned = await this._owned(userId, instanceId)
+    if (!owned.ok) {
+      return owned
+    }
+    const row = owned.value
+    if (row.startedAt !== null) {
+      return err(
+        new HttpProblem(
+          409,
+          "Instance Already Started",
+          "Inputs and properties are fixed once an instance has started. Create a new instance to run with different settings.",
+        ),
+      )
+    }
+    if (input.inputs !== undefined) {
+      row.inputs = JSON.stringify(input.inputs)
+    }
+    if (input.properties !== undefined) {
+      row.properties = JSON.stringify(input.properties)
+      if (typeof input.properties.initial_capital === "number") {
+        // Nothing is booked yet, so the cash basis follows the
+        // capital edit exactly.
+        row.capital = input.properties.initial_capital
+        row.cash = input.properties.initial_capital
+      }
+    }
+    row.updatedAt = epochSecondsNow()
+    await this._instances().save(row)
+    return ok(await this._toView(row))
   }
 
   async start(userId: number, instanceId: string): Promise<Result<PaperInstanceView, HttpProblem>> {
@@ -307,6 +406,15 @@ export class PaperService {
     const row = owned.value
     if (row.status === "running") {
       return ok(await this._toView(row))
+    }
+    if (row.status === "stopping") {
+      return err(
+        new HttpProblem(
+          409,
+          "Instance Stopping",
+          "This instance is winding down: its open position is being traded to its end, and then it stops for good.",
+        ),
+      )
     }
     if (row.stoppedAt !== null) {
       return err(
@@ -323,6 +431,22 @@ export class PaperService {
     }
     const wasPaused = row.status === "paused"
     const now = epochSecondsNow()
+    if (row.startedBarMs === null && this._startMark !== undefined) {
+      // First start only: a resume keeps the watermark where the
+      // pause left it, and the bars in between replay on resume.
+      // When the provider cannot name a closed bar (market data
+      // unavailable), the first evaluation falls back to setting
+      // the baseline itself, as before.
+      const mark = await this._startMark.latestClosedBarMs({
+        symbolId: row.symbolId,
+        timeframe: row.timeframe,
+        source: row.source,
+      })
+      if (mark !== null) {
+        row.startedBarMs = mark
+        row.lastEvaluatedBarMs = mark
+      }
+    }
     row.status = "running"
     row.startedAt = row.startedAt ?? now
     row.lastError = null
@@ -348,21 +472,36 @@ export class PaperService {
     return ok(await this._toView(row))
   }
 
+  /**
+   * Stop is a wind-down, not a freeze and not a forced close (spec
+   * §12.2, Simon's decision): the instance takes no new entries, but
+   * an open position is traded to its end by the strategy's own exit
+   * rules — the evaluator keeps evaluating a stopping instance with
+   * entries suppressed until its closing trade books, and only then
+   * does bookEvaluation turn it terminally stopped. A flat instance
+   * has nothing to wind down and stops immediately.
+   */
   async stop(userId: number, instanceId: string): Promise<Result<PaperInstanceView, HttpProblem>> {
     const owned = await this._owned(userId, instanceId)
     if (!owned.ok) {
       return owned
     }
     const row = owned.value
-    if (row.status === "stopped") {
+    if (row.status === "stopped" || row.status === "stopping") {
       return ok(await this._toView(row))
     }
     const now = epochSecondsNow()
-    row.status = "stopped"
-    row.stoppedAt = now
+    const flat = row.positionJson === null
+    row.status = flat ? "stopped" : "stopping"
+    if (flat) {
+      row.stoppedAt = now
+    }
     row.updatedAt = now
     await this._instances().save(row)
-    await this._appendEvent(row.id, "stopped", {})
+    await this._appendEvent(row.id, "stopping", { positionOpen: !flat })
+    if (flat) {
+      await this._appendEvent(row.id, "stopped", {})
+    }
     return ok(await this._toView(row))
   }
 
@@ -381,8 +520,24 @@ export class PaperService {
     return ok(undefined)
   }
 
+  /** Instances the evaluator must evaluate: running ones, plus
+   * stopping ones — a wind-down only ends when its position's exit
+   * has been evaluated and booked. */
   async listRunning(): Promise<PaperInstanceEntity[]> {
-    return this._instances().find({ where: { status: "running" }, order: { createdAt: "ASC" } })
+    return this._instances().find({
+      where: { status: In(["running", "stopping"]) },
+      order: { createdAt: "ASC" },
+    })
+  }
+
+  /** The distinct timeframes with at least one evaluating instance;
+   * the evaluator's scheduler derives its next wake-up from these. */
+  async listActiveTimeframes(): Promise<string[]> {
+    const rows = await this._instances().find({
+      where: { status: In(["running", "stopping"]) },
+      select: { timeframe: true },
+    })
+    return [...new Set(rows.map((row) => row.timeframe))]
   }
 
   async countRunningGlobal(): Promise<number> {
@@ -506,9 +661,20 @@ export class PaperService {
       current.lastError = null
       current.lastEvaluatedAt = now
       current.updatedAt = now
+      // A wind-down completes in the same transaction that books the
+      // position's closing trade: flat after this evaluation means
+      // the strategy has traded the position to its end.
+      const woundDown = current.status === "stopping" && booking.position === null
+      if (woundDown) {
+        current.status = "stopped"
+        current.stoppedAt = now
+      }
       await instances.save(current)
       for (const event of booking.events) {
         await this._appendEventWith(manager, instanceId, event.type, event.detail)
+      }
+      if (woundDown) {
+        await this._appendEventWith(manager, instanceId, "stopped", {})
       }
     })
   }
@@ -584,6 +750,9 @@ export class PaperService {
   }
 
   private async _checkRunningSlot(userId: number): Promise<HttpProblem | undefined> {
+    // Only "running" counts against the caps: a stopping instance
+    // takes no new entries, so its slot frees at the stop request,
+    // not when its last position finishes trading out.
     const mine = await this._instances().count({ where: { userId, status: "running" } })
     if (mine >= this._limits.maxRunningPerUser) {
       return runningLimitProblem(this._limits.maxRunningPerUser)
@@ -628,7 +797,7 @@ export class PaperService {
     const now = Date.now()
     const expectedLatest = step > 0 ? Math.floor(now / step) * step - step : 0
     const behind =
-      row.status === "running" &&
+      (row.status === "running" || row.status === "stopping") &&
       row.lastEvaluatedBarMs !== null &&
       expectedLatest - row.lastEvaluatedBarMs > step
     const position =
@@ -643,7 +812,10 @@ export class PaperService {
       timeframe: row.timeframe,
       // A running instance whose last evaluation failed reads as
       // error: the status names what the user must act on, and the
-      // evaluator keeps retrying underneath either way.
+      // evaluator keeps retrying underneath either way. A stopping
+      // instance keeps reading as stopping even with an error on it:
+      // the wind-down is the state that matters, and the error text
+      // is shown beside it.
       status:
         row.status === "running" && row.lastError !== null
           ? "error"
@@ -690,7 +862,7 @@ export class PaperService {
     const seriesByInstance: { capital: number; points: { timeMs: number; equity: number }[] }[] = []
     for (const row of rows) {
       totalCapital += row.capital
-      if (row.status === "running") {
+      if (row.status === "running" || row.status === "stopping") {
         runningCount += 1
       }
       const points = await this._equity().find({

@@ -39,6 +39,9 @@ export interface PaperFundingSource {
 }
 
 export interface PaperEvaluatorConfig {
+  /** Fallback heartbeat and delay cap. The schedule itself follows
+   * bar closes (see the class comment); this bounds how long an
+   * instance with no group-mates can wait for a retry. */
   readonly tickMs: number
   readonly warmupBars: number
   readonly maxRunMs: number
@@ -46,24 +49,30 @@ export interface PaperEvaluatorConfig {
 
 const MAX_CONCURRENT_GROUPS = 2
 
+/** A bar counts as published a moment after it closes: the wake-up
+ * is aimed just past the close so the source has the closed bar. */
+const NEXT_CLOSE_BUFFER_MS = 2_000
+const MIN_SCHEDULE_DELAY_MS = 250
+
 interface RunGroup {
   readonly key: string
   readonly instances: PaperInstanceEntity[]
 }
 
 /**
- * The alert evaluator's loop with a fuller result: on each tick, every
- * running instance group gets one full re-run over the closed series,
- * and each instance books the trades its ledger has not seen yet.
+ * The alert evaluator's loop with a fuller result: every running
+ * instance group gets one full re-run over the closed series, and
+ * each instance books the trades its ledger has not seen yet.
  * Evaluation is a pure function of (source, inputs, properties,
- * candles), so a missed tick is not a missed trade — the next
+ * candles), so a missed wake-up is not a missed trade — the next
  * evaluation's diff simply spans more bars.
  *
- * simplify: one fixed tick for every group instead of the spec's
- * per-group next-close timers. Ceiling: the shortest timeframe is
- * 15m, so a 30 s tick bounds the fill-detection delay well inside one
- * bar; upgrade path is a per-group timer wheel once 1m or denser
- * instance counts make the fixed tick the bottleneck.
+ * The schedule is per-group next-close timing (spec §11): after each
+ * pass the loop sleeps until the soonest bar close among the
+ * timeframes that actually have instances, capped by the configured
+ * heartbeat so a stalled group still retries. A 15m group therefore
+ * wakes at its closes instead of every 30 s, and a 1d-only service
+ * sleeps until the daily close.
  */
 export class PaperEvaluator {
   private readonly _service: PaperService
@@ -71,7 +80,8 @@ export class PaperEvaluator {
   private readonly _funding: PaperFundingSource
   private readonly _config: PaperEvaluatorConfig
   private readonly _hostData: PineHostDataService | undefined
-  private _timer: ReturnType<typeof setInterval> | undefined
+  private _timer: ReturnType<typeof setTimeout> | undefined
+  private _active = false
   private _running = false
 
   constructor(
@@ -89,19 +99,41 @@ export class PaperEvaluator {
   }
 
   start(): void {
-    if (this._timer !== undefined) {
+    if (this._active) {
       return
     }
-    this._timer = setInterval(() => {
-      void from(this.evaluateOnce(Date.now()))
-    }, this._config.tickMs)
+    this._active = true
+    void from(this._loop())
   }
 
   stop(): void {
+    this._active = false
     if (this._timer !== undefined) {
-      clearInterval(this._timer)
+      clearTimeout(this._timer)
       this._timer = undefined
     }
+  }
+
+  private async _loop(): Promise<void> {
+    await from(this.evaluateOnce(Date.now()))
+    if (!this._active) {
+      return
+    }
+    const delay = await this._delayUntilNextClose()
+    if (!this._active) {
+      return
+    }
+    this._timer = setTimeout(() => {
+      void from(this._loop())
+    }, delay)
+  }
+
+  private async _delayUntilNextClose(): Promise<number> {
+    const timeframes = await from(this._service.listActiveTimeframes())
+    if (!timeframes.ok) {
+      return this._config.tickMs
+    }
+    return nextCloseDelayMs(timeframes.value, Date.now(), this._config.tickMs)
   }
 
   async evaluateOnce(nowMs: number): Promise<void> {
@@ -236,6 +268,11 @@ export class PaperEvaluator {
   ): Promise<void> {
     const booked = await this._service.bookedState(instance.id)
     const strategyPosition = toPosition(result)
+    // A stopping instance is winding down (spec §12.2): it books
+    // exactly one more trade — the exit of the position it actually
+    // holds — and nothing else the strategy does from here is its.
+    const windingDown = instance.status === "stopping"
+    const bookedPosition = booked.position
     if (instance.startedBarMs === null) {
       // First evaluation after start: the warmup run establishes the
       // strategy's state and the equity baseline, and books nothing —
@@ -262,6 +299,14 @@ export class PaperEvaluator {
       }
       const key = `${trade.entryTimeMs}|${trade.exitTimeMs}|${trade.direction}`
       if (booked.tradeKeys.has(key)) {
+        continue
+      }
+      if (
+        windingDown &&
+        (bookedPosition === null ||
+          trade.entryTimeMs !== bookedPosition.entryTimeMs ||
+          trade.direction !== bookedPosition.direction)
+      ) {
         continue
       }
       // The engine's trade id is the entry order's name, shared by
@@ -307,7 +352,13 @@ export class PaperEvaluator {
     // The still-open entry is an intent of its own until its trade
     // closes and replaces it in the ledger.
     let position: BookedPosition | null = null
-    if (strategyPosition !== null && strategyPosition.entryTimeMs > floor) {
+    if (windingDown) {
+      // The held position stays booked until its closing trade lands
+      // above; a position the strategy opened after the stop request
+      // is never adopted. When the closing trade booked, the
+      // instance is flat and the service completes the wind-down.
+      position = newTrades.length > 0 ? null : bookedPosition
+    } else if (strategyPosition !== null && strategyPosition.entryTimeMs > floor) {
       const openIntent: OrderIntent = {
         instanceId: instance.id,
         intentId: `${instance.id}:open:${strategyPosition.entryTimeMs}`,
@@ -452,6 +503,29 @@ export class PaperEvaluator {
     }
     return { lines, incomplete, events }
   }
+}
+
+/**
+ * The delay until the soonest next bar close among the given
+ * timeframes, aimed just past the close (the buffer lets the source
+ * publish the bar), floored so a close in the past never spins the
+ * loop and capped by the fallback heartbeat.
+ */
+export function nextCloseDelayMs(
+  timeframes: readonly string[],
+  nowMs: number,
+  fallbackMs: number,
+): number {
+  let delay = fallbackMs
+  for (const timeframe of timeframes) {
+    const step = timeframeMs(timeframe)
+    if (step === undefined) {
+      continue
+    }
+    const nextClose = (Math.floor(nowMs / step) + 1) * step + NEXT_CLOSE_BUFFER_MS
+    delay = Math.min(delay, Math.max(MIN_SCHEDULE_DELAY_MS, nextClose - nowMs))
+  }
+  return delay
 }
 
 function priceAtOrBefore(candles: readonly Candle[], timeMs: number): number | undefined {
