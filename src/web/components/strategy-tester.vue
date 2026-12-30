@@ -802,6 +802,13 @@ interface MetricCell {
   readonly tone?: "long" | "short" | undefined
   readonly testid?: string | undefined
   readonly title?: string | undefined
+  /** The parenthesised percent companion of `display`, when the
+   * metric carries one. It renders on its own line under the value:
+   * joined into one string the pair outgrew a phone card and the
+   * value was ellipsised mid-number. A metric value is never
+   * clipped; only labels may ellipsise, with the full text in
+   * their title. */
+  readonly subDisplay?: string | undefined
   /** Set on the STERN cell only: its dialog also carries the full
    * formula, because the score is defined nowhere else. */
   readonly formula?: "stern" | undefined
@@ -852,16 +859,12 @@ function toneOf(value: number | undefined): "long" | "short" | undefined {
 
 const _cells = computed<readonly MetricCell[]>(() => {
   const m = _metrics.value
-  const netDisplay =
-    m.netProfitPct === undefined
-      ? format(m.netProfit)
-      : `${format(m.netProfit)} (${pct(m.netProfitPct)})`
-  const drawdownDisplay =
-    m.maxDrawdown === undefined
-      ? "—"
-      : m.maxDrawdownPct === undefined
-        ? format(-Math.abs(m.maxDrawdown))
-        : `${format(-Math.abs(m.maxDrawdown))} (${pct(-Math.abs(m.maxDrawdownPct))})`
+  const netSubDisplay = m.netProfitPct === undefined ? undefined : `(${pct(m.netProfitPct)})`
+  const drawdownDisplay = m.maxDrawdown === undefined ? "—" : format(-Math.abs(m.maxDrawdown))
+  const drawdownSubDisplay =
+    m.maxDrawdown === undefined || m.maxDrawdownPct === undefined
+      ? undefined
+      : `(${pct(-Math.abs(m.maxDrawdownPct))})`
   const fundingCells: MetricCell[] = []
   if (props.symbolId !== undefined) {
     const total = _fundingReport.value?.total ?? undefined
@@ -887,7 +890,8 @@ const _cells = computed<readonly MetricCell[]>(() => {
   return [
     {
       label: t("tester.metrics.netProfit"),
-      display: netDisplay,
+      display: format(m.netProfit),
+      subDisplay: netSubDisplay,
       info: t("tester.metricInfo.netProfit"),
       tone: toneOf(m.netProfit),
       testid: "tester-net-profit",
@@ -913,6 +917,7 @@ const _cells = computed<readonly MetricCell[]>(() => {
     {
       label: t("tester.metrics.maxDrawdown"),
       display: drawdownDisplay,
+      subDisplay: drawdownSubDisplay,
       info: t("tester.metricInfo.maxDrawdown"),
       tone: toneOf(-(m.maxDrawdown ?? 0)),
     },
@@ -1436,7 +1441,7 @@ onUnmounted(destroyEquityChart)
             class="flex min-w-0 flex-col gap-0.5 rounded border border-border px-2 py-1.5 min-[769px]:py-1"
           >
             <dt class="flex items-center gap-1 text-caption text-muted">
-              <span class="truncate" :title="cell.title">{{ cell.label }}</span>
+              <span class="truncate" :title="cell.title ?? cell.label">{{ cell.label }}</span>
               <button
                 type="button"
                 class="shrink-0 rounded-full p-0.5 text-muted outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-accent"
@@ -1448,7 +1453,7 @@ onUnmounted(destroyEquityChart)
               </button>
             </dt>
             <dd
-              class="numeric truncate text-label font-semibold min-[769px]:text-body"
+              class="numeric text-label font-semibold min-[769px]:text-body"
               :class="
                 cell.tone === 'long'
                   ? 'text-long'
@@ -1459,7 +1464,13 @@ onUnmounted(destroyEquityChart)
               :data-testid="cell.testid"
               :title="cell.title"
             >
-              {{ cell.display }}
+              <span class="block wrap-anywhere">{{ cell.display }}</span>
+              <span
+                v-if="cell.subDisplay !== undefined"
+                class="block text-caption font-medium wrap-anywhere min-[769px]:text-label"
+                data-testid="tester-metric-subvalue"
+                >{{ cell.subDisplay }}</span
+              >
             </dd>
           </div>
         </dl>
@@ -1579,7 +1590,12 @@ onUnmounted(destroyEquityChart)
           <PhInfo :size="16" aria-hidden="true" class="shrink-0 text-accent" />
           <h4 class="min-w-0 flex-1 truncate text-body font-semibold">
             {{ _infoCell.label }}
-            <span class="numeric text-muted">{{ _infoCell.display }}</span>
+            <span class="numeric text-muted"
+              >{{ _infoCell.display
+              }}<template v-if="_infoCell.subDisplay !== undefined">
+                {{ _infoCell.subDisplay }}</template
+              ></span
+            >
           </h4>
           <button
             ref="_infoCloseButton"

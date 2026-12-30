@@ -59,14 +59,17 @@ watch(
     :aria-label="t('fundamentals.title')"
   >
     <header class="flex items-baseline gap-1.5">
-      <h3 class="text-[13px] font-semibold tracking-wide">{{ t("fundamentals.title") }}</h3>
-      <span class="min-w-0 flex-1 truncate text-[11px] text-muted">{{ props.symbolId }}</span>
-      <span v-if="_data?.currency" class="shrink-0 text-[11px] uppercase tracking-wide text-muted">
+      <h3 class="text-body font-semibold tracking-label">{{ t("fundamentals.title") }}</h3>
+      <span class="min-w-0 flex-1 truncate text-caption text-muted">{{ props.symbolId }}</span>
+      <span
+        v-if="_data?.currency"
+        class="shrink-0 text-caption uppercase tracking-label text-muted"
+      >
         {{ _data.currency }}
       </span>
     </header>
-    <p v-if="_failed" class="py-1 text-xs text-muted">{{ t("fundamentals.unavailable") }}</p>
-    <p v-else-if="_data === undefined" class="py-1 text-xs text-muted">
+    <p v-if="_failed" class="py-1 text-label text-muted">{{ t("fundamentals.unavailable") }}</p>
+    <p v-else-if="_data === undefined" class="py-1 text-label text-muted">
       {{ t("fundamentals.loading") }}
     </p>
     <dl v-else class="flex flex-col">
@@ -75,8 +78,8 @@ watch(
         :key="row.key"
         class="flex items-baseline justify-between gap-2 border-b border-border py-1 last:border-b-0"
       >
-        <dt class="shrink-0 text-xs text-muted">{{ t(`fundamentals.${row.key}`) }}</dt>
-        <dd class="numeric min-w-0 text-right text-xs text-fg">
+        <dt class="shrink-0 text-label text-muted">{{ t(`fundamentals.${row.key}`) }}</dt>
+        <dd class="numeric min-w-0 text-right text-label text-fg">
           <template v-if="row.value !== undefined">
             {{ row.value }}
             <span
@@ -95,6 +98,6 @@ watch(
       </div>
     </dl>
     <StockScoreBlock :symbol-id="props.symbolId" :source="props.source" />
-    <p v-if="_fetchedLabel" class="pt-0.5 text-[11px] text-muted">{{ _fetchedLabel }}</p>
+    <p v-if="_fetchedLabel" class="pt-0.5 text-caption text-muted">{{ _fetchedLabel }}</p>
   </section>
 </template>
