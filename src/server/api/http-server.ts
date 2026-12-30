@@ -18,7 +18,6 @@ import {
   type ScriptAlertConditionsResponse,
   type ScriptAlertListResponse,
   type ScriptAlertTriggerListResponse,
-  type ScriptListResponse,
   type WatchlistResponse,
 } from "../../shared/api-types.js"
 import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "../../shared/candle.js"
@@ -44,11 +43,6 @@ import {
   type ResultSummaryView,
   type SeriesPlotView,
 } from "../../shared/results.js"
-import {
-  createScriptGrantRequestSchema,
-  type ScriptAccessResponse,
-  type ScriptGrantView,
-} from "../../shared/share.js"
 import { verifyAccessToken } from "../auth/token.js"
 import { HttpProblem, problemFromUnknown } from "../errors.js"
 import { FixedWindowRateLimiter } from "../rate-limit.js"
@@ -161,120 +155,6 @@ function createApp(deps: ApiDependencies): Hono {
     }
     const body: RoadmapVoteResponse = result.value
     return jsonResponse(body.counted ? 201 : 200, body)
-  })
-
-  app.get("/api/v1/scripts", async (c) => {
-    const { userId } = await requireCaller(deps, c)
-    const page = await deps.scriptService.list(userId, readPageRequest(c))
-    const body: ScriptListResponse = pageToWire(page, scriptToWire)
-    return jsonResponse(200, body)
-  })
-
-  app.post("/api/v1/scripts", async (c) => {
-    const userId = await requireUserId(deps, c)
-    const request = readSaveScriptRequest(await readJsonBody(c, MAX_SCRIPT_BODY_BYTES))
-    const result = await deps.scriptService.create(userId, request.name, request.source)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(201, scriptToWire(result.value))
-  })
-
-  app.put("/api/v1/scripts/:id", async (c) => {
-    const scriptId = readPathId(c.req.param("id"))
-    if (scriptId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const request = readSaveScriptRequest(await readJsonBody(c, MAX_SCRIPT_BODY_BYTES))
-    const result = await deps.scriptService.update(userId, scriptId, request.name, request.source)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(200, scriptToWire(result.value))
-  })
-
-  app.delete("/api/v1/scripts/:id", async (c) => {
-    const scriptId = readPathId(c.req.param("id"))
-    if (scriptId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const result = await deps.scriptService.remove(userId, scriptId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return new Response(null, { status: 204 })
-  })
-
-  // Grant management is the owner's alone, session-only: a grant is a
-  // credential decision, so an API token cannot mint one either.
-  app.post("/api/v1/scripts/:id/grants", async (c) => {
-    const scriptId = readPathId(c.req.param("id"))
-    if (scriptId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const parsed = createScriptGrantRequestSchema.safeParse(await readJsonBody(c))
-    if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with a grantee email and a level of usage or source.",
-      )
-    }
-    const result = await deps.scriptGrantService.grant(
-      userId,
-      scriptId,
-      parsed.data.granteeEmail,
-      parsed.data.level,
-    )
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    const body: ScriptGrantView = result.value
-    return jsonResponse(201, body)
-  })
-
-  app.get("/api/v1/scripts/:id/grants", async (c) => {
-    const scriptId = readPathId(c.req.param("id"))
-    if (scriptId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const result = await deps.scriptGrantService.list(userId, scriptId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(200, { data: result.value })
-  })
-
-  app.delete("/api/v1/scripts/:id/grants/:grantId", async (c) => {
-    const scriptId = readPathId(c.req.param("id"))
-    const grantId = readPathId(c.req.param("grantId"))
-    if (scriptId === undefined || grantId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const result = await deps.scriptGrantService.revoke(userId, scriptId, grantId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    const body: ScriptGrantView = result.value
-    return jsonResponse(200, body)
-  })
-
-  // The one question every surface that could hand a script to an
-  // account asks first; the answer never includes the source itself.
-  app.get("/api/v1/scripts/:id/access", async (c) => {
-    const scriptId = readPathId(c.req.param("id"))
-    if (scriptId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const { userId } = await requireCaller(deps, c)
-    const level = await deps.scriptGrantService.accessLevel(scriptId, userId)
-    const body: ScriptAccessResponse = { level }
-    return jsonResponse(200, body)
   })
 
   app.get("/api/v1/watchlist", async (c) => {

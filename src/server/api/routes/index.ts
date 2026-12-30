@@ -22,6 +22,14 @@ import layoutDeleteRoute from "./layout.delete.js"
 import layoutPutRoute from "./layout.put.js"
 import layoutsGetRoute from "./layouts.get.js"
 import layoutsPostRoute from "./layouts.post.js"
+import scriptAccessGetRoute from "./script-access.get.js"
+import scriptGrantDeleteRoute from "./script-grant.delete.js"
+import scriptGrantsGetRoute from "./script-grants.get.js"
+import scriptGrantsPostRoute from "./script-grants.post.js"
+import scriptDeleteRoute from "./script.delete.js"
+import scriptPutRoute from "./script.put.js"
+import scriptsGetRoute from "./scripts.get.js"
+import scriptsPostRoute from "./scripts.post.js"
 import shareCandlesGetRoute from "./share-candles.get.js"
 import shareGetRoute from "./share.get.js"
 import symbolsSearchGetRoute from "./symbols-search.get.js"
@@ -51,6 +59,14 @@ export const routes: readonly RouteDefinition[] = [
   layoutPutRoute,
   layoutsGetRoute,
   layoutsPostRoute,
+  scriptAccessGetRoute,
+  scriptGrantDeleteRoute,
+  scriptGrantsGetRoute,
+  scriptGrantsPostRoute,
+  scriptDeleteRoute,
+  scriptPutRoute,
+  scriptsGetRoute,
+  scriptsPostRoute,
   shareCandlesGetRoute,
   shareGetRoute,
   symbolsSearchGetRoute,
