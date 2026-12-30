@@ -1646,11 +1646,30 @@ function onChartType(chartType: ChartType): void {
   layout.updatePane(props.index, { chartType })
 }
 
+let _renkoBoxCommitTimer: ReturnType<typeof setTimeout> | undefined
+
 function onRenkoBoxChange(event: Event): void {
   const value = Number((event.target as HTMLInputElement).value)
   if (Number.isFinite(value) && value > 0) {
     layout.updatePane(props.index, { renkoBoxSize: value })
   }
+}
+
+// The pane re-renders on live ticks, which can restore a controlled
+// input's DOM value before its change event ever fires; committing
+// the typed value on a short debounce from the input events
+// themselves makes the pin land regardless.
+function onRenkoBoxInput(event: Event): void {
+  const raw = (event.target as HTMLInputElement).value
+  if (_renkoBoxCommitTimer) {
+    clearTimeout(_renkoBoxCommitTimer)
+  }
+  _renkoBoxCommitTimer = setTimeout(() => {
+    const value = Number(raw)
+    if (Number.isFinite(value) && value > 0) {
+      layout.updatePane(props.index, { renkoBoxSize: value })
+    }
+  }, 600)
 }
 
 function onSelectSymbol(hit: SymbolHit): void {
@@ -2273,6 +2292,7 @@ function onIndicatorsOpenEditor(): void {
             @blur="_renkoBoxFocused = false"
             data-testid="pane-renko-box-input"
             @change="onRenkoBoxChange"
+            @input="onRenkoBoxInput"
           />
         </div>
       </div>
@@ -2338,6 +2358,7 @@ function onIndicatorsOpenEditor(): void {
               @blur="_renkoBoxFocused = false"
               data-testid="overflow-renko-box-input"
               @change="onRenkoBoxChange"
+              @input="onRenkoBoxInput"
             />
           </div>
         </div>
