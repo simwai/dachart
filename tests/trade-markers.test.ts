@@ -7,11 +7,7 @@ import type {
   PineRunResult,
   PineTradeView,
 } from "../src/shared/pine.js"
-import {
-  buildTradeMarkers,
-  compactExitLabel,
-  SMOOTHED_CLOSE_LENGTH,
-} from "../src/web/pine/trade-markers.js"
+import { buildTradeMarkers, compactExitLabel } from "../src/web/pine/trade-markers.js"
 
 function trade(overrides: Partial<PineTradeView> = {}): PineTradeView {
   return {
@@ -27,13 +23,17 @@ function trade(overrides: Partial<PineTradeView> = {}): PineTradeView {
   }
 }
 
-function candle(time: number, close: number): PineCandle {
-  return { time, open: close, high: close, low: close, close, volume: 1 }
+function bar(time: number, high: number, low: number, close: number): PineCandle {
+  return { time, open: close, high, low, close, volume: 1 }
 }
 
-// Closes 100 / 110 / 120: the smoothed anchors are the partial-window
-// means 100, 105 and 110 at the three bars.
-const CANDLES: readonly PineCandle[] = [candle(1_000, 100), candle(2_000, 110), candle(3_000, 120)]
+// Bars with real ranges: the glyphs anchor to these bars' extremes,
+// so the expectations below name the extremes directly.
+const CANDLES: readonly PineCandle[] = [
+  bar(1_000, 112, 95, 100),
+  bar(2_000, 118, 104, 110),
+  bar(3_000, 126, 113, 120),
+]
 
 function labelDrawing(bar: number, text: string): PineDrawingView {
   return { id: `label-${bar}`, kind: "label", bar, props: { x: bar, text } }
@@ -75,13 +75,13 @@ describe("buildTradeMarkers", () => {
     expect(buildTradeMarkers(result([trade()], undefined, "study"))).toEqual([])
   })
 
-  it("floats a long entry as an up arrow under the smoothed close, naming the entry", () => {
+  it("sits a long entry as an up arrow under its bar's low, naming the entry", () => {
     const [entry] = buildTradeMarkers(result([trade({ entryId: "Breakout" })]), {
       candles: CANDLES,
     })
     expect(entry).toMatchObject({
       timeMs: 1_000,
-      anchorPrice: 100,
+      anchorPrice: 95,
       placement: "below",
       shape: "arrowUp",
       color: "#68df99",
@@ -89,14 +89,14 @@ describe("buildTradeMarkers", () => {
     })
   })
 
-  it("marks a long exit as a mint circle above the smoothed close, on the side opposite its entry, naming the close and its P&L", () => {
+  it("marks a long exit as a mint circle above its bar's high, on the side opposite its entry, naming the close and its P&L", () => {
     const [, exit] = buildTradeMarkers(result([trade({ pnl: 25.5 })]), {
       candles: CANDLES,
       showExitLabels: true,
     })
     expect(exit).toMatchObject({
       timeMs: 2_000,
-      anchorPrice: 105,
+      anchorPrice: 118,
       placement: "above",
       shape: "circle",
       color: "#abedc6",
@@ -129,17 +129,19 @@ describe("buildTradeMarkers", () => {
     expect(exit?.text).toBe("Close Short (+143.36)")
   })
 
-  it("mirrors the sides and colours for a short trade", () => {
+  it("mirrors the sides, anchors and colours for a short trade", () => {
     const [entry, exit] = buildTradeMarkers(result([trade({ direction: "short", pnl: -5 })]), {
       candles: CANDLES,
       showExitLabels: true,
     })
     expect(entry).toMatchObject({
+      anchorPrice: 112,
       placement: "above",
       shape: "arrowDown",
       color: "#ef922e",
     })
     expect(exit).toMatchObject({
+      anchorPrice: 104,
       placement: "below",
       shape: "circle",
       color: "#f2a654",
@@ -153,16 +155,27 @@ describe("buildTradeMarkers", () => {
     expect(exit?.anchorPrice).toBe(110)
   })
 
-  it("slides the smoothing window once the series outgrows it", () => {
-    const closes = Array.from({ length: SMOOTHED_CLOSE_LENGTH + 50 }, (_, index) =>
-      candle((index + 1) * 1_000, index + 1),
+  it("keeps the glyph at its bar on a steep move, where a long smoothed anchor would lag far behind", () => {
+    // 250 bars ramping 100 -> 2590: an SMA-200 of the closes at the
+    // last bar sits near the middle of the ramp, hundreds of points
+    // under the bar itself -- the displacement Simon kept seeing.
+    const ramp: PineCandle[] = Array.from({ length: 250 }, (_, index) => {
+      const close = 100 + index * 10
+      return bar((index + 1) * 1_000, close + 4, close - 4, close)
+    })
+    const lastBar = ramp[ramp.length - 1]
+    const sma200 = ramp.slice(-200).reduce((sum, candle) => sum + candle.close, 0) / 200
+    expect(lastBar!.low - sma200).toBeGreaterThan(500)
+    const [entry] = buildTradeMarkers(
+      result([trade({ entryTimeMs: lastBar!.time, exitTimeMs: lastBar!.time })]),
+      { candles: ramp },
     )
-    const markers = buildTradeMarkers(
-      result([trade({ entryTimeMs: 150_000, exitTimeMs: 150_000 })]),
-      { candles: closes },
-    )
-    // Mean of closes 51..150 at the last bar.
-    expect(markers[0]?.anchorPrice).toBeCloseTo(100.5)
+    expect(entry).toMatchObject({
+      timeMs: lastBar!.time,
+      anchorPrice: lastBar!.low,
+      placement: "below",
+      shape: "arrowUp",
+    })
   })
 
   it("separates a reversal's exit from the next entry on the same bar", () => {
@@ -182,8 +195,18 @@ describe("buildTradeMarkers", () => {
     const onSharedBar = markers.filter((marker) => marker.timeMs === 2_000)
     expect(onSharedBar).toHaveLength(2)
     const [exit, entry] = onSharedBar
-    expect(exit).toMatchObject({ shape: "circle", placement: "above", text: "Close Long (+10.00)" })
-    expect(entry).toMatchObject({ shape: "arrowDown", placement: "above", text: "Entry" })
+    expect(exit).toMatchObject({
+      shape: "circle",
+      placement: "above",
+      anchorPrice: 118,
+      text: "Close Long (+10.00)",
+    })
+    expect(entry).toMatchObject({
+      shape: "arrowDown",
+      placement: "above",
+      anchorPrice: 118,
+      text: "Entry",
+    })
     expect(exit?.shape).not.toBe(entry?.shape)
     expect(exit?.color).not.toBe(entry?.color)
     expect(exit?.text).not.toBe(entry?.text)
@@ -245,7 +268,7 @@ describe("buildTradeMarkers", () => {
     expect(entry?.text).toBe("Long")
   })
 
-  it("keeps the open position's entry marker as an arrow at its bar's smoothed close", () => {
+  it("keeps the open position's entry marker as an arrow at its bar's extreme", () => {
     const markers = buildTradeMarkers(
       result([], { size: -0.5, avgPrice: 100, entryTimeMs: 2_000 }),
       { candles: CANDLES },
@@ -253,7 +276,7 @@ describe("buildTradeMarkers", () => {
     expect(markers).toEqual([
       expect.objectContaining({
         timeMs: 2_000,
-        anchorPrice: 105,
+        anchorPrice: 118,
         placement: "above",
         shape: "arrowDown",
         text: "Open",

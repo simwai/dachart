@@ -95,7 +95,7 @@ function onSpeed(event: Event): void {
       class="flex items-center gap-1 rounded-full border border-border bg-surface/95 py-0.5 pr-0.5 pl-2.5 shadow-lg"
     >
       <span
-        class="truncate text-[12px] whitespace-nowrap text-muted"
+        class="truncate text-label whitespace-nowrap text-muted"
         data-testid="replay-pick-hint"
         >{{ _pickHint }}</span
       >
@@ -142,7 +142,7 @@ function onSpeed(event: Event): void {
         :value="replay.speed"
         data-testid="replay-speed"
         :aria-label="t('tools.replay.speed')"
-        class="h-7 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-0 text-[12px] text-fg"
+        class="h-7 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-0 text-label text-fg"
         @change="onSpeed"
       >
         <option v-for="option in REPLAY_SPEEDS" :key="option.label" :value="option.barsPerSecond">
@@ -150,7 +150,7 @@ function onSpeed(event: Event): void {
         </option>
       </select>
       <span
-        class="numeric min-w-0 flex-1 truncate px-1 text-[12px] whitespace-nowrap text-muted"
+        class="numeric min-w-0 flex-1 truncate px-1 text-label whitespace-nowrap text-muted"
         data-testid="replay-readout"
       >
         {{ _readout }}

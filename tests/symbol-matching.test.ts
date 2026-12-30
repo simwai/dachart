@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import type { SymbolHit } from "../src/shared/api-types.js"
 import {
   damerauLevenshtein,
+  nameMatchTier,
   rankSymbolHits,
   sortSymbolHits,
   symbolMatchTier,
@@ -75,6 +76,42 @@ describe("rankSymbolHits", () => {
   })
 })
 
+describe("nameMatchTier", () => {
+  it("matches a company name exactly, legal-form suffix aside", () => {
+    expect(nameMatchTier("Apple", "Apple Inc.")).toBe(0)
+    expect(nameMatchTier("apple", "Apple Inc.")).toBe(0)
+    expect(nameMatchTier("Apple Inc.", "Apple Inc.")).toBe(0)
+    expect(nameMatchTier("Microsoft", "Microsoft Corporation")).toBe(0)
+    expect(nameMatchTier("Tesla", "Tesla, Inc.")).toBe(0)
+  })
+
+  it("matches the name's leading words as a prefix", () => {
+    expect(nameMatchTier("Micron", "Micron Technology, Inc.")).toBe(1)
+    expect(nameMatchTier("Apple", "Apple Hospitality REIT, Inc.")).toBe(1)
+  })
+
+  it("never matches a name the query does not lead with", () => {
+    expect(nameMatchTier("Bitcoin", "Grayscale Bitcoin Trust")).toBeUndefined()
+    expect(nameMatchTier("Technology", "Micron Technology, Inc.")).toBeUndefined()
+  })
+
+  it("compares whole tokens, so a spelled-out prefix or a ticker names nothing", () => {
+    expect(nameMatchTier("Micro", "Micron Technology, Inc.")).toBeUndefined()
+    expect(nameMatchTier("MU", "Micron Technology, Inc.")).toBeUndefined()
+    expect(nameMatchTier("AAPL", "Apple Inc.")).toBeUndefined()
+  })
+
+  it("never treats a pair label as a company name", () => {
+    expect(nameMatchTier("APE", "APE / USDT · Perpetual")).toBeUndefined()
+    expect(nameMatchTier("Apple", "AAPL / USDT · Perpetual")).toBeUndefined()
+  })
+
+  it("matches nothing for an empty query or label", () => {
+    expect(nameMatchTier("", "Apple Inc.")).toBeUndefined()
+    expect(nameMatchTier("Apple", "")).toBeUndefined()
+  })
+})
+
 describe("sortSymbolHits", () => {
   it("keeps hits whose matching cannot be recomputed, ranked last", () => {
     const sorted = sortSymbolHits([hit("MSFT"), hit("ETHUSDT")], "eth")
@@ -84,5 +121,27 @@ describe("sortSymbolHits", () => {
   it("preserves the incoming order within one tier", () => {
     const sorted = sortSymbolHits([hit("BTCUSDT"), hit("BTC/USDT")], "a")
     expect(sorted.map((entry) => entry.symbolId)).toEqual(["BTCUSDT", "BTC/USDT"])
+  })
+
+  it("lifts the company the query names above every symbol match", () => {
+    const flood: SymbolHit = {
+      symbolId: "APEUSDT",
+      source: "bybit",
+      label: "APE / USDT · Perpetual",
+    }
+    const named: SymbolHit = { symbolId: "AAPL", source: "yahoo", label: "Apple Inc." }
+    const sorted = sortSymbolHits([flood, named], "Apple")
+    expect(sorted.map((entry) => entry.symbolId)).toEqual(["AAPL", "APEUSDT"])
+  })
+
+  it("lifts a leading-words name match above the fuzzy tiers", () => {
+    const fuzzy: SymbolHit = {
+      symbolId: "MONUSDT",
+      source: "bybit",
+      label: "MON / USDT · Perpetual",
+    }
+    const named: SymbolHit = { symbolId: "MU", source: "yahoo", label: "Micron Technology, Inc." }
+    const sorted = sortSymbolHits([fuzzy, named], "Micron")
+    expect(sorted.map((entry) => entry.symbolId)).toEqual(["MU", "MONUSDT"])
   })
 })

@@ -38,7 +38,7 @@ import {
 } from "../../shared/drawing.js"
 import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
 import brandMarkUrl from "../assets/dachart-mark.svg"
-import { CHART_THEME } from "../chart-theme"
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
 import {
   formatCountdown,
   formatDayTick,
@@ -1136,13 +1136,12 @@ function applyTradeMarkers(): void {
     return
   }
   const markers = props.tradeMarkers ?? []
-  // A marker anchors to the invisible smoothed close at its bar and
-  // floats on its trade's side of that line, never on the bar's
-  // extreme: the smoothed anchor is what ties the glyph to its trade
-  // at any bar size, where an extreme anchor would scatter markers
-  // across tall bars. Glyph and tag travel as one item: the graphics
-  // primitive places the unit, stacking neighbours outward instead
-  // of scattering them.
+  // A marker anchors to its own bar's extreme and floats a fixed
+  // screen gap outside it on its trade's side: the bar anchor keeps
+  // the glyph tied to its fill's bar, where the smoothed-close
+  // anchor it replaced drifted away from the bar on fast moves.
+  // Glyph and tag travel as one item: the graphics primitive places
+  // the unit, stacking neighbours outward instead of scattering them.
   _tradeMarkers = markers.map((marker): GraphicsItem => {
     return {
       kind: "tradeMarker",
@@ -1417,7 +1416,8 @@ onMounted(() => {
     layout: {
       background: { color: CHART_THEME.background },
       textColor: CHART_THEME.text,
-      fontFamily: "Consolas, 'Cascadia Code', monospace",
+      fontFamily: CHART_FONT_FAMILY,
+      fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
@@ -1668,7 +1668,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--text-caption);
   color: var(--color-muted);
   opacity: 0.55;
   pointer-events: none;
@@ -1684,7 +1684,7 @@ onUnmounted(() => {
 
 .chart-watermark-word {
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--tracking-label);
   line-height: 1;
 }
 
@@ -1697,7 +1697,7 @@ onUnmounted(() => {
   border-radius: 2px;
   background: color-mix(in srgb, var(--color-surface) 88%, transparent);
   color: var(--color-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
   line-height: 16px;
   text-align: center;
   pointer-events: none;

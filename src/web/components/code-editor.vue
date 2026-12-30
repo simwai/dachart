@@ -189,7 +189,7 @@ defineExpose({ scrollToLine, restoreCursor })
             height: `${LINE_HEIGHT}px`,
             lineHeight: `${LINE_HEIGHT}px`,
             fontFamily: 'var(--font-mono)',
-            fontSize: '11px',
+            fontSize: 'var(--text-caption)',
             color:
               _errorLines.get(line) === 'error'
                 ? props.theme.error

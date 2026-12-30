@@ -50,6 +50,13 @@ export type PaneStudy = z.infer<typeof paneStudySchema>
 export const paneStudyInstanceSchema = paneStudySchema.extend({
   id: z.string().min(1).max(64).optional(),
   overlay: z.boolean().optional(),
+  // Eye-hidden from the study's legend: the instance stays on the
+  // pane (its run, settings and place in the layout all survive),
+  // but it draws nothing — no plots, drawings or markers — and the
+  // Strategy Tester leaves it out of its strategies. Absent means
+  // visible; only an explicit true hides, so layouts written before
+  // the toggle existed load fully visible.
+  hidden: z.boolean().optional(),
   // A strategy's exit text tags on the chart (the "Close entry(s)
   // order ..." pills) are chart chrome the script itself cannot
   // switch off, so the choice lives on the instance, where

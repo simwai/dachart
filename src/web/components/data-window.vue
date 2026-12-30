@@ -40,7 +40,7 @@ function formatPrice(value: number): string {
 
 <template>
   <div
-    class="data-window numeric flex flex-nowrap items-baseline gap-x-3 text-xs text-muted"
+    class="data-window numeric flex flex-nowrap items-baseline gap-x-3 text-label text-muted"
     data-testid="data-window"
   >
     <template v-if="props.bar">
@@ -77,7 +77,7 @@ function formatPrice(value: number): string {
 @media (max-width: 560px) {
   .data-window {
     gap: 0.5rem;
-    font-size: 11px;
+    font-size: var(--text-caption);
   }
 
   .data-window > span:first-child {

@@ -13,7 +13,7 @@ import {
 } from "lightweight-charts"
 import { onMounted, onUnmounted, ref, watch } from "vue"
 
-import { CHART_THEME } from "../chart-theme"
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
 
 export interface LineChartSeries {
   readonly name: string
@@ -78,7 +78,8 @@ onMounted(() => {
     layout: {
       background: { color: CHART_THEME.background },
       textColor: CHART_THEME.text,
-      fontFamily: "Consolas, 'Cascadia Code', monospace",
+      fontFamily: CHART_FONT_FAMILY,
+      fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {

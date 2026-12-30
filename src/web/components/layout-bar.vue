@@ -171,7 +171,7 @@ function onRename(): void {
           role="menu"
           :aria-label="t('layout.loadLayout')"
         >
-          <p v-if="layout.layouts.length === 0" class="px-2 py-1.5 text-[13px] text-muted">
+          <p v-if="layout.layouts.length === 0" class="px-2 py-1.5 text-body text-muted">
             {{ t("layout.noSavedLayouts") }}
           </p>
           <button
@@ -186,7 +186,7 @@ function onRename(): void {
             <span class="min-w-0 flex-1 truncate">{{ entry.name }}</span>
             <PhCheck v-if="entry.id === layout.activeId" :size="16" aria-hidden="true" />
           </button>
-          <p class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase">
+          <p class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase">
             {{ t("layout.examples") }}
           </p>
           <button
@@ -199,7 +199,7 @@ function onRename(): void {
             @click="onLoadExample(example)"
           >
             <span class="min-w-0 flex-1 truncate">{{ example.name }}</span>
-            <span class="shrink-0 rounded border border-border px-1 py-px text-[10px] text-muted">
+            <span class="shrink-0 rounded border border-border px-1 py-px text-caption text-muted">
               {{ t("layout.example") }}
             </span>
           </button>
@@ -230,7 +230,7 @@ function onRename(): void {
           role="dialog"
           :aria-label="t('layout.shareLayout')"
         >
-          <p class="text-[13px] text-muted">
+          <p class="text-body text-muted">
             {{ t("layout.shareNote") }}
           </p>
           <AppButton
@@ -247,7 +247,7 @@ function onRename(): void {
               readonly
               :aria-label="t('layout.shareLink')"
               data-testid="share-url"
-              class="min-w-0 flex-1 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[12px] text-fg outline-none"
+              class="min-w-0 flex-1 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-label text-fg outline-none"
             />
             <AppButton
               :icon="_copied ? PhCheck : PhCopy"
@@ -256,12 +256,12 @@ function onRename(): void {
               @click="onCopyShareUrl"
             />
           </div>
-          <p v-if="share.error" class="text-[13px] text-danger" role="alert">{{ share.error }}</p>
+          <p v-if="share.error" class="text-body text-danger" role="alert">{{ share.error }}</p>
           <div v-if="share.links.length > 0" class="flex flex-col gap-1">
             <div
               v-for="link in share.links"
               :key="link.id"
-              class="flex items-center gap-2 text-[13px]"
+              class="flex items-center gap-2 text-body"
               :data-testid="`share-link-${link.id}`"
             >
               <span class="min-w-0 flex-1 truncate">
@@ -290,7 +290,7 @@ function onRename(): void {
         :aria-label="t('layout.layoutName')"
         data-testid="layout-name"
         maxlength="60"
-        class="w-32 min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg outline-none focus:border-accent"
+        class="w-32 min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
         @change="onRename"
         @keyup.enter="onRename"
       />
@@ -341,7 +341,7 @@ function onRename(): void {
       </div>
       <span
         v-if="_saveText"
-        class="ml-0.5 flex items-center gap-1 text-xs whitespace-nowrap"
+        class="ml-0.5 flex items-center gap-1 text-label whitespace-nowrap"
         :class="layout.saveState === 'error' ? 'text-danger' : 'text-muted'"
         data-testid="save-status"
       >
@@ -369,7 +369,7 @@ function onRename(): void {
         class="absolute top-full right-0 z-50 mt-1 flex w-80 max-w-[calc(100vw-1rem)] flex-col gap-2 rounded-md border border-border bg-surface p-2 shadow-lg"
         data-testid="layout-actions-menu"
       >
-        <label class="flex flex-col gap-1 text-[13px] text-muted">
+        <label class="flex flex-col gap-1 text-body text-muted">
           {{ t("layout.layoutName") }}
           <input
             v-model="_nameDraft"
@@ -377,7 +377,7 @@ function onRename(): void {
             :aria-label="t('layout.layoutName')"
             data-testid="layout-name"
             maxlength="60"
-            class="w-full min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg outline-none focus:border-accent"
+            class="w-full min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
             @change="onRename"
             @keyup.enter="onRename"
           />
@@ -399,7 +399,7 @@ function onRename(): void {
           />
         </div>
         <div class="flex items-center gap-1">
-          <span class="mr-1 text-[13px] text-muted">{{ t("layout.panes") }}</span>
+          <span class="mr-1 text-body text-muted">{{ t("layout.panes") }}</span>
           <div class="flex gap-1" role="group" :aria-label="t('layout.paneCount')">
             <AppButton
               :icon="PhSquare"
@@ -433,7 +433,7 @@ function onRename(): void {
         </div>
         <span
           v-if="_saveText"
-          class="flex items-center gap-1 text-xs"
+          class="flex items-center gap-1 text-label"
           :class="layout.saveState === 'error' ? 'text-danger' : 'text-muted'"
           data-testid="save-status"
         >
@@ -460,7 +460,7 @@ function onRename(): void {
   border-radius: 0.375rem;
   padding: 0 0.5rem;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--text-body);
   color: var(--color-text);
 }
 

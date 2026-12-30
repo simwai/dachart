@@ -221,8 +221,8 @@ function toggleScriptHistory(alertId: string): void {
     <div class="flex w-full flex-col gap-3">
       <header class="flex min-h-11 items-center gap-2">
         <PhBell :size="20" aria-hidden="true" class="text-accent" />
-        <h2 class="text-base font-semibold">{{ t("alerts.title") }}</h2>
-        <span class="text-xs text-muted">{{ t("alerts.subtitle") }}</span>
+        <h2 class="text-title font-semibold">{{ t("alerts.title") }}</h2>
+        <span class="text-label text-muted">{{ t("alerts.subtitle") }}</span>
         <span class="flex-1" />
         <AppButton
           :icon="PhX"
@@ -231,20 +231,20 @@ function toggleScriptHistory(alertId: string): void {
           @click="emit('close')"
         />
       </header>
-      <p v-if="alerts.error" class="text-sm text-danger" role="alert">{{ alerts.error }}</p>
+      <p v-if="alerts.error" class="text-body text-danger" role="alert">{{ alerts.error }}</p>
       <section
         v-if="!auth.isAuthenticated"
         class="flex w-full max-w-xl flex-col gap-2 rounded-md border border-border bg-surface p-3"
         data-testid="alert-guest-section"
         :aria-label="t('alerts.guest.ariaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhBell :size="16" aria-hidden="true" /> {{ t("alerts.guest.heading") }}
         </h3>
-        <p class="text-[13px] text-muted">
+        <p class="text-body text-muted">
           {{ t("alerts.guest.body") }}
         </p>
-        <p class="text-[13px] text-muted">
+        <p class="text-body text-muted">
           {{ t("alerts.guest.scriptNote") }}
         </p>
         <div class="flex flex-wrap gap-2">
@@ -270,30 +270,30 @@ function toggleScriptHistory(alertId: string): void {
         data-testid="alert-create-section"
         :aria-label="t('alerts.create.ariaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhPlus :size="16" aria-hidden="true" /> {{ t("alerts.create.heading") }}
         </h3>
-        <p class="text-[11px] text-muted">
+        <p class="text-caption text-muted">
           {{ t("alerts.create.note") }}
         </p>
         <div class="flex flex-wrap gap-2">
-          <label class="flex min-w-32 flex-1 flex-col gap-1 text-[13px]">
+          <label class="flex min-w-32 flex-1 flex-col gap-1 text-body">
             <span class="text-muted">{{ t("alerts.create.symbol") }}</span>
             <input
               v-model="_symbolId"
               type="text"
               maxlength="15"
-              class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg uppercase outline-none focus:border-accent"
+              class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg uppercase outline-none focus:border-accent"
               data-testid="alert-symbol"
               :aria-label="t('alerts.create.symbol')"
               placeholder="BTCUSDT"
             />
           </label>
-          <label class="flex flex-col gap-1 text-[13px]">
+          <label class="flex flex-col gap-1 text-body">
             <span class="text-muted">{{ t("alerts.create.timeframe") }}</span>
             <select
               v-model="_timeframe"
-              class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
+              class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
               data-testid="alert-timeframe"
               :aria-label="t('alerts.create.timeframe')"
             >
@@ -302,11 +302,11 @@ function toggleScriptHistory(alertId: string): void {
               </option>
             </select>
           </label>
-          <label class="flex flex-col gap-1 text-[13px]">
+          <label class="flex flex-col gap-1 text-body">
             <span class="text-muted">{{ t("alerts.create.condition") }}</span>
             <select
               v-model="_condition"
-              class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
+              class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
               data-testid="alert-condition"
               :aria-label="t('alerts.create.condition')"
             >
@@ -314,14 +314,14 @@ function toggleScriptHistory(alertId: string): void {
               <option value="crosses_below">{{ t("alerts.condition.crossesBelow") }}</option>
             </select>
           </label>
-          <label class="flex min-w-32 flex-1 flex-col gap-1 text-[13px]">
+          <label class="flex min-w-32 flex-1 flex-col gap-1 text-body">
             <span class="text-muted">{{ t("alerts.create.level") }}</span>
             <input
               v-model="_level"
               type="number"
               step="any"
               min="0"
-              class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg outline-none focus:border-accent"
+              class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
               data-testid="alert-level"
               :aria-label="t('alerts.create.levelAriaLabel')"
               placeholder="65000"
@@ -344,7 +344,7 @@ function toggleScriptHistory(alertId: string): void {
         data-testid="alert-list-section"
         :aria-label="t('alerts.list.ariaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhBell :size="16" aria-hidden="true" /> {{ t("alerts.list.heading") }}
           <span class="flex-1" />
           <AppButton
@@ -355,7 +355,7 @@ function toggleScriptHistory(alertId: string): void {
             @click="refresh"
           />
         </h3>
-        <p v-if="alerts.alerts.length === 0" class="text-[13px] text-muted">
+        <p v-if="alerts.alerts.length === 0" class="text-body text-muted">
           {{ t("alerts.list.empty") }}
         </p>
         <ul class="flex flex-col gap-1">
@@ -367,12 +367,12 @@ function toggleScriptHistory(alertId: string): void {
           >
             <div class="flex min-h-11 items-center gap-2">
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-[13px]">
+                <span class="block truncate text-body">
                   {{ alert.symbolId }} · {{ alert.timeframe }} ·
                   {{ conditionLabel(alert.condition) }}
                   <span class="numeric">{{ formatLevel(alert.level) }}</span>
                 </span>
-                <span class="block truncate text-[11px] text-muted">
+                <span class="block truncate text-caption text-muted">
                   <span class="font-semibold" :class="alert.active ? 'text-accent' : 'text-muted'">
                     {{ stateLabel(alert) }}
                   </span>
@@ -425,14 +425,14 @@ function toggleScriptHistory(alertId: string): void {
             >
               <li
                 v-if="(alerts.triggers.get(alert.id) ?? []).length === 0"
-                class="text-[11px] text-muted"
+                class="text-caption text-muted"
               >
                 {{ t("alerts.list.noTriggers") }}
               </li>
               <li
                 v-for="trigger in alerts.triggers.get(alert.id) ?? []"
                 :key="trigger.id"
-                class="text-[11px] text-muted"
+                class="text-caption text-muted"
               >
                 {{
                   t("alerts.list.triggeredAtPrefix", {
@@ -451,10 +451,10 @@ function toggleScriptHistory(alertId: string): void {
         data-testid="script-alert-create-section"
         :aria-label="t('alerts.script.createAriaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhCode :size="16" aria-hidden="true" /> {{ t("alerts.script.heading") }}
           <span class="flex-1" />
-          <span class="text-[11px] font-normal text-muted">
+          <span class="text-caption font-normal text-muted">
             {{
               t("alerts.script.activeCount", {
                 active: _activeScriptCount,
@@ -463,19 +463,19 @@ function toggleScriptHistory(alertId: string): void {
             }}
           </span>
         </h3>
-        <p class="text-[11px] text-muted">
+        <p class="text-caption text-muted">
           {{ t("alerts.script.note", { max: MAX_ACTIVE_SCRIPT_ALERTS }) }}
         </p>
-        <p v-if="alerts.savedScripts.length === 0" class="text-[13px] text-muted">
+        <p v-if="alerts.savedScripts.length === 0" class="text-body text-muted">
           {{ t("alerts.script.noScripts") }}
         </p>
         <template v-else>
           <div class="flex flex-wrap gap-2">
-            <label class="flex min-w-40 flex-1 flex-col gap-1 text-[13px]">
+            <label class="flex min-w-40 flex-1 flex-col gap-1 text-body">
               <span class="text-muted">{{ t("alerts.script.script") }}</span>
               <select
                 v-model="_scriptId"
-                class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
+                class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
                 data-testid="script-alert-script"
                 :aria-label="t('alerts.script.script')"
               >
@@ -484,23 +484,23 @@ function toggleScriptHistory(alertId: string): void {
                 </option>
               </select>
             </label>
-            <label class="flex min-w-32 flex-1 flex-col gap-1 text-[13px]">
+            <label class="flex min-w-32 flex-1 flex-col gap-1 text-body">
               <span class="text-muted">{{ t("alerts.script.symbol") }}</span>
               <input
                 v-model="_scriptSymbolId"
                 type="text"
                 maxlength="15"
-                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg uppercase outline-none focus:border-accent"
+                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg uppercase outline-none focus:border-accent"
                 data-testid="script-alert-symbol"
                 :aria-label="t('alerts.script.symbol')"
                 placeholder="BTCUSDT"
               />
             </label>
-            <label class="flex flex-col gap-1 text-[13px]">
+            <label class="flex flex-col gap-1 text-body">
               <span class="text-muted">{{ t("alerts.script.timeframe") }}</span>
               <select
                 v-model="_scriptTimeframe"
-                class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
+                class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
                 data-testid="script-alert-timeframe"
                 :aria-label="t('alerts.script.timeframe')"
               >
@@ -519,19 +519,19 @@ function toggleScriptHistory(alertId: string): void {
           />
           <p
             v-if="alerts.conditions !== undefined && alerts.conditions.length === 0"
-            class="text-[13px] text-muted"
+            class="text-body text-muted"
             data-testid="script-alert-no-conditions"
           >
             {{ t("alerts.script.noConditions") }}
           </p>
           <label
             v-if="alerts.conditions !== undefined && alerts.conditions.length > 0"
-            class="flex flex-col gap-1 text-[13px]"
+            class="flex flex-col gap-1 text-body"
           >
             <span class="text-muted">{{ t("alerts.script.condition") }}</span>
             <select
               v-model="_conditionTitle"
-              class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
+              class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
               data-testid="script-alert-condition"
               :aria-label="t('alerts.script.condition')"
             >
@@ -561,10 +561,10 @@ function toggleScriptHistory(alertId: string): void {
         data-testid="script-alert-list-section"
         :aria-label="t('alerts.script.listAriaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhCode :size="16" aria-hidden="true" /> {{ t("alerts.script.listHeading") }}
         </h3>
-        <p v-if="alerts.scriptAlerts.length === 0" class="text-[13px] text-muted">
+        <p v-if="alerts.scriptAlerts.length === 0" class="text-body text-muted">
           {{ t("alerts.script.empty") }}
         </p>
         <ul class="flex flex-col gap-1">
@@ -576,11 +576,11 @@ function toggleScriptHistory(alertId: string): void {
           >
             <div class="flex min-h-11 items-center gap-2">
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-[13px]">
+                <span class="block truncate text-body">
                   {{ alert.scriptName }} · {{ alert.symbolId }} · {{ alert.timeframe }} ·
                   {{ alert.conditionTitle }}
                 </span>
-                <span class="block truncate text-[11px] text-muted">
+                <span class="block truncate text-caption text-muted">
                   <span class="font-semibold" :class="alert.active ? 'text-accent' : 'text-muted'">
                     {{ scriptStateLabel(alert) }}
                   </span>
@@ -633,14 +633,14 @@ function toggleScriptHistory(alertId: string): void {
             >
               <li
                 v-if="(alerts.scriptTriggers.get(alert.id) ?? []).length === 0"
-                class="text-[11px] text-muted"
+                class="text-caption text-muted"
               >
                 {{ t("alerts.list.noTriggers") }}
               </li>
               <li
                 v-for="trigger in alerts.scriptTriggers.get(alert.id) ?? []"
                 :key="trigger.id"
-                class="text-[11px] text-muted"
+                class="text-caption text-muted"
               >
                 <span class="text-fg">{{ trigger.title }}</span>
                 <template v-if="trigger.message && trigger.message !== trigger.title">

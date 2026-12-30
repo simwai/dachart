@@ -17,6 +17,7 @@ import type {
   PineFillView,
   PineSeriesView,
 } from "../../shared/pine.js"
+import { FONT_FAMILY_BODY } from "../chart-theme"
 import { placeMarkerParts, placeTags, type MarkerParts, type TagBox } from "./tag-collision.js"
 
 const polylinePointsSchema = z.array(z.unknown())
@@ -83,11 +84,11 @@ export type GraphicsItem =
       readonly sizePx: number
     }
   | {
-      // A strategy fill's glyph, anchored to a price of its own (the
-      // invisible smoothed close at its bar) rather than to a bar
-      // extreme: the chart library's marker layer can only sit above
-      // or below a whole bar, so trade glyphs ride this primitive,
-      // where the anchor is exact.
+      // A strategy fill's glyph, anchored to a price of its own (its
+      // bar's extreme) rather than to the whole bar: the chart
+      // library's marker layer can only sit above or below a whole
+      // bar, so trade glyphs ride this primitive, where the anchor
+      // is exact.
       readonly kind: "tradeGlyph"
       readonly time: number
       readonly price: number
@@ -97,19 +98,19 @@ export type GraphicsItem =
     }
   | {
       // A strategy fill drawn as one marker: the glyph (arrow or
-      // circle) anchored to the invisible smoothed close at its bar --
-      // entries floating on the trade's side of that line (below it
-      // for a long, above it for a short), exits on the opposite
+      // circle) anchored to its own bar's extreme -- entries floating
+      // outside the bar on the trade's side (below its low for a
+      // long, above its high for a short), exits on the opposite
       // side -- with its text tag riding past the glyph on the same
-      // side. Glyph
-      // and tag place separately (the glyph first, the tag riding
-      // it), so a tag collision never drags the glyph off the line
-      // and a dense cluster's tags step by tag heights instead of
-      // whole marker heights; the tag's box never reaches into the
-      // price axis: its left edge is clamped to the plot area.
+      // side. The glyph is exempt from placement and sits exactly at
+      // its anchor; only the tag is placed, beside the glyph, with
+      // at most one tag height of travel before it drops, so a dense
+      // cluster never migrates tags across the chart; the tag's box
+      // never reaches into the price axis: its left edge is clamped
+      // to the plot area.
       readonly kind: "tradeMarker"
       readonly time: number
-      /** The invisible smoothed close the glyph anchors to. */
+      /** The fill bar's extreme the glyph anchors to. */
       readonly price: number
       readonly placement: "above" | "below"
       readonly shape: "arrowUp" | "arrowDown" | "circle"
@@ -437,8 +438,9 @@ class GraphicsRenderer {
       // after it, once placeTags has de-collided their boxes; Pine
       // drawing labels paint in place at their anchors instead, and
       // everything else paints in place too. Trade markers collect
-      // the same way as the tags: glyph and tag place as separate
-      // parts through placeMarkerParts.
+      // the same way, but place under the locked-glyph rule: the
+      // glyph is exempt from placement, only its tag is placed,
+      // with a one-step travel cap (placeMarkerParts).
       const tagJobs: { box: TagBox; paint: (top: number) => void }[] = []
       const markerJobs: {
         parts: MarkerParts
@@ -542,7 +544,7 @@ class GraphicsRenderer {
           if (x === null || y === null || x < -60 || x > mediaSize.width + 60) {
             continue
           }
-          ctx.font = `${item.sizePx}px sans-serif`
+          ctx.font = `${item.sizePx}px ${FONT_FAMILY_BODY}`
           const width = ctx.measureText(item.text).width + 8
           const height = item.sizePx + 6
           const offsetY = item.style.includes("up")
@@ -577,7 +579,7 @@ class GraphicsRenderer {
           if (x === null || x < -60 || x > mediaSize.width + 60) {
             continue
           }
-          ctx.font = `${item.sizePx}px sans-serif`
+          ctx.font = `${item.sizePx}px ${FONT_FAMILY_BODY}`
           const width = ctx.measureText(item.text).width + 8
           const height = item.sizePx + 6
           let centerY: number
@@ -680,7 +682,7 @@ class GraphicsRenderer {
           let tagHeight = 0
           const hasTag = item.text.length > 0
           if (hasTag) {
-            ctx.font = `${item.sizePx}px sans-serif`
+            ctx.font = `${item.sizePx}px ${FONT_FAMILY_BODY}`
             tagWidth = ctx.measureText(item.text).width + 8
             tagHeight = item.sizePx + 6
             tagLeft = clampTagLeft(x, tagWidth)

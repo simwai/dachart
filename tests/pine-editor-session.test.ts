@@ -106,6 +106,30 @@ describe("editorLoadForStudy", () => {
       source,
     })
   })
+
+  // A layout study whose scriptId names a script that no longer
+  // exists (e.g. a free-pack port removed after the layout was
+  // saved — the ChrisMoody ports, removed 2026-12-30) degrades to a
+  // draft load of its stored source; the layout itself is never
+  // rejected over the dangling id, because the stored source is the
+  // ground truth the run path uses.
+  it("loads an instance whose script was removed as a draft of its stored source", () => {
+    const source = '//@version=5\nindicator("MacD Custom Indicator")\n'
+    expect(
+      editorLoadForStudy(
+        {
+          name: "MacD Custom Indicator — Multiple Time Frame [ChrisMoody]",
+          source,
+          scriptId: "pack-macd-custom-mtf",
+        },
+        scripts,
+      ),
+    ).toEqual({
+      kind: "draft",
+      name: "MacD Custom Indicator — Multiple Time Frame [ChrisMoody]",
+      source,
+    })
+  })
 })
 
 describe("openStudyInEditor", () => {

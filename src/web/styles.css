@@ -31,6 +31,36 @@
   --phone-tab-bar-reserve: calc(51px + var(--safe-area-inset-bottom));
 }
 
+/* The type scale. Every text size in the app is one of these five
+   steps; a size that matches none of them is a bug, not a variant.
+   The steps are named by role, and components use the role utilities
+   (text-caption, text-label, ...) or the variables below in scoped
+   styles -- never a raw px size.
+     caption  11px  micro labels: legend values, axis-adjacent chips,
+                    table cells, console and editor gutter text.
+     label    12px  control labels, menu and list secondary text,
+                    chart axis text (via CHART_FONT_SIZE_PX).
+     body     13px  the default UI text: rows, paragraphs, inputs,
+                    small headings (with semibold).
+     title    16px  view and dialog titles, section headings.
+     display  20px  the brand mark and standalone summary figures.
+   Families: --font-body for text, --font-mono for numbers, prices
+   and axis tags wherever they are tabular (the .numeric class and
+   the chart font carry this). Headings set in the body family --
+   no second display family is loaded.
+   Weights: 400 regular, 500 medium, 600 semibold. Nothing else.
+   Letter spacing: tracking-label (0.05em) on uppercase micro labels,
+   tracking-display (-0.025em) on the display step, 0 everywhere else. */
+@theme {
+  --text-caption: 11px;
+  --text-label: 12px;
+  --text-body: 13px;
+  --text-title: 16px;
+  --text-display: 20px;
+  --tracking-label: 0.05em;
+  --tracking-display: -0.025em;
+}
+
 @theme inline {
   --color-app: var(--color-bg);
   --color-surface: var(--color-surface);
@@ -95,9 +125,9 @@ button {
                        44px through invisible ::after padding instead
                        of growing the glyph.
      compact  32px     dense bordered chips inside panel and tester
-                       headers: icon 14-16px, text 11-13px, px-2 py-1.
+                       headers: icon 14-16px, text caption-label, px-2 py-1.
      default  36px     standalone buttons (AppButton's base) and
-                       menu/list rows: icon 16px, text 13px, px-2.
+                       menu/list rows: icon 16px, text body, px-2.
      chrome   28-32px  buttons pinned inside a fixed-height chrome
                        row (pane header 28px, toolbars 32px): the row
                        sets the height through scoped overrides, so

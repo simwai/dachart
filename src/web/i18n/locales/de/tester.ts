@@ -27,6 +27,8 @@ export default {
   defaultStrategyName: "Strategie",
   strategyMenuLabel: "Strategien in diesem Chart",
   strategyCloseMenu: "Strategienmenü schließen",
+  allHidden:
+    "Alle Strategien sind ausgeblendet. Blende eine über das Auge in ihrer Chart-Legende wieder ein, um sie hier zu sehen.",
   ratioBasisAnnualised:
     "Auf ein Jahr hochgerechnet, aus den Renditen der Equity-Kurve pro Kerze, mit 365,25 Tagen pro Jahr.",
   ratioBasisPerBar:
@@ -230,6 +232,7 @@ export default {
     funding: "Funding",
     showingLast: "Anzeige der letzten {max} von {total} Trades.",
     noTrades: "Keine geschlossenen Trades auf diesen Kerzen.",
+    showOnChart: "Diesen Trade im Chart anzeigen",
   },
   chart: {
     entry: "Einstieg",

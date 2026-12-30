@@ -172,8 +172,8 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
     <div class="flex w-full flex-col gap-3">
       <header class="flex min-h-11 items-center gap-2">
         <PhPlugsConnected :size="20" aria-hidden="true" class="text-accent" />
-        <h2 class="text-base font-semibold">{{ t("mcp.title") }}</h2>
-        <span class="text-xs text-muted">{{ t("mcp.subtitle") }}</span>
+        <h2 class="text-title font-semibold">{{ t("mcp.title") }}</h2>
+        <span class="text-label text-muted">{{ t("mcp.subtitle") }}</span>
         <span class="flex-1" />
         <AppButton
           :icon="PhX"
@@ -182,35 +182,35 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
           @click="emit('close')"
         />
       </header>
-      <p v-if="apiTokens.error" class="text-sm text-danger" role="alert">{{ apiTokens.error }}</p>
+      <p v-if="apiTokens.error" class="text-body text-danger" role="alert">{{ apiTokens.error }}</p>
       <section
         class="flex w-full max-w-xl flex-col gap-2 rounded-md border border-border bg-surface p-3"
         data-testid="mcp-guide-intro"
         :aria-label="t('mcp.guide.intro.ariaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhRobot :size="16" aria-hidden="true" /> {{ t("mcp.guide.intro.title") }}
         </h3>
-        <p class="text-[13px] leading-relaxed text-muted">{{ t("mcp.guide.intro.body") }}</p>
+        <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.intro.body") }}</p>
       </section>
       <section
         class="flex w-full max-w-xl flex-col gap-2 rounded-md border border-border bg-surface p-3"
         data-testid="mcp-guide-needs"
         :aria-label="t('mcp.guide.needs.ariaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhListChecks :size="16" aria-hidden="true" /> {{ t("mcp.guide.needs.title") }}
         </h3>
         <ul class="flex flex-col gap-1.5">
-          <li class="flex gap-1.5 text-[13px] leading-relaxed text-muted">
+          <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
             <span>{{ t("mcp.guide.needs.account") }}</span>
           </li>
-          <li class="flex gap-1.5 text-[13px] leading-relaxed text-muted">
+          <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
             <span>{{ t("mcp.guide.needs.program") }}</span>
           </li>
-          <li class="flex gap-1.5 text-[13px] leading-relaxed text-muted">
+          <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
             <span>{{ t("mcp.guide.needs.client") }}</span>
           </li>
@@ -221,33 +221,33 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
         data-testid="mcp-guide-setup"
         :aria-label="t('mcp.guide.setup.ariaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhListNumbers :size="16" aria-hidden="true" /> {{ t("mcp.guide.setup.title") }}
         </h3>
         <div class="flex flex-col gap-1">
-          <h4 class="text-[13px] font-semibold">{{ t("mcp.guide.setup.step1Title") }}</h4>
-          <p class="text-[13px] leading-relaxed text-muted">{{ t("mcp.guide.setup.step1Body") }}</p>
+          <h4 class="text-body font-semibold">{{ t("mcp.guide.setup.step1Title") }}</h4>
+          <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.step1Body") }}</p>
         </div>
         <div class="flex flex-col gap-1">
-          <h4 class="text-[13px] font-semibold">{{ t("mcp.guide.setup.step2Title") }}</h4>
-          <p class="text-[13px] leading-relaxed text-muted">{{ t("mcp.guide.setup.step2Body") }}</p>
+          <h4 class="text-body font-semibold">{{ t("mcp.guide.setup.step2Title") }}</h4>
+          <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.step2Body") }}</p>
         </div>
         <div class="flex flex-col gap-1">
-          <h4 class="text-[13px] font-semibold">{{ t("mcp.guide.setup.step3Title") }}</h4>
-          <p class="text-[13px] leading-relaxed text-muted">{{ t("mcp.guide.setup.step3Body") }}</p>
+          <h4 class="text-body font-semibold">{{ t("mcp.guide.setup.step3Title") }}</h4>
+          <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.step3Body") }}</p>
           <pre
-            class="overflow-x-auto rounded-md bg-surface-muted p-2 font-mono text-[11px] leading-relaxed select-all"
+            class="overflow-x-auto rounded-md bg-surface-muted p-2 font-mono text-caption leading-relaxed select-all"
             data-testid="mcp-build-commands"
             >{{ buildCommands }}</pre>
-          <p class="text-[13px] leading-relaxed text-muted">
+          <p class="text-body leading-relaxed text-muted">
             {{ t("mcp.guide.setup.step3After") }}
           </p>
         </div>
         <div class="flex flex-col gap-1">
-          <h4 class="text-[13px] font-semibold">{{ t("mcp.guide.setup.step4Title") }}</h4>
-          <p class="text-[13px] leading-relaxed text-muted">{{ t("mcp.guide.setup.step4Body") }}</p>
+          <h4 class="text-body font-semibold">{{ t("mcp.guide.setup.step4Title") }}</h4>
+          <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.step4Body") }}</p>
           <pre
-            class="overflow-x-auto rounded-md bg-surface-muted p-2 font-mono text-[11px] leading-relaxed select-all"
+            class="overflow-x-auto rounded-md bg-surface-muted p-2 font-mono text-caption leading-relaxed select-all"
             data-testid="mcp-config-snippet"
             >{{ _configSnippet }}</pre>
           <div class="flex flex-wrap items-center gap-2">
@@ -260,31 +260,31 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
           </div>
           <p
             v-if="snippetCopy.failed"
-            class="text-[11px] text-danger"
+            class="text-caption text-danger"
             role="alert"
             data-testid="mcp-config-copy-failed"
           >
             {{ t("mcp.guide.setup.copyFailed") }}
           </p>
           <ul class="flex flex-col gap-1.5">
-            <li class="text-[13px] leading-relaxed text-muted">
+            <li class="text-body leading-relaxed text-muted">
               {{ t("mcp.guide.setup.claudeDesktop") }}
             </li>
-            <li class="text-[13px] leading-relaxed text-muted">
+            <li class="text-body leading-relaxed text-muted">
               {{ t("mcp.guide.setup.claudeCode") }}
             </li>
-            <li class="text-[13px] leading-relaxed text-muted">
+            <li class="text-body leading-relaxed text-muted">
               {{ t("mcp.guide.setup.cursor") }}
             </li>
-            <li class="text-[13px] leading-relaxed text-muted">{{ t("mcp.guide.setup.other") }}</li>
+            <li class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.other") }}</li>
           </ul>
-          <p class="text-[11px] leading-relaxed text-muted">
+          <p class="text-caption leading-relaxed text-muted">
             {{ t("mcp.guide.setup.webBaseNote") }}
           </p>
         </div>
         <div class="flex flex-col gap-1">
-          <h4 class="text-[13px] font-semibold">{{ t("mcp.guide.setup.step5Title") }}</h4>
-          <p class="text-[13px] leading-relaxed text-muted">{{ t("mcp.guide.setup.step5Body") }}</p>
+          <h4 class="text-body font-semibold">{{ t("mcp.guide.setup.step5Title") }}</h4>
+          <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.step5Body") }}</p>
         </div>
       </section>
       <section
@@ -293,10 +293,10 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
         data-testid="mcp-guest-section"
         :aria-label="t('mcp.guest.ariaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhKey :size="16" aria-hidden="true" /> {{ t("mcp.guest.title") }}
         </h3>
-        <p class="text-[13px] text-muted">
+        <p class="text-body text-muted">
           {{ t("mcp.guest.body") }}
         </p>
         <div class="flex flex-wrap gap-2">
@@ -322,10 +322,10 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
         data-testid="api-token-section"
         :aria-label="t('mcp.tokens.ariaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhKey :size="16" aria-hidden="true" /> {{ t("mcp.tokens.title") }}
         </h3>
-        <p class="text-[11px] text-muted">
+        <p class="text-caption text-muted">
           {{ t("mcp.tokens.description") }}
         </p>
         <div
@@ -333,8 +333,8 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
           class="flex flex-col gap-1 rounded-md border border-accent bg-surface-muted p-2"
           data-testid="api-token-fresh"
         >
-          <span class="text-[11px] font-semibold">{{ t("mcp.tokens.copyNow") }}</span>
-          <code class="numeric text-[11px] break-all select-all">{{ apiTokens.freshToken }}</code>
+          <span class="text-caption font-semibold">{{ t("mcp.tokens.copyNow") }}</span>
+          <code class="numeric text-caption break-all select-all">{{ apiTokens.freshToken }}</code>
           <div class="flex flex-wrap items-center gap-2">
             <AppButton
               :icon="tokenCopy.copied ? PhCheck : PhCopy"
@@ -351,20 +351,20 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
           </div>
           <p
             v-if="tokenCopy.failed"
-            class="text-[11px] text-danger"
+            class="text-caption text-danger"
             role="alert"
             data-testid="api-token-copy-failed"
           >
             {{ t("mcp.tokens.copyFailed") }}
           </p>
         </div>
-        <label class="flex flex-col gap-1 text-[13px]">
+        <label class="flex flex-col gap-1 text-body">
           <span class="text-muted">{{ t("mcp.tokens.nameLabel") }}</span>
           <input
             v-model="_tokenName"
             type="text"
             maxlength="60"
-            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg outline-none focus:border-accent"
+            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
             data-testid="api-token-name"
             :aria-label="t('mcp.tokens.nameLabel')"
             :placeholder="t('mcp.tokens.namePlaceholder')"
@@ -386,8 +386,8 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
             class="flex min-h-11 items-center gap-2 rounded-md border border-border px-2 py-1"
           >
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-[13px]">{{ entry.name }}</span>
-              <span class="block truncate text-[11px] text-muted">
+              <span class="block truncate text-body">{{ entry.name }}</span>
+              <span class="block truncate text-caption text-muted">
                 {{ t("mcp.tokens.created", { date: formatTimestamp(entry.createdAt) }) }}
                 <template v-if="entry.lastUsedAt">
                   ·
@@ -412,21 +412,21 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
         data-testid="mcp-guide-examples"
         :aria-label="t('mcp.guide.examples.ariaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhQuotes :size="16" aria-hidden="true" /> {{ t("mcp.guide.examples.title") }}
         </h3>
-        <p class="text-[13px] text-muted">{{ t("mcp.guide.examples.intro") }}</p>
+        <p class="text-body text-muted">{{ t("mcp.guide.examples.intro") }}</p>
         <ul class="flex flex-col gap-1.5">
-          <li class="rounded-md bg-surface-muted px-2 py-1.5 text-[13px]">
+          <li class="rounded-md bg-surface-muted px-2 py-1.5 text-body">
             {{ t("mcp.guide.examples.openChart") }}
           </li>
-          <li class="rounded-md bg-surface-muted px-2 py-1.5 text-[13px]">
+          <li class="rounded-md bg-surface-muted px-2 py-1.5 text-body">
             {{ t("mcp.guide.examples.createLayout") }}
           </li>
-          <li class="rounded-md bg-surface-muted px-2 py-1.5 text-[13px]">
+          <li class="rounded-md bg-surface-muted px-2 py-1.5 text-body">
             {{ t("mcp.guide.examples.watchlist") }}
           </li>
-          <li class="rounded-md bg-surface-muted px-2 py-1.5 text-[13px]">
+          <li class="rounded-md bg-surface-muted px-2 py-1.5 text-body">
             {{ t("mcp.guide.examples.results") }}
           </li>
         </ul>
@@ -436,44 +436,44 @@ const buildCommands = "cd dachart/mcp\nnpm install\nnpm run build"
         data-testid="mcp-guide-scope"
         :aria-label="t('mcp.guide.scope.ariaLabel')"
       >
-        <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+        <h3 class="flex items-center gap-1.5 text-body font-semibold">
           <PhShieldCheck :size="16" aria-hidden="true" /> {{ t("mcp.guide.scope.title") }}
         </h3>
-        <p class="text-[13px] font-semibold">{{ t("mcp.guide.scope.canTitle") }}</p>
+        <p class="text-body font-semibold">{{ t("mcp.guide.scope.canTitle") }}</p>
         <ul class="flex flex-col gap-1.5">
-          <li class="flex gap-1.5 text-[13px] leading-relaxed text-muted">
+          <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
             <span>{{ t("mcp.guide.scope.canLayouts") }}</span>
           </li>
-          <li class="flex gap-1.5 text-[13px] leading-relaxed text-muted">
+          <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
             <span>{{ t("mcp.guide.scope.canScripts") }}</span>
           </li>
-          <li class="flex gap-1.5 text-[13px] leading-relaxed text-muted">
+          <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
             <span>{{ t("mcp.guide.scope.canDrawings") }}</span>
           </li>
-          <li class="flex gap-1.5 text-[13px] leading-relaxed text-muted">
+          <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
             <span>{{ t("mcp.guide.scope.canResults") }}</span>
           </li>
         </ul>
-        <p class="text-[13px] font-semibold">{{ t("mcp.guide.scope.cannotTitle") }}</p>
+        <p class="text-body font-semibold">{{ t("mcp.guide.scope.cannotTitle") }}</p>
         <ul class="flex flex-col gap-1.5">
-          <li class="flex gap-1.5 text-[13px] leading-relaxed text-muted">
+          <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhX :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-danger" />
             <span>{{ t("mcp.guide.scope.cannotDelete") }}</span>
           </li>
-          <li class="flex gap-1.5 text-[13px] leading-relaxed text-muted">
+          <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhX :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-danger" />
             <span>{{ t("mcp.guide.scope.cannotTrade") }}</span>
           </li>
-          <li class="flex gap-1.5 text-[13px] leading-relaxed text-muted">
+          <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhX :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-danger" />
             <span>{{ t("mcp.guide.scope.cannotAccounts") }}</span>
           </li>
         </ul>
-        <p class="text-[13px] leading-relaxed text-muted">{{ t("mcp.guide.scope.tokenNote") }}</p>
+        <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.scope.tokenNote") }}</p>
       </section>
     </div>
   </section>

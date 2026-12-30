@@ -596,7 +596,7 @@ onUnmounted(() => {
       <div class="relative min-w-0 flex-1">
         <button
           type="button"
-          class="flex h-8 w-full items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
+          class="flex h-8 w-full items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg"
           :aria-label="t('pine.editor.openScript')"
           aria-haspopup="menu"
           :aria-expanded="_pickerOpen"
@@ -631,7 +631,7 @@ onUnmounted(() => {
             </button>
             <template v-if="pine.scripts.length > 0">
               <p
-                class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase"
+                class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
               >
                 {{ t("pine.editor.savedGroup") }}
               </p>
@@ -665,7 +665,9 @@ onUnmounted(() => {
                 <PhCheck v-if="script.id === pine.activeId" :size="16" aria-hidden="true" />
               </button>
             </template>
-            <p class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase">
+            <p
+              class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
+            >
               {{ t("pine.editor.samplesGroup") }}
             </p>
             <button
@@ -696,7 +698,9 @@ onUnmounted(() => {
                 {{ kindLabel(_sampleKinds.get(sample.id)) }}
               </span>
             </button>
-            <p class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase">
+            <p
+              class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
+            >
               {{ t("pine.editor.freePackGroup") }}
             </p>
             <button
@@ -777,11 +781,11 @@ onUnmounted(() => {
           class="absolute top-full right-0 z-50 mt-1 flex max-h-[70dvh] w-72 max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md border border-border bg-surface p-2 shadow-lg"
           data-testid="script-more-menu"
         >
-          <label class="flex flex-col gap-1 text-[13px] text-muted">
+          <label class="flex flex-col gap-1 text-body text-muted">
             {{ t("pine.editor.scriptName") }}
             <input
               type="text"
-              class="w-full rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
+              class="w-full rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
               :value="pine.name"
               data-testid="script-name"
               :aria-label="t('pine.editor.scriptName')"
@@ -847,7 +851,7 @@ onUnmounted(() => {
           />
           <span
             v-if="_result?.meta"
-            class="px-1 pt-1 text-[12px] text-muted"
+            class="px-1 pt-1 text-label text-muted"
             data-testid="script-meta"
           >
             {{ _result.meta.kind }} · {{ _result.meta.title }}
@@ -859,7 +863,7 @@ onUnmounted(() => {
       <div class="relative min-w-0">
         <button
           type="button"
-          class="flex min-h-9 max-w-64 items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
+          class="flex min-h-9 max-w-64 items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
           :aria-label="t('pine.editor.openScript')"
           aria-haspopup="menu"
           :aria-expanded="_pickerOpen"
@@ -894,7 +898,7 @@ onUnmounted(() => {
             </button>
             <template v-if="pine.scripts.length > 0">
               <p
-                class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase"
+                class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
               >
                 {{ t("pine.editor.savedGroup") }}
               </p>
@@ -928,7 +932,9 @@ onUnmounted(() => {
                 <PhCheck v-if="script.id === pine.activeId" :size="16" aria-hidden="true" />
               </button>
             </template>
-            <p class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase">
+            <p
+              class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
+            >
               {{ t("pine.editor.samplesGroup") }}
             </p>
             <button
@@ -959,7 +965,9 @@ onUnmounted(() => {
                 {{ kindLabel(_sampleKinds.get(sample.id)) }}
               </span>
             </button>
-            <p class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase">
+            <p
+              class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
+            >
               {{ t("pine.editor.freePackGroup") }}
             </p>
             <button
@@ -998,7 +1006,7 @@ onUnmounted(() => {
       </div>
       <input
         type="text"
-        class="w-52 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
+        class="w-52 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
         :value="pine.name"
         data-testid="script-name"
         :aria-label="t('pine.editor.scriptName')"
@@ -1049,7 +1057,7 @@ onUnmounted(() => {
         @click="pine.newDraft()"
       />
       <span class="flex-1" />
-      <span v-if="_result?.meta" class="text-[12px] text-muted" data-testid="script-meta">
+      <span v-if="_result?.meta" class="text-label text-muted" data-testid="script-meta">
         {{ _result.meta.kind }} · {{ _result.meta.title }}
       </span>
       <AppButton
@@ -1086,7 +1094,7 @@ onUnmounted(() => {
       />
     </header>
 
-    <div class="flex items-center gap-1 text-[12px] text-muted" data-testid="closed-candles-note">
+    <div class="flex items-center gap-1 text-label text-muted" data-testid="closed-candles-note">
       <span>{{ t("pine.editor.closedCandlesShort") }}</span>
       <button
         type="button"
@@ -1160,32 +1168,34 @@ onUnmounted(() => {
       @stop="pine.stopDebug"
     />
 
-    <p v-if="_dragActive" class="text-[12px] text-accent" data-testid="script-drop-hint">
+    <p v-if="_dragActive" class="text-label text-accent" data-testid="script-drop-hint">
       {{ t("pine.editor.dropHint") }}
     </p>
     <p
       v-if="_openError"
-      class="text-[12px] text-danger"
+      class="text-label text-danger"
       role="alert"
       data-testid="script-open-error"
     >
       {{ _openError }}
     </p>
-    <p v-if="pine.error" class="text-[12px] text-danger" role="alert">{{ pine.error }}</p>
+    <p v-if="pine.error" class="text-label text-danger" role="alert">{{ pine.error }}</p>
     <p
       v-if="pine.capRefusedPane !== undefined && pine.capRefusedPane === pine.targetPane"
-      class="text-[12px] text-muted"
+      class="text-label text-muted"
       role="status"
       data-testid="editor-cap-notice"
     >
       {{ t("pine.editor.capNotice", { max: MAX_INDICATOR_PANES }) }}
     </p>
-    <p v-if="_result?.drawingsCapped" class="text-[12px] text-muted" data-testid="drawings-capped">
+    <p v-if="_result?.drawingsCapped" class="text-label text-muted" data-testid="drawings-capped">
       {{
         t("pine.editor.drawingsCapped", { max: MAX_SCRIPT_DRAWINGS, total: _result.drawingsTotal })
       }}
     </p>
-    <footer class="flex items-center gap-x-3 gap-y-1 text-[11px] text-muted max-[1100px]:flex-wrap">
+    <footer
+      class="flex items-center gap-x-3 gap-y-1 text-caption text-muted max-[1100px]:flex-wrap"
+    >
       <span>
         {{ t("pine.editor.runsOn") }} <span class="text-fg">{{ _runLabel }}</span>
         {{ t("pine.editor.runsOnNote") }}
@@ -1220,7 +1230,7 @@ onUnmounted(() => {
             v-for="theme in EDITOR_THEMES"
             :key="theme.id"
             type="button"
-            class="flex min-h-9 w-full items-center gap-2 rounded px-1.5 py-1.5 text-left text-[13px] hover:bg-surface-muted max-[1100px]:min-h-11"
+            class="flex min-h-9 w-full items-center gap-2 rounded px-1.5 py-1.5 text-left text-body hover:bg-surface-muted max-[1100px]:min-h-11"
             :class="theme.id === settings.editorThemeId ? 'text-accent' : 'text-fg'"
             :data-testid="`theme-option-${theme.id}`"
             @click="pickTheme(theme.id)"
@@ -1260,13 +1270,13 @@ onUnmounted(() => {
       >
         <div class="flex items-center gap-2">
           <PhInfo :size="16" aria-hidden="true" class="shrink-0 text-accent" />
-          <h4 class="min-w-0 flex-1 truncate text-sm font-semibold">
+          <h4 class="min-w-0 flex-1 truncate text-body font-semibold">
             {{ t("pine.editor.closedCandlesTitle") }}
           </h4>
           <button
             ref="_executionInfoCloseButton"
             type="button"
-            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-label text-muted outline-none focus:border-accent"
             data-testid="editor-execution-info-close"
             :aria-label="t('pine.editor.closedCandlesClose')"
             @click="closeExecutionInfo"
@@ -1274,7 +1284,7 @@ onUnmounted(() => {
             <PhX :size="14" aria-hidden="true" />
           </button>
         </div>
-        <p class="text-[13px] leading-relaxed text-muted">
+        <p class="text-body leading-relaxed text-muted">
           {{ t("pine.editor.closedCandlesNote") }}
         </p>
       </div>
@@ -1315,7 +1325,7 @@ onUnmounted(() => {
   border-radius: 0.375rem;
   padding: 0 0.5rem;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--text-body);
   color: var(--color-text);
 }
 
@@ -1334,7 +1344,7 @@ onUnmounted(() => {
 }
 
 .script-picker-detail {
-  font-size: 11px;
+  font-size: var(--text-caption);
   line-height: 1.4;
   color: var(--color-muted);
   white-space: normal;

@@ -88,11 +88,11 @@ function onRemoveTicker(index: number): void {
         :data-testid="`pane-tab-${index}`"
         @click="emit('select', index)"
       >
-        <span class="min-w-0 truncate text-[13px] font-medium">
+        <span class="min-w-0 truncate text-body font-medium">
           {{ index + 1 }}. {{ pane.symbolId }}
         </span>
-        <span class="shrink-0 text-[11px]">{{ pane.timeframe }}</span>
-        <span class="shrink-0 text-[11px] max-[480px]:hidden">
+        <span class="shrink-0 text-caption">{{ pane.timeframe }}</span>
+        <span class="shrink-0 text-caption max-[480px]:hidden">
           · {{ sourceDisplayName(pane.source) }}
         </span>
       </button>

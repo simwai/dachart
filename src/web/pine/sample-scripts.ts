@@ -5,14 +5,13 @@ import adxAndDiSource from "./free-pack/adx-and-di-beikabuoyaji.pine?raw"
 import alphaTrendSource from "./free-pack/alphatrend-kivancozbilgic.pine?raw"
 import candlestickTrendConfirmedSource from "./free-pack/candlestick-trend-confirmed.pine?raw"
 import cmPivotFilteredBreakSource from "./free-pack/cm-pivot-filtered-break.pine?raw"
-import cmUltimateMaMtfV4Source from "./free-pack/cm-ultimate-ma-mtf-v4-chrismoody.pine?raw"
 import highVolumeBoxesSource from "./free-pack/high-volume-boxes-chartprime.pine?raw"
 import hullSuiteStateSource from "./free-pack/hull-suite-state.pine?raw"
-import macdCustomSource from "./free-pack/macd-custom-chrismoody.pine?raw"
 import macdZeroCrossStateSource from "./free-pack/macd-zero-cross-state.pine?raw"
 import msbOrderBlockSource from "./free-pack/msb-order-block-emrekb.pine?raw"
 import parabolicSarStateSource from "./free-pack/parabolic-sar-state.pine?raw"
 import pivotPointSupertrendSource from "./free-pack/pivot-point-supertrend-ltb.pine?raw"
+import pivotPointSupertrendStrategySource from "./free-pack/pivot-point-supertrend-strategy-ltb.pine?raw"
 import squeezeMomentumSource from "./free-pack/squeeze-momentum-lazybear.pine?raw"
 import supertrendSource from "./free-pack/supertrend-kivancozbilgic.pine?raw"
 import supportResistanceChannelsSource from "./free-pack/support-resistance-channels-ltb.pine?raw"
@@ -203,19 +202,6 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     },
   },
   {
-    id: "pack-macd-custom-mtf",
-    name: "MacD Custom Indicator — Multiple Time Frame [ChrisMoody]",
-    source: macdCustomSource,
-    // Shipped input defaults: fast 12, slow 26, signal 9; the
-    // custom-timeframe input defaults to "60" behind the "Use
-    // Current Chart Resolution?" default (on). That default is a
-    // parameter of the file, not a timeframe recommendation, so it
-    // is listed here and timeframes stays unset.
-    recommendation: {
-      parameters: "Fast Length 12 · Slow Length 26 · Signal Length 9 · Custom Timeframe 60",
-    },
-  },
-  {
     id: "pack-adx-di",
     name: "ADX and DI [BeikabuOyaji]",
     source: adxAndDiSource,
@@ -224,17 +210,6 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     // the original.
     recommendation: {
       parameters: "Length 14 · Threshold 20",
-    },
-  },
-  {
-    id: "pack-cm-ultimate-ma-mtf-v4",
-    name: "CM_Ultimate_MA_MTF V4 [ChrisMoody]",
-    source: cmUltimateMaMtfV4Source,
-    // Shipped input defaults: Fast MA Length 20 (SMA), Slow MA
-    // Length 50 (SMA); both MA timeframe inputs default to "" (the
-    // chart timeframe), which is a default, not a recommendation.
-    recommendation: {
-      parameters: "Fast MA Length 20 (SMA) · Slow MA Length 50 (SMA)",
     },
   },
   {
@@ -265,6 +240,19 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     source: pivotPointSupertrendSource,
     // Shipped input defaults: Pivot Point Period 2, ATR Factor 3,
     // ATR Period 10. No symbol/timeframe statement in the original.
+    recommendation: {
+      parameters: "Pivot Point Period 2 · ATR Factor 3 · ATR Period 10",
+    },
+  },
+  {
+    id: "pack-pivot-point-supertrend-strategy",
+    name: "[Order] Pivot Point SuperTrend strategy [LonesomeTheBlue]",
+    source: pivotPointSupertrendStrategySource,
+    // The strategy twin of the Pivot Point SuperTrend indicator
+    // above: same construction and shipped input defaults (Pivot
+    // Point Period 2, ATR Factor 3, ATR Period 10), declared as a
+    // strategy() that enters on the trend flips. No
+    // symbol/timeframe statement in the original.
     recommendation: {
       parameters: "Pivot Point Period 2 · ATR Factor 3 · ATR Period 10",
     },
