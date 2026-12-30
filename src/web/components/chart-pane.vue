@@ -110,7 +110,9 @@ import { useReplayStore } from "../stores/replay-store"
 import AppButton from "./app-button.vue"
 import CandleChart, { type HoverBar } from "./candle-chart.vue"
 import DataWindow from "./data-window.vue"
+import DrawingStylePopover from "./drawing-style-popover.vue"
 import DrawingToolbar from "./drawing-toolbar.vue"
+import IndicatorsModal from "./indicators-modal.vue"
 import ReplayBar from "./replay-bar.vue"
 import ScriptInputs from "./script-inputs.vue"
 import SubPaneChart from "./sub-pane-chart.vue"
@@ -154,6 +156,7 @@ const _paneDrawings = computed(() => {
 })
 
 const _searchOpen = ref(false)
+const _indicatorsOpen = ref(false)
 const _timeframeMenuOpen = ref(false)
 // The one-line answer shown when a timeframe the pane's source does
 // not serve is picked: the pick must never be a silent no-op, so the
@@ -1549,6 +1552,14 @@ const _replayArmedHere = computed(
 function onBarPick(timeMs: number): void {
   replay.startAt(timeMs, props.index)
 }
+
+// The modal's "open in editor" hands over to the script surface: the
+// modal closes (its own close emit follows this one) and the view
+// opens the Pine editor with the picked script already loaded.
+function onIndicatorsOpenEditor(): void {
+  _indicatorsOpen.value = false
+  emit("openScripts")
+}
 </script>
 
 <template>
@@ -1624,6 +1635,14 @@ function onBarPick(timeMs: number): void {
         <PhCaretDown :size="14" aria-hidden="true" />
       </button>
       <AppButton
+        class="pane-indicators-button max-[768px]:hidden"
+        :icon="PhChartBar"
+        :label="t('chart.pane.indicators')"
+        :tooltip="t('chart.pane.indicators')"
+        testid="pane-indicators-desktop"
+        @click="_indicatorsOpen = true"
+      />
+      <AppButton
         class="max-[768px]:hidden"
         :icon="PhClockCounterClockwise"
         :tooltip="t('chart.pane.barReplay')"
@@ -1634,8 +1653,8 @@ function onBarPick(timeMs: number): void {
       />
       <span class="flex-1" />
       <!-- The indicators button is the phone strip's accent control:
-           it opens the script surface, where indicators are picked
-           and run onto the chart. -->
+           it opens the Indicators modal, where scripts are picked
+           and added to the chart. -->
       <button
         v-if="_isPhone"
         type="button"
@@ -1643,7 +1662,7 @@ function onBarPick(timeMs: number): void {
         data-testid="pane-indicators"
         :aria-label="t('chart.pane.indicators')"
         :title="t('chart.pane.indicators')"
-        @click="emit('openScripts')"
+        @click="_indicatorsOpen = true"
       >
         <PhChartBar :size="18" aria-hidden="true" />
       </button>
@@ -1695,6 +1714,12 @@ function onBarPick(timeMs: number): void {
         @click="layout.removePane(props.index)"
       />
     </header>
+    <IndicatorsModal
+      v-if="_indicatorsOpen"
+      :pane-index="props.index"
+      @close="_indicatorsOpen = false"
+      @open-editor="onIndicatorsOpenEditor"
+    />
     <div
       v-if="_showDrawRow"
       class="pane-draw-row px-1.5"
@@ -1850,6 +1875,7 @@ function onBarPick(timeMs: number): void {
                 <PhArrowDown :size="16" aria-hidden="true" />
               </button>
             </div>
+            <DrawingStylePopover :pane-index="props.index" />
             <CandleChart
               ref="_mainChart"
               :candles="_display"
@@ -2752,6 +2778,13 @@ function onBarPick(timeMs: number): void {
 @media (max-width: 1100px) {
   .pane-header {
     min-height: 44px;
+  }
+
+  /* The Indicators button keeps its icon at tablet widths and drops
+     its label: with several panes side by side, the labelled button
+     would push the header's own controls off the pane. */
+  .pane-header :deep(.pane-indicators-button > span) {
+    display: none;
   }
 }
 
