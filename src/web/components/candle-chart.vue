@@ -122,7 +122,7 @@ interface Props {
    */
   liveStatus?: { active: boolean; title: string; ariaLabel: string } | undefined
   /**
-   * The DaChart watermark engraved in the plot's bottom-right
+   * The DaChart watermark engraved in the plot's bottom-left
    * corner: small, monochrome and quiet against the background, the
    * way an etched maker's mark sits on glass. Absent on helper
    * charts (results, tester) that are not the chart a user reads.
@@ -200,20 +200,18 @@ const _countdownTop = ref(0)
 const _countdownWidth = ref(0)
 const _liveDotRight = ref(0)
 const _liveDotBottom = ref(0)
-// The watermark's right inset is a fixed number (see
-// watermark-insets): it depends only on pane-level state -- the price
-// scale's side and whether the live dot holds the corner -- never on
-// the chart's live geometry, so ticks and resizes cannot move the
-// mark sideways. Its bottom inset is built from the time-axis
-// strip's measured height, because that height is set by the axis
-// font metrics of the device rendering the chart: a constant
-// measured on one machine parks the mark off the plot's bottom edge
-// on another. The measurement is refreshed whenever the chart's size
-// settles (see syncChartSize), never per tick.
+// The watermark's left inset is a fixed number (see
+// watermark-insets): it depends only on pane-level state -- the
+// price scale's side -- never on the chart's live geometry, so ticks
+// and resizes cannot move the mark sideways. Its bottom inset is
+// built from the time-axis strip's measured height, because that
+// height is set by the axis font metrics of the device rendering the
+// chart: a constant measured on one machine parks the mark off the
+// plot's bottom edge on another. The measurement is refreshed
+// whenever the chart's size settles (see syncChartSize), never per
+// tick.
 const _axisHeightPx = ref(WATERMARK_TIME_AXIS_PX)
-const _watermarkInsets = computed(() =>
-  watermarkInsets(activeScaleSide(), props.liveStatus !== undefined, _axisHeightPx.value),
-)
+const _watermarkInsets = computed(() => watermarkInsets(activeScaleSide(), _axisHeightPx.value))
 
 const DEBUG_ACCENT = "#9a8ac6"
 let _barColors: ReadonlyMap<number, string> = new Map()
@@ -1615,7 +1613,7 @@ onUnmounted(() => {
       class="chart-watermark"
       data-testid="chart-watermark"
       aria-hidden="true"
-      :style="{ right: `${_watermarkInsets.rightPx}px`, bottom: `${_watermarkInsets.bottomPx}px` }"
+      :style="{ left: `${_watermarkInsets.leftPx}px`, bottom: `${_watermarkInsets.bottomPx}px` }"
     >
       <img class="chart-watermark-mark" :src="brandMarkUrl" alt="" />
       <span class="chart-watermark-word">DaChart</span>
@@ -1668,7 +1666,7 @@ onUnmounted(() => {
   touch-action: none;
 }
 
-/* The brand engraved in the plot's bottom-right corner: greyscaled
+/* The brand engraved in the plot's bottom-left corner: greyscaled
    and quiet against the background, so it reads as etched into the
    pane rather than printed on it. Its insets come from
    watermark-insets (the bottom one from the painted axis strip's
@@ -1682,7 +1680,7 @@ onUnmounted(() => {
   gap: 4px;
   font-size: var(--text-caption);
   color: var(--color-muted);
-  opacity: 0.55;
+  opacity: 0.4;
   pointer-events: none;
   user-select: none;
 }
@@ -1690,7 +1688,7 @@ onUnmounted(() => {
 .chart-watermark-mark {
   display: block;
   width: auto;
-  height: 16px;
+  height: 12px;
   filter: grayscale(1);
 }
 
