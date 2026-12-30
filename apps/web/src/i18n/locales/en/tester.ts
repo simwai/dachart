@@ -167,7 +167,7 @@ export default {
     calmarRatio:
       "Annualised return divided by the maximum drawdown. Higher means more return for the worst drop the run went through; below 0 the run lost money over the period.",
     sternScore:
-      "A score from 0 to 100 that combines annualised growth, downside swings and drawdown depth, and trusts the result more as the trade count grows. Higher is better. It needs at least 20 closed trades and positive growth; below that it stays 0, which means the run cannot be scored yet.",
+      "A score from 0 to 100 that combines annualised growth, downside swings and drawdown depth, and trusts the result more as the trade count grows. Higher is better. Below 20 closed trades the score is scaled down by the square root of the count, √(n/20): at 5 trades it counts half, at 10 about 0.71 of its full value.",
   },
   // The STERN dialog's extended part: headings, the legend under the
   // formula and the zero rules. The formula itself is language-neutral
@@ -204,11 +204,10 @@ export default {
       raw: "The unscaled score, before the log transform bounds it to 0 to 100.",
       periods:
         "Periods per year: 365. Each trade counts as one period, so the annualisation runs over trades, not over calendar time in bars.",
-      minTrades:
-        "Minimum sample: the formula only applies from 20 closed trades up; below that the score is 0.",
+      factor:
+        "Trade-count factor: the score counts in full from 20 closed trades up; below that it shrinks toward 0 with the square root of the count, so 5 trades halve it and 10 trades scale it by about 0.71.",
     },
     zero: {
-      fewTrades: "Fewer than 20 closed trades (n < 20).",
       growth: "The compounded growth is not positive (CAGR is 0 or negative).",
       downside:
         "The downside deviation is practically zero (below 0.00000001): no losing trade moved the result, so there is no risk to relate the growth to.",
@@ -251,7 +250,7 @@ export default {
     scoreLabel: "Selection score",
     gateLabel: "Fold gate: trade a fold only if its train score is > 0",
     gateHint:
-      "With STERN, a train window with fewer than 20 closed trades scores 0 and is gate-blocked on trade count alone.",
+      "With STERN, a train window's score is scaled by √(n/20) below 20 closed trades, so a thin window passes the gate only on a clearly positive score.",
     spaceTitle: "Parameter space",
     inSpace: "In space",
     valuesLabel: "Values: {values}",

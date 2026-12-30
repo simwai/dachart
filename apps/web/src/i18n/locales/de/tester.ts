@@ -170,7 +170,7 @@ export default {
     calmarRatio:
       "Auf ein Jahr gerechnete Rendite geteilt durch den größten Drawdown. Höher heißt mehr Rendite für den schlimmsten Rückgang des Laufs; unter 0 hat der Lauf im Zeitraum Geld verloren.",
     sternScore:
-      "Eine Punktzahl von 0 bis 100. Sie verbindet das Wachstum pro Jahr, die Schwankungen nach unten und die Tiefe des Drawdowns und traut dem Ergebnis mehr, je mehr Trades es sind. Höher ist besser. Sie braucht mindestens 20 geschlossene Trades und ein positives Wachstum; darunter bleibt sie 0, das heißt: noch nicht bewertbar.",
+      "Eine Punktzahl von 0 bis 100. Sie verbindet das Wachstum pro Jahr, die Schwankungen nach unten und die Tiefe des Drawdowns und traut dem Ergebnis mehr, je mehr Trades es sind. Höher ist besser. Unter 20 geschlossenen Trades wird der Score mit der Wurzel aus der Anzahl skaliert, √(n/20): Bei 5 Trades zählt er halb, bei 10 etwa 0,71 seines vollen Werts.",
   },
   // Der erweiterte Teil des STERN-Dialogs: Überschriften, die Legende
   // unter der Formel und die Null-Regeln. Die Formel selbst ist
@@ -208,11 +208,10 @@ export default {
       raw: "Der unskalierte Score, bevor die Log-Transformation ihn auf 0 bis 100 begrenzt.",
       periods:
         "Perioden pro Jahr: 365. Jeder Trade zählt als eine Periode, die Annualisierung läuft also über Trades, nicht über Kalenderzeit in Kerzen.",
-      minTrades:
-        "Mindeststichprobe: Die Formel gilt erst ab 20 geschlossenen Trades; darunter ist der Score 0.",
+      factor:
+        "Trade-Anzahl-Faktor: Ab 20 geschlossenen Trades zählt der Score voll; darunter schrumpft er mit der Wurzel aus der Anzahl gegen 0, bei 5 Trades auf die Hälfte, bei 10 auf etwa 0,71.",
     },
     zero: {
-      fewTrades: "Weniger als 20 geschlossene Trades (n < 20).",
       growth: "Das aufgezinste Wachstum ist nicht positiv (CAGR ist 0 oder negativ).",
       downside:
         "Die Downside Deviation ist praktisch null (kleiner als 0.00000001): Kein Verlusttrade hat das Ergebnis bewegt, also gibt es kein Risiko, zu dem das Wachstum ins Verhältnis gesetzt werden könnte.",
@@ -255,7 +254,7 @@ export default {
     scoreLabel: "Auswahl-Score",
     gateLabel: "Fold-Gate: ein Fold handelt nur, wenn sein Trainings-Score > 0 ist",
     gateHint:
-      "Mit STERN erzielt ein Trainingsfenster mit weniger als 20 geschlossenen Trades den Score 0 und wird allein über die Trade-Anzahl gate-blockiert.",
+      "Mit STERN wird der Score eines Trainingsfensters unter 20 geschlossenen Trades mit √(n/20) skaliert; ein dünnes Fenster passiert das Gate also nur mit einem klar positiven Score.",
     spaceTitle: "Parameterraum",
     inSpace: "Im Raum",
     valuesLabel: "Werte: {values}",

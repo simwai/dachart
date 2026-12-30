@@ -95,13 +95,16 @@ E_t = \prod_{i=1}^{t} (1 + r_i), \qquad \mathrm{DD}_t = \frac{E_t}{\max_{s \le t
 P = 1 + \frac{\mathrm{MDD}}{0.10} + \lambda \cdot \frac{\mathrm{UI}}{0.04}
 C = \frac{1}{1 + e^{-0.1\,(n - 20)}}
 \mathrm{raw} = \frac{\mathrm{CAGR}}{\sigma_{\mathrm{down}}} \cdot \frac{1}{P} \cdot C
-\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right)
+F = \min\left(1,\; \sqrt{\frac{n}{20}}\right)
+\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right) \cdot F
 ```
 
 In words: the raw score is the annualised growth (CAGR) divided by
 the downside deviation, divided again by the survival penalty P and
 scaled by the confidence C. STERN then maps raw onto 0 to 100 with a
-base-10 logarithm.
+base-10 logarithm, and the trade-count factor F scales the result:
+full value from 20 trades up, √(n/20) of it below that, so a thin
+run keeps a shrunk version of its verdict instead of a flat 0.
 
 The symbols and the reference parameters:
 
@@ -137,13 +140,13 @@ The symbols and the reference parameters:
 - `raw`: the unscaled score, before the log transform.
 - `365`: periods per year. Each trade counts as one period, so the
   annualisation runs over trades, not over calendar time in bars.
-- `n >= 20`: minimum sample. The formula only applies from 20 closed
-  trades up.
+- `F`: trade-count factor, min(1, √(n/20)). The score counts in full
+  from 20 closed trades up; below that it shrinks toward 0 with the
+  square root of the count (5 trades: half, 10 trades: about 0.71).
 
 STERN is 0, meaning the run cannot be scored, as soon as one of these
 holds:
 
-- Fewer than 20 closed trades (n < 20).
 - The compounded growth is not positive (CAGR is 0 or negative).
 - The downside deviation is practically zero (below 0.00000001): no
   losing trade moved the result, so there is no risk to relate the

@@ -107,13 +107,17 @@ E_t = \prod_{i=1}^{t} (1 + r_i), \qquad \mathrm{DD}_t = \frac{E_t}{\max_{s \le t
 P = 1 + \frac{\mathrm{MDD}}{0.10} + \lambda \cdot \frac{\mathrm{UI}}{0.04}
 C = \frac{1}{1 + e^{-0.1\,(n - 20)}}
 \mathrm{raw} = \frac{\mathrm{CAGR}}{\sigma_{\mathrm{down}}} \cdot \frac{1}{P} \cdot C
-\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right)
+F = \min\left(1,\; \sqrt{\frac{n}{20}}\right)
+\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right) \cdot F
 ```
 
 In Worten: Der Rohscore ist das Wachstum pro Jahr (CAGR) geteilt
 durch die Downside Deviation, nochmals geteilt durch die Survival
 Penalty P und skaliert mit der Confidence C. STERN bildet raw dann
-mit einem Zehnerlogarithmus auf 0 bis 100 ab.
+mit einem Zehnerlogarithmus auf 0 bis 100 ab, und der
+Trade-Anzahl-Faktor F skaliert das Ergebnis: voller Wert ab 20
+Trades, darunter √(n/20) davon, sodass ein dünner Lauf eine
+geschrumpfte Version seines Urteils behält statt einer flachen 0.
 
 Die Symbole und die Referenzparameter:
 
@@ -151,13 +155,13 @@ Die Symbole und die Referenzparameter:
 - `365`: Perioden pro Jahr. Jeder Trade zählt als eine Periode, die
   Annualisierung läuft also über Trades, nicht über Kalenderzeit in
   Kerzen.
-- `n >= 20`: Mindeststichprobe. Die Formel gilt erst ab 20
-  geschlossenen Trades.
+- `F`: Trade-Anzahl-Faktor, min(1, √(n/20)). Ab 20 geschlossenen
+  Trades zählt der Score voll; darunter schrumpft er mit der Wurzel
+  aus der Anzahl gegen 0 (5 Trades: halb, 10 Trades: etwa 0,71).
 
 STERN ist 0, der Lauf ist also nicht bewertbar, sobald einer dieser
 Fälle eintritt:
 
-- Weniger als 20 geschlossene Trades (n < 20).
 - Das aufgezinste Wachstum ist nicht positiv (CAGR ist 0 oder
   negativ).
 - Die Downside Deviation ist praktisch null (kleiner als
