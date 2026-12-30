@@ -421,12 +421,18 @@ class GraphicsRenderer {
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       const toX = (time: number): number | null => timeScale.timeToCoordinate(time as Time)
       const toY = (price: number): number | null => series.priceToCoordinate(price)
-      // The media space spans the whole pane including the price
-      // axes, so a tag centred on a bar near the edge would paint
-      // over the axis labels. Tag boxes clamp to the plot area
-      // between the two axes instead.
-      const plotLeft = chart.priceScale("left").width()
-      const plotRight = Math.max(plotLeft, mediaSize.width - chart.priceScale("right").width())
+      // The media space IS the plot area: the chart library sizes
+      // each pane to the widget minus its price axes, so the pane's
+      // own edges are the plot edges and the axis labels live on a
+      // separate canvas past them. Subtracting an axis width here
+      // shrinks the plot a second time, and the tag clamp then drags
+      // a tag that far off its glyph whenever the glyph sits within
+      // one axis width of the right edge -- the glyph paints at its
+      // bar, the tag at the false edge (the 2026-12-30 phone
+      // screenshot: both December "Short" tags clamped ~45px left of
+      // their fills). Tag boxes clamp to the pane's edges instead.
+      const plotLeft = 0
+      const plotRight = mediaSize.width
       const clampTagLeft = (centerX: number, width: number): number =>
         Math.min(Math.max(centerX - width / 2, plotLeft), Math.max(plotRight - width, plotLeft))
       // Bar pitch (fill strokes and bands are one bar wide) from the
