@@ -1529,21 +1529,28 @@ onMounted(_load)
 // either changes, the old results would keep rendering against the
 // new candles (their bar times belong to the old series), so they are
 // dropped first and the pane's studies re-run on the new series.
-watch(
-  () => [props.pane.symbolId, props.pane.source, props.pane.timeframe],
-  () => {
-    _load()
-    if (_studies.value.length > 0) {
-      pine.clearAppliedFor(props.index)
-      void runPaneStudies(
-        props.index,
-        props.pane,
-        auth.accessToken,
-        replay.active ? replay.cutoffMs : undefined,
-      )
-    }
-  },
+// The pane object is replaced on every layout write, so a watcher
+// source that allocates (an array of the three fields) fires on
+// writes that change none of them — a tester range or walk-forward
+// config write-back then cleared the pane's applied studies and
+// re-ran them, unmounting the bottom panel mid-flow. The identity is
+// one string, so the watch fires only when a field actually changes.
+const _seriesIdentity = computed(() =>
+  JSON.stringify([props.pane.symbolId, props.pane.source, props.pane.timeframe]),
 )
+
+watch(_seriesIdentity, () => {
+  _load()
+  if (_studies.value.length > 0) {
+    pine.clearAppliedFor(props.index)
+    void runPaneStudies(
+      props.index,
+      props.pane,
+      auth.accessToken,
+      replay.active ? replay.cutoffMs : undefined,
+    )
+  }
+})
 
 function onTimeframeSelect(timeframe: string): void {
   _timeframeMenuOpen.value = false

@@ -1,6 +1,26 @@
-import { err, ok, type Result } from "super-result"
+import { err, from, ok, type Result } from "super-result"
 
 import type { PineRunRequest, PineRunResult, PineWorkerResponse } from "../../shared/pine.js"
+
+/**
+ * The request a caller hands over can carry Vue-reactive values: the
+ * candles the tester passes in live in store state, so every candle
+ * arrives as a reactive proxy, and a worker postMessage cannot
+ * structured-clone a proxy (it throws DataCloneError). The request
+ * therefore crosses the seam as plain data, copied field by field —
+ * the same rule the pine store's debug path follows for its
+ * breakpoints array. The runner slices the candle array per fold,
+ * which keeps the elements' identity, so the copy belongs here at
+ * post time, not in any caller.
+ */
+export function plainWfoRequest(request: PineRunRequest): PineRunRequest {
+  return {
+    ...request,
+    candles: request.candles.map((candle) => ({ ...candle })),
+    inputs: { ...request.inputs },
+    ...(request.properties !== undefined ? { properties: { ...request.properties } } : {}),
+  }
+}
 
 /**
  * The walk-forward worker pool: dedicated module workers speaking
@@ -49,7 +69,7 @@ export class WfoPool {
 
   run(request: PineRunRequest): Promise<Result<PineRunResult, Error>> {
     return new Promise<Result<PineRunResult, Error>>((resolve) => {
-      this._queue.push({ request, resolve })
+      this._queue.push({ request: plainWfoRequest(request), resolve })
       this._pump()
     })
   }
@@ -125,7 +145,19 @@ export class WfoPool {
       entry.busy = true
       entry.pendingId = id
       this._pending.set(id, { resolve: queued.resolve })
-      entry.worker.postMessage({ kind: "run", id, request: queued.request })
+      // A post that cannot be made (an uncloneable field that slipped
+      // the plain copy, a dead worker) fails this run as a Result, so
+      // the caller surfaces it like any other failed run instead of
+      // dying as an unhandled throw inside the pump.
+      const posted = from(() =>
+        entry.worker.postMessage({ kind: "run", id, request: queued.request }),
+      )
+      if (!posted.ok) {
+        this._pending.delete(id)
+        entry.busy = false
+        entry.pendingId = undefined
+        queued.resolve(err(posted.error))
+      }
     }
   }
 }
