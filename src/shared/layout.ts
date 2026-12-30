@@ -24,6 +24,11 @@ export const chartTypeSchema = z.enum(["candles", "heikin-ashi"])
 
 export type ChartType = z.infer<typeof chartTypeSchema>
 
+// The selectable chart types in menu order, derived from the schema
+// so a new series type joins every chart-type menu by extending the
+// enum alone.
+export const CHART_TYPES: readonly ChartType[] = chartTypeSchema.options
+
 // The study applied to a pane, persisted with the layout so it is
 // restored on load and swapped with the layout: the script source is
 // the ground truth (it also covers samples and unsaved drafts), and

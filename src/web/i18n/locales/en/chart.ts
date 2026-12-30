@@ -50,6 +50,7 @@ export default {
     saveChartImage: "Save chart image",
     removePane: "Remove pane",
     closeTimeframeMenu: "Close timeframe menu",
+    closeChartTypeMenu: "Close chart type menu",
     closeAxisMenu: "Close axis menu",
     indicators: "Indicators",
     moreActions: "More actions",

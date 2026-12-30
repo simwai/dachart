@@ -50,6 +50,7 @@ export default {
     saveChartImage: "Chartbild speichern",
     removePane: "Pane entfernen",
     closeTimeframeMenu: "Timeframe-Menü schließen",
+    closeChartTypeMenu: "Charttyp-Menü schließen",
     closeAxisMenu: "Achsenmenü schließen",
     indicators: "Indikatoren",
     moreActions: "Weitere Aktionen",

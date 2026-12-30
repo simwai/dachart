@@ -23,7 +23,7 @@ import {
 } from "@phosphor-icons/vue"
 
 import { from } from "super-result"
-import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watch, type Component } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { SymbolHit } from "../../shared/api-types.js"
@@ -35,6 +35,7 @@ import {
 } from "../../shared/candle.js"
 import { toHeikinAshi } from "../../shared/heikin-ashi.js"
 import {
+  CHART_TYPES,
   LEGACY_STUDY_ID,
   studiesOfPane,
   studiesWithoutInstance,
@@ -178,6 +179,38 @@ function onTimeframeToggle(event: MouseEvent): void {
   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
   _timeframeMenuAnchor.value = { x: rect.left, y: rect.bottom }
   _timeframeMenuOpen.value = true
+}
+
+// Chart type is a single-choice value, so the header carries one
+// dropdown naming the active type rather than one toggle button per
+// type. The option list derives from the layout schema (CHART_TYPES);
+// a new series type only needs its presentation entry here.
+const CHART_TYPE_PRESENTATION: Record<
+  ChartType,
+  { icon: Component; labelKey: "chart.pane.candles" | "chart.pane.heikinAshi" }
+> = {
+  candles: { icon: PhChartBar, labelKey: "chart.pane.candles" },
+  "heikin-ashi": { icon: PhChartLineUp, labelKey: "chart.pane.heikinAshi" },
+}
+const _chartTypeOptions = CHART_TYPES.map((type) => ({ type, ...CHART_TYPE_PRESENTATION[type] }))
+const _activeChartType = computed(() => CHART_TYPE_PRESENTATION[props.pane.chartType])
+
+const _chartTypeMenuOpen = ref(false)
+const _chartTypeMenuAnchor = ref<{ x: number; y: number }>({ x: 0, y: 0 })
+
+function onChartTypeToggle(event: MouseEvent): void {
+  if (_chartTypeMenuOpen.value) {
+    _chartTypeMenuOpen.value = false
+    return
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  _chartTypeMenuAnchor.value = { x: rect.left, y: rect.bottom }
+  _chartTypeMenuOpen.value = true
+}
+
+function onChartTypeSelect(type: ChartType): void {
+  _chartTypeMenuOpen.value = false
+  onChartType(type)
 }
 
 const _overflowMenuOpen = ref(false)
@@ -1617,28 +1650,19 @@ function onBarPick(timeMs: number): void {
         <span>{{ props.pane.timeframe }}</span>
         <PhCaretDown :size="14" aria-hidden="true" />
       </button>
-      <div
-        class="chart-type-switch flex gap-1 max-[768px]:hidden"
-        role="group"
+      <button
+        type="button"
+        class="flex h-9 shrink-0 items-center gap-1 rounded-md border border-border bg-surface-muted px-2 text-body whitespace-nowrap text-fg max-[768px]:hidden min-[769px]:h-11 min-[1101px]:h-7"
+        data-testid="pane-chart-type"
         :aria-label="t('chart.pane.chartType')"
+        aria-haspopup="listbox"
+        :aria-expanded="_chartTypeMenuOpen"
+        @click="onChartTypeToggle"
       >
-        <AppButton
-          :icon="PhChartBar"
-          :tooltip="t('chart.pane.candles')"
-          :active="props.pane.chartType === 'candles'"
-          variant="ghost"
-          testid="chart-type-candles"
-          @click="onChartType('candles')"
-        />
-        <AppButton
-          :icon="PhChartLineUp"
-          :tooltip="t('chart.pane.heikinAshi')"
-          :active="props.pane.chartType === 'heikin-ashi'"
-          variant="ghost"
-          testid="chart-type-heikin"
-          @click="onChartType('heikin-ashi')"
-        />
-      </div>
+        <component :is="_activeChartType.icon" :size="14" aria-hidden="true" />
+        <span>{{ t(_activeChartType.labelKey) }}</span>
+        <PhCaretDown :size="14" aria-hidden="true" />
+      </button>
       <AppButton
         class="max-[768px]:hidden"
         :icon="PhClockCounterClockwise"
@@ -2034,6 +2058,40 @@ function onBarPick(timeMs: number): void {
         </button>
       </div>
     </div>
+    <div v-if="_chartTypeMenuOpen" class="fixed inset-0 z-50">
+      <button
+        type="button"
+        class="absolute inset-0 h-full w-full cursor-default"
+        :aria-label="t('chart.pane.closeChartTypeMenu')"
+        data-testid="pane-chart-type-backdrop"
+        @click="_chartTypeMenuOpen = false"
+      />
+      <div
+        class="absolute flex w-44 flex-col gap-0.5 rounded-md border border-border bg-surface p-1 shadow-lg"
+        :style="{
+          left: `${_chartTypeMenuAnchor.x}px`,
+          top: `${_chartTypeMenuAnchor.y + 4}px`,
+        }"
+        role="listbox"
+        :aria-label="t('chart.pane.chartType')"
+        data-testid="pane-chart-type-menu"
+      >
+        <button
+          v-for="option in _chartTypeOptions"
+          :key="option.type"
+          type="button"
+          class="timeframe-menu-row"
+          role="option"
+          :aria-selected="option.type === props.pane.chartType"
+          :data-testid="`pane-chart-type-option-${option.type}`"
+          @click="onChartTypeSelect(option.type)"
+        >
+          <component :is="option.icon" :size="14" aria-hidden="true" />
+          <span class="flex-1">{{ t(option.labelKey) }}</span>
+          <PhCheck v-if="option.type === props.pane.chartType" :size="14" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
     <div v-if="_overflowMenuOpen" class="fixed inset-0 z-50">
       <button
         type="button"
@@ -2052,26 +2110,25 @@ function onBarPick(timeMs: number): void {
         :aria-label="t('chart.pane.moreActions')"
         data-testid="pane-overflow-menu"
       >
-        <button
-          type="button"
-          class="timeframe-menu-row"
-          data-testid="overflow-chart-candles"
-          @click="onOverflowChartType('candles')"
-        >
-          <PhChartBar :size="14" aria-hidden="true" />
-          <span class="flex-1">{{ t("chart.pane.candles") }}</span>
-          <PhCheck v-if="props.pane.chartType === 'candles'" :size="14" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          class="timeframe-menu-row"
-          data-testid="overflow-chart-heikin"
-          @click="onOverflowChartType('heikin-ashi')"
-        >
-          <PhChartLineUp :size="14" aria-hidden="true" />
-          <span class="flex-1">{{ t("chart.pane.heikinAshi") }}</span>
-          <PhCheck v-if="props.pane.chartType === 'heikin-ashi'" :size="14" aria-hidden="true" />
-        </button>
+        <!-- Chart type is a single choice, so inside the actions menu
+             it is a labelled radio group, not two action rows. -->
+        <div role="group" :aria-label="t('chart.pane.chartType')">
+          <p class="px-2 pt-1 pb-0.5 text-caption text-muted">{{ t("chart.pane.chartType") }}</p>
+          <button
+            v-for="option in _chartTypeOptions"
+            :key="option.type"
+            type="button"
+            class="timeframe-menu-row"
+            role="menuitemradio"
+            :aria-checked="option.type === props.pane.chartType"
+            :data-testid="`overflow-chart-${option.type}`"
+            @click="onOverflowChartType(option.type)"
+          >
+            <component :is="option.icon" :size="14" aria-hidden="true" />
+            <span class="flex-1">{{ t(option.labelKey) }}</span>
+            <PhCheck v-if="option.type === props.pane.chartType" :size="14" aria-hidden="true" />
+          </button>
+        </div>
         <button
           type="button"
           class="timeframe-menu-row"
