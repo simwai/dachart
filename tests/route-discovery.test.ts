@@ -113,6 +113,7 @@ const BASELINE_ROUTES: readonly string[] = [
   "get /api/v1/candles/stock",
   "get /api/v1/feedback",
   "get /api/v1/fundamentals/stock",
+  "get /api/v1/fundamentals/stock-ownership",
   "get /api/v1/fundamentals/stock-score",
   "get /api/v1/funding/crypto",
   "get /api/v1/health",

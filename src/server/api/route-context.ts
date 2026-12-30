@@ -7,6 +7,7 @@ import type { CandleStore } from "../data/candle-store.js"
 import type { FundingStore } from "../data/funding-store.js"
 import type { LiveStream } from "../data/live-stream.js"
 import type { StockFundamentalsService } from "../data/stock-fundamentals-service.js"
+import type { StockOwnershipService } from "../data/stock-ownership-service.js"
 import type { StockScoreService } from "../data/stock-score-service.js"
 import type { SymbolSearchService } from "../data/symbol-search-service.js"
 import type { ApiTokenService } from "../mcp/api-token-service.js"
@@ -41,6 +42,7 @@ export interface ApiDependencies {
   readonly symbolSearchService: SymbolSearchService
   readonly stockFundamentalsService: StockFundamentalsService
   readonly stockScoreService: StockScoreService
+  readonly stockOwnershipService: StockOwnershipService
   readonly apiTokenService: ApiTokenService
   readonly layoutManagementService: LayoutManagementService
   readonly resultService: ResultService

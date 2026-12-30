@@ -29,7 +29,14 @@ interface YahooFinanceClient {
 const YahooFinanceConstructor = YahooFinance as unknown as new () => YahooFinanceClient
 const yahooClient = new YahooFinanceConstructor()
 
-import type { StockFundamentalsData, StockScoreInputs, SymbolHit } from "../../shared/api-types.js"
+import type {
+  InsiderTransaction,
+  InstitutionalHolder,
+  StockFundamentalsData,
+  StockOwnershipData,
+  StockScoreInputs,
+  SymbolHit,
+} from "../../shared/api-types.js"
 import {
   resampleCandles,
   STOCK_TIMEFRAMES,
@@ -368,6 +375,133 @@ function parseScoreInputs(summaryRaw: unknown, quoteRaw: unknown): StockScoreInp
   }
 }
 
+// Insider and institutional data live in their own quoteSummary
+// modules. The narrowing follows the score payload's pattern, with
+// two boundary fixes of its own: holder names arrive padded with
+// trailing spaces and are trimmed here, and a transaction's side is
+// read from the source's own wording -- only a text that plainly
+// starts with "Purchase" or "Sale" classifies, so option exercises,
+// grants and the rows the source leaves undescribed stay "other"
+// instead of being guessed into the net read.
+const OWNERSHIP_SUMMARY_MODULES = [
+  "insiderTransactions",
+  "institutionOwnership",
+  "majorHoldersBreakdown",
+] as const
+
+const MAX_INSIDER_TRANSACTIONS = 100
+const MAX_INSTITUTIONAL_HOLDERS = 10
+
+const insiderTransactionEntrySchema = z
+  .object({
+    filerName: z.string().min(1).optional().catch(undefined),
+    filerRelation: z.string().min(1).optional().catch(undefined),
+    transactionText: z.string().optional().catch(undefined),
+    shares: optionalQuoteNumber,
+    value: optionalQuoteNumber,
+    startDate: z.date().optional().catch(undefined),
+  })
+  .optional()
+  .catch(undefined)
+
+const institutionalHolderEntrySchema = z
+  .object({
+    organization: z.string().min(1).optional().catch(undefined),
+    reportDate: z.date().optional().catch(undefined),
+    position: optionalQuoteNumber,
+    pctHeld: optionalQuoteNumber,
+    pctChange: optionalQuoteNumber,
+  })
+  .optional()
+  .catch(undefined)
+
+const ownershipSummaryPayloadSchema = z.object({
+  insiderTransactions: z
+    .object({
+      transactions: z.array(insiderTransactionEntrySchema).optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+  institutionOwnership: z
+    .object({
+      ownershipList: z.array(institutionalHolderEntrySchema).optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+  majorHoldersBreakdown: z
+    .object({
+      institutionsPercentHeld: optionalQuoteNumber,
+      institutionsCount: optionalQuoteNumber,
+    })
+    .optional()
+    .catch(undefined),
+})
+
+const currencyQuotePayloadSchema = z.object({
+  currency: z.string().min(1).optional().catch(undefined),
+})
+
+function classifyInsiderKind(transactionText: string | undefined): InsiderTransaction["kind"] {
+  const wording = (transactionText ?? "").trim().toLowerCase()
+  if (wording.startsWith("purchase")) {
+    return "buy"
+  }
+  if (wording.startsWith("sale")) {
+    return "sell"
+  }
+  return "other"
+}
+
+function parseOwnership(summaryRaw: unknown, quoteRaw: unknown): StockOwnershipData {
+  const summary = ownershipSummaryPayloadSchema.safeParse(summaryRaw)
+  if (!summary.success) {
+    throw new Error("yahoo quoteSummary payload does not match the expected shape")
+  }
+  const quoteParsed = currencyQuotePayloadSchema.safeParse(quoteRaw)
+  if (!quoteParsed.success) {
+    throw new Error("yahoo quote payload does not match the expected shape")
+  }
+  const transactions: InsiderTransaction[] = []
+  for (const entry of summary.data.insiderTransactions?.transactions ?? []) {
+    // A row without a filer or a date cannot be placed honestly --
+    // it names nobody and belongs to no point in time -- so it is
+    // dropped here rather than rendered with invented neighbours.
+    if (entry === undefined || entry.filerName === undefined || entry.startDate === undefined) {
+      continue
+    }
+    transactions.push({
+      filerName: entry.filerName.trim(),
+      filerRelation: entry.filerRelation?.trim() || null,
+      date: entry.startDate.toISOString().slice(0, 10),
+      kind: classifyInsiderKind(entry.transactionText),
+      shares: finiteOrNull(entry.shares),
+      value: finiteOrNull(entry.value),
+      transactionText: entry.transactionText?.trim() || null,
+    })
+  }
+  transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+  const holders: InstitutionalHolder[] = []
+  for (const entry of summary.data.institutionOwnership?.ownershipList ?? []) {
+    if (entry === undefined || entry.organization === undefined || entry.reportDate === undefined) {
+      continue
+    }
+    holders.push({
+      organization: entry.organization.trim(),
+      reportDate: entry.reportDate.toISOString().slice(0, 10),
+      shares: finiteOrNull(entry.position),
+      pctHeld: finiteOrNull(entry.pctHeld),
+      pctChange: finiteOrNull(entry.pctChange),
+    })
+  }
+  return {
+    currency: quoteParsed.data.currency ?? null,
+    insiderTransactions: transactions.slice(0, MAX_INSIDER_TRANSACTIONS),
+    institutionalHolders: holders.slice(0, MAX_INSTITUTIONAL_HOLDERS),
+    institutionsPercentHeld: finiteOrNull(summary.data.majorHoldersBreakdown?.institutionsPercentHeld),
+    institutionsCount: finiteOrNull(summary.data.majorHoldersBreakdown?.institutionsCount),
+  }
+}
+
 export class YahooAdapter implements MarketDataAdapter {
   readonly source: CandleSource = "yahoo"
 
@@ -465,6 +599,19 @@ export class YahooAdapter implements MarketDataAdapter {
   async fetchFundamentals(symbolId: string): Promise<Result<StockFundamentalsData, Error>> {
     const attempted = await from(() =>
       this._withRetries(async () => parseQuoteResult(await yahooClient.quote(symbolId))),
+    )
+    return attempted.ok ? ok(attempted.value) : attempted
+  }
+
+  async fetchOwnership(symbolId: string): Promise<Result<StockOwnershipData, Error>> {
+    const attempted = await from(() =>
+      this._withRetries(async () => {
+        const [summary, quote] = await Promise.all([
+          yahooClient.quoteSummary(symbolId, { modules: OWNERSHIP_SUMMARY_MODULES }),
+          yahooClient.quote(symbolId),
+        ])
+        return parseOwnership(summary, quote)
+      }),
     )
     return attempted.ok ? ok(attempted.value) : attempted
   }

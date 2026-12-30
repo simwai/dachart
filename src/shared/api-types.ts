@@ -384,6 +384,125 @@ export const stockScoreResponseSchema = z.object({
     .nullable(),
 })
 
+/**
+ * One insider transaction as the source reported it. The kind is the
+ * adapter's reading of the source's own transaction text: only rows
+ * the text plainly calls a purchase or a sale are classified, and
+ * everything else (option exercises, grants, rows the source leaves
+ * undescribed) stays "other" rather than being guessed into a side.
+ */
+export interface InsiderTransaction {
+  readonly filerName: string
+  readonly filerRelation: string | null
+  /** ISO calendar date (yyyy-mm-dd) of the transaction. */
+  readonly date: string
+  readonly kind: "buy" | "sell" | "other"
+  readonly shares: number | null
+  /** Transaction value in the quote currency, when the source names one. */
+  readonly value: number | null
+  /** The source's own wording for the transaction, when it carries any. */
+  readonly transactionText: string | null
+}
+
+/**
+ * The insider net read over the trailing six months, counted from the
+ * returned transactions only: classified buys against classified
+ * sales, and the share balance between them (rows without a share
+ * count enter the counts but not the balance).
+ */
+export interface InsiderNetSummary {
+  readonly buyCount: number
+  readonly sellCount: number
+  readonly netShares: number
+}
+
+/** One institutional holder row from the source's quarterly filings. */
+export interface InstitutionalHolder {
+  readonly organization: string
+  /** ISO calendar date (yyyy-mm-dd) of the filing this row comes from. */
+  readonly reportDate: string
+  readonly shares: number | null
+  /** Stake as a fraction (0.0796 means 7.96% of shares outstanding). */
+  readonly pctHeld: number | null
+  /**
+   * Change in the holder's position against its previous filing, as
+   * a fraction (0.1372 means the position grew 13.72%), as the
+   * source reports it; null when it reports none.
+   */
+  readonly pctChange: number | null
+}
+
+/**
+ * The ownership payload as the adapter parsed it: every insider
+ * transaction the source returned (the service, not the adapter,
+ * decides how many the panel lists, because the six-month net read
+ * counts the full returned set) plus the holder rows and the
+ * breakdown figures.
+ */
+export interface StockOwnershipData {
+  readonly currency: string | null
+  readonly insiderTransactions: readonly InsiderTransaction[]
+  readonly institutionalHolders: readonly InstitutionalHolder[]
+  readonly institutionsPercentHeld: number | null
+  readonly institutionsCount: number | null
+}
+
+export interface StockOwnershipResponse {
+  readonly symbolId: string
+  readonly source: "yahoo"
+  readonly fetchedAt: string
+  readonly currency: string | null
+  /** The most recent insider transactions, newest first; empty when the source reports none. */
+  readonly insiderTransactions: readonly InsiderTransaction[]
+  /** Null when no classified buy or sale falls inside the trailing six months. */
+  readonly insiderNet: InsiderNetSummary | null
+  /** The top institutional holders, largest first; empty when the source reports none. */
+  readonly institutionalHolders: readonly InstitutionalHolder[]
+  /** Newest filing date among the holder rows: the as-of of the block, never today. */
+  readonly holdersReportDate: string | null
+  /** Institutions' combined stake as a fraction, when the source reports it. */
+  readonly institutionsPercentHeld: number | null
+  /** How many institutions the source counts for the symbol, when it reports one. */
+  readonly institutionsCount: number | null
+}
+
+export const stockOwnershipResponseSchema = z.object({
+  symbolId: z.string(),
+  source: z.literal("yahoo"),
+  fetchedAt: z.string(),
+  currency: z.string().nullable(),
+  insiderTransactions: z.array(
+    z.object({
+      filerName: z.string(),
+      filerRelation: z.string().nullable(),
+      date: z.string(),
+      kind: z.enum(["buy", "sell", "other"]),
+      shares: z.number().nullable(),
+      value: z.number().nullable(),
+      transactionText: z.string().nullable(),
+    }),
+  ),
+  insiderNet: z
+    .object({
+      buyCount: z.number(),
+      sellCount: z.number(),
+      netShares: z.number(),
+    })
+    .nullable(),
+  institutionalHolders: z.array(
+    z.object({
+      organization: z.string(),
+      reportDate: z.string(),
+      shares: z.number().nullable(),
+      pctHeld: z.number().nullable(),
+      pctChange: z.number().nullable(),
+    }),
+  ),
+  holdersReportDate: z.string().nullable(),
+  institutionsPercentHeld: z.number().nullable(),
+  institutionsCount: z.number().nullable(),
+})
+
 export type FundingHistoryQuery = z.infer<typeof fundingHistoryQuerySchema>
 
 export interface StreamSubscribeMessage {

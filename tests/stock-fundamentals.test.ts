@@ -18,6 +18,7 @@ import {
   StockFundamentalsService,
   type StockFundamentalsSource,
 } from "../src/server/data/stock-fundamentals-service.js"
+import { StockOwnershipService } from "../src/server/data/stock-ownership-service.js"
 import { StockScoreService } from "../src/server/data/stock-score-service.js"
 import { SymbolSearchService } from "../src/server/data/symbol-search-service.js"
 import { YahooAdapter } from "../src/server/data/yahoo-adapter.js"
@@ -272,6 +273,7 @@ describe("GET /api/v1/fundamentals/stock", () => {
       symbolSearchService: new SymbolSearchService(bybitFake, yahooFake),
       stockFundamentalsService: new StockFundamentalsService(new YahooAdapter()),
       stockScoreService: new StockScoreService(new YahooAdapter()),
+      stockOwnershipService: new StockOwnershipService(new YahooAdapter()),
       apiTokenService: new ApiTokenService(db),
       layoutManagementService: new LayoutManagementService(layoutService, scriptService),
       resultService: new ResultService(db),

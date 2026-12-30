@@ -17,6 +17,7 @@ import { LiveStream } from "../src/server/data/live-stream.js"
 import type { MarketDataAdapter } from "../src/server/data/market-data-adapter.js"
 import { ScriptAlertRunner } from "../src/server/data/script-alert-runner.js"
 import { StockFundamentalsService } from "../src/server/data/stock-fundamentals-service.js"
+import { StockOwnershipService } from "../src/server/data/stock-ownership-service.js"
 import { StockScoreService } from "../src/server/data/stock-score-service.js"
 import { SymbolSearchService } from "../src/server/data/symbol-search-service.js"
 import { YahooAdapter } from "../src/server/data/yahoo-adapter.js"
@@ -294,6 +295,7 @@ describe("candles endpoint end parameter", () => {
       roadmapService: new RoadmapService(db),
       stockFundamentalsService: new StockFundamentalsService(new YahooAdapter()),
       stockScoreService: new StockScoreService(new YahooAdapter()),
+      stockOwnershipService: new StockOwnershipService(new YahooAdapter()),
       publicBaseUrl: undefined,
       jwtSecret: "test-secret",
     })
