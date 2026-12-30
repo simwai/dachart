@@ -18,6 +18,7 @@ import {
   PhSignIn,
   PhSignOut,
   PhSlidersHorizontal,
+  PhStack,
   PhTrash,
   PhTray,
   PhUserPlus,
@@ -510,6 +511,7 @@ function onTesterTradeSelect(key: string, trade: PineTradeView): void {
   _paneActions.get(paneIndex)?.jumpToTrade(trade.entryTimeMs, trade.exitTimeMs)
 }
 const _watchlistOpen = ref(false)
+const _layoutSwitcherOpen = ref(false)
 const _pineOpen = ref(false)
 const _resultsOpen = ref(false)
 const _mcpOpen = ref(false)
@@ -852,6 +854,11 @@ onUnmounted(() => {
 
 function selectPane(index: number): void {
   _activePane.value = index
+}
+
+function onLayoutSwitcherSelect(index: number): void {
+  selectPane(index)
+  _layoutSwitcherOpen.value = false
 }
 
 function openResults(): void {
@@ -1244,8 +1251,10 @@ function openAuth(mode: "sign-in" | "register"): void {
     <!-- The ticker row replaces the old phone-only pane tabs: it is
          always on screen (even with a single ticker, where the tabs
          never appeared at all) and carries the add/remove controls
-         for the tickers themselves, not just switching. -->
-    <TickerRow :active-index="_activePane" @select="selectPane" />
+         for the tickers themselves, not just switching. On the phone
+         the row collapses into the pane header's layout switcher
+         (Variant B), so the chart keeps the row's height. -->
+    <TickerRow v-if="!_isPhone" :active-index="_activePane" @select="selectPane" />
     <div class="pane-area flex min-w-0 items-start gap-2">
       <div
         ref="_paneGridEl"
@@ -1265,7 +1274,36 @@ function openAuth(mode: "sign-in" | "register"): void {
           @activate="_activePane = index"
           @edit-study="onEditStudy(index)"
           @toggle-fullscreen="_toggleChartFullscreen"
-        />
+          @open-scripts="_pineOpen = true"
+        >
+          <template v-if="_isPhone" #header-lead>
+            <div class="relative">
+              <AppButton
+                :icon="PhStack"
+                :tooltip="t('chart.pane.switchPane')"
+                :active="_layoutSwitcherOpen"
+                variant="ghost"
+                testid="layout-switcher"
+                @click="_layoutSwitcherOpen = !_layoutSwitcherOpen"
+              />
+              <template v-if="_layoutSwitcherOpen">
+                <button
+                  type="button"
+                  class="fixed inset-0 z-40 h-full w-full cursor-default"
+                  :aria-label="t('chart.pane.closeLayoutSwitcher')"
+                  data-testid="layout-switcher-backdrop"
+                  @click="_layoutSwitcherOpen = false"
+                />
+                <div
+                  class="absolute top-full left-0 z-50 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-md border border-border bg-surface p-1 shadow-lg"
+                  data-testid="layout-switcher-panel"
+                >
+                  <TickerRow stacked :active-index="_activePane" @select="onLayoutSwitcherSelect" />
+                </div>
+              </template>
+            </div>
+          </template>
+        </ChartPane>
       </div>
       <!-- The right rail: the watchlist, with the active symbol's
            fundamentals under it (the block renders only for stock

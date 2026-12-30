@@ -11,6 +11,7 @@ import {
   PhCheck,
   PhClockCounterClockwise,
   PhCode,
+  PhDotsThreeVertical,
   PhEye,
   PhEyeSlash,
   PhMagnifyingGlass,
@@ -126,7 +127,12 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const emit = defineEmits<{ activate: []; editStudy: []; toggleFullscreen: [] }>()
+const emit = defineEmits<{
+  activate: []
+  editStudy: []
+  toggleFullscreen: []
+  openScripts: []
+}>()
 
 const { t } = useI18n()
 
@@ -171,6 +177,43 @@ function onTimeframeToggle(event: MouseEvent): void {
   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
   _timeframeMenuAnchor.value = { x: rect.left, y: rect.bottom }
   _timeframeMenuOpen.value = true
+}
+
+const _overflowMenuOpen = ref(false)
+const _overflowMenuAnchor = ref<{ x: number; y: number }>({ x: 0, y: 0 })
+
+// The phone header's overflow: the chart-type pair, bar replay and
+// fullscreen live here so the strip itself stays one row (Variant B).
+// Anchored like the timeframe menu, but to the button's right edge --
+// the menu opens leftwards from the strip's last control.
+const OVERFLOW_MENU_WIDTH_PX = 208
+
+function onOverflowToggle(event: MouseEvent): void {
+  if (_overflowMenuOpen.value) {
+    _overflowMenuOpen.value = false
+    return
+  }
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  _overflowMenuAnchor.value = {
+    x: Math.max(8, rect.right - OVERFLOW_MENU_WIDTH_PX),
+    y: rect.bottom,
+  }
+  _overflowMenuOpen.value = true
+}
+
+function onOverflowChartType(type: ChartType): void {
+  _overflowMenuOpen.value = false
+  onChartType(type)
+}
+
+function onOverflowReplay(): void {
+  _overflowMenuOpen.value = false
+  onReplayToggle()
+}
+
+function onOverflowFullscreen(): void {
+  _overflowMenuOpen.value = false
+  emit("toggleFullscreen")
 }
 const _priceAxisWidth = ref(0)
 const _hover = ref<HoverBar | undefined>(undefined)
@@ -1485,15 +1528,35 @@ function onBarPick(timeMs: number): void {
       class="pane-header flex min-w-0 items-center gap-1 px-1.5"
       :style="{ order: _fixedOrder.header }"
     >
+      <slot name="header-lead" />
       <div class="relative min-w-0">
         <AppButton
-          class="pane-symbol-button max-w-full"
+          class="pane-symbol-button max-w-full max-[768px]:hidden"
           :icon="PhMagnifyingGlass"
           :label="props.pane.symbolId"
           :tooltip="t('chart.pane.changeSymbol', { source: sourceDisplayName(props.pane.source) })"
           testid="pane-symbol"
           @click="_searchOpen = !_searchOpen"
         />
+        <!-- The phone strip names the symbol itself: the pane tab row
+             that used to carry the name is gone (Variant B), so the
+             button is the symbol's text with a chevron, styled like
+             the timeframe pill beside it. -->
+        <button
+          v-if="_isPhone"
+          type="button"
+          class="flex h-9 shrink-0 items-center gap-1 rounded-md border border-border bg-surface-muted px-2 text-body font-medium whitespace-nowrap text-fg"
+          data-testid="pane-symbol-phone"
+          :aria-label="
+            t('chart.pane.changeSymbol', { source: sourceDisplayName(props.pane.source) })
+          "
+          aria-haspopup="dialog"
+          :aria-expanded="_searchOpen"
+          @click="_searchOpen = !_searchOpen"
+        >
+          <span class="max-w-28 truncate">{{ props.pane.symbolId }}</span>
+          <PhCaretDown :size="14" aria-hidden="true" />
+        </button>
         <SymbolSearch
           v-if="_searchOpen"
           :preferred-source="props.pane.source"
@@ -1514,7 +1577,7 @@ function onBarPick(timeMs: number): void {
         <PhCaretDown :size="14" aria-hidden="true" />
       </button>
       <div
-        class="chart-type-switch flex gap-1"
+        class="chart-type-switch flex gap-1 max-[768px]:hidden"
         role="group"
         :aria-label="t('chart.pane.chartType')"
       >
@@ -1536,6 +1599,7 @@ function onBarPick(timeMs: number): void {
         />
       </div>
       <AppButton
+        class="max-[768px]:hidden"
         :icon="PhClockCounterClockwise"
         :tooltip="t('chart.pane.barReplay')"
         :active="_replayArmedHere"
@@ -1543,6 +1607,21 @@ function onBarPick(timeMs: number): void {
         testid="replay-toggle"
         @click="onReplayToggle"
       />
+      <span class="flex-1" />
+      <!-- The indicators button is the phone strip's accent control:
+           it opens the script surface, where indicators are picked
+           and run onto the chart. -->
+      <button
+        v-if="_isPhone"
+        type="button"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted text-accent"
+        data-testid="pane-indicators"
+        :aria-label="t('chart.pane.indicators')"
+        :title="t('chart.pane.indicators')"
+        @click="emit('openScripts')"
+      >
+        <PhChartBar :size="18" aria-hidden="true" />
+      </button>
       <AppButton
         v-if="_isPhone"
         :icon="PhPencilSimple"
@@ -1552,7 +1631,6 @@ function onBarPick(timeMs: number): void {
         testid="draw-group-toggle"
         @click="_drawRowOpen = !_drawRowOpen"
       />
-      <span class="flex-1" />
       <AppButton
         :icon="PhCamera"
         :tooltip="t('chart.pane.saveChartImage')"
@@ -1561,12 +1639,26 @@ function onBarPick(timeMs: number): void {
         @click="onScreenshot"
       />
       <AppButton
+        class="max-[768px]:hidden"
         :icon="props.isFullscreen ? PhArrowsIn : PhArrowsOut"
         :tooltip="t(props.isFullscreen ? 'chart.fullscreen.exit' : 'chart.fullscreen.enter')"
         variant="ghost"
         testid="pane-fullscreen"
         @click="emit('toggleFullscreen')"
       />
+      <button
+        v-if="_isPhone"
+        type="button"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted text-fg"
+        data-testid="pane-overflow"
+        :aria-label="t('chart.pane.moreActions')"
+        :title="t('chart.pane.moreActions')"
+        aria-haspopup="menu"
+        :aria-expanded="_overflowMenuOpen"
+        @click="onOverflowToggle"
+      >
+        <PhDotsThreeVertical :size="18" aria-hidden="true" />
+      </button>
       <AppButton
         v-if="props.removable"
         class="max-[768px]:hidden"
@@ -1870,6 +1962,71 @@ function onBarPick(timeMs: number): void {
             :size="14"
             aria-hidden="true"
           />
+        </button>
+      </div>
+    </div>
+    <div v-if="_overflowMenuOpen" class="fixed inset-0 z-50">
+      <button
+        type="button"
+        class="absolute inset-0 h-full w-full cursor-default"
+        :aria-label="t('chart.pane.closeOverflowMenu')"
+        data-testid="pane-overflow-backdrop"
+        @click="_overflowMenuOpen = false"
+      />
+      <div
+        class="absolute flex w-52 flex-col gap-0.5 rounded-md border border-border bg-surface p-1 shadow-lg"
+        :style="{
+          left: `${_overflowMenuAnchor.x}px`,
+          top: `${_overflowMenuAnchor.y + 4}px`,
+        }"
+        role="menu"
+        :aria-label="t('chart.pane.moreActions')"
+        data-testid="pane-overflow-menu"
+      >
+        <button
+          type="button"
+          class="timeframe-menu-row"
+          data-testid="overflow-chart-candles"
+          @click="onOverflowChartType('candles')"
+        >
+          <PhChartBar :size="14" aria-hidden="true" />
+          <span class="flex-1">{{ t("chart.pane.candles") }}</span>
+          <PhCheck v-if="props.pane.chartType === 'candles'" :size="14" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="timeframe-menu-row"
+          data-testid="overflow-chart-heikin"
+          @click="onOverflowChartType('heikin-ashi')"
+        >
+          <PhChartLineUp :size="14" aria-hidden="true" />
+          <span class="flex-1">{{ t("chart.pane.heikinAshi") }}</span>
+          <PhCheck v-if="props.pane.chartType === 'heikin-ashi'" :size="14" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="timeframe-menu-row"
+          data-testid="overflow-replay"
+          @click="onOverflowReplay"
+        >
+          <PhClockCounterClockwise :size="14" aria-hidden="true" />
+          <span class="flex-1">{{ t("chart.pane.barReplay") }}</span>
+          <PhCheck v-if="_replayArmedHere" :size="14" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="timeframe-menu-row"
+          data-testid="overflow-fullscreen"
+          @click="onOverflowFullscreen"
+        >
+          <component
+            :is="props.isFullscreen ? PhArrowsIn : PhArrowsOut"
+            :size="14"
+            aria-hidden="true"
+          />
+          <span class="flex-1">{{
+            t(props.isFullscreen ? "chart.fullscreen.exit" : "chart.fullscreen.enter")
+          }}</span>
         </button>
       </div>
     </div>
