@@ -28,10 +28,7 @@ import {
   auditSpace,
   buildFolds,
   classifyInput,
-  fibonacciValues,
-  isLengthInput,
   largestDimension,
-  linearValues,
   sourceUsesRandomness,
   WFO_HARD_EVALUATION_LIMIT,
   WFO_MAX_VALUES_PER_DIMENSION,
@@ -48,6 +45,12 @@ import { CHART_THEME } from "../chart-theme"
 import { formatNumber } from "../i18n"
 import { formatIsoMinute } from "../time-format"
 import { downloadTesterExport, testerExportFilename } from "../pine/tester-export"
+import {
+  numericInputDefault,
+  restoreWfoDraft,
+  wfoDraftValues,
+  type WfoDimDraft,
+} from "../pine/wfo-draft"
 import { buildWfoCsv, formatWfoValue, wfoDisclosureLines } from "../pine/wfo-export"
 import { WfoPool, wfoPoolSize } from "../pine/wfo-pool"
 import {
@@ -115,15 +118,6 @@ function formatDuration(ms: number): string {
 // ---------------------------------------------------------------------------
 // Space draft: dimensions are edited as ranges, stored as value lists
 
-interface DimDraft {
-  readonly input: PineInputView
-  included: boolean
-  min: number
-  max: number
-  stepMode: "linear" | "fibonacci"
-  step: number
-}
-
 interface CatDraft {
   readonly input: PineInputView
   value: PineInputValue
@@ -136,55 +130,24 @@ interface BoolDraft {
   testing: boolean
 }
 
-function numericDefault(input: PineInputView): number {
-  return typeof input.defaultValue === "number" ? input.defaultValue : 0
-}
-
-function proposeDraft(input: PineInputView): DimDraft {
-  const fallback = numericDefault(input)
-  const min = input.minval ?? (fallback >= 2 ? Math.floor(fallback * 0.5) : fallback * 0.5)
-  const max = input.maxval ?? fallback * 2
-  const length = isLengthInput(input.id, input.title)
-  return {
-    input,
-    included: true,
-    min,
-    max,
-    stepMode: input.type === "integer" && length ? "fibonacci" : "linear",
-    step: input.step ?? (input.type === "integer" ? 1 : (max - min) / 10 || 1),
-  }
-}
-
-function draftValues(draft: DimDraft): number[] {
-  const fallback = numericDefault(draft.input)
-  if (draft.stepMode === "fibonacci") {
-    return fibonacciValues(draft.min, draft.max, fallback)
-  }
-  return linearValues(draft.min, draft.max, draft.step, fallback, draft.input.type === "integer")
-    .values
-}
-
 const _cadence = ref<WfoCadence>(props.initialConfig?.cadence ?? "month")
 const _minTrainMonths = ref<number>(props.initialConfig?.minTrainMonths ?? 6)
 const _score = ref<WfoScoreKind>(props.initialConfig?.score ?? "stern")
 const _gate = ref<boolean>(props.initialConfig?.gate ?? true)
 
-const _dimDrafts = ref<DimDraft[]>(
+const _dimDrafts = ref<WfoDimDraft[]>(
   props.inputs
     .filter((input) => {
       const kind = classifyInput(input.type, input.options !== undefined)
       return kind === "int" || kind === "float"
     })
-    .map((input) => {
-      const draft = proposeDraft(input)
-      const stored = props.initialConfig?.dimensions.find((d) => d.inputId === input.id)
-      if (stored !== undefined) {
-        draft.min = Math.min(...stored.values.map(Number))
-        draft.max = Math.max(...stored.values.map(Number))
-        draft.stepMode = stored.stepMode ?? draft.stepMode
-      }
-      return draft
-    }),
+    .map((input) =>
+      restoreWfoDraft(
+        input,
+        props.initialConfig?.dimensions.find((d) => d.inputId === input.id),
+        props.initialConfig !== undefined,
+      ),
+    ),
 )
 
 const _catDrafts = ref<CatDraft[]>(
@@ -246,7 +209,7 @@ const _dimensions = computed<WfoDimension[]>(() =>
     .map((draft) => ({
       inputId: draft.input.id,
       kind: draft.input.type === "integer" ? ("int" as const) : ("float" as const),
-      values: draftValues(draft),
+      values: wfoDraftValues(draft),
       stepMode: draft.stepMode,
     })),
 )
@@ -324,11 +287,11 @@ const _draftErrors = computed<string[]>(() => {
     if (!draft.included) {
       continue
     }
-    const fallback = numericDefault(draft.input)
+    const fallback = numericInputDefault(draft.input)
     if (fallback < draft.min || fallback > draft.max) {
       errors.push(t("tester.wfo.auditDefaultOutside", { title: draft.input.title }))
     }
-    const values = draftValues(draft)
+    const values = wfoDraftValues(draft)
     if (values.length > WFO_MAX_VALUES_PER_DIMENSION) {
       errors.push(
         t("tester.wfo.auditTooManyValues", {
@@ -803,7 +766,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               />
             </label>
             <span class="text-[11px] text-fg">
-              {{ t("tester.wfo.valuesLabel", { values: draftValues(draft).join(", ") }) }}
+              {{ t("tester.wfo.valuesLabel", { values: wfoDraftValues(draft).join(", ") }) }}
             </span>
           </div>
         </div>
