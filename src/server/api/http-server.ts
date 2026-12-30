@@ -2,49 +2,30 @@ import { createServer, type IncomingMessage, type Server } from "node:http"
 import type { Duplex } from "node:stream"
 
 import { getRequestListener } from "@hono/node-server"
-import { Hono, type Context } from "hono"
+import { Hono } from "hono"
 import { WebSocketServer } from "ws"
 
 import {
   addWatchlistItemRequestSchema,
-  authRequestSchema,
   createAlertRequestSchema,
   createScriptAlertRequestSchema,
-  fundingHistoryQuerySchema,
   parseStreamClientMessage,
   passwordResetConfirmSchema,
   passwordResetRequestSchema,
-  saveDrawingsRequestSchema,
-  saveLayoutRequestSchema,
-  saveScriptRequestSchema,
   submitFeedbackRequestSchema,
   updateAlertRequestSchema,
   type AlertListResponse,
   type AlertTriggerListResponse,
-  type AlertTriggerView,
-  type AlertView,
-  type AuthRequest,
-  type AuthResponse,
   type CandleSeriesResponse,
   type DrawingsResponse,
   type FeedbackListResponse,
-  type FeedbackView,
   type FundingHistoryResponse,
   type LayoutListResponse,
-  type LayoutView,
   type ScriptAlertConditionsResponse,
   type ScriptAlertListResponse,
   type ScriptAlertTriggerListResponse,
-  type ScriptAlertTriggerView,
-  type ScriptAlertView,
-  type SaveDrawingsRequest,
-  type SaveLayoutRequest,
-  type SaveScriptRequest,
   type ScriptListResponse,
-  type ScriptView,
   type SymbolSearchResponse,
-  type UserView,
-  type WatchlistItemView,
   type WatchlistResponse,
 } from "../../shared/api-types.js"
 import {
@@ -52,7 +33,6 @@ import {
   STOCK_TIMEFRAMES,
   SYMBOL_ID_PATTERN,
   parseCandleSource,
-  type CandleSource,
 } from "../../shared/candle.js"
 import { MAX_DRAWINGS_PER_LAYOUT } from "../../shared/drawing.js"
 import {
@@ -79,55 +59,32 @@ import {
 import {
   createScriptGrantRequestSchema,
   publishShareSnapshotRequestSchema,
-  resolveShareBaseUrl,
   shareTokenSchema,
-  shareUrlFor,
   type ScriptAccessResponse,
   type ScriptGrantView,
   type ShareLinkView,
   type ShareView,
 } from "../../shared/share.js"
-import {
-  validateEmail,
-  type AuthService,
-  type AuthRecord,
-  type UserRecord,
-} from "../auth/auth-service.js"
+import { validateEmail, type AuthService } from "../auth/auth-service.js"
 import type { PasswordResetService } from "../auth/password-reset-service.js"
-import { REFRESH_TOKEN_TTL_SECONDS } from "../auth/refresh-token.js"
 import { verifyAccessToken } from "../auth/token.js"
 import type { CandleStore } from "../data/candle-store.js"
 import type { FundingStore } from "../data/funding-store.js"
 import type { LiveStream } from "../data/live-stream.js"
 import type { SymbolSearchService } from "../data/symbol-search-service.js"
-import { HttpProblem, problemFromUnknown, type ProblemDetails } from "../errors.js"
+import { HttpProblem, problemFromUnknown } from "../errors.js"
 import { FixedWindowRateLimiter } from "../rate-limit.js"
-import { MAX_PANES } from "../../shared/layout.js"
-import { isApiToken } from "../mcp/api-token.js"
 import type { ApiTokenService } from "../mcp/api-token-service.js"
 import type { LayoutManagementService } from "../mcp/layout-management-service.js"
 import type { PendingViewService } from "../mcp/pending-view-service.js"
 import type { ResultService } from "../mcp/result-service.js"
 import type { SeriesPlotService } from "../mcp/series-plot-service.js"
-import type {
-  AlertService,
-  AlertTriggerRecord,
-  PriceAlertRecord,
-} from "../workspace/alert-service.js"
-import type {
-  ScriptAlertRecord,
-  ScriptAlertService,
-  ScriptAlertTriggerRecord,
-} from "../workspace/script-alert-service.js"
-import type { DrawingService, DrawingsRecord } from "../workspace/drawing-service.js"
-import type { LayoutService, LayoutRecord } from "../workspace/layout-service.js"
-import type { Page, PageRequest } from "../workspace/pagination.js"
-import {
-  MAX_SCRIPT_SOURCE_LENGTH,
-  type ScriptService,
-  type ScriptRecord,
-} from "../workspace/script-service.js"
-import type { FeedbackService, FeedbackRecord } from "../workspace/feedback-service.js"
+import type { AlertService } from "../workspace/alert-service.js"
+import type { ScriptAlertService } from "../workspace/script-alert-service.js"
+import type { DrawingService } from "../workspace/drawing-service.js"
+import type { LayoutService } from "../workspace/layout-service.js"
+import type { ScriptService } from "../workspace/script-service.js"
+import type { FeedbackService } from "../workspace/feedback-service.js"
 import {
   castRoadmapVoteRequestSchema,
   type RoadmapResponse,
@@ -135,34 +92,53 @@ import {
 } from "../../shared/roadmap.js"
 import type { RoadmapService } from "../workspace/roadmap-service.js"
 import type { ScriptGrantService } from "../workspace/script-grant-service.js"
-import type { ShareService, ShareLinkRecord } from "../workspace/share-service.js"
-import type { WatchlistService, WatchlistItemRecord } from "../workspace/watchlist-service.js"
-
-// The refresh cookie is scoped to the auth routes: it rides along only
-// where it is used, never on data requests.
-const REFRESH_COOKIE_NAME = "dachart_refresh"
-const REFRESH_COOKIE_PATH = "/api/v1/auth"
-
-const MAX_BODY_BYTES = 16_384
-const MAX_SCRIPT_BODY_BYTES = MAX_SCRIPT_SOURCE_LENGTH + 65_536
-// A layout state carries one applied study per pane, and a study's
-// source can be as large as a library script's; the limit fits every
-// pane at that size plus the rest of the state, with the same
-// per-route headroom pattern as the script route.
-const MAX_LAYOUT_BODY_BYTES = MAX_PANES * MAX_SCRIPT_BODY_BYTES + 65_536
-const MAX_DRAWINGS_BODY_BYTES = 512 * 1024
-// A full package carries up to 5,000 trades and 20,000 equity points;
-// the cap sits well above that payload and well below anything that
-// could starve the event loop while buffering.
-const MAX_RESULT_BODY_BYTES = 8 * 1024 * 1024
-const MAX_SERIES_BODY_BYTES = 8 * 1024 * 1024
-// A snapshot carries every study output of up to four panes; the cap
-// matches the series budget twice over, for panes that each carry a
-// full set of plots.
-const MAX_SNAPSHOT_BODY_BYTES = 16 * 1024 * 1024
-
-const DEFAULT_PAGE_LIMIT = 50
-const MAX_PAGE_LIMIT = 200
+import type { ShareService } from "../workspace/share-service.js"
+import type { WatchlistService } from "../workspace/watchlist-service.js"
+import {
+  clientKey,
+  optionalUserId,
+  readRefreshCookie,
+  requireCaller,
+  requireUserId,
+  withClearedRefreshCookie,
+  withRefreshCookie,
+} from "./auth-guards.js"
+import { jsonResponse, notFoundProblem, problemResponse } from "./http-problem.js"
+import {
+  MAX_DRAWINGS_BODY_BYTES,
+  MAX_LAYOUT_BODY_BYTES,
+  MAX_RESULT_BODY_BYTES,
+  MAX_SCRIPT_BODY_BYTES,
+  MAX_SERIES_BODY_BYTES,
+  MAX_SNAPSHOT_BODY_BYTES,
+  readAuthRequest,
+  readCryptoSource,
+  readFundingRange,
+  readJsonBody,
+  readPageRequest,
+  readPathId,
+  readSaveDrawingsRequest,
+  readSaveLayoutRequest,
+  readSaveScriptRequest,
+  readSymbolId,
+} from "./request-readers.js"
+import {
+  alertToWire,
+  alertTriggerToWire,
+  authToWire,
+  drawingsToWire,
+  feedbackToWire,
+  layoutToWire,
+  pageToWire,
+  scriptAlertToWire,
+  scriptAlertTriggerToWire,
+  scriptToWire,
+  shareBaseUrl,
+  shareLinkToWire,
+  shareNotFound,
+  userToWire,
+  watchlistItemToWire,
+} from "./wire-mappers.js"
 
 export interface ApiDependencies {
   readonly authService: AuthService
@@ -188,404 +164,6 @@ export interface ApiDependencies {
   readonly roadmapService: RoadmapService
   readonly publicBaseUrl: string | undefined
   readonly jwtSecret: string
-}
-
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  })
-}
-
-function problemResponse(c: Context, problem: ProblemDetails): Response {
-  return new Response(JSON.stringify(problem), {
-    status: problem.status,
-    headers: { "content-type": "application/problem+json" },
-  })
-}
-
-function notFoundProblem(c: Context): HttpProblem {
-  return new HttpProblem(404, "Not Found", `No route for ${c.req.method} ${c.req.path}.`)
-}
-
-function userToWire(record: UserRecord): UserView {
-  return { id: String(record.id), email: record.email, isAdmin: record.isAdmin }
-}
-
-function feedbackToWire(record: FeedbackRecord): FeedbackView {
-  return {
-    id: String(record.id),
-    category: record.category,
-    email: record.email,
-    message: record.message,
-    createdAt: record.createdAt,
-  }
-}
-
-// The cookie header is attached to the returned Response directly:
-// handlers here build their own Response objects, and headers set on the
-// Hono context do not merge into those.
-function withRefreshCookie(response: Response, refreshToken: string): Response {
-  response.headers.append(
-    "set-cookie",
-    `${REFRESH_COOKIE_NAME}=${refreshToken}; Path=${REFRESH_COOKIE_PATH}; ` +
-      `Max-Age=${REFRESH_TOKEN_TTL_SECONDS}; HttpOnly; Secure; SameSite=Lax`,
-  )
-  return response
-}
-
-function withClearedRefreshCookie(response: Response): Response {
-  response.headers.append(
-    "set-cookie",
-    `${REFRESH_COOKIE_NAME}=; Path=${REFRESH_COOKIE_PATH}; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
-  )
-  return response
-}
-
-function readRefreshCookie(c: Context): string | undefined {
-  const header = c.req.header("cookie")
-  if (header === undefined) {
-    return undefined
-  }
-  for (const part of header.split(";")) {
-    const trimmed = part.trim()
-    if (trimmed.startsWith(`${REFRESH_COOKIE_NAME}=`)) {
-      const value = trimmed.slice(REFRESH_COOKIE_NAME.length + 1)
-      return value === "" ? undefined : value
-    }
-  }
-  return undefined
-}
-
-function authToWire(record: AuthRecord): AuthResponse {
-  return {
-    accessToken: record.accessToken,
-    tokenType: record.tokenType,
-    expiresIn: record.expiresIn,
-    user: userToWire(record.user),
-  }
-}
-
-function layoutToWire(record: LayoutRecord): LayoutView {
-  return { ...record, id: String(record.id) }
-}
-
-function drawingsToWire(record: DrawingsRecord): DrawingsResponse {
-  return { layoutId: String(record.layoutId), drawings: record.drawings }
-}
-
-function scriptToWire(record: ScriptRecord): ScriptView {
-  return { ...record, id: String(record.id) }
-}
-
-function watchlistItemToWire(record: WatchlistItemRecord): WatchlistItemView {
-  return { ...record, id: String(record.id) }
-}
-
-function alertToWire(record: PriceAlertRecord): AlertView {
-  return { ...record, id: String(record.id) }
-}
-
-function alertTriggerToWire(record: AlertTriggerRecord): AlertTriggerView {
-  return { ...record, id: String(record.id), alertId: String(record.alertId) }
-}
-
-function scriptAlertToWire(record: ScriptAlertRecord): ScriptAlertView {
-  return {
-    id: String(record.id),
-    scriptId: String(record.scriptId),
-    scriptName: record.scriptName,
-    symbolId: record.symbolId,
-    timeframe: record.timeframe,
-    conditionTitle: record.conditionTitle,
-    active: record.active,
-    createdAt: record.createdAt,
-    lastTriggeredAt: record.lastTriggeredAt,
-  }
-}
-
-function scriptAlertTriggerToWire(record: ScriptAlertTriggerRecord): ScriptAlertTriggerView {
-  return { ...record, id: String(record.id), alertId: String(record.alertId) }
-}
-
-function shareBaseUrl(deps: ApiDependencies, c: Context): string | undefined {
-  return resolveShareBaseUrl({
-    publicBaseUrl: deps.publicBaseUrl,
-    origin: c.req.header("origin"),
-    forwardedProto: c.req.header("x-forwarded-proto"),
-    host: c.req.header("host"),
-  })
-}
-
-function shareLinkToWire(
-  deps: ApiDependencies,
-  c: Context,
-  record: ShareLinkRecord,
-  token?: string,
-): ShareLinkView {
-  const base = token === undefined ? undefined : shareBaseUrl(deps, c)
-  return {
-    id: String(record.id),
-    url:
-      token === undefined
-        ? null
-        : base === undefined
-          ? `/share/${token}`
-          : shareUrlFor(base, token),
-    createdAt: record.createdAt,
-    revokedAt: record.revokedAt,
-  }
-}
-
-function shareNotFound(): HttpProblem {
-  return new HttpProblem(404, "Share Not Found", "This share link is not active.")
-}
-
-function encodeCursor(id: number): string {
-  return Buffer.from(String(id), "utf8").toString("base64url")
-}
-
-function pageToWire<T, W>(
-  page: Page<T>,
-  map: (item: T) => W,
-): { data: W[]; nextCursor: string | null } {
-  return {
-    data: page.items.map(map),
-    nextCursor: page.nextCursor === null ? null : encodeCursor(page.nextCursor),
-  }
-}
-
-/**
- * A malformed cursor is a 400: silently restarting the list would hide a
- * client bug. An unusable limit instead falls back to the default, matching
- * the candles endpoint's lenient handling.
- */
-function readPageRequest(c: Context): PageRequest {
-  const limitRaw = Number(c.req.query("limit"))
-  const limit =
-    Number.isInteger(limitRaw) && limitRaw >= 1
-      ? Math.min(limitRaw, MAX_PAGE_LIMIT)
-      : DEFAULT_PAGE_LIMIT
-  const cursorRaw = c.req.query("cursor")
-  if (cursorRaw === undefined || cursorRaw === "") {
-    return { cursor: undefined, limit }
-  }
-  const decoded = Buffer.from(cursorRaw, "base64url").toString("utf8")
-  const cursor = Number(decoded)
-  if (!/^[0-9]+$/.test(decoded) || !Number.isInteger(cursor) || cursor < 1) {
-    throw new HttpProblem(
-      400,
-      "Invalid Cursor",
-      "The cursor query parameter is not a valid page cursor.",
-    )
-  }
-  return { cursor, limit }
-}
-
-async function readJsonBody(c: Context, maxBytes: number = MAX_BODY_BYTES): Promise<unknown> {
-  const chunks: Uint8Array[] = []
-  let size = 0
-  const reader = c.req.raw.body?.getReader()
-  if (reader !== undefined) {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) {
-        break
-      }
-      size += value.byteLength
-      if (size > maxBytes) {
-        void reader.cancel()
-        throw new HttpProblem(413, "Body Too Large", "The request body exceeds the size limit.")
-      }
-      chunks.push(value)
-    }
-  }
-  const text = Buffer.concat(chunks).toString("utf8")
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    throw new HttpProblem(400, "Invalid JSON", "The request body is not valid JSON.")
-  }
-}
-
-function readAuthRequest(body: unknown): AuthRequest {
-  if (typeof body !== "object" || body === null) {
-    throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with email and password.")
-  }
-  const parsed = authRequestSchema.safeParse(body)
-  if (!parsed.success) {
-    throw new HttpProblem(400, "Invalid Body", "Fields email and password must be strings.")
-  }
-  return parsed.data
-}
-
-/**
- * The sender of a request that may or may not carry a session (the
- * feedback endpoint): a present bearer token must verify, an absent
- * one simply means a signed-out sender.
- */
-async function optionalUserId(deps: ApiDependencies, c: Context): Promise<number | undefined> {
-  const header = c.req.header("authorization")
-  if (header === undefined) {
-    return undefined
-  }
-  if (!header.startsWith("Bearer ")) {
-    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
-  }
-  const verified = await verifyAccessToken(deps.jwtSecret, header.slice("Bearer ".length))
-  if (!verified.ok) {
-    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
-  }
-  return verified.value
-}
-
-function clientKey(c: Context): string {
-  // Behind the production proxy the first forwarded address is the
-  // client; in direct development traffic every request shares the
-  // fallback bucket, which only makes the limiter stricter.
-  const forwarded = c.req.header("x-forwarded-for")
-  const first = forwarded?.split(",")[0]?.trim()
-  return first !== undefined && first !== "" ? first : "direct"
-}
-
-async function requireUserId(deps: ApiDependencies, c: Context): Promise<number> {
-  const header = c.req.header("authorization")
-  if (header === undefined || !header.startsWith("Bearer ")) {
-    throw new HttpProblem(401, "Missing Token", "An Authorization bearer token is required.")
-  }
-  const verified = await verifyAccessToken(deps.jwtSecret, header.slice("Bearer ".length))
-  if (!verified.ok) {
-    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
-  }
-  return verified.value
-}
-
-export interface CallerIdentity {
-  readonly userId: number
-  /** True when the caller authenticated with an MCP API token, not a session. */
-  readonly viaApiToken: boolean
-}
-
-// Read and MCP write routes accept either credential: the browser's
-// session token or a dedicated API token. The distinction is kept
-// because destructive routes (deleting results, managing tokens) stay
-// session-only -- a leaked API token must not be able to erase the
-// record it was created to write into.
-async function requireCaller(deps: ApiDependencies, c: Context): Promise<CallerIdentity> {
-  const header = c.req.header("authorization")
-  if (header === undefined || !header.startsWith("Bearer ")) {
-    throw new HttpProblem(401, "Missing Token", "An Authorization bearer token is required.")
-  }
-  const credential = header.slice("Bearer ".length)
-  if (isApiToken(credential)) {
-    const userId = await deps.apiTokenService.authenticate(credential)
-    if (userId === undefined) {
-      throw new HttpProblem(401, "Invalid Token", "The API token is invalid or revoked.")
-    }
-    return { userId, viaApiToken: true }
-  }
-  const verified = await verifyAccessToken(deps.jwtSecret, credential)
-  if (!verified.ok) {
-    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
-  }
-  return { userId: verified.value, viaApiToken: false }
-}
-
-function readSymbolId(c: Context): string {
-  const symbolId = c.req.query("symbolId") ?? ""
-  if (!SYMBOL_ID_PATTERN.test(symbolId)) {
-    throw new HttpProblem(400, "Invalid Symbol", "Query parameter symbolId is missing or invalid.")
-  }
-  return symbolId
-}
-
-// The native Bybit feed predates per-exchange sources, so an absent
-// source parameter keeps meaning Bybit; a present one must name a
-// crypto source, because the stock feed has its own endpoint.
-function readCryptoSource(c: Context): CandleSource {
-  const raw = c.req.query("source")
-  if (raw === undefined) {
-    return "bybit"
-  }
-  const source = parseCandleSource(raw)
-  if (source === undefined || source === "yahoo") {
-    throw new HttpProblem(400, "Invalid Source", "Query parameter source is not a crypto source.")
-  }
-  return source
-}
-
-const MAX_FUNDING_RANGE_MS = 5 * 365.25 * 86_400_000
-
-function readFundingRange(c: Context): { sinceMs: number; untilMs: number } {
-  const parsed = fundingHistoryQuerySchema.safeParse({
-    sinceMs: c.req.query("sinceMs"),
-    untilMs: c.req.query("untilMs"),
-  })
-  if (!parsed.success) {
-    throw new HttpProblem(
-      400,
-      "Invalid Range",
-      "Query parameters sinceMs and untilMs must be epoch milliseconds.",
-    )
-  }
-  const { sinceMs, untilMs } = parsed.data
-  if (untilMs <= sinceMs || untilMs - sinceMs > MAX_FUNDING_RANGE_MS) {
-    throw new HttpProblem(
-      400,
-      "Invalid Range",
-      "untilMs must be after sinceMs, over a span of at most five years.",
-    )
-  }
-  return { sinceMs, untilMs }
-}
-
-function readSaveLayoutRequest(body: unknown): SaveLayoutRequest {
-  if (typeof body !== "object" || body === null) {
-    throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with name and state.")
-  }
-  const parsed = saveLayoutRequestSchema.safeParse(body)
-  if (!parsed.success) {
-    // Only the first issue decides: a state failure keeps its own problem,
-    // anything else is reported against the name.
-    const issue = parsed.error.issues[0]
-    if (issue?.path[0] === "state") {
-      throw new HttpProblem(
-        400,
-        "Invalid Layout State",
-        "The layout state does not match the layout contract.",
-      )
-    }
-    throw new HttpProblem(400, "Invalid Body", "Field name must be a string.")
-  }
-  return parsed.data
-}
-
-function readSaveDrawingsRequest(body: unknown): SaveDrawingsRequest {
-  const parsed = saveDrawingsRequestSchema.safeParse(body)
-  if (!parsed.success) {
-    throw new HttpProblem(
-      400,
-      "Invalid Drawings",
-      "The drawings do not match the drawing contract.",
-    )
-  }
-  return parsed.data
-}
-
-function readSaveScriptRequest(body: unknown): SaveScriptRequest {
-  if (typeof body !== "object" || body === null) {
-    throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with name and source.")
-  }
-  const parsed = saveScriptRequestSchema.safeParse(body)
-  if (!parsed.success) {
-    throw new HttpProblem(400, "Invalid Body", "Fields name and source must be strings.")
-  }
-  return parsed.data
-}
-
-function readPathId(segment: string | undefined): number | undefined {
-  const id = Number(segment)
-  return Number.isInteger(id) && id >= 1 ? id : undefined
 }
 
 const MAX_RESET_REQUESTS_PER_IP_PER_HOUR = 10
