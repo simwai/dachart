@@ -1,0 +1,143 @@
+import type { Context } from "hono"
+
+import type {
+  AlertTriggerView,
+  AlertView,
+  AuthResponse,
+  DrawingsResponse,
+  FeedbackView,
+  LayoutView,
+  ScriptAlertTriggerView,
+  ScriptAlertView,
+  ScriptView,
+  UserView,
+  WatchlistItemView,
+} from "../../shared/api-types.js"
+import { resolveShareBaseUrl, shareUrlFor, type ShareLinkView } from "../../shared/share.js"
+import type { AuthRecord, UserRecord } from "../auth/auth-service.js"
+import { HttpProblem } from "../errors.js"
+import type { AlertTriggerRecord, PriceAlertRecord } from "../workspace/alert-service.js"
+import type { DrawingsRecord } from "../workspace/drawing-service.js"
+import type { FeedbackRecord } from "../workspace/feedback-service.js"
+import type { LayoutRecord } from "../workspace/layout-service.js"
+import type { Page } from "../workspace/pagination.js"
+import type {
+  ScriptAlertRecord,
+  ScriptAlertTriggerRecord,
+} from "../workspace/script-alert-service.js"
+import type { ScriptRecord } from "../workspace/script-service.js"
+import type { ShareLinkRecord } from "../workspace/share-service.js"
+import type { WatchlistItemRecord } from "../workspace/watchlist-service.js"
+import type { ApiDependencies } from "./route-context.js"
+
+export function userToWire(record: UserRecord): UserView {
+  return { id: String(record.id), email: record.email, isAdmin: record.isAdmin }
+}
+
+export function feedbackToWire(record: FeedbackRecord): FeedbackView {
+  return {
+    id: String(record.id),
+    category: record.category,
+    email: record.email,
+    message: record.message,
+    createdAt: record.createdAt,
+  }
+}
+
+export function authToWire(record: AuthRecord): AuthResponse {
+  return {
+    accessToken: record.accessToken,
+    tokenType: record.tokenType,
+    expiresIn: record.expiresIn,
+    user: userToWire(record.user),
+  }
+}
+
+export function layoutToWire(record: LayoutRecord): LayoutView {
+  return { ...record, id: String(record.id) }
+}
+
+export function drawingsToWire(record: DrawingsRecord): DrawingsResponse {
+  return { layoutId: String(record.layoutId), drawings: record.drawings }
+}
+
+export function scriptToWire(record: ScriptRecord): ScriptView {
+  return { ...record, id: String(record.id) }
+}
+
+export function watchlistItemToWire(record: WatchlistItemRecord): WatchlistItemView {
+  return { ...record, id: String(record.id) }
+}
+
+export function alertToWire(record: PriceAlertRecord): AlertView {
+  return { ...record, id: String(record.id) }
+}
+
+export function alertTriggerToWire(record: AlertTriggerRecord): AlertTriggerView {
+  return { ...record, id: String(record.id), alertId: String(record.alertId) }
+}
+
+export function scriptAlertToWire(record: ScriptAlertRecord): ScriptAlertView {
+  return {
+    id: String(record.id),
+    scriptId: String(record.scriptId),
+    scriptName: record.scriptName,
+    symbolId: record.symbolId,
+    timeframe: record.timeframe,
+    conditionTitle: record.conditionTitle,
+    active: record.active,
+    createdAt: record.createdAt,
+    lastTriggeredAt: record.lastTriggeredAt,
+  }
+}
+
+export function scriptAlertTriggerToWire(record: ScriptAlertTriggerRecord): ScriptAlertTriggerView {
+  return { ...record, id: String(record.id), alertId: String(record.alertId) }
+}
+
+export function shareBaseUrl(deps: ApiDependencies, c: Context): string | undefined {
+  return resolveShareBaseUrl({
+    publicBaseUrl: deps.publicBaseUrl,
+    origin: c.req.header("origin"),
+    forwardedProto: c.req.header("x-forwarded-proto"),
+    host: c.req.header("host"),
+  })
+}
+
+export function shareLinkToWire(
+  deps: ApiDependencies,
+  c: Context,
+  record: ShareLinkRecord,
+  token?: string,
+): ShareLinkView {
+  const base = token === undefined ? undefined : shareBaseUrl(deps, c)
+  return {
+    id: String(record.id),
+    url:
+      token === undefined
+        ? null
+        : base === undefined
+          ? `/share/${token}`
+          : shareUrlFor(base, token),
+    createdAt: record.createdAt,
+    revokedAt: record.revokedAt,
+  }
+}
+
+export function shareNotFound(): HttpProblem {
+  return new HttpProblem(404, "Share Not Found", "This share link is not active.")
+}
+
+export function encodeCursor(id: number): string {
+  return Buffer.from(String(id), "utf8").toString("base64url")
+}
+
+export function pageToWire<T, W>(
+  page: Page<T>,
+  map: (item: T) => W,
+): { data: W[]; nextCursor: string | null } {
+  return {
+    data: page.items.map(map),
+    nextCursor: page.nextCursor === null ? null : encodeCursor(page.nextCursor),
+  }
+}
