@@ -9,6 +9,7 @@ import {
 } from "./candle.js"
 import { testerPropertiesSchema } from "./tester-properties.js"
 import { testerRangeSelectionSchema } from "./tester-range.js"
+import { wfoConfigSchema, wfoResultSummarySchema } from "./wfo.js"
 
 export const MAX_PANES = 4
 
@@ -74,6 +75,12 @@ export const paneStudyInstanceSchema = paneStudySchema.extend({
   // the same script at different capital are different measurements.
   // Absent means no overrides, i.e. the script's declared values.
   testerProperties: testerPropertiesSchema.optional(),
+  // The walk-forward configuration this instance is measured with,
+  // persisted like the range and properties. The full result record
+  // stays in the computing device's IndexedDB; the layout carries
+  // only the config and the headline summary below.
+  wfoConfig: wfoConfigSchema.optional(),
+  wfoResultSummary: wfoResultSummarySchema.optional(),
 })
 
 export type PaneStudyInstance = z.infer<typeof paneStudyInstanceSchema>

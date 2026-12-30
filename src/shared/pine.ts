@@ -468,6 +468,13 @@ export interface PineRunRequest {
    * import libraries fail compile with the engine's own message.
    */
   readonly libraries?: Readonly<Record<string, string>>
+  /**
+   * Lean projection for batch consumers (walk-forward): the result
+   * carries trades, equity, summary, inputs, properties and errors
+   * only — no series, fills, drawings, tables or logs cross the wire.
+   * The engine computes identically; only the projection shrinks.
+   */
+  readonly lean?: boolean
 }
 
 export type PineWorkerRequest =

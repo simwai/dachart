@@ -5,6 +5,7 @@ import { drawingSchema } from "./drawing.js"
 import { chartTypeSchema, MAX_PANES, paneScaleSchema } from "./layout.js"
 import { testerPropertiesSchema } from "./tester-properties.js"
 import { testerRangeSelectionSchema } from "./tester-range.js"
+import { wfoConfigSchema, wfoResultSummarySchema } from "./wfo.js"
 import {
   pineCandleSchema,
   pineDrawingViewSchema,
@@ -48,6 +49,11 @@ export const publishedStudySchema = z.object({
   // the capital and cost basis it was measured on. Both optional:
   // snapshots published before properties existed carry neither.
   testerProperties: testerPropertiesSchema.optional(),
+  // The walk-forward config and its headline summary travel like the
+  // range and properties do; the fold record never leaves the
+  // computing device, so a snapshot carries nothing more than this.
+  wfoConfig: wfoConfigSchema.optional(),
+  wfoResultSummary: wfoResultSummarySchema.optional(),
   properties: z.array(pinePropertyViewSchema).max(16).optional(),
   inputs: z.array(publishedStudyInputSchema).max(128),
   series: z.array(pineSeriesViewSchema).max(64),

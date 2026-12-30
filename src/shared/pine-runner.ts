@@ -416,6 +416,7 @@ function projectResult(
   result: SimResult,
   startedAt: number,
   properties: readonly PinePropertyView[],
+  lean = false,
 ): PineRunResult {
   const trades: PineTradeView[] = []
   for (const raw of result.trades as EngineTradeLike[]) {
@@ -439,15 +440,19 @@ function projectResult(
       : undefined,
     inputs: compiled.inputs.map(toInputView),
     properties,
-    series: result.series.map(toSeriesView),
-    fills,
-    drawings: result.drawings.slice(0, MAX_SCRIPT_DRAWINGS).map(toDrawingView),
+    // A lean (batch) run drops the render payload where it is built:
+    // plots, fills, drawings, tables and logs are per-candidate weight
+    // a batch consumer never reads, and not building the views is the
+    // cheapest part of not shipping them.
+    series: lean ? [] : result.series.map(toSeriesView),
+    fills: lean ? [] : fills,
+    drawings: lean ? [] : result.drawings.slice(0, MAX_SCRIPT_DRAWINGS).map(toDrawingView),
     drawingsTotal: result.drawings.length,
     drawingsCapped: result.drawings.length > MAX_SCRIPT_DRAWINGS,
     // Tables project from the full drawing list, not the capped one:
     // the cap exists for chart objects, and a script's few tables must
     // not fall off it behind hundreds of lines and labels.
-    tables: toTableViews(result.drawings),
+    tables: lean ? [] : toTableViews(result.drawings),
     trades,
     openPosition:
       position && position.size !== 0
@@ -485,7 +490,7 @@ function projectResult(
     // The console reads the tail of a chatty script, not its first
     // thousand lines: the most recent entries survive the cap, and
     // the total beside it keeps the cut visible.
-    logs: result.logs.slice(-MAX_PINE_LOG_ENTRIES).map(toLogView),
+    logs: lean ? [] : result.logs.slice(-MAX_PINE_LOG_ENTRIES).map(toLogView),
     logsTotal: result.logs.length,
     logsCapped: result.logs.length > MAX_PINE_LOG_ENTRIES,
     barsProcessed: result.barsProcessed,
@@ -605,5 +610,5 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
     const base = emptyResult(compiled, startedAt, views)
     return { ...base, errors: [...base.errors, exceptionError("runtime", runAttempt.error)] }
   }
-  return projectResult(compiled, runAttempt.value, startedAt, views)
+  return projectResult(compiled, runAttempt.value, startedAt, views, request.lean === true)
 }
