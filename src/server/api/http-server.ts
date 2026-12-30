@@ -18,7 +18,6 @@ import {
   type AlertTriggerListResponse,
   type CandleSeriesResponse,
   type DrawingsResponse,
-  type FeedbackListResponse,
   type FundingHistoryResponse,
   type LayoutListResponse,
   type ScriptAlertConditionsResponse,
@@ -65,35 +64,15 @@ import {
   type ShareLinkView,
   type ShareView,
 } from "../../shared/share.js"
-import { validateEmail, type AuthService } from "../auth/auth-service.js"
-import type { PasswordResetService } from "../auth/password-reset-service.js"
+import { validateEmail } from "../auth/auth-service.js"
 import { verifyAccessToken } from "../auth/token.js"
-import type { CandleStore } from "../data/candle-store.js"
-import type { FundingStore } from "../data/funding-store.js"
-import type { LiveStream } from "../data/live-stream.js"
-import type { SymbolSearchService } from "../data/symbol-search-service.js"
 import { HttpProblem, problemFromUnknown } from "../errors.js"
 import { FixedWindowRateLimiter } from "../rate-limit.js"
-import type { ApiTokenService } from "../mcp/api-token-service.js"
-import type { LayoutManagementService } from "../mcp/layout-management-service.js"
-import type { PendingViewService } from "../mcp/pending-view-service.js"
-import type { ResultService } from "../mcp/result-service.js"
-import type { SeriesPlotService } from "../mcp/series-plot-service.js"
-import type { AlertService } from "../workspace/alert-service.js"
-import type { ScriptAlertService } from "../workspace/script-alert-service.js"
-import type { DrawingService } from "../workspace/drawing-service.js"
-import type { LayoutService } from "../workspace/layout-service.js"
-import type { ScriptService } from "../workspace/script-service.js"
-import type { FeedbackService } from "../workspace/feedback-service.js"
 import {
   castRoadmapVoteRequestSchema,
   type RoadmapResponse,
   type RoadmapVoteResponse,
 } from "../../shared/roadmap.js"
-import type { RoadmapService } from "../workspace/roadmap-service.js"
-import type { ScriptGrantService } from "../workspace/script-grant-service.js"
-import type { ShareService } from "../workspace/share-service.js"
-import type { WatchlistService } from "../workspace/watchlist-service.js"
 import {
   clientKey,
   optionalUserId,
@@ -122,6 +101,9 @@ import {
   readSaveScriptRequest,
   readSymbolId,
 } from "./request-readers.js"
+import { registerRoutes } from "./register-routes.js"
+import type { ApiDependencies } from "./route-context.js"
+import { routes } from "./routes/index.js"
 import {
   alertToWire,
   alertTriggerToWire,
@@ -136,35 +118,8 @@ import {
   shareBaseUrl,
   shareLinkToWire,
   shareNotFound,
-  userToWire,
   watchlistItemToWire,
 } from "./wire-mappers.js"
-
-export interface ApiDependencies {
-  readonly authService: AuthService
-  readonly candleStore: CandleStore
-  readonly fundingStore: FundingStore
-  readonly liveStream: LiveStream
-  readonly layoutService: LayoutService
-  readonly drawingService: DrawingService
-  readonly watchlistService: WatchlistService
-  readonly alertService: AlertService
-  readonly scriptAlertService: ScriptAlertService
-  readonly scriptService: ScriptService
-  readonly symbolSearchService: SymbolSearchService
-  readonly apiTokenService: ApiTokenService
-  readonly layoutManagementService: LayoutManagementService
-  readonly resultService: ResultService
-  readonly seriesPlotService: SeriesPlotService
-  readonly pendingViewService: PendingViewService
-  readonly shareService: ShareService
-  readonly scriptGrantService: ScriptGrantService
-  readonly passwordResetService: PasswordResetService
-  readonly feedbackService: FeedbackService
-  readonly roadmapService: RoadmapService
-  readonly publicBaseUrl: string | undefined
-  readonly jwtSecret: string
-}
 
 const MAX_RESET_REQUESTS_PER_IP_PER_HOUR = 10
 // Votes are one per feature per browser, so an honest IP needs a
@@ -180,7 +135,7 @@ function createApp(deps: ApiDependencies): Hono {
   app.onError((error, c) => problemResponse(c, problemFromUnknown(error, c.req.path)))
   app.notFound((c) => problemResponse(c, notFoundProblem(c).toProblem(c.req.path)))
 
-  app.get("/api/v1/health", () => jsonResponse(200, { status: "ok" }))
+  registerRoutes(app, deps, routes)
 
   app.post("/api/v1/auth/register", async (c) => {
     const credentials = readAuthRequest(await readJsonBody(c))
@@ -238,15 +193,6 @@ function createApp(deps: ApiDependencies): Hono {
       await deps.authService.revokeSession(refreshToken)
     }
     return withClearedRefreshCookie(new Response(null, { status: 204 }))
-  })
-
-  app.get("/api/v1/auth/me", async (c) => {
-    const userId = await requireUserId(deps, c)
-    const result = await deps.authService.me(userId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(200, userToWire(result.value))
   })
 
   // The answer is the same whether the email has an account, the
@@ -307,27 +253,6 @@ function createApp(deps: ApiDependencies): Hono {
       return problemResponse(c, result.error.toProblem(c.req.path))
     }
     return jsonResponse(201, feedbackToWire(result.value))
-  })
-
-  // The feedback inbox is operator-only: the admin list comes from the
-  // server configuration, never from anything a client can send.
-  app.get("/api/v1/feedback", async (c) => {
-    const userId = await requireUserId(deps, c)
-    const me = await deps.authService.me(userId)
-    if (!me.ok) {
-      return problemResponse(c, me.error.toProblem(c.req.path))
-    }
-    if (!me.value.isAdmin) {
-      return problemResponse(
-        c,
-        new HttpProblem(403, "Forbidden", "The feedback inbox is not available.").toProblem(
-          c.req.path,
-        ),
-      )
-    }
-    const page = await deps.feedbackService.list(readPageRequest(c))
-    const body: FeedbackListResponse = pageToWire(page, feedbackToWire)
-    return jsonResponse(200, body)
   })
 
   // The roadmap is public by design: the landing page renders it for

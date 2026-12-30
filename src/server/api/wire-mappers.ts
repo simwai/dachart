@@ -28,7 +28,7 @@ import type {
 import type { ScriptRecord } from "../workspace/script-service.js"
 import type { ShareLinkRecord } from "../workspace/share-service.js"
 import type { WatchlistItemRecord } from "../workspace/watchlist-service.js"
-import type { ApiDependencies } from "./http-server.js"
+import type { ApiDependencies } from "./route-context.js"
 
 export function userToWire(record: UserRecord): UserView {
   return { id: String(record.id), email: record.email, isAdmin: record.isAdmin }
