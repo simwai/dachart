@@ -32,4 +32,7 @@ export interface WfoRunRecord {
   }
   readonly device: { readonly poolSize: number; readonly probeMs: number; readonly wallMs: number }
   readonly droppedTail: boolean
+  /** True when a sampled search enumerated the whole space because
+   * it fit inside the budget: the run is an exhaustive grid. */
+  readonly exhaustive?: boolean
 }

@@ -29,15 +29,22 @@ import {
   isPresentationInput,
   largestDimension,
   sourceUsesRandomness,
+  WFO_DEFAULT_SEARCH_BUDGET,
+  WFO_DEFAULT_SEARCH_SEED,
   WFO_HARD_EVALUATION_LIMIT,
   WFO_MAX_VALUES_PER_DIMENSION,
   winnerDistribution,
   type WfoCadence,
   type WfoConfig,
   type WfoDimension,
+  type WfoPreset,
   type WfoResultSummary,
   type WfoScoreKind,
+  type WfoSearch,
+  type WfoValidation,
 } from "@dachart/shared/wfo.js"
+import { axesForPreset, presetForAxes, resolveWfoAxes } from "@dachart/shared/wfo-axes.js"
+import { auditSearchSpace } from "@dachart/shared/wfo-search-audit.js"
 import { type WfoRunRecord } from "@dachart/shared/wfo-run-record.js"
 import { getJson } from "../api/http-client"
 import { CHART_THEME } from "../chart-theme"
@@ -56,7 +63,12 @@ import { type WfoDimDraft } from "../pine/wfo-dim-draft.js"
 import { type WfoFitAdjustment } from "../pine/wfo-fit-adjustment.js"
 import { buildWfoCsv, formatWfoValue, wfoDisclosureLines } from "../pine/wfo-export"
 import { WfoPool, wfoPoolSize } from "../pine/wfo-pool"
-import { attachWfoFunding, runBooleanPair, runWalkForward } from "../pine/wfo-runner"
+import {
+  attachWfoFunding,
+  runBooleanPair,
+  runSingleWindow,
+  runWalkForward,
+} from "../pine/wfo-runner"
 import { type WfoProgress } from "../pine/wfo-progress.js"
 import { type WfoRunContext } from "../pine/wfo-run-context.js"
 import { deleteWfoResult, listWfoResults, loadWfoResult, saveWfoResult } from "../pine/wfo-store"
@@ -133,6 +145,67 @@ const _cadence = ref<WfoCadence>(props.initialConfig?.cadence ?? "month")
 const _minTrainMonths = ref<number>(props.initialConfig?.minTrainMonths ?? 6)
 const _score = ref<WfoScoreKind>(props.initialConfig?.score ?? "stern")
 const _gate = ref<boolean>(props.initialConfig?.gate ?? true)
+
+/**
+ * The two run axes. A stored config reopens on the axes it ran
+ * with (resolveWfoAxes states the pre-axes reading); a fresh panel
+ * opens on the house standard, walk-forward + Bayesian. The
+ * preset is never state of its own — it is derived from the axes,
+ * so touching either selector lands on "custom" by construction.
+ */
+const _initialAxes =
+  props.initialConfig === undefined ? undefined : resolveWfoAxes(props.initialConfig)
+const _validation = ref<WfoValidation>(_initialAxes?.validation ?? "walk-forward")
+const _search = ref<WfoSearch>(_initialAxes?.search ?? "bayesian")
+const _budget = ref<number>(_initialAxes?.budget ?? WFO_DEFAULT_SEARCH_BUDGET)
+const _seed = ref<number>(_initialAxes?.seed ?? WFO_DEFAULT_SEARCH_SEED)
+const _preset = computed<WfoPreset>(() => presetForAxes(_validation.value, _search.value))
+
+function applyPreset(preset: WfoPreset): void {
+  const axes = axesForPreset(preset)
+  if (axes === undefined) {
+    return
+  }
+  _validation.value = axes.validation
+  _search.value = axes.search
+}
+
+function validationLabel(validation: WfoValidation): string {
+  return validation === "single-window"
+    ? t("tester.wfo.validationSingle")
+    : t("tester.wfo.validationWalkForward")
+}
+
+function searchLabel(search: WfoSearch): string {
+  return search === "bayesian"
+    ? t("tester.wfo.searchBayesian")
+    : search === "random"
+      ? t("tester.wfo.searchRandom")
+      : t("tester.wfo.searchGrid")
+}
+
+function presetLabel(preset: WfoPreset): string {
+  return preset === "quick"
+    ? t("tester.wfo.presetQuick")
+    : preset === "walk-forward-validation"
+      ? t("tester.wfo.presetWalkForward")
+      : t("tester.wfo.presetCustom")
+}
+
+/** The tag line a stored run carries: preset, both axes, and the
+ * exhaustive label when a sampled space was enumerated whole. */
+function storedTags(record: WfoRunRecord): string {
+  const axes = resolveWfoAxes(record.config)
+  const tags = [
+    presetLabel(axes.preset),
+    validationLabel(axes.validation),
+    searchLabel(axes.search),
+  ]
+  if (record.exhaustive) {
+    tags.push(t("tester.wfo.exhaustiveTag"))
+  }
+  return tags.join(" · ")
+}
 
 /**
  * The proposed drafts, fitted to the evaluation budget before the
@@ -288,6 +361,11 @@ function assembleConfig(): WfoConfig {
     }),
     propertiesRef: _propertiesRef.value,
     tieBreakVersion: 1,
+    validation: _validation.value,
+    search: _search.value,
+    budget: _budget.value,
+    seed: _seed.value,
+    preset: _preset.value,
   }
 }
 
@@ -295,15 +373,29 @@ const _foldBuild = computed(() => buildFolds(props.candles, _cadence.value, _min
 const _foldCount = computed(() =>
   _foldBuild.value.status === "ok" ? _foldBuild.value.folds.length : 0,
 )
-const _audit = computed(() =>
-  _foldBuild.value.status === "ok"
-    ? auditSpace(_dimensions.value, _foldBuild.value.folds.length)
-    : undefined,
+/** The fold count the budget math runs on: a single window is one
+ * search over the range, whatever the fold builder says. */
+const _effectiveFoldCount = computed(() =>
+  _validation.value === "single-window" ? 1 : _foldCount.value,
 )
+/**
+ * The audit prices the run that will actually happen: a grid at
+ * its combination count, a sampled search at its budget. The
+ * walk-forward fold structure still gates the display — a window
+ * too short for folds has no budget line to show.
+ */
+const _audit = computed(() => {
+  if (_validation.value === "walk-forward" && _foldBuild.value.status !== "ok") {
+    return undefined
+  }
+  return _search.value === "grid"
+    ? auditSpace(_dimensions.value, _effectiveFoldCount.value)
+    : auditSearchSpace(assembleConfig(), _effectiveFoldCount.value)
+})
 
 const _draftErrors = computed<string[]>(() => {
   const errors: string[] = []
-  if (_foldBuild.value.status === "too-short") {
+  if (_validation.value === "walk-forward" && _foldBuild.value.status === "too-short") {
     errors.push(
       t("tester.wfo.tooShort", {
         span: _foldBuild.value.spanMonths,
@@ -341,14 +433,25 @@ const _draftErrors = computed<string[]>(() => {
   }
   for (const error of _audit.value?.errors ?? []) {
     if (error.startsWith("over-hard-limit")) {
-      const largest = largestDimension(_dimensions.value)
-      errors.push(
-        t("tester.wfo.hardStop", {
-          evaluations: _audit.value?.totalEvaluations ?? 0,
-          limit: WFO_HARD_EVALUATION_LIMIT,
-          title: largest === undefined ? "" : titleOf(largest.inputId),
-        }),
-      )
+      if (_search.value === "grid") {
+        const largest = largestDimension(_dimensions.value)
+        errors.push(
+          t("tester.wfo.hardStop", {
+            evaluations: _audit.value?.totalEvaluations ?? 0,
+            limit: WFO_HARD_EVALUATION_LIMIT,
+            title: largest === undefined ? "" : titleOf(largest.inputId),
+          }),
+        )
+      } else {
+        // A sampled run's cost is its budget; coarsening the space
+        // would not move it, so the remedy named is the budget.
+        errors.push(
+          t("tester.wfo.hardStopBudget", {
+            evaluations: _audit.value?.totalEvaluations ?? 0,
+            limit: WFO_HARD_EVALUATION_LIMIT,
+          }),
+        )
+      }
     }
   }
   return errors
@@ -449,7 +552,8 @@ async function startRun(): Promise<void> {
   const poolSize = wfoPoolSize()
   _pool = new WfoPool(poolSize)
   _cancelFlag = { cancelled: false }
-  const result = await runWalkForward(
+  const runner = config.validation === "single-window" ? runSingleWindow : runWalkForward
+  const result = await runner(
     runContext(config),
     _pool,
     (progress) => {
@@ -559,6 +663,48 @@ function newRun(): void {
   _setupTab.value = "new"
   _view.value = "setup"
 }
+
+/**
+ * The candidate handoff: the same panel, the same space, with the
+ * validation axis switched to walk-forward. The search axis stays
+ * as the candidate run had it, so the preset lands on
+ * walk-forward validation when the candidate came from Bayesian.
+ */
+function validateWithWfo(): void {
+  _validation.value = "walk-forward"
+  _setupTab.value = "new"
+  _view.value = "setup"
+}
+
+const _recordAxes = computed(() =>
+  _record.value === undefined ? undefined : resolveWfoAxes(_record.value.config),
+)
+const _isCandidate = computed(() => _recordAxes.value?.validation === "single-window")
+
+/** Sparkline points for one fold's best-so-far curve, normalised
+ * to the curve's own range: the shape is the readout (still
+ * climbing, flattened, stuck), the axis numbers live in the fold
+ * table beside it. */
+function curvePoints(curve: readonly (number | null)[]): string {
+  const finite = curve.filter((value): value is number => value !== null)
+  if (finite.length < 2) {
+    return ""
+  }
+  const min = Math.min(...finite)
+  const max = Math.max(...finite)
+  const span = max - min || 1
+  return curve
+    .map((value, index) => {
+      const x = 1 + (index / (curve.length - 1)) * 118
+      const y = value === null ? 26 : 25 - ((value - min) / span) * 22
+      return `${x.toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(" ")
+}
+
+const _curves = computed(() =>
+  (_record.value?.folds ?? []).filter((fold) => (fold.curve?.length ?? 0) >= 2),
+)
 
 onMounted(async () => {
   _stored.value = await listWfoResults()
@@ -823,6 +969,95 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         </fieldset>
 
         <fieldset class="flex flex-col gap-2">
+          <legend class="text-[12px] font-semibold">{{ t("tester.wfo.axesTitle") }}</legend>
+          <div class="flex flex-wrap gap-1" data-testid="wfo-presets">
+            <button
+              type="button"
+              class="flex min-h-8 items-center rounded border px-2 py-1 text-label outline-none focus:border-accent"
+              :class="
+                _preset === 'quick'
+                  ? 'border-accent bg-surface-muted text-fg'
+                  : 'border-border text-muted'
+              "
+              data-testid="wfo-preset-quick"
+              @click="applyPreset('quick')"
+            >
+              {{ t("tester.wfo.presetQuick") }}
+            </button>
+            <button
+              type="button"
+              class="flex min-h-8 items-center rounded border px-2 py-1 text-label outline-none focus:border-accent"
+              :class="
+                _preset === 'walk-forward-validation'
+                  ? 'border-accent bg-surface-muted text-fg'
+                  : 'border-border text-muted'
+              "
+              data-testid="wfo-preset-walk-forward"
+              @click="applyPreset('walk-forward-validation')"
+            >
+              {{ t("tester.wfo.presetWalkForward") }}
+            </button>
+            <span
+              class="flex min-h-8 items-center rounded border px-2 py-1 text-label"
+              :class="
+                _preset === 'custom'
+                  ? 'border-accent bg-surface-muted text-fg'
+                  : 'border-border text-muted'
+              "
+              data-testid="wfo-preset-custom"
+            >
+              {{ t("tester.wfo.presetCustom") }}
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="flex items-center gap-1 text-[12px] text-muted">
+              {{ t("tester.wfo.validationLabel") }}
+              <select
+                v-model="_validation"
+                class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
+                data-testid="wfo-validation"
+              >
+                <option value="walk-forward">{{ t("tester.wfo.validationWalkForward") }}</option>
+                <option value="single-window">{{ t("tester.wfo.validationSingle") }}</option>
+              </select>
+            </label>
+            <label class="flex items-center gap-1 text-[12px] text-muted">
+              {{ t("tester.wfo.searchLabel") }}
+              <select
+                v-model="_search"
+                class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
+                data-testid="wfo-search"
+              >
+                <option value="bayesian">{{ t("tester.wfo.searchBayesian") }}</option>
+                <option value="grid">{{ t("tester.wfo.searchGrid") }}</option>
+                <option value="random">{{ t("tester.wfo.searchRandom") }}</option>
+              </select>
+            </label>
+            <label v-if="_search !== 'grid'" class="flex items-center gap-1 text-[12px] text-muted">
+              {{ t("tester.wfo.budgetLabel") }}
+              <input
+                v-model.number="_budget"
+                type="number"
+                min="1"
+                max="25000"
+                class="h-8 w-20 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
+                data-testid="wfo-budget-input"
+              />
+            </label>
+            <label v-if="_search !== 'grid'" class="flex items-center gap-1 text-[12px] text-muted">
+              {{ t("tester.wfo.seedLabel") }}
+              <input
+                v-model.number="_seed"
+                type="number"
+                class="h-8 w-20 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
+                data-testid="wfo-seed"
+              />
+            </label>
+          </div>
+          <p class="text-[11px] text-muted">{{ t("tester.wfo.axesNote") }}</p>
+        </fieldset>
+
+        <fieldset class="flex flex-col gap-2">
           <legend class="text-[12px] font-semibold">{{ t("tester.wfo.spaceTitle") }}</legend>
           <div
             v-for="draft in _dimDrafts"
@@ -976,17 +1211,30 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         </div>
 
         <div class="flex flex-col gap-1 text-[12px]">
-          <p v-if="_audit" class="text-fg" data-testid="wfo-budget">
+          <p v-if="_audit && _search === 'grid'" class="text-fg" data-testid="wfo-budget">
             {{
               t("tester.wfo.budgetLine", {
                 combinations: _audit.combinations,
-                folds: _foldCount,
+                folds: _effectiveFoldCount,
+                evaluations: _audit.totalEvaluations,
+              })
+            }}
+          </p>
+          <p v-if="_audit && _search !== 'grid'" class="text-fg" data-testid="wfo-budget">
+            {{
+              t("tester.wfo.budgetLineSearch", {
+                budget: _budget,
+                folds: _effectiveFoldCount,
                 evaluations: _audit.totalEvaluations,
               })
             }}
           </p>
           <p class="text-muted">
-            {{ t("tester.wfo.multipleTesting", { count: _audit?.combinations ?? 0 }) }}
+            {{
+              t("tester.wfo.multipleTesting", {
+                count: _search === "grid" ? (_audit?.combinations ?? 0) : _budget,
+              })
+            }}
           </p>
           <p v-if="_softWarning" class="text-short">{{ _softWarning }}</p>
           <p v-for="error in _draftErrors" :key="error" class="text-short">{{ error }}</p>
@@ -1005,11 +1253,20 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           <p v-if="_draftErrors.length > 0" class="text-[11px] text-short">
             {{ _draftErrors[0] }}
           </p>
-          <p v-else-if="_audit" class="text-[11px] text-muted">
+          <p v-else-if="_audit && _search === 'grid'" class="text-[11px] text-muted">
             {{
               t("tester.wfo.budgetLine", {
                 combinations: _audit.combinations,
-                folds: _foldCount,
+                folds: _effectiveFoldCount,
+                evaluations: _audit.totalEvaluations,
+              })
+            }}
+          </p>
+          <p v-else-if="_audit" class="text-[11px] text-muted">
+            {{
+              t("tester.wfo.budgetLineSearch", {
+                budget: _budget,
+                folds: _effectiveFoldCount,
                 evaluations: _audit.totalEvaluations,
               })
             }}
@@ -1023,10 +1280,14 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               @click="startRun"
             >
               <PhPlay :size="14" aria-hidden="true" />
-              <span>{{ t("tester.wfo.startButton") }}</span>
+              <span>{{
+                _validation === "single-window"
+                  ? t("tester.wfo.startButtonSingle")
+                  : t("tester.wfo.startButton")
+              }}</span>
             </button>
             <button
-              v-if="_audit && _overHardLimit"
+              v-if="_audit && _overHardLimit && _search === 'grid'"
               type="button"
               class="flex min-h-8 items-center rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
               @click="coarsenLargest"
@@ -1065,33 +1326,38 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           <div
             v-for="stored in _stored"
             :key="stored.configHash"
-            class="flex flex-wrap items-center gap-2 text-[12px]"
+            class="flex flex-col gap-0.5 text-[12px]"
           >
-            <button
-              type="button"
-              class="text-left text-fg underline-offset-2 hover:underline"
-              @click="openStored(stored)"
-            >
-              {{
-                t("tester.wfo.storedLine", {
-                  date: formatIsoMinute(stored.createdAtMs),
-                  folds: stored.folds.filter((fold) => fold.oos !== null).length,
-                  total: stored.foldsTotal,
-                  pct:
-                    stored.stitched.netProfitPct === null
-                      ? t("tester.wfo.notAvailable")
-                      : `${format(stored.stitched.netProfitPct)}%`,
-                })
-              }}
-            </button>
-            <button
-              type="button"
-              class="flex min-h-7 items-center rounded border border-border px-1.5 text-muted outline-none focus:border-accent"
-              :aria-label="t('tester.wfo.storedTitle')"
-              @click="removeStored(stored)"
-            >
-              <PhTrash :size="12" aria-hidden="true" />
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="text-left text-fg underline-offset-2 hover:underline"
+                @click="openStored(stored)"
+              >
+                {{
+                  t("tester.wfo.storedLine", {
+                    date: formatIsoMinute(stored.createdAtMs),
+                    folds: stored.folds.filter((fold) => fold.oos !== null).length,
+                    total: stored.foldsTotal,
+                    pct:
+                      stored.stitched.netProfitPct === null
+                        ? t("tester.wfo.notAvailable")
+                        : `${format(stored.stitched.netProfitPct)}%`,
+                  })
+                }}
+              </button>
+              <button
+                type="button"
+                class="flex min-h-7 items-center rounded border border-border px-1.5 text-muted outline-none focus:border-accent"
+                :aria-label="t('tester.wfo.storedTitle')"
+                @click="removeStored(stored)"
+              >
+                <PhTrash :size="12" aria-hidden="true" />
+              </button>
+            </div>
+            <span class="text-[11px] text-muted" data-testid="wfo-stored-tags">
+              {{ storedTags(stored) }}
+            </span>
           </div>
         </div>
 
@@ -1112,6 +1378,21 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
             done: _progress?.foldsCompleted ?? 0,
             total: _progress?.foldsTotal ?? 0,
             candidates: _progress?.candidatesCompleted ?? 0,
+          })
+        }}
+      </p>
+      <p
+        v-if="_progress?.foldTrials !== undefined"
+        class="text-[12px] text-muted"
+        data-testid="wfo-progress-search"
+      >
+        {{
+          t("tester.wfo.progressBest", {
+            trials: _progress.foldTrials,
+            best:
+              _progress.bestScore === undefined
+                ? t("tester.wfo.notAvailable")
+                : format(_progress.bestScore, 1),
           })
         }}
       </p>
@@ -1161,7 +1442,15 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
     </template>
 
     <template v-else-if="_view === 'results' && _record">
-      <p class="text-[12px] text-muted">{{ t("tester.wfo.headlineNote") }}</p>
+      <p v-if="!_isCandidate" class="text-[12px] text-muted">{{ t("tester.wfo.headlineNote") }}</p>
+      <div
+        v-if="_isCandidate"
+        class="flex flex-col gap-0.5 rounded-md border border-accent bg-surface-muted p-2"
+        data-testid="wfo-candidate-banner"
+      >
+        <p class="text-[12px] font-semibold text-fg">{{ t("tester.wfo.candidateLabel") }}</p>
+        <p class="text-[11px] text-muted">{{ t("tester.wfo.candidateNote") }}</p>
+      </div>
       <p class="text-[12px] text-fg">
         {{ t("tester.wfo.cadence." + _record.config.cadence) }} · STERN/Calmar:
         {{ _record.config.score === "stern" ? "STERN" : "Calmar" }} · {{ t("tester.wfo.colGate") }}:
@@ -1173,9 +1462,16 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         }}
         · #{{ _record.configHash.slice(0, 8) }}
       </p>
+      <p v-if="_recordAxes" class="text-[12px] text-muted" data-testid="wfo-result-tags">
+        {{ presetLabel(_recordAxes.preset) }} · {{ validationLabel(_recordAxes.validation) }} ·
+        {{ searchLabel(_recordAxes.search) }}
+        <template v-if="_record.exhaustive"> · {{ t("tester.wfo.exhaustiveTag") }}</template>
+      </p>
 
       <div class="flex flex-col gap-1">
-        <h4 class="text-[12px] font-semibold">{{ t("tester.wfo.stitchedTitle") }}</h4>
+        <h4 class="text-[12px] font-semibold">
+          {{ _isCandidate ? t("tester.wfo.candidateResultsTitle") : t("tester.wfo.stitchedTitle") }}
+        </h4>
         <div ref="_chartContainer" class="h-48 w-full" data-testid="wfo-equity"></div>
         <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-[12px] sm:grid-cols-4">
           <div>
@@ -1257,7 +1553,9 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
       </div>
 
       <div class="flex flex-col gap-1">
-        <h4 class="text-[12px] font-semibold">{{ t("tester.wfo.foldTableTitle") }}</h4>
+        <h4 class="text-[12px] font-semibold">
+          {{ _isCandidate ? t("tester.wfo.searchRecordTitle") : t("tester.wfo.foldTableTitle") }}
+        </h4>
         <div class="overflow-x-auto max-[768px]:hidden">
           <table class="min-w-full text-[11px]" data-testid="wfo-fold-table">
             <thead>
@@ -1365,6 +1663,34 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         </div>
       </div>
 
+      <div v-if="_curves.length > 0" class="flex flex-col gap-1" data-testid="wfo-convergence">
+        <h4 class="text-[12px] font-semibold">{{ t("tester.wfo.convergenceTitle") }}</h4>
+        <div
+          v-for="fold in _curves"
+          :key="fold.index"
+          class="flex flex-wrap items-center gap-2 text-[11px] text-muted"
+        >
+          <span>{{ t("tester.wfo.colFold") }} {{ fold.index + 1 }}</span>
+          <svg
+            viewBox="0 0 120 28"
+            class="h-7 w-[120px] shrink-0 text-accent"
+            role="img"
+            :aria-label="t('tester.wfo.convergenceTitle')"
+          >
+            <polyline
+              :points="curvePoints(fold.curve ?? [])"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            />
+          </svg>
+          <span>
+            {{ fold.candidateCount }} · {{ t("tester.wfo.colTrainScore") }}:
+            {{ formatNullable(fold.trainScore, 1) }}
+          </span>
+        </div>
+      </div>
+
       <div v-if="_stability.length > 0" class="flex flex-col gap-0.5">
         <h4 class="text-[12px] font-semibold">{{ t("tester.wfo.stabilityTitle") }}</h4>
         <p v-for="entry in _stability" :key="entry.inputId" class="text-[11px] text-muted">
@@ -1384,6 +1710,16 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
       </div>
 
       <div class="flex flex-wrap gap-2">
+        <button
+          v-if="_isCandidate"
+          type="button"
+          class="flex min-h-8 items-center gap-1 rounded border border-accent px-2 py-1 text-[12px] text-fg outline-none focus:border-accent"
+          data-testid="wfo-validate"
+          @click="validateWithWfo"
+        >
+          <PhSteps :size="14" aria-hidden="true" />
+          <span>{{ t("tester.wfo.validateButton") }}</span>
+        </button>
         <button
           type="button"
           class="flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
