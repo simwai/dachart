@@ -383,6 +383,15 @@ function coarsenLargest(): void {
 
 type PanelView = "setup" | "running" | "results"
 const _view = ref<PanelView>("setup")
+
+type SetupTab = "runs" | "new"
+/**
+ * Runs is the landing tab: a returning user opens this panel to
+ * re-read a finished run, not to configure a new one, so the stored
+ * list must not sit under the whole form. onMounted drops the tab
+ * to "new" when this device holds no stored runs yet.
+ */
+const _setupTab = ref<SetupTab>("runs")
 const _progress = ref<WfoProgress | undefined>(undefined)
 const _progressPercent = computed(() => {
   const progress = _progress.value
@@ -451,6 +460,7 @@ async function startRun(): Promise<void> {
   _pool.terminate()
   _pool = undefined
   if (!result.ok) {
+    _setupTab.value = "new"
     _view.value = "setup"
     if (!_cancelFlag.cancelled) {
       _runError.value =
@@ -545,8 +555,16 @@ async function removeStored(record: WfoRunRecord): Promise<void> {
   _stored.value = await listWfoResults()
 }
 
+function newRun(): void {
+  _setupTab.value = "new"
+  _view.value = "setup"
+}
+
 onMounted(async () => {
   _stored.value = await listWfoResults()
+  if (_stored.value.length === 0) {
+    _setupTab.value = "new"
+  }
   if (props.storedSummary !== undefined) {
     const local = _stored.value.find(
       (entry) => entry.configHash === props.storedSummary?.configHash,
@@ -715,329 +733,376 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
     </header>
 
     <template v-if="_view === 'setup'">
-      <p class="text-[12px] text-muted">{{ t("tester.wfo.deviceNote") }}</p>
-      <p v-if="_randomness" class="text-[12px] text-short" data-testid="wfo-randomness">
-        {{ t("tester.wfo.randomnessWarning") }}
-      </p>
-      <p v-if="_runError" class="text-[12px] text-short" data-testid="wfo-run-error">
-        {{ _runError }}
-      </p>
-
-      <fieldset class="flex flex-col gap-2">
-        <legend class="text-[12px] font-semibold">{{ t("tester.wfo.settingsTitle") }}</legend>
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="flex items-center gap-1 text-[12px] text-muted">
-            {{ t("tester.wfo.cadenceLabel") }}
-            <select
-              v-model="_cadence"
-              class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
-              data-testid="wfo-cadence"
-            >
-              <option value="week">{{ t("tester.wfo.cadence.week") }}</option>
-              <option value="month">{{ t("tester.wfo.cadence.month") }}</option>
-              <option value="quarter">{{ t("tester.wfo.cadence.quarter") }}</option>
-            </select>
-          </label>
-          <label class="flex items-center gap-1 text-[12px] text-muted">
-            {{ t("tester.wfo.minTrainLabel") }}
-            <input
-              v-model.number="_minTrainMonths"
-              type="number"
-              min="1"
-              max="60"
-              class="h-8 w-16 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
-              data-testid="wfo-min-train"
-            />
-          </label>
-          <label class="flex items-center gap-1 text-[12px] text-muted">
-            {{ t("tester.wfo.scoreLabel") }}
-            <select
-              v-model="_score"
-              class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
-              data-testid="wfo-score"
-            >
-              <option value="stern">STERN</option>
-              <option value="calmar">Calmar</option>
-            </select>
-          </label>
-        </div>
-        <label class="flex items-start gap-2 text-[12px] text-fg">
-          <input v-model="_gate" type="checkbox" class="mt-0.5" data-testid="wfo-gate" />
-          <span>
-            {{ t("tester.wfo.gateLabel") }}
-            <span class="block text-muted">{{ t("tester.wfo.gateHint") }}</span>
-          </span>
-        </label>
-      </fieldset>
-
-      <fieldset class="flex flex-col gap-2">
-        <legend class="text-[12px] font-semibold">{{ t("tester.wfo.spaceTitle") }}</legend>
-        <div
-          v-for="draft in _dimDrafts"
-          :key="draft.input.id"
-          class="flex flex-col gap-1 rounded-md border border-border bg-surface-muted p-2"
+      <div role="tablist" class="flex flex-wrap gap-1" data-testid="wfo-tabs">
+        <button
+          type="button"
+          role="tab"
+          class="flex min-h-8 items-center gap-1 rounded border px-2 py-1 text-label outline-none focus:border-accent"
+          :class="
+            _setupTab === 'runs'
+              ? 'border-accent bg-surface-muted text-fg'
+              : 'border-border text-muted'
+          "
+          data-testid="wfo-tab-runs"
+          :aria-selected="_setupTab === 'runs'"
+          @click="_setupTab = 'runs'"
         >
+          <span>{{ t("tester.wfo.runsTab") }}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="flex min-h-8 items-center gap-1 rounded border px-2 py-1 text-label outline-none focus:border-accent"
+          :class="
+            _setupTab === 'new'
+              ? 'border-accent bg-surface-muted text-fg'
+              : 'border-border text-muted'
+          "
+          data-testid="wfo-tab-new"
+          :aria-selected="_setupTab === 'new'"
+          @click="_setupTab = 'new'"
+        >
+          <span>{{ t("tester.wfo.newTab") }}</span>
+        </button>
+      </div>
+
+      <template v-if="_setupTab === 'new'">
+        <p class="text-[12px] text-muted">{{ t("tester.wfo.deviceNote") }}</p>
+        <p v-if="_randomness" class="text-[12px] text-short" data-testid="wfo-randomness">
+          {{ t("tester.wfo.randomnessWarning") }}
+        </p>
+        <p v-if="_runError" class="text-[12px] text-short" data-testid="wfo-run-error">
+          {{ _runError }}
+        </p>
+
+        <fieldset class="flex flex-col gap-2">
+          <legend class="text-[12px] font-semibold">{{ t("tester.wfo.settingsTitle") }}</legend>
           <div class="flex flex-wrap items-center gap-2">
-            <label class="flex items-center gap-1 text-[12px] font-medium">
-              <input v-model="draft.included" type="checkbox" />
-              {{ draft.input.title }}
+            <label class="flex items-center gap-1 text-[12px] text-muted">
+              {{ t("tester.wfo.cadenceLabel") }}
+              <select
+                v-model="_cadence"
+                class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
+                data-testid="wfo-cadence"
+              >
+                <option value="week">{{ t("tester.wfo.cadence.week") }}</option>
+                <option value="month">{{ t("tester.wfo.cadence.month") }}</option>
+                <option value="quarter">{{ t("tester.wfo.cadence.quarter") }}</option>
+              </select>
             </label>
-            <span class="text-[11px] text-muted">{{ t("tester.wfo.inSpace") }}</span>
+            <label class="flex items-center gap-1 text-[12px] text-muted">
+              {{ t("tester.wfo.minTrainLabel") }}
+              <input
+                v-model.number="_minTrainMonths"
+                type="number"
+                min="1"
+                max="60"
+                class="h-8 w-16 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
+                data-testid="wfo-min-train"
+              />
+            </label>
+            <label class="flex items-center gap-1 text-[12px] text-muted">
+              {{ t("tester.wfo.scoreLabel") }}
+              <select
+                v-model="_score"
+                class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
+                data-testid="wfo-score"
+              >
+                <option value="stern">STERN</option>
+                <option value="calmar">Calmar</option>
+              </select>
+            </label>
           </div>
-          <div
-            v-if="draft.included"
-            class="flex flex-wrap items-center gap-2 text-[12px] text-muted"
-          >
-            <label class="flex items-center gap-1">
-              {{ t("tester.wfo.minLabel") }}
-              <input
-                v-model.number="draft.min"
-                type="number"
-                class="h-7 w-20 rounded border border-border bg-surface px-1 text-fg"
-              />
-            </label>
-            <label class="flex items-center gap-1">
-              {{ t("tester.wfo.maxLabel") }}
-              <input
-                v-model.number="draft.max"
-                type="number"
-                class="h-7 w-20 rounded border border-border bg-surface px-1 text-fg"
-              />
-            </label>
-            <select
-              v-if="draft.input.type === 'integer'"
-              v-model="draft.stepMode"
-              class="h-7 rounded border border-border bg-surface px-1 text-fg"
-            >
-              <option value="linear">{{ t("tester.wfo.stepLinear") }}</option>
-              <option value="fibonacci">{{ t("tester.wfo.stepFibonacci") }}</option>
-            </select>
-            <label v-if="draft.stepMode === 'linear'" class="flex items-center gap-1">
-              {{ t("tester.wfo.stepLabel") }}
-              <input
-                v-model.number="draft.step"
-                type="number"
-                class="h-7 w-16 rounded border border-border bg-surface px-1 text-fg"
-              />
-            </label>
-            <span class="text-[11px] text-fg">
-              {{ t("tester.wfo.valuesLabel", { values: wfoDraftValues(draft).join(", ") }) }}
+          <label class="flex items-start gap-2 text-[12px] text-fg">
+            <input v-model="_gate" type="checkbox" class="mt-0.5" data-testid="wfo-gate" />
+            <span>
+              {{ t("tester.wfo.gateLabel") }}
+              <span class="block text-muted">{{ t("tester.wfo.gateHint") }}</span>
             </span>
-          </div>
-        </div>
+          </label>
+        </fieldset>
 
-        <div
-          v-for="draft in _catDrafts"
-          :key="draft.input.id"
-          class="flex flex-wrap items-center gap-2 text-[12px]"
-        >
-          <span class="font-medium">{{ draft.input.title }}</span>
-          <select
-            v-model="draft.value"
-            class="h-7 rounded border border-border bg-surface-muted px-1 text-fg"
-          >
-            <option
-              v-for="option in draft.input.options ?? []"
-              :key="String(option)"
-              :value="option"
-            >
-              {{ formatWfoValue(option) }}
-            </option>
-          </select>
-          <span class="text-muted">{{
-            t("tester.wfo.fixedAtLabel", { value: formatWfoValue(draft.value) })
-          }}</span>
-        </div>
-        <p v-if="_catDrafts.length > 0" class="text-[11px] text-muted">
-          {{ t("tester.wfo.categoricalNote") }}
-        </p>
-
-        <div v-if="_notInSpace.length > 0" class="flex flex-col gap-0.5">
-          <span class="text-[12px] font-semibold">{{ t("tester.wfo.notInSpaceTitle") }}</span>
-          <span v-for="entry in _notInSpace" :key="entry.input.id" class="text-[11px] text-muted">
-            {{ entry.input.title }}: {{ formatWfoValue(entry.input.currentValue) }}
-            <template v-if="entry.presentation"> · {{ t("tester.wfo.presentationTag") }} </template>
-          </span>
-        </div>
-
-        <p
-          v-for="draft in _droppedDims"
-          :key="draft.input.id"
-          class="text-[11px] text-short"
-          data-testid="wfo-dropped-dim"
-        >
-          {{ t("tester.wfo.droppedEmptyLine", { title: draft.input.title }) }}
-        </p>
-
-        <div v-if="_boolDrafts.length > 0" class="flex flex-col gap-1">
-          <span class="text-[12px] font-semibold">{{ t("tester.wfo.booleansTitle") }}</span>
+        <fieldset class="flex flex-col gap-2">
+          <legend class="text-[12px] font-semibold">{{ t("tester.wfo.spaceTitle") }}</legend>
           <div
-            v-for="draft in _boolDrafts"
+            v-for="draft in _dimDrafts"
+            :key="draft.input.id"
+            class="flex flex-col gap-1 rounded-md border border-border bg-surface-muted p-2"
+          >
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="flex items-center gap-1 text-[12px] font-medium">
+                <input v-model="draft.included" type="checkbox" />
+                {{ draft.input.title }}
+              </label>
+              <span class="text-[11px] text-muted">{{ t("tester.wfo.inSpace") }}</span>
+            </div>
+            <div
+              v-if="draft.included"
+              class="flex flex-wrap items-center gap-2 text-[12px] text-muted"
+            >
+              <label class="flex items-center gap-1">
+                {{ t("tester.wfo.minLabel") }}
+                <input
+                  v-model.number="draft.min"
+                  type="number"
+                  class="h-7 w-20 rounded border border-border bg-surface px-1 text-fg"
+                />
+              </label>
+              <label class="flex items-center gap-1">
+                {{ t("tester.wfo.maxLabel") }}
+                <input
+                  v-model.number="draft.max"
+                  type="number"
+                  class="h-7 w-20 rounded border border-border bg-surface px-1 text-fg"
+                />
+              </label>
+              <select
+                v-if="draft.input.type === 'integer'"
+                v-model="draft.stepMode"
+                class="h-7 rounded border border-border bg-surface px-1 text-fg"
+              >
+                <option value="linear">{{ t("tester.wfo.stepLinear") }}</option>
+                <option value="fibonacci">{{ t("tester.wfo.stepFibonacci") }}</option>
+              </select>
+              <label v-if="draft.stepMode === 'linear'" class="flex items-center gap-1">
+                {{ t("tester.wfo.stepLabel") }}
+                <input
+                  v-model.number="draft.step"
+                  type="number"
+                  class="h-7 w-16 rounded border border-border bg-surface px-1 text-fg"
+                />
+              </label>
+              <span class="text-[11px] text-fg">
+                {{ t("tester.wfo.valuesLabel", { values: wfoDraftValues(draft).join(", ") }) }}
+              </span>
+            </div>
+          </div>
+
+          <div
+            v-for="draft in _catDrafts"
             :key="draft.input.id"
             class="flex flex-wrap items-center gap-2 text-[12px]"
           >
             <span class="font-medium">{{ draft.input.title }}</span>
-            <span class="text-muted">{{ formatWfoValue(draft.input.currentValue) }}</span>
-            <button
-              type="button"
-              class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted outline-none focus:border-accent"
-              :disabled="draft.testing"
-              @click="testBooleanPair(draft)"
+            <select
+              v-model="draft.value"
+              class="h-7 rounded border border-border bg-surface-muted px-1 text-fg"
             >
-              {{ t("tester.wfo.testPairButton") }}
-            </button>
-            <span v-if="draft.pair" class="text-fg">
-              {{
-                t("tester.wfo.pairResult", {
-                  on: format(draft.pair.onScore, 1),
-                  off: format(draft.pair.offScore, 1),
-                  delta: format(draft.pair.delta, 1),
-                })
-              }}
-            </span>
-            <span v-else-if="draft.pairFailed" class="text-muted">
-              {{ t("tester.wfo.pairUnscoreable") }}
+              <option
+                v-for="option in draft.input.options ?? []"
+                :key="String(option)"
+                :value="option"
+              >
+                {{ formatWfoValue(option) }}
+              </option>
+            </select>
+            <span class="text-muted">{{
+              t("tester.wfo.fixedAtLabel", { value: formatWfoValue(draft.value) })
+            }}</span>
+          </div>
+          <p v-if="_catDrafts.length > 0" class="text-[11px] text-muted">
+            {{ t("tester.wfo.categoricalNote") }}
+          </p>
+
+          <div v-if="_notInSpace.length > 0" class="flex flex-col gap-0.5">
+            <span class="text-[12px] font-semibold">{{ t("tester.wfo.notInSpaceTitle") }}</span>
+            <span v-for="entry in _notInSpace" :key="entry.input.id" class="text-[11px] text-muted">
+              {{ entry.input.title }}: {{ formatWfoValue(entry.input.currentValue) }}
+              <template v-if="entry.presentation">
+                · {{ t("tester.wfo.presentationTag") }}
+              </template>
             </span>
           </div>
+
+          <p
+            v-for="draft in _droppedDims"
+            :key="draft.input.id"
+            class="text-[11px] text-short"
+            data-testid="wfo-dropped-dim"
+          >
+            {{ t("tester.wfo.droppedEmptyLine", { title: draft.input.title }) }}
+          </p>
+
+          <div v-if="_boolDrafts.length > 0" class="flex flex-col gap-1">
+            <span class="text-[12px] font-semibold">{{ t("tester.wfo.booleansTitle") }}</span>
+            <div
+              v-for="draft in _boolDrafts"
+              :key="draft.input.id"
+              class="flex flex-wrap items-center gap-2 text-[12px]"
+            >
+              <span class="font-medium">{{ draft.input.title }}</span>
+              <span class="text-muted">{{ formatWfoValue(draft.input.currentValue) }}</span>
+              <button
+                type="button"
+                class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted outline-none focus:border-accent"
+                :disabled="draft.testing"
+                @click="testBooleanPair(draft)"
+              >
+                {{ t("tester.wfo.testPairButton") }}
+              </button>
+              <span v-if="draft.pair" class="text-fg">
+                {{
+                  t("tester.wfo.pairResult", {
+                    on: format(draft.pair.onScore, 1),
+                    off: format(draft.pair.offScore, 1),
+                    delta: format(draft.pair.delta, 1),
+                  })
+                }}
+              </span>
+              <span v-else-if="draft.pairFailed" class="text-muted">
+                {{ t("tester.wfo.pairUnscoreable") }}
+              </span>
+            </div>
+          </div>
+        </fieldset>
+
+        <div v-if="_autoFit.length > 0" class="flex flex-col gap-0.5" data-testid="wfo-auto-fit">
+          <span class="text-[11px] text-muted">
+            {{ t("tester.wfo.autoFitNote", { limit: WFO_HARD_EVALUATION_LIMIT }) }}
+          </span>
+          <span
+            v-for="adjustment in _autoFit"
+            :key="adjustment.inputId"
+            class="text-[11px] text-muted"
+          >
+            {{
+              t("tester.wfo.autoFitLine", {
+                title: adjustment.title,
+                from: adjustment.fromValues,
+                to: adjustment.toValues,
+              })
+            }}
+          </span>
         </div>
-      </fieldset>
 
-      <div v-if="_autoFit.length > 0" class="flex flex-col gap-0.5" data-testid="wfo-auto-fit">
-        <span class="text-[11px] text-muted">
-          {{ t("tester.wfo.autoFitNote", { limit: WFO_HARD_EVALUATION_LIMIT }) }}
-        </span>
-        <span
-          v-for="adjustment in _autoFit"
-          :key="adjustment.inputId"
-          class="text-[11px] text-muted"
-        >
-          {{
-            t("tester.wfo.autoFitLine", {
-              title: adjustment.title,
-              from: adjustment.fromValues,
-              to: adjustment.toValues,
-            })
-          }}
-        </span>
-      </div>
+        <div class="flex flex-col gap-1 text-[12px]">
+          <p v-if="_audit" class="text-fg" data-testid="wfo-budget">
+            {{
+              t("tester.wfo.budgetLine", {
+                combinations: _audit.combinations,
+                folds: _foldCount,
+                evaluations: _audit.totalEvaluations,
+              })
+            }}
+          </p>
+          <p class="text-muted">
+            {{ t("tester.wfo.multipleTesting", { count: _audit?.combinations ?? 0 }) }}
+          </p>
+          <p v-if="_softWarning" class="text-short">{{ _softWarning }}</p>
+          <p v-for="error in _draftErrors" :key="error" class="text-short">{{ error }}</p>
+        </div>
 
-      <div class="flex flex-col gap-1 text-[12px]">
-        <p v-if="_audit" class="text-fg" data-testid="wfo-budget">
-          {{
-            t("tester.wfo.budgetLine", {
-              combinations: _audit.combinations,
-              folds: _foldCount,
-              evaluations: _audit.totalEvaluations,
-            })
-          }}
-        </p>
-        <p class="text-muted">
-          {{ t("tester.wfo.multipleTesting", { count: _audit?.combinations ?? 0 }) }}
-        </p>
-        <p v-if="_softWarning" class="text-short">{{ _softWarning }}</p>
-        <p v-for="error in _draftErrors" :key="error" class="text-short">{{ error }}</p>
-      </div>
-
-      <!-- The primary action rides a bar stuck to the sheet's
+        <!-- The primary action rides a bar stuck to the sheet's
            bottom edge: the space form above it is long, and a start
            button that only exists at the form's end is a button
            the phone user has to go hunting for. The bar carries
            the one status line that decides whether Start can run
            (the first blocking error, else the budget), so a
            disabled Start always has its reason on screen. -->
-      <div
-        class="sticky bottom-0 z-10 -mx-3 flex flex-col gap-1 border-t border-border bg-surface px-3 py-2"
-      >
-        <p v-if="_draftErrors.length > 0" class="text-[11px] text-short">
-          {{ _draftErrors[0] }}
-        </p>
-        <p v-else-if="_audit" class="text-[11px] text-muted">
-          {{
-            t("tester.wfo.budgetLine", {
-              combinations: _audit.combinations,
-              folds: _foldCount,
-              evaluations: _audit.totalEvaluations,
-            })
-          }}
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <button
-            type="button"
-            class="flex min-h-8 items-center gap-1 rounded border border-accent px-3 py-1 text-[12px] text-fg outline-none focus:border-accent disabled:opacity-40"
-            data-testid="wfo-start"
-            :disabled="_draftErrors.length > 0"
-            @click="startRun"
-          >
-            <PhPlay :size="14" aria-hidden="true" />
-            <span>{{ t("tester.wfo.startButton") }}</span>
-          </button>
-          <button
-            v-if="_audit && _overHardLimit"
-            type="button"
-            class="flex min-h-8 items-center rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
-            @click="coarsenLargest"
-          >
+        <div
+          class="sticky bottom-0 z-10 -mx-3 flex flex-col gap-1 border-t border-border bg-surface px-3 py-2"
+        >
+          <p v-if="_draftErrors.length > 0" class="text-[11px] text-short">
+            {{ _draftErrors[0] }}
+          </p>
+          <p v-else-if="_audit" class="text-[11px] text-muted">
             {{
-              t("tester.wfo.coarsenButton", {
-                title: titleOf(largestDimension(_dimensions)?.inputId ?? ""),
+              t("tester.wfo.budgetLine", {
+                combinations: _audit.combinations,
+                folds: _foldCount,
+                evaluations: _audit.totalEvaluations,
               })
             }}
-          </button>
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="flex min-h-8 items-center gap-1 rounded border border-accent px-3 py-1 text-[12px] text-fg outline-none focus:border-accent disabled:opacity-40"
+              data-testid="wfo-start"
+              :disabled="_draftErrors.length > 0"
+              @click="startRun"
+            >
+              <PhPlay :size="14" aria-hidden="true" />
+              <span>{{ t("tester.wfo.startButton") }}</span>
+            </button>
+            <button
+              v-if="_audit && _overHardLimit"
+              type="button"
+              class="flex min-h-8 items-center rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
+              @click="coarsenLargest"
+            >
+              {{
+                t("tester.wfo.coarsenButton", {
+                  title: titleOf(largestDimension(_dimensions)?.inputId ?? ""),
+                })
+              }}
+            </button>
+          </div>
         </div>
-      </div>
+      </template>
 
-      <div v-if="props.storedSummary && !_record" class="flex flex-col gap-1 text-[12px]">
-        <span class="font-semibold">{{ t("tester.wfo.storedTitle") }}</span>
-        <span class="text-muted">
-          {{
-            t("tester.wfo.storedLine", {
-              date: formatIsoMinute(props.storedSummary.createdAtMs),
-              folds: props.storedSummary.foldsMeasured,
-              total: props.storedSummary.foldsTotal,
-              pct:
-                props.storedSummary.stitchedNetProfitPct === null
-                  ? t("tester.wfo.notAvailable")
-                  : `${format(props.storedSummary.stitchedNetProfitPct)}%`,
-            })
-          }}
-        </span>
-        <span class="text-muted">{{ t("tester.wfo.storedNote") }}</span>
-      </div>
-
-      <div v-if="_stored.length > 0" class="flex flex-col gap-1">
-        <span class="text-[12px] font-semibold">{{ t("tester.wfo.storedTitle") }}</span>
-        <div
-          v-for="stored in _stored"
-          :key="stored.configHash"
-          class="flex flex-wrap items-center gap-2 text-[12px]"
-        >
-          <button
-            type="button"
-            class="text-left text-fg underline-offset-2 hover:underline"
-            @click="openStored(stored)"
-          >
+      <template v-else>
+        <div v-if="props.storedSummary && !_record" class="flex flex-col gap-1 text-[12px]">
+          <span class="font-semibold">{{ t("tester.wfo.storedTitle") }}</span>
+          <span class="text-muted">
             {{
               t("tester.wfo.storedLine", {
-                date: formatIsoMinute(stored.createdAtMs),
-                folds: stored.folds.filter((fold) => fold.oos !== null).length,
-                total: stored.foldsTotal,
+                date: formatIsoMinute(props.storedSummary.createdAtMs),
+                folds: props.storedSummary.foldsMeasured,
+                total: props.storedSummary.foldsTotal,
                 pct:
-                  stored.stitched.netProfitPct === null
+                  props.storedSummary.stitchedNetProfitPct === null
                     ? t("tester.wfo.notAvailable")
-                    : `${format(stored.stitched.netProfitPct)}%`,
+                    : `${format(props.storedSummary.stitchedNetProfitPct)}%`,
               })
             }}
-          </button>
-          <button
-            type="button"
-            class="flex min-h-7 items-center rounded border border-border px-1.5 text-muted outline-none focus:border-accent"
-            :aria-label="t('tester.wfo.storedTitle')"
-            @click="removeStored(stored)"
-          >
-            <PhTrash :size="12" aria-hidden="true" />
-          </button>
+          </span>
+          <span class="text-muted">{{ t("tester.wfo.storedNote") }}</span>
         </div>
-      </div>
+
+        <div v-if="_stored.length > 0" class="flex flex-col gap-1">
+          <span class="text-[12px] font-semibold">{{ t("tester.wfo.storedTitle") }}</span>
+          <div
+            v-for="stored in _stored"
+            :key="stored.configHash"
+            class="flex flex-wrap items-center gap-2 text-[12px]"
+          >
+            <button
+              type="button"
+              class="text-left text-fg underline-offset-2 hover:underline"
+              @click="openStored(stored)"
+            >
+              {{
+                t("tester.wfo.storedLine", {
+                  date: formatIsoMinute(stored.createdAtMs),
+                  folds: stored.folds.filter((fold) => fold.oos !== null).length,
+                  total: stored.foldsTotal,
+                  pct:
+                    stored.stitched.netProfitPct === null
+                      ? t("tester.wfo.notAvailable")
+                      : `${format(stored.stitched.netProfitPct)}%`,
+                })
+              }}
+            </button>
+            <button
+              type="button"
+              class="flex min-h-7 items-center rounded border border-border px-1.5 text-muted outline-none focus:border-accent"
+              :aria-label="t('tester.wfo.storedTitle')"
+              @click="removeStored(stored)"
+            >
+              <PhTrash :size="12" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <p
+          v-if="_stored.length === 0 && props.storedSummary === undefined"
+          class="text-[12px] text-muted"
+          data-testid="wfo-runs-empty"
+        >
+          {{ t("tester.wfo.runsEmpty") }}
+        </p>
+      </template>
     </template>
 
     <template v-else-if="_view === 'running'">
@@ -1331,7 +1396,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         <button
           type="button"
           class="flex min-h-8 items-center rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
-          @click="_view = 'setup'"
+          @click="newRun"
         >
           <span>{{ t("tester.wfo.newRunButton") }}</span>
         </button>

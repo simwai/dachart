@@ -309,6 +309,9 @@ export default {
     storedNote:
       "Results are stored only on this device and are never uploaded. Opening this layout elsewhere shows the summary and offers a local re-run.",
     storedLine: "{date} · {folds} of {total} folds · net {pct}",
+    runsTab: "Runs",
+    newTab: "New",
+    runsEmpty: "No walk-forward runs stored on this device yet. Configure one under New.",
     coverageComplete: "complete",
     coverageCancelled: "cancelled",
     colFold: "Fold",

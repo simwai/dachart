@@ -314,6 +314,9 @@ export default {
     storedNote:
       "Ergebnisse werden nur auf diesem Gerät gespeichert und nie hochgeladen. Auf einem anderen Gerät zeigt das Layout die Zusammenfassung und bietet einen lokalen Neu-Lauf an.",
     storedLine: "{date} · {folds} von {total} Folds · Netto {pct}",
+    runsTab: "Läufe",
+    newTab: "Neu",
+    runsEmpty: "Noch keine Walk-Forward-Läufe auf diesem Gerät. Lege einen unter „Neu“ an.",
     coverageComplete: "vollständig",
     coverageCancelled: "abgebrochen",
     colFold: "Fold",
