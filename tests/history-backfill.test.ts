@@ -373,3 +373,84 @@ describe("candles endpoint end parameter", () => {
     expect(response.status).toBe(400)
   })
 })
+
+describe("market store series load states", () => {
+  const pane = (): PaneState => ({
+    symbolId: "BTCUSDT",
+    source: "bybit",
+    timeframe: "1h",
+    chartType: "candles",
+  })
+  const candle = {
+    timeMs: 0,
+    open: 1,
+    high: 2,
+    low: 0.5,
+    close: 1.5,
+    volume: 10,
+    symbolId: "BTCUSDT",
+    timeframe: "1h",
+    source: "bybit",
+  }
+  const jsonResponse = (body: unknown, status = 200): Response =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "content-type": "application/json" },
+    })
+  const seriesBody = (candles: readonly unknown[]) => ({
+    symbolId: "BTCUSDT",
+    timeframe: "1h",
+    candles,
+  })
+
+  it("moves idle to loading to loaded and shares one fetch between concurrent callers", async () => {
+    setActivePinia(createPinia())
+    const market = useMarketStore()
+    let calls = 0
+    let release: (response: Response) => void = () => {}
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => {
+        calls += 1
+        return new Promise<Response>((resolve) => {
+          release = resolve
+        })
+      }),
+    )
+    const target = pane()
+    expect(market.loadStateFor(target)).toBe("idle")
+    const first = market.loadSeries(undefined, target)
+    const second = market.loadSeries(undefined, target)
+    // While the fetch is unsettled the state must read as loading --
+    // the chart used to render this exact moment as "No data".
+    expect(market.loadStateFor(target)).toBe("loading")
+    release(jsonResponse(seriesBody([candle])))
+    await Promise.all([first, second])
+    expect(calls).toBe(1)
+    expect(market.loadStateFor(target)).toBe("loaded")
+    expect(market.seriesFor(target)).toHaveLength(1)
+  })
+
+  it("marks a settled empty answer as empty, distinct from loading", async () => {
+    setActivePinia(createPinia())
+    const market = useMarketStore()
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(seriesBody([]))))
+    const target = pane()
+    await market.loadSeries(undefined, target)
+    expect(market.loadStateFor(target)).toBe("empty")
+    expect(market.seriesFor(target)).toHaveLength(0)
+  })
+
+  it("marks a failed fetch as failed and surfaces the error", async () => {
+    setActivePinia(createPinia())
+    const market = useMarketStore()
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ title: "upstream down", status: 500 }, 500)),
+    )
+    const target = pane()
+    await market.loadSeries(undefined, target)
+    expect(market.loadStateFor(target)).toBe("failed")
+    expect(market.error).toContain("upstream down")
+  })
+})
