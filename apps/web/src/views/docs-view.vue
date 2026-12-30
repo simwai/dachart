@@ -3,8 +3,8 @@ import { PhBookOpen, PhX } from "@phosphor-icons/vue"
 import { computed } from "vue"
 import { useI18n } from "vue-i18n"
 
-import guideDe from "../../../../docs/user-guide.de.md?raw"
-import guideEn from "../../../../docs/user-guide.en.md?raw"
+import guideDe from "../../../../user-guide/user-guide.de.md?raw"
+import guideEn from "../../../../user-guide/user-guide.en.md?raw"
 import AppButton from "../components/app-button.vue"
 import { renderGuideMarkdown } from "../docs-render"
 
@@ -14,7 +14,7 @@ const emit = defineEmits<{ close: [] }>()
 
 const { t, locale } = useI18n()
 
-// The markdown files under docs/ are the only copy of the guide: the
+// The markdown files under user-guide/ are the only copy of the guide: the
 // page renders the file for the active language, so the repository
 // text and the in-app text cannot drift apart.
 // v-html below is safe by construction: the content is DaChart's own

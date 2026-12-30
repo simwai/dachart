@@ -1,4 +1,4 @@
-// Renders the user-guide markdown (docs/user-guide.*.md) into HTML.
+// Renders the user-guide markdown (user-guide/user-guide.*.md) into HTML.
 //
 // The guide files are the single source of truth for the in-app
 // documentation page, so this renderer deliberately covers only the

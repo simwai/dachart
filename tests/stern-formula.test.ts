@@ -11,8 +11,8 @@ import { fileURLToPath } from "node:url"
 import katex from "katex"
 import { describe, expect, it } from "vitest"
 
-import guideDe from "../docs/user-guide.de.md?raw"
-import guideEn from "../docs/user-guide.en.md?raw"
+import guideDe from "../user-guide/user-guide.de.md?raw"
+import guideEn from "../user-guide/user-guide.en.md?raw"
 import de from "../apps/web/src/i18n/locales/de/tester.js"
 import en from "../apps/web/src/i18n/locales/en/tester.js"
 import {

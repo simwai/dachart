@@ -1,7 +1,7 @@
 # DaChart self-host image. Two runtime targets:
 #   app  the API server (also runs the paper service with another command)
 #   web  nginx serving the built web app and proxying /api to the app
-# docker-compose.yml wires them together; see docs/deployment.md.
+# docker-compose.yml wires them together; see docs/dev/04-deployment-and-ops.md.
 
 # The build compiles the native modules (better-sqlite3) from source
 # for this image's libc. A prebuilt binary linked against a different
