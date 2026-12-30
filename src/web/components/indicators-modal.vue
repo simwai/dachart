@@ -189,6 +189,14 @@ function onOpenInEditor(entry: ScriptCatalogueEntry): void {
   emit("close")
 }
 
+// Picking a category leaves the search behind: the search spans all
+// categories, so staying in it after a pick would hide the very list
+// the user just chose.
+function onSelectCategory(category: ScriptCatalogueCategory): void {
+  _category.value = category
+  _query.value = ""
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.key === "Escape") {
     emit("close")
@@ -268,10 +276,7 @@ onBeforeUnmount(() => {
               "
               :data-testid="`indicators-modal-category-${group.category}`"
               :aria-current="!_searching && _activeCategory === group.category ? 'true' : undefined"
-              @click="
-                _category = group.category
-                _query = ''
-              "
+              @click="onSelectCategory(group.category)"
             >
               {{ categoryLabel(group.category) }}
             </button>
