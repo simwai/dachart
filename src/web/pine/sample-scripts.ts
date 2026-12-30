@@ -267,7 +267,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     // recommendation for the pack.
     recommendation: {
       parameters:
-        "Fast 12 · Slow 26 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+        "Fast 12 · Slow 26 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
     },
   },
   {
@@ -280,7 +280,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     // symbol/timeframe recommendation recorded.
     recommendation: {
       parameters:
-        "Hull Confirmation 20 · MACD 12/26/9 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+        "Hull Confirmation 20 · MACD 12/26/9 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
     },
   },
   {
@@ -293,7 +293,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     // geometry. No symbol/timeframe recommendation recorded.
     recommendation: {
       parameters:
-        "Mode Break · Monthly Pivots · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+        "Mode Break · Monthly Pivots · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
     },
   },
   {
@@ -306,7 +306,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     // recommendation recorded.
     recommendation: {
       parameters:
-        "Mode HMA · Length 55 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+        "Mode HMA · Length 55 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
     },
   },
   {
@@ -319,7 +319,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     // symbol/timeframe recommendation recorded.
     recommendation: {
       parameters:
-        "SAR Start 0.02 · Increment 0.02 · Max 0.20 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+        "SAR Start 0.02 · Increment 0.02 · Max 0.20 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
     },
   },
 ]

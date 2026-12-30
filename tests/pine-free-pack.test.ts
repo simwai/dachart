@@ -63,14 +63,19 @@ const EXPECTED: Readonly<Record<string, { series: number; drawings: number }>> =
 // The pack's strategies — the five programme readings plus the one
 // author-port strategy — pinned on the closed trades the tester run
 // produces over the reference data and on whether the window ends
-// with a position still open.
+// with a position still open. The five readings' counts were re-pinned
+// on 2026-12-30, when their exits changed from the batch-era house
+// geometry to the SlTp library's locked ATR mode (Simon's call: the
+// public examples carry an example risk management from his SlTp
+// library, not the house geometry). The LTB author strategy's count
+// is unchanged — it ships as the author wrote it, exits included.
 const STRATEGY_EXPECTED: Readonly<Record<string, { trades: number; openPosition: boolean }>> = {
   "pack-pivot-point-supertrend-strategy": { trades: 28, openPosition: true },
-  "pack-macd-zero-cross-state": { trades: 39, openPosition: false },
-  "pack-candlestick-trend-confirmed": { trades: 83, openPosition: true },
+  "pack-macd-zero-cross-state": { trades: 33, openPosition: false },
+  "pack-candlestick-trend-confirmed": { trades: 66, openPosition: true },
   "pack-pivot-filtered-break": { trades: 10, openPosition: false },
-  "pack-hull-suite-state": { trades: 45, openPosition: false },
-  "pack-parabolic-sar-state": { trades: 65, openPosition: true },
+  "pack-hull-suite-state": { trades: 37, openPosition: false },
+  "pack-parabolic-sar-state": { trades: 60, openPosition: true },
 }
 
 describe("free pack scripts run clean through the app runner", () => {
@@ -193,15 +198,15 @@ const EXPECTED_PARAMETERS: Readonly<Record<string, string>> = {
   "pack-pivot-point-supertrend": "Pivot Point Period 2 · ATR Factor 3 · ATR Period 10",
   "pack-pivot-point-supertrend-strategy": "Pivot Point Period 2 · ATR Factor 3 · ATR Period 10",
   "pack-macd-zero-cross-state":
-    "Fast 12 · Slow 26 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+    "Fast 12 · Slow 26 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
   "pack-candlestick-trend-confirmed":
-    "Hull Confirmation 20 · MACD 12/26/9 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+    "Hull Confirmation 20 · MACD 12/26/9 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
   "pack-pivot-filtered-break":
-    "Mode Break · Monthly Pivots · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+    "Mode Break · Monthly Pivots · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
   "pack-hull-suite-state":
-    "Mode HMA · Length 55 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+    "Mode HMA · Length 55 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
   "pack-parabolic-sar-state":
-    "SAR Start 0.02 · Increment 0.02 · Max 0.20 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
+    "SAR Start 0.02 · Increment 0.02 · Max 0.20 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
 }
 
 const PERFORMANCE_LANGUAGE =
