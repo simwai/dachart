@@ -1458,7 +1458,9 @@ const _focusedTrade = ref<{ entryTimeMs: number; exitTimeMs: number } | undefine
  * onMainRange carries it to the sub-panes like any other range
  * change. Pages arrive a thousand bars at a time and the store
  * stops at the series cap, so the loop also ends the moment a
- * page adds nothing.
+ * page adds nothing. Paging extends the candles, never the
+ * results, so a trade no applied result holds gets a re-run over
+ * the deeper series first (see below).
  */
 async function jumpToTrade(entryTimeMs: number, exitTimeMs: number): Promise<void> {
   const barMs = timeframeMs(props.pane.timeframe)
@@ -1481,6 +1483,25 @@ async function jumpToTrade(entryTimeMs: number, exitTimeMs: number): Promise<voi
     if (paged === undefined || paged.timeMs >= first.timeMs) {
       break
     }
+  }
+  // The applied results were computed over the series as it stood
+  // when they were made; a trade the tester found in its deeper
+  // history can sit outside every one of them, and the framed
+  // window would land on bare candles — no plots, no markers, no
+  // labels. When no applied result holds the trade, re-run the
+  // pane's studies over the now-deeper series before framing, so
+  // the landing point carries its markers like any in-coverage
+  // jump. In-coverage jumps skip the re-run and stay instant.
+  const covered = _instances.value.some((inst) =>
+    inst.result.trades.some((t) => t.entryTimeMs === entryTimeMs),
+  )
+  if (!covered && _instances.value.length > 0) {
+    await runPaneStudies(
+      props.index,
+      props.pane,
+      auth.accessToken,
+      replay.active ? replay.cutoffMs : undefined,
+    )
   }
   const range = tradeJumpRange(trade, _raw.value, barMs)
   if (range) {

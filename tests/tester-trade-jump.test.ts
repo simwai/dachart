@@ -67,4 +67,16 @@ describe("clickable tester trades", () => {
     expect(CHART_PANE).toContain("tradeJumpRange(trade, _raw.value, barMs)")
     expect(CHART_PANE).toContain("market.loadOlderSeries(auth.accessToken, props.pane)")
   })
+
+  it("re-runs the pane's studies when no applied result holds the trade", () => {
+    // Paging extends the candles, never the results: without the
+    // re-run a full-history trade outside the chart run's coverage
+    // lands on bare candles, with no markers to label.
+    const jumpBody = CHART_PANE.slice(CHART_PANE.indexOf("async function jumpToTrade"))
+    expect(jumpBody).toContain("inst.result.trades.some((t) => t.entryTimeMs === entryTimeMs)")
+    expect(jumpBody).toContain("await runPaneStudies(")
+    expect(jumpBody.indexOf("await runPaneStudies(")).toBeLessThan(
+      jumpBody.indexOf("tradeJumpRange(trade, _raw.value, barMs)"),
+    )
+  })
 })
