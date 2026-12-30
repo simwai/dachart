@@ -1,3 +1,5 @@
+import { err, from, type Result } from "super-result"
+
 export function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms)
@@ -16,20 +18,30 @@ export interface RetryPolicy {
 }
 
 // One retry shape for every upstream adapter: bounded attempts under a
-// per-call timeout, with a backoff that grows by attempt.
-export async function withRetries<T>(operation: () => Promise<T>, policy: RetryPolicy): Promise<T> {
-  let lastError: Error = new Error(`${policy.errorLabel} call did not run`)
+// per-call timeout, with a backoff that grows by attempt. An attempt
+// fails by returning an Err or by the timeout winning the race; after
+// the last attempt the most recent failure is the result.
+export async function withRetries<T, E>(
+  operation: () => Promise<Result<T, E>>,
+  policy: RetryPolicy,
+): Promise<Result<T, E | Error>> {
+  let lastError: E | Error = new Error(`${policy.errorLabel} call did not run`)
   for (let attempt = 1; attempt <= policy.maxAttempts; attempt += 1) {
-    try {
-      return await withTimeout(operation(), policy.timeoutMs, policy.timeoutLabel)
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(`${policy.errorLabel} call failed`)
-      if (attempt < policy.maxAttempts) {
-        await delay(policy.retryDelayMs * attempt)
+    const attempted = await withTimeout(operation(), policy.timeoutMs, policy.timeoutLabel)
+    if (!attempted.ok) {
+      lastError = attempted.error
+    } else {
+      const outcome = attempted.value
+      if (outcome.ok) {
+        return outcome
       }
+      lastError = outcome.error
+    }
+    if (attempt < policy.maxAttempts) {
+      await delay(policy.retryDelayMs * attempt)
     }
   }
-  throw lastError
+  return err(lastError)
 }
 
 // The label names the calling adapter so a timeout error says which
@@ -38,15 +50,15 @@ export async function withTimeout<T>(
   promise: Promise<T>,
   timeoutMs: number,
   sourceLabel: string,
-): Promise<T> {
+): Promise<Result<T, Error>> {
   let timer: NodeJS.Timeout | undefined
-  const timeout = new Promise<never>((_resolve, reject) => {
+  const timeout = new Promise<Result<T, Error>>((resolve) => {
     timer = setTimeout(() => {
-      reject(new Error(`${sourceLabel} call timed out after ${timeoutMs}ms`))
+      resolve(err(new Error(`${sourceLabel} call timed out after ${timeoutMs}ms`)))
     }, timeoutMs)
   })
   try {
-    return await Promise.race([promise, timeout])
+    return await Promise.race([from(promise), timeout])
   } finally {
     if (timer) {
       clearTimeout(timer)

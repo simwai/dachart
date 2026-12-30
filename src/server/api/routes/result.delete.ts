@@ -1,4 +1,6 @@
-import { notFoundProblem, problemResponse } from "../http-problem.js"
+import { err, ok } from "super-result"
+
+import { notFoundProblem } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 
 // Deleting a result is a UI act: the MCP credential that wrote it
@@ -10,13 +12,17 @@ export default {
   handler: async (ctx, route) => {
     const resultId = route.pathId("id")
     if (resultId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const userId = await route.userId()
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
     const result = await ctx.deps.resultService.remove(userId, resultId)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return new Response(null, { status: 204 })
+    return ok(new Response(null, { status: 204 }))
   },
 } satisfies RouteDefinition

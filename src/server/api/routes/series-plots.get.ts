@@ -1,3 +1,5 @@
+import { err, ok } from "super-result"
+
 import type { SeriesPlotView } from "../../../shared/results.js"
 import { HttpProblem } from "../../errors.js"
 import { jsonResponse } from "../http-problem.js"
@@ -10,20 +12,34 @@ export default {
   auth: "caller",
   handler: async (ctx, route) => {
     const c = route.context
-    const { userId } = await route.caller()
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
     const resultIdRaw = c.req.query("resultId")
     let resultId: number | undefined
     if (resultIdRaw !== undefined && resultIdRaw !== "") {
       const parsedId = Number(resultIdRaw)
       if (!Number.isInteger(parsedId) || parsedId < 1) {
-        throw new HttpProblem(400, "Invalid Result Id", "Query parameter resultId is invalid.")
+        return err(
+          new HttpProblem(400, "Invalid Result Id", "Query parameter resultId is invalid."),
+        )
       }
       resultId = parsedId
     }
-    const page = await ctx.deps.seriesPlotService.list(userId, route.page(), resultId)
-    return jsonResponse(
-      200,
-      pageToWire(page, (item: SeriesPlotView) => item),
+    const pageResult = route.page()
+    if (!pageResult.ok) {
+      return pageResult
+    }
+    const page = pageResult.value
+    const servicePage = await ctx.deps.seriesPlotService.list(userId, page, resultId)
+    return ok(
+      jsonResponse(
+        200,
+        pageToWire(servicePage, (item: SeriesPlotView) => item),
+      ),
     )
   },
 } satisfies RouteDefinition

@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { openChartRequestSchema, type PendingViewView } from "../../../shared/results.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 
 export default {
@@ -8,20 +10,32 @@ export default {
   path: "/api/v1/mcp/open-chart",
   auth: "caller",
   handler: async (ctx, route) => {
-    const { userId } = await route.caller()
-    const parsed = openChartRequestSchema.safeParse(await route.jsonBody())
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = openChartRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Chart Intent",
-        "Expected a JSON object with a valid symbolId, source and timeframe.",
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Chart Intent",
+          "Expected a JSON object with a valid symbolId, source and timeframe.",
+        ),
       )
     }
     const result = await ctx.deps.pendingViewService.set(userId, parsed.data)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    const body: PendingViewView = result.value
-    return jsonResponse(201, body)
+    const responseBody: PendingViewView = result.value
+    return ok(jsonResponse(201, responseBody))
   },
 } satisfies RouteDefinition

@@ -70,8 +70,12 @@ export class RoadmapService {
     } catch (error) {
       // A concurrent vote from the same browser won the insert race;
       // the unique index kept the count honest, so report it as a repeat.
+      // Anything else is the unexpected-failure problem, spelled out as
+      // a value so it matches what the responder would have made of it.
       if (!isUniqueViolation(error)) {
-        throw error
+        return err(
+          new HttpProblem(500, "Internal Server Error", "An unexpected error occurred."),
+        )
       }
       return ok({ featureId, votes: await this._countFor(featureId), counted: false })
     }

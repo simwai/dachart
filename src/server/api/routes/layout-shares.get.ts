@@ -1,4 +1,6 @@
-import { jsonResponse, notFoundProblem, problemResponse } from "../http-problem.js"
+import { err, ok } from "super-result"
+
+import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 import { shareLinkToWire } from "../wire-mappers.js"
 
@@ -9,15 +11,21 @@ export default {
   handler: async (ctx, route) => {
     const layoutId = route.pathId("id")
     if (layoutId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const userId = await route.userId()
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
     const result = await ctx.deps.shareService.list(userId, layoutId)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return jsonResponse(200, {
-      data: result.value.map((record) => shareLinkToWire(ctx.deps, route.context, record)),
-    })
+    return ok(
+      jsonResponse(200, {
+        data: result.value.map((record) => shareLinkToWire(ctx.deps, route.context, record)),
+      }),
+    )
   },
 } satisfies RouteDefinition

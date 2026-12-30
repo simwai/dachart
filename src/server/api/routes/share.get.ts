@@ -1,3 +1,5 @@
+import { err, ok } from "super-result"
+
 import { shareTokenSchema, type ShareView } from "../../../shared/share.js"
 import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
@@ -13,13 +15,13 @@ export default {
   handler: async (ctx, route) => {
     const token = shareTokenSchema.safeParse(route.context.req.param("token"))
     if (!token.success) {
-      throw shareNotFound()
+      return err(shareNotFound())
     }
     const resolved = await ctx.deps.shareService.resolve(token.data)
     if (resolved === undefined) {
-      throw shareNotFound()
+      return err(shareNotFound())
     }
     const body: ShareView = resolved
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

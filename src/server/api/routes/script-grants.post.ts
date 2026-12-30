@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { createScriptGrantRequestSchema, type ScriptGrantView } from "../../../shared/share.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, notFoundProblem, problemResponse } from "../http-problem.js"
+import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 
 // Grant management is the owner's alone, session-only: a grant is a
@@ -12,15 +14,26 @@ export default {
   handler: async (ctx, route) => {
     const scriptId = route.pathId("id")
     if (scriptId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const userId = await route.userId()
-    const parsed = createScriptGrantRequestSchema.safeParse(await route.jsonBody())
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = createScriptGrantRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with a grantee email and a level of usage or source.",
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Body",
+          "Expected a JSON object with a grantee email and a level of usage or source.",
+        ),
       )
     }
     const result = await ctx.deps.scriptGrantService.grant(
@@ -30,9 +43,9 @@ export default {
       parsed.data.level,
     )
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    const body: ScriptGrantView = result.value
-    return jsonResponse(201, body)
+    const view: ScriptGrantView = result.value
+    return ok(jsonResponse(201, view))
   },
 } satisfies RouteDefinition

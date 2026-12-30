@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { createMcpLayoutRequestSchema, type McpLayoutDetailView } from "../../../shared/results.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 
 // Layout management: the MCP surface may create layouts and edit
@@ -12,20 +14,32 @@ export default {
   path: "/api/v1/mcp/layouts",
   auth: "caller",
   handler: async (ctx, route) => {
-    const { userId } = await route.caller()
-    const parsed = createMcpLayoutRequestSchema.safeParse(await route.jsonBody())
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = createMcpLayoutRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Layout Request",
-        "Expected a JSON object with a name and 1 to 4 panes (symbolId, source, timeframe, optional chartType).",
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Layout Request",
+          "Expected a JSON object with a name and 1 to 4 panes (symbolId, source, timeframe, optional chartType).",
+        ),
       )
     }
     const result = await ctx.deps.layoutManagementService.createLayout(userId, parsed.data)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    const body: McpLayoutDetailView = result.value
-    return jsonResponse(201, body)
+    const responseBody: McpLayoutDetailView = result.value
+    return ok(jsonResponse(201, responseBody))
   },
 } satisfies RouteDefinition

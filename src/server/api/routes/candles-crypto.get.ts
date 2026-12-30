@@ -1,3 +1,5 @@
+import { err, ok } from "super-result"
+
 import { CRYPTO_TIMEFRAMES } from "../../../shared/candle.js"
 import type { CandleSeriesResponse } from "../../../shared/api-types.js"
 import { HttpProblem } from "../../errors.js"
@@ -15,25 +17,40 @@ export default {
   auth: "public",
   handler: async (ctx, route) => {
     const c = route.context
-    await route.optionalUserId()
-    const symbolId = readSymbolId(c)
+    const guest = await route.optionalUserId()
+    if (!guest.ok) {
+      return guest
+    }
+    const symbolIdResult = readSymbolId(c)
+    if (!symbolIdResult.ok) {
+      return symbolIdResult
+    }
+    const symbolId = symbolIdResult.value
     const timeframe = c.req.query("timeframe") ?? "1h"
     if (!CRYPTO_TIMEFRAMES.includes(timeframe)) {
-      throw new HttpProblem(
-        400,
-        "Invalid Timeframe",
-        `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Timeframe",
+          `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
+        ),
       )
     }
     const limitRaw = Number(c.req.query("limit") ?? "500")
     const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 1000 ? limitRaw : 500
-    const source = readCryptoSource(c)
+    const sourceResult = readCryptoSource(c)
+    if (!sourceResult.ok) {
+      return sourceResult
+    }
+    const source = sourceResult.value
     const endRaw = c.req.query("end")
     let endMs: number | undefined
     if (endRaw !== undefined) {
       const parsedEnd = Number(endRaw)
       if (!Number.isInteger(parsedEnd) || parsedEnd <= 0) {
-        throw new HttpProblem(400, "Invalid End", "Query parameter end must be epoch milliseconds.")
+        return err(
+          new HttpProblem(400, "Invalid End", "Query parameter end must be epoch milliseconds."),
+        )
       }
       endMs = parsedEnd
     }
@@ -42,9 +59,11 @@ export default {
         ? await ctx.deps.candleStore.cryptoHistory(symbolId, timeframe, limit, source)
         : await ctx.deps.candleStore.cryptoHistoryBefore(symbolId, timeframe, limit, endMs, source)
     if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "The crypto data source did not answer.")
+      return err(
+        new HttpProblem(502, "Upstream Unavailable", "The crypto data source did not answer."),
+      )
     }
     const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

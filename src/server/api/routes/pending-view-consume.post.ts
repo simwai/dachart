@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { consumePendingViewRequestSchema } from "../../../shared/results.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 
 export default {
@@ -8,19 +10,28 @@ export default {
   path: "/api/v1/pending-view/consume",
   auth: "user",
   handler: async (ctx, route) => {
-    const userId = await route.userId()
-    const parsed = consumePendingViewRequestSchema.safeParse(await route.jsonBody())
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = consumePendingViewRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with the view id.")
+      return err(new HttpProblem(400, "Invalid Body", "Expected a JSON object with the view id."))
     }
     const viewId = Number(parsed.data.id)
     if (!Number.isInteger(viewId) || viewId < 1) {
-      throw new HttpProblem(400, "Invalid Body", "The view id is not a valid id.")
+      return err(new HttpProblem(400, "Invalid Body", "The view id is not a valid id."))
     }
     const result = await ctx.deps.pendingViewService.consume(userId, viewId)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return jsonResponse(200, { consumed: true })
+    return ok(jsonResponse(200, { consumed: true }))
   },
 } satisfies RouteDefinition

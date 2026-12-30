@@ -1,3 +1,5 @@
+import { ok } from "super-result"
+
 import type { RoadmapResponse } from "../../../shared/roadmap.js"
 import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
@@ -12,6 +14,6 @@ export default {
   auth: "public",
   handler: async (ctx) => {
     const body: RoadmapResponse = { features: await ctx.deps.roadmapService.listFeatures() }
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

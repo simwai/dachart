@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { addWatchlistItemRequestSchema } from "../../../shared/api-types.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 import { watchlistItemToWire } from "../wire-mappers.js"
 
@@ -9,19 +11,30 @@ export default {
   path: "/api/v1/watchlist",
   auth: "user",
   handler: async (ctx, route) => {
-    const userId = await route.userId()
-    const ref = addWatchlistItemRequestSchema.safeParse(await route.jsonBody())
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const ref = addWatchlistItemRequestSchema.safeParse(body)
     if (!ref.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with a valid symbolId and source.",
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Body",
+          "Expected a JSON object with a valid symbolId and source.",
+        ),
       )
     }
     const result = await ctx.deps.watchlistService.add(userId, ref.data)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return jsonResponse(201, watchlistItemToWire(result.value))
+    return ok(jsonResponse(201, watchlistItemToWire(result.value)))
   },
 } satisfies RouteDefinition

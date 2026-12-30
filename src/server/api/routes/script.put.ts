@@ -1,4 +1,6 @@
-import { jsonResponse, notFoundProblem, problemResponse } from "../http-problem.js"
+import { err, ok } from "super-result"
+
+import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import { MAX_SCRIPT_BODY_BYTES, readSaveScriptRequest } from "../request-readers.js"
 import type { RouteDefinition } from "../route-context.js"
 import { scriptToWire } from "../wire-mappers.js"
@@ -11,10 +13,23 @@ export default {
   handler: async (ctx, route) => {
     const scriptId = route.pathId("id")
     if (scriptId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const userId = await route.userId()
-    const request = readSaveScriptRequest(await route.jsonBody())
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const requestResult = readSaveScriptRequest(body)
+    if (!requestResult.ok) {
+      return requestResult
+    }
+    const request = requestResult.value
     const result = await ctx.deps.scriptService.update(
       userId,
       scriptId,
@@ -22,8 +37,8 @@ export default {
       request.source,
     )
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return jsonResponse(200, scriptToWire(result.value))
+    return ok(jsonResponse(200, scriptToWire(result.value)))
   },
 } satisfies RouteDefinition

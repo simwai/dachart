@@ -1,3 +1,5 @@
+import { ok } from "super-result"
+
 import type { McpLayoutSummaryView } from "../../../shared/results.js"
 import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
@@ -8,11 +10,23 @@ export default {
   path: "/api/v1/mcp/layouts",
   auth: "caller",
   handler: async (ctx, route) => {
-    const { userId } = await route.caller()
-    const page = await ctx.deps.layoutManagementService.listLayouts(userId, route.page())
-    return jsonResponse(
-      200,
-      pageToWire(page, (item: McpLayoutSummaryView) => item),
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
+    const pageResult = route.page()
+    if (!pageResult.ok) {
+      return pageResult
+    }
+    const page = pageResult.value
+    const servicePage = await ctx.deps.layoutManagementService.listLayouts(userId, page)
+    return ok(
+      jsonResponse(
+        200,
+        pageToWire(servicePage, (item: McpLayoutSummaryView) => item),
+      ),
     )
   },
 } satisfies RouteDefinition

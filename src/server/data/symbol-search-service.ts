@@ -129,8 +129,10 @@ export class SymbolSearchService {
     query: string,
     limit: number,
   ): Promise<Result<readonly SymbolHit[], Error>> {
-    const attempted = await from(() =>
-      withTimeout(adapter.searchSymbols(query, limit), SOURCE_TIMEOUT_MS, adapter.source),
+    const attempted = await withTimeout(
+      adapter.searchSymbols(query, limit),
+      SOURCE_TIMEOUT_MS,
+      adapter.source,
     )
     const result = attempted.ok ? attempted.value : attempted
     if (!result.ok) {

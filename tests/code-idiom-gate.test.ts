@@ -1,0 +1,95 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { dirname, join, relative } from "node:path"
+import { fileURLToPath } from "node:url"
+
+import ts from "typescript"
+import { describe, expect, it } from "vitest"
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
+const srcRoot = join(repoRoot, "src")
+
+/**
+ * The throw allowlist (Simon's rule, 2026-12-30): error flows return
+ * Results; a throw may survive only where it is not an error flow.
+ * Every entry names its reason, and the gate fails on any throw
+ * outside this list, so a new exception has to be argued here, in the
+ * open, instead of slipping in.
+ */
+const THROW_ALLOWLIST: Readonly<Record<string, string>> = {
+  "src/server/config.ts":
+    "Startup configuration: an invalid environment is unrecoverable at boot, so the process refuses to start.",
+  "src/server/paper/paper-config.ts":
+    "Startup configuration of the paper service: the same boot rule as the main config.",
+  "src/server/api/register-routes.ts":
+    "Boot-time invariant: a duplicate route definition is a programmer error detected once while the app is composed, never a request outcome.",
+  "src/web/pine/pine-debugger.ts":
+    "HaltSignal is the Pine debugger's internal control-flow signal: raised by its own instrumentation hook and caught by its own run loop in the same module; it never crosses a boundary as an error.",
+}
+
+function sourceFiles(dir: string): string[] {
+  const files: string[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      files.push(...sourceFiles(path))
+    } else if (entry.name.endsWith(".ts") || entry.name.endsWith(".vue")) {
+      files.push(path)
+    }
+  }
+  return files
+}
+
+/** The script sources of a file: the whole file for .ts, the script blocks for .vue. */
+function scriptSources(path: string): string[] {
+  const text = readFileSync(path, "utf8")
+  if (!path.endsWith(".vue")) {
+    return [text]
+  }
+  const blocks: string[] = []
+  const pattern = /<script[^>]*>([\s\S]*?)<\/script>/g
+  for (const match of text.matchAll(pattern)) {
+    blocks.push(match[1] ?? "")
+  }
+  return blocks
+}
+
+function throwLines(source: string): number[] {
+  const parsed = ts.createSourceFile("gate.ts", source, ts.ScriptTarget.Latest, true)
+  const lines: number[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isThrowStatement(node)) {
+      lines.push(parsed.getLineAndCharacterOfPosition(node.getStart()).line + 1)
+    }
+    node.forEachChild(visit)
+  }
+  visit(parsed)
+  return lines
+}
+
+describe("code idiom gate", () => {
+  it("no throw outside the allowlist", () => {
+    const offenders: string[] = []
+    for (const path of sourceFiles(srcRoot)) {
+      const rel = relative(repoRoot, path)
+      if (rel in THROW_ALLOWLIST) {
+        continue
+      }
+      for (const source of scriptSources(path)) {
+        for (const line of throwLines(source)) {
+          offenders.push(`${rel}:${line}`)
+        }
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it("the allowlist names only files that still throw", () => {
+    // A stale entry would quietly widen the gate; when an allowlisted
+    // file loses its last throw, its entry has to go too.
+    for (const rel of Object.keys(THROW_ALLOWLIST)) {
+      const path = join(repoRoot, rel)
+      const found = scriptSources(path).flatMap((source) => throwLines(source))
+      expect(found.length, `${rel} is allowlisted but no longer throws`).toBeGreaterThan(0)
+    }
+  })
+})

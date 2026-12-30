@@ -1,5 +1,7 @@
+import { err, ok } from "super-result"
+
 import type { ShareLinkView } from "../../../shared/share.js"
-import { jsonResponse, notFoundProblem, problemResponse } from "../http-problem.js"
+import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 import { shareLinkToWire } from "../wire-mappers.js"
 
@@ -11,14 +13,18 @@ export default {
     const layoutId = route.pathId("id")
     const shareId = route.pathId("shareId")
     if (layoutId === undefined || shareId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const userId = await route.userId()
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
     const result = await ctx.deps.shareService.revoke(userId, layoutId, shareId)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
     const body: ShareLinkView = shareLinkToWire(ctx.deps, route.context, result.value)
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

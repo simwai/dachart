@@ -162,23 +162,24 @@ export class BybitAdapter implements MarketDataAdapter {
     since: number | undefined,
     limit: number | undefined,
   ): Promise<Result<readonly OhlcvRow[], Error>> {
-    return from(() =>
-      withRetries(
-        async () =>
-          (await exchange.fetchOHLCV(
-            toUnifiedSymbol(symbolId),
-            timeframe,
-            since,
-            limit,
-          )) as OhlcvRow[],
-        {
-          timeoutMs: CALL_TIMEOUT_MS,
-          maxAttempts: MAX_ATTEMPTS,
-          retryDelayMs: RETRY_DELAY_MS,
-          timeoutLabel: "bybit",
-          errorLabel: "bybit",
-        },
-      ),
+    return withRetries(
+      () =>
+        from(
+          async () =>
+            (await exchange.fetchOHLCV(
+              toUnifiedSymbol(symbolId),
+              timeframe,
+              since,
+              limit,
+            )) as OhlcvRow[],
+        ),
+      {
+        timeoutMs: CALL_TIMEOUT_MS,
+        maxAttempts: MAX_ATTEMPTS,
+        retryDelayMs: RETRY_DELAY_MS,
+        timeoutLabel: "bybit",
+        errorLabel: "bybit",
+      },
     )
   }
 

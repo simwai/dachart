@@ -1,6 +1,8 @@
 import type { Context } from "hono"
+import type { Result } from "super-result"
 
 import type { AuthService } from "../auth/auth-service.js"
+import type { HttpProblem } from "../errors.js"
 import type { PasswordResetService } from "../auth/password-reset-service.js"
 import type { FixedWindowRateLimiter } from "../rate-limit.js"
 import type { CandleStore } from "../data/candle-store.js"
@@ -79,14 +81,16 @@ export interface RouteContext {
 /** The per-request facade a route handler works through. The guard and
  * reader calls a handler makes through it are the same functions the
  * inline handlers called, bound to this request and to the route's
- * declared body limit. */
+ * declared body limit. Every fallible call returns a Result whose Err
+ * the handler passes straight back; the registrar's responder turns it
+ * into the problem response. */
 export interface RouteRequest {
   readonly context: Context
-  userId(): Promise<number>
-  caller(): Promise<CallerIdentity>
-  optionalUserId(): Promise<number | undefined>
-  jsonBody(): Promise<unknown>
-  page(): PageRequest
+  userId(): Promise<Result<number, HttpProblem>>
+  caller(): Promise<Result<CallerIdentity, HttpProblem>>
+  optionalUserId(): Promise<Result<number | undefined, HttpProblem>>
+  jsonBody(): Promise<Result<unknown, HttpProblem>>
+  page(): Result<PageRequest, HttpProblem>
   pathId(name: string): number | undefined
   clientKey(): string
 }
@@ -101,5 +105,8 @@ export interface RouteDefinition {
    * deliberately does not run it (see register-routes.ts). */
   readonly auth: RouteAuth
   readonly bodyLimit?: number
-  readonly handler: (ctx: RouteContext, route: RouteRequest) => Promise<Response> | Response
+  readonly handler: (
+    ctx: RouteContext,
+    route: RouteRequest,
+  ) => Promise<Result<Response, HttpProblem>> | Result<Response, HttpProblem>
 }

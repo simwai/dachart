@@ -22,8 +22,10 @@ const _grid = computed(() =>
   [0.25, 0.5, 0.75, 1].map((fill) => ({ fill, points: snowflakeGridPoints(fill) })),
 )
 
-const _axes = computed(() =>
-  snowflakeAxes(props.score.dimensions).map((axis) => {
+const _axes = computed(() => {
+  const axesResult = snowflakeAxes(props.score.dimensions)
+  const axes = axesResult.ok ? axesResult.value : []
+  return axes.map((axis) => {
     const label = t(`stockScore.dimensions.${axis.dimension.key}`)
     return {
       ...axis,
@@ -31,8 +33,8 @@ const _axes = computed(() =>
       // locale; breaking it keeps both words inside the panel.
       labelLines: axis.dimension.key === "health" ? label.split(" ") : [label],
     }
-  }),
-)
+  })
+})
 
 const _polygon = computed(() => snowflakePolygonPoints(props.score.dimensions))
 

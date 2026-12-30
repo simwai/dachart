@@ -1,7 +1,9 @@
+import { err, ok } from "super-result"
+
 import type { ScriptAlertConditionsResponse } from "../../../shared/api-types.js"
 import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "../../../shared/candle.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import { readPathId } from "../request-readers.js"
 import type { RouteDefinition } from "../route-context.js"
 
@@ -14,22 +16,30 @@ export default {
   auth: "user",
   handler: async (ctx, route) => {
     const c = route.context
-    const userId = await route.userId()
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
     const scriptId = readPathId(c.req.query("scriptId"))
     const symbolId = c.req.query("symbolId") ?? ""
     const timeframe = c.req.query("timeframe") ?? ""
     if (scriptId === undefined || !SYMBOL_ID_PATTERN.test(symbolId)) {
-      throw new HttpProblem(
-        400,
-        "Invalid Query",
-        "Expected a numeric scriptId and a valid symbolId query parameter.",
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Query",
+          "Expected a numeric scriptId and a valid symbolId query parameter.",
+        ),
       )
     }
     if (!CRYPTO_TIMEFRAMES.includes(timeframe)) {
-      throw new HttpProblem(
-        400,
-        "Invalid Timeframe",
-        `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Timeframe",
+          `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
+        ),
       )
     }
     const result = await ctx.deps.scriptAlertService.enumerateConditions(
@@ -39,9 +49,9 @@ export default {
       timeframe,
     )
     if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
+      return result
     }
     const body: ScriptAlertConditionsResponse = { conditions: result.value }
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

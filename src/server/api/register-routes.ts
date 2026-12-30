@@ -1,5 +1,7 @@
 import type { Context, Hono } from "hono"
+import type { Result } from "super-result"
 
+import type { HttpProblem } from "../errors.js"
 import {
   clientKey,
   optionalUserId,
@@ -7,6 +9,7 @@ import {
   requireUserId,
   type CallerIdentity,
 } from "./auth-guards.js"
+import { resultResponse } from "./http-problem.js"
 import { MAX_BODY_BYTES, readJsonBody, readPageRequest, readPathId } from "./request-readers.js"
 import type {
   ApiDependencies,
@@ -23,11 +26,12 @@ function buildRouteRequest(
 ): RouteRequest {
   return {
     context: c,
-    userId: (): Promise<number> => requireUserId(deps, c),
-    caller: (): Promise<CallerIdentity> => requireCaller(deps, c),
-    optionalUserId: (): Promise<number | undefined> => optionalUserId(deps, c),
-    jsonBody: (): Promise<unknown> => readJsonBody(c, definition.bodyLimit ?? MAX_BODY_BYTES),
-    page: (): PageRequest => readPageRequest(c),
+    userId: (): Promise<Result<number, HttpProblem>> => requireUserId(deps, c),
+    caller: (): Promise<Result<CallerIdentity, HttpProblem>> => requireCaller(deps, c),
+    optionalUserId: (): Promise<Result<number | undefined, HttpProblem>> => optionalUserId(deps, c),
+    jsonBody: (): Promise<Result<unknown, HttpProblem>> =>
+      readJsonBody(c, definition.bodyLimit ?? MAX_BODY_BYTES),
+    page: (): Result<PageRequest, HttpProblem> => readPageRequest(c),
     pathId: (name: string): number | undefined => readPathId(c.req.param(name)),
     clientKey: (): string => clientKey(c),
   }
@@ -70,8 +74,8 @@ export function registerRoutes(
       throw new Error(`Duplicate route definition: ${key}`)
     }
     seen.add(key)
-    const handler = (c: Context): Promise<Response> | Response =>
-      definition.handler(ctx, buildRouteRequest(deps, definition, c))
+    const handler = async (c: Context): Promise<Response> =>
+      resultResponse(c, await definition.handler(ctx, buildRouteRequest(deps, definition, c)))
     switch (definition.method) {
       case "get":
         app.get(definition.path, handler)

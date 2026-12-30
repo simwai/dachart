@@ -1,4 +1,5 @@
 import type { Context } from "hono"
+import type { Result } from "super-result"
 
 import { HttpProblem, type ProblemDetails } from "../errors.js"
 
@@ -14,6 +15,15 @@ export function problemResponse(c: Context, problem: ProblemDetails): Response {
     status: problem.status,
     headers: { "content-type": "application/problem+json" },
   })
+}
+
+/**
+ * The single responder for the route layer: every handler returns a
+ * Result, and this is the one place an Err becomes the problem+json
+ * body, so the wire shape of a failure is decided exactly once.
+ */
+export function resultResponse(c: Context, result: Result<Response, HttpProblem>): Response {
+  return result.ok ? result.value : problemResponse(c, result.error.toProblem(c.req.path))
 }
 
 export function notFoundProblem(c: Context): HttpProblem {

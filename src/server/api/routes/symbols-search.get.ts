@@ -1,3 +1,5 @@
+import { err, ok } from "super-result"
+
 import { parseCandleSource } from "../../../shared/candle.js"
 import type { SymbolSearchResponse } from "../../../shared/api-types.js"
 import { HttpProblem } from "../../errors.js"
@@ -10,10 +12,15 @@ export default {
   auth: "public",
   handler: async (ctx, route) => {
     const c = route.context
-    await route.optionalUserId()
+    const optionalUserIdResult = await route.optionalUserId()
+    if (!optionalUserIdResult.ok) {
+      return optionalUserIdResult
+    }
     const query = (c.req.query("q") ?? "").trim()
     if (query.length < 1 || query.length > 32) {
-      throw new HttpProblem(400, "Invalid Query", "Query parameter q must be 1 to 32 characters.")
+      return err(
+        new HttpProblem(400, "Invalid Query", "Query parameter q must be 1 to 32 characters."),
+      )
     }
     // The caller's current source is a ranking hint only (its hits lead
     // their match tier), so an unparseable value is ignored rather
@@ -21,9 +28,9 @@ export default {
     const preferred = parseCandleSource(c.req.query("source"))
     const result = await ctx.deps.symbolSearchService.search(query, preferred)
     if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "No symbol source answered.")
+      return err(new HttpProblem(502, "Upstream Unavailable", "No symbol source answered."))
     }
     const body: SymbolSearchResponse = { results: result.value }
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

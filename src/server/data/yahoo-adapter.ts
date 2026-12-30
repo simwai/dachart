@@ -46,6 +46,7 @@ import {
   type CandleSource,
 } from "../../shared/candle.js"
 import { withRetries } from "./async-helpers.js"
+import { YahooPayloadError } from "./yahoo-payload-error.js"
 import type { MarketDataAdapter } from "./market-data-adapter.js"
 
 const CALL_TIMEOUT_MS = 30_000
@@ -94,10 +95,14 @@ const chartEntrySchema = z.object({
   date: z.date(),
 })
 
-function parseChartResult(raw: unknown, symbolId: string, timeframe: string): Candle[] {
+function parseChartResult(
+  raw: unknown,
+  symbolId: string,
+  timeframe: string,
+): Result<Candle[], YahooPayloadError> {
   const payload = chartPayloadSchema.safeParse(raw)
   if (!payload.success) {
-    throw new Error("yahoo chart payload has no quotes array")
+    return err(new YahooPayloadError("yahoo chart payload has no quotes array"))
   }
   const candles: Candle[] = []
   for (const entry of payload.data.quotes) {
@@ -117,7 +122,7 @@ function parseChartResult(raw: unknown, symbolId: string, timeframe: string): Ca
       source: "yahoo",
     })
   }
-  return candles
+  return ok(candles)
 }
 
 const searchPayloadSchema = z.object({ quotes: z.array(z.unknown()) })
@@ -131,10 +136,10 @@ const searchEntrySchema = z.object({
   shortname: z.string().min(1).catch(""),
 })
 
-function parseSearchResult(raw: unknown): SymbolHit[] {
+function parseSearchResult(raw: unknown): Result<SymbolHit[], YahooPayloadError> {
   const payload = searchPayloadSchema.safeParse(raw)
   if (!payload.success) {
-    throw new Error("yahoo search payload has no quotes array")
+    return err(new YahooPayloadError("yahoo search payload has no quotes array"))
   }
   const hits: SymbolHit[] = []
   for (const entry of payload.data.quotes) {
@@ -149,7 +154,7 @@ function parseSearchResult(raw: unknown): SymbolHit[] {
       label: hit.longname || hit.shortname || hit.symbol,
     })
   }
-  return hits
+  return ok(hits)
 }
 
 // One quote call carries every fundamentals field the block shows,
@@ -177,10 +182,10 @@ function finiteOrNull(value: number | undefined): number | null {
   return value !== undefined && Number.isFinite(value) ? value : null
 }
 
-function parseQuoteResult(raw: unknown): StockFundamentalsData {
+function parseQuoteResult(raw: unknown): Result<StockFundamentalsData, YahooPayloadError> {
   const payload = quotePayloadSchema.safeParse(raw)
   if (!payload.success) {
-    throw new Error("yahoo quote payload does not match the expected shape")
+    return err(new YahooPayloadError("yahoo quote payload does not match the expected shape"))
   }
   const quote = payload.data
   // Yahoo names the upcoming earnings date either directly or as the
@@ -191,7 +196,7 @@ function parseQuoteResult(raw: unknown): StockFundamentalsData {
     earnings !== undefined && earnings.getTime() >= new Date().setUTCHours(0, 0, 0, 0)
       ? earnings.toISOString().slice(0, 10)
       : null
-  return {
+  return ok({
     currency: quote.currency ?? null,
     price: finiteOrNull(quote.regularMarketPrice),
     marketCap: finiteOrNull(quote.marketCap),
@@ -210,7 +215,7 @@ function parseQuoteResult(raw: unknown): StockFundamentalsData {
     fiftyTwoWeekHigh: finiteOrNull(quote.fiftyTwoWeekHigh),
     fiftyTwoWeekLow: finiteOrNull(quote.fiftyTwoWeekLow),
     nextEarningsDate: earningsDate,
-  }
+  })
 }
 
 // The score's inputs live one level deeper than the fundamentals
@@ -296,14 +301,19 @@ const scoreQuotePayloadSchema = z.object({
   priceToBook: optionalQuoteNumber,
 })
 
-function parseScoreInputs(summaryRaw: unknown, quoteRaw: unknown): StockScoreInputs {
+function parseScoreInputs(
+  summaryRaw: unknown,
+  quoteRaw: unknown,
+): Result<StockScoreInputs, YahooPayloadError> {
   const summary = quoteSummaryPayloadSchema.safeParse(summaryRaw)
   if (!summary.success) {
-    throw new Error("yahoo quoteSummary payload does not match the expected shape")
+    return err(
+      new YahooPayloadError("yahoo quoteSummary payload does not match the expected shape"),
+    )
   }
   const quoteParsed = scoreQuotePayloadSchema.safeParse(quoteRaw)
   if (!quoteParsed.success) {
-    throw new Error("yahoo quote payload does not match the expected shape")
+    return err(new YahooPayloadError("yahoo quote payload does not match the expected shape"))
   }
   const detail = summary.data.summaryDetail
   const keyStatistics = summary.data.defaultKeyStatistics
@@ -324,7 +334,7 @@ function parseScoreInputs(summaryRaw: unknown, quoteRaw: unknown): StockScoreInp
       financial.revenueGrowth,
       financial.currentRatio,
     ].some((value) => value !== undefined)
-  return {
+  return ok({
     currency: quoteParsed.data.currency ?? null,
     price: finiteOrNull(quoteParsed.data.regularMarketPrice),
     trailingPe: finiteOrNull(quoteParsed.data.trailingPE),
@@ -372,7 +382,7 @@ function parseScoreInputs(summaryRaw: unknown, quoteRaw: unknown): StockScoreInp
     holdCount: finiteOrNull(currentTrend?.hold),
     sellCount: finiteOrNull(currentTrend?.sell),
     strongSellCount: finiteOrNull(currentTrend?.strongSell),
-  }
+  })
 }
 
 // Insider and institutional data live in their own quoteSummary
@@ -452,14 +462,19 @@ function classifyInsiderKind(transactionText: string | undefined): InsiderTransa
   return "other"
 }
 
-function parseOwnership(summaryRaw: unknown, quoteRaw: unknown): StockOwnershipData {
+function parseOwnership(
+  summaryRaw: unknown,
+  quoteRaw: unknown,
+): Result<StockOwnershipData, YahooPayloadError> {
   const summary = ownershipSummaryPayloadSchema.safeParse(summaryRaw)
   if (!summary.success) {
-    throw new Error("yahoo quoteSummary payload does not match the expected shape")
+    return err(
+      new YahooPayloadError("yahoo quoteSummary payload does not match the expected shape"),
+    )
   }
   const quoteParsed = currencyQuotePayloadSchema.safeParse(quoteRaw)
   if (!quoteParsed.success) {
-    throw new Error("yahoo quote payload does not match the expected shape")
+    return err(new YahooPayloadError("yahoo quote payload does not match the expected shape"))
   }
   const transactions: InsiderTransaction[] = []
   for (const entry of summary.data.insiderTransactions?.transactions ?? []) {
@@ -493,7 +508,7 @@ function parseOwnership(summaryRaw: unknown, quoteRaw: unknown): StockOwnershipD
       pctChange: finiteOrNull(entry.pctChange),
     })
   }
-  return {
+  return ok({
     currency: quoteParsed.data.currency ?? null,
     insiderTransactions: transactions.slice(0, MAX_INSIDER_TRANSACTIONS),
     institutionalHolders: holders.slice(0, MAX_INSTITUTIONAL_HOLDERS),
@@ -501,7 +516,7 @@ function parseOwnership(summaryRaw: unknown, quoteRaw: unknown): StockOwnershipD
       summary.data.majorHoldersBreakdown?.institutionsPercentHeld,
     ),
     institutionsCount: finiteOrNull(summary.data.majorHoldersBreakdown?.institutionsCount),
-  }
+  })
 }
 
 export class YahooAdapter implements MarketDataAdapter {
@@ -590,45 +605,39 @@ export class YahooAdapter implements MarketDataAdapter {
   }
 
   async searchSymbols(query: string, limit: number): Promise<Result<readonly SymbolHit[], Error>> {
-    const attempted = await from(() =>
-      this._withRetries(async () =>
-        parseSearchResult(await yahooClient.search(query, { quotesCount: limit, newsCount: 0 })),
-      ),
+    const attempted = await this._withRetries(async () =>
+      parseSearchResult(await yahooClient.search(query, { quotesCount: limit, newsCount: 0 })),
     )
-    return attempted.ok ? ok(attempted.value) : attempted
+    return attempted
   }
 
   async fetchFundamentals(symbolId: string): Promise<Result<StockFundamentalsData, Error>> {
-    const attempted = await from(() =>
-      this._withRetries(async () => parseQuoteResult(await yahooClient.quote(symbolId))),
+    const attempted = await this._withRetries(async () =>
+      parseQuoteResult(await yahooClient.quote(symbolId)),
     )
-    return attempted.ok ? ok(attempted.value) : attempted
+    return attempted
   }
 
   async fetchOwnership(symbolId: string): Promise<Result<StockOwnershipData, Error>> {
-    const attempted = await from(() =>
-      this._withRetries(async () => {
-        const [summary, quote] = await Promise.all([
-          yahooClient.quoteSummary(symbolId, { modules: OWNERSHIP_SUMMARY_MODULES }),
-          yahooClient.quote(symbolId),
-        ])
-        return parseOwnership(summary, quote)
-      }),
-    )
-    return attempted.ok ? ok(attempted.value) : attempted
+    const attempted = await this._withRetries(async () => {
+      const [summary, quote] = await Promise.all([
+        yahooClient.quoteSummary(symbolId, { modules: OWNERSHIP_SUMMARY_MODULES }),
+        yahooClient.quote(symbolId),
+      ])
+      return parseOwnership(summary, quote)
+    })
+    return attempted
   }
 
   async fetchScoreInputs(symbolId: string): Promise<Result<StockScoreInputs, Error>> {
-    const attempted = await from(() =>
-      this._withRetries(async () => {
-        const [summary, quote] = await Promise.all([
-          yahooClient.quoteSummary(symbolId, { modules: SCORE_SUMMARY_MODULES }),
-          yahooClient.quote(symbolId),
-        ])
-        return parseScoreInputs(summary, quote)
-      }),
-    )
-    return attempted.ok ? ok(attempted.value) : attempted
+    const attempted = await this._withRetries(async () => {
+      const [summary, quote] = await Promise.all([
+        yahooClient.quoteSummary(symbolId, { modules: SCORE_SUMMARY_MODULES }),
+        yahooClient.quote(symbolId),
+      ])
+      return parseScoreInputs(summary, quote)
+    })
+    return attempted
   }
 
   private async _fetchWindow(
@@ -638,23 +647,24 @@ export class YahooAdapter implements MarketDataAdapter {
     period1: Date,
     period2: Date,
   ): Promise<Result<readonly Candle[], Error>> {
-    return from(() =>
-      this._withRetries(async () =>
-        parseChartResult(
-          await yahooClient.chart(symbolId, {
-            period1,
-            period2,
-            interval,
-            return: "array",
-          }),
-          symbolId,
-          timeframe,
-        ),
+    const attempted = await this._withRetries(async () =>
+      parseChartResult(
+        await yahooClient.chart(symbolId, {
+          period1,
+          period2,
+          interval,
+          return: "array",
+        }),
+        symbolId,
+        timeframe,
       ),
     )
+    return attempted
   }
 
-  private async _withRetries<T>(operation: () => Promise<T>): Promise<T> {
+  private async _withRetries<T, E>(
+    operation: () => Promise<Result<T, E>>,
+  ): Promise<Result<T, E | Error>> {
     return withRetries(operation, {
       timeoutMs: CALL_TIMEOUT_MS,
       maxAttempts: MAX_ATTEMPTS,

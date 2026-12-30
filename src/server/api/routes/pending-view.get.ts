@@ -1,3 +1,5 @@
+import { ok } from "super-result"
+
 import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 
@@ -6,8 +8,12 @@ export default {
   path: "/api/v1/pending-view",
   auth: "user",
   handler: async (ctx, route) => {
-    const userId = await route.userId()
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
     const view = await ctx.deps.pendingViewService.latest(userId)
-    return jsonResponse(200, view ?? null)
+    return ok(jsonResponse(200, view ?? null))
   },
 } satisfies RouteDefinition

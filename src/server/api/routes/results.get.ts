@@ -1,3 +1,5 @@
+import { ok } from "super-result"
+
 import type { ResultSummaryView } from "../../../shared/results.js"
 import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
@@ -8,11 +10,23 @@ export default {
   path: "/api/v1/results",
   auth: "caller",
   handler: async (ctx, route) => {
-    const { userId } = await route.caller()
-    const page = await ctx.deps.resultService.list(userId, route.page())
-    return jsonResponse(
-      200,
-      pageToWire(page, (item: ResultSummaryView) => item),
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
+    const pageResult = route.page()
+    if (!pageResult.ok) {
+      return pageResult
+    }
+    const page = pageResult.value
+    const servicePage = await ctx.deps.resultService.list(userId, page)
+    return ok(
+      jsonResponse(
+        200,
+        pageToWire(servicePage, (item: ResultSummaryView) => item),
+      ),
     )
   },
 } satisfies RouteDefinition

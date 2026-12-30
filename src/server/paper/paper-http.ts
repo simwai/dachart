@@ -4,6 +4,8 @@ import {
   createPaperInstanceRequestSchema,
   updatePaperInstanceRequestSchema,
 } from "../../shared/paper.js"
+import { err, ok, type Result } from "super-result"
+
 import { verifyAccessToken } from "../auth/token.js"
 import { HttpProblem, problemFromUnknown, type ProblemDetails } from "../errors.js"
 import type { PaperService } from "./paper-service.js"
@@ -30,29 +32,32 @@ function problemResponse(c: Context, problem: ProblemDetails): Response {
   })
 }
 
-async function requireUserId(deps: PaperHttpDependencies, c: Context): Promise<number> {
+async function requireUserId(
+  deps: PaperHttpDependencies,
+  c: Context,
+): Promise<Result<number, HttpProblem>> {
   const header = c.req.header("authorization")
   if (header === undefined || !header.startsWith("Bearer ")) {
-    throw new HttpProblem(401, "Missing Token", "An Authorization bearer token is required.")
+    return err(new HttpProblem(401, "Missing Token", "An Authorization bearer token is required."))
   }
   const verified = await verifyAccessToken(deps.jwtSecret, header.slice("Bearer ".length))
   if (!verified.ok) {
-    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
+    return err(new HttpProblem(401, "Invalid Token", "The access token is invalid or expired."))
   }
-  return verified.value
+  return ok(verified.value)
 }
 
 const MAX_BODY_BYTES = 65_536
 
-async function readJsonBody(c: Context): Promise<unknown> {
+async function readJsonBody(c: Context): Promise<Result<unknown, HttpProblem>> {
   const text = await c.req.text()
   if (text.length > MAX_BODY_BYTES) {
-    throw new HttpProblem(413, "Body Too Large", "The request body exceeds the size limit.")
+    return err(new HttpProblem(413, "Body Too Large", "The request body exceeds the size limit."))
   }
   try {
-    return JSON.parse(text) as unknown
+    return ok(JSON.parse(text) as unknown)
   } catch {
-    throw new HttpProblem(400, "Invalid JSON", "The request body is not valid JSON.")
+    return err(new HttpProblem(400, "Invalid JSON", "The request body is not valid JSON."))
   }
 }
 
@@ -74,13 +79,24 @@ export function createPaperApp(deps: PaperHttpDependencies): Hono {
   )
 
   app.post("/api/v1/paper/instances", async (c) => {
-    const userId = await requireUserId(deps, c)
-    const parsed = createPaperInstanceRequestSchema.safeParse(await readJsonBody(c))
+    const userIdResult = await requireUserId(deps, c)
+    if (!userIdResult.ok) {
+      return problemResponse(c, userIdResult.error.toProblem(c.req.path))
+    }
+    const userId = userIdResult.value
+    const bodyResult = await readJsonBody(c)
+    if (!bodyResult.ok) {
+      return problemResponse(c, bodyResult.error.toProblem(c.req.path))
+    }
+    const parsed = createPaperInstanceRequestSchema.safeParse(bodyResult.value)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with a scriptId, symbolId, source, timeframe and optional inputs and properties.",
+      return problemResponse(
+        c,
+        new HttpProblem(
+          400,
+          "Invalid Body",
+          "Expected a JSON object with a scriptId, symbolId, source, timeframe and optional inputs and properties.",
+        ).toProblem(c.req.path),
       )
     }
     const result = await deps.service.create(userId, parsed.data)
@@ -91,7 +107,11 @@ export function createPaperApp(deps: PaperHttpDependencies): Hono {
   })
 
   app.get("/api/v1/paper/instances", async (c) => {
-    const userId = await requireUserId(deps, c)
+    const userIdResult = await requireUserId(deps, c)
+    if (!userIdResult.ok) {
+      return problemResponse(c, userIdResult.error.toProblem(c.req.path))
+    }
+    const userId = userIdResult.value
     const { instances, aggregates } = await deps.service.list(userId)
     return jsonResponse(200, {
       data: instances,
@@ -101,7 +121,11 @@ export function createPaperApp(deps: PaperHttpDependencies): Hono {
   })
 
   app.get("/api/v1/paper/instances/:id", async (c) => {
-    const userId = await requireUserId(deps, c)
+    const userIdResult = await requireUserId(deps, c)
+    if (!userIdResult.ok) {
+      return problemResponse(c, userIdResult.error.toProblem(c.req.path))
+    }
+    const userId = userIdResult.value
     const result = await deps.service.detail(userId, c.req.param("id"))
     if (!result.ok) {
       return problemResponse(c, result.error.toProblem(c.req.path))
@@ -110,7 +134,11 @@ export function createPaperApp(deps: PaperHttpDependencies): Hono {
   })
 
   app.get("/api/v1/paper/instances/:id/export.csv", async (c) => {
-    const userId = await requireUserId(deps, c)
+    const userIdResult = await requireUserId(deps, c)
+    if (!userIdResult.ok) {
+      return problemResponse(c, userIdResult.error.toProblem(c.req.path))
+    }
+    const userId = userIdResult.value
     const result = await deps.service.exportCsv(userId, c.req.param("id"))
     if (!result.ok) {
       return problemResponse(c, result.error.toProblem(c.req.path))
@@ -125,13 +153,24 @@ export function createPaperApp(deps: PaperHttpDependencies): Hono {
   })
 
   app.patch("/api/v1/paper/instances/:id", async (c) => {
-    const userId = await requireUserId(deps, c)
-    const parsed = updatePaperInstanceRequestSchema.safeParse(await readJsonBody(c))
+    const userIdResult = await requireUserId(deps, c)
+    if (!userIdResult.ok) {
+      return problemResponse(c, userIdResult.error.toProblem(c.req.path))
+    }
+    const userId = userIdResult.value
+    const bodyResult = await readJsonBody(c)
+    if (!bodyResult.ok) {
+      return problemResponse(c, bodyResult.error.toProblem(c.req.path))
+    }
+    const parsed = updatePaperInstanceRequestSchema.safeParse(bodyResult.value)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with optional inputs and properties.",
+      return problemResponse(
+        c,
+        new HttpProblem(
+          400,
+          "Invalid Body",
+          "Expected a JSON object with optional inputs and properties.",
+        ).toProblem(c.req.path),
       )
     }
     const result = await deps.service.update(userId, c.req.param("id"), parsed.data)
@@ -145,7 +184,11 @@ export function createPaperApp(deps: PaperHttpDependencies): Hono {
   // the resumed event, so the two routes share one implementation.
   for (const action of ["start", "pause", "resume", "stop"] as const) {
     app.post(`/api/v1/paper/instances/:id/${action}`, async (c) => {
-      const userId = await requireUserId(deps, c)
+      const userIdResult = await requireUserId(deps, c)
+      if (!userIdResult.ok) {
+        return problemResponse(c, userIdResult.error.toProblem(c.req.path))
+      }
+      const userId = userIdResult.value
       const result = await deps.service[action === "resume" ? "start" : action](
         userId,
         c.req.param("id"),
@@ -158,7 +201,11 @@ export function createPaperApp(deps: PaperHttpDependencies): Hono {
   }
 
   app.delete("/api/v1/paper/instances/:id", async (c) => {
-    const userId = await requireUserId(deps, c)
+    const userIdResult = await requireUserId(deps, c)
+    if (!userIdResult.ok) {
+      return problemResponse(c, userIdResult.error.toProblem(c.req.path))
+    }
+    const userId = userIdResult.value
     const result = await deps.service.remove(userId, c.req.param("id"))
     if (!result.ok) {
       return problemResponse(c, result.error.toProblem(c.req.path))

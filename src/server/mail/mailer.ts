@@ -100,11 +100,14 @@ class SmtpConnection {
     }
   }
 
-  async command(command: string, expected: readonly number[]): Promise<SmtpReply> {
+  async command(command: string, expected: readonly number[]): Promise<Result<SmtpReply, Error>> {
     this._socket.write(`${command}\r\n`)
-    const reply = await this.readReply()
-    if (!expected.includes(reply.code)) {
-      throw new Error(`SMTP command "${command.split(" ")[0]}" answered ${reply.code}`)
+    const reply = await from(() => this.readReply())
+    if (!reply.ok) {
+      return reply
+    }
+    if (!expected.includes(reply.value.code)) {
+      return err(new Error(`SMTP command "${command.split(" ")[0]}" answered ${reply.value.code}`))
     }
     return reply
   }
@@ -135,17 +138,19 @@ class SmtpConnection {
   }
 }
 
-function openSocket(smtp: SmtpConfig): Promise<Socket | TLSSocket> {
-  return new Promise((resolve, reject) => {
-    const socket = smtp.secure
-      ? tlsConnect({ host: smtp.host, port: smtp.port, servername: smtp.host })
-      : netConnect({ host: smtp.host, port: smtp.port })
-    const event = smtp.secure ? "secureConnect" : "connect"
-    socket.once(event, () => {
-      resolve(socket)
-    })
-    socket.once("error", reject)
-  })
+function openSocket(smtp: SmtpConfig): Promise<Result<Socket | TLSSocket, Error>> {
+  return from(
+    new Promise<Socket | TLSSocket>((resolve, reject) => {
+      const socket = smtp.secure
+        ? tlsConnect({ host: smtp.host, port: smtp.port, servername: smtp.host })
+        : netConnect({ host: smtp.host, port: smtp.port })
+      const event = smtp.secure ? "secureConnect" : "connect"
+      socket.once(event, () => {
+        resolve(socket)
+      })
+      socket.once("error", reject)
+    }),
+  )
 }
 
 function base64(value: string): string {
@@ -178,66 +183,111 @@ export class SmtpMailer implements Mailer {
   }
 
   async send(mail: OutgoingMail): Promise<Result<void, Error>> {
-    const attempted = await from(() => this._deliver(mail))
-    return attempted.ok ? ok(undefined) : err(attempted.error)
+    return this._deliver(mail)
   }
 
-  private async _deliver(mail: OutgoingMail): Promise<void> {
-    const connection = new SmtpConnection(await openSocket(this._smtp))
+  private async _deliver(mail: OutgoingMail): Promise<Result<void, Error>> {
+    const socket = await openSocket(this._smtp)
+    if (!socket.ok) {
+      return socket
+    }
+    const connection = new SmtpConnection(socket.value)
     try {
-      const greeting = await connection.readReply()
-      if (greeting.code !== 220) {
-        throw new Error(`SMTP greeting answered ${greeting.code}`)
+      const greeting = await from(() => connection.readReply())
+      if (!greeting.ok) {
+        return greeting
       }
-      let capabilities = await this._ehlo(connection)
+      if (greeting.value.code !== 220) {
+        return err(new Error(`SMTP greeting answered ${greeting.value.code}`))
+      }
+      const firstEhlo = await this._ehlo(connection)
+      if (!firstEhlo.ok) {
+        return firstEhlo
+      }
+      let capabilities = firstEhlo.value
       if (!this._smtp.secure && capabilities.some((line) => line.includes("STARTTLS"))) {
-        await connection.command("STARTTLS", [220])
+        const started = await connection.command("STARTTLS", [220])
+        if (!started.ok) {
+          return started
+        }
         connection.upgradeToTls(this._smtp.host)
-        capabilities = await this._ehlo(connection)
+        const secondEhlo = await this._ehlo(connection)
+        if (!secondEhlo.ok) {
+          return secondEhlo
+        }
+        capabilities = secondEhlo.value
       }
       if (this._smtp.user !== undefined && this._smtp.password !== undefined) {
-        await this._authenticate(connection, capabilities)
+        const authed = await this._authenticate(connection, capabilities)
+        if (!authed.ok) {
+          return authed
+        }
       }
-      await connection.command(`MAIL FROM:<${envelopeAddress(this._from)}>`, [250])
-      await connection.command(`RCPT TO:<${mail.to}>`, [250, 251])
-      await connection.command("DATA", [354])
+      const mailFrom = await connection.command(`MAIL FROM:<${envelopeAddress(this._from)}>`, [250])
+      if (!mailFrom.ok) {
+        return mailFrom
+      }
+      const rcpt = await connection.command(`RCPT TO:<${mail.to}>`, [250, 251])
+      if (!rcpt.ok) {
+        return rcpt
+      }
+      const data = await connection.command("DATA", [354])
+      if (!data.ok) {
+        return data
+      }
       connection.writeRaw(
         `From: ${this._from}\r\nTo: ${mail.to}\r\nSubject: ${mail.subject}\r\n` +
           `Content-Type: text/plain; charset=utf-8\r\n\r\n${mail.text.replace(/\r?\n/g, "\r\n")}\r\n.\r\n`,
       )
-      const accepted = await connection.readReply()
-      if (accepted.code !== 250) {
-        throw new Error(`SMTP message answered ${accepted.code}`)
+      const accepted = await from(() => connection.readReply())
+      if (!accepted.ok) {
+        return accepted
       }
-      await connection.command("QUIT", [221])
+      if (accepted.value.code !== 250) {
+        return err(new Error(`SMTP message answered ${accepted.value.code}`))
+      }
+      const quit = await connection.command("QUIT", [221])
+      if (!quit.ok) {
+        return quit
+      }
+      return ok(undefined)
     } finally {
       connection.close()
     }
   }
 
-  private async _ehlo(connection: SmtpConnection): Promise<readonly string[]> {
+  private async _ehlo(connection: SmtpConnection): Promise<Result<readonly string[], Error>> {
     const reply = await connection.command("EHLO dachart.local", [250])
-    return reply.lines
+    return reply.ok ? ok(reply.value.lines) : reply
   }
 
   private async _authenticate(
     connection: SmtpConnection,
     capabilities: readonly string[],
-  ): Promise<void> {
+  ): Promise<Result<void, Error>> {
     const user = this._smtp.user ?? ""
     const password = this._smtp.password ?? ""
     const authLine = capabilities.find((line) => line.includes("AUTH")) ?? ""
     if (authLine.includes("PLAIN")) {
-      await connection.command(`AUTH PLAIN ${base64(`\0${user}\0${password}`)}`, [235])
-      return
+      const plain = await connection.command(
+        `AUTH PLAIN ${base64(`\0${user}\0${password}`)}`,
+        [235],
+      )
+      return plain.ok ? ok(undefined) : plain
     }
     if (authLine.includes("LOGIN")) {
-      await connection.command("AUTH LOGIN", [334])
-      await connection.command(base64(user), [334])
-      await connection.command(base64(password), [235])
-      return
+      const started = await connection.command("AUTH LOGIN", [334])
+      if (!started.ok) {
+        return started
+      }
+      const userSent = await connection.command(base64(user), [334])
+      if (!userSent.ok) {
+        return userSent
+      }
+      const passwordSent = await connection.command(base64(password), [235])
+      return passwordSent.ok ? ok(undefined) : passwordSent
     }
-    throw new Error("SMTP server offers neither AUTH PLAIN nor AUTH LOGIN")
+    return err(new Error("SMTP server offers neither AUTH PLAIN nor AUTH LOGIN"))
   }
 }
 

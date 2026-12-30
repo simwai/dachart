@@ -1,3 +1,5 @@
+import { err, ok } from "super-result"
+
 import type { ScriptAccessResponse } from "../../../shared/share.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
@@ -11,11 +13,16 @@ export default {
   handler: async (ctx, route) => {
     const scriptId = route.pathId("id")
     if (scriptId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const { userId } = await route.caller()
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
     const level = await ctx.deps.scriptGrantService.accessLevel(scriptId, userId)
     const body: ScriptAccessResponse = { level }
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

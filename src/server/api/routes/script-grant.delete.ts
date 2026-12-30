@@ -1,5 +1,7 @@
+import { err, ok } from "super-result"
+
 import type { ScriptGrantView } from "../../../shared/share.js"
-import { jsonResponse, notFoundProblem, problemResponse } from "../http-problem.js"
+import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 
 export default {
@@ -10,14 +12,18 @@ export default {
     const scriptId = route.pathId("id")
     const grantId = route.pathId("grantId")
     if (scriptId === undefined || grantId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const userId = await route.userId()
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
     const result = await ctx.deps.scriptGrantService.revoke(userId, scriptId, grantId)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
     const body: ScriptGrantView = result.value
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

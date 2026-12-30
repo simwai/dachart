@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { publishShareSnapshotRequestSchema } from "../../../shared/share.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, notFoundProblem, problemResponse } from "../http-problem.js"
+import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import { MAX_SNAPSHOT_BODY_BYTES } from "../request-readers.js"
 import type { RouteDefinition } from "../route-context.js"
 
@@ -12,21 +14,32 @@ export default {
   handler: async (ctx, route) => {
     const layoutId = route.pathId("id")
     if (layoutId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const userId = await route.userId()
-    const parsed = publishShareSnapshotRequestSchema.safeParse(await route.jsonBody())
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = publishShareSnapshotRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Snapshot",
-        "The snapshot does not match the share snapshot contract.",
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Snapshot",
+          "The snapshot does not match the share snapshot contract.",
+        ),
       )
     }
     const result = await ctx.deps.shareService.publish(userId, layoutId, parsed.data)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return jsonResponse(200, { publishedAt: result.value.publishedAt })
+    return ok(jsonResponse(200, { publishedAt: result.value.publishedAt }))
   },
 } satisfies RouteDefinition

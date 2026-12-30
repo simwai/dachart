@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { pushSeriesRequestSchema, type SeriesPlotView } from "../../../shared/results.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import { MAX_SERIES_BODY_BYTES } from "../request-readers.js"
 import type { RouteDefinition } from "../route-context.js"
 
@@ -10,20 +12,28 @@ export default {
   auth: "caller",
   bodyLimit: MAX_SERIES_BODY_BYTES,
   handler: async (ctx, route) => {
-    const { userId } = await route.caller()
-    const parsed = pushSeriesRequestSchema.safeParse(await route.jsonBody())
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = pushSeriesRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Series Plot",
-        "The plot does not match the series contract.",
+      return err(
+        new HttpProblem(400, "Invalid Series Plot", "The plot does not match the series contract."),
       )
     }
     const result = await ctx.deps.seriesPlotService.create(userId, parsed.data)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    const body: SeriesPlotView = result.value
-    return jsonResponse(201, body)
+    const view: SeriesPlotView = result.value
+    return ok(jsonResponse(201, view))
   },
 } satisfies RouteDefinition

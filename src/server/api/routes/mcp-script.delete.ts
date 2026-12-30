@@ -1,4 +1,6 @@
-import { notFoundProblem, problemResponse } from "../http-problem.js"
+import { err, ok } from "super-result"
+
+import { notFoundProblem } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 
 // Script deletion is routed here, unlike result and layout deletion:
@@ -13,13 +15,18 @@ export default {
   handler: async (ctx, route) => {
     const scriptId = route.pathId("id")
     if (scriptId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const { userId } = await route.caller()
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
     const result = await ctx.deps.scriptService.remove(userId, scriptId)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return new Response(null, { status: 204 })
+    return ok(new Response(null, { status: 204 }))
   },
 } satisfies RouteDefinition

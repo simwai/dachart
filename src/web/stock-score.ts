@@ -1,3 +1,5 @@
+import { err, ok, type Result } from "super-result"
+
 import type {
   StockScoreCheckResult,
   StockScoreDimensionKey,
@@ -105,26 +107,35 @@ export function snowflakeGridPoints(fill: number): string {
 
 export function snowflakeAxes(
   dimensions: readonly StockScoreDimensionResult[],
-): readonly SnowflakeAxis[] {
+): Result<readonly SnowflakeAxis[], Error> {
   const byKey = new Map(dimensions.map((dimension) => [dimension.key, dimension]))
-  return SNOWFLAKE_AXIS_ORDER.map((key, index) => {
+  const axes: SnowflakeAxis[] = []
+  for (const [index, key] of SNOWFLAKE_AXIS_ORDER.entries()) {
     const dimension = byKey.get(key)
     if (dimension === undefined) {
-      throw new Error(`stock score dimension missing: ${key}`)
+      // The axis order is a constant of this module, so a dimension
+      // missing from the engine's list is an incomplete score, and an
+      // incomplete score has no honest snowflake to draw.
+      return err(new Error(`stock score dimension missing: ${key}`))
     }
     const fill = dimension.state === "scored" ? dimensionFill(dimension) : undefined
-    return {
+    axes.push({
       dimension,
       fill,
       outerPoint: pointAt(index, 1),
       point: fill === undefined ? undefined : pointAt(index, fill),
       labelPoint: SNOWFLAKE_LABEL_POINTS[key],
-    }
-  })
+    })
+  }
+  return ok(axes)
 }
 
 export function snowflakePolygonPoints(dimensions: readonly StockScoreDimensionResult[]): string {
-  const axes = snowflakeAxes(dimensions)
+  const axesResult = snowflakeAxes(dimensions)
+  if (!axesResult.ok) {
+    return ""
+  }
+  const axes = axesResult.value
   // Joining the neighbours of an unscored axis would draw a value the
   // engine never produced, so an incomplete score gets spokes instead
   // of a closed snowflake.

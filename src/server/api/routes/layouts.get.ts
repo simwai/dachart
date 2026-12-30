@@ -1,3 +1,5 @@
+import { ok } from "super-result"
+
 import type { LayoutListResponse } from "../../../shared/api-types.js"
 import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
@@ -8,9 +10,19 @@ export default {
   path: "/api/v1/layouts",
   auth: "caller",
   handler: async (ctx, route) => {
-    const { userId } = await route.caller()
-    const page = await ctx.deps.layoutService.list(userId, route.page())
-    const body: LayoutListResponse = pageToWire(page, layoutToWire)
-    return jsonResponse(200, body)
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
+    const pageResult = route.page()
+    if (!pageResult.ok) {
+      return pageResult
+    }
+    const page = pageResult.value
+    const servicePage = await ctx.deps.layoutService.list(userId, page)
+    const body: LayoutListResponse = pageToWire(servicePage, layoutToWire)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

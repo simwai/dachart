@@ -1,4 +1,5 @@
 import type { Context } from "hono"
+import { err, ok, type Result } from "super-result"
 
 import { REFRESH_TOKEN_TTL_SECONDS } from "../auth/refresh-token.js"
 import { verifyAccessToken } from "../auth/token.js"
@@ -54,19 +55,19 @@ export function readRefreshCookie(c: Context): string | undefined {
 export async function optionalUserId(
   deps: ApiDependencies,
   c: Context,
-): Promise<number | undefined> {
+): Promise<Result<number | undefined, HttpProblem>> {
   const header = c.req.header("authorization")
   if (header === undefined) {
-    return undefined
+    return ok(undefined)
   }
   if (!header.startsWith("Bearer ")) {
-    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
+    return err(new HttpProblem(401, "Invalid Token", "The access token is invalid or expired."))
   }
   const verified = await verifyAccessToken(deps.jwtSecret, header.slice("Bearer ".length))
   if (!verified.ok) {
-    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
+    return err(new HttpProblem(401, "Invalid Token", "The access token is invalid or expired."))
   }
-  return verified.value
+  return ok(verified.value)
 }
 
 export function clientKey(c: Context): string {
@@ -78,16 +79,19 @@ export function clientKey(c: Context): string {
   return first !== undefined && first !== "" ? first : "direct"
 }
 
-export async function requireUserId(deps: ApiDependencies, c: Context): Promise<number> {
+export async function requireUserId(
+  deps: ApiDependencies,
+  c: Context,
+): Promise<Result<number, HttpProblem>> {
   const header = c.req.header("authorization")
   if (header === undefined || !header.startsWith("Bearer ")) {
-    throw new HttpProblem(401, "Missing Token", "An Authorization bearer token is required.")
+    return err(new HttpProblem(401, "Missing Token", "An Authorization bearer token is required."))
   }
   const verified = await verifyAccessToken(deps.jwtSecret, header.slice("Bearer ".length))
   if (!verified.ok) {
-    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
+    return err(new HttpProblem(401, "Invalid Token", "The access token is invalid or expired."))
   }
-  return verified.value
+  return ok(verified.value)
 }
 
 export interface CallerIdentity {
@@ -101,22 +105,25 @@ export interface CallerIdentity {
 // because destructive routes (deleting results, managing tokens) stay
 // session-only -- a leaked API token must not be able to erase the
 // record it was created to write into.
-export async function requireCaller(deps: ApiDependencies, c: Context): Promise<CallerIdentity> {
+export async function requireCaller(
+  deps: ApiDependencies,
+  c: Context,
+): Promise<Result<CallerIdentity, HttpProblem>> {
   const header = c.req.header("authorization")
   if (header === undefined || !header.startsWith("Bearer ")) {
-    throw new HttpProblem(401, "Missing Token", "An Authorization bearer token is required.")
+    return err(new HttpProblem(401, "Missing Token", "An Authorization bearer token is required."))
   }
   const credential = header.slice("Bearer ".length)
   if (isApiToken(credential)) {
     const userId = await deps.apiTokenService.authenticate(credential)
     if (userId === undefined) {
-      throw new HttpProblem(401, "Invalid Token", "The API token is invalid or revoked.")
+      return err(new HttpProblem(401, "Invalid Token", "The API token is invalid or revoked."))
     }
-    return { userId, viaApiToken: true }
+    return ok({ userId, viaApiToken: true })
   }
   const verified = await verifyAccessToken(deps.jwtSecret, credential)
   if (!verified.ok) {
-    throw new HttpProblem(401, "Invalid Token", "The access token is invalid or expired.")
+    return err(new HttpProblem(401, "Invalid Token", "The access token is invalid or expired."))
   }
-  return { userId: verified.value, viaApiToken: false }
+  return ok({ userId: verified.value, viaApiToken: false })
 }

@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { updateAlertRequestSchema } from "../../../shared/api-types.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, notFoundProblem, problemResponse } from "../http-problem.js"
+import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 import { scriptAlertToWire } from "../wire-mappers.js"
 
@@ -11,17 +13,28 @@ export default {
   handler: async (ctx, route) => {
     const alertId = route.pathId("id")
     if (alertId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const userId = await route.userId()
-    const parsed = updateAlertRequestSchema.safeParse(await route.jsonBody())
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = updateAlertRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with an active flag.")
+      return err(
+        new HttpProblem(400, "Invalid Body", "Expected a JSON object with an active flag."),
+      )
     }
     const result = await ctx.deps.scriptAlertService.setActive(userId, alertId, parsed.data.active)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return jsonResponse(200, scriptAlertToWire(result.value))
+    return ok(jsonResponse(200, scriptAlertToWire(result.value)))
   },
 } satisfies RouteDefinition

@@ -151,8 +151,11 @@ export function ccxtSymbolHits(
   return hits.sort((a, b) => a.symbolId.localeCompare(b.symbolId))
 }
 
-async function withCcxtRetries<T>(exchangeId: string, operation: () => Promise<T>): Promise<T> {
-  return withRetries(operation, {
+async function withCcxtRetries<T>(
+  exchangeId: string,
+  operation: () => Promise<T>,
+): Promise<Result<T, Error>> {
+  return withRetries(() => from(operation), {
     timeoutMs: CALL_TIMEOUT_MS,
     maxAttempts: MAX_ATTEMPTS,
     retryDelayMs: RETRY_DELAY_MS,
@@ -271,8 +274,8 @@ export class CcxtAdapter implements MarketDataAdapter {
     // the cursor (an exchange ignoring `since`) ends the walk instead
     // of looping on the same page.
     for (let page = 0; page < MAX_PAGES; page += 1) {
-      const fetched = await from(() =>
-        this._withRetries(() => exchange.value.fetchOHLCV(symbolId, timeframe, cursor, PAGE_LIMIT)),
+      const fetched = await this._withRetries(() =>
+        exchange.value.fetchOHLCV(symbolId, timeframe, cursor, PAGE_LIMIT),
       )
       if (!fetched.ok) {
         return fetched
@@ -336,8 +339,8 @@ export class CcxtAdapter implements MarketDataAdapter {
     let cursor = Math.floor((endMs - wanted * step) / step) * step
     const candles: Candle[] = []
     for (let page = 0; page < MAX_PAGES; page += 1) {
-      const fetched = await from(() =>
-        this._withRetries(() => exchange.value.fetchOHLCV(symbolId, timeframe, cursor, PAGE_LIMIT)),
+      const fetched = await this._withRetries(() =>
+        exchange.value.fetchOHLCV(symbolId, timeframe, cursor, PAGE_LIMIT),
       )
       if (!fetched.ok) {
         return fetched
@@ -394,10 +397,8 @@ export class CcxtAdapter implements MarketDataAdapter {
     const points: FundingRatePoint[] = []
     let cursor = sinceMs
     for (let page = 0; page < FUNDING_MAX_PAGES; page += 1) {
-      const fetched = await from(() =>
-        this._withRetries(() =>
-          exchange.value.fetchFundingRateHistory(symbolId, cursor, FUNDING_PAGE_LIMIT),
-        ),
+      const fetched = await this._withRetries(() =>
+        exchange.value.fetchFundingRateHistory(symbolId, cursor, FUNDING_PAGE_LIMIT),
       )
       if (!fetched.ok) {
         return fetched
@@ -501,7 +502,7 @@ export class CcxtAdapter implements MarketDataAdapter {
     if (!exchange.ok) {
       return exchange
     }
-    const loaded = await from(() => this._withRetries(() => exchange.value.loadMarkets()))
+    const loaded = await this._withRetries(() => exchange.value.loadMarkets())
     if (!loaded.ok) {
       return loaded
     }
@@ -555,7 +556,7 @@ export class CcxtAdapter implements MarketDataAdapter {
     return ok(exchange)
   }
 
-  private async _withRetries<T>(operation: () => Promise<T>): Promise<T> {
+  private async _withRetries<T>(operation: () => Promise<T>): Promise<Result<T, Error>> {
     return withCcxtRetries(this._config.exchangeId, operation)
   }
 }

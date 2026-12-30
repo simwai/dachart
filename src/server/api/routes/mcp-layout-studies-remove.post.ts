@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { removeIndicatorRequestSchema, type McpLayoutDetailView } from "../../../shared/results.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 
 export default {
@@ -8,20 +10,32 @@ export default {
   path: "/api/v1/mcp/layout-studies/remove",
   auth: "caller",
   handler: async (ctx, route) => {
-    const { userId } = await route.caller()
-    const parsed = removeIndicatorRequestSchema.safeParse(await route.jsonBody())
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = removeIndicatorRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Indicator Request",
-        "Expected a JSON object with layoutId and studyId.",
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Indicator Request",
+          "Expected a JSON object with layoutId and studyId.",
+        ),
       )
     }
     const result = await ctx.deps.layoutManagementService.removeIndicator(userId, parsed.data)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    const body: McpLayoutDetailView = result.value
-    return jsonResponse(200, body)
+    const responseBody: McpLayoutDetailView = result.value
+    return ok(jsonResponse(200, responseBody))
   },
 } satisfies RouteDefinition

@@ -540,7 +540,11 @@ describe("stock score view model", () => {
     if (result.score === null) {
       throw new Error("AAPL score missing")
     }
-    const axes = snowflakeAxes(result.score.dimensions)
+    const axesResult = snowflakeAxes(result.score.dimensions)
+    if (!axesResult.ok) {
+      throw new Error("AAPL axes missing")
+    }
+    const axes = axesResult.value
     expect(axes.map((axis) => axis.dimension.key)).toEqual([
       "valuation",
       "growth",
@@ -567,9 +571,11 @@ describe("stock score view model", () => {
     if (result.score === null) {
       throw new Error("synthetic score missing")
     }
-    const dividend = snowflakeAxes(result.score.dimensions).find(
-      (axis) => axis.dimension.key === "dividend",
-    )
+    const axesResult = snowflakeAxes(result.score.dimensions)
+    if (!axesResult.ok) {
+      throw new Error("synthetic axes missing")
+    }
+    const dividend = axesResult.value.find((axis) => axis.dimension.key === "dividend")
     expect(dividend?.fill).toBeUndefined()
     expect(dividend?.point).toBeUndefined()
     expect(snowflakePolygonPoints(result.score.dimensions)).toBe("")

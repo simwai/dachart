@@ -1,8 +1,10 @@
+import { err, ok } from "super-result"
+
 import type { DrawingsResponse } from "../../../shared/api-types.js"
 import { MAX_DRAWINGS_PER_LAYOUT } from "../../../shared/drawing.js"
 import { addDrawingRequestSchema, type AddDrawingRequest } from "../../../shared/results.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import { MAX_DRAWINGS_BODY_BYTES } from "../request-readers.js"
 import type { RouteDefinition } from "../route-context.js"
 import { drawingsToWire } from "../wire-mappers.js"
@@ -13,41 +15,51 @@ export default {
   auth: "caller",
   bodyLimit: MAX_DRAWINGS_BODY_BYTES,
   handler: async (ctx, route) => {
-    const { userId } = await route.caller()
-    const parsed = addDrawingRequestSchema.safeParse(await route.jsonBody())
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const { userId } = caller
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = addDrawingRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Drawing",
-        "The drawing does not match the drawing contract.",
+      return err(
+        new HttpProblem(400, "Invalid Drawing", "The drawing does not match the drawing contract."),
       )
     }
     const request: AddDrawingRequest = parsed.data
     const layoutId = Number(request.layoutId)
     if (!Number.isInteger(layoutId) || layoutId < 1) {
-      throw new HttpProblem(400, "Invalid Layout Id", "layoutId must be the id of a layout.")
+      return err(new HttpProblem(400, "Invalid Layout Id", "layoutId must be the id of a layout."))
     }
     const current = await ctx.deps.drawingService.get(userId, layoutId)
     if (!current.ok) {
-      return problemResponse(route.context, current.error.toProblem(route.context.req.path))
+      return current
     }
     if (current.value.drawings.some((drawing) => drawing.id === request.drawing.id)) {
-      throw new HttpProblem(409, "Drawing Exists", "A drawing with this id already exists.")
+      return err(new HttpProblem(409, "Drawing Exists", "A drawing with this id already exists."))
     }
     if (current.value.drawings.length >= MAX_DRAWINGS_PER_LAYOUT) {
-      throw new HttpProblem(
-        409,
-        "Drawing Limit Reached",
-        "The layout already holds the maximum number of drawings.",
+      return err(
+        new HttpProblem(
+          409,
+          "Drawing Limit Reached",
+          "The layout already holds the maximum number of drawings.",
+        ),
       )
     }
     const replaced = await ctx.deps.drawingService.replace(userId, layoutId, {
       drawings: [...current.value.drawings, request.drawing],
     })
     if (!replaced.ok) {
-      return problemResponse(route.context, replaced.error.toProblem(route.context.req.path))
+      return replaced
     }
-    const body: DrawingsResponse = drawingsToWire(replaced.value)
-    return jsonResponse(201, body)
+    const bodyResponse: DrawingsResponse = drawingsToWire(replaced.value)
+    return ok(jsonResponse(201, bodyResponse))
   },
 } satisfies RouteDefinition

@@ -1,3 +1,5 @@
+import { err, ok } from "super-result"
+
 import { parseCandleSource } from "../../../shared/candle.js"
 import type { CandleSeriesResponse } from "../../../shared/api-types.js"
 import { shareTokenSchema } from "../../../shared/share.js"
@@ -15,13 +17,17 @@ export default {
     const c = route.context
     const token = shareTokenSchema.safeParse(c.req.param("token"))
     if (!token.success) {
-      throw shareNotFound()
+      return err(shareNotFound())
     }
     const panes = await ctx.deps.shareService.resolvePanes(token.data)
     if (panes === undefined) {
-      throw shareNotFound()
+      return err(shareNotFound())
     }
-    const symbolId = readSymbolId(c)
+    const symbolIdResult = readSymbolId(c)
+    if (!symbolIdResult.ok) {
+      return symbolIdResult
+    }
+    const symbolId = symbolIdResult.value
     const sourceRaw = c.req.query("source")
     const timeframe = c.req.query("timeframe") ?? ""
     // A share token reads candles for its own layout's panes only:
@@ -34,27 +40,31 @@ export default {
         (sourceRaw === undefined || entry.source === sourceRaw),
     )
     if (pane === undefined) {
-      throw shareNotFound()
+      return err(shareNotFound())
     }
     const limitRaw = Number(c.req.query("limit") ?? "500")
     const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 1000 ? limitRaw : 500
     if (pane.source === "yahoo") {
       const result = await ctx.deps.candleStore.stockHistory(symbolId, timeframe, limit)
       if (!result.ok) {
-        throw new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer.")
+        return err(
+          new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer."),
+        )
       }
       const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
-      return jsonResponse(200, body)
+      return ok(jsonResponse(200, body))
     }
     const source = parseCandleSource(pane.source)
     if (source === undefined || source === "yahoo") {
-      throw shareNotFound()
+      return err(shareNotFound())
     }
     const result = await ctx.deps.candleStore.cryptoHistory(symbolId, timeframe, limit, source)
     if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "The crypto data source did not answer.")
+      return err(
+        new HttpProblem(502, "Upstream Unavailable", "The crypto data source did not answer."),
+      )
     }
     const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition
