@@ -2,14 +2,21 @@
 import {
   PhArrowClockwise,
   PhArrowCounterClockwise,
+  PhArrowRight,
   PhArrowUpRight,
+  PhArrowsOutLineHorizontal,
   PhBroom,
   PhCursor,
   PhEraser,
   PhLineSegment,
+  PhLineVertical,
   PhMagnet,
+  PhMinus,
   PhPencilSimple,
   PhPercent,
+  PhRows,
+  PhSquare,
+  PhTextT,
   PhTrash,
   PhTrendDown,
   PhTrendUp,
@@ -120,6 +127,46 @@ onUnmounted(_disarmRemoveAll)
       @click="drawing.setTool('ray')"
     />
     <AppButton
+      :icon="PhArrowsOutLineHorizontal"
+      :tooltip="t('tools.drawing.extendedLine')"
+      :active="drawing.tool === 'extended-line'"
+      variant="ghost"
+      testid="draw-tool-extended-line"
+      @click="drawing.setTool('extended-line')"
+    />
+    <AppButton
+      :icon="PhMinus"
+      :tooltip="t('tools.drawing.horizontalLine')"
+      :active="drawing.tool === 'horizontal-line'"
+      variant="ghost"
+      testid="draw-tool-horizontal-line"
+      @click="drawing.setTool('horizontal-line')"
+    />
+    <AppButton
+      :icon="PhArrowRight"
+      :tooltip="t('tools.drawing.horizontalRay')"
+      :active="drawing.tool === 'horizontal-ray'"
+      variant="ghost"
+      testid="draw-tool-horizontal-ray"
+      @click="drawing.setTool('horizontal-ray')"
+    />
+    <AppButton
+      :icon="PhLineVertical"
+      :tooltip="t('tools.drawing.verticalLine')"
+      :active="drawing.tool === 'vertical-line'"
+      variant="ghost"
+      testid="draw-tool-vertical-line"
+      @click="drawing.setTool('vertical-line')"
+    />
+    <AppButton
+      :icon="PhRows"
+      :tooltip="t('tools.drawing.channel')"
+      :active="drawing.tool === 'parallel-channel'"
+      variant="ghost"
+      testid="draw-tool-channel"
+      @click="drawing.setTool('parallel-channel')"
+    />
+    <AppButton
       :icon="PhPercent"
       :tooltip="t('tools.drawing.fib')"
       :active="drawing.tool === 'fib'"
@@ -142,6 +189,22 @@ onUnmounted(_disarmRemoveAll)
       variant="ghost"
       testid="draw-tool-position-short"
       @click="drawing.setTool('position-short')"
+    />
+    <AppButton
+      :icon="PhSquare"
+      :tooltip="t('tools.drawing.rectangle')"
+      :active="drawing.tool === 'rectangle'"
+      variant="ghost"
+      testid="draw-tool-rectangle"
+      @click="drawing.setTool('rectangle')"
+    />
+    <AppButton
+      :icon="PhTextT"
+      :tooltip="t('tools.drawing.text')"
+      :active="drawing.tool === 'text'"
+      variant="ghost"
+      testid="draw-tool-text"
+      @click="drawing.setTool('text')"
     />
     <AppButton
       :icon="PhPencilSimple"

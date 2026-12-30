@@ -46,6 +46,7 @@ interface SmtpReply {
 class SmtpConnection {
   private _socket: Socket | TLSSocket
   private _buffer = ""
+  private _lines: string[] = []
   private _waiters: ((text: string) => void)[] = []
 
   constructor(socket: Socket | TLSSocket) {
@@ -64,9 +65,14 @@ class SmtpConnection {
       while (index >= 0) {
         const line = this._buffer.slice(0, index)
         this._buffer = this._buffer.slice(index + 2)
+        // A multi-line reply can arrive in one chunk while only one
+        // read is pending; lines without a waiter are queued, never
+        // dropped, or the rest of the reply would never be seen.
         const waiter = this._waiters.shift()
         if (waiter !== undefined) {
           waiter(line)
+        } else {
+          this._lines.push(line)
         }
         index = this._buffer.indexOf("\r\n")
       }
@@ -77,6 +83,7 @@ class SmtpConnection {
     const secured = tlsConnect({ socket: this._socket, servername: host })
     this._socket = secured
     this._buffer = ""
+    this._lines = []
     this._attach()
   }
 
@@ -111,6 +118,10 @@ class SmtpConnection {
   }
 
   private _readLine(): Promise<string> {
+    const queued = this._lines.shift()
+    if (queued !== undefined) {
+      return Promise.resolve(queued)
+    }
     const buffered = this._buffer.indexOf("\r\n")
     if (buffered >= 0) {
       const line = this._buffer.slice(0, buffered)
@@ -139,6 +150,16 @@ function openSocket(smtp: SmtpConfig): Promise<Socket | TLSSocket> {
 
 function base64(value: string): string {
   return Buffer.from(value, "utf8").toString("base64")
+}
+
+/**
+ * The envelope sender for MAIL FROM: the bare address inside the
+ * configured From value. The From header may carry a display name
+ * ("DaChart <no-reply@…>"), which the envelope must never contain.
+ */
+export function envelopeAddress(from: string): string {
+  const bracketed = /<([^<>]+)>/.exec(from)
+  return (bracketed?.[1] ?? from).trim()
 }
 
 /**
@@ -177,7 +198,7 @@ export class SmtpMailer implements Mailer {
       if (this._smtp.user !== undefined && this._smtp.password !== undefined) {
         await this._authenticate(connection, capabilities)
       }
-      await connection.command(`MAIL FROM:<${this._from}>`, [250])
+      await connection.command(`MAIL FROM:<${envelopeAddress(this._from)}>`, [250])
       await connection.command(`RCPT TO:<${mail.to}>`, [250, 251])
       await connection.command("DATA", [354])
       connection.writeRaw(

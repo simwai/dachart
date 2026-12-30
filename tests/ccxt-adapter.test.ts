@@ -242,11 +242,11 @@ describe("CcxtAdapter against the MarketDataAdapter contract", () => {
   })
 
   it("rejects a timeframe the contract does not serve", async () => {
-    const result = await adapter("bitget").fetchCandles("BTC/USDT", "2h", 10)
+    const result = await adapter("bitget").fetchCandles("BTC/USDT", "7m", 10)
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
-      expect(result.error.message).toContain("2h")
+      expect(result.error.message).toContain("7m")
     }
   })
 

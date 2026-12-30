@@ -1,5 +1,16 @@
-import type { PinePoint, PineSeriesView } from "../../shared/pine.js"
+import type { PinePoint, PineRunResult, PineSeriesView } from "../../shared/pine.js"
 import { formatNumber } from "../i18n"
+
+/**
+ * The first hard error a run reported, as the legend shows it. A run
+ * that fails still applies — with empty series — so without this the
+ * instance sits on the chart looking merely blank and every restore
+ * fails the same silent way; the badge is the terminal state the
+ * error lands in.
+ */
+export function firstStudyError(result: PineRunResult): string | undefined {
+  return result.errors.find((error) => error.severity === "error")?.message
+}
 
 /** One plot value as a pane legend shows it: text in the plot's colour. */
 export interface StudyLegendValue {

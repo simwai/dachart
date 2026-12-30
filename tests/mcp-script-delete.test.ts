@@ -16,6 +16,9 @@ import { BybitAdapter } from "../src/server/data/bybit-adapter.js"
 import { CandleStore } from "../src/server/data/candle-store.js"
 import { FundingStore } from "../src/server/data/funding-store.js"
 import { LiveStream } from "../src/server/data/live-stream.js"
+import { StockFundamentalsService } from "../src/server/data/stock-fundamentals-service.js"
+import { StockOwnershipService } from "../src/server/data/stock-ownership-service.js"
+import { StockScoreService } from "../src/server/data/stock-score-service.js"
 import { SymbolSearchService } from "../src/server/data/symbol-search-service.js"
 import { YahooAdapter } from "../src/server/data/yahoo-adapter.js"
 import {
@@ -102,6 +105,9 @@ beforeAll(async () => {
     passwordResetService: new PasswordResetService(db, authService, new LogMailer()),
     feedbackService: new FeedbackService(db),
     roadmapService: new RoadmapService(db),
+    stockFundamentalsService: new StockFundamentalsService(new YahooAdapter()),
+    stockScoreService: new StockScoreService(new YahooAdapter()),
+    stockOwnershipService: new StockOwnershipService(new YahooAdapter()),
     publicBaseUrl: undefined,
     jwtSecret: "test-secret",
   })

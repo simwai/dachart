@@ -180,7 +180,6 @@ function buildPaneModel(pane: PublishedPane): PaneModel {
           ? render.openPosition
           : undefined
       return buildTradeMarkersFromParts(render.meta, trades, openPosition, {
-        showExitLabels: study.showOrderLabels === true,
         candles: render.candles,
         drawings: render.drawings,
       })
@@ -267,13 +266,13 @@ onUnmounted(() => {
           class="h-5 w-auto shrink-0"
           data-testid="share-brand-mark"
         />
-        <span class="text-[15px] font-semibold tracking-tight">DaChart</span>
+        <span class="text-title font-semibold tracking-display">DaChart</span>
       </span>
-      <span v-if="_view" class="min-w-0 truncate text-[13px] text-muted">
+      <span v-if="_view" class="min-w-0 truncate text-body text-muted">
         {{ _view.layoutName }}
       </span>
       <span
-        class="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted"
+        class="rounded-full border border-border px-2 py-0.5 text-caption text-muted"
         data-testid="share-readonly-badge"
       >
         {{ t("share.readOnly") }}
@@ -281,7 +280,7 @@ onUnmounted(() => {
       <span class="flex-1" />
       <a
         href="/"
-        class="rounded-md bg-accent px-2.5 py-1.5 text-[13px] font-medium text-white"
+        class="rounded-md bg-accent px-2.5 py-1.5 text-body font-medium text-white"
         data-testid="share-open-app"
       >
         {{ t("share.openApp") }}
@@ -290,8 +289,8 @@ onUnmounted(() => {
 
     <main v-if="_failed" class="flex flex-1 items-center justify-center p-6">
       <div class="max-w-sm text-center" data-testid="share-error">
-        <p class="text-[15px] font-medium">{{ t("share.linkInactiveTitle") }}</p>
-        <p class="mt-1 text-[13px] text-muted">
+        <p class="text-title font-medium">{{ t("share.linkInactiveTitle") }}</p>
+        <p class="mt-1 text-body text-muted">
           {{ t("share.linkInactiveBody") }}
         </p>
       </div>
@@ -311,14 +310,14 @@ onUnmounted(() => {
           class="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-surface"
           :data-testid="`chart-pane-${paneIndex}`"
         >
-          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 pt-1.5 text-[12px]">
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 pt-1.5 text-label">
             <span class="font-medium">{{ model.pane.symbolId }}</span>
             <span class="text-muted">{{ model.pane.timeframe }} · {{ model.pane.source }}</span>
           </div>
           <div
             v-for="legend in model.legends"
             :key="legend.study.instanceId"
-            class="flex items-center gap-1 px-2 pt-0.5 text-[11px] text-muted"
+            class="flex items-center gap-1 px-2 pt-0.5 text-caption text-muted"
             :data-testid="`study-legend-${legend.study.instanceId}`"
           >
             <span class="max-w-[45%] min-w-0 shrink-0 truncate">
@@ -385,13 +384,13 @@ onUnmounted(() => {
         />
       </template>
 
-      <footer class="px-1 pt-1 pb-2 text-[12px] text-muted">
+      <footer class="px-1 pt-1 pb-2 text-label text-muted">
         {{ t("share.footer", { date: _publishedLabel }) }}
       </footer>
     </main>
 
     <main v-else class="flex flex-1 items-center justify-center p-6">
-      <p class="text-[13px] text-muted" role="status">{{ t("share.loading") }}</p>
+      <p class="text-body text-muted" role="status">{{ t("share.loading") }}</p>
     </main>
   </div>
 </template>

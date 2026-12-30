@@ -7,7 +7,7 @@ import {
   type PineRunResult,
 } from "../src/shared/pine.js"
 import { buildConsoleModel } from "../src/web/pine/pine-console.js"
-import { runPineScript } from "../src/web/pine/pine-runner.js"
+import { runPineScript } from "../src/shared/pine-runner.js"
 
 function candles(count: number): PineCandle[] {
   return Array.from({ length: count }, (_, index) => ({

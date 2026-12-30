@@ -26,7 +26,7 @@ export interface StrategyMetrics {
   /** False when the timeframe is unknown and the ratios are per-bar. */
   readonly ratiosAnnualised: boolean
   readonly calmarRatio: number | undefined
-  /** Always a number: STERN scores an unscoreable run as 0, by design. */
+  /** Always a number: STERN's signed scale (-100..100) uses 0 for runs too thin to score. */
   readonly sternScore: number
   readonly buyAndHoldReturnPct: number | undefined
 }
@@ -137,16 +137,18 @@ function equityCalmar(
   return annualised / drawdownFraction
 }
 
-// STERN, ported line for line from the authoritative definition in
-// Simon's perplexity-prompts system (prompt-system/01-personas.md,
-// "Performance Metric -- STERN preferred"): a 0-100 score combining
-// CAGR over downside deviation, a survival penalty for drawdown depth
-// and ulcer index, and a confidence term that grows with the trade
-// count. Every reference parameter keeps its default (mdd_ref 0.10,
-// ui_ref 0.04, lambda 1.0, MAR 0, 365 periods per year, minimum 20
-// trades), and every "cannot score" case returns 0.0 exactly as the
-// reference does -- 0 is the score's own unscoreable value, never a
-// fallback to another metric.
+// STERN, ported from the canonical signed definition in Simon's
+// MuZero project (src/metrics/stern.py, "Survival-Adjusted Return
+// Metric"): a -100..100 score combining CAGR over downside deviation,
+// a survival penalty for drawdown depth and ulcer index, and a
+// confidence term that grows with the trade count. The sign carries
+// the verdict, because a scale that parks every failure at 0 cannot
+// rank failures against each other: losing runs score below zero in
+// proportion to their worst drawdown, and ruin or corrupt data scores
+// the floor. Every reference parameter keeps its default (mdd_ref
+// 0.10, ui_ref 0.04, lambda 1.0, MAR 0, 365 periods per year, minimum
+// 20 trades); the cases that stay 0 are the ones with too little data
+// to judge, never a fallback to another metric.
 const STERN_MDD_REF = 0.1
 const STERN_UI_REF = 0.04
 const STERN_LAMBDA = 1.0
@@ -163,8 +165,10 @@ export function computeSternScore(
     return 0
   }
   const returns = pnls.map((pnl) => pnl / riskCapital)
+  // Corrupt data is a failed run, not an unscored one: the floor keeps
+  // a broken stream from masquerading as a neutral 0 in any ranking.
   if (!returns.every((value) => Number.isFinite(value))) {
-    return 0
+    return -100
   }
   if (n < STERN_MIN_TRADES) {
     return 0
@@ -174,16 +178,11 @@ export function computeSternScore(
   if (sigmaDownside < 1e-8) {
     return 0
   }
-  // A single period that wipes out the capital ends the run's story;
-  // the reference treats it as ruin and refuses the score.
+  // A single period that wipes out the capital is the worst outcome
+  // the scale can express, so ruin sits at the floor rather than
+  // outside the scale.
   if (returns.some((value) => 1 + value <= 0)) {
-    return 0
-  }
-  const totalEquity = Math.exp(sum(returns.map((value) => Math.log1p(value))))
-  const years = n / STERN_PERIODS_PER_YEAR
-  const cagr = years > 0 ? totalEquity ** (1 / years) - 1 : 0
-  if (cagr <= 0) {
-    return 0
+    return -100
   }
   let equity = 1
   let peak = Number.NEGATIVE_INFINITY
@@ -200,10 +199,19 @@ export function computeSternScore(
     }
     drawdownSquares += drawdown ** 2
   }
+  const confidence = 1 / (1 + Math.exp(-0.1 * (n - STERN_MIN_TRADES)))
+  const totalEquity = Math.exp(sum(returns.map((value) => Math.log1p(value))))
+  const years = n / STERN_PERIODS_PER_YEAR
+  const cagr = years > 0 ? totalEquity ** (1 / years) - 1 : 0
+  if (cagr <= 0) {
+    // A losing run still gets ranked: by its worst drawdown against
+    // the reference depth, tempered by confidence so a thin sample
+    // cannot reach the floor on a fluke.
+    return Math.min(Math.max(-(maxDrawdown / STERN_MDD_REF) * confidence * 20, -100), 0)
+  }
   const ulcerIndex = Math.sqrt(drawdownSquares / n)
   const survivalPenalty =
     1 + maxDrawdown / STERN_MDD_REF + STERN_LAMBDA * (ulcerIndex / STERN_UI_REF)
-  const confidence = 1 / (1 + Math.exp(-0.1 * (n - STERN_MIN_TRADES)))
   const rawScore = (cagr / sigmaDownside) * (1 / survivalPenalty) * confidence
   if (!Number.isFinite(rawScore) || rawScore <= 0) {
     return 0

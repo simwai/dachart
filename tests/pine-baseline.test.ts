@@ -24,7 +24,7 @@ import type { RenderSeries, SimResult } from "openpinescript"
 import { beforeAll, describe, expect, it } from "vitest"
 
 import { PINE_PROTOCOL_VERSION, type PinePoint, type PineRunResult } from "../src/shared/pine.js"
-import { runPineScript } from "../src/web/pine/pine-runner.js"
+import { runPineScript } from "../src/shared/pine-runner.js"
 
 const CORPUS_ROOT =
   process.env["DACHART_CORPUS_ROOT"] ??

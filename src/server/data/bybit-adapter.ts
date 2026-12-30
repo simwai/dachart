@@ -7,12 +7,43 @@ import ccxt, { type Exchange } from "ccxt"
 import { err, from, ok, type Result } from "super-result"
 
 import type { FundingRatePoint, SymbolHit } from "../../shared/api-types.js"
-import { timeframeMs, type Candle, type CandleSource } from "../../shared/candle.js"
+import {
+  resampleCandles,
+  timeframeMs,
+  type Candle,
+  type CandleSource,
+} from "../../shared/candle.js"
+import { withRetries } from "./async-helpers.js"
 import type { MarketDataAdapter } from "./market-data-adapter.js"
 import { rankSymbolHits } from "./symbol-matching.js"
 
 const FUNDING_PAGE_LIMIT = 200
 const FUNDING_MAX_PAGES = 60
+const CALL_TIMEOUT_MS = 30_000
+const MAX_ATTEMPTS = 3
+const RETRY_DELAY_MS = 500
+const OHLCV_PAGE_LIMIT = 1000
+
+// Ladder steps Bybit's API has no native interval for, built by
+// aggregating the next-lower native interval (the Yahoo adapter does
+// the same for its gaps). Without this, CCXT answers a 3h request
+// with an empty series and the chart reads as a market with no data.
+const AGGREGATED_FROM: Readonly<Record<string, string>> = {
+  "3h": "1h",
+}
+
+export function nativeBybitTimeframe(timeframe: string): string {
+  return AGGREGATED_FROM[timeframe] ?? timeframe
+}
+
+export function bybitCandlesForTimeframe(
+  nativeCandles: readonly Candle[],
+  timeframe: string,
+): readonly Candle[] {
+  return nativeBybitTimeframe(timeframe) === timeframe
+    ? nativeCandles
+    : resampleCandles(nativeCandles, timeframe)
+}
 
 const WS_PUBLIC_URLS = {
   spot: "wss://stream.bybit.com/v5/public/spot",
@@ -100,9 +131,15 @@ export class BybitAdapter implements MarketDataAdapter {
   private async _createRestExchange(): Promise<Result<Exchange, Error>> {
     // Proxy keys are only set when a proxy exists: CCXT's constructor type
     // rejects explicit undefined under exactOptionalPropertyTypes.
-    const options: { enableRateLimit: boolean; hostname: string; httpsProxy?: string } = {
+    const options: {
+      enableRateLimit: boolean
+      hostname: string
+      httpsProxy?: string
+      timeout: number
+    } = {
       enableRateLimit: true,
       hostname: this._config.hostname,
+      timeout: CALL_TIMEOUT_MS,
     }
     if (this._config.httpsProxy !== undefined) {
       options.httpsProxy = this._config.httpsProxy
@@ -115,6 +152,80 @@ export class BybitAdapter implements MarketDataAdapter {
     return ok(exchange)
   }
 
+  // Every OHLCV call runs under the shared timeout/retry policy: a
+  // silent upstream must surface as an error the caller can show, not
+  // as a request that hangs past the visitor's patience.
+  private async _fetchOhlcv(
+    exchange: Exchange,
+    symbolId: string,
+    timeframe: string,
+    since: number | undefined,
+    limit: number | undefined,
+  ): Promise<Result<readonly OhlcvRow[], Error>> {
+    return from(() =>
+      withRetries(
+        async () =>
+          (await exchange.fetchOHLCV(
+            toUnifiedSymbol(symbolId),
+            timeframe,
+            since,
+            limit,
+          )) as OhlcvRow[],
+        {
+          timeoutMs: CALL_TIMEOUT_MS,
+          maxAttempts: MAX_ATTEMPTS,
+          retryDelayMs: RETRY_DELAY_MS,
+          timeoutLabel: "bybit",
+          errorLabel: "bybit",
+        },
+      ),
+    )
+  }
+
+  // Forward-paged native candles from `sinceMs`: one exchange answer
+  // caps at 1000 bars, and an aggregated target (3h from 1h) needs
+  // three source bars per bar served.
+  private async _fetchNativeCandlesFrom(
+    exchange: Exchange,
+    symbolId: string,
+    nativeTimeframe: string,
+    sinceMs: number,
+    wanted: number,
+  ): Promise<Result<readonly Candle[], Error>> {
+    const step = timeframeMs(nativeTimeframe)
+    if (step === undefined) {
+      return err(new Error(`unknown timeframe ${nativeTimeframe}`))
+    }
+    const candles: Candle[] = []
+    let cursor = sinceMs
+    const pages = Math.ceil(wanted / OHLCV_PAGE_LIMIT)
+    for (let page = 0; page < pages; page += 1) {
+      const pageLimit = Math.min(OHLCV_PAGE_LIMIT, wanted - candles.length)
+      if (pageLimit <= 0) {
+        break
+      }
+      const fetched = await this._fetchOhlcv(exchange, symbolId, nativeTimeframe, cursor, pageLimit)
+      if (!fetched.ok) {
+        return fetched
+      }
+      if (fetched.value.length === 0) {
+        break
+      }
+      for (const row of fetched.value) {
+        const candle = toCandle(row, symbolId, nativeTimeframe)
+        if (candles.length === 0 || candle.timeMs > (candles[candles.length - 1]?.timeMs ?? 0)) {
+          candles.push(candle)
+        }
+      }
+      const last = candles[candles.length - 1]
+      if (last === undefined) {
+        break
+      }
+      cursor = last.timeMs + step
+    }
+    return ok(candles)
+  }
+
   async fetchCandles(
     symbolId: string,
     timeframe: string,
@@ -124,16 +235,32 @@ export class BybitAdapter implements MarketDataAdapter {
     if (!created.ok) {
       return created
     }
-    const fetched = await from(() =>
-      created.value.fetchOHLCV(toUnifiedSymbol(symbolId), timeframe, undefined, limit),
+    const nativeTimeframe = nativeBybitTimeframe(timeframe)
+    if (nativeTimeframe === timeframe) {
+      const fetched = await this._fetchOhlcv(created.value, symbolId, timeframe, undefined, limit)
+      if (!fetched.ok) {
+        return fetched
+      }
+      return ok(fetched.value.map((row) => toCandle(row, symbolId, timeframe)))
+    }
+    const nativeStep = timeframeMs(nativeTimeframe)
+    if (nativeStep === undefined) {
+      return err(new Error(`unknown timeframe ${nativeTimeframe}`))
+    }
+    const wanted = limit ?? 500
+    const sourceWanted = wanted * Math.round((timeframeMs(timeframe) ?? nativeStep) / nativeStep)
+    const sinceMs = Math.floor((Date.now() - sourceWanted * nativeStep) / nativeStep) * nativeStep
+    const native = await this._fetchNativeCandlesFrom(
+      created.value,
+      symbolId,
+      nativeTimeframe,
+      sinceMs,
+      sourceWanted,
     )
-    if (!fetched.ok) {
-      return fetched
+    if (!native.ok) {
+      return native
     }
-    return {
-      ok: true,
-      value: fetched.value.map((row) => toCandle(row, symbolId, timeframe)),
-    }
+    return ok(bybitCandlesForTimeframe(native.value, timeframe).slice(-wanted))
   }
 
   async fetchCandlesBefore(
@@ -153,16 +280,37 @@ export class BybitAdapter implements MarketDataAdapter {
     // One windowed call: the exchange serves bars from `since` forward,
     // so the window start is exactly one page before the end point.
     const sinceMs = endMs - limit * step
-    const fetched = await from(() =>
-      created.value.fetchOHLCV(toUnifiedSymbol(symbolId), timeframe, sinceMs, limit),
-    )
-    if (!fetched.ok) {
-      return fetched
+    const nativeTimeframe = nativeBybitTimeframe(timeframe)
+    if (nativeTimeframe === timeframe) {
+      const fetched = await this._fetchOhlcv(created.value, symbolId, timeframe, sinceMs, limit)
+      if (!fetched.ok) {
+        return fetched
+      }
+      const candles = fetched.value
+        .map((row) => toCandle(row, symbolId, timeframe))
+        .filter((candle) => candle.timeMs >= sinceMs && candle.timeMs + step <= endMs)
+      return ok(candles)
     }
-    const candles = fetched.value
-      .map((row) => toCandle(row, symbolId, timeframe))
-      .filter((candle) => candle.timeMs >= sinceMs && candle.timeMs + step <= endMs)
-    return ok(candles)
+    const nativeStep = timeframeMs(nativeTimeframe)
+    if (nativeStep === undefined) {
+      return err(new Error(`unknown timeframe ${nativeTimeframe}`))
+    }
+    const sourceWanted = limit * Math.round(step / nativeStep)
+    const native = await this._fetchNativeCandlesFrom(
+      created.value,
+      symbolId,
+      nativeTimeframe,
+      sinceMs,
+      sourceWanted,
+    )
+    if (!native.ok) {
+      return native
+    }
+    const closed = native.value.filter((candle) => candle.timeMs + nativeStep <= endMs)
+    const candles = bybitCandlesForTimeframe(closed, timeframe).filter(
+      (candle) => candle.timeMs >= sinceMs && candle.timeMs + step <= endMs,
+    )
+    return ok(candles.slice(-limit))
   }
 
   async fetchFundingHistory(

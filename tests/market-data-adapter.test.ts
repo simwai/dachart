@@ -117,17 +117,45 @@ function fakeCandle(source: CandleSource, timeMs: number, close: number): Candle
 }
 
 describe("YahooAdapter against the MarketDataAdapter contract", () => {
-  it("rejects the 4h timeframe Yahoo has no interval for, without calling Yahoo", async () => {
+  it("rejects a timeframe outside the ladder, without calling Yahoo", async () => {
     const adapter = new YahooAdapter()
     yahooStub.chartCalls = 0
 
-    const result = await adapter.fetchCandles("AAPL", "4h")
+    const result = await adapter.fetchCandles("AAPL", "7m")
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
-      expect(result.error.message).toContain("4h")
+      expect(result.error.message).toContain("7m")
     }
     expect(yahooStub.chartCalls).toBe(0)
+  })
+
+  it("serves 4h by aggregating Yahoo's 60m interval (Item K)", async () => {
+    const adapter = new YahooAdapter()
+    const base = Date.UTC(2026, 0, 5, 0)
+    yahooStub.chartPayload = {
+      quotes: [0, 1, 2, 3, 4].map((i) => ({
+        date: new Date(base + i * 3_600_000),
+        open: 100 + i,
+        high: 105 + i,
+        low: 99 + i,
+        close: 102 + i,
+        volume: 10,
+      })),
+    }
+
+    const result = await adapter.fetchCandles("AAPL", "4h")
+
+    expect(yahooStub.lastChartOptions?.interval).toBe("60m")
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value).toHaveLength(2)
+      expect(result.value[0]?.timeframe).toBe("4h")
+      expect(result.value[0]?.timeMs).toBe(base)
+      expect(result.value[0]?.close).toBe(105)
+      expect(result.value[0]?.volume).toBe(40)
+      expect(result.value[1]?.timeMs).toBe(base + 4 * 3_600_000)
+    }
   })
 
   it("serves 1h candles through Yahoo's 60m interval inside its retention window", async () => {
@@ -451,11 +479,11 @@ describe("CandleStore against fake MarketDataAdapters", () => {
     const yahoo = new FakeAdapter("yahoo", ok([]), ok([]))
     const store = new CandleStore(db, bybit, yahoo)
 
-    const result = await store.stockHistory("MSFT", "4h", 2)
+    const result = await store.stockHistory("MSFT", "7m", 2)
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
-      expect(result.error.message).toContain("4h")
+      expect(result.error.message).toContain("7m")
     }
   })
 })

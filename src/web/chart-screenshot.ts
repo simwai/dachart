@@ -1,5 +1,6 @@
 import { err, from, ok, type Result } from "super-result"
 
+import { FONT_FAMILY_BODY } from "./chart-theme"
 import { pad2 } from "./time-format"
 
 export interface CanvasSize {
@@ -101,7 +102,7 @@ function drawBrandMark(
     layout.markWidthPx,
     layout.markHeightPx,
   )
-  context.font = `600 ${layout.fontPx}px Inter, system-ui, sans-serif`
+  context.font = `600 ${layout.fontPx}px ${FONT_FAMILY_BODY}`
   context.textAlign = "left"
   context.textBaseline = "alphabetic"
   context.fillStyle = brand.textColor

@@ -13,6 +13,17 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="DaChart" />
     <title>DaChart</title>
+    <!-- Cookieless Umami pageview tracking. The website id is the
+         only per-environment value and comes from the Vite env
+         (see .env.production); the script and its send endpoint ride
+         the neutral /assets prefix because the upstream /umami path
+         is on every blocker's fingerprint list. -->
+    <script
+      async
+      src="/assets/m.js"
+      data-website-id="%VITE_UMAMI_WEBSITE_ID%"
+      data-host-url="/assets"
+    ></script>
   </head>
   <body>
     <div id="app"></div>

@@ -24,7 +24,7 @@ import {
   type PineInputValue,
   type PinePropertyView,
 } from "../../shared/pine.js"
-import { appliedProperties, exceptionError, toErrorView, toInputView } from "./pine-runner"
+import { appliedProperties, exceptionError, toErrorView, toInputView } from "../../shared/pine-runner.js"
 
 const GEN_PREFIX = "opsv2_"
 

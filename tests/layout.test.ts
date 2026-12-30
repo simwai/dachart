@@ -42,9 +42,9 @@ describe("parsePaneState", () => {
     ).toEqual({ symbolId: "AAPL", source: "yahoo", timeframe: "1m", chartType: "candles" })
   })
 
-  it("rejects a stock pane on the unserved 4h timeframe and an unknown chart type", () => {
+  it("rejects a stock pane on a timeframe outside the ladder and an unknown chart type", () => {
     expect(
-      parsePaneState({ symbolId: "AAPL", source: "yahoo", timeframe: "4h", chartType: "candles" }),
+      parsePaneState({ symbolId: "AAPL", source: "yahoo", timeframe: "7m", chartType: "candles" }),
     ).toBeUndefined()
     expect(
       parsePaneState({ symbolId: "BTCUSDT", source: "bybit", timeframe: "1h", chartType: "line" }),
@@ -143,7 +143,7 @@ describe("study instances", () => {
     }
   })
 
-  it("round-trips the per-instance order-labels choice, absent stays absent", () => {
+  it("loads a layout written when the order-labels choice existed, dropping the dead field", () => {
     const parsed = parsePaneState({
       ...BASE_PANE,
       studies: [
@@ -154,8 +154,44 @@ describe("study instances", () => {
     expect(parsed).toBeDefined()
     if (parsed) {
       const studies = studiesOfPane(parsed)
-      expect(studies[0]?.showOrderLabels).toBe(false)
-      expect(studies[1]?.showOrderLabels).toBeUndefined()
+      expect(studies.map((study) => study.id)).toEqual(["a", "b"])
+      expect(studies[0]).not.toHaveProperty("showOrderLabels")
+    }
+  })
+
+  it("round-trips the per-instance eye state, absent stays absent (visible)", () => {
+    const parsed = parsePaneState({
+      ...BASE_PANE,
+      studies: [
+        { id: "a", name: "Strat", source: "s", hidden: true },
+        { id: "b", name: "RSI", source: "s", hidden: false },
+        { id: "c", name: "EMA", source: "s" },
+      ],
+    })
+    expect(parsed).toBeDefined()
+    if (parsed) {
+      const studies = studiesOfPane(parsed)
+      expect(studies[0]?.hidden).toBe(true)
+      expect(studies[1]?.hidden).toBe(false)
+      expect(studies[2]?.hidden).toBeUndefined()
+    }
+  })
+
+  it("round-trips the per-instance markers choice, absent stays absent (visible)", () => {
+    const parsed = parsePaneState({
+      ...BASE_PANE,
+      studies: [
+        { id: "a", name: "Strat", source: "s", hideMarkers: true },
+        { id: "b", name: "Strat", source: "s", hideMarkers: false },
+        { id: "c", name: "RSI", source: "s" },
+      ],
+    })
+    expect(parsed).toBeDefined()
+    if (parsed) {
+      const studies = studiesOfPane(parsed)
+      expect(studies[0]?.hideMarkers).toBe(true)
+      expect(studies[1]?.hideMarkers).toBe(false)
+      expect(studies[2]?.hideMarkers).toBeUndefined()
     }
   })
 
@@ -197,6 +233,49 @@ describe("studiesWithoutInstance", () => {
   it("removes an id-less instance through the legacy id", () => {
     const result = studiesWithoutInstance([{ name: "RSI", source: "s" }], LEGACY_STUDY_ID)
     expect(result).toEqual([])
+  })
+
+  it("gives duplicate id-less entries distinct resolved ids", () => {
+    const pane: PaneState = {
+      ...BASE_PANE,
+      studies: [
+        { name: "RSI", source: "s", inputs: { input_0: 10 } },
+        { name: "RSI", source: "s", inputs: { input_0: 30 } },
+        { name: "RSI", source: "s", inputs: { input_0: 50 } },
+      ],
+    }
+    const ids = studiesOfPane(pane).map((study) => study.id)
+    expect(new Set(ids).size).toBe(3)
+    expect(ids[0]).toBe(LEGACY_STUDY_ID)
+    expect(ids[1]).toBe(`${LEGACY_STUDY_ID}-RSI`)
+  })
+
+  it("removing one id-less namesake keeps the others", () => {
+    const raw = [
+      { name: "RSI", source: "s", inputs: { input_0: 10 } },
+      { name: "RSI", source: "s", inputs: { input_0: 30 } },
+      { name: "EMA", source: "s2" },
+    ]
+    const resolved = studiesOfPane({ ...BASE_PANE, studies: raw })
+    const second = resolved[1]
+    expect(second).toBeDefined()
+    if (!second) {
+      return
+    }
+    // The raw stored list is what removal paths filter; the resolved
+    // id of the second entry must remove exactly that entry.
+    const result = studiesWithoutInstance(raw, second.id)
+    expect(result).toHaveLength(2)
+    expect(result[0]?.inputs).toEqual({ input_0: 10 })
+    expect(result[1]?.name).toBe("EMA")
+    const first = resolved[0]
+    expect(first).toBeDefined()
+    if (!first) {
+      return
+    }
+    const withoutFirst = studiesWithoutInstance(raw, first.id)
+    expect(withoutFirst).toHaveLength(2)
+    expect(withoutFirst[0]?.inputs).toEqual({ input_0: 30 })
   })
 
   it("leaves the list untouched for an unknown id", () => {

@@ -1,11 +1,14 @@
 // Study and order tags anchor to bars, so dense scripts stack several
 // tags on the same bars and they paint over each other and the candles.
-// Placement is a pure pass over the tag boxes in draw order: each tag
-// keeps its box unless it overlaps an already placed one, in which case
-// it steps up or down by whole tag heights; a tag with no free slot is
-// dropped rather than painted illegibly on top of another. Trade
-// markers place part-wise through the same overlap rule: a marker's
-// glyph first, then its tag riding it.
+// Placement is a pure pass over the tag boxes: each tag keeps its box
+// unless it overlaps an already placed one, in which case it steps by
+// whole tag heights. Plotshape tags (placeTags) step a few slots in
+// either direction and drop when boxed in. Trade tags
+// (placeMarkerParts) follow the stricter rule Simon set for fills:
+// the glyph never moves, and the tag steps outward along its own side
+// until it finds a free slot inside the pane, so a trade point is
+// never left nameless for mere density -- a tag drops only when its
+// whole outward ray is full or outside the pane.
 
 export interface TagBox {
   readonly left: number
@@ -22,7 +25,6 @@ export interface PlacedTag {
 const MAX_SHIFT_STEPS = 3
 const BOX_GAP_PX = 1
 const STEP_GAP_PX = 2
-const MAX_MARKER_STEPS = 6
 
 /** One trade marker as its two separately placed parts. */
 export interface MarkerParts {
@@ -35,97 +37,102 @@ export interface MarkerParts {
   readonly tag?: TagBox
   /** Outward stacking direction: 1 stacks downward, -1 upward. */
   readonly direction: 1 | -1
+  /**
+   * The marker of the trade the user last jumped to. Priority parts
+   * place before all others, so the focused trade's tag claims its
+   * base slot instead of losing it to an earlier trade in a dense
+   * cluster: a tester jump must always land on a labelled point.
+   */
+  readonly priority?: boolean
 }
 
 export interface PlacedMarkerParts {
-  /** Signed vertical shift applied to the glyph. */
+  /**
+   * Signed vertical shift applied to the glyph: always 0. The glyph
+   * is exempt from placement and paints exactly at its bar anchor.
+   */
   readonly glyphOffsetPx: number
   /**
-   * Signed vertical shift applied to the tag: the glyph's shift plus
-   * the tag's own extra steps, so the tag rides its glyph first and
-   * steps further only on its own collisions.
+   * Signed vertical shift applied to the tag from its base box
+   * beside the glyph: a whole number of outward steps (about one
+   * tag height each), as many as the tag needs to clear what was
+   * placed before it.
    */
   readonly tagOffsetPx: number
   /**
-   * False when the tag finds no free slot inside the pane: the
-   * caller keeps the glyph and drops the tag, so the trade stays
-   * marked without painting an illegible stack. Also false when the
-   * marker carries no tag at all.
+   * False only when no fully in-pane slot exists along the tag's
+   * outward ray: the caller keeps the glyph and drops the tag.
+   * Also false when the marker carries no tag at all.
    */
   readonly tagVisible: boolean
 }
 
 /**
- * Place trade markers part by part in draw order -- a marker's
- * glyph first, then its tag -- each part stepping only outward,
- * away from its anchor line. The glyph is the part that belongs to
- * the line, so it moves only when it would paint over an already
- * placed box, and then by glyph-sized steps. The tag rides its
- * glyph's shift and steps further only on its own collisions, by
- * tag-sized steps. Placing marker by marker keeps a later glyph
- * from stealing the slot an earlier tag already took.
+ * Place trade markers under Simon's locked-glyph rule: a glyph sits
+ * exactly at its bar anchor -- outside its bar's range, on its
+ * prescribed side -- and NEVER moves for de-collision; overlapping
+ * glyphs simply paint over each other in draw order. Only the tag is
+ * placed: it keeps its base slot beside the glyph, or steps outward
+ * by whole tag heights until a slot is free, because a trade whose
+ * tag silently vanished is worse than a tag that travelled -- the
+ * 2026-12-30 one-step cap dropped a ninth of tags in dense clusters,
+ * including tags of trades a tester jump had just landed on. A
+ * glyph's box still counts as placed, so tags route around glyphs --
+ * never the reverse.
  *
- * The parts used to place as one union box, and in a dense cluster
- * that scheme walked tags far off their line: a wide exit tag
- * grazing a neighbour's box dragged the whole marker outward by a
- * whole unit height per obstacle, the steps compounded down the
- * cluster, and a step sized by the candidate's own height could land
- * inside a taller obstacle and burn a second step on the same box.
- * Part-wise steps are sized with the overlap tolerance included, so
- * one step always clears an equal-top obstacle of the same part
- * kind, and a tag collision never moves a glyph at all.
+ * Priority parts place first (each class keeps its input order, and
+ * the result is returned in input order), so the focused trade's
+ * tag is placed before the cluster around it can claim its slot.
  */
 export function placeMarkerParts(
   parts: readonly MarkerParts[],
   mediaHeight: number,
   obstacles: readonly TagBox[] = [],
 ): PlacedMarkerParts[] {
-  const stepFor = (height: number): number => height + STEP_GAP_PX + BOX_GAP_PX
   const placed: TagBox[] = [...obstacles]
-  // One part's outward shift: the first step (0 included) whose box
-  // sits inside the pane and clear of everything placed. When no
-  // step clears, the part keeps its base position rather than
-  // leaving the pane; the glyph paints there regardless, the tag
-  // drops instead (its caller reads that off `fits`).
-  const shiftFor = (box: TagBox, direction: 1 | -1): { offsetPx: number; fits: boolean } => {
-    for (let step = 0; step <= MAX_MARKER_STEPS; step += 1) {
-      const offsetPx = step * stepFor(box.height) * direction
-      const top = box.top + offsetPx
-      if (top < 0 || top + box.height > mediaHeight) {
+  const results = new Array<PlacedMarkerParts>(parts.length)
+  const order = parts
+    .map((part, index) => ({ part, index }))
+    .sort((a, b) => Number(b.part.priority === true) - Number(a.part.priority === true))
+  for (const { part, index } of order) {
+    placed.push(part.glyph)
+    if (!part.tag) {
+      results[index] = { glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: false }
+      continue
+    }
+    // A const local, not part.tag inline: the overlap check below
+    // runs inside a callback, where the guard's narrowing of a
+    // property access does not reach.
+    const tag = part.tag
+    const stepPx = tag.height + STEP_GAP_PX + BOX_GAP_PX
+    let result: PlacedMarkerParts = { glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: false }
+    for (let step = 0; step * stepPx <= mediaHeight + tag.height; step += 1) {
+      const offsetPx = step * stepPx * part.direction
+      const top = tag.top + offsetPx
+      const bottom = top + tag.height
+      // Past the far edge a step only travels further out, so the
+      // ray is exhausted; a box spilling over the far edge is on
+      // that same side of the ray and never comes back either. A
+      // box still entering from the near edge may become fully
+      // inside on a later step, so the walk continues past it.
+      if (part.direction === 1 ? top >= mediaHeight : bottom <= 0) {
+        break
+      }
+      if (top < 0 || bottom > mediaHeight) {
+        if (part.direction === 1 ? bottom > mediaHeight : top < 0) {
+          break
+        }
         continue
       }
-      if (!placed.some((other) => boxesOverlap({ ...box, top }, other))) {
-        return { offsetPx: offsetPx === 0 ? 0 : offsetPx, fits: true }
+      if (!placed.some((other) => boxesOverlap({ ...tag, top }, other))) {
+        placed.push({ ...tag, top })
+        result = { glyphOffsetPx: 0, tagOffsetPx: offsetPx === 0 ? 0 : offsetPx, tagVisible: true }
+        break
       }
     }
-    return { offsetPx: 0, fits: false }
+    results[index] = result
   }
-  return parts.map((part) => {
-    const glyphShift = shiftFor(part.glyph, part.direction)
-    placed.push({ ...part.glyph, top: part.glyph.top + glyphShift.offsetPx })
-    if (!part.tag) {
-      return {
-        glyphOffsetPx: glyphShift.offsetPx,
-        tagOffsetPx: glyphShift.offsetPx,
-        tagVisible: false,
-      }
-    }
-    const tagShift = shiftFor(
-      { ...part.tag, top: part.tag.top + glyphShift.offsetPx },
-      part.direction,
-    )
-    // The tag's total shift from its own base box: the glyph's shift
-    // it rides, plus its own extra steps.
-    const tagOffsetPx = glyphShift.offsetPx + tagShift.offsetPx
-    if (tagShift.fits) {
-      placed.push({ ...part.tag, top: part.tag.top + tagOffsetPx })
-    }
-    return {
-      glyphOffsetPx: glyphShift.offsetPx,
-      tagOffsetPx: tagOffsetPx === 0 ? 0 : tagOffsetPx,
-      tagVisible: tagShift.fits,
-    }
-  })
+  return results
 }
 
 function boxesOverlap(a: TagBox, b: TagBox): boolean {

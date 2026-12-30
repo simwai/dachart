@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { PhEraser, PhTerminalWindow } from "@phosphor-icons/vue"
+import { PhCaretDown, PhCaretUp, PhEraser, PhTerminalWindow } from "@phosphor-icons/vue"
 import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { PineConsoleEntry, PineConsoleModel } from "../pine/pine-console"
 import { formatIsoMinute } from "../time-format"
-import AppButton from "./app-button.vue"
 
 interface Props {
   model: PineConsoleModel
@@ -87,44 +86,56 @@ function levelClass(entry: PineConsoleEntry): string {
 </script>
 
 <template>
-  <section
-    class="flex flex-col rounded-[var(--radius-card)] border border-border bg-surface"
-    data-testid="pine-console"
-  >
-    <div class="flex items-center gap-1.5 px-1.5 py-1">
-      <AppButton
-        :icon="PhTerminalWindow"
-        :label="t('pine.console.title')"
-        variant="ghost"
-        :active="props.open"
-        testid="console-toggle"
+  <!-- The console is the bottom strip of the editor panel, not a
+       card of its own: the panel owns the border and radius, this
+       strip owns only the seam line above it. The header strip is
+       the toggle (TradingView's Pine editor pattern) — collapsed,
+       the strip alone is what the console costs the code area. -->
+  <section class="flex flex-col border-t border-border bg-surface" data-testid="pine-console">
+    <div class="flex h-[30px] items-center gap-1 px-2">
+      <button
+        type="button"
+        class="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left text-label text-muted outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-accent"
+        data-testid="console-toggle"
         :aria-expanded="props.open"
         @click="onToggle"
-      />
-      <span
-        v-if="props.model.errorCount > 0"
-        class="numeric rounded bg-surface-muted px-1.5 py-0.5 text-[11px] text-danger"
-        data-testid="console-error-badge"
       >
-        {{ t("pine.editor.errors", props.model.errorCount) }}
-      </span>
-      <span
-        v-if="props.model.warningCount > 0"
-        class="console-warning numeric rounded bg-surface-muted px-1.5 py-0.5 text-[11px]"
-        data-testid="console-warning-badge"
-      >
-        {{ t("pine.editor.warnings", props.model.warningCount) }}
-      </span>
-      <span class="flex-1" />
-      <AppButton
+        <PhTerminalWindow :size="14" aria-hidden="true" class="shrink-0" />
+        <span class="shrink-0 font-medium text-fg">{{ t("pine.console.title") }}</span>
+        <span
+          v-if="props.model.errorCount > 0"
+          class="numeric rounded bg-surface-muted px-1.5 py-0.5 text-caption text-danger"
+          data-testid="console-error-badge"
+        >
+          {{ t("pine.editor.errors", props.model.errorCount) }}
+        </span>
+        <span
+          v-if="props.model.warningCount > 0"
+          class="console-warning numeric rounded bg-surface-muted px-1.5 py-0.5 text-caption"
+          data-testid="console-warning-badge"
+        >
+          {{ t("pine.editor.warnings", props.model.warningCount) }}
+        </span>
+        <span class="flex-1" />
+        <component
+          :is="props.open ? PhCaretUp : PhCaretDown"
+          :size="12"
+          aria-hidden="true"
+          class="shrink-0"
+        />
+      </button>
+      <button
         v-if="props.open"
-        :icon="PhEraser"
-        :tooltip="t('pine.console.clear')"
-        variant="ghost"
-        testid="console-clear"
+        type="button"
+        class="flex h-6 w-6 shrink-0 items-center justify-center rounded text-muted hover:bg-surface-muted hover:text-fg disabled:opacity-40"
+        :title="t('pine.console.clear')"
+        :aria-label="t('pine.console.clear')"
+        data-testid="console-clear"
         :disabled="_visibleEntries.length === 0"
         @click="onClear"
-      />
+      >
+        <PhEraser :size="13" aria-hidden="true" />
+      </button>
     </div>
     <template v-if="props.open">
       <div
@@ -142,7 +153,7 @@ function levelClass(entry: PineConsoleEntry): string {
       >
         <p
           v-if="_visibleEntries.length === 0"
-          class="px-1 py-1 text-[12px] text-muted"
+          class="px-1 py-1 text-label text-muted"
           data-testid="console-empty"
         >
           {{ t("pine.console.empty") }}
@@ -153,14 +164,14 @@ function levelClass(entry: PineConsoleEntry): string {
             v-for="(entry, index) in _visibleEntries"
             :key="index"
             :type="entry.line !== undefined ? 'button' : undefined"
-            class="flex w-full items-baseline gap-1.5 rounded px-1 py-0.5 text-left font-mono text-[12px] leading-snug"
+            class="flex w-full items-baseline gap-1.5 rounded px-1 py-0.5 text-left font-mono text-label leading-snug"
             :class="[levelClass(entry), entry.line !== undefined ? 'hover:bg-surface-muted' : '']"
             :data-testid="`console-entry-${index}`"
             @click="onJump(entry)"
           >
             <span
               v-if="entry.kind === 'runtime'"
-              class="shrink-0 text-[10px] tracking-wide uppercase opacity-80"
+              class="shrink-0 text-caption tracking-label uppercase opacity-80"
             >
               {{ t("pine.console.runtimeTag") }}
             </span>
@@ -174,10 +185,10 @@ function levelClass(entry: PineConsoleEntry): string {
             </span>
             <span class="min-w-0 break-words whitespace-pre-wrap">{{ entry.message }}</span>
           </component>
-          <p v-if="props.model.truncated > 0" class="px-1 py-0.5 text-[12px] text-muted">
+          <p v-if="props.model.truncated > 0" class="px-1 py-0.5 text-label text-muted">
             {{ t("pine.console.truncated", { count: props.model.truncated }) }}
           </p>
-          <p v-if="props.logsCapped" class="px-1 py-0.5 text-[12px] text-muted">
+          <p v-if="props.logsCapped" class="px-1 py-0.5 text-label text-muted">
             {{ t("pine.console.logsCapped", { max: props.logsCap, total: props.logsTotal }) }}
           </p>
         </template>

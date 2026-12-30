@@ -61,13 +61,13 @@ function isNumberInput(input: PineInputView): boolean {
 <template>
   <div class="flex flex-col gap-3" data-testid="script-inputs">
     <div v-for="(group, groupIndex) in _groups" :key="groupIndex" class="flex flex-col gap-1.5">
-      <h4 v-if="group.name" class="text-[11px] font-semibold tracking-wide text-muted uppercase">
+      <h4 v-if="group.name" class="text-caption font-semibold tracking-label text-muted uppercase">
         {{ group.name }}
       </h4>
       <label
         v-for="input in group.inputs"
         :key="input.id"
-        class="flex items-center justify-between gap-3 text-[13px] max-[768px]:flex-col max-[768px]:items-stretch max-[768px]:gap-1"
+        class="flex items-center justify-between gap-3 text-body max-[768px]:flex-col max-[768px]:items-stretch max-[768px]:gap-1"
         :class="input.type === 'bool' ? 'max-[1100px]:min-h-11' : ''"
         :title="input.tooltip"
       >
@@ -82,7 +82,7 @@ function isNumberInput(input: PineInputView): boolean {
         />
         <select
           v-else-if="input.options && input.options.length > 0"
-          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg max-[768px]:w-full"
+          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
           :value="String(valueOf(input))"
           :data-testid="`input-${input.id}`"
           @change="onText(input, $event)"
@@ -93,7 +93,7 @@ function isNumberInput(input: PineInputView): boolean {
         </select>
         <select
           v-else-if="input.type === 'source'"
-          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-muted max-[768px]:w-full"
+          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-muted max-[768px]:w-full"
           disabled
           :title="t('pine.inputs.sourceDefaultNote')"
           :data-testid="`input-${input.id}`"
@@ -103,7 +103,7 @@ function isNumberInput(input: PineInputView): boolean {
         <input
           v-else-if="isNumberInput(input)"
           type="number"
-          class="numeric w-28 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg max-[768px]:w-full"
+          class="numeric w-28 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
           :value="Number(valueOf(input))"
           :min="input.minval"
           :max="input.maxval"
@@ -114,14 +114,14 @@ function isNumberInput(input: PineInputView): boolean {
         <input
           v-else
           type="text"
-          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg max-[768px]:w-full"
+          class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
           :value="String(valueOf(input))"
           :data-testid="`input-${input.id}`"
           @change="onText(input, $event)"
         />
       </label>
     </div>
-    <p v-if="props.inputs.length === 0" class="text-[13px] text-muted">
+    <p v-if="props.inputs.length === 0" class="text-body text-muted">
       {{ t("pine.inputs.noInputs") }}
     </p>
   </div>

@@ -253,10 +253,12 @@ describe("computeStrategyMetrics", () => {
   })
 })
 
-// The expected values below were produced by the reference Python
-// implementation in prompt-system/01-personas.md ("Performance Metric
-// -- STERN preferred") on the same streams and capital, so the port is
-// pinned to the definition, not to a reading of it.
+// The expected values below were produced by the canonical signed
+// reference implementation (Simon's MuZero src/metrics/stern.py) on
+// the same streams and capital, so the port is pinned to the
+// definition, not to a reading of it. The positive-stream values are
+// unchanged from the earlier unsigned persona version: the signed
+// definition only re-scores the cases that used to collapse to 0.
 describe("computeSternScore", () => {
   const CAPITAL = 10_000
 
@@ -299,17 +301,44 @@ describe("computeSternScore", () => {
     ).toBe(0)
   })
 
-  it("returns 0 when the stream's growth is not positive", () => {
+  it("scores a losing stream negatively, by its worst drawdown", () => {
     const losing = [
       -200, 50, -180, 40, -160, 30, -140, 60, -120, 20, -100, 45, -90, 35, -80, 25, -70, 55, -60,
       15, -50, 65, -40, 10, -30,
     ]
-    expect(computeSternScore(losing, CAPITAL)).toBe(0)
+    // Worst drawdown 7.06% of capital, confidence at 25 trades 0.6225:
+    // -(0.0706 / 0.10) * 0.6225 * 20.
+    expect(computeSternScore(losing, CAPITAL)).toBeCloseTo(-8.788569393918548, 6)
   })
 
-  it("returns 0 when a single trade wipes out the capital", () => {
+  it("scores a losing stream at -20 when its worst drawdown is the 10% reference depth", () => {
+    // +10% first so the curve has a peak, then -10% back off it: the
+    // worst drawdown is exactly the reference depth, the run ends
+    // below its start, and 200 trades put confidence at ~1.
+    const stream = [1000, -1000, ...Array.from({ length: 198 }, () => 0)]
+    expect(computeSternScore(stream, CAPITAL)).toBeCloseTo(-20, 3)
+  })
+
+  it("scores a losing stream at -50 when its worst drawdown is 25%", () => {
+    const stream = [1000, -2500, ...Array.from({ length: 198 }, () => 0)]
+    expect(computeSternScore(stream, CAPITAL)).toBeCloseTo(-50, 3)
+  })
+
+  it("floors a losing stream at -100 once its drawdown passes 50%", () => {
+    const stream = [1000, -6000, ...Array.from({ length: 198 }, () => 0)]
+    expect(computeSternScore(stream, CAPITAL)).toBe(-100)
+  })
+
+  it("returns -100 when a single trade wipes out the capital", () => {
     const ruined = [...MIXED_25.slice(0, 24), -CAPITAL]
-    expect(computeSternScore(ruined, CAPITAL)).toBe(0)
+    expect(computeSternScore(ruined, CAPITAL)).toBe(-100)
+  })
+
+  it("returns -100 when a trade result is not finite", () => {
+    const corrupt = [...MIXED_25.slice(0, 24), Number.NaN]
+    expect(computeSternScore(corrupt, CAPITAL)).toBe(-100)
+    const infinite = [...MIXED_25.slice(0, 24), Number.POSITIVE_INFINITY]
+    expect(computeSternScore(infinite, CAPITAL)).toBe(-100)
   })
 
   it("returns 0 without a usable risk capital", () => {

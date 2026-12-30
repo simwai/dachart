@@ -13,33 +13,18 @@ import {
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
   type LineWidth,
-  type Logical,
-  type LogicalRange,
   type TickMarkFormatter,
   type Time,
   type TimeFormatterFn,
   type UTCTimestamp,
 } from "lightweight-charts"
-import { from } from "super-result"
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
 import type { Candle } from "../../shared/candle.js"
-import {
-  buildDrawingRenderItems,
-  DEFAULT_DRAWING_COLOR,
-  FIB_LABEL_MIN_PITCH_PX,
-  hitTestDrawingItems,
-  hitTestDrawingItemsAlongSegment,
-  MAX_BRUSH_POINTS,
-  snapAnchorToOHLC,
-  type Drawing,
-  type DrawingAnchor,
-  type DrawingPart,
-  type DrawingView,
-} from "../../shared/drawing.js"
+import type { Drawing } from "../../shared/drawing.js"
 import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
 import brandMarkUrl from "../assets/dachart-mark.svg"
-import { CHART_THEME } from "../chart-theme"
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
 import {
   formatCountdown,
   formatDayTick,
@@ -49,15 +34,17 @@ import {
   visibleExtremes,
   type ResolvedScaleSettings,
 } from "../chart-scale"
-import { ManualDrawingsPrimitive, type ManualDrawingStore } from "../drawings/manual-drawings"
+import { createDrawingInteraction } from "../drawings/drawing-interaction"
 import { i18n, intlLocale } from "../i18n"
 import { PlotSeriesManager } from "../pine/chart-series"
+import { readableTextOn } from "../pine/label-contrast"
 import {
-  pineTextSizePx,
-  ScriptGraphicsPrimitive,
-  type GraphicsItem,
-  type GraphicsStore,
-} from "../pine/script-graphics"
+  applyVisibleTimeRange,
+  readVisibleTimeRange,
+  type VisibleTimeRange,
+} from "../pine/pane-range"
+import { pineTextSizePx, type GraphicsItem, type GraphicsStore } from "../pine/script-graphics"
+import { ScriptGraphicsPrimitive } from "../pine/script-graphics-primitive"
 import type { SeriesScaleAssignment } from "../pine/series-scale"
 import type { TradeMarker } from "../pine/trade-markers"
 import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from "../pine/watermark-insets"
@@ -104,15 +91,13 @@ interface Props {
    * each study's declared scale and magnitudes. Keyed by the view
    * object: series ids repeat across a pane's merged studies. */
   plotScaleAssignments?: ReadonlyMap<PineSeriesView, SeriesScaleAssignment> | undefined
+  /** The candles each plot series' own run computed on, keyed by the
+   * view object like the scale assignments: merged studies can hold
+   * different history depths, and a series must align to its own
+   * run's bars, not the first study's. */
+  plotCandlesBySeries?: ReadonlyMap<PineSeriesView, readonly PineCandle[]> | undefined
   /**
-   * The pane symbol's stream freshness, drawn as a dot in the plot's
-   * bottom-right corner: inside the chart it stays with the pane it
-   * describes, clear of the axis chips on its right and the time axis
-   * below. Absent for panes whose market has no stream to report.
-   */
-  liveStatus?: { active: boolean; title: string; ariaLabel: string } | undefined
-  /**
-   * The DaChart watermark engraved in the plot's bottom-right
+   * The DaChart watermark engraved in the plot's bottom-left
    * corner: small, monochrome and quiet against the background, the
    * way an etched maker's mark sits on glass. Absent on helper
    * charts (results, tester) that are not the chart a user reads.
@@ -121,6 +106,12 @@ interface Props {
   graphicsItems?: readonly GraphicsItem[] | undefined
   graphicsBarTimes?: readonly number[] | undefined
   tradeMarkers?: readonly TradeMarker[] | undefined
+  /**
+   * The trade the user last jumped to from the tester: its entry
+   * and exit markers place and paint with priority, so the jump
+   * always lands on labelled points.
+   */
+  focusedTrade?: { entryTimeMs: number; exitTimeMs: number } | undefined
   /** The debugger's halted bar: marked, with the crosshair parked on it. */
   debugBarTimeMs?: number | undefined
   /** This pane's manual drawings, already filtered to the pane. */
@@ -141,7 +132,7 @@ const props = withDefaults(defineProps<Props>(), { height: 320 })
 
 const emit = defineEmits<{
   crosshair: [bar: HoverBar | undefined]
-  rangeChange: [range: LogicalRange | null]
+  rangeChange: [range: VisibleTimeRange | null]
   axisWidth: [width: number]
   axisMenu: [request: AxisMenuRequest]
   drawingAdd: [drawing: Drawing]
@@ -172,6 +163,7 @@ let _sizeSyncFrame: number | undefined
 let _lastBarTimeMs = 0
 let _appliedFirstTimeMs: number | undefined
 let _appliedCount = 0
+let _appliedCandles: readonly Candle[] | undefined
 let _lastAxisWidth = -1
 let _manager: PlotSeriesManager | undefined
 let _debugMarkersPlugin: ISeriesMarkersPluginApi<Time> | undefined
@@ -182,22 +174,18 @@ let _countdownTimer: ReturnType<typeof setInterval> | undefined
 const _countdownText = ref("")
 const _countdownTop = ref(0)
 const _countdownWidth = ref(0)
-const _liveDotRight = ref(0)
-const _liveDotBottom = ref(0)
-// The watermark's right inset is a fixed number (see
-// watermark-insets): it depends only on pane-level state -- the price
-// scale's side and whether the live dot holds the corner -- never on
-// the chart's live geometry, so ticks and resizes cannot move the
-// mark sideways. Its bottom inset is built from the time-axis
-// strip's measured height, because that height is set by the axis
-// font metrics of the device rendering the chart: a constant
-// measured on one machine parks the mark off the plot's bottom edge
-// on another. The measurement is refreshed whenever the chart's size
-// settles (see syncChartSize), never per tick.
+// The watermark's left inset is a fixed number (see
+// watermark-insets): it depends only on pane-level state -- the
+// price scale's side -- never on the chart's live geometry, so ticks
+// and resizes cannot move the mark sideways. Its bottom inset is
+// built from the time-axis strip's measured height, because that
+// height is set by the axis font metrics of the device rendering the
+// chart: a constant measured on one machine parks the mark off the
+// plot's bottom edge on another. The measurement is refreshed
+// whenever the chart's size settles (see syncChartSize), never per
+// tick.
 const _axisHeightPx = ref(WATERMARK_TIME_AXIS_PX)
-const _watermarkInsets = computed(() =>
-  watermarkInsets(activeScaleSide(), props.liveStatus !== undefined, _axisHeightPx.value),
-)
+const _watermarkInsets = computed(() => watermarkInsets(activeScaleSide(), _axisHeightPx.value))
 
 const DEBUG_ACCENT = "#9a8ac6"
 let _barColors: ReadonlyMap<number, string> = new Map()
@@ -209,276 +197,31 @@ let _markerLabelPrimitive: ScriptGraphicsPrimitive | undefined
 let _plotMarkerLabels: readonly GraphicsItem[] = []
 let _tradeMarkers: readonly GraphicsItem[] = []
 
-// Pointer drags run against a local render-only override map and are
-// emitted once, on pointerup.
-const _drawingStore: ManualDrawingStore = { items: [] }
-let _drawingPrimitive: ManualDrawingsPrimitive | undefined
-let _draft: Drawing | undefined
-/** True once the first click of a click-click creation has landed. */
-let _draftAwaitingSecondClick = false
-let _draftStartPixel: { x: number; y: number } | undefined
-const _dragOverrides = new Map<string, Drawing>()
-
-interface DragState {
-  readonly id: string
-  readonly part: DrawingPart
-  /** The pointer anchor where the drag started (unsnapped). */
-  readonly start: DrawingAnchor
-  readonly original: Drawing
-  moved: boolean
-}
-
-let _drag: DragState | undefined
-/** The draft's current end under the pointer, for Enter/double-click finish. */
-let _lastDraftAnchor: DrawingAnchor | undefined
-
-interface BrushStroke {
-  readonly id: string
-  readonly points: DrawingAnchor[]
-}
-
-let _brushStroke: BrushStroke | undefined
-let _brushLastPixel: { x: number; y: number } | undefined
-/** Below this pointer travel a move adds no point: the stroke stays
- * light without losing its shape. */
-const BRUSH_MIN_STEP_PX = 2
-
-let _eraseLast: { x: number; y: number } | undefined
-let _erasePointerType = "mouse"
-/** Render items lag one prop round-trip behind an erase emit, so the
- * ids already wiped in this drag are remembered locally and skipped. */
-const _erasedThisDrag = new Set<string>()
-
-// CSS has no eraser cursor; a small outline glyph stands in for one.
-const ERASER_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M5 16 L14 7 L20 13 L15 19 L10 19 L5 16 Z' fill='none' stroke='%23e8e6f0' stroke-width='1.5'/%3E%3C/svg%3E") 5 19, crosshair`
+// The drawing gestures live in their own state machine; this
+// component only lends it the chart, the series and the props, and
+// forwards the edits it finishes through the drawing emits.
+const _drawings = createDrawingInteraction({
+  chart: () => _chart,
+  series: () => _series,
+  container: () => container.value,
+  candles: () => props.candles,
+  tool: () => props.drawingTool ?? "cursor",
+  magnet: () => props.magnet ?? false,
+  drawings: () => props.drawings ?? [],
+  selectedId: () => props.selectedDrawingId,
+  paneIndex: () => props.paneIndex ?? 0,
+  emitAdd: (drawing) => emit("drawingAdd", drawing),
+  emitUpdate: (drawing) => emit("drawingUpdate", drawing),
+  emitSelect: (id) => emit("drawingSelect", id),
+  emitDeleteSelected: () => emit("drawingDeleteSelected"),
+  emitRemove: (id) => emit("drawingRemove", id),
+  emitEraseStart: () => emit("drawingEraseStart"),
+  emitEraseEnd: () => emit("drawingEraseEnd"),
+  emitToolChange: (tool) => emit("drawingToolChange", tool),
+})
 
 function chartCursor(): string {
-  if (props.pickMode) {
-    return "crosshair"
-  }
-  const tool = activeTool()
-  if (tool === "eraser") {
-    return ERASER_CURSOR
-  }
-  return tool === "cursor" ? "default" : "crosshair"
-}
-
-function activeTool(): DrawingTool {
-  return props.drawingTool ?? "cursor"
-}
-
-function brushPreview(): Drawing | undefined {
-  const stroke = _brushStroke
-  const head = stroke?.points[0]
-  const tail = stroke?.points[stroke.points.length - 1]
-  if (!stroke || !head || !tail || stroke.points.length < 2) {
-    return undefined
-  }
-  return {
-    id: stroke.id,
-    paneIndex: props.paneIndex ?? 0,
-    kind: "brush",
-    anchors: [head, tail],
-    points: stroke.points,
-    color: DEFAULT_DRAWING_COLOR,
-  }
-}
-
-function renderedDrawings(): readonly Drawing[] {
-  const base = (props.drawings ?? []).map((drawing) => _dragOverrides.get(drawing.id) ?? drawing)
-  const withDraft = _draft ? [...base, _draft] : base
-  const preview = brushPreview()
-  return preview ? [...withDraft, preview] : withDraft
-}
-
-/** The logical index of a time, projected into the whitespace the
- * same way timeAtX projects clicks out of it. */
-function timeToLogicalIndex(timeMs: number): number | undefined {
-  const candles = props.candles
-  const first = candles[0]
-  const last = candles[candles.length - 1]
-  if (!first || !last) {
-    return undefined
-  }
-  const stepMs = candles.length > 1 ? Math.max(1, (candles[1]?.timeMs ?? 0) - first.timeMs) : 60_000
-  if (timeMs <= first.timeMs) {
-    return (timeMs - first.timeMs) / stepMs
-  }
-  if (timeMs >= last.timeMs) {
-    return candles.length - 1 + (timeMs - last.timeMs) / stepMs
-  }
-  let lo = 0
-  let hi = candles.length - 1
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1
-    const midTime = candles[mid]?.timeMs ?? 0
-    if (midTime <= timeMs) {
-      lo = mid
-    } else {
-      hi = mid
-    }
-  }
-  const loTime = candles[lo]?.timeMs ?? first.timeMs
-  const hiTime = candles[hi]?.timeMs ?? last.timeMs
-  const span = hiTime - loTime
-  return span > 0 ? lo + (timeMs - loTime) / span : lo
-}
-
-function refreshDrawingItems(): void {
-  if (!_chart || !_series || !container.value) {
-    return
-  }
-  const timeScale = _chart.timeScale()
-  // The chart can be mid-teardown here; an unreadable spacing reads as 0.
-  const spacing = from(() => timeScale.options().barSpacing)
-  const barSpacing = spacing.ok ? spacing.value : 0
-  const series = _series
-  const view: DrawingView = {
-    // The library maps only loaded-bar times to pixels; whitespace
-    // anchors resolve through their projected logical index instead,
-    // so a drawing in the whitespace stays drawn and selectable.
-    timeToX: (timeSec) => {
-      const direct = timeScale.timeToCoordinate(timeSec as UTCTimestamp)
-      if (direct !== null) {
-        return direct
-      }
-      const logical = timeToLogicalIndex(timeSec * 1000)
-      return logical === undefined ? null : timeScale.logicalToCoordinate(logical as Logical)
-    },
-    priceToY: (price) => series.priceToCoordinate(price),
-    width: container.value.clientWidth,
-    height: container.value.clientHeight,
-    showFibLabels: barSpacing >= FIB_LABEL_MIN_PITCH_PX,
-  }
-  _drawingStore.items = buildDrawingRenderItems(renderedDrawings(), view, props.selectedDrawingId)
-  _drawingPrimitive?.requestRedraw()
-}
-
-/**
- * Lock the chart's own scroll/scale while a drawing tool is active or a
- * drag/draft is in progress, so pointer gestures belong to the drawings.
- */
-function applyInteractionLock(): void {
-  if (!_chart) {
-    return
-  }
-  const locked = activeTool() !== "cursor" || _drag !== undefined || _draft !== undefined
-  _chart.applyOptions({ handleScroll: !locked, handleScale: !locked })
-}
-
-function snapTimeToCandle(timeMs: number): number {
-  let best: number | undefined
-  for (const candle of props.candles) {
-    if (best === undefined || Math.abs(candle.timeMs - timeMs) < Math.abs(best - timeMs)) {
-      best = candle.timeMs
-    }
-  }
-  return best ?? timeMs
-}
-
-/**
- * Snap to a bar only when the point sits over that bar's own slot:
- * whitespace anchors (before the first bar, after the last) keep
- * their projected time instead of being yanked onto the edge bar.
- */
-function snapTimeNear(timeMs: number): number {
-  const candles = props.candles
-  const first = candles[0]
-  const second = candles[1]
-  if (!first || !second) {
-    return timeMs
-  }
-  const stepMs = second.timeMs - first.timeMs
-  const snapped = snapTimeToCandle(timeMs)
-  return Math.abs(snapped - timeMs) <= stepMs / 2 ? snapped : timeMs
-}
-
-/**
- * The time at a plot x, extrapolated into the whitespace outside the
- * loaded bars: the library returns null there, but a drawing must be
- * placeable anywhere on the plot (TradingView allows it), and on
- * sparse timeframes most of the plot is whitespace before the first
- * bar. The logical index still resolves there, so the time is
- * projected from the nearest bar with the series' own bar spacing.
- */
-function timeAtX(x: number): number | undefined {
-  if (!_chart) {
-    return undefined
-  }
-  const timeScale = _chart.timeScale()
-  const direct = timeScale.coordinateToTime(x)
-  if (direct !== null && typeof direct === "number") {
-    return direct
-  }
-  const logical = timeScale.coordinateToLogical(x)
-  const candles = props.candles
-  if (logical === null || candles.length === 0) {
-    return undefined
-  }
-  const first = candles[0]
-  const last = candles[candles.length - 1]
-  if (!first || !last) {
-    return undefined
-  }
-  const stepMs = candles.length > 1 ? Math.max(1, (candles[1]?.timeMs ?? 0) - first.timeMs) : 60_000
-  const index = Math.round(logical)
-  if (index < 0) {
-    return Math.floor((first.timeMs + index * stepMs) / 1000)
-  }
-  if (index >= candles.length) {
-    return Math.floor((last.timeMs + (index - candles.length + 1) * stepMs) / 1000)
-  }
-  const bar = candles[index]
-  return bar ? Math.floor(bar.timeMs / 1000) : undefined
-}
-
-/** `raw` skips the magnet snap: drag deltas must not snap. */
-function pixelToAnchor(x: number, y: number, raw = false): DrawingAnchor | undefined {
-  if (!_chart || !_series) {
-    return undefined
-  }
-  const time = timeAtX(x)
-  const price = _series.coordinateToPrice(y)
-  if (time === undefined || price === null) {
-    return undefined
-  }
-  // Snapping is the magnet's job alone: with the magnet off, an anchor
-  // lands where the pointer is (TradingView behaves the same), which
-  // also leaves the whitespace right of the last bar placeable.
-  if (raw || !props.magnet) {
-    return { timeMs: time * 1000, price }
-  }
-  return snapAnchorToOHLC({ timeMs: snapTimeNear(time * 1000), price }, props.candles)
-}
-
-/**
- * The starting target/stop distance for a fresh position: a fixed
- * slice of the visible price range, so the zones open at a usable
- * size on any symbol and timeframe. The user drags from there.
- */
-function positionDefaultDistance(): number {
-  if (!_chart || !_series) {
-    return 0
-  }
-  const paneHeight = _chart.panes()[0]?.getHeight() ?? 0
-  const top = _series.coordinateToPrice(0)
-  const bottom = _series.coordinateToPrice(paneHeight)
-  if (top === null || bottom === null || paneHeight <= 0) {
-    return 0
-  }
-  return Math.abs(top - bottom) * 0.08
-}
-
-function positionDefaults(
-  kind: "position-long" | "position-short",
-  entry: number,
-): { targetPrice: number; stopPrice: number } {
-  const distance = positionDefaultDistance()
-  const direction = kind === "position-long" ? 1 : -1
-  return {
-    targetPrice: entry + direction * distance,
-    stopPrice: entry - direction * distance,
-  }
+  return props.pickMode ? "crosshair" : _drawings.cursor()
 }
 
 function containerPixel(event: PointerEvent): { x: number; y: number } {
@@ -527,88 +270,8 @@ function onContextMenu(event: MouseEvent): void {
   emit("axisMenu", { kind: zone, x: event.clientX, y: event.clientY })
 }
 
-function cancelDraft(): void {
-  _draft = undefined
-  _draftAwaitingSecondClick = false
-  _draftStartPixel = undefined
-  _lastDraftAnchor = undefined
-  applyInteractionLock()
-  refreshDrawingItems()
-}
-
-function completeDraft(anchor: DrawingAnchor): void {
-  if (!_draft) {
-    return
-  }
-  const first = _draft.anchors[0]
-  // A position's second anchor only sets the box width; its price
-  // stays on the entry line wherever the second click lands.
-  const second: DrawingAnchor =
-    _draft.kind === "position-long" || _draft.kind === "position-short"
-      ? { timeMs: anchor.timeMs, price: first.price }
-      : anchor
-  const finished: Drawing = { ..._draft, anchors: [first, second] }
-  _draft = undefined
-  _draftAwaitingSecondClick = false
-  _draftStartPixel = undefined
-  _lastDraftAnchor = undefined
-  applyInteractionLock()
-  emit("drawingAdd", finished)
-  refreshDrawingItems()
-}
-
 function onDoubleClick(event: MouseEvent): void {
-  if (!_draft || !_draftAwaitingSecondClick) {
-    return
-  }
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
-  const anchor = pixelToAnchor(event.clientX - rect.left, event.clientY - rect.top)
-  if (anchor) {
-    completeDraft(anchor)
-  }
-}
-
-function eraseAlong(x1: number, y1: number, x2: number, y2: number): void {
-  // Same coarse-pointer widening as selection: a finger wiping across
-  // the chart gets the same forgiving slop as a finger tapping one.
-  const tolerance = _erasePointerType === "touch" || _erasePointerType === "pen" ? 3 : 1
-  const hits = hitTestDrawingItemsAlongSegment(_drawingStore.items, x1, y1, x2, y2, tolerance)
-  for (const id of hits) {
-    if (_erasedThisDrag.has(id)) {
-      continue
-    }
-    _erasedThisDrag.add(id)
-    emit("drawingRemove", id)
-  }
-}
-
-function endErase(): void {
-  // The end emit fires only for a stroke that actually started, so a
-  // stray pointer-cancel outside a stroke cannot close a bracket it
-  // never opened.
-  if (_eraseLast !== undefined) {
-    emit("drawingEraseEnd")
-  }
-  _eraseLast = undefined
-  _erasedThisDrag.clear()
-}
-
-function cancelBrushStroke(): void {
-  _brushStroke = undefined
-  _brushLastPixel = undefined
-  applyInteractionLock()
-  refreshDrawingItems()
-}
-
-function finishBrushStroke(): void {
-  const finished = brushPreview()
-  _brushStroke = undefined
-  _brushLastPixel = undefined
-  applyInteractionLock()
-  if (finished) {
-    emit("drawingAdd", finished)
-  }
-  refreshDrawingItems()
+  _drawings.onDoubleClick(event)
 }
 
 function onPointerDown(event: PointerEvent): void {
@@ -635,157 +298,13 @@ function onPointerDown(event: PointerEvent): void {
   if (props.pickMode) {
     // The pick is the whole gesture: it resolves to the nearest bar
     // and leaves every drawing and the selection untouched.
-    const seconds = timeAtX(x)
+    const seconds = _drawings.timeAtX(x)
     if (seconds !== undefined) {
-      emit("barPick", snapTimeToCandle(seconds * 1000))
+      emit("barPick", _drawings.snapTimeToCandle(seconds * 1000))
     }
     return
   }
-  const tool = activeTool()
-  if (tool === "eraser") {
-    // Erasing works on pixels and render items alone; no anchor is
-    // needed, so it also works in the whitespace outside the bars.
-    _erasePointerType = event.pointerType
-    _eraseLast = { x, y }
-    emit("drawingEraseStart")
-    eraseAlong(x, y, x, y)
-    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    return
-  }
-  // A freehand stroke follows the pointer exactly: the magnet must
-  // not quantise it onto candle values.
-  const anchor = pixelToAnchor(x, y, tool === "brush")
-  if (!anchor) {
-    return
-  }
-  if (tool === "brush") {
-    _brushStroke = { id: crypto.randomUUID(), points: [anchor] }
-    _brushLastPixel = { x, y }
-    ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    applyInteractionLock()
-    refreshDrawingItems()
-    return
-  }
-  if (tool !== "cursor") {
-    if (_draft && _draftAwaitingSecondClick) {
-      completeDraft(anchor)
-      return
-    }
-    if (!_draft) {
-      _draft = {
-        id: crypto.randomUUID(),
-        paneIndex: props.paneIndex ?? 0,
-        kind: tool,
-        anchors: [anchor, anchor],
-        color: DEFAULT_DRAWING_COLOR,
-        // A position shows its zones from the first click on, so the
-        // target/stop defaults are set at creation, not at completion.
-        ...(tool === "position-long" || tool === "position-short"
-          ? positionDefaults(tool, anchor.price)
-          : {}),
-      }
-      _draftStartPixel = { x, y }
-      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-      applyInteractionLock()
-      refreshDrawingItems()
-    }
-    return
-  }
-  // A finger needs a wider hit slop than a mouse or drawings cannot
-  // be selected on the phone at all; the visuals stay the same size.
-  const tolerance = event.pointerType === "touch" || event.pointerType === "pen" ? 3 : 1
-  const hit = hitTestDrawingItems(_drawingStore.items, x, y, tolerance)
-  if (!hit) {
-    emit("drawingSelect", undefined)
-    return
-  }
-  const target = (props.drawings ?? []).find((drawing) => drawing.id === hit.drawingId)
-  if (!target) {
-    return
-  }
-  if (props.selectedDrawingId !== hit.drawingId) {
-    emit("drawingSelect", hit.drawingId)
-  }
-  const start = pixelToAnchor(x, y, true)
-  if (!start) {
-    return
-  }
-  _drag = { id: hit.drawingId, part: hit.part, start, original: target, moved: false }
-  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-  applyInteractionLock()
-}
-
-function draggedDrawing(current: DrawingAnchor): Drawing | undefined {
-  const drag = _drag
-  if (!drag) {
-    return undefined
-  }
-  const original = drag.original
-  const [first, second] = original.anchors
-  const isPosition = original.kind === "position-long" || original.kind === "position-short"
-  if (isPosition && drag.part === "target") {
-    return { ...original, targetPrice: current.price }
-  }
-  if (isPosition && drag.part === "stop") {
-    return { ...original, stopPrice: current.price }
-  }
-  if (drag.part === "body") {
-    const deltaTime = current.timeMs - drag.start.timeMs
-    const deltaPrice = current.price - drag.start.price
-    // Bar-quantised movement is the magnet's doing, like placement.
-    const shiftTime = (timeMs: number): number =>
-      props.magnet ? snapTimeNear(timeMs + deltaTime) : timeMs + deltaTime
-    if (original.kind === "brush" && original.points) {
-      // Every point rides the same delta, so the stroke keeps its shape.
-      const points = original.points.map((point) => ({
-        timeMs: shiftTime(point.timeMs),
-        price: point.price + deltaPrice,
-      }))
-      const head = points[0]
-      const tail = points[points.length - 1]
-      return head && tail ? { ...original, points, anchors: [head, tail] } : original
-    }
-    return {
-      ...original,
-      anchors: [
-        { timeMs: shiftTime(first.timeMs), price: first.price + deltaPrice },
-        { timeMs: shiftTime(second.timeMs), price: second.price + deltaPrice },
-      ],
-      ...(isPosition && original.targetPrice !== undefined
-        ? { targetPrice: original.targetPrice + deltaPrice }
-        : {}),
-      ...(isPosition && original.stopPrice !== undefined
-        ? { stopPrice: original.stopPrice + deltaPrice }
-        : {}),
-    }
-  }
-  if (isPosition && drag.part === "anchor-0") {
-    // The entry point moves; the far corner keeps its time and
-    // follows the entry price so the box stays rectangular.
-    return {
-      ...original,
-      anchors: [current, { timeMs: second.timeMs, price: current.price }],
-    }
-  }
-  if (isPosition && drag.part === "anchor-1") {
-    // The far corner only widens or narrows the box.
-    return { ...original, anchors: [first, { timeMs: current.timeMs, price: first.price }] }
-  }
-  if (original.kind === "brush" && original.points) {
-    // A handle moves only its own end of the stroke.
-    const points = [...original.points]
-    if (drag.part === "anchor-0") {
-      points[0] = current
-    } else if (drag.part === "anchor-1") {
-      points[points.length - 1] = current
-    }
-    const head = points[0]
-    const tail = points[points.length - 1]
-    return head && tail ? { ...original, points, anchors: [head, tail] } : original
-  }
-  const index = drag.part === "anchor-0" ? 0 : 1
-  const anchors: [DrawingAnchor, DrawingAnchor] = index === 0 ? [current, second] : [first, current]
-  return { ...original, anchors }
+  _drawings.onPointerDown(event)
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -795,130 +314,21 @@ function onPointerMove(event: PointerEvent): void {
     // must not fire.
     cancelPress()
   }
-  if (_eraseLast) {
-    eraseAlong(_eraseLast.x, _eraseLast.y, x, y)
-    _eraseLast = { x, y }
-    return
-  }
-  if (_brushStroke && _brushLastPixel) {
-    if (
-      Math.hypot(x - _brushLastPixel.x, y - _brushLastPixel.y) >= BRUSH_MIN_STEP_PX &&
-      _brushStroke.points.length < MAX_BRUSH_POINTS
-    ) {
-      const anchor = pixelToAnchor(x, y, true)
-      if (anchor) {
-        _brushStroke.points.push(anchor)
-        _brushLastPixel = { x, y }
-        refreshDrawingItems()
-      }
-    }
-    return
-  }
-  if (_draft) {
-    const anchor = pixelToAnchor(x, y)
-    if (anchor) {
-      _lastDraftAnchor = anchor
-      _draft = { ..._draft, anchors: [_draft.anchors[0], anchor] }
-      refreshDrawingItems()
-    }
-    return
-  }
-  if (_drag) {
-    const anchor = pixelToAnchor(x, y, _drag.part === "body")
-    if (!anchor) {
-      return
-    }
-    const updated = draggedDrawing(anchor)
-    if (updated) {
-      _drag.moved = true
-      _dragOverrides.set(_drag.id, updated)
-      refreshDrawingItems()
-    }
-  }
+  _drawings.onPointerMove(event)
 }
 
 function onPointerUp(event: PointerEvent): void {
   cancelPress()
-  if (_eraseLast) {
-    endErase()
-    return
-  }
-  if (_brushStroke) {
-    finishBrushStroke()
-    return
-  }
-  if (_draft && !_draftAwaitingSecondClick) {
-    const { x, y } = containerPixel(event)
-    const start = _draftStartPixel
-    const moved = start !== undefined && Math.hypot(x - start.x, y - start.y) > 3
-    if (moved) {
-      const anchor = pixelToAnchor(x, y)
-      if (anchor) {
-        completeDraft(anchor)
-        return
-      }
-    }
-    // A plain click: the draft stays open and the next click completes it.
-    _draftAwaitingSecondClick = true
-    return
-  }
-  if (_drag) {
-    const updated = _dragOverrides.get(_drag.id)
-    _dragOverrides.delete(_drag.id)
-    const wasMoved = _drag.moved
-    _drag = undefined
-    applyInteractionLock()
-    if (wasMoved && updated) {
-      emit("drawingUpdate", updated)
-    }
-    refreshDrawingItems()
-  }
+  _drawings.onPointerUp(event)
 }
 
 function onPointerCancel(): void {
   cancelPress()
-  endErase()
-  if (_brushStroke) {
-    cancelBrushStroke()
-  }
-  if (_drag) {
-    _dragOverrides.delete(_drag.id)
-    _drag = undefined
-    applyInteractionLock()
-    refreshDrawingItems()
-  }
+  _drawings.onPointerCancel()
 }
 
 function onKeyDown(event: KeyboardEvent): void {
-  if (event.key === "Enter" && _draft && _draftAwaitingSecondClick && _lastDraftAnchor) {
-    // Enter finishes the drawing where the preview currently ends,
-    // the keyboard twin of the second click.
-    event.preventDefault()
-    completeDraft(_lastDraftAnchor)
-    return
-  }
-  if (event.key === "Escape") {
-    if (_brushStroke) {
-      cancelBrushStroke()
-    } else if (_draft) {
-      cancelDraft()
-    } else if (activeTool() === "eraser") {
-      // Esc leaves eraser mode, the keyboard twin of switching tools.
-      emit("drawingToolChange", "cursor")
-    } else if (props.selectedDrawingId !== undefined) {
-      emit("drawingSelect", undefined)
-    }
-    return
-  }
-  if (event.key === "Delete" || event.key === "Backspace") {
-    const selected = (props.drawings ?? []).some(
-      (drawing) => drawing.id === props.selectedDrawingId,
-    )
-    if (selected) {
-      event.preventDefault()
-      emit("drawingDeleteSelected")
-    }
-  }
+  _drawings.onKeyDown(event)
 }
 
 function toBar(candle: Candle): {
@@ -957,14 +367,25 @@ function applyCandles(candles: readonly Candle[]): void {
   // scroll-to-latest behaviour.
   const isPrepend =
     added > 0 && _appliedFirstTimeMs !== undefined && candles[added]?.timeMs === _appliedFirstTimeMs
-  const range = isPrepend ? _chart?.timeScale().getVisibleLogicalRange() : undefined
+  // A re-apply of the array already on the chart is not new data:
+  // applyPlots re-applies the candles so barcolor overrides land in
+  // the data, and that runs on every plot change — a study toggled
+  // visible or hidden included. The view keeps the window the user
+  // is reading, like the prepend case, instead of scrolling to real
+  // time and dragging the price scale with it.
+  const isReapply = candles === _appliedCandles
+  const range =
+    isPrepend || isReapply ? _chart?.timeScale().getVisibleLogicalRange() : undefined
   _series.setData(candles.map(toBar))
   const last = candles[candles.length - 1]
   _lastBarTimeMs = last ? last.timeMs : 0
   _appliedCount = candles.length
   _appliedFirstTimeMs = first?.timeMs
+  _appliedCandles = candles
   if (isPrepend && range && _chart) {
     _chart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added })
+  } else if (isReapply && range && _chart) {
+    _chart.timeScale().setVisibleLogicalRange(range)
   } else {
     _chart?.timeScale().scrollToRealTime()
   }
@@ -1102,6 +523,7 @@ function applyPlots(): void {
     props.plotSeries ?? [],
     props.plotCandles ?? [],
     props.plotScaleAssignments,
+    props.plotCandlesBySeries,
   )
   _barColors = result.barColors
   _plotMarkerLabels = result.markerLabels
@@ -1126,13 +548,13 @@ function applyTradeMarkers(): void {
     return
   }
   const markers = props.tradeMarkers ?? []
-  // A marker anchors to the invisible smoothed close at its bar and
-  // floats on its trade's side of that line, never on the bar's
-  // extreme: the smoothed anchor is what ties the glyph to its trade
-  // at any bar size, where an extreme anchor would scatter markers
-  // across tall bars. Glyph and tag travel as one item: the graphics
-  // primitive places the unit, stacking neighbours outward instead
-  // of scattering them.
+  // A marker anchors to its own bar's extreme and floats a fixed
+  // screen gap outside it on its trade's side: the bar anchor keeps
+  // the glyph tied to its fill's bar, where the smoothed-close
+  // anchor it replaced drifted away from the bar on fast moves.
+  // Glyph and tag travel as one item: the graphics primitive places
+  // the unit, stacking neighbours outward instead of scattering them.
+  const focused = props.focusedTrade
   _tradeMarkers = markers.map((marker): GraphicsItem => {
     return {
       kind: "tradeMarker",
@@ -1142,8 +564,12 @@ function applyTradeMarkers(): void {
       shape: marker.shape,
       color: marker.color,
       text: marker.text,
-      textColor: "#ffffff",
+      textColor: readableTextOn(marker.color),
       sizePx: pineTextSizePx("normal"),
+      ...(focused !== undefined &&
+      (marker.timeMs === focused.entryTimeMs || marker.timeMs === focused.exitTimeMs)
+        ? { priority: true }
+        : {}),
     }
   })
   syncMarkerLabels()
@@ -1219,7 +645,7 @@ function syncChartSize(): void {
     _appliedWidth = width
     _appliedHeight = height
     _chart.resize(width, height)
-    refreshDrawingItems()
+    _drawings.refreshItems()
     syncAxisWidth()
   }
   scheduleSizeVerification()
@@ -1266,17 +692,6 @@ function syncAxisWidth(): void {
   if (width !== _lastAxisWidth) {
     _lastAxisWidth = width
     emit("axisWidth", width)
-  }
-  // The live dot parks inside the plot's bottom-right corner: one
-  // axis width plus a gap from the right edge keeps it clear of the
-  // last-value chip and the countdown (both live on the axis strip),
-  // and the strip below the plot -- the container's remainder under
-  // the pane height -- plus a gap keeps it off the time axis.
-  const paneHeight = _chart.panes()[0]?.getHeight() ?? 0
-  const containerHeight = container.value?.clientHeight ?? 0
-  if (paneHeight > 0 && containerHeight > paneHeight) {
-    _liveDotRight.value = width + 8
-    _liveDotBottom.value = containerHeight - paneHeight + 6
   }
 }
 
@@ -1363,7 +778,7 @@ function applyScaleSettings(): void {
     localization: { timeFormatter: crosshairTimeFormatterFor(settings) },
   })
   syncAxisWidth()
-  refreshDrawingItems()
+  _drawings.refreshItems()
   applyExtremeLines()
   updateCountdown()
 }
@@ -1376,9 +791,14 @@ function goToLatest(): void {
   _chart?.timeScale().scrollToRealTime()
 }
 
-function applyRange(range: LogicalRange | null): void {
+/** The window the chart currently shows, or null before it has one. */
+function currentRange(): VisibleTimeRange | null {
+  return _chart ? readVisibleTimeRange(_chart.timeScale()) : null
+}
+
+function applyRange(range: VisibleTimeRange | null): void {
   if (_chart && range) {
-    _chart.timeScale().setVisibleLogicalRange(range)
+    applyVisibleTimeRange(_chart.timeScale(), range)
   }
 }
 
@@ -1389,7 +809,7 @@ function screenshotCanvas(): HTMLCanvasElement | null {
   return _chart ? _chart.takeScreenshot() : null
 }
 
-defineExpose({ applyRange, resetView, goToLatest, screenshotCanvas })
+defineExpose({ applyRange, currentRange, resetView, goToLatest, screenshotCanvas })
 
 onMounted(() => {
   if (!container.value) {
@@ -1407,7 +827,8 @@ onMounted(() => {
     layout: {
       background: { color: CHART_THEME.background },
       textColor: CHART_THEME.text,
-      fontFamily: "Consolas, 'Cascadia Code', monospace",
+      fontFamily: CHART_FONT_FAMILY,
+      fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
@@ -1439,8 +860,7 @@ onMounted(() => {
   _series.attachPrimitive(_bottomPrimitive)
   _series.attachPrimitive(_topPrimitive)
   _series.attachPrimitive(_markerLabelPrimitive)
-  _drawingPrimitive = new ManualDrawingsPrimitive(_drawingStore)
-  _series.attachPrimitive(_drawingPrimitive)
+  _series.attachPrimitive(_drawings.primitive)
   _chart.subscribeCrosshairMove((param) => {
     if (!_series) {
       emit("crosshair", undefined)
@@ -1459,9 +879,12 @@ onMounted(() => {
       close: data.close,
     })
   })
-  _chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-    emit("rangeChange", range)
-    refreshDrawingItems()
+  _chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+    // The pane stack syncs in time, not bar indices: a sub-pane's
+    // series is a run snapshot whose index base backfill has already
+    // shifted away from this chart's (see pane-range.ts).
+    emit("rangeChange", _chart ? readVisibleTimeRange(_chart.timeScale()) : null)
+    _drawings.refreshItems()
     applyExtremeLines()
   })
   applyCandles(props.candles)
@@ -1470,8 +893,8 @@ onMounted(() => {
   applyGraphics()
   applyTradeMarkers()
   applyDebugMarker()
-  refreshDrawingItems()
-  applyInteractionLock()
+  _drawings.refreshItems()
+  _drawings.applyInteractionLock()
   applyScaleSettings()
   _countdownTimer = setInterval(() => {
     updateCountdown()
@@ -1480,7 +903,7 @@ onMounted(() => {
   _resizeObserver = new ResizeObserver(() => {
     if (_chart) {
       syncChartSize()
-      refreshDrawingItems()
+      _drawings.refreshItems()
       syncAxisWidth()
     }
   })
@@ -1491,14 +914,14 @@ watch(
   () => props.candles,
   (candles) => {
     applyCandles(candles)
-    refreshDrawingItems()
+    _drawings.refreshItems()
   },
 )
 
 watch(
   () => [props.drawings, props.selectedDrawingId],
   () => {
-    refreshDrawingItems()
+    _drawings.refreshItems()
   },
   { deep: false },
 )
@@ -1506,14 +929,7 @@ watch(
 watch(
   () => props.drawingTool,
   () => {
-    if (activeTool() === "cursor" && _draft) {
-      cancelDraft()
-    }
-    if (activeTool() !== "brush" && _brushStroke) {
-      cancelBrushStroke()
-    }
-    endErase()
-    applyInteractionLock()
+    _drawings.onToolChanged()
   },
 )
 
@@ -1526,11 +942,20 @@ watch(
 
 watch(() => props.scaleSettings, applyScaleSettings, { deep: true })
 
-watch(() => [props.plotSeries, props.plotCandles, props.plotScaleAssignments], applyPlots, {
-  deep: false,
-})
+watch(
+  () => [
+    props.plotSeries,
+    props.plotCandles,
+    props.plotScaleAssignments,
+    props.plotCandlesBySeries,
+  ],
+  applyPlots,
+  {
+    deep: false,
+  },
+)
 watch(() => [props.graphicsItems, props.graphicsBarTimes], applyGraphics, { deep: false })
-watch(() => props.tradeMarkers, applyTradeMarkers, { deep: false })
+watch(() => [props.tradeMarkers, props.focusedTrade], applyTradeMarkers, { deep: false })
 watch(() => props.debugBarTimeMs, applyDebugMarker, { deep: false })
 
 onUnmounted(() => {
@@ -1581,7 +1006,7 @@ onUnmounted(() => {
       class="chart-watermark"
       data-testid="chart-watermark"
       aria-hidden="true"
-      :style="{ right: `${_watermarkInsets.rightPx}px`, bottom: `${_watermarkInsets.bottomPx}px` }"
+      :style="{ left: `${_watermarkInsets.leftPx}px`, bottom: `${_watermarkInsets.bottomPx}px` }"
     >
       <img class="chart-watermark-mark" :src="brandMarkUrl" alt="" />
       <span class="chart-watermark-word">DaChart</span>
@@ -1598,21 +1023,6 @@ onUnmounted(() => {
       aria-hidden="true"
     >
       {{ _countdownText }}
-    </span>
-    <span
-      v-if="props.liveStatus"
-      class="live-status"
-      data-testid="live-status"
-      role="status"
-      :title="props.liveStatus.title"
-      :aria-label="props.liveStatus.ariaLabel"
-      :style="{ right: `${_liveDotRight}px`, bottom: `${_liveDotBottom}px` }"
-    >
-      <span
-        class="inline-block h-1.5 w-1.5 rounded-full"
-        :class="props.liveStatus.active ? 'bg-long' : 'bg-muted'"
-      />
-      <span class="sr-only">{{ props.liveStatus.title }}</span>
     </span>
   </div>
 </template>
@@ -1634,7 +1044,7 @@ onUnmounted(() => {
   touch-action: none;
 }
 
-/* The brand engraved in the plot's bottom-right corner: greyscaled
+/* The brand engraved in the plot's bottom-left corner: greyscaled
    and quiet against the background, so it reads as etched into the
    pane rather than printed on it. Its insets come from
    watermark-insets (the bottom one from the painted axis strip's
@@ -1646,9 +1056,9 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: var(--text-caption);
   color: var(--color-muted);
-  opacity: 0.55;
+  opacity: 0.4;
   pointer-events: none;
   user-select: none;
 }
@@ -1656,13 +1066,13 @@ onUnmounted(() => {
 .chart-watermark-mark {
   display: block;
   width: auto;
-  height: 16px;
+  height: 12px;
   filter: grayscale(1);
 }
 
 .chart-watermark-word {
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--tracking-label);
   line-height: 1;
 }
 
@@ -1675,19 +1085,9 @@ onUnmounted(() => {
   border-radius: 2px;
   background: color-mix(in srgb, var(--color-surface) 88%, transparent);
   color: var(--color-muted);
-  font-size: 10px;
+  font-size: var(--text-caption);
   line-height: 16px;
   text-align: center;
-  pointer-events: none;
-}
-
-/* The stream dot reports; it never intercepts: chart gestures pass
-   through it, and its meaning rides the title and the status role. */
-.live-status {
-  position: absolute;
-  z-index: 5;
-  display: flex;
-  padding: 4px;
   pointer-events: none;
 }
 </style>

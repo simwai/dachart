@@ -1,0 +1,74 @@
+# DaChart self-host stack. Quick start (docs/deployment.md):
+#   cp .env.example .env   # set DACHART_JWT_SECRET at minimum
+#   docker compose up -d
+# The paper-trading service is opt-in: docker compose --profile paper up -d
+
+services:
+  app:
+    build:
+      context: .
+      target: app
+    env_file:
+      - .env
+    environment:
+      # The database always lives on the data volume, whatever the
+      # .env file says about a local path.
+      DACHART_DB_URL: file:/app/data/dachart.db
+    volumes:
+      - dachart-data:/app/data
+    expose:
+      - "8787"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "${DACHART_WEB_PORT:-8080}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+
+  paper:
+    profiles:
+      - paper
+    build:
+      context: .
+      target: app
+    command: ["node", "dist-server/server/paper/paper-main.js"]
+    env_file:
+      - .env
+    environment:
+      DACHART_DB_URL: file:/app/data/dachart.db
+      DACHART_PAPER_PORT: "8791"
+      DACHART_PAPER_DB_URL: file:/app/data/paper.db
+    volumes:
+      - dachart-data:/app/data
+    expose:
+      - "8791"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8791/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  dachart-data:

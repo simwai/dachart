@@ -47,9 +47,9 @@ function backToSignIn(): void {
   <main class="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center gap-3 p-4">
     <div class="flex items-center gap-2">
       <img :src="brandMarkUrl" alt="" class="h-7 w-auto" />
-      <h1 class="text-xl font-semibold tracking-tight">DaChart</h1>
+      <h1 class="text-display font-semibold tracking-display">DaChart</h1>
     </div>
-    <p class="text-sm text-muted">
+    <p class="text-body text-muted">
       {{
         _mode === "sign-in"
           ? t("auth.login.signInSubtitle")
@@ -58,7 +58,7 @@ function backToSignIn(): void {
             : t("auth.login.forgotSubtitle")
       }}
     </p>
-    <p v-if="_mode === 'register' && auth.authScreenRequested" class="text-sm text-muted">
+    <p v-if="_mode === 'register' && auth.authScreenRequested" class="text-body text-muted">
       {{ t("auth.login.guestWorkNote") }}
     </p>
     <form
@@ -66,7 +66,7 @@ function backToSignIn(): void {
       @submit.prevent="submit"
     >
       <template v-if="_mode === 'forgot' && _resetRequested">
-        <p class="text-sm text-muted" role="status">
+        <p class="text-body text-muted" role="status">
           {{ t("auth.login.resetRequested") }}
         </p>
         <AppButton
@@ -78,17 +78,17 @@ function backToSignIn(): void {
         />
       </template>
       <template v-else>
-        <label class="flex flex-col gap-1 text-[13px] text-muted">
+        <label class="flex flex-col gap-1 text-body text-muted">
           {{ t("auth.login.email") }}
           <input
             v-model="_email"
             type="email"
             required
             autocomplete="email"
-            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-sm text-fg outline-none focus:border-accent"
+            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
           />
         </label>
-        <label v-if="_mode !== 'forgot'" class="flex flex-col gap-1 text-[13px] text-muted">
+        <label v-if="_mode !== 'forgot'" class="flex flex-col gap-1 text-body text-muted">
           {{ t("auth.login.password") }}
           <input
             v-model="_password"
@@ -96,10 +96,10 @@ function backToSignIn(): void {
             required
             minlength="10"
             :autocomplete="_mode === 'sign-in' ? 'current-password' : 'new-password'"
-            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-sm text-fg outline-none focus:border-accent"
+            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
           />
         </label>
-        <p v-if="auth.error" class="text-sm text-danger" role="alert">{{ auth.error }}</p>
+        <p v-if="auth.error" class="text-body text-danger" role="alert">{{ auth.error }}</p>
         <AppButton
           :icon="_mode === 'sign-in' ? PhSignIn : _mode === 'register' ? PhUserPlus : PhKey"
           :label="

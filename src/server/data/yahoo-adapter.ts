@@ -22,13 +22,23 @@ interface YahooFinanceClient {
     options: { period1: Date; period2: Date; interval: string; return: string },
   ): Promise<unknown>
   search(query: string, options: { quotesCount: number; newsCount: number }): Promise<unknown>
+  quote(symbol: string): Promise<unknown>
+  quoteSummary(symbol: string, options: { modules: readonly string[] }): Promise<unknown>
 }
 
 const YahooFinanceConstructor = YahooFinance as unknown as new () => YahooFinanceClient
 const yahooClient = new YahooFinanceConstructor()
 
-import type { SymbolHit } from "../../shared/api-types.js"
+import type {
+  InsiderTransaction,
+  InstitutionalHolder,
+  StockFundamentalsData,
+  StockOwnershipData,
+  StockScoreInputs,
+  SymbolHit,
+} from "../../shared/api-types.js"
 import {
+  resampleCandles,
   STOCK_TIMEFRAMES,
   SYMBOL_ID_PATTERN,
   timeframeMs,
@@ -49,9 +59,27 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // rows, cheap because daily bars are few).
 const TIMEFRAME_WINDOWS: Readonly<Record<string, { interval: string; windowMs: number }>> = {
   "1m": { interval: "1m", windowMs: 7 * DAY_MS - 3_600_000 },
+  "5m": { interval: "5m", windowMs: 60 * DAY_MS - 3_600_000 },
   "15m": { interval: "15m", windowMs: 60 * DAY_MS - 3_600_000 },
+  "30m": { interval: "30m", windowMs: 60 * DAY_MS - 3_600_000 },
   "1h": { interval: "60m", windowMs: 730 * DAY_MS - 3_600_000 },
   "1d": { interval: "1d", windowMs: 5 * 365 * DAY_MS },
+  "1w": { interval: "1wk", windowMs: 5 * 365 * DAY_MS },
+  "1M": { interval: "1mo", windowMs: 5 * 365 * DAY_MS },
+}
+
+// Ladder steps Yahoo has no native interval for, built by
+// aggregating the next-lower native interval (3m from 1m; the
+// multi-hour steps from 1h). The aggregated series inherits the
+// source interval's retention window: a 4h stock series reaches
+// exactly as far back as the 1h series it is built from.
+const AGGREGATED_FROM: Readonly<Record<string, string>> = {
+  "3m": "1m",
+  "2h": "1h",
+  "3h": "1h",
+  "4h": "1h",
+  "6h": "1h",
+  "12h": "1h",
 }
 
 const chartPayloadSchema = z.object({ quotes: z.array(z.unknown()) })
@@ -124,6 +152,358 @@ function parseSearchResult(raw: unknown): SymbolHit[] {
   return hits
 }
 
+// One quote call carries every fundamentals field the block shows,
+// so quoteSummary's heavier module machinery is not needed. A field
+// that is absent or unusable reads as undefined here and as null in
+// the result: the block shows a dash for it, never a guess.
+const optionalQuoteNumber = z.number().optional().catch(undefined)
+const optionalQuoteDate = z.date().optional().catch(undefined)
+
+const quotePayloadSchema = z.object({
+  currency: z.string().min(1).optional().catch(undefined),
+  regularMarketPrice: optionalQuoteNumber,
+  marketCap: optionalQuoteNumber,
+  trailingPE: optionalQuoteNumber,
+  epsTrailingTwelveMonths: optionalQuoteNumber,
+  dividendYield: optionalQuoteNumber,
+  trailingAnnualDividendYield: optionalQuoteNumber,
+  fiftyTwoWeekHigh: optionalQuoteNumber,
+  fiftyTwoWeekLow: optionalQuoteNumber,
+  earningsTimestamp: optionalQuoteDate,
+  earningsTimestampStart: optionalQuoteDate,
+})
+
+function finiteOrNull(value: number | undefined): number | null {
+  return value !== undefined && Number.isFinite(value) ? value : null
+}
+
+function parseQuoteResult(raw: unknown): StockFundamentalsData {
+  const payload = quotePayloadSchema.safeParse(raw)
+  if (!payload.success) {
+    throw new Error("yahoo quote payload does not match the expected shape")
+  }
+  const quote = payload.data
+  // Yahoo names the upcoming earnings date either directly or as the
+  // start of its estimate window. A date that has already passed is
+  // a stale leftover, not a next date, so it reads as missing.
+  const earnings = quote.earningsTimestampStart ?? quote.earningsTimestamp
+  const earningsDate =
+    earnings !== undefined && earnings.getTime() >= new Date().setUTCHours(0, 0, 0, 0)
+      ? earnings.toISOString().slice(0, 10)
+      : null
+  return {
+    currency: quote.currency ?? null,
+    price: finiteOrNull(quote.regularMarketPrice),
+    marketCap: finiteOrNull(quote.marketCap),
+    trailingPe: finiteOrNull(quote.trailingPE),
+    epsTtm: finiteOrNull(quote.epsTrailingTwelveMonths),
+    // Yahoo reports its two yield fields in different units: the
+    // plain yield is a percentage (0.31 means 0.31%), the trailing
+    // annual yield a fraction (0.0031). Both are normalised to the
+    // fraction the response contract promises; the plain field wins
+    // where a symbol reports both.
+    dividendYield: finiteOrNull(
+      quote.dividendYield !== undefined
+        ? quote.dividendYield / 100
+        : quote.trailingAnnualDividendYield,
+    ),
+    fiftyTwoWeekHigh: finiteOrNull(quote.fiftyTwoWeekHigh),
+    fiftyTwoWeekLow: finiteOrNull(quote.fiftyTwoWeekLow),
+    nextEarningsDate: earningsDate,
+  }
+}
+
+// The score's inputs live one level deeper than the fundamentals
+// block's: quoteSummary's modules carry the balance-sheet, growth and
+// analyst fields, while the price and per-share figures the checks
+// compare against still come from quote(). Both payloads are narrowed
+// field by field like the quote payload above: an absent or unusable
+// field reads as null and its check simply does not run.
+const SCORE_SUMMARY_MODULES = [
+  "summaryDetail",
+  "defaultKeyStatistics",
+  "financialData",
+  "assetProfile",
+  "recommendationTrend",
+] as const
+
+const summaryModuleSchema = z
+  .object({
+    priceToSalesTrailing12Months: optionalQuoteNumber,
+    payoutRatio: optionalQuoteNumber,
+    dividendYield: optionalQuoteNumber,
+    dividendRate: optionalQuoteNumber,
+    pegRatio: optionalQuoteNumber,
+    enterpriseToEbitda: optionalQuoteNumber,
+    sharesOutstanding: optionalQuoteNumber,
+    targetMeanPrice: optionalQuoteNumber,
+    targetHighPrice: optionalQuoteNumber,
+    targetLowPrice: optionalQuoteNumber,
+    recommendationMean: optionalQuoteNumber,
+    numberOfAnalystOpinions: optionalQuoteNumber,
+    totalCash: optionalQuoteNumber,
+    totalDebt: optionalQuoteNumber,
+    debtToEquity: optionalQuoteNumber,
+    currentRatio: optionalQuoteNumber,
+    quickRatio: optionalQuoteNumber,
+    returnOnEquity: optionalQuoteNumber,
+    returnOnAssets: optionalQuoteNumber,
+    revenueGrowth: optionalQuoteNumber,
+    earningsGrowth: optionalQuoteNumber,
+    operatingMargins: optionalQuoteNumber,
+    profitMargins: optionalQuoteNumber,
+    freeCashflow: optionalQuoteNumber,
+    totalRevenue: optionalQuoteNumber,
+    sector: z.string().min(1).optional().catch(undefined),
+  })
+  .optional()
+  .catch(undefined)
+
+const recommendationTrendSchema = z
+  .object({
+    trend: z
+      .array(
+        z.object({
+          period: z.string().optional().catch(undefined),
+          strongBuy: optionalQuoteNumber,
+          buy: optionalQuoteNumber,
+          hold: optionalQuoteNumber,
+          sell: optionalQuoteNumber,
+          strongSell: optionalQuoteNumber,
+        }),
+      )
+      .optional()
+      .catch(undefined),
+  })
+  .optional()
+  .catch(undefined)
+
+const quoteSummaryPayloadSchema = z.object({
+  summaryDetail: summaryModuleSchema,
+  defaultKeyStatistics: summaryModuleSchema,
+  financialData: summaryModuleSchema,
+  assetProfile: summaryModuleSchema,
+  recommendationTrend: recommendationTrendSchema,
+})
+
+const scoreQuotePayloadSchema = z.object({
+  currency: z.string().min(1).optional().catch(undefined),
+  regularMarketPrice: optionalQuoteNumber,
+  trailingPE: optionalQuoteNumber,
+  forwardPE: optionalQuoteNumber,
+  epsTrailingTwelveMonths: optionalQuoteNumber,
+  epsForward: optionalQuoteNumber,
+  priceToBook: optionalQuoteNumber,
+})
+
+function parseScoreInputs(summaryRaw: unknown, quoteRaw: unknown): StockScoreInputs {
+  const summary = quoteSummaryPayloadSchema.safeParse(summaryRaw)
+  if (!summary.success) {
+    throw new Error("yahoo quoteSummary payload does not match the expected shape")
+  }
+  const quoteParsed = scoreQuotePayloadSchema.safeParse(quoteRaw)
+  if (!quoteParsed.success) {
+    throw new Error("yahoo quote payload does not match the expected shape")
+  }
+  const detail = summary.data.summaryDetail
+  const keyStatistics = summary.data.defaultKeyStatistics
+  const financial = summary.data.financialData
+  const currentTrend = summary.data.recommendationTrend?.trend?.find(
+    (entry) => entry.period === "0m",
+  )
+  // ETFs and funds answer quoteSummary without a financialData
+  // module; a module that carries none of its load-bearing fields
+  // counts as absent for the same reason.
+  const hasFinancialData =
+    financial !== undefined &&
+    [
+      financial.totalCash,
+      financial.totalDebt,
+      financial.freeCashflow,
+      financial.returnOnEquity,
+      financial.revenueGrowth,
+      financial.currentRatio,
+    ].some((value) => value !== undefined)
+  return {
+    currency: quoteParsed.data.currency ?? null,
+    price: finiteOrNull(quoteParsed.data.regularMarketPrice),
+    trailingPe: finiteOrNull(quoteParsed.data.trailingPE),
+    forwardPe: finiteOrNull(quoteParsed.data.forwardPE),
+    epsTtm: finiteOrNull(quoteParsed.data.epsTrailingTwelveMonths),
+    epsForward: finiteOrNull(quoteParsed.data.epsForward),
+    priceToBook: finiteOrNull(quoteParsed.data.priceToBook),
+    priceToSales: finiteOrNull(detail?.priceToSalesTrailing12Months),
+    // summaryDetail's yield is a fraction (0.0031), unlike quote()'s
+    // percent-named field; the score takes it from here directly.
+    dividendYield: finiteOrNull(detail?.dividendYield),
+    dividendRate: finiteOrNull(detail?.dividendRate),
+    payoutRatio: finiteOrNull(detail?.payoutRatio),
+    pegRatio: finiteOrNull(keyStatistics?.pegRatio),
+    enterpriseToEbitda: finiteOrNull(keyStatistics?.enterpriseToEbitda),
+    sharesOutstanding: finiteOrNull(keyStatistics?.sharesOutstanding),
+    totalCash: finiteOrNull(financial?.totalCash),
+    totalDebt: finiteOrNull(financial?.totalDebt),
+    // Yahoo reports debtToEquity as a percent number (84.3 means
+    // 0.84x); the ratio the checks threshold against is fixed here,
+    // at the boundary, like every other unit in this adapter.
+    debtToEquity:
+      financial?.debtToEquity !== undefined && Number.isFinite(financial.debtToEquity)
+        ? financial.debtToEquity / 100
+        : null,
+    currentRatio: finiteOrNull(financial?.currentRatio),
+    quickRatio: finiteOrNull(financial?.quickRatio),
+    returnOnEquity: finiteOrNull(financial?.returnOnEquity),
+    returnOnAssets: finiteOrNull(financial?.returnOnAssets),
+    revenueGrowth: finiteOrNull(financial?.revenueGrowth),
+    earningsGrowth: finiteOrNull(financial?.earningsGrowth),
+    operatingMargins: finiteOrNull(financial?.operatingMargins),
+    profitMargins: finiteOrNull(financial?.profitMargins),
+    freeCashflow: finiteOrNull(financial?.freeCashflow),
+    totalRevenue: finiteOrNull(financial?.totalRevenue),
+    sector: summary.data.assetProfile?.sector ?? null,
+    hasFinancialData,
+    recommendationMean: finiteOrNull(financial?.recommendationMean),
+    targetMeanPrice: finiteOrNull(financial?.targetMeanPrice),
+    targetHighPrice: finiteOrNull(financial?.targetHighPrice),
+    targetLowPrice: finiteOrNull(financial?.targetLowPrice),
+    analystOpinions: finiteOrNull(financial?.numberOfAnalystOpinions),
+    strongBuyCount: finiteOrNull(currentTrend?.strongBuy),
+    buyCount: finiteOrNull(currentTrend?.buy),
+    holdCount: finiteOrNull(currentTrend?.hold),
+    sellCount: finiteOrNull(currentTrend?.sell),
+    strongSellCount: finiteOrNull(currentTrend?.strongSell),
+  }
+}
+
+// Insider and institutional data live in their own quoteSummary
+// modules. The narrowing follows the score payload's pattern, with
+// two boundary fixes of its own: holder names arrive padded with
+// trailing spaces and are trimmed here, and a transaction's side is
+// read from the source's own wording -- only a text that plainly
+// starts with "Purchase" or "Sale" classifies, so option exercises,
+// grants and the rows the source leaves undescribed stay "other"
+// instead of being guessed into the net read.
+const OWNERSHIP_SUMMARY_MODULES = [
+  "insiderTransactions",
+  "institutionOwnership",
+  "majorHoldersBreakdown",
+] as const
+
+const MAX_INSIDER_TRANSACTIONS = 100
+const MAX_INSTITUTIONAL_HOLDERS = 10
+
+const insiderTransactionEntrySchema = z
+  .object({
+    filerName: z.string().min(1).optional().catch(undefined),
+    filerRelation: z.string().min(1).optional().catch(undefined),
+    transactionText: z.string().optional().catch(undefined),
+    shares: optionalQuoteNumber,
+    value: optionalQuoteNumber,
+    startDate: z.date().optional().catch(undefined),
+  })
+  .optional()
+  .catch(undefined)
+
+const institutionalHolderEntrySchema = z
+  .object({
+    organization: z.string().min(1).optional().catch(undefined),
+    reportDate: z.date().optional().catch(undefined),
+    position: optionalQuoteNumber,
+    pctHeld: optionalQuoteNumber,
+    pctChange: optionalQuoteNumber,
+  })
+  .optional()
+  .catch(undefined)
+
+const ownershipSummaryPayloadSchema = z.object({
+  insiderTransactions: z
+    .object({
+      transactions: z.array(insiderTransactionEntrySchema).optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+  institutionOwnership: z
+    .object({
+      ownershipList: z.array(institutionalHolderEntrySchema).optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+  majorHoldersBreakdown: z
+    .object({
+      institutionsPercentHeld: optionalQuoteNumber,
+      institutionsCount: optionalQuoteNumber,
+    })
+    .optional()
+    .catch(undefined),
+})
+
+const currencyQuotePayloadSchema = z.object({
+  currency: z.string().min(1).optional().catch(undefined),
+})
+
+function classifyInsiderKind(transactionText: string | undefined): InsiderTransaction["kind"] {
+  const wording = (transactionText ?? "").trim().toLowerCase()
+  if (wording.startsWith("purchase")) {
+    return "buy"
+  }
+  if (wording.startsWith("sale")) {
+    return "sell"
+  }
+  return "other"
+}
+
+function parseOwnership(summaryRaw: unknown, quoteRaw: unknown): StockOwnershipData {
+  const summary = ownershipSummaryPayloadSchema.safeParse(summaryRaw)
+  if (!summary.success) {
+    throw new Error("yahoo quoteSummary payload does not match the expected shape")
+  }
+  const quoteParsed = currencyQuotePayloadSchema.safeParse(quoteRaw)
+  if (!quoteParsed.success) {
+    throw new Error("yahoo quote payload does not match the expected shape")
+  }
+  const transactions: InsiderTransaction[] = []
+  for (const entry of summary.data.insiderTransactions?.transactions ?? []) {
+    // A row without a filer or a date cannot be placed honestly --
+    // it names nobody and belongs to no point in time -- so it is
+    // dropped here rather than rendered with invented neighbours.
+    if (entry === undefined || entry.filerName === undefined || entry.startDate === undefined) {
+      continue
+    }
+    transactions.push({
+      filerName: entry.filerName.trim(),
+      filerRelation: entry.filerRelation?.trim() || null,
+      date: entry.startDate.toISOString().slice(0, 10),
+      kind: classifyInsiderKind(entry.transactionText),
+      shares: finiteOrNull(entry.shares),
+      value: finiteOrNull(entry.value),
+      transactionText: entry.transactionText?.trim() || null,
+    })
+  }
+  transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+  const holders: InstitutionalHolder[] = []
+  for (const entry of summary.data.institutionOwnership?.ownershipList ?? []) {
+    if (entry === undefined || entry.organization === undefined || entry.reportDate === undefined) {
+      continue
+    }
+    holders.push({
+      organization: entry.organization.trim(),
+      reportDate: entry.reportDate.toISOString().slice(0, 10),
+      shares: finiteOrNull(entry.position),
+      pctHeld: finiteOrNull(entry.pctHeld),
+      pctChange: finiteOrNull(entry.pctChange),
+    })
+  }
+  return {
+    currency: quoteParsed.data.currency ?? null,
+    insiderTransactions: transactions.slice(0, MAX_INSIDER_TRANSACTIONS),
+    institutionalHolders: holders.slice(0, MAX_INSTITUTIONAL_HOLDERS),
+    institutionsPercentHeld: finiteOrNull(
+      summary.data.majorHoldersBreakdown?.institutionsPercentHeld,
+    ),
+    institutionsCount: finiteOrNull(summary.data.majorHoldersBreakdown?.institutionsCount),
+  }
+}
+
 export class YahooAdapter implements MarketDataAdapter {
   readonly source: CandleSource = "yahoo"
 
@@ -132,7 +512,7 @@ export class YahooAdapter implements MarketDataAdapter {
     timeframe: string,
     limit?: number,
   ): Promise<Result<readonly Candle[], Error>> {
-    const spec = TIMEFRAME_WINDOWS[timeframe]
+    const spec = this._specFor(timeframe)
     if (spec === undefined) {
       return err(
         new Error(
@@ -142,7 +522,7 @@ export class YahooAdapter implements MarketDataAdapter {
     }
     const period2 = new Date()
     const period1 = new Date(period2.getTime() - spec.windowMs)
-    const attempted = await this._fetchWindow(symbolId, timeframe, spec.interval, period1, period2)
+    const attempted = await this._fetchTimeframe(symbolId, timeframe, period1, period2)
     if (!attempted.ok) {
       return attempted
     }
@@ -163,7 +543,7 @@ export class YahooAdapter implements MarketDataAdapter {
     endMs: number,
     limit: number,
   ): Promise<Result<readonly Candle[], Error>> {
-    const spec = TIMEFRAME_WINDOWS[timeframe]
+    const spec = this._specFor(timeframe)
     const step = timeframeMs(timeframe)
     if (spec === undefined || step === undefined) {
       return err(
@@ -174,7 +554,7 @@ export class YahooAdapter implements MarketDataAdapter {
     }
     const period2 = new Date(endMs)
     const period1 = new Date(endMs - spec.windowMs)
-    const attempted = await this._fetchWindow(symbolId, timeframe, spec.interval, period1, period2)
+    const attempted = await this._fetchTimeframe(symbolId, timeframe, period1, period2)
     if (!attempted.ok) {
       return attempted
     }
@@ -182,11 +562,71 @@ export class YahooAdapter implements MarketDataAdapter {
     return ok(ended.slice(Math.max(0, ended.length - limit)))
   }
 
+  /** The window spec a timeframe fetches with: its own for a native
+   * interval, its aggregation source's for an aggregated one. */
+  private _specFor(timeframe: string): { interval: string; windowMs: number } | undefined {
+    const source = AGGREGATED_FROM[timeframe] ?? timeframe
+    return TIMEFRAME_WINDOWS[source]
+  }
+
+  /** Fetch a timeframe's bars over a window, aggregating from the
+   * native source interval when the timeframe has none of its own. */
+  private async _fetchTimeframe(
+    symbolId: string,
+    timeframe: string,
+    period1: Date,
+    period2: Date,
+  ): Promise<Result<readonly Candle[], Error>> {
+    const source = AGGREGATED_FROM[timeframe] ?? timeframe
+    const spec = TIMEFRAME_WINDOWS[source]
+    if (spec === undefined) {
+      return err(new Error(`yahoo adapter does not serve timeframe ${timeframe}`))
+    }
+    const fetched = await this._fetchWindow(symbolId, source, spec.interval, period1, period2)
+    if (!fetched.ok || source === timeframe) {
+      return fetched
+    }
+    return ok(resampleCandles(fetched.value, timeframe))
+  }
+
   async searchSymbols(query: string, limit: number): Promise<Result<readonly SymbolHit[], Error>> {
     const attempted = await from(() =>
       this._withRetries(async () =>
         parseSearchResult(await yahooClient.search(query, { quotesCount: limit, newsCount: 0 })),
       ),
+    )
+    return attempted.ok ? ok(attempted.value) : attempted
+  }
+
+  async fetchFundamentals(symbolId: string): Promise<Result<StockFundamentalsData, Error>> {
+    const attempted = await from(() =>
+      this._withRetries(async () => parseQuoteResult(await yahooClient.quote(symbolId))),
+    )
+    return attempted.ok ? ok(attempted.value) : attempted
+  }
+
+  async fetchOwnership(symbolId: string): Promise<Result<StockOwnershipData, Error>> {
+    const attempted = await from(() =>
+      this._withRetries(async () => {
+        const [summary, quote] = await Promise.all([
+          yahooClient.quoteSummary(symbolId, { modules: OWNERSHIP_SUMMARY_MODULES }),
+          yahooClient.quote(symbolId),
+        ])
+        return parseOwnership(summary, quote)
+      }),
+    )
+    return attempted.ok ? ok(attempted.value) : attempted
+  }
+
+  async fetchScoreInputs(symbolId: string): Promise<Result<StockScoreInputs, Error>> {
+    const attempted = await from(() =>
+      this._withRetries(async () => {
+        const [summary, quote] = await Promise.all([
+          yahooClient.quoteSummary(symbolId, { modules: SCORE_SUMMARY_MODULES }),
+          yahooClient.quote(symbolId),
+        ])
+        return parseScoreInputs(summary, quote)
+      }),
     )
     return attempted.ok ? ok(attempted.value) : attempted
   }

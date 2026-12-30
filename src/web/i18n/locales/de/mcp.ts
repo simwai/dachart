@@ -85,7 +85,7 @@ export default {
     title: "Für API-Tokens brauchst du ein kostenloses Konto",
     body: "Ein Token arbeitet von außerhalb des Browsers mit dem Workspace eines Kontos, also muss es ein Konto geben, zu dem es gehört. Deine Charts, Layouts und Skripte funktionieren hier auch ohne eins.",
     createAccount: "Kostenloses Konto erstellen",
-    logIn: "Anmelden",
+    logIn: "Login",
   },
   tokens: {
     ariaLabel: "MCP-Tokens",

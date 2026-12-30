@@ -1,19 +1,33 @@
 <script setup lang="ts">
-import { PhArrowDown, PhArrowUp, PhSlidersHorizontal, PhX } from "@phosphor-icons/vue"
-import { createChart, type IChartApi, type ISeriesApi, type LogicalRange } from "lightweight-charts"
+import {
+  PhArrowDown,
+  PhArrowUp,
+  PhEye,
+  PhEyeSlash,
+  PhSlidersHorizontal,
+  PhTag,
+  PhWarning,
+  PhX,
+} from "@phosphor-icons/vue"
+import { createChart, type IChartApi, type ISeriesApi } from "lightweight-charts"
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
-import { CHART_THEME } from "../chart-theme"
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
 import { LegendGestureTracker } from "../legend-gesture"
+import { AxisChipsPrimitive, type AxisChipsStore } from "../pine/axis-chips"
 import { PlotSeriesManager } from "../pine/chart-series"
 import { legendRightOffsetPx, stackMovesRightOffsetPx } from "../pine/legend-layout"
 import {
-  ScriptGraphicsPrimitive,
-  type GraphicsItem,
-  type GraphicsStore,
-} from "../pine/script-graphics"
+  SettledPaneRange,
+  applyVisibleTimeRange,
+  clampVisibleTimeRange,
+  readVisibleTimeRange,
+  type VisibleTimeRange,
+} from "../pine/pane-range"
+import { type GraphicsItem, type GraphicsStore } from "../pine/script-graphics"
+import { ScriptGraphicsPrimitive } from "../pine/script-graphics-primitive"
 import type { SeriesScaleAssignment } from "../pine/series-scale"
 import type { StudyLegendValue } from "../pine/study-legend"
 
@@ -40,6 +54,18 @@ interface Props {
   title?: string | undefined
   /** The study's plot values for the in-pane legend. */
   legendValues?: readonly StudyLegendValue[] | undefined
+  /** The run's first hard error, shown as the legend's error badge. */
+  error?: string | undefined
+  /** The study's eye state from its layout entry; the pane filters
+   * hidden studies out of the stack, so this reads visible in
+   * practice — the button below is what flips it. */
+  hidden?: boolean | undefined
+  /** Whether the markers toggle renders at all: only strategy
+   * instances produce trade markers on the main chart. */
+  showMarkersToggle?: boolean | undefined
+  /** The instance's markers state from its layout entry; the pane
+   * does the suppressing, this button only reports the flip. */
+  markersHidden?: boolean | undefined
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 150 })
@@ -47,11 +73,13 @@ const props = withDefaults(defineProps<Props>(), { height: 150 })
 const { t } = useI18n()
 
 const emit = defineEmits<{
-  rangeChange: [range: LogicalRange | null]
+  rangeChange: [range: VisibleTimeRange | null]
   moveUp: []
   moveDown: []
   remove: []
   settings: []
+  toggleHidden: []
+  toggleMarkers: []
 }>()
 
 // The legend gesture model: a double tap or a long press on the
@@ -102,8 +130,10 @@ let _chart: IChartApi | undefined
 let _manager: PlotSeriesManager | undefined
 let _resizeObserver: ResizeObserver | undefined
 const _graphicsStore: GraphicsStore = { items: [], barTimesSec: [] }
+const _chipsStore: AxisChipsStore = { chips: [] }
 let _bottomPrimitive: ScriptGraphicsPrimitive | undefined
 let _topPrimitive: ScriptGraphicsPrimitive | undefined
+let _chipsPrimitive: AxisChipsPrimitive | undefined
 let _primitiveHost: ISeriesApi<"Line" | "Histogram" | "Candlestick"> | undefined
 
 function syncPrimitiveHost(): void {
@@ -111,31 +141,78 @@ function syncPrimitiveHost(): void {
   if (host === _primitiveHost) {
     _bottomPrimitive?.requestRedraw()
     _topPrimitive?.requestRedraw()
+    _chipsPrimitive?.requestRedraw()
     return
   }
-  if (_primitiveHost && _bottomPrimitive && _topPrimitive) {
+  if (_primitiveHost && _bottomPrimitive && _topPrimitive && _chipsPrimitive) {
     _primitiveHost.detachPrimitive(_bottomPrimitive)
     _primitiveHost.detachPrimitive(_topPrimitive)
+    _primitiveHost.detachPrimitive(_chipsPrimitive)
   }
   _primitiveHost = host
-  if (host && _bottomPrimitive && _topPrimitive) {
+  if (host && _bottomPrimitive && _topPrimitive && _chipsPrimitive) {
     host.attachPrimitive(_bottomPrimitive)
     host.attachPrimitive(_topPrimitive)
+    host.attachPrimitive(_chipsPrimitive)
   }
 }
+
+// The window this pane last settled on, restored after every data
+// apply: an unconditional scroll to real time here yanked the pane
+// out of the stack's window on every study re-run and emitted a
+// range change outside the parent's echo guard, which the parent
+// then pushed into the main chart as user input (see pane-range.ts).
+const _rangeAnchor = new SettledPaneRange()
+
+// The window the parent last handed this pane, in the form the
+// pane's own series can hold it (see clampVisibleTimeRange). The
+// first window this pane shows is one it chose itself — its
+// snapshot's real-time edge — and a handed window that reaches
+// past the snapshot's end lands shifted onto the series; neither
+// is user input, yet the parent applies this pane's reports to
+// the main chart as if they were, so showing a study dragged the
+// main chart to the sub-pane's window and rescaled it. Until the
+// parent has given this pane a window, its range events therefore
+// neither settle the anchor nor leave the pane, and afterwards
+// it stays silent while it merely shows the handed window; the
+// parent seeds a mounted pane with the main chart's window (and
+// pushes it on every main-chart move), so the hold lasts a tick.
+let _parentWindow: VisibleTimeRange | null = null
+
+// True while a data apply is mid-flight. Applying data snaps the
+// chart onto its series' tail until the restore at the end of the
+// apply lands, and the chart reports that tail window as a range
+// event from inside the apply; the report is an artefact of the
+// rebuild, never a window the user chose, so it must not leave
+// the pane (see the range subscription below).
+let _applying = false
 
 function applyAll(): void {
   if (!_manager || !_chart) {
     return
   }
+  _applying = true
   const result = _manager.setSeries(props.series, props.candles, props.scaleAssignments)
   // The chart only shows the left axis while a series actually
   // uses it; a panel study's plots all sit on the pane's one scale.
   _chart.applyOptions({ leftPriceScale: { visible: result.scaleIds.has("left") } })
   _graphicsStore.items = [...(props.graphicsItems ?? []), ...result.markerLabels]
   _graphicsStore.barTimesSec = props.graphicsBarTimes ?? []
+  _chipsStore.chips = result.axisChips
   syncPrimitiveHost()
-  _chart.timeScale().scrollToRealTime()
+  const settled = _rangeAnchor.settled()
+  if (settled) {
+    applyVisibleTimeRange(_chart.timeScale(), settled)
+  }
+  // No settled window yet: the pane keeps the chart's default
+  // window until the parent hands it the stack's (it seeds a
+  // mounted pane, and pushes on every main-chart move). Scrolling
+  // to this pane's own real-time edge here instead would animate
+  // it towards its snapshot's window, and the range events
+  // trailing that animation outlive the parent's correction —
+  // they dragged the main chart to the sub-pane's window and
+  // rescaled it (see _parentWindow above).
+  _applying = false
   syncAxisWidth()
 }
 
@@ -149,9 +226,22 @@ function syncAxisWidth(): void {
   _leftAxisWidth.value = _chart.priceScale("left").width()
 }
 
-function applyRange(range: LogicalRange | null): void {
+// A handed window read back off the chart matches it to the
+// second; anything wider apart is a window the user moved to.
+function sameWindow(a: VisibleTimeRange, b: VisibleTimeRange): boolean {
+  return Math.abs(a.from - b.from) <= 1 && Math.abs(a.to - b.to) <= 1
+}
+
+function applyRange(range: VisibleTimeRange | null): void {
   if (_chart && range) {
-    _chart.timeScale().setVisibleLogicalRange(range)
+    const first = props.candles[0]
+    const last = props.candles[props.candles.length - 1]
+    _parentWindow =
+      first && last
+        ? clampVisibleTimeRange(range, first.time / 1000, last.time / 1000)
+        : range
+    _rangeAnchor.settle(range)
+    applyVisibleTimeRange(_chart.timeScale(), range)
   }
 }
 
@@ -174,7 +264,8 @@ onMounted(() => {
     layout: {
       background: { color: CHART_THEME.background },
       textColor: CHART_THEME.text,
-      fontFamily: "Consolas, 'Cascadia Code', monospace",
+      fontFamily: CHART_FONT_FAMILY,
+      fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
@@ -195,11 +286,27 @@ onMounted(() => {
       ? { rightPriceScale: { scaleMargins: { top: 0.15, bottom: 0.15 } } }
       : {}),
   })
-  _manager = new PlotSeriesManager(_chart, () => undefined)
+  _manager = new PlotSeriesManager(_chart, () => undefined, { customAxisChips: true })
   _bottomPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "bottom")
   _topPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "top")
-  _chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-    emit("rangeChange", range)
+  _chipsPrimitive = new AxisChipsPrimitive(_chipsStore)
+  _chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+    // The stack syncs in time, not bar indices (see pane-range.ts).
+    const range = _chart ? readVisibleTimeRange(_chart.timeScale()) : null
+    // The anchor deliberately does not settle here. Range events
+    // arrive asynchronously and also fire for the window a data
+    // apply snaps onto the series' tail while the chart is
+    // momentarily without data — settling one of those would make
+    // the next data apply restore it over the parent's window,
+    // and the two charts would fight. A window this pane settles
+    // on arrives through applyRange instead: the parent's sync
+    // hands back every window the stack adopts, this pane's own
+    // pans included (they reach the main chart first and return
+    // through onMainRange). Until the parent has given this pane
+    // a window, nothing is reported either (see _parentWindow).
+    if (!_applying && _parentWindow && range && !sameWindow(range, _parentWindow)) {
+      emit("rangeChange", range)
+    }
   })
   applyAll()
   _resizeObserver = new ResizeObserver((entries) => {
@@ -219,9 +326,10 @@ watch(() => [props.series, props.candles, props.graphicsItems, props.scaleAssign
 onUnmounted(() => {
   _gesture.dispose()
   _resizeObserver?.disconnect()
-  if (_primitiveHost && _bottomPrimitive && _topPrimitive) {
+  if (_primitiveHost && _bottomPrimitive && _topPrimitive && _chipsPrimitive) {
     _primitiveHost.detachPrimitive(_bottomPrimitive)
     _primitiveHost.detachPrimitive(_topPrimitive)
+    _primitiveHost.detachPrimitive(_chipsPrimitive)
   }
   _manager?.dispose()
   _chart?.remove()
@@ -244,7 +352,8 @@ onUnmounted(() => {
     <div ref="container" class="sub-pane-chart" />
     <div
       v-if="props.title !== undefined"
-      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-[11px] text-muted select-none"
+      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
+      :class="{ 'opacity-60': props.hidden }"
       :style="{
         right: `${legendRightOffsetPx(_axisWidth, _arrowsVisible)}px`,
         left: `${4 + _leftAxisWidth}px`,
@@ -263,6 +372,41 @@ onUnmounted(() => {
           {{ value.text }}
         </span>
       </span>
+      <span
+        v-if="props.error"
+        class="flex shrink-0 items-center gap-1 text-danger"
+        :title="props.error"
+        :aria-label="t('chart.pane.studyError')"
+      >
+        <PhWarning :size="14" aria-hidden="true" />
+        {{ t("chart.pane.studyError") }}
+      </span>
+      <button
+        type="button"
+        class="legend-btn pointer-events-auto"
+        :data-testid="`study-visibility-sub-${props.instanceId ?? 'sub'}`"
+        :aria-label="props.hidden ? t('chart.pane.showStudy') : t('chart.pane.hideStudy')"
+        :aria-pressed="props.hidden === true"
+        :title="props.hidden ? t('chart.pane.showStudy') : t('chart.pane.hideStudy')"
+        @click="emit('toggleHidden')"
+      >
+        <PhEyeSlash v-if="props.hidden" :size="14" aria-hidden="true" />
+        <PhEye v-else :size="14" aria-hidden="true" />
+      </button>
+      <button
+        v-if="props.showMarkersToggle"
+        type="button"
+        class="legend-btn pointer-events-auto"
+        :data-testid="`study-markers-sub-${props.instanceId ?? 'sub'}`"
+        :aria-label="
+          props.markersHidden ? t('chart.pane.showMarkers') : t('chart.pane.hideMarkers')
+        "
+        :aria-pressed="props.markersHidden === true"
+        :title="props.markersHidden ? t('chart.pane.showMarkers') : t('chart.pane.hideMarkers')"
+        @click="emit('toggleMarkers')"
+      >
+        <PhTag :size="14" aria-hidden="true" :class="{ 'opacity-40': props.markersHidden }" />
+      </button>
       <button
         type="button"
         class="legend-btn pointer-events-auto"

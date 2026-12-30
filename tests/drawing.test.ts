@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   buildDrawingRenderItems,
+  channelLinePriceAt,
+  channelOffsetForPoint,
   distanceBetweenSegments,
   fibLevelPrices,
   hitTestDrawingItems,
@@ -338,5 +340,131 @@ describe("hitTestDrawingItemsAlongSegment (eraser wipe)", () => {
     // The profit zone spans y 180..200 for x 90..1800; y 190 at
     // x 200..300 is inside the zone but 10 px from the entry line.
     expect(hitTestDrawingItemsAlongSegment(positionItems, 200, 190, 300, 190)).toEqual(["p1"])
+  })
+})
+
+const A3_MS = 1_699_997_840_000 // T0 + 1440 s -> x 360 in the view
+
+describe("v1 tool set (lines, channel, shapes, text)", () => {
+  it("rejects a channel without its offset and a text without its text", () => {
+    const channel = {
+      drawings: [
+        {
+          id: "c1",
+          paneIndex: 0,
+          kind: "parallel-channel",
+          anchors: [
+            { timeMs: A1_MS, price: 100 },
+            { timeMs: A3_MS, price: 120 },
+          ],
+          color: "#9a8ac6",
+        },
+      ],
+    }
+    expect(parseDrawingSet(channel)).toBeUndefined()
+    const text = {
+      drawings: [
+        {
+          id: "t1",
+          paneIndex: 0,
+          kind: "text",
+          anchors: [
+            { timeMs: A1_MS, price: 100 },
+            { timeMs: A1_MS, price: 100 },
+          ],
+          color: "#9a8ac6",
+        },
+      ],
+    }
+    expect(parseDrawingSet(text)).toBeUndefined()
+  })
+
+  it("derives the channel offset from the third point against the base line", () => {
+    const first = { timeMs: A1_MS, price: 100 }
+    const second = { timeMs: A3_MS, price: 120 }
+    const midMs = (A1_MS + A3_MS) / 2
+    expect(channelLinePriceAt(first, second, midMs)).toBe(110)
+    expect(channelOffsetForPoint(first, second, { timeMs: midMs, price: 105 })).toBe(-5)
+  })
+
+  it("spans a horizontal line across the whole pane at its anchor price", () => {
+    const line: Drawing = {
+      id: "h1",
+      paneIndex: 0,
+      kind: "horizontal-line",
+      anchors: [
+        { timeMs: A1_MS, price: 100 },
+        { timeMs: A1_MS, price: 100 },
+      ],
+      color: "#9a8ac6",
+    }
+    const items = buildDrawingRenderItems([line], makeView(), undefined)
+    expect(items).toHaveLength(1)
+    expect(items[0]).toMatchObject({ kind: "segment", x1: -64, x2: 864, y1: 200, y2: 200 })
+  })
+
+  it("builds the channel as base + offset rail over a fill, with an offset handle", () => {
+    const channel: Drawing = {
+      id: "c1",
+      paneIndex: 0,
+      kind: "parallel-channel",
+      anchors: [
+        { timeMs: A1_MS, price: 100 },
+        { timeMs: A3_MS, price: 120 },
+      ],
+      color: "#9a8ac6",
+      channelOffset: -10,
+    }
+    const items = buildDrawingRenderItems([channel], makeView(), "c1")
+    const segments = items.filter((item) => item.kind === "segment")
+    // Base rail y 200 -> 160; offset rail at prices 90/110 -> y 220/180.
+    expect(segments.map((item) => [item.y1, item.y2])).toEqual([
+      [200, 160],
+      [220, 180],
+    ])
+    expect(items.some((item) => item.kind === "polygon")).toBe(true)
+    const offsetHandle = items.find((item) => item.kind === "handle" && item.part === "offset")
+    expect(offsetHandle).toMatchObject({ x: 225, y: 200 })
+    // The rail's midpoint is grabbable as the offset part.
+    expect(hitTestDrawingItems(items, 225, 200)).toEqual({ drawingId: "c1", part: "offset" })
+  })
+
+  it("grabs a rectangle by its interior and a text note by its chip", () => {
+    const rectangle: Drawing = {
+      id: "r1",
+      paneIndex: 0,
+      kind: "rectangle",
+      anchors: [
+        { timeMs: A1_MS, price: 100 },
+        { timeMs: A3_MS, price: 120 },
+      ],
+      color: "#9a8ac6",
+    }
+    const rectItems = buildDrawingRenderItems([rectangle], makeView(), undefined)
+    expect(rectItems.filter((item) => item.kind === "segment")).toHaveLength(4)
+    expect(hitTestDrawingItems(rectItems, 200, 180)).toEqual({ drawingId: "r1", part: "body" })
+
+    const note: Drawing = {
+      id: "t1",
+      paneIndex: 0,
+      kind: "text",
+      anchors: [
+        { timeMs: A1_MS, price: 100 },
+        { timeMs: A1_MS, price: 100 },
+      ],
+      color: "#9a8ac6",
+      text: "Note",
+    }
+    const textItems = buildDrawingRenderItems([note], makeView(), undefined)
+    expect(textItems[0]).toMatchObject({ kind: "text-label", x: 90, y: 200, text: "Note" })
+    expect(hitTestDrawingItems(textItems, 100, 200)).toEqual({ drawingId: "t1", part: "body" })
+  })
+
+  it("carries stored width and dash style onto segments and hides hidden drawings", () => {
+    const styled: Drawing = { ...TRENDLINE, lineWidth: 3, lineStyle: "dashed" }
+    const [segment] = buildDrawingRenderItems([styled], makeView(), undefined)
+    expect(segment).toMatchObject({ widthPx: 3, lineStyle: "dashed" })
+    const hidden: Drawing = { ...TRENDLINE, id: "d2", hidden: true }
+    expect(buildDrawingRenderItems([hidden], makeView(), undefined)).toHaveLength(0)
   })
 })

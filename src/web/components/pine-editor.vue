@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import {
   PhBug,
-  PhCaretDown,
-  PhCheck,
   PhCopy,
   PhDotsThreeVertical,
   PhFilePlus,
   PhFloppyDisk,
   PhFolderOpen,
   PhInfo,
-  PhPalette,
   PhPlay,
   PhSlidersHorizontal,
   PhTrash,
@@ -31,14 +28,18 @@ import {
   type PineRunRequest,
 } from "../../shared/pine.js"
 import { useLayoutMode } from "../composables/use-layout-mode"
-import { anchoredPanelShiftPx } from "../pine/anchored-panel"
-import { EDITOR_THEMES } from "../pine/editor-themes"
+import { useScriptFileOps } from "../composables/use-script-file-ops"
+import {
+  clampEditorDockHeightPx,
+  EDITOR_DOCK_DEFAULT_HEIGHT_PX,
+  EDITOR_DOCK_KEY_STEP_PX,
+  editorDockDragMaxPx,
+} from "../pine/editor-dock-height"
+import { editorTargetSnapshot, shouldRerunForTargetChange } from "../pine/editor-rerun"
 import { MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
-import { PINE_FILE_ACCEPT, readPineFile } from "../pine/open-file"
+import { PINE_FILE_ACCEPT } from "../pine/open-file"
 import { buildConsoleModel, type PineConsoleModel } from "../pine/pine-console"
 import { closedRunCandles } from "../pine/replay"
-import { SAMPLE_SCRIPTS } from "../pine/sample-scripts"
-import { useAuthStore } from "../stores/auth-store"
 import { useLayoutStore } from "../stores/layout-store"
 import { useMarketStore } from "../stores/market-store"
 import { usePineStore } from "../stores/pine-store"
@@ -46,9 +47,11 @@ import { useReplayStore } from "../stores/replay-store"
 import { useSettingsStore } from "../stores/settings-store"
 import AppButton from "./app-button.vue"
 import CodeEditor from "./code-editor.vue"
+import EditorThemePicker from "./editor-theme-picker.vue"
 import PineConsole from "./pine-console.vue"
 import PineDebugger from "./pine-debugger.vue"
 import ScriptInputs from "./script-inputs.vue"
+import ScriptPicker from "./script-picker.vue"
 
 interface Props {
   overlay?: boolean
@@ -60,7 +63,6 @@ const { t } = useI18n()
 
 const emit = defineEmits<{ close: []; applied: [] }>()
 
-const auth = useAuthStore()
 const layout = useLayoutStore()
 const market = useMarketStore()
 const pine = usePineStore()
@@ -68,15 +70,22 @@ const replay = useReplayStore()
 const settings = useSettingsStore()
 
 const _editor = ref<InstanceType<typeof CodeEditor> | undefined>(undefined)
-const _fileInput = ref<HTMLInputElement | undefined>(undefined)
-const _openError = ref<string | undefined>(undefined)
-const _dragActive = ref(false)
+const {
+  fileInput: _fileInput,
+  openError: _openError,
+  dragActive: _dragActive,
+  openFile: onOpenFile,
+  onFilePicked,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  save: onSave,
+  saveAs: onSaveAs,
+  removeScript: onRemove,
+} = useScriptFileOps()
 const _cursorLine = ref(pine.editorCursor.line)
 const _cursorCol = ref(pine.editorCursor.col)
 const _inputsOpen = ref(false)
-const _themeOpen = ref(false)
-const _themeAnchor = ref<HTMLElement | undefined>(undefined)
-const _themePanelShiftPx = ref(0)
 const _moreOpen = ref(false)
 
 // The execution-model disclosure lives behind this dialog; the editor
@@ -103,31 +112,6 @@ function closeExecutionInfo(): void {
   _executionInfoOpener.value = undefined
 }
 
-// The theme panel's width is its w-52 class (13rem); the viewport
-// clamp below needs the number the class produces, so the two are
-// stated side by side -- here and in the panel's class list.
-const THEME_PANEL_WIDTH_PX = 208
-const THEME_PANEL_MARGIN_PX = 8
-
-// The panel hangs off the button's right edge; on a phone the
-// footer's wrapped row puts that button at the left edge, where the
-// anchored panel would start off-screen, so opening measures the
-// button and shifts the panel back inside the viewport.
-function onToggleThemePicker(): void {
-  if (!_themeOpen.value) {
-    const anchor = _themeAnchor.value
-    if (anchor) {
-      _themePanelShiftPx.value = anchoredPanelShiftPx({
-        anchorEdgePx: anchor.getBoundingClientRect().right,
-        panelWidthPx: THEME_PANEL_WIDTH_PX,
-        viewportWidthPx: window.innerWidth,
-        marginPx: THEME_PANEL_MARGIN_PX,
-      })
-    }
-  }
-  _themeOpen.value = !_themeOpen.value
-}
-
 const { isDesktop: _isDesktop } = useLayoutMode()
 
 // The overlay on a phone or tablet gets one compact primary row
@@ -136,10 +120,6 @@ const { isDesktop: _isDesktop } = useLayoutMode()
 // menu carries every other action, one extra tap away.
 const _compactHeader = computed(() => props.overlay && !_isDesktop.value)
 
-function pickTheme(id: string): void {
-  settings.setEditorTheme(id)
-  _themeOpen.value = false
-}
 const _debugOpen = ref(false)
 let _rerunTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -157,6 +137,82 @@ const _consoleModel = computed(() =>
   _result.value ? buildConsoleModel(_result.value) : EMPTY_CONSOLE_MODEL,
 )
 
+// The docked editor's code height: dragged by the handle on the
+// section's top edge, persisted as a client preference. The live
+// value stays local while a drag runs; the store hears only the
+// released height, so a drag does not write storage per pixel.
+const _sectionEl = ref<HTMLElement | undefined>(undefined)
+const _dockHeightPx = ref(settings.editorDockHeightPx)
+const _dockDragging = ref(false)
+let _dockDrag: { startY: number; startHeightPx: number; maxHeightPx: number } | undefined
+
+function dockDragMaxPx(section: HTMLElement, startHeightPx: number): number {
+  // The editor grows into the chart area above the dock; measuring
+  // that area at drag start is what keeps the chart's minimum
+  // height honest at every window size and toolbar wrap.
+  const paneArea = section.closest("main")?.querySelector<HTMLElement>(".pane-area")
+  if (paneArea) {
+    return editorDockDragMaxPx(startHeightPx, paneArea.getBoundingClientRect().height)
+  }
+  return editorDockDragMaxPx(startHeightPx, window.innerHeight)
+}
+
+function onDockResizeStart(event: PointerEvent): void {
+  const section = _sectionEl.value
+  if (!section || _dockDrag !== undefined) {
+    return
+  }
+  _dockDrag = {
+    startY: event.clientY,
+    startHeightPx: _dockHeightPx.value,
+    maxHeightPx: dockDragMaxPx(section, _dockHeightPx.value),
+  }
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+  _dockDragging.value = true
+}
+
+function onDockResizeMove(event: PointerEvent): void {
+  const drag = _dockDrag
+  if (!drag) {
+    return
+  }
+  _dockHeightPx.value = clampEditorDockHeightPx(
+    drag.startHeightPx + (drag.startY - event.clientY),
+    drag.maxHeightPx,
+  )
+}
+
+function onDockResizeEnd(): void {
+  if (_dockDrag === undefined) {
+    return
+  }
+  _dockDrag = undefined
+  _dockDragging.value = false
+  settings.setEditorDockHeightPx(_dockHeightPx.value)
+}
+
+function onDockResizeKeydown(event: KeyboardEvent): void {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+    return
+  }
+  event.preventDefault()
+  const section = _sectionEl.value
+  if (!section) {
+    return
+  }
+  const delta = event.key === "ArrowUp" ? EDITOR_DOCK_KEY_STEP_PX : -EDITOR_DOCK_KEY_STEP_PX
+  _dockHeightPx.value = clampEditorDockHeightPx(
+    _dockHeightPx.value + delta,
+    dockDragMaxPx(section, _dockHeightPx.value),
+  )
+  settings.setEditorDockHeightPx(_dockHeightPx.value)
+}
+
+function onDockResizeDblClick(): void {
+  _dockHeightPx.value = EDITOR_DOCK_DEFAULT_HEIGHT_PX
+  settings.setEditorDockHeightPx(_dockHeightPx.value)
+}
+
 // A failed compile must be visible without the reader hunting for
 // it: a result carrying a compile error opens the console on its
 // own. Runtime errors do not force it open -- they arrive with a
@@ -173,9 +229,13 @@ watch(
 const _errorCount = computed(() => _errors.value.filter((e) => e.severity === "error").length)
 const _warningCount = computed(() => _errors.value.filter((e) => e.severity === "warning").length)
 
-const _targetPaneState = computed(() => {
-  const index = pine.targetPane >= 0 ? pine.targetPane : 0
-  return layout.panes[index]
+const _targetPaneIndex = computed(() => (pine.targetPane >= 0 ? pine.targetPane : 0))
+
+const _targetPaneState = computed(() => layout.panes[_targetPaneIndex.value])
+
+const _targetSnapshot = computed(() => {
+  const pane = _targetPaneState.value
+  return pane ? editorTargetSnapshot(_targetPaneIndex.value, pane) : undefined
 })
 
 const _runLabel = computed(() => {
@@ -183,59 +243,8 @@ const _runLabel = computed(() => {
   return pane ? `${pane.symbolId} · ${pane.timeframe}` : t("pine.editor.noPane")
 })
 
-const _pickerOpen = ref(false)
-
-// The trigger names the script that is open in the editor. Without a
-// saved script in the buffer (new draft, sample, file opened from
-// disk) it falls back to the placeholder, exactly as the native
-// select did, and no list entry is marked: a draft has no saved
-// entry, so marking one would claim a state the editor is not in.
-const _pickerLabel = computed(() =>
-  pine.activeId !== undefined ? pine.name : t("pine.editor.openScriptPlaceholder"),
-)
-
-function onPickSaved(id: string): void {
-  _pickerOpen.value = false
-  pine.selectScript(id)
-}
-
-function onPickSample(id: string): void {
-  _pickerOpen.value = false
-  const sample = SAMPLE_SCRIPTS.find((entry) => entry.id === id)
-  if (sample) {
-    pine.newDraft(sample.source, sample.name)
-  }
-}
-
-function onPickNew(): void {
-  _pickerOpen.value = false
-  pine.newDraft()
-}
-
 function onName(event: Event): void {
   pine.setName((event.target as HTMLInputElement).value)
-}
-
-async function onSave(): Promise<void> {
-  await pine.save(auth.accessToken)
-}
-
-async function onSaveAs(): Promise<void> {
-  await pine.saveAs(auth.accessToken)
-}
-
-async function loadLocalFile(file: File): Promise<void> {
-  const opened = await readPineFile(file)
-  if (!opened.ok) {
-    _openError.value = opened.error.message
-    return
-  }
-  _openError.value = undefined
-  pine.newDraft(opened.value.source, opened.value.title)
-}
-
-function onOpenFile(): void {
-  _fileInput.value?.click()
 }
 
 // The compact header's overflow menu: each entry runs its action and
@@ -273,41 +282,6 @@ function onMenuInputs(): void {
 function onMenuDebug(): void {
   _moreOpen.value = false
   _debugOpen.value = !_debugOpen.value
-}
-
-async function onFilePicked(event: Event): Promise<void> {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  // Resetting the value lets the same file be picked again after it was
-  // closed or edited on disk; without it the browser suppresses the event.
-  input.value = ""
-  if (file) {
-    await loadLocalFile(file)
-  }
-}
-
-function onDragOver(event: DragEvent): void {
-  if (event.dataTransfer?.types.includes("Files")) {
-    _dragActive.value = true
-  }
-}
-
-function onDragLeave(event: DragEvent): void {
-  if (event.currentTarget === event.target) {
-    _dragActive.value = false
-  }
-}
-
-async function onDrop(event: DragEvent): Promise<void> {
-  _dragActive.value = false
-  const file = event.dataTransfer?.files[0]
-  if (file) {
-    await loadLocalFile(file)
-  }
-}
-
-async function onRemove(): Promise<void> {
-  await pine.remove(auth.accessToken)
 }
 
 function scheduleRun(): void {
@@ -514,17 +488,19 @@ function jumpToError(line: number | undefined): void {
   }
 }
 
-watch(
-  () => {
-    const pane = _targetPaneState.value
-    return pane ? `${pane.source}|${pane.symbolId}|${pane.timeframe}` : ""
-  },
-  () => {
-    if (pine.status === "done" || pine.status === "failed") {
-      scheduleRun()
-    }
-  },
-)
+// A series change on the targeted pane re-runs the editor's script
+// against the new candles; a switch to another pane only retargets
+// the editor and must not run anything -- the pane landed on already
+// carries its studies, and an editor run would stack a fresh copy
+// of the script onto it (see pine/editor-rerun).
+watch(_targetSnapshot, (next, previous) => {
+  if (!shouldRerunForTargetChange(previous, next)) {
+    return
+  }
+  if (pine.status === "done" || pine.status === "failed") {
+    scheduleRun()
+  }
+})
 
 onUnmounted(() => {
   if (_rerunTimer) {
@@ -535,6 +511,7 @@ onUnmounted(() => {
 
 <template>
   <section
+    ref="_sectionEl"
     :class="[
       props.overlay
         ? 'pine-editor-overlay fixed inset-0 z-40 flex flex-col gap-1 overflow-y-auto bg-surface p-3 max-[768px]:pb-[var(--phone-tab-bar-reserve)]'
@@ -548,79 +525,30 @@ onUnmounted(() => {
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"
   >
+    <!-- The dock's resize handle: the divider between the chart and
+         the dock, draggable on the desktop layout. The overlay
+         editor is a full-screen sheet and has no divider to drag. -->
+    <div
+      v-if="!props.overlay"
+      class="editor-dock-handle"
+      :class="{ 'is-dragging': _dockDragging }"
+      role="separator"
+      aria-orientation="horizontal"
+      tabindex="0"
+      data-testid="editor-dock-resize"
+      :aria-label="t('pine.editor.resizeDock')"
+      @pointerdown="onDockResizeStart"
+      @pointermove="onDockResizeMove"
+      @pointerup="onDockResizeEnd"
+      @pointercancel="onDockResizeEnd"
+      @keydown="onDockResizeKeydown"
+      @dblclick="onDockResizeDblClick"
+      @contextmenu.prevent
+    >
+      <span class="editor-dock-grip" aria-hidden="true" />
+    </div>
     <header v-if="_compactHeader" class="editor-compact-header relative flex items-center gap-1">
-      <div class="relative min-w-0 flex-1">
-        <button
-          type="button"
-          class="flex h-8 w-full items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
-          :aria-label="t('pine.editor.openScript')"
-          aria-haspopup="menu"
-          :aria-expanded="_pickerOpen"
-          data-testid="script-picker"
-          @click="_pickerOpen = !_pickerOpen"
-        >
-          <span class="min-w-0 flex-1 truncate text-left">{{ _pickerLabel }}</span>
-          <PhCaretDown :size="14" class="shrink-0" aria-hidden="true" />
-        </button>
-        <template v-if="_pickerOpen">
-          <button
-            type="button"
-            class="fixed inset-0 z-40 h-full w-full cursor-default"
-            :aria-label="t('pine.editor.closeScriptList')"
-            data-testid="script-picker-backdrop"
-            @click="_pickerOpen = false"
-          />
-          <div
-            class="absolute top-full left-0 z-50 mt-1 flex max-h-[60dvh] w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
-            data-testid="script-picker-menu"
-            role="menu"
-            :aria-label="t('pine.editor.openScript')"
-          >
-            <button
-              type="button"
-              class="script-picker-row"
-              data-testid="script-picker-new"
-              role="menuitem"
-              @click="onPickNew"
-            >
-              <span class="min-w-0 flex-1 truncate">{{ t("pine.editor.newScript") }}</span>
-            </button>
-            <template v-if="pine.scripts.length > 0">
-              <p
-                class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase"
-              >
-                {{ t("pine.editor.savedGroup") }}
-              </p>
-              <button
-                v-for="script in pine.scripts"
-                :key="script.id"
-                type="button"
-                class="script-picker-row"
-                :data-testid="`script-picker-item-${script.id}`"
-                role="menuitem"
-                @click="onPickSaved(script.id)"
-              >
-                <span class="min-w-0 flex-1 truncate">{{ script.name }}</span>
-                <PhCheck v-if="script.id === pine.activeId" :size="16" aria-hidden="true" />
-              </button>
-            </template>
-            <p class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase">
-              {{ t("pine.editor.samplesGroup") }}
-            </p>
-            <button
-              v-for="sample in SAMPLE_SCRIPTS"
-              :key="sample.id"
-              type="button"
-              class="script-picker-row"
-              :data-testid="`script-picker-sample-${sample.id}`"
-              role="menuitem"
-              @click="onPickSample(sample.id)"
-            >
-              <span class="min-w-0 flex-1 truncate">{{ sample.name }}</span>
-            </button>
-          </div>
-        </template>
-      </div>
+      <ScriptPicker variant="compact" />
       <input
         ref="_fileInput"
         type="file"
@@ -665,11 +593,11 @@ onUnmounted(() => {
           class="absolute top-full right-0 z-50 mt-1 flex max-h-[70dvh] w-72 max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto rounded-md border border-border bg-surface p-2 shadow-lg"
           data-testid="script-more-menu"
         >
-          <label class="flex flex-col gap-1 text-[13px] text-muted">
+          <label class="flex flex-col gap-1 text-body text-muted">
             {{ t("pine.editor.scriptName") }}
             <input
               type="text"
-              class="w-full rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
+              class="w-full rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
               :value="pine.name"
               data-testid="script-name"
               :aria-label="t('pine.editor.scriptName')"
@@ -735,7 +663,7 @@ onUnmounted(() => {
           />
           <span
             v-if="_result?.meta"
-            class="px-1 pt-1 text-[12px] text-muted"
+            class="px-1 pt-1 text-label text-muted"
             data-testid="script-meta"
           >
             {{ _result.meta.kind }} · {{ _result.meta.title }}
@@ -744,81 +672,10 @@ onUnmounted(() => {
       </template>
     </header>
     <header v-else class="flex flex-wrap items-center gap-1.5">
-      <div class="relative min-w-0">
-        <button
-          type="button"
-          class="flex min-h-9 max-w-64 items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
-          :aria-label="t('pine.editor.openScript')"
-          aria-haspopup="menu"
-          :aria-expanded="_pickerOpen"
-          data-testid="script-picker"
-          @click="_pickerOpen = !_pickerOpen"
-        >
-          <span class="min-w-0 flex-1 truncate text-left">{{ _pickerLabel }}</span>
-          <PhCaretDown :size="14" class="shrink-0" aria-hidden="true" />
-        </button>
-        <template v-if="_pickerOpen">
-          <button
-            type="button"
-            class="fixed inset-0 z-40 h-full w-full cursor-default"
-            :aria-label="t('pine.editor.closeScriptList')"
-            data-testid="script-picker-backdrop"
-            @click="_pickerOpen = false"
-          />
-          <div
-            class="absolute top-full left-0 z-50 mt-1 flex max-h-[60dvh] w-64 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
-            data-testid="script-picker-menu"
-            role="menu"
-            :aria-label="t('pine.editor.openScript')"
-          >
-            <button
-              type="button"
-              class="script-picker-row"
-              data-testid="script-picker-new"
-              role="menuitem"
-              @click="onPickNew"
-            >
-              <span class="min-w-0 flex-1 truncate">{{ t("pine.editor.newScript") }}</span>
-            </button>
-            <template v-if="pine.scripts.length > 0">
-              <p
-                class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase"
-              >
-                {{ t("pine.editor.savedGroup") }}
-              </p>
-              <button
-                v-for="script in pine.scripts"
-                :key="script.id"
-                type="button"
-                class="script-picker-row"
-                :data-testid="`script-picker-item-${script.id}`"
-                role="menuitem"
-                @click="onPickSaved(script.id)"
-              >
-                <span class="min-w-0 flex-1 truncate">{{ script.name }}</span>
-                <PhCheck v-if="script.id === pine.activeId" :size="16" aria-hidden="true" />
-              </button>
-            </template>
-            <p class="px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wider text-muted uppercase">
-              {{ t("pine.editor.samplesGroup") }}
-            </p>
-            <button
-              v-for="sample in SAMPLE_SCRIPTS"
-              :key="sample.id"
-              type="button"
-              class="script-picker-row"
-              :data-testid="`script-picker-sample-${sample.id}`"
-              role="menuitem"
-              @click="onPickSample(sample.id)"
-            >
-              <span class="min-w-0 flex-1 truncate">{{ sample.name }}</span>
-            </button>
-          </div>
-        </template>
-      </div>
+      <ScriptPicker variant="full" />
       <input
         type="text"
-        class="w-52 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-[13px] text-fg"
+        class="w-52 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
         :value="pine.name"
         data-testid="script-name"
         :aria-label="t('pine.editor.scriptName')"
@@ -869,7 +726,7 @@ onUnmounted(() => {
         @click="pine.newDraft()"
       />
       <span class="flex-1" />
-      <span v-if="_result?.meta" class="text-[12px] text-muted" data-testid="script-meta">
+      <span v-if="_result?.meta" class="text-label text-muted" data-testid="script-meta">
         {{ _result.meta.kind }} · {{ _result.meta.title }}
       </span>
       <AppButton
@@ -906,7 +763,7 @@ onUnmounted(() => {
       />
     </header>
 
-    <div class="flex items-center gap-1 text-[12px] text-muted" data-testid="closed-candles-note">
+    <div class="flex items-center gap-1 text-label text-muted" data-testid="closed-candles-note">
       <span>{{ t("pine.editor.closedCandlesShort") }}</span>
       <button
         type="button"
@@ -923,22 +780,39 @@ onUnmounted(() => {
       class="flex items-start gap-2 max-[1100px]:flex-col"
       :class="_compactHeader ? 'min-h-0 flex-1' : ''"
     >
+      <!-- Editor and console are one docked panel: code on top, the
+           console as the panel's bottom strip, nothing between them.
+           The panel owns the frame, so the editor renders unframed
+           and the console strip carries only the seam line. The
+           run/status lines stay below the whole panel. -->
       <div
-        class="min-w-0 flex-1 max-[1100px]:w-full"
-        :class="_compactHeader ? 'flex min-h-0 flex-col max-[1100px]:h-full' : ''"
+        class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[var(--radius-card)] border border-border max-[1100px]:w-full"
+        :class="_compactHeader ? 'min-h-0 max-[1100px]:h-full' : ''"
       >
-        <CodeEditor
-          ref="_editor"
-          :model-value="pine.source"
-          :theme="settings.editorTheme"
-          :errors="_errors"
-          :breakpoints="pine.breakpoints"
-          :halt-line="pine.debugHalt?.line ?? undefined"
-          :height="props.overlay ? 320 : 280"
-          :fill-height="_compactHeader"
-          @update:model-value="pine.setSource"
-          @cursor="onCursor"
-          @toggle-breakpoint="pine.toggleBreakpoint"
+        <div :class="_compactHeader ? 'flex min-h-0 flex-1 flex-col' : ''">
+          <CodeEditor
+            ref="_editor"
+            :model-value="pine.source"
+            :theme="settings.editorTheme"
+            :errors="_errors"
+            :breakpoints="pine.breakpoints"
+            :halt-line="pine.debugHalt?.line ?? undefined"
+            :height="props.overlay ? 320 : _dockHeightPx"
+            :fill-height="_compactHeader"
+            :framed="false"
+            @update:model-value="pine.setSource"
+            @cursor="onCursor"
+            @toggle-breakpoint="pine.toggleBreakpoint"
+          />
+        </div>
+        <PineConsole
+          :model="_consoleModel"
+          :logs-total="_result?.logsTotal ?? 0"
+          :logs-capped="_result?.logsCapped ?? false"
+          :logs-cap="MAX_PINE_LOG_ENTRIES"
+          :open="_consoleOpen"
+          @update:open="_consoleOpen = $event"
+          @jump="jumpToError"
         />
       </div>
       <div
@@ -963,42 +837,34 @@ onUnmounted(() => {
       @stop="pine.stopDebug"
     />
 
-    <PineConsole
-      :model="_consoleModel"
-      :logs-total="_result?.logsTotal ?? 0"
-      :logs-capped="_result?.logsCapped ?? false"
-      :logs-cap="MAX_PINE_LOG_ENTRIES"
-      :open="_consoleOpen"
-      @update:open="_consoleOpen = $event"
-      @jump="jumpToError"
-    />
-
-    <p v-if="_dragActive" class="text-[12px] text-accent" data-testid="script-drop-hint">
+    <p v-if="_dragActive" class="text-label text-accent" data-testid="script-drop-hint">
       {{ t("pine.editor.dropHint") }}
     </p>
     <p
       v-if="_openError"
-      class="text-[12px] text-danger"
+      class="text-label text-danger"
       role="alert"
       data-testid="script-open-error"
     >
       {{ _openError }}
     </p>
-    <p v-if="pine.error" class="text-[12px] text-danger" role="alert">{{ pine.error }}</p>
+    <p v-if="pine.error" class="text-label text-danger" role="alert">{{ pine.error }}</p>
     <p
       v-if="pine.capRefusedPane !== undefined && pine.capRefusedPane === pine.targetPane"
-      class="text-[12px] text-muted"
+      class="text-label text-muted"
       role="status"
       data-testid="editor-cap-notice"
     >
       {{ t("pine.editor.capNotice", { max: MAX_INDICATOR_PANES }) }}
     </p>
-    <p v-if="_result?.drawingsCapped" class="text-[12px] text-muted" data-testid="drawings-capped">
+    <p v-if="_result?.drawingsCapped" class="text-label text-muted" data-testid="drawings-capped">
       {{
         t("pine.editor.drawingsCapped", { max: MAX_SCRIPT_DRAWINGS, total: _result.drawingsTotal })
       }}
     </p>
-    <footer class="flex items-center gap-x-3 gap-y-1 text-[11px] text-muted max-[1100px]:flex-wrap">
+    <footer
+      class="flex items-center gap-x-3 gap-y-1 text-caption text-muted max-[1100px]:flex-wrap"
+    >
       <span>
         {{ t("pine.editor.runsOn") }} <span class="text-fg">{{ _runLabel }}</span>
         {{ t("pine.editor.runsOnNote") }}
@@ -1015,47 +881,7 @@ onUnmounted(() => {
       <span class="numeric">{{
         t("pine.editor.cursorPosition", { line: _cursorLine, col: _cursorCol })
       }}</span>
-      <div ref="_themeAnchor" class="relative">
-        <AppButton
-          :icon="PhPalette"
-          :label="settings.editorTheme.label"
-          variant="ghost"
-          testid="theme-picker-button"
-          @click="onToggleThemePicker"
-        />
-        <div
-          v-if="_themeOpen"
-          class="absolute right-0 bottom-full z-10 mb-1 w-52 rounded-md border border-border bg-surface p-1 shadow-lg"
-          :style="{ transform: `translateX(${_themePanelShiftPx}px)` }"
-          data-testid="theme-picker"
-        >
-          <button
-            v-for="theme in EDITOR_THEMES"
-            :key="theme.id"
-            type="button"
-            class="flex min-h-9 w-full items-center gap-2 rounded px-1.5 py-1.5 text-left text-[13px] hover:bg-surface-muted max-[1100px]:min-h-11"
-            :class="theme.id === settings.editorThemeId ? 'text-accent' : 'text-fg'"
-            :data-testid="`theme-option-${theme.id}`"
-            @click="pickTheme(theme.id)"
-          >
-            <span class="flex gap-0.5" aria-hidden="true">
-              <span
-                class="h-3 w-3 rounded-full border border-border"
-                :style="{ background: theme.tokens.keyword.color }"
-              />
-              <span
-                class="h-3 w-3 rounded-full border border-border"
-                :style="{ background: theme.tokens.string.color }"
-              />
-              <span
-                class="h-3 w-3 rounded-full border border-border"
-                :style="{ background: theme.tokens.number.color }"
-              />
-            </span>
-            {{ theme.label }}
-          </button>
-        </div>
-      </div>
+      <EditorThemePicker />
     </footer>
 
     <section
@@ -1073,13 +899,13 @@ onUnmounted(() => {
       >
         <div class="flex items-center gap-2">
           <PhInfo :size="16" aria-hidden="true" class="shrink-0 text-accent" />
-          <h4 class="min-w-0 flex-1 truncate text-sm font-semibold">
+          <h4 class="min-w-0 flex-1 truncate text-body font-semibold">
             {{ t("pine.editor.closedCandlesTitle") }}
           </h4>
           <button
             ref="_executionInfoCloseButton"
             type="button"
-            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-label text-muted outline-none focus:border-accent"
             data-testid="editor-execution-info-close"
             :aria-label="t('pine.editor.closedCandlesClose')"
             @click="closeExecutionInfo"
@@ -1087,7 +913,7 @@ onUnmounted(() => {
             <PhX :size="14" aria-hidden="true" />
           </button>
         </div>
-        <p class="text-[13px] leading-relaxed text-muted">
+        <p class="text-body leading-relaxed text-muted">
           {{ t("pine.editor.closedCandlesNote") }}
         </p>
       </div>
@@ -1111,28 +937,36 @@ onUnmounted(() => {
   padding-right: 0.375rem;
 }
 
-/* Same row geometry as the layout picker's rows, so every "pick the
-   active entry" list in the app reads and taps the same way. */
-.script-picker-row {
+/* The dock handle follows the bottom panel's handle shape: a slim
+   bar whose centred grip lights up on hover, focus and drag.
+   touch-action stays off so a drag is never stolen by scrolling. */
+.editor-dock-handle {
   display: flex;
-  width: 100%;
-  min-height: 36px;
+  height: 16px;
+  flex: none;
   align-items: center;
-  gap: 0.5rem;
-  border-radius: 0.375rem;
-  padding: 0 0.5rem;
-  text-align: left;
-  font-size: 13px;
-  color: var(--color-text);
+  justify-content: center;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
-.script-picker-row:hover {
-  background: var(--color-surface-muted);
+.editor-dock-grip {
+  width: 24px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--color-border);
 }
 
-@media (max-width: 1100px) {
-  .script-picker-row {
-    min-height: 44px;
-  }
+.editor-dock-handle:hover .editor-dock-grip,
+.editor-dock-handle:focus-visible .editor-dock-grip,
+.editor-dock-handle.is-dragging .editor-dock-grip {
+  background: var(--color-accent);
+}
+
+.editor-dock-handle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 </style>

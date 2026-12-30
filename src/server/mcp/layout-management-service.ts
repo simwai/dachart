@@ -20,6 +20,7 @@ import {
   MAX_INDICATOR_PANES,
   panelStudyCount,
   studiesOfPane,
+  studiesWithoutInstance,
   type LayoutState,
   type PaneState,
   type PaneStudyInstance,
@@ -197,7 +198,7 @@ export class LayoutManagementService {
       return this._savePane(userId, record, paneIndex, {
         ...pane,
         study: undefined,
-        studies: studies.filter((entry) => (entry.id ?? LEGACY_STUDY_ID) !== request.studyId),
+        studies: studiesWithoutInstance(studies, request.studyId),
         stackOrder: pane.stackOrder?.filter((key) => key !== request.studyId),
       })
     }

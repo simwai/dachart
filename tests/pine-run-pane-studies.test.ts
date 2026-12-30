@@ -15,6 +15,8 @@ const harness = vi.hoisted(() => ({
   updates: [] as { index: number; patch: Partial<PaneState> }[],
   runGate: null as Promise<void> | null,
   appliedOverlay: true,
+  terminated: 0,
+  appliedError: null as string | null,
 }))
 
 vi.mock("../src/web/stores/market-store", () => ({
@@ -36,6 +38,9 @@ vi.mock("../src/web/stores/pine-store", () => ({
         await harness.runGate
       }
     },
+    terminateWorker: (): void => {
+      harness.terminated += 1
+    },
     appliedInstance: (_index: number, instanceId: string) => ({
       id: instanceId,
       result: {
@@ -52,6 +57,16 @@ vi.mock("../src/web/stores/pine-store", () => ({
         trades: [],
         openPosition: undefined,
         summary: undefined,
+        errors:
+          harness.appliedError === null
+            ? []
+            : [
+                {
+                  phase: "runtime" as const,
+                  message: harness.appliedError,
+                  severity: "error" as const,
+                },
+              ],
       } satisfies PineRunResult,
       candles: [],
     }),
@@ -122,6 +137,8 @@ describe("runPaneStudies", () => {
     harness.updates = []
     harness.runGate = null
     harness.appliedOverlay = true
+    harness.terminated = 0
+    harness.appliedError = null
   })
 
   it("runs every instance on the closed candles of the pane's timeframe", async () => {
@@ -166,6 +183,41 @@ describe("runPaneStudies", () => {
     // stale pass must not go on to run its second instance.
     expect(harness.runs).toHaveLength(3)
     expect(harness.marked).toEqual(["legacy", "legacy", "second-id"])
+  })
+
+  it("terminates the worker when a new pass supersedes an in-flight one", async () => {
+    let release: () => void = () => {}
+    harness.runGate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const stale = runPaneStudies(0, paneWithStudies(), "token")
+    await vi.waitFor(() => {
+      expect(harness.runs).toHaveLength(1)
+    })
+    harness.runGate = null
+    await runPaneStudies(0, paneWithStudies(), "token")
+    release()
+    await stale
+
+    // The stale pass's posted job still occupies the single worker;
+    // the superseding pass must kill it instead of queueing behind
+    // it, or a slow script loads again and again and never settles.
+    expect(harness.terminated).toBe(1)
+  })
+
+  it("leaves the worker alone when no pass is in flight", async () => {
+    await runPaneStudies(0, paneWithStudies(), "token")
+    await runPaneStudies(0, paneWithStudies(), "token")
+    expect(harness.terminated).toBe(0)
+  })
+
+  it("runs an errored study exactly once and lets the pass end", async () => {
+    harness.appliedError = "In 'array.get()' function. Index 5 is out of bounds."
+    await runPaneStudies(0, paneWithStudies(), "token")
+    // Both instances ran once; the error result terminates the pass
+    // instead of re-triggering the failing study.
+    expect(harness.runs).toHaveLength(2)
+    expect(harness.terminated).toBe(0)
   })
 
   it("does nothing for a pane without studies", async () => {
