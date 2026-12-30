@@ -1,3 +1,5 @@
+import { err, ok } from "super-result"
+
 import type { FundingHistoryResponse } from "../../../shared/api-types.js"
 import { HttpProblem } from "../../errors.js"
 import { jsonResponse } from "../http-problem.js"
@@ -10,15 +12,32 @@ export default {
   auth: "public",
   handler: async (ctx, route) => {
     const c = route.context
-    await route.optionalUserId()
-    const symbolId = readSymbolId(c)
-    const { sinceMs, untilMs } = readFundingRange(c)
-    const source = readCryptoSource(c)
+    const guestResult = await route.optionalUserId()
+    if (!guestResult.ok) {
+      return guestResult
+    }
+    const symbolIdResult = readSymbolId(c)
+    if (!symbolIdResult.ok) {
+      return symbolIdResult
+    }
+    const symbolId = symbolIdResult.value
+    const rangeResult = readFundingRange(c)
+    if (!rangeResult.ok) {
+      return rangeResult
+    }
+    const { sinceMs, untilMs } = rangeResult.value
+    const sourceResult = readCryptoSource(c)
+    if (!sourceResult.ok) {
+      return sourceResult
+    }
+    const source = sourceResult.value
     const result = await ctx.deps.fundingStore.history(symbolId, sinceMs, untilMs, source)
     if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "The funding data source did not answer.")
+      return err(
+        new HttpProblem(502, "Upstream Unavailable", "The funding data source did not answer."),
+      )
     }
     const body: FundingHistoryResponse = { symbolId, points: result.value }
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

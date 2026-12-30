@@ -1,3 +1,5 @@
+import { err, ok } from "super-result"
+
 import { STOCK_TIMEFRAMES } from "../../../shared/candle.js"
 import type { CandleSeriesResponse } from "../../../shared/api-types.js"
 import { HttpProblem } from "../../errors.js"
@@ -11,14 +13,23 @@ export default {
   auth: "public",
   handler: async (ctx, route) => {
     const c = route.context
-    await route.optionalUserId()
-    const symbolId = readSymbolId(c)
+    const guestResult = await route.optionalUserId()
+    if (!guestResult.ok) {
+      return guestResult
+    }
+    const symbolIdResult = readSymbolId(c)
+    if (!symbolIdResult.ok) {
+      return symbolIdResult
+    }
+    const symbolId = symbolIdResult.value
     const timeframe = c.req.query("timeframe") ?? "1d"
     if (!STOCK_TIMEFRAMES.includes(timeframe)) {
-      throw new HttpProblem(
-        400,
-        "Invalid Timeframe",
-        `timeframe must be one of ${STOCK_TIMEFRAMES.join(", ")} for stock symbols.`,
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Timeframe",
+          `timeframe must be one of ${STOCK_TIMEFRAMES.join(", ")} for stock symbols.`,
+        ),
       )
     }
     const limitRaw = Number(c.req.query("limit") ?? "500")
@@ -28,7 +39,9 @@ export default {
     if (endRaw !== undefined) {
       const parsedEnd = Number(endRaw)
       if (!Number.isInteger(parsedEnd) || parsedEnd <= 0) {
-        throw new HttpProblem(400, "Invalid End", "Query parameter end must be epoch milliseconds.")
+        return err(
+          new HttpProblem(400, "Invalid End", "Query parameter end must be epoch milliseconds."),
+        )
       }
       endMs = parsedEnd
     }
@@ -37,9 +50,11 @@ export default {
         ? await ctx.deps.candleStore.stockHistory(symbolId, timeframe, limit)
         : await ctx.deps.candleStore.stockHistoryBefore(symbolId, timeframe, limit, endMs)
     if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer.")
+      return err(
+        new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer."),
+      )
     }
     const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

@@ -1,5 +1,7 @@
+import { err, ok } from "super-result"
+
 import type { DrawingsResponse } from "../../../shared/api-types.js"
-import { jsonResponse, notFoundProblem, problemResponse } from "../http-problem.js"
+import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import { MAX_DRAWINGS_BODY_BYTES, readSaveDrawingsRequest } from "../request-readers.js"
 import type { RouteDefinition } from "../route-context.js"
 import { drawingsToWire } from "../wire-mappers.js"
@@ -12,17 +14,29 @@ export default {
   handler: async (ctx, route) => {
     const layoutId = route.pathId("id")
     if (layoutId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const userId = await route.userId()
-    const request = readSaveDrawingsRequest(await route.jsonBody())
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const requestResult = readSaveDrawingsRequest(bodyResult.value)
+    if (!requestResult.ok) {
+      return requestResult
+    }
+    const request = requestResult.value
     const result = await ctx.deps.drawingService.replace(userId, layoutId, {
       drawings: request.drawings,
     })
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
     const body: DrawingsResponse = drawingsToWire(result.value)
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

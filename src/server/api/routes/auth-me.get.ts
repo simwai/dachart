@@ -1,4 +1,6 @@
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { ok } from "super-result"
+
+import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 import { userToWire } from "../wire-mappers.js"
 
@@ -7,11 +9,15 @@ export default {
   path: "/api/v1/auth/me",
   auth: "user",
   handler: async (ctx, route) => {
-    const userId = await route.userId()
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
     const result = await ctx.deps.authService.me(userId)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return jsonResponse(200, userToWire(result.value))
+    return ok(jsonResponse(200, userToWire(result.value)))
   },
 } satisfies RouteDefinition

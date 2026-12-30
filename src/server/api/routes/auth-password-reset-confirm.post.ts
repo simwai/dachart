@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { passwordResetConfirmSchema } from "../../../shared/api-types.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 
 export default {
@@ -8,12 +10,15 @@ export default {
   path: "/api/v1/auth/password-reset/confirm",
   auth: "public",
   handler: async (ctx, route) => {
-    const parsed = passwordResetConfirmSchema.safeParse(await route.jsonBody())
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = passwordResetConfirmSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with a token and a password.",
+      return err(
+        new HttpProblem(400, "Invalid Body", "Expected a JSON object with a token and a password."),
       )
     }
     const result = await ctx.deps.passwordResetService.confirmReset(
@@ -21,8 +26,8 @@ export default {
       parsed.data.password,
     )
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return jsonResponse(200, { reset: true })
+    return ok(jsonResponse(200, { reset: true }))
   },
 } satisfies RouteDefinition

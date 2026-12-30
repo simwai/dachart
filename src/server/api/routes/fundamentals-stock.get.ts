@@ -1,3 +1,5 @@
+import { err, ok } from "super-result"
+
 import type { StockFundamentalsResponse } from "../../../shared/api-types.js"
 import { HttpProblem } from "../../errors.js"
 import { jsonResponse } from "../http-problem.js"
@@ -12,13 +14,22 @@ export default {
   auth: "public",
   handler: async (ctx, route) => {
     const c = route.context
-    await route.optionalUserId()
-    const symbolId = readSymbolId(c)
+    const guestResult = await route.optionalUserId()
+    if (!guestResult.ok) {
+      return guestResult
+    }
+    const symbolIdResult = readSymbolId(c)
+    if (!symbolIdResult.ok) {
+      return symbolIdResult
+    }
+    const symbolId = symbolIdResult.value
     const result = await ctx.deps.stockFundamentalsService.fundamentals(symbolId)
     if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer.")
+      return err(
+        new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer."),
+      )
     }
     const body: StockFundamentalsResponse = result.value
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

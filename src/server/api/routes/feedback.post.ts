@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import { submitFeedbackRequestSchema } from "../../../shared/api-types.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 import { feedbackToWire } from "../wire-mappers.js"
 
@@ -9,15 +11,26 @@ export default {
   path: "/api/v1/feedback",
   auth: "public",
   handler: async (ctx, route) => {
-    const parsed = submitFeedbackRequestSchema.safeParse(await route.jsonBody())
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = submitFeedbackRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with a category (bug, idea or other) and a message.",
+      return err(
+        new HttpProblem(
+          400,
+          "Invalid Body",
+          "Expected a JSON object with a category (bug, idea or other) and a message.",
+        ),
       )
     }
-    const userId = await route.optionalUserId()
+    const userIdResult = await route.optionalUserId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
     const result = await ctx.deps.feedbackService.submit({
       userId,
       email: parsed.data.email,
@@ -25,8 +38,8 @@ export default {
       message: parsed.data.message,
     })
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
-    return jsonResponse(201, feedbackToWire(result.value))
+    return ok(jsonResponse(201, feedbackToWire(result.value)))
   },
 } satisfies RouteDefinition

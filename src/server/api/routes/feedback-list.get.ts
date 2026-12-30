@@ -1,6 +1,8 @@
+import { err, ok } from "super-result"
+
 import type { FeedbackListResponse } from "../../../shared/api-types.js"
 import { HttpProblem } from "../../errors.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
+import { jsonResponse } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 import { feedbackToWire, pageToWire } from "../wire-mappers.js"
 
@@ -11,22 +13,25 @@ export default {
   path: "/api/v1/feedback",
   auth: "user",
   handler: async (ctx, route) => {
-    const c = route.context
-    const userId = await route.userId()
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
     const me = await ctx.deps.authService.me(userId)
     if (!me.ok) {
-      return problemResponse(c, me.error.toProblem(c.req.path))
+      return me
     }
     if (!me.value.isAdmin) {
-      return problemResponse(
-        c,
-        new HttpProblem(403, "Forbidden", "The feedback inbox is not available.").toProblem(
-          c.req.path,
-        ),
-      )
+      return err(new HttpProblem(403, "Forbidden", "The feedback inbox is not available."))
     }
-    const page = await ctx.deps.feedbackService.list(route.page())
-    const body: FeedbackListResponse = pageToWire(page, feedbackToWire)
-    return jsonResponse(200, body)
+    const pageResult = route.page()
+    if (!pageResult.ok) {
+      return pageResult
+    }
+    const page = pageResult.value
+    const listPage = await ctx.deps.feedbackService.list(page)
+    const body: FeedbackListResponse = pageToWire(listPage, feedbackToWire)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

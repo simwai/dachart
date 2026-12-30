@@ -1,5 +1,7 @@
+import { err, ok } from "super-result"
+
 import type { DrawingsResponse } from "../../../shared/api-types.js"
-import { jsonResponse, notFoundProblem, problemResponse } from "../http-problem.js"
+import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import type { RouteDefinition } from "../route-context.js"
 import { drawingsToWire } from "../wire-mappers.js"
 
@@ -10,14 +12,18 @@ export default {
   handler: async (ctx, route) => {
     const layoutId = route.pathId("id")
     if (layoutId === undefined) {
-      throw notFoundProblem(route.context)
+      return err(notFoundProblem(route.context))
     }
-    const { userId } = await route.caller()
-    const result = await ctx.deps.drawingService.get(userId, layoutId)
+    const callerResult = await route.caller()
+    if (!callerResult.ok) {
+      return callerResult
+    }
+    const caller = callerResult.value
+    const result = await ctx.deps.drawingService.get(caller.userId, layoutId)
     if (!result.ok) {
-      return problemResponse(route.context, result.error.toProblem(route.context.req.path))
+      return result
     }
     const body: DrawingsResponse = drawingsToWire(result.value)
-    return jsonResponse(200, body)
+    return ok(jsonResponse(200, body))
   },
 } satisfies RouteDefinition

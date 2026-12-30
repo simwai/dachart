@@ -1,3 +1,5 @@
+import { err, ok } from "super-result"
+
 import { passwordResetRequestSchema } from "../../../shared/api-types.js"
 import { validateEmail } from "../../auth/auth-service.js"
 import { HttpProblem } from "../../errors.js"
@@ -15,9 +17,14 @@ export default {
   auth: "public",
   handler: async (ctx, route) => {
     const c = route.context
-    const parsed = passwordResetRequestSchema.safeParse(await route.jsonBody())
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const body = bodyResult.value
+    const parsed = passwordResetRequestSchema.safeParse(body)
     if (!parsed.success) {
-      throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with an email.")
+      return err(new HttpProblem(400, "Invalid Body", "Expected a JSON object with an email."))
     }
     const nowSeconds = Math.floor(Date.now() / 1000)
     if (
@@ -26,6 +33,6 @@ export default {
     ) {
       await ctx.deps.passwordResetService.requestReset(parsed.data.email, shareBaseUrl(ctx.deps, c))
     }
-    return jsonResponse(202, { accepted: true })
+    return ok(jsonResponse(202, { accepted: true }))
   },
 } satisfies RouteDefinition

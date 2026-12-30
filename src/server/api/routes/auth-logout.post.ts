@@ -1,3 +1,5 @@
+import { ok } from "super-result"
+
 import { readRefreshCookie, withClearedRefreshCookie } from "../auth-guards.js"
 import type { RouteDefinition } from "../route-context.js"
 
@@ -10,6 +12,6 @@ export default {
     if (refreshToken !== undefined) {
       await ctx.deps.authService.revokeSession(refreshToken)
     }
-    return withClearedRefreshCookie(new Response(null, { status: 204 }))
+    return ok(withClearedRefreshCookie(new Response(null, { status: 204 })))
   },
 } satisfies RouteDefinition
