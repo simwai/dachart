@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest"
 
+import type { PineInputView } from "../src/shared/pine.js"
 import {
   auditSpace,
   candidateExcluded,
   classifyInput,
+  classifyInputView,
   enumerateCandidates,
   exclusionMatches,
   fibonacciValues,
   isLengthInput,
+  isPresentationInput,
   linearValues,
   rankCandidates,
   selectWinner,
@@ -15,6 +18,16 @@ import {
   type WfoDimension,
   type WfoScoredCandidate,
 } from "../src/shared/wfo.js"
+
+function view(partial: Partial<PineInputView> & { title: string }): PineInputView {
+  return {
+    id: "in_0",
+    type: "float",
+    defaultValue: 0,
+    currentValue: 0,
+    ...partial,
+  }
+}
 
 describe("classifyInput", () => {
   it("classifies the engine's input types", () => {
@@ -32,6 +45,86 @@ describe("classifyInput", () => {
     expect(isLengthInput("period", "Period")).toBe(true)
     expect(isLengthInput("lookback", "Lookback")).toBe(true)
     expect(isLengthInput("direction", "Direction")).toBe(false)
+  })
+})
+
+describe("classifyInputView", () => {
+  // The engine projects untyped input() calls loosely (live audit,
+  // 2026-12-30): the LTB Pivot strategy's display toggles, colour
+  // inputs and option inputs all arrive typed "float". The value
+  // kind, not the declared type, decides the lane.
+  it("routes a boolean-defaulted input to the boolean lane whatever its projected type", () => {
+    expect(
+      classifyInputView(view({ title: "Show Buy/Sell Labels", defaultValue: true, currentValue: true })),
+    ).toBe("bool")
+  })
+
+  it("routes an option input to the categorical lane whatever its value type", () => {
+    expect(
+      classifyInputView(
+        view({
+          title: "Source",
+          defaultValue: "High/Low",
+          currentValue: "High/Low",
+          options: ["High/Low", "Close/Open"],
+        }),
+      ),
+    ).toBe("categorical")
+    expect(
+      classifyInputView(
+        view({ title: "Step", defaultValue: 0.5, currentValue: 0.5, options: [0.5, 1, 2] }),
+      ),
+    ).toBe("categorical")
+  })
+
+  it("holds a colour input fixed instead of varying its hex string as a number", () => {
+    expect(
+      classifyInputView(
+        view({ title: "Value Area Up", defaultValue: "#2962FFb3", currentValue: "#2962FFb3" }),
+      ),
+    ).toBe("fixed")
+  })
+
+  it("keeps genuinely numeric inputs numeric", () => {
+    expect(
+      classifyInputView(view({ title: "ATR Factor", type: "float", defaultValue: 3, currentValue: 3 })),
+    ).toBe("float")
+    expect(
+      classifyInputView(
+        view({ title: "ATR Period", type: "integer", defaultValue: 10, currentValue: 10 }),
+      ),
+    ).toBe("int")
+    expect(
+      classifyInputView(view({ title: "Src", type: "source", defaultValue: 1, currentValue: 1 })),
+    ).toBe("fixed")
+    expect(
+      classifyInputView(view({ title: "Mode", type: "string", defaultValue: "x", currentValue: "x" })),
+    ).toBe("fixed")
+  })
+})
+
+describe("isPresentationInput", () => {
+  it("screens display toggles, colours and display groups", () => {
+    expect(isPresentationInput(view({ title: "Show Pivot Points", defaultValue: 4 }))).toBe(true)
+    expect(isPresentationInput(view({ title: "Resistance Color", defaultValue: 4 }))).toBe(true)
+    expect(isPresentationInput(view({ title: "Text Size", defaultValue: 4 }))).toBe(true)
+    expect(
+      isPresentationInput(view({ title: "ATR Period", defaultValue: 4, group: "Display Settings" })),
+    ).toBe(true)
+    expect(isPresentationInput(view({ title: "ATR Period", defaultValue: 4, group: "Colors" }))).toBe(
+      true,
+    )
+  })
+
+  it("leaves trading parameters alone, including width and show-prefixed words", () => {
+    expect(isPresentationInput(view({ title: "Maximum Channel Width %", defaultValue: 5 }))).toBe(
+      false,
+    )
+    expect(isPresentationInput(view({ title: "ATR Period", defaultValue: 10 }))).toBe(false)
+    expect(isPresentationInput(view({ title: "Showa smoothing", defaultValue: 9 }))).toBe(false)
+    expect(
+      isPresentationInput(view({ title: "Loopback Period", defaultValue: 290, group: "Settings" })),
+    ).toBe(false)
   })
 })
 

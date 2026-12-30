@@ -27,7 +27,8 @@ import {
 import {
   auditSpace,
   buildFolds,
-  classifyInput,
+  classifyInputView,
+  isPresentationInput,
   largestDimension,
   sourceUsesRandomness,
   WFO_HARD_EVALUATION_LIMIT,
@@ -46,10 +47,14 @@ import { formatNumber } from "../i18n"
 import { formatIsoMinute } from "../time-format"
 import { downloadTesterExport, testerExportFilename } from "../pine/tester-export"
 import {
+  coarsenWfoDraft,
+  fitDraftsToBudget,
   numericInputDefault,
   restoreWfoDraft,
+  wfoDimensionsFromDrafts,
   wfoDraftValues,
   type WfoDimDraft,
+  type WfoFitAdjustment,
 } from "../pine/wfo-draft"
 import { buildWfoCsv, formatWfoValue, wfoDisclosureLines } from "../pine/wfo-export"
 import { WfoPool, wfoPoolSize } from "../pine/wfo-pool"
@@ -135,24 +140,40 @@ const _minTrainMonths = ref<number>(props.initialConfig?.minTrainMonths ?? 6)
 const _score = ref<WfoScoreKind>(props.initialConfig?.score ?? "stern")
 const _gate = ref<boolean>(props.initialConfig?.gate ?? true)
 
-const _dimDrafts = ref<WfoDimDraft[]>(
-  props.inputs
-    .filter((input) => {
-      const kind = classifyInput(input.type, input.options !== undefined)
-      return kind === "int" || kind === "float"
-    })
-    .map((input) =>
-      restoreWfoDraft(
-        input,
-        props.initialConfig?.dimensions.find((d) => d.inputId === input.id),
-        props.initialConfig !== undefined,
-      ),
+/**
+ * The proposed drafts, fitted to the evaluation budget before the
+ * panel ever shows them: a default space the device cannot run is
+ * not a proposal, it is a dead end with a Start button. The fit runs
+ * only on a fresh proposal — a stored config's dimensions reopen
+ * verbatim (see restoreWfoDraft) and are never silently re-measured.
+ * Presentation inputs are screened out before any of this: they are
+ * held fixed, not optimised.
+ */
+const _proposalDrafts = props.inputs
+  .filter((input) => {
+    const kind = classifyInputView(input)
+    return (kind === "int" || kind === "float") && !isPresentationInput(input)
+  })
+  .map((input) =>
+    restoreWfoDraft(
+      input,
+      props.initialConfig?.dimensions.find((d) => d.inputId === input.id),
+      props.initialConfig !== undefined,
     ),
+  )
+
+const _initialFoldBuild = buildFolds(props.candles, _cadence.value, _minTrainMonths.value)
+const _autoFit = ref<readonly WfoFitAdjustment[]>(
+  props.initialConfig === undefined && _initialFoldBuild.status === "ok"
+    ? fitDraftsToBudget(_proposalDrafts, _initialFoldBuild.folds.length)
+    : [],
 )
+
+const _dimDrafts = ref<WfoDimDraft[]>(_proposalDrafts)
 
 const _catDrafts = ref<CatDraft[]>(
   props.inputs
-    .filter((input) => classifyInput(input.type, input.options !== undefined) === "categorical")
+    .filter((input) => classifyInputView(input) === "categorical")
     .map((input) => ({
       input,
       value:
@@ -163,7 +184,7 @@ const _catDrafts = ref<CatDraft[]>(
 
 const _boolDrafts = ref<BoolDraft[]>(
   props.inputs
-    .filter((input) => classifyInput(input.type, input.options !== undefined) === "bool")
+    .filter((input) => classifyInputView(input) === "bool")
     .map((input) => {
       const pair = props.initialConfig?.booleanPrePass.find((entry) => entry.id === input.id)
       return { input, pair, pairFailed: false, testing: false }
@@ -171,10 +192,24 @@ const _boolDrafts = ref<BoolDraft[]>(
 )
 
 const _fixedInputs = computed(() =>
-  props.inputs.filter(
-    (input) => classifyInput(input.type, input.options !== undefined) === "fixed",
-  ),
+  props.inputs.filter((input) => classifyInputView(input) === "fixed"),
 )
+
+/** Numeric inputs the presentation screen held out of the space. */
+const _presentationInputs = computed(() =>
+  props.inputs.filter((input) => {
+    const kind = classifyInputView(input)
+    return (kind === "int" || kind === "float") && isPresentationInput(input)
+  }),
+)
+
+/** The "not in the space" list: fixed inputs, with presentation
+ * settings flagged as what they are instead of reading as
+ * parameters the space forgot. */
+const _notInSpace = computed(() => [
+  ..._fixedInputs.value.map((input) => ({ input, presentation: false })),
+  ..._presentationInputs.value.map((input) => ({ input, presentation: true })),
+])
 
 function titleOf(inputId: string): string {
   return props.inputs.find((input) => input.id === inputId)?.title ?? inputId
@@ -203,16 +238,11 @@ const _initialCapital = computed<number>(() => {
   return typeof value === "number" && value > 0 ? value : 10_000
 })
 
-const _dimensions = computed<WfoDimension[]>(() =>
-  _dimDrafts.value
-    .filter((draft) => draft.included)
-    .map((draft) => ({
-      inputId: draft.input.id,
-      kind: draft.input.type === "integer" ? ("int" as const) : ("float" as const),
-      values: wfoDraftValues(draft),
-      stepMode: draft.stepMode,
-    })),
-)
+const _partition = computed(() => wfoDimensionsFromDrafts(_dimDrafts.value))
+const _dimensions = computed<WfoDimension[]>(() => _partition.value.dimensions)
+/** Included drafts whose range generates no values: dropped from
+ * the space and named under it, never run as empty dimensions. */
+const _droppedDims = computed(() => _partition.value.dropped)
 
 function assembleConfig(): WfoConfig {
   return {
@@ -234,6 +264,11 @@ function assembleConfig(): WfoConfig {
         reason: "categorical-fixed" as const,
       })),
       ..._fixedInputs.value.map((input) => ({
+        id: input.id,
+        value: input.currentValue,
+        reason: "not-optimisable" as const,
+      })),
+      ..._presentationInputs.value.map((input) => ({
         id: input.id,
         value: input.currentValue,
         reason: "not-optimisable" as const,
@@ -287,11 +322,16 @@ const _draftErrors = computed<string[]>(() => {
     if (!draft.included) {
       continue
     }
+    const values = wfoDraftValues(draft)
+    if (values.length === 0) {
+      // Dropped from the space and named under it (see
+      // _droppedDims); its range checks would only add noise.
+      continue
+    }
     const fallback = numericInputDefault(draft.input)
     if (fallback < draft.min || fallback > draft.max) {
       errors.push(t("tester.wfo.auditDefaultOutside", { title: draft.input.title }))
     }
-    const values = wfoDraftValues(draft)
     if (values.length > WFO_MAX_VALUES_PER_DIMENSION) {
       errors.push(
         t("tester.wfo.auditTooManyValues", {
@@ -328,6 +368,10 @@ const _softWarning = computed(() =>
 
 const _randomness = computed(() => sourceUsesRandomness(props.source))
 
+const _overHardLimit = computed(
+  () => (_audit.value?.totalEvaluations ?? 0) > WFO_HARD_EVALUATION_LIMIT,
+)
+
 function coarsenLargest(): void {
   const largest = largestDimension(_dimensions.value)
   if (largest === undefined) {
@@ -337,12 +381,7 @@ function coarsenLargest(): void {
   if (draft === undefined) {
     return
   }
-  if (draft.stepMode === "linear") {
-    draft.step *= 2
-  } else {
-    draft.stepMode = "linear"
-    draft.step = Math.max(1, Math.round((draft.max - draft.min) / 8))
-  }
+  coarsenWfoDraft(draft)
 }
 
 // ---------------------------------------------------------------------------
@@ -819,12 +858,28 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           {{ t("tester.wfo.categoricalNote") }}
         </p>
 
-        <div v-if="_fixedInputs.length > 0" class="flex flex-col gap-0.5">
+        <div v-if="_notInSpace.length > 0" class="flex flex-col gap-0.5">
           <span class="text-[12px] font-semibold">{{ t("tester.wfo.notInSpaceTitle") }}</span>
-          <span v-for="input in _fixedInputs" :key="input.id" class="text-[11px] text-muted">
-            {{ input.title }}: {{ formatWfoValue(input.currentValue) }}
+          <span
+            v-for="entry in _notInSpace"
+            :key="entry.input.id"
+            class="text-[11px] text-muted"
+          >
+            {{ entry.input.title }}: {{ formatWfoValue(entry.input.currentValue) }}
+            <template v-if="entry.presentation">
+              · {{ t("tester.wfo.presentationTag") }}
+            </template>
           </span>
         </div>
+
+        <p
+          v-for="draft in _droppedDims"
+          :key="draft.input.id"
+          class="text-[11px] text-short"
+          data-testid="wfo-dropped-dim"
+        >
+          {{ t("tester.wfo.droppedEmptyLine", { title: draft.input.title }) }}
+        </p>
 
         <div v-if="_boolDrafts.length > 0" class="flex flex-col gap-1">
           <span class="text-[12px] font-semibold">{{ t("tester.wfo.booleansTitle") }}</span>
@@ -858,6 +913,21 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           </div>
         </div>
       </fieldset>
+
+      <div v-if="_autoFit.length > 0" class="flex flex-col gap-0.5" data-testid="wfo-auto-fit">
+        <span class="text-[11px] text-muted">
+          {{ t("tester.wfo.autoFitNote", { limit: WFO_HARD_EVALUATION_LIMIT }) }}
+        </span>
+        <span v-for="adjustment in _autoFit" :key="adjustment.inputId" class="text-[11px] text-muted">
+          {{
+            t("tester.wfo.autoFitLine", {
+              title: adjustment.title,
+              from: adjustment.fromValues,
+              to: adjustment.toValues,
+            })
+          }}
+        </span>
+      </div>
 
       <div class="flex flex-col gap-1 text-[12px]">
         <p v-if="_audit" class="text-fg" data-testid="wfo-budget">
@@ -910,7 +980,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
             <span>{{ t("tester.wfo.startButton") }}</span>
           </button>
           <button
-            v-if="_audit && _audit.totalEvaluations > 25000"
+            v-if="_audit && _overHardLimit"
             type="button"
             class="flex min-h-8 items-center rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
             @click="coarsenLargest"

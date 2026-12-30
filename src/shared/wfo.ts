@@ -5,6 +5,7 @@ import {
   type PineCandle,
   type PineEquityPoint,
   type PineInputValue,
+  type PineInputView,
   type PineTradeView,
 } from "./pine.js"
 import type { StrategyMetrics } from "./strategy-metrics.js"
@@ -401,6 +402,52 @@ export function classifyInput(type: string, hasOptions: boolean): WfoInputKind {
     return "categorical"
   }
   return "fixed"
+}
+
+/**
+ * Classify a projected input view for the space. The engine projects
+ * untyped input() calls loosely: a boolean, colour or option input
+ * can arrive typed "float" with a non-numeric default (the LTB Pivot
+ * strategy's four "Show …" toggles all do), so the value kind
+ * outranks the declared type — a numeric dimension built on a
+ * non-numeric default would vary a number the script never reads as
+ * one, over a range collapsed to that non-number's stand-in 0. An
+ * option list makes any input a categorical: Pine constrains it to
+ * the list, whatever its value type.
+ */
+export function classifyInputView(input: PineInputView): WfoInputKind {
+  if (typeof input.defaultValue === "boolean") {
+    return "bool"
+  }
+  if (input.options !== undefined && input.options.length > 0) {
+    return "categorical"
+  }
+  if (typeof input.defaultValue === "string") {
+    return "fixed"
+  }
+  return classifyInput(input.type, false)
+}
+
+const PRESENTATION_TITLE_START = /^(show|display|hide)\b/i
+const PRESENTATION_TITLE_WORD = /\b(colou?rs?|text size|font size)\b/i
+const PRESENTATION_GROUP = /\b(display|colou?rs?|appearance)\b/i
+
+/**
+ * A conservative screen for presentation settings: an input that
+ * only changes what a run looks like (drawn labels, colours, a
+ * display group) never becomes a dimension, because varying it
+ * re-measures the same trades under different cosmetics. The screen
+ * is deliberately narrow — a missed presentation input stays an
+ * ordinary dimension the user can uncheck, while a false hit would
+ * silently shrink a real parameter space. "Width" alone does not
+ * match: a channel width is a trading parameter; only display
+ * vocabulary does.
+ */
+export function isPresentationInput(input: PineInputView): boolean {
+  if (PRESENTATION_TITLE_START.test(input.title) || PRESENTATION_TITLE_WORD.test(input.title)) {
+    return true
+  }
+  return input.group !== undefined && PRESENTATION_GROUP.test(input.group)
 }
 
 export interface WfoSpaceAudit {

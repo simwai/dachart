@@ -278,6 +278,10 @@ export default {
       "The default value of {title} lies outside its range; adjust the range before starting.",
     auditTooManyValues: "{title} would produce {count} values (max {max}).",
     auditNoDimensions: "Add at least one dimension to the space.",
+    autoFitNote: "Default space reduced to fit the {limit} evaluation budget:",
+    autoFitLine: "{title}: {from} → {to} values",
+    droppedEmptyLine: "{title} produced no values and was left out of the space.",
+    presentationTag: "presentation",
     multipleTesting:
       "Every combination is another draw from the same lottery. With {count} combinations tried per fold, some will look good on the training window by chance alone. The walk-forward result is the out-of-sample record of the procedure — it is not proof that the winning parameters are right, and a large space makes the training scores less believable, not more.",
     randomnessWarning:

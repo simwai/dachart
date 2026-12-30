@@ -283,6 +283,10 @@ export default {
       "Der Standardwert von {title} liegt ausserhalb seines Bereichs; passen Sie den Bereich vor dem Start an.",
     auditTooManyValues: "{title} würde {count} Werte erzeugen (max. {max}).",
     auditNoDimensions: "Fügen Sie mindestens eine Dimension zum Raum hinzu.",
+    autoFitNote: "Standard-Raum auf das Auswertungsbudget von {limit} verkleinert:",
+    autoFitLine: "{title}: {from} → {to} Werte",
+    droppedEmptyLine: "{title} erzeugte keine Werte und wurde aus dem Raum gelassen.",
+    presentationTag: "Darstellung",
     multipleTesting:
       "Jede Kombination ist ein weiteres Los in derselben Lotterie. Bei {count} Kombinationen pro Fold sehen einige im Trainingsfenster allein durch Zufall gut aus. Das Walk-Forward-Ergebnis ist die Out-of-Sample-Bilanz des Verfahrens — kein Beweis, dass die gewinnenden Parameter die richtigen sind, und ein grosser Raum macht die Trainingswerte weniger glaubwürdig, nicht mehr.",
     randomnessWarning:
