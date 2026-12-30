@@ -7,7 +7,7 @@ import {
   type PineRunRequest,
   type PineRunResult,
 } from "../src/shared/pine.js"
-import { runPineScript } from "../src/web/pine/pine-runner.js"
+import { runPineScript } from "../src/shared/pine-runner.js"
 import {
   runWalkForward,
   type WfoCancelFlag,

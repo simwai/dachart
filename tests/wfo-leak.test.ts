@@ -2,7 +2,7 @@ import { ok, type Result } from "super-result"
 import { describe, expect, it } from "vitest"
 
 import type { PineCandle, PineRunRequest, PineRunResult } from "../src/shared/pine.js"
-import { runPineScript } from "../src/web/pine/pine-runner.js"
+import { runPineScript } from "../src/shared/pine-runner.js"
 import { runWalkForward, type WfoExecutor, type WfoRunContext } from "../src/web/pine/wfo-runner.js"
 import type { WfoConfig, WfoRunRecord } from "../src/shared/wfo.js"
 
