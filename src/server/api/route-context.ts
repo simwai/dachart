@@ -2,6 +2,7 @@ import type { Context } from "hono"
 
 import type { AuthService } from "../auth/auth-service.js"
 import type { PasswordResetService } from "../auth/password-reset-service.js"
+import type { FixedWindowRateLimiter } from "../rate-limit.js"
 import type { CandleStore } from "../data/candle-store.js"
 import type { FundingStore } from "../data/funding-store.js"
 import type { LiveStream } from "../data/live-stream.js"
@@ -50,12 +51,23 @@ export interface ApiDependencies {
   readonly jwtSecret: string
 }
 
+/** The two per-endpoint rate limiters. They are constructed once by
+ * the composition root (their windows are process state) and shared
+ * through the context; the endpoints that use them decide themselves
+ * what a refusal means (a silent drop for password resets, a 429 for
+ * roadmap votes), which is why they are not registrar middleware. */
+export interface RouteLimiters {
+  readonly passwordResetPerIp: FixedWindowRateLimiter
+  readonly roadmapVotesPerIp: FixedWindowRateLimiter
+}
+
 /** What a route handler receives besides the per-request facade: the
- * composition root's dependencies, nothing else. Shared helpers are
- * imported from their modules (http-problem, request-readers,
- * wire-mappers), not re-served through this object. */
+ * composition root's dependencies and shared process state. Helper
+ * functions are imported from their modules (http-problem,
+ * request-readers, wire-mappers), not re-served through this object. */
 export interface RouteContext {
   readonly deps: ApiDependencies
+  readonly limiters: RouteLimiters
 }
 
 /** The per-request facade a route handler works through. The guard and

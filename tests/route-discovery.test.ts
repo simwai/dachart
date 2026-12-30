@@ -74,7 +74,7 @@ describe("route discovery", () => {
   it("the facade guard answers through the app's problem boundary", async () => {
     const app = new Hono()
     app.onError((error, c) => problemResponse(c, problemFromUnknown(error, c.req.path)))
-    registerRoutes(app, { jwtSecret: "test-secret" } as never, [
+    registerRoutes(app, { deps: { jwtSecret: "test-secret" } } as never, [
       {
         method: "get",
         path: "/guarded",

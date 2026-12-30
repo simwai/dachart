@@ -8,7 +8,12 @@ import {
   type CallerIdentity,
 } from "./auth-guards.js"
 import { MAX_BODY_BYTES, readJsonBody, readPageRequest, readPathId } from "./request-readers.js"
-import type { ApiDependencies, RouteDefinition, RouteRequest } from "./route-context.js"
+import type {
+  ApiDependencies,
+  RouteContext,
+  RouteDefinition,
+  RouteRequest,
+} from "./route-context.js"
 import type { PageRequest } from "../workspace/pagination.js"
 
 function buildRouteRequest(
@@ -49,9 +54,10 @@ function mountOrderKey(path: string): string {
 // makes instead.
 export function registerRoutes(
   app: Hono,
-  deps: ApiDependencies,
+  ctx: RouteContext,
   definitions: readonly RouteDefinition[],
 ): void {
+  const deps = ctx.deps
   const seen = new Set<string>()
   const sorted = [...definitions].sort((a, b) => {
     const keyA = mountOrderKey(a.path)
@@ -65,7 +71,7 @@ export function registerRoutes(
     }
     seen.add(key)
     const handler = (c: Context): Promise<Response> | Response =>
-      definition.handler({ deps }, buildRouteRequest(deps, definition, c))
+      definition.handler(ctx, buildRouteRequest(deps, definition, c))
     switch (definition.method) {
       case "get":
         app.get(definition.path, handler)

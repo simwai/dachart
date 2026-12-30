@@ -10,8 +10,6 @@ import {
   createAlertRequestSchema,
   createScriptAlertRequestSchema,
   parseStreamClientMessage,
-  passwordResetConfirmSchema,
-  passwordResetRequestSchema,
   submitFeedbackRequestSchema,
   updateAlertRequestSchema,
   type AlertListResponse,
@@ -25,11 +23,7 @@ import {
   type ScriptListResponse,
   type WatchlistResponse,
 } from "../../shared/api-types.js"
-import {
-  CRYPTO_TIMEFRAMES,
-  SYMBOL_ID_PATTERN,
-  parseCandleSource,
-} from "../../shared/candle.js"
+import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN, parseCandleSource } from "../../shared/candle.js"
 import { MAX_DRAWINGS_PER_LAYOUT } from "../../shared/drawing.js"
 import {
   addDrawingRequestSchema,
@@ -61,7 +55,6 @@ import {
   type ShareLinkView,
   type ShareView,
 } from "../../shared/share.js"
-import { validateEmail } from "../auth/auth-service.js"
 import { verifyAccessToken } from "../auth/token.js"
 import { HttpProblem, problemFromUnknown } from "../errors.js"
 import { FixedWindowRateLimiter } from "../rate-limit.js"
@@ -73,11 +66,8 @@ import {
 import {
   clientKey,
   optionalUserId,
-  readRefreshCookie,
   requireCaller,
   requireUserId,
-  withClearedRefreshCookie,
-  withRefreshCookie,
 } from "./auth-guards.js"
 import { jsonResponse, notFoundProblem, problemResponse } from "./http-problem.js"
 import {
@@ -87,7 +77,6 @@ import {
   MAX_SCRIPT_BODY_BYTES,
   MAX_SERIES_BODY_BYTES,
   MAX_SNAPSHOT_BODY_BYTES,
-  readAuthRequest,
   readJsonBody,
   readPageRequest,
   readPathId,
@@ -102,7 +91,6 @@ import { routes } from "./routes/index.js"
 import {
   alertToWire,
   alertTriggerToWire,
-  authToWire,
   drawingsToWire,
   feedbackToWire,
   layoutToWire,
@@ -110,7 +98,6 @@ import {
   scriptAlertToWire,
   scriptAlertTriggerToWire,
   scriptToWire,
-  shareBaseUrl,
   shareLinkToWire,
   shareNotFound,
   watchlistItemToWire,
@@ -130,103 +117,14 @@ function createApp(deps: ApiDependencies): Hono {
   app.onError((error, c) => problemResponse(c, problemFromUnknown(error, c.req.path)))
   app.notFound((c) => problemResponse(c, notFoundProblem(c).toProblem(c.req.path)))
 
-  registerRoutes(app, deps, routes)
-
-  app.post("/api/v1/auth/register", async (c) => {
-    const credentials = readAuthRequest(await readJsonBody(c))
-    const result = await deps.authService.register(credentials.email, credentials.password)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return withRefreshCookie(
-      jsonResponse(201, authToWire(result.value.auth)),
-      result.value.refreshToken,
-    )
-  })
-
-  app.post("/api/v1/auth/login", async (c) => {
-    const credentials = readAuthRequest(await readJsonBody(c))
-    const result = await deps.authService.login(credentials.email, credentials.password)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return withRefreshCookie(
-      jsonResponse(200, authToWire(result.value.auth)),
-      result.value.refreshToken,
-    )
-  })
-
-  app.post("/api/v1/auth/refresh", async (c) => {
-    const refreshToken = readRefreshCookie(c)
-    if (refreshToken === undefined) {
-      return withClearedRefreshCookie(
-        problemResponse(
-          c,
-          new HttpProblem(
-            401,
-            "Invalid Refresh Token",
-            "The refresh session is not valid.",
-          ).toProblem(c.req.path),
-        ),
-      )
-    }
-    const result = await deps.authService.refreshSession(refreshToken)
-    if (!result.ok) {
-      // A rejected cookie is dead weight; clearing it stops the client
-      // from retrying the same token on every boot.
-      return withClearedRefreshCookie(problemResponse(c, result.error.toProblem(c.req.path)))
-    }
-    return withRefreshCookie(
-      jsonResponse(200, authToWire(result.value.auth)),
-      result.value.refreshToken,
-    )
-  })
-
-  app.post("/api/v1/auth/logout", async (c) => {
-    const refreshToken = readRefreshCookie(c)
-    if (refreshToken !== undefined) {
-      await deps.authService.revokeSession(refreshToken)
-    }
-    return withClearedRefreshCookie(new Response(null, { status: 204 }))
-  })
-
-  // The answer is the same whether the email has an account, the
-  // address is malformed, or the rate limit has quietly stopped the
-  // work: anything else would turn this endpoint into an account
-  // oracle. Only a body that is not even the right shape is a 400.
-  app.post("/api/v1/auth/password-reset/request", async (c) => {
-    const parsed = passwordResetRequestSchema.safeParse(await readJsonBody(c))
-    if (!parsed.success) {
-      throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with an email.")
-    }
-    const nowSeconds = Math.floor(Date.now() / 1000)
-    if (
-      resetIpLimiter.allow(clientKey(c), nowSeconds) &&
-      validateEmail(parsed.data.email) === undefined
-    ) {
-      await deps.passwordResetService.requestReset(parsed.data.email, shareBaseUrl(deps, c))
-    }
-    return jsonResponse(202, { accepted: true })
-  })
-
-  app.post("/api/v1/auth/password-reset/confirm", async (c) => {
-    const parsed = passwordResetConfirmSchema.safeParse(await readJsonBody(c))
-    if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with a token and a password.",
-      )
-    }
-    const result = await deps.passwordResetService.confirmReset(
-      parsed.data.token,
-      parsed.data.password,
-    )
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(200, { reset: true })
-  })
+  registerRoutes(
+    app,
+    {
+      deps,
+      limiters: { passwordResetPerIp: resetIpLimiter, roadmapVotesPerIp: roadmapVoteIpLimiter },
+    },
+    routes,
+  )
 
   app.post("/api/v1/feedback", async (c) => {
     const parsed = submitFeedbackRequestSchema.safeParse(await readJsonBody(c))
