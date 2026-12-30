@@ -22,6 +22,7 @@ import { legendRightOffsetPx, stackMovesRightOffsetPx } from "../pine/legend-lay
 import {
   SettledPaneRange,
   applyVisibleTimeRange,
+  clampVisibleTimeRange,
   readVisibleTimeRange,
   type VisibleTimeRange,
 } from "../pine/pane-range"
@@ -166,10 +167,34 @@ function syncPrimitiveHost(): void {
 // then pushed into the main chart as user input (see pane-range.ts).
 const _rangeAnchor = new SettledPaneRange()
 
+// The window the parent last handed this pane, in the form the
+// pane's own series can hold it (see clampVisibleTimeRange). The
+// first window this pane shows is one it chose itself — its
+// snapshot's real-time edge — and a handed window that reaches
+// past the snapshot's end lands shifted onto the series; neither
+// is user input, yet the parent applies this pane's reports to
+// the main chart as if they were, so showing a study dragged the
+// main chart to the sub-pane's window and rescaled it. Until the
+// parent has given this pane a window, its range events therefore
+// neither settle the anchor nor leave the pane, and afterwards
+// it stays silent while it merely shows the handed window; the
+// parent seeds a mounted pane with the main chart's window (and
+// pushes it on every main-chart move), so the hold lasts a tick.
+let _parentWindow: VisibleTimeRange | null = null
+
+// True while a data apply is mid-flight. Applying data snaps the
+// chart onto its series' tail until the restore at the end of the
+// apply lands, and the chart reports that tail window as a range
+// event from inside the apply; the report is an artefact of the
+// rebuild, never a window the user chose, so it must not leave
+// the pane (see the range subscription below).
+let _applying = false
+
 function applyAll(): void {
   if (!_manager || !_chart) {
     return
   }
+  _applying = true
   const result = _manager.setSeries(props.series, props.candles, props.scaleAssignments)
   // The chart only shows the left axis while a series actually
   // uses it; a panel study's plots all sit on the pane's one scale.
@@ -181,9 +206,16 @@ function applyAll(): void {
   const settled = _rangeAnchor.settled()
   if (settled) {
     applyVisibleTimeRange(_chart.timeScale(), settled)
-  } else {
-    _chart.timeScale().scrollToRealTime()
   }
+  // No settled window yet: the pane keeps the chart's default
+  // window until the parent hands it the stack's (it seeds a
+  // mounted pane, and pushes on every main-chart move). Scrolling
+  // to this pane's own real-time edge here instead would animate
+  // it towards its snapshot's window, and the range events
+  // trailing that animation outlive the parent's correction —
+  // they dragged the main chart to the sub-pane's window and
+  // rescaled it (see _parentWindow above).
+  _applying = false
   syncAxisWidth()
 }
 
@@ -197,8 +229,20 @@ function syncAxisWidth(): void {
   _leftAxisWidth.value = _chart.priceScale("left").width()
 }
 
+// A handed window read back off the chart matches it to the
+// second; anything wider apart is a window the user moved to.
+function sameWindow(a: VisibleTimeRange, b: VisibleTimeRange): boolean {
+  return Math.abs(a.from - b.from) <= 1 && Math.abs(a.to - b.to) <= 1
+}
+
 function applyRange(range: VisibleTimeRange | null): void {
   if (_chart && range) {
+    const first = props.candles[0]
+    const last = props.candles[props.candles.length - 1]
+    _parentWindow =
+      first && last
+        ? clampVisibleTimeRange(range, first.time / 1000, last.time / 1000)
+        : range
     _rangeAnchor.settle(range)
     applyVisibleTimeRange(_chart.timeScale(), range)
   }
@@ -250,12 +294,22 @@ onMounted(() => {
   _topPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "top")
   _chipsPrimitive = new AxisChipsPrimitive(_chipsStore)
   _chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
-    // The stack syncs in time, not bar indices (see pane-range.ts);
-    // a window this pane settles on — the user's own pan included —
-    // is also the window a later data apply restores.
+    // The stack syncs in time, not bar indices (see pane-range.ts).
     const range = _chart ? readVisibleTimeRange(_chart.timeScale()) : null
-    _rangeAnchor.settle(range)
-    emit("rangeChange", range)
+    // The anchor deliberately does not settle here. Range events
+    // arrive asynchronously and also fire for the window a data
+    // apply snaps onto the series' tail while the chart is
+    // momentarily without data — settling one of those would make
+    // the next data apply restore it over the parent's window,
+    // and the two charts would fight. A window this pane settles
+    // on arrives through applyRange instead: the parent's sync
+    // hands back every window the stack adopts, this pane's own
+    // pans included (they reach the main chart first and return
+    // through onMainRange). Until the parent has given this pane
+    // a window, nothing is reported either (see _parentWindow).
+    if (!_applying && _parentWindow && range && !sameWindow(range, _parentWindow)) {
+      emit("rangeChange", range)
+    }
   })
   applyAll()
   _resizeObserver = new ResizeObserver((entries) => {

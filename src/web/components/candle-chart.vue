@@ -167,6 +167,7 @@ let _sizeSyncFrame: number | undefined
 let _lastBarTimeMs = 0
 let _appliedFirstTimeMs: number | undefined
 let _appliedCount = 0
+let _appliedCandles: readonly Candle[] | undefined
 let _lastAxisWidth = -1
 let _manager: PlotSeriesManager | undefined
 let _debugMarkersPlugin: ISeriesMarkersPluginApi<Time> | undefined
@@ -370,14 +371,25 @@ function applyCandles(candles: readonly Candle[]): void {
   // scroll-to-latest behaviour.
   const isPrepend =
     added > 0 && _appliedFirstTimeMs !== undefined && candles[added]?.timeMs === _appliedFirstTimeMs
-  const range = isPrepend ? _chart?.timeScale().getVisibleLogicalRange() : undefined
+  // A re-apply of the array already on the chart is not new data:
+  // applyPlots re-applies the candles so barcolor overrides land in
+  // the data, and that runs on every plot change — a study toggled
+  // visible or hidden included. The view keeps the window the user
+  // is reading, like the prepend case, instead of scrolling to real
+  // time and dragging the price scale with it.
+  const isReapply = candles === _appliedCandles
+  const range =
+    isPrepend || isReapply ? _chart?.timeScale().getVisibleLogicalRange() : undefined
   _series.setData(candles.map(toBar))
   const last = candles[candles.length - 1]
   _lastBarTimeMs = last ? last.timeMs : 0
   _appliedCount = candles.length
   _appliedFirstTimeMs = first?.timeMs
+  _appliedCandles = candles
   if (isPrepend && range && _chart) {
     _chart.timeScale().setVisibleLogicalRange({ from: range.from + added, to: range.to + added })
+  } else if (isReapply && range && _chart) {
+    _chart.timeScale().setVisibleLogicalRange(range)
   } else {
     _chart?.timeScale().scrollToRealTime()
   }
@@ -783,6 +795,11 @@ function goToLatest(): void {
   _chart?.timeScale().scrollToRealTime()
 }
 
+/** The window the chart currently shows, or null before it has one. */
+function currentRange(): VisibleTimeRange | null {
+  return _chart ? readVisibleTimeRange(_chart.timeScale()) : null
+}
+
 function applyRange(range: VisibleTimeRange | null): void {
   if (_chart && range) {
     applyVisibleTimeRange(_chart.timeScale(), range)
@@ -796,7 +813,7 @@ function screenshotCanvas(): HTMLCanvasElement | null {
   return _chart ? _chart.takeScreenshot() : null
 }
 
-defineExpose({ applyRange, resetView, goToLatest, screenshotCanvas })
+defineExpose({ applyRange, currentRange, resetView, goToLatest, screenshotCanvas })
 
 onMounted(() => {
   if (!container.value) {

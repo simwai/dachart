@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   SettledPaneRange,
+  clampVisibleTimeRange,
   isNearHistoryEdge,
   syncVisibleTimeRange,
   type VisibleTimeRange,
@@ -102,6 +103,46 @@ describe("isNearHistoryEdge", () => {
   })
 })
 
+describe("clampVisibleTimeRange", () => {
+  // A run snapshot of weekly bars, 2025-03-31 .. 2026-12-21 (the
+  // last closed bar); the live series runs one forming bar longer.
+  const firstSec = 1_743_379_200
+  const lastSec = 1_797_811_200
+
+  it("shifts a window ending past the snapshot's end back by the overshoot, span preserved", () => {
+    // The main chart's window ends on the forming bar (2026-12-28);
+    // on the snapshot it lands on the last 50 bars instead — the
+    // exact shift the chart library applies, which used to echo
+    // back into the main chart when a study was shown.
+    const liveWindow: VisibleTimeRange = { from: 1_768_176_000, to: 1_798_416_000 }
+    expect(clampVisibleTimeRange(liveWindow, firstSec, lastSec)).toEqual({
+      from: 1_767_571_200,
+      to: 1_797_811_200,
+    })
+  })
+
+  it("leaves a window inside the series untouched", () => {
+    const inside: VisibleTimeRange = { from: 1_768_176_000, to: 1_797_811_200 }
+    expect(clampVisibleTimeRange(inside, firstSec, lastSec)).toEqual(inside)
+  })
+
+  it("shifts a window starting before the series forward by the undershoot", () => {
+    const deep: VisibleTimeRange = { from: 1_700_000_000, to: 1_730_240_000 }
+    expect(clampVisibleTimeRange(deep, firstSec, lastSec)).toEqual({
+      from: 1_743_379_200,
+      to: 1_773_619_200,
+    })
+  })
+
+  it("covers the whole series for a wider window", () => {
+    const wide: VisibleTimeRange = { from: 1_700_000_000, to: 1_800_000_000 }
+    expect(clampVisibleTimeRange(wide, firstSec, lastSec)).toEqual({
+      from: 1_743_379_200,
+      to: 1_797_811_200,
+    })
+  })
+})
+
 describe("SettledPaneRange", () => {
   it("restores nothing before any window has settled", () => {
     const anchor = new SettledPaneRange()
@@ -122,3 +163,4 @@ describe("SettledPaneRange", () => {
     expect(anchor.settled()).toEqual(second)
   })
 })
+

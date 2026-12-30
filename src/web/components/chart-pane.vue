@@ -277,7 +277,20 @@ let _syncingRange = false
 
 function bindSubChart(id: string, el: unknown): void {
   if (el !== null && typeof el === "object" && "applyRange" in el) {
-    _subCharts.set(id, el as InstanceType<typeof SubPaneChart>)
+    const chart = el as InstanceType<typeof SubPaneChart>
+    _subCharts.set(id, chart)
+    // A mounted sub-pane adopts the stack's window instead of
+    // imposing its own: seed it with the main chart's window once
+    // its chart exists (its mount completes in the same flush,
+    // after this ref is set). Until a window lands, the sub-pane
+    // holds its range emissions back, so the first window it chose
+    // for itself never reaches the main chart (see sub-pane-chart).
+    nextTick(() => {
+      const range = _mainChart.value?.currentRange() ?? null
+      if (range && _subCharts.get(id) === chart) {
+        chart.applyRange(range)
+      }
+    })
   } else {
     _subCharts.delete(id)
   }

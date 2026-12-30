@@ -79,16 +79,19 @@ export function isNearHistoryEdge(
 }
 
 /**
- * The window a sub-pane last settled on — applied by the parent's
- * sync, or settled by the user's own pan of the pane. A data apply
- * restores it instead of scrolling to the pane's own real-time edge:
+ * The window a sub-pane last settled on — always one the parent's
+ * sync applied (a pan of the pane itself reaches it that way too:
+ * the parent hands the adopted window back to every pane). A data
+ * apply restores it instead of scrolling to the pane's own
+ * real-time edge:
  * the unconditional scroll yanked the pane away from the stack's
  * window on every study re-run and emitted a range change outside
  * the parent's echo guard, which the parent then pushed into the
  * main chart as if it were user input — the two charts fought.
- * Before anything has settled (the first apply), there is no window
- * to restore and the caller falls back to real time, which is what
- * aligns a fresh pane with the stack.
+ * Before anything has settled (the first applies), there is no
+ * window to restore: the caller leaves the chart's default window
+ * alone and the parent hands the fresh pane the stack's window,
+ * which settles it.
  */
 export class SettledPaneRange {
   private _range: VisibleTimeRange | null = null
@@ -102,4 +105,34 @@ export class SettledPaneRange {
   settled(): VisibleTimeRange | null {
     return this._range
   }
+}
+
+/**
+ * The window a chart whose series spans [firstSec, lastSec]
+ * actually lands on when handed `range`: a window reaching past
+ * the series' end is shifted back by the overshoot, span
+ * preserved — the live chart's window routinely ends one bar past
+ * a sub-pane's run snapshot (the snapshot holds closed bars only,
+ * the live series also the forming one), and the chart library
+ * snaps the handed window onto its own series the same way. A
+ * window wider than the series covers it whole. Callers compare a
+ * chart's reported window against this to tell a handed window's
+ * own echo from a window the user actually moved to.
+ */
+export function clampVisibleTimeRange(
+  range: VisibleTimeRange,
+  firstSec: number,
+  lastSec: number,
+): VisibleTimeRange {
+  const span = range.to - range.from
+  if (span >= lastSec - firstSec) {
+    return { from: firstSec, to: lastSec }
+  }
+  if (range.to > lastSec) {
+    return { from: lastSec - span, to: lastSec }
+  }
+  if (range.from < firstSec) {
+    return { from: firstSec, to: firstSec + span }
+  }
+  return range
 }
