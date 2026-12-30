@@ -18,14 +18,8 @@ import {
   serializePanelSelection,
   type PanelSelection,
 } from "../pine/bottom-panel-sections.js"
-import {
-  PANEL_MINIMIZE_SLOP_PX,
-  clampPanelDragHeightPx,
-  isMinimizedPanelHeight,
-  resolvePanelSnap,
-  type PanelSnap,
-} from "../pine/bottom-panel-height.js"
 import { useLayoutMode } from "../composables/use-layout-mode.js"
+import { usePanelResize } from "../composables/use-panel-resize.js"
 import type { TesterCoverage } from "../pine/tester-full-history.js"
 import { allTestersEyeHidden, resolveTesterCandidateKey } from "../pine/tester-candidates.js"
 import PineTables from "./pine-tables.vue"
@@ -187,193 +181,22 @@ const _activeTables = computed(() =>
 
 const { isPhone } = useLayoutMode()
 
-// The panel resizes by dragging the handle on its top edge, on
-// every layout. On the phone the panel is a bottom sheet and the
-// drag settles into a snap stop; wider layouts keep the released
-// height, the way the chart pane's stack splits keep theirs. Both
-// can be dragged all the way down to the handle bar itself: that
-// is the minimized state, a resize outcome rather than a separate
-// collapse mode, and dragging or tapping the handle brings the
-// panel back. The snap is a max-height on the panel itself; the
-// content scrolls inside it, as it did under the old single cap.
-const _snap = ref<PanelSnap>("compact")
-const _customHeightPx = ref<number | undefined>(undefined)
-const _minimized = ref(false)
 const _panelEl = ref<HTMLElement | undefined>(undefined)
 const _handleEl = ref<HTMLElement | undefined>(undefined)
-const _dragging = ref(false)
-let _drag:
-  | {
-      startY: number
-      startHeight: number
-      headerHeightPx: number
-      lastHeightPx: number
-      moved: boolean
-    }
-  | undefined
-let _wasDragged = false
-
-const _isMinimized = computed(() =>
-  isPhone.value ? _snap.value === "minimized" : _minimized.value,
-)
-
-// A user-dragged height on the wider layouts caps the panel inline;
-// the phone's cap comes from its snap classes instead.
-const _panelStyle = computed(() =>
-  !isPhone.value && !_minimized.value && _customHeightPx.value !== undefined
-    ? { maxHeight: `${_customHeightPx.value}px` }
-    : undefined,
-)
-
-function headerHeightPx(): number {
-  return _handleEl.value?.offsetHeight ?? 16
-}
-
-function onHandlePointerDown(event: PointerEvent): void {
-  const el = _panelEl.value
-  if (!el || _drag !== undefined) {
-    return
-  }
-  const height = el.getBoundingClientRect().height
-  _drag = {
-    startY: event.clientY,
-    startHeight: height,
-    headerHeightPx: headerHeightPx(),
-    lastHeightPx: height,
-    moved: false,
-  }
-  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-  _dragging.value = true
-}
-
-function onHandlePointerMove(event: PointerEvent): void {
-  const drag = _drag
-  const el = _panelEl.value
-  if (!drag || !el) {
-    return
-  }
-  const delta = drag.startY - event.clientY
-  if (Math.abs(delta) > 6) {
-    drag.moved = true
-  }
-  if (!drag.moved) {
-    return
-  }
-  const next = clampPanelDragHeightPx(
-    drag.startHeight + delta,
-    window.innerHeight,
-    drag.headerHeightPx,
-  )
-  drag.lastHeightPx = next
-  el.style.maxHeight = `${Math.round(next)}px`
-  // A minimized panel has no visible body to grow, so the drag
-  // un-minimizes it live once it leaves the header's landing zone;
-  // otherwise the gesture would move nothing on screen until the
-  // pointer was released.
-  if (_isMinimized.value && !isMinimizedPanelHeight(next, drag.headerHeightPx)) {
-    if (isPhone.value) {
-      _snap.value = "compact"
-    } else {
-      _minimized.value = false
-    }
-  }
-}
-
-// Where a released drag leaves the panel: a snap stop on the
-// phone, the dragged height (or minimized, inside the header's
-// landing zone) on the wider layouts.
-function settleDrag(heightPx: number, headerPx: number): void {
-  if (isPhone.value) {
-    _snap.value = resolvePanelSnap(heightPx, window.innerHeight, headerPx)
-    return
-  }
-  if (isMinimizedPanelHeight(heightPx, headerPx)) {
-    _minimized.value = true
-    _customHeightPx.value = undefined
-    return
-  }
-  _minimized.value = false
-  _customHeightPx.value = Math.round(heightPx)
-}
-
-function onHandlePointerUp(): void {
-  const drag = _drag
-  const el = _panelEl.value
-  _drag = undefined
-  _dragging.value = false
-  if (!drag || !el) {
-    return
-  }
-  _wasDragged = drag.moved
-  if (!drag.moved) {
-    return
-  }
-  el.style.maxHeight = ""
-  settleDrag(drag.lastHeightPx, drag.headerHeightPx)
-  // When the settled height equals the one already bound, Vue sees
-  // no style change and would leave the cleared inline value gone;
-  // write the settled cap back so the panel keeps it.
-  if (!isPhone.value && !_minimized.value && _customHeightPx.value !== undefined) {
-    el.style.maxHeight = `${_customHeightPx.value}px`
-  }
-}
-
-function onHandleClick(): void {
-  // A drag ends in a click as well; only a clean tap toggles.
-  if (_wasDragged) {
-    _wasDragged = false
-    return
-  }
-  if (isPhone.value) {
-    _snap.value = _snap.value === "compact" ? "expanded" : "compact"
-    return
-  }
-  _minimized.value = !_minimized.value
-}
-
-const PANEL_KEY_STEP_PX = 8
-
-function onHandleKeydown(event: KeyboardEvent): void {
-  if (event.key === "Enter" || event.key === " ") {
-    event.preventDefault()
-    onHandleClick()
-    return
-  }
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
-    return
-  }
-  event.preventDefault()
-  if (isPhone.value) {
-    const stops: readonly PanelSnap[] = ["minimized", "compact", "expanded"]
-    const at = stops.indexOf(_snap.value)
-    const next = event.key === "ArrowUp" ? Math.min(stops.length - 1, at + 1) : Math.max(0, at - 1)
-    _snap.value = stops[next] ?? _snap.value
-    return
-  }
-  const el = _panelEl.value
-  if (!el) {
-    return
-  }
-  const headerPx = headerHeightPx()
-  // Stepping out of minimized starts above the landing zone: from
-  // the header itself one step would land back inside it and the
-  // panel could never grow by keyboard.
-  const current = _minimized.value
-    ? headerPx + PANEL_MINIMIZE_SLOP_PX
-    : el.getBoundingClientRect().height
-  const delta = event.key === "ArrowUp" ? PANEL_KEY_STEP_PX : -PANEL_KEY_STEP_PX
-  settleDrag(clampPanelDragHeightPx(current + delta, window.innerHeight, headerPx), headerPx)
-}
-
-function onHandleDblClick(): void {
-  // Double-click resets the wider layouts to the natural height,
-  // the chart pane handles' reset gesture.
-  if (isPhone.value) {
-    return
-  }
-  _minimized.value = false
-  _customHeightPx.value = undefined
-}
+const {
+  snap: _snap,
+  customHeightPx: _customHeightPx,
+  minimized: _minimized,
+  dragging: _dragging,
+  isMinimized: _isMinimized,
+  panelStyle: _panelStyle,
+  onHandlePointerDown,
+  onHandlePointerMove,
+  onHandlePointerUp,
+  onHandleClick,
+  onHandleKeydown,
+  onHandleDblClick,
+} = usePanelResize(_panelEl, _handleEl, isPhone)
 
 // With a single section the panel is exactly what it was before
 // tabs: the section itself, no tab bar competing for the phone's
