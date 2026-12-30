@@ -40,7 +40,12 @@ import { ScriptGrantService } from "../src/server/workspace/script-grant-service
 import { ScriptService } from "../src/server/workspace/script-service.js"
 import { ShareService } from "../src/server/workspace/share-service.js"
 import { WatchlistService } from "../src/server/workspace/watchlist-service.js"
-import { formatCheckNumbers, formatScoreValue } from "../src/web/stock-score.js"
+import {
+  formatCheckNumbers,
+  formatScoreValue,
+  snowflakeAxes,
+  snowflakePolygonPoints,
+} from "../src/web/stock-score.js"
 
 // Captured live from Yahoo on 2026-12-30 through the app's own
 // yahoo-finance2 client (public market data), pruned to the modules
@@ -528,5 +533,45 @@ describe("stock score view model", () => {
     })
     expect(numbers.value).toBe("10.57")
     expect(numbers.reference).toBe("8.98")
+  })
+
+  it("maps AAPL's dimension ratios onto the five snowflake axes", async () => {
+    const result = computeStockScore(await inputsFor("AAPL"))
+    if (result.score === null) {
+      throw new Error("AAPL score missing")
+    }
+    const axes = snowflakeAxes(result.score.dimensions)
+    expect(axes.map((axis) => axis.dimension.key)).toEqual([
+      "valuation",
+      "growth",
+      "profitability",
+      "health",
+      "dividend",
+    ])
+    expect(axes.map((axis) => axis.point)).toEqual([
+      { x: 120, y: 102 },
+      { x: 173.3, y: 84.7 },
+      { x: 152.9, y: 147.3 },
+      { x: 87.1, y: 147.3 },
+      { x: 93.4, y: 93.3 },
+    ])
+    expect(snowflakePolygonPoints(result.score.dimensions)).toBe(
+      "120,102 173.3,84.7 152.9,147.3 87.1,147.3 93.4,93.3",
+    )
+  })
+
+  it("leaves an unscored dividend axis without a snowflake value", () => {
+    const result = computeStockScore(
+      syntheticInputs({ trailingPe: 10, dividendRate: 0, dividendYield: 0 }),
+    )
+    if (result.score === null) {
+      throw new Error("synthetic score missing")
+    }
+    const dividend = snowflakeAxes(result.score.dimensions).find(
+      (axis) => axis.dimension.key === "dividend",
+    )
+    expect(dividend?.fill).toBeUndefined()
+    expect(dividend?.point).toBeUndefined()
+    expect(snowflakePolygonPoints(result.score.dimensions)).toBe("")
   })
 })

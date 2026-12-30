@@ -18,6 +18,7 @@ import { dimensionFill, formatCheckNumbers, formatScoreValue } from "../stock-sc
 import { formatIsoMinute } from "../time-format"
 import { useAuthStore } from "../stores/auth-store"
 import { useStockScoreStore } from "../stores/stock-score-store"
+import StockScoreSnowflake from "./stock-score-snowflake.vue"
 
 interface Props {
   symbolId: string | undefined
@@ -113,16 +114,9 @@ watch(
   <div v-else-if="_visible" class="flex flex-col gap-1 border-t border-border pt-2">
     <header class="flex items-baseline gap-1.5">
       <h4 class="text-body font-semibold tracking-label">{{ t("stockScore.title") }}</h4>
-      <span v-if="_score" class="numeric ml-auto shrink-0 text-label text-fg">
-        {{
-          t("stockScore.aggregate", {
-            passed: _score.passed,
-            run: _score.run,
-            index: _score.index,
-          })
-        }}
-      </span>
     </header>
+
+    <StockScoreSnowflake v-if="_score" :score="_score" />
 
     <div v-if="_score" class="flex flex-col">
       <template v-for="dimension in _score.dimensions" :key="dimension.key">

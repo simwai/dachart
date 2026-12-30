@@ -8,6 +8,8 @@ export default {
   loading: "Loading…",
   unavailable: "Score unavailable.",
   aggregate: "Score {passed}/{run} · Index {index}",
+  snowflakeLabel: "Snowflake diagram",
+  snowflakeNoDividend: "no dividend",
   dimensions: {
     valuation: "Valuation",
     growth: "Growth",
