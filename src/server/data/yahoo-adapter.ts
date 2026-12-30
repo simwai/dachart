@@ -23,12 +23,13 @@ interface YahooFinanceClient {
   ): Promise<unknown>
   search(query: string, options: { quotesCount: number; newsCount: number }): Promise<unknown>
   quote(symbol: string): Promise<unknown>
+  quoteSummary(symbol: string, options: { modules: readonly string[] }): Promise<unknown>
 }
 
 const YahooFinanceConstructor = YahooFinance as unknown as new () => YahooFinanceClient
 const yahooClient = new YahooFinanceConstructor()
 
-import type { StockFundamentalsData, SymbolHit } from "../../shared/api-types.js"
+import type { StockFundamentalsData, StockScoreInputs, SymbolHit } from "../../shared/api-types.js"
 import {
   resampleCandles,
   STOCK_TIMEFRAMES,
@@ -205,6 +206,168 @@ function parseQuoteResult(raw: unknown): StockFundamentalsData {
   }
 }
 
+// The score's inputs live one level deeper than the fundamentals
+// block's: quoteSummary's modules carry the balance-sheet, growth and
+// analyst fields, while the price and per-share figures the checks
+// compare against still come from quote(). Both payloads are narrowed
+// field by field like the quote payload above: an absent or unusable
+// field reads as null and its check simply does not run.
+const SCORE_SUMMARY_MODULES = [
+  "summaryDetail",
+  "defaultKeyStatistics",
+  "financialData",
+  "assetProfile",
+  "recommendationTrend",
+] as const
+
+const summaryModuleSchema = z
+  .object({
+    priceToSalesTrailing12Months: optionalQuoteNumber,
+    payoutRatio: optionalQuoteNumber,
+    dividendYield: optionalQuoteNumber,
+    dividendRate: optionalQuoteNumber,
+    pegRatio: optionalQuoteNumber,
+    enterpriseToEbitda: optionalQuoteNumber,
+    sharesOutstanding: optionalQuoteNumber,
+    targetMeanPrice: optionalQuoteNumber,
+    targetHighPrice: optionalQuoteNumber,
+    targetLowPrice: optionalQuoteNumber,
+    recommendationMean: optionalQuoteNumber,
+    numberOfAnalystOpinions: optionalQuoteNumber,
+    totalCash: optionalQuoteNumber,
+    totalDebt: optionalQuoteNumber,
+    debtToEquity: optionalQuoteNumber,
+    currentRatio: optionalQuoteNumber,
+    quickRatio: optionalQuoteNumber,
+    returnOnEquity: optionalQuoteNumber,
+    returnOnAssets: optionalQuoteNumber,
+    revenueGrowth: optionalQuoteNumber,
+    earningsGrowth: optionalQuoteNumber,
+    operatingMargins: optionalQuoteNumber,
+    profitMargins: optionalQuoteNumber,
+    freeCashflow: optionalQuoteNumber,
+    totalRevenue: optionalQuoteNumber,
+    sector: z.string().min(1).optional().catch(undefined),
+  })
+  .optional()
+  .catch(undefined)
+
+const recommendationTrendSchema = z
+  .object({
+    trend: z
+      .array(
+        z.object({
+          period: z.string().optional().catch(undefined),
+          strongBuy: optionalQuoteNumber,
+          buy: optionalQuoteNumber,
+          hold: optionalQuoteNumber,
+          sell: optionalQuoteNumber,
+          strongSell: optionalQuoteNumber,
+        }),
+      )
+      .optional()
+      .catch(undefined),
+  })
+  .optional()
+  .catch(undefined)
+
+const quoteSummaryPayloadSchema = z.object({
+  summaryDetail: summaryModuleSchema,
+  defaultKeyStatistics: summaryModuleSchema,
+  financialData: summaryModuleSchema,
+  assetProfile: summaryModuleSchema,
+  recommendationTrend: recommendationTrendSchema,
+})
+
+const scoreQuotePayloadSchema = z.object({
+  currency: z.string().min(1).optional().catch(undefined),
+  regularMarketPrice: optionalQuoteNumber,
+  trailingPE: optionalQuoteNumber,
+  forwardPE: optionalQuoteNumber,
+  epsTrailingTwelveMonths: optionalQuoteNumber,
+  epsForward: optionalQuoteNumber,
+  priceToBook: optionalQuoteNumber,
+})
+
+function parseScoreInputs(summaryRaw: unknown, quoteRaw: unknown): StockScoreInputs {
+  const summary = quoteSummaryPayloadSchema.safeParse(summaryRaw)
+  if (!summary.success) {
+    throw new Error("yahoo quoteSummary payload does not match the expected shape")
+  }
+  const quoteParsed = scoreQuotePayloadSchema.safeParse(quoteRaw)
+  if (!quoteParsed.success) {
+    throw new Error("yahoo quote payload does not match the expected shape")
+  }
+  const detail = summary.data.summaryDetail
+  const keyStatistics = summary.data.defaultKeyStatistics
+  const financial = summary.data.financialData
+  const currentTrend = summary.data.recommendationTrend?.trend?.find(
+    (entry) => entry.period === "0m",
+  )
+  // ETFs and funds answer quoteSummary without a financialData
+  // module; a module that carries none of its load-bearing fields
+  // counts as absent for the same reason.
+  const hasFinancialData =
+    financial !== undefined &&
+    [
+      financial.totalCash,
+      financial.totalDebt,
+      financial.freeCashflow,
+      financial.returnOnEquity,
+      financial.revenueGrowth,
+      financial.currentRatio,
+    ].some((value) => value !== undefined)
+  return {
+    currency: quoteParsed.data.currency ?? null,
+    price: finiteOrNull(quoteParsed.data.regularMarketPrice),
+    trailingPe: finiteOrNull(quoteParsed.data.trailingPE),
+    forwardPe: finiteOrNull(quoteParsed.data.forwardPE),
+    epsTtm: finiteOrNull(quoteParsed.data.epsTrailingTwelveMonths),
+    epsForward: finiteOrNull(quoteParsed.data.epsForward),
+    priceToBook: finiteOrNull(quoteParsed.data.priceToBook),
+    priceToSales: finiteOrNull(detail?.priceToSalesTrailing12Months),
+    // summaryDetail's yield is a fraction (0.0031), unlike quote()'s
+    // percent-named field; the score takes it from here directly.
+    dividendYield: finiteOrNull(detail?.dividendYield),
+    dividendRate: finiteOrNull(detail?.dividendRate),
+    payoutRatio: finiteOrNull(detail?.payoutRatio),
+    pegRatio: finiteOrNull(keyStatistics?.pegRatio),
+    enterpriseToEbitda: finiteOrNull(keyStatistics?.enterpriseToEbitda),
+    sharesOutstanding: finiteOrNull(keyStatistics?.sharesOutstanding),
+    totalCash: finiteOrNull(financial?.totalCash),
+    totalDebt: finiteOrNull(financial?.totalDebt),
+    // Yahoo reports debtToEquity as a percent number (84.3 means
+    // 0.84x); the ratio the checks threshold against is fixed here,
+    // at the boundary, like every other unit in this adapter.
+    debtToEquity:
+      financial?.debtToEquity !== undefined && Number.isFinite(financial.debtToEquity)
+        ? financial.debtToEquity / 100
+        : null,
+    currentRatio: finiteOrNull(financial?.currentRatio),
+    quickRatio: finiteOrNull(financial?.quickRatio),
+    returnOnEquity: finiteOrNull(financial?.returnOnEquity),
+    returnOnAssets: finiteOrNull(financial?.returnOnAssets),
+    revenueGrowth: finiteOrNull(financial?.revenueGrowth),
+    earningsGrowth: finiteOrNull(financial?.earningsGrowth),
+    operatingMargins: finiteOrNull(financial?.operatingMargins),
+    profitMargins: finiteOrNull(financial?.profitMargins),
+    freeCashflow: finiteOrNull(financial?.freeCashflow),
+    totalRevenue: finiteOrNull(financial?.totalRevenue),
+    sector: summary.data.assetProfile?.sector ?? null,
+    hasFinancialData,
+    recommendationMean: finiteOrNull(financial?.recommendationMean),
+    targetMeanPrice: finiteOrNull(financial?.targetMeanPrice),
+    targetHighPrice: finiteOrNull(financial?.targetHighPrice),
+    targetLowPrice: finiteOrNull(financial?.targetLowPrice),
+    analystOpinions: finiteOrNull(financial?.numberOfAnalystOpinions),
+    strongBuyCount: finiteOrNull(currentTrend?.strongBuy),
+    buyCount: finiteOrNull(currentTrend?.buy),
+    holdCount: finiteOrNull(currentTrend?.hold),
+    sellCount: finiteOrNull(currentTrend?.sell),
+    strongSellCount: finiteOrNull(currentTrend?.strongSell),
+  }
+}
+
 export class YahooAdapter implements MarketDataAdapter {
   readonly source: CandleSource = "yahoo"
 
@@ -302,6 +465,19 @@ export class YahooAdapter implements MarketDataAdapter {
   async fetchFundamentals(symbolId: string): Promise<Result<StockFundamentalsData, Error>> {
     const attempted = await from(() =>
       this._withRetries(async () => parseQuoteResult(await yahooClient.quote(symbolId))),
+    )
+    return attempted.ok ? ok(attempted.value) : attempted
+  }
+
+  async fetchScoreInputs(symbolId: string): Promise<Result<StockScoreInputs, Error>> {
+    const attempted = await from(() =>
+      this._withRetries(async () => {
+        const [summary, quote] = await Promise.all([
+          yahooClient.quoteSummary(symbolId, { modules: SCORE_SUMMARY_MODULES }),
+          yahooClient.quote(symbolId),
+        ])
+        return parseScoreInputs(summary, quote)
+      }),
     )
     return attempted.ok ? ok(attempted.value) : attempted
   }

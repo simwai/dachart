@@ -43,6 +43,7 @@ import {
   type ScriptListResponse,
   type ScriptView,
   type StockFundamentalsResponse,
+  type StockScoreResponse,
   type SymbolSearchResponse,
   type UserView,
   type WatchlistItemView,
@@ -101,6 +102,7 @@ import type { CandleStore } from "../data/candle-store.js"
 import type { FundingStore } from "../data/funding-store.js"
 import type { LiveStream } from "../data/live-stream.js"
 import type { StockFundamentalsService } from "../data/stock-fundamentals-service.js"
+import type { StockScoreService } from "../data/stock-score-service.js"
 import type { SymbolSearchService } from "../data/symbol-search-service.js"
 import { HttpProblem, problemFromUnknown, type ProblemDetails } from "../errors.js"
 import { FixedWindowRateLimiter } from "../rate-limit.js"
@@ -179,6 +181,7 @@ export interface ApiDependencies {
   readonly scriptService: ScriptService
   readonly symbolSearchService: SymbolSearchService
   readonly stockFundamentalsService: StockFundamentalsService
+  readonly stockScoreService: StockScoreService
   readonly apiTokenService: ApiTokenService
   readonly layoutManagementService: LayoutManagementService
   readonly resultService: ResultService
@@ -883,6 +886,19 @@ function createApp(deps: ApiDependencies): Hono {
       throw new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer.")
     }
     const body: StockFundamentalsResponse = result.value
+    return jsonResponse(200, body)
+  })
+
+  // The score is computed from the same class of public upstream
+  // data as the fundamentals block, so it answers guests as well.
+  app.get("/api/v1/fundamentals/stock-score", async (c) => {
+    await optionalUserId(deps, c)
+    const symbolId = readSymbolId(c)
+    const result = await deps.stockScoreService.score(symbolId)
+    if (!result.ok) {
+      throw new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer.")
+    }
+    const body: StockScoreResponse = result.value
     return jsonResponse(200, body)
   })
 

@@ -18,6 +18,7 @@ import paperDe from "./locales/de/paper"
 import pineDe from "./locales/de/pine"
 import resultsDe from "./locales/de/results"
 import shareDe from "./locales/de/share"
+import stockScoreDe from "./locales/de/stock-score"
 import testerDe from "./locales/de/tester"
 import toolsDe from "./locales/de/tools"
 import watchlistDe from "./locales/de/watchlist"
@@ -34,6 +35,7 @@ import paperEn from "./locales/en/paper"
 import pineEn from "./locales/en/pine"
 import resultsEn from "./locales/en/results"
 import shareEn from "./locales/en/share"
+import stockScoreEn from "./locales/en/stock-score"
 import testerEn from "./locales/en/tester"
 import toolsEn from "./locales/en/tools"
 import watchlistEn from "./locales/en/watchlist"
@@ -82,6 +84,7 @@ export const i18n = createI18n({
       pine: pineEn,
       results: resultsEn,
       share: shareEn,
+      stockScore: stockScoreEn,
       tester: testerEn,
       tools: toolsEn,
       watchlist: watchlistEn,
@@ -100,6 +103,7 @@ export const i18n = createI18n({
       pine: pineDe,
       results: resultsDe,
       share: shareDe,
+      stockScore: stockScoreDe,
       tester: testerDe,
       tools: toolsDe,
       watchlist: watchlistDe,
