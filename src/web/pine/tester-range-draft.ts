@@ -1,11 +1,11 @@
 import {
   resolveTesterWindow,
   toDateInputValue,
-  type TesterDataBounds,
-  type TesterRangeMessages,
   type TesterRangeResolution,
   type TesterRangeSelection,
 } from "../../shared/tester-range.js"
+import { type TesterDataBounds } from "../../shared/tester-data-bounds.js"
+import { type TesterRangeMessages } from "../../shared/tester-range-messages.js"
 
 /**
  * The custom range's uncommitted state. The dates are a draft until

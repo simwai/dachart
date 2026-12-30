@@ -1,6 +1,20 @@
 import { z } from "zod"
 
-import type { PineCandle, PineOpenPositionView, PineRunResult, PineTradeView } from "./pine.js"
+import { type PineCandle } from "./pine-candle.js"
+
+import { type PineOpenPositionView } from "./pine-open-position-view.js"
+
+import { type PineRunResult } from "./pine-run-result.js"
+
+import { type PineTradeView } from "./pine-trade-view.js"
+
+import { type TesterRangeWindow } from "./tester-range-window.js"
+
+import { type TesterDataBounds } from "./tester-data-bounds.js"
+
+import { type TesterRangeMessages } from "./tester-range-messages.js"
+
+import { type TesterRangeLabelText } from "./tester-range-label-text.js"
 
 /**
  * The Strategy Tester's time-range selection, persisted per strategy
@@ -34,13 +48,6 @@ export const TESTER_RANGE_PRESETS: readonly { id: TesterRangePreset; label: stri
   { id: "custom", label: "Custom" },
 ]
 
-/** A resolved window in epoch ms; an undefined bound is open. */
-export interface TesterRangeWindow {
-  readonly startMs: number | undefined
-  readonly endMs: number | undefined
-  readonly isFull: boolean
-}
-
 export const FULL_TESTER_WINDOW: TesterRangeWindow = {
   startMs: undefined,
   endMs: undefined,
@@ -50,11 +57,6 @@ export const FULL_TESTER_WINDOW: TesterRangeWindow = {
 export type TesterRangeResolution =
   | { readonly status: "ok"; readonly window: TesterRangeWindow }
   | { readonly status: "invalid"; readonly message: string }
-
-export interface TesterDataBounds {
-  readonly startMs: number
-  readonly endMs: number
-}
 
 /** The span a run's bars cover, which presets anchor to. */
 export function testerDataBounds(
@@ -81,25 +83,6 @@ function dateInputToMs(value: string, endOfDay: boolean): number | undefined {
     return undefined
   }
   return endOfDay ? ms + 86_400_000 - 1 : ms
-}
-
-/**
- * Resolve a selection against the run's data span. Presets anchor to
- * the last bar, never to the wall clock, so a range means the same
- * thing on every re-open of the layout. A custom selection without
- * both dates, or with its start after its end, is invalid: callers
- * surface the message and keep the last valid window rather than
- * presenting numbers for a window nobody picked.
- */
-/**
- * The invalid-range messages resolveTesterWindow reports. The web
- * layer injects its localized texts; the defaults are the original
- * English wording, so non-web callers see no change.
- */
-export interface TesterRangeMessages {
-  pickBothDates: string
-  unreadableDates: string
-  startAfterEnd: string
 }
 
 const DEFAULT_RANGE_MESSAGES: TesterRangeMessages = {
@@ -233,18 +216,6 @@ const MONTH_YEAR = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   timeZone: "UTC",
 })
-
-/**
- * The label text for a range label, supplied by the caller so this
- * shared module stays free of any locale system: the web app injects
- * its translations, the server and tests keep the English default.
- */
-export interface TesterRangeLabelText {
-  readonly all: string
-  /** The already-pluralized "N trade(s)" text for the label's count. */
-  readonly tradesLabel: string
-  readonly formatMonthYear: (ms: number) => string
-}
 
 /**
  * The header label for a measured window: the window itself plus the

@@ -20,7 +20,8 @@ export default {
   noDividend:
     "Keine Dividende — das Unternehmen schüttet keine aus. Eine Ausschüttungspolitik ist kein Qualitätsmangel, daher bleibt diese Dimension aus der Gesamtsumme.",
   noData: "Keine Daten",
-  financialSectorNote: "Für Finanzwerte sind diese Verschuldungs-Checks in dieser Form nur eingeschränkt aussagekräftig.",
+  financialSectorNote:
+    "Für Finanzwerte sind diese Verschuldungs-Checks in dieser Form nur eingeschränkt aussagekräftig.",
   roeDistortedNote: "ROE durch Aktienrückkäufe verzerrt.",
   valuationNote:
     "Absolute Schwellen: Ohne Branchenvergleich begünstigen sie günstig bewertete Branchen (z. B. Banken, Auto) gegenüber substanzarmen Wachstumsunternehmen.",

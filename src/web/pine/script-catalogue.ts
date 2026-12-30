@@ -7,7 +7,7 @@
 // group with no entries is not returned at all, so the modal never
 // renders an empty category.
 
-import type { ScriptView } from "../../shared/api-types.js"
+import { type ScriptView } from "../../shared/script-view.js"
 import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS, type PackRecommendation } from "./sample-scripts"
 import { scriptKindOf, type ScriptKind } from "./script-kind"
 

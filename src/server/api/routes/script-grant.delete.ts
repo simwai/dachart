@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import type { ScriptGrantView } from "../../../shared/share.js"
+import { type ScriptGrantView } from "../../../shared/script-grant-view.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"
 

@@ -9,10 +9,10 @@ import {
   resultDetailViewSchema,
   resultSummaryViewSchema,
   seriesPlotViewSchema,
-  type ResultDetailView,
-  type ResultSummaryView,
-  type SeriesPlotView,
 } from "../../shared/results.js"
+import { type ResultDetailView } from "../../shared/result-detail-view.js"
+import { type ResultSummaryView } from "../../shared/result-summary-view.js"
+import { type SeriesPlotView } from "../../shared/series-plot-view.js"
 import { deleteJson, getJson } from "../api/http-client"
 
 const resultListSchema = listResponseSchema(resultSummaryViewSchema)

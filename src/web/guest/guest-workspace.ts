@@ -11,10 +11,10 @@ import {
   layoutViewSchema,
   scriptViewSchema,
   watchlistItemViewSchema,
-  type LayoutView,
-  type ScriptView,
-  type WatchlistItemView,
 } from "../../shared/api-types.js"
+import { type LayoutView } from "../../shared/layout-view.js"
+import { type ScriptView } from "../../shared/script-view.js"
+import { type WatchlistItemView } from "../../shared/watchlist-item-view.js"
 import { drawingSchema, type Drawing } from "../../shared/drawing.js"
 
 export interface GuestWorkspace {

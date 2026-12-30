@@ -2,7 +2,8 @@ import { computed, ref, type Component, type ComputedRef, type Ref } from "vue"
 
 import { PhChartBar, PhChartLineUp, PhSquaresFour } from "@phosphor-icons/vue"
 
-import { timeframeMenuEntries, type TimeframeMenuEntry } from "../../shared/candle.js"
+import { timeframeMenuEntries } from "../../shared/candle.js"
+import { type TimeframeMenuEntry } from "../../shared/timeframe-menu-entry.js"
 import { CHART_TYPES, type ChartType, type PaneState } from "../../shared/layout.js"
 
 export interface ChartTypePresentation {

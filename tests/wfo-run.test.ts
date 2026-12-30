@@ -1,12 +1,10 @@
 import { ok, type Result } from "super-result"
 import { describe, expect, it } from "vitest"
 
-import {
-  PINE_PROTOCOL_VERSION,
-  type PineCandle,
-  type PineRunRequest,
-  type PineRunResult,
-} from "../src/shared/pine.js"
+import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
+import { type PineRunRequest } from "../src/shared/pine-run-request.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
 import {
   runWalkForward,
@@ -14,7 +12,8 @@ import {
   type WfoExecutor,
   type WfoRunContext,
 } from "../src/web/pine/wfo-runner.js"
-import { wfoConfigHash, type WfoConfig, type WfoRunRecord } from "../src/shared/wfo.js"
+import { wfoConfigHash, type WfoConfig } from "../src/shared/wfo.js"
+import { type WfoRunRecord } from "../src/shared/wfo-run-record.js"
 
 // WFO-FIX-1 (spec §10): 400 daily bars from 2024-01-01 UTC, the EMA
 // cross sample with defaults fast 9 / slow 21 and direction fixed to

@@ -1,4 +1,5 @@
-import type { InsiderNetSummary, InsiderTransaction } from "./api-types.js"
+import { type InsiderNetSummary } from "./insider-net-summary.js"
+import { type InsiderTransaction } from "./insider-transaction.js"
 
 // The net read covers the trailing six calendar months counted back
 // from the retrieval moment: a fixed window, so two views of the

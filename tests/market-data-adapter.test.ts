@@ -1,7 +1,7 @@
 import { err, ok, type Result } from "super-result"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
-import type { SymbolHit } from "../src/shared/api-types.js"
+import { type SymbolHit } from "../src/shared/symbol-hit.js"
 import type { Candle, CandleSource } from "../src/shared/candle.js"
 import { createDatabase, migrateDatabase, type Database } from "../src/server/db/client.js"
 import { CandleStore } from "../src/server/data/candle-store.js"

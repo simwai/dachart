@@ -1,4 +1,6 @@
-import type { PinePoint, PineRunResult, PineSeriesView } from "../../shared/pine.js"
+import type { PinePoint } from "../../shared/pine.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
+import { type PineSeriesView } from "../../shared/pine-series-view.js"
 import { formatNumber } from "../i18n"
 
 /**

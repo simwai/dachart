@@ -23,20 +23,15 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import { fundingHistoryResponseSchema, type FundingRatePoint } from "../../shared/api-types.js"
-import {
-  computeFundingReport,
-  type FundingRange,
-  type FundingReport,
-} from "../../shared/funding.js"
+import { computeFundingReport } from "../../shared/funding.js"
+import { type FundingRange } from "../../shared/funding-range.js"
+import { type FundingReport } from "../../shared/funding-report.js"
 import type { CandleSource } from "../../shared/candle.js"
-import {
-  toPineTimeframe,
-  type PineCandle,
-  type PineInputValue,
-  type PinePropertyView,
-  type PineRunResult,
-  type PineTradeView,
-} from "../../shared/pine.js"
+import { toPineTimeframe, type PineInputValue } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PinePropertyView } from "../../shared/pine-property-view.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
+import { type PineTradeView } from "../../shared/pine-trade-view.js"
 import type { WfoConfig, WfoResultSummary } from "../../shared/wfo.js"
 import { computeStrategyMetrics } from "../../shared/strategy-metrics.js"
 import {

@@ -1,34 +1,12 @@
 import type { FundingRatePoint } from "./api-types.js"
 
-export interface FundingTradeInput {
-  readonly direction: "long" | "short"
-  readonly qty: number
-  readonly entryTimeMs: number
-  readonly exitTimeMs: number
-}
+import { type FundingPriceBar } from "./funding-price-bar.js"
 
-export interface FundingPriceBar {
-  /** Bar open time, epoch milliseconds. */
-  readonly time: number
-  readonly close: number
-}
+import { type FundingTradeInput } from "./funding-trade-input.js"
 
-export interface FundingRange {
-  readonly sinceMs: number
-  readonly untilMs: number
-}
+import { type FundingRange } from "./funding-range.js"
 
-export interface FundingReport {
-  /**
-   * Net funding received per input trade, aligned by index (positive:
-   * the position received funding; negative: it paid). Null where the
-   * trade is not covered -- a partial sum would read as exact while
-   * silently understating the cost, so uncovered trades report nothing.
-   */
-  readonly perTrade: readonly (number | null)[]
-  /** Sum over all trades; null when any trade is uncovered. */
-  readonly total: number | null
-}
+import { type FundingReport } from "./funding-report.js"
 
 function priceAtOrBefore(bars: readonly FundingPriceBar[], timeMs: number): number | undefined {
   let lo = 0

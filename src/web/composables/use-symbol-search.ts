@@ -1,6 +1,7 @@
 import { ref, watch } from "vue"
 
-import { symbolSearchResponseSchema, type SymbolHit } from "../../shared/api-types.js"
+import { symbolSearchResponseSchema } from "../../shared/api-types.js"
+import { type SymbolHit } from "../../shared/symbol-hit.js"
 import { getJson } from "../api/http-client"
 
 const DEBOUNCE_MS = 250

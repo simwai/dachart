@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import type { McpLayoutDetailView } from "../../../shared/results.js"
+import { type McpLayoutDetailView } from "../../../shared/mcp-layout-detail-view.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"
 

@@ -275,8 +275,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     // geometry). The report records no symbol/timeframe
     // recommendation for the pack.
     recommendation: {
-      parameters:
-        "Fast 12 · Slow 26 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
+      parameters: "Fast 12 · Slow 26 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
     },
   },
   {
@@ -301,8 +300,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     // point in strategies/REPORT.md) plus the shared house exit
     // geometry. No symbol/timeframe recommendation recorded.
     recommendation: {
-      parameters:
-        "Mode Break · Monthly Pivots · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
+      parameters: "Mode Break · Monthly Pivots · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
     },
   },
   {
@@ -314,8 +312,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     // the shared house exit geometry. No symbol/timeframe
     // recommendation recorded.
     recommendation: {
-      parameters:
-        "Mode HMA · Length 55 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
+      parameters: "Mode HMA · Length 55 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
     },
   },
   {

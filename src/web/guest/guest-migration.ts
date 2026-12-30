@@ -14,10 +14,10 @@ import {
   scriptViewSchema,
   watchlistItemViewSchema,
   watchlistResponseSchema,
-  type SaveDrawingsRequest,
-  type SaveLayoutRequest,
   type SaveScriptRequest,
 } from "../../shared/api-types.js"
+import { type SaveDrawingsRequest } from "../../shared/save-drawings-request.js"
+import { type SaveLayoutRequest } from "../../shared/save-layout-request.js"
 import type { LayoutState } from "../../shared/layout.js"
 import { getJson, postJson, putJson } from "../api/http-client"
 import { clearGuestWorkspace, guestWorkspaceHasWork, loadGuestWorkspace } from "./guest-workspace"

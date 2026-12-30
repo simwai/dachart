@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import type { ScriptAccessResponse } from "../../../shared/share.js"
+import { type ScriptAccessResponse } from "../../../shared/script-access-response.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"
 

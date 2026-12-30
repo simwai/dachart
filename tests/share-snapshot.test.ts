@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { PaneState } from "../src/shared/layout.js"
-import type { PineRunResult } from "../src/shared/pine.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
 import { buildShareSnapshot } from "../src/web/pine/share-snapshot.js"
 import type { AppliedStudy } from "../src/web/stores/pine-store.js"
 

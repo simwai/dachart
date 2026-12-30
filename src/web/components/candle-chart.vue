@@ -22,7 +22,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
 import type { Candle } from "../../shared/candle.js"
 import type { Drawing } from "../../shared/drawing.js"
-import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineSeriesView } from "../../shared/pine-series-view.js"
 import brandMarkUrl from "../assets/dachart-mark.svg"
 import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
 import {
@@ -374,8 +375,7 @@ function applyCandles(candles: readonly Candle[]): void {
   // is reading, like the prepend case, instead of scrolling to real
   // time and dragging the price scale with it.
   const isReapply = candles === _appliedCandles
-  const range =
-    isPrepend || isReapply ? _chart?.timeScale().getVisibleLogicalRange() : undefined
+  const range = isPrepend || isReapply ? _chart?.timeScale().getVisibleLogicalRange() : undefined
   _series.setData(candles.map(toBar))
   const last = candles[candles.length - 1]
   _lastBarTimeMs = last ? last.timeMs : 0

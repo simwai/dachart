@@ -6,8 +6,10 @@ import type { Candle } from "../../shared/candle.js"
 import { timeframeMs } from "../../shared/candle.js"
 import type { Drawing } from "../../shared/drawing.js"
 import { gridColumns } from "../../shared/layout.js"
-import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
-import type { PublishedPane, PublishedStudy, ShareView } from "../../shared/share.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineSeriesView } from "../../shared/pine-series-view.js"
+import type { PublishedPane, PublishedStudy } from "../../shared/share.js"
+import { type ShareView } from "../../shared/share-view.js"
 import { fetchShareCandles, fetchShareView } from "../api/share-client"
 import brandMarkUrl from "../assets/dachart-mark.svg"
 import { resolveScaleSettings } from "../chart-scale"
@@ -31,8 +33,8 @@ import {
   isEntryInWindow,
   resolveTesterWindow,
   testerDataBounds,
-  type TesterRangeWindow,
 } from "../../shared/tester-range.js"
+import { type TesterRangeWindow } from "../../shared/tester-range-window.js"
 
 interface Props {
   token: string

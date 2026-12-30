@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { SymbolHit } from "../src/shared/api-types.js"
+import { type SymbolHit } from "../src/shared/symbol-hit.js"
 import {
   damerauLevenshtein,
   nameMatchTier,

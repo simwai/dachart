@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import type { SeriesPlotView } from "../../../shared/results.js"
+import { type SeriesPlotView } from "../../../shared/series-plot-view.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"

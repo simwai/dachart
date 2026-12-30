@@ -1,7 +1,7 @@
 import { ok, type Result } from "super-result"
 import { describe, expect, it } from "vitest"
 
-import type { SymbolHit } from "../src/shared/api-types.js"
+import { type SymbolHit } from "../src/shared/symbol-hit.js"
 import type { Candle, CandleSource } from "../src/shared/candle.js"
 import type { MarketDataAdapter } from "../src/server/data/market-data-adapter.js"
 import { rankSymbolHits } from "../src/server/data/symbol-matching.js"

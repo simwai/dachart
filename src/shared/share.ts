@@ -1,11 +1,17 @@
 import { z } from "zod"
 
 import { candleSourceSchema, SYMBOL_ID_PATTERN } from "./candle.js"
+
 import { drawingSchema } from "./drawing.js"
+
 import { chartTypeSchema, MAX_PANES, paneScaleSchema } from "./layout.js"
+
 import { testerPropertiesSchema } from "./tester-properties.js"
+
 import { testerRangeSelectionSchema } from "./tester-range.js"
+
 import { wfoConfigSchema, wfoResultSummarySchema } from "./wfo.js"
+
 import {
   pineCandleSchema,
   pineDrawingViewSchema,
@@ -89,30 +95,12 @@ export const publishShareSnapshotResponseSchema = z.object({
   publishedAt: z.string(),
 })
 
-export interface ShareView {
-  readonly layoutName: string
-  readonly publishedAt: string
-  readonly panes: readonly PublishedPane[]
-  readonly drawings: readonly z.infer<typeof drawingSchema>[]
-}
-
 export const shareViewSchema = z.object({
   layoutName: z.string(),
   publishedAt: z.string(),
   panes: z.array(publishedPaneSchema),
   drawings: z.array(drawingSchema),
 })
-
-// Only the token's hash is stored, so a link's URL can be shown
-// exactly once, at creation — the same discipline as API tokens. In
-// lists the url is null and the row reports creation and revocation
-// state instead.
-export interface ShareLinkView {
-  readonly id: string
-  readonly url: string | null
-  readonly createdAt: string
-  readonly revokedAt: string | null
-}
 
 export const shareLinkViewSchema = z.object({
   id: z.string(),
@@ -171,16 +159,6 @@ export type ScriptGrantLevel = z.infer<typeof scriptGrantLevelSchema>
 
 export type ScriptAccessLevel = ScriptGrantLevel | "none"
 
-export interface ScriptGrantView {
-  readonly id: string
-  readonly scriptId: string
-  readonly granteeUserId: string
-  readonly granteeEmail: string
-  readonly level: ScriptGrantLevel
-  readonly createdAt: string
-  readonly revokedAt: string | null
-}
-
 export const scriptGrantViewSchema = z.object({
   id: z.string(),
   scriptId: z.string(),
@@ -205,7 +183,3 @@ export type CreateScriptGrantRequest = z.infer<typeof createScriptGrantRequestSc
 export const scriptAccessResponseSchema = z.object({
   level: z.enum(["usage", "source", "none"]),
 })
-
-export interface ScriptAccessResponse {
-  readonly level: ScriptAccessLevel
-}

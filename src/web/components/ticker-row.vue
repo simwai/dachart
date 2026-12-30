@@ -13,7 +13,7 @@ import { PhPlus, PhX } from "@phosphor-icons/vue"
 import { ref } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { SymbolHit } from "../../shared/api-types.js"
+import { type SymbolHit } from "../../shared/symbol-hit.js"
 import { sourceDisplayName } from "../../shared/candle.js"
 import { MAX_PANES } from "../../shared/layout.js"
 import { useLayoutStore } from "../stores/layout-store"

@@ -1,7 +1,8 @@
 import { err, ok, type Result } from "super-result"
 import type { Repository } from "typeorm"
 
-import type { ApiTokenView, CreateApiTokenResponse } from "../../shared/results.js"
+import { type ApiTokenView } from "../../shared/api-token-view.js"
+import { type CreateApiTokenResponse } from "../../shared/create-api-token-response.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { ApiTokenEntity } from "../db/api-token-entity.js"
 import { HttpProblem } from "../http-problem.js"

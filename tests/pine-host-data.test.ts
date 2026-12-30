@@ -8,12 +8,10 @@
 
 import { describe, expect, it } from "vitest"
 
-import {
-  PINE_PROTOCOL_VERSION,
-  type PineCandle,
-  type PineHostData,
-  type PineRunResult,
-} from "../src/shared/pine.js"
+import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
+import { type PineHostData } from "../src/shared/pine-host-data-interface.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
 import {
   appSymbolForRequest,
   appTimeframeForPine,

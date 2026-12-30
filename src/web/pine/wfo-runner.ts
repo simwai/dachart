@@ -1,16 +1,15 @@
 import { err, ok, type Result } from "super-result"
 
 import type { FundingRatePoint } from "../../shared/api-types.js"
-import { computeFundingReport, type FundingRange } from "../../shared/funding.js"
-import {
-  PINE_PROTOCOL_VERSION,
-  type PineCandle,
-  type PineInputValue,
-  type PineRunRequest,
-  type PineRunResult,
-} from "../../shared/pine.js"
+import { computeFundingReport } from "../../shared/funding.js"
+import { type FundingRange } from "../../shared/funding-range.js"
+import { PINE_PROTOCOL_VERSION, type PineInputValue } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineRunRequest } from "../../shared/pine-run-request.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
 import { computeStrategyMetrics } from "../../shared/strategy-metrics.js"
-import { filterResultToWindow, type TesterRangeWindow } from "../../shared/tester-range.js"
+import { filterResultToWindow } from "../../shared/tester-range.js"
+import { type TesterRangeWindow } from "../../shared/tester-range-window.js"
 import {
   auditSpace,
   buildFolds,
@@ -22,13 +21,13 @@ import {
   toMetricsSummary,
   wfoConfigHash,
   type WfoConfig,
-  type WfoFold,
-  type WfoFoldRecord,
-  type WfoRunRecord,
-  type WfoScoredCandidate,
-  type WfoSpaceAudit,
   type WfoStitchSegment,
 } from "../../shared/wfo.js"
+import { type WfoFold } from "../../shared/wfo-fold.js"
+import { type WfoFoldRecord } from "../../shared/wfo-fold-record.js"
+import { type WfoRunRecord } from "../../shared/wfo-run-record.js"
+import { type WfoScoredCandidate } from "../../shared/wfo-scored-candidate.js"
+import { type WfoSpaceAudit } from "../../shared/wfo-space-audit.js"
 
 /**
  * Walk-forward orchestration over an executor (the worker pool in

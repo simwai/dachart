@@ -1,7 +1,9 @@
 import type { IChartApi, ISeriesApi, SeriesAttachedParameter, Time } from "lightweight-charts"
 import { describe, expect, it } from "vitest"
 
-import type { PineCandle, PineRunResult, PineTradeView } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
+import { type PineTradeView } from "../src/shared/pine-trade-view.js"
 import { ScriptGraphicsPrimitive } from "../src/web/pine/script-graphics-primitive.js"
 import { type GraphicsItem, type GraphicsStore } from "../src/web/pine/script-graphics.js"
 import { buildTradeMarkers } from "../src/web/pine/trade-markers.js"

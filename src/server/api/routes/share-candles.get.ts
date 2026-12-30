@@ -1,7 +1,7 @@
 import { err, ok } from "super-result"
 
 import { parseCandleSource } from "../../../shared/candle.js"
-import type { CandleSeriesResponse } from "../../../shared/api-types.js"
+import { type CandleSeriesResponse } from "../../../shared/candle-series-response.js"
 import { shareTokenSchema } from "../../../shared/share.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"

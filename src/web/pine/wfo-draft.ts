@@ -1,4 +1,4 @@
-import type { PineInputView } from "../../shared/pine.js"
+import { type PineInputView } from "../../shared/pine-input-view.js"
 import {
   auditSpace,
   fibonacciValues,
@@ -186,12 +186,11 @@ export interface WfoFitAdjustment {
  * fitted — a stored config's lists are a measured space and reopen
  * verbatim, never re-fitted.
  */
-export function fitDraftsToBudget(
-  drafts: WfoDimDraft[],
-  foldCount: number,
-): WfoFitAdjustment[] {
+export function fitDraftsToBudget(drafts: WfoDimDraft[], foldCount: number): WfoFitAdjustment[] {
   const included = drafts.filter((draft) => draft.included)
-  const startCounts = new Map(included.map((draft) => [draft.input.id, wfoDraftValues(draft).length]))
+  const startCounts = new Map(
+    included.map((draft) => [draft.input.id, wfoDraftValues(draft).length]),
+  )
   const exhausted = new Set<string>()
   for (let iteration = 0; iteration < 500; iteration += 1) {
     const { dimensions } = wfoDimensionsFromDrafts(drafts)

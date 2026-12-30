@@ -16,7 +16,7 @@ import ccxt from "ccxt"
 
 import type { Result } from "super-result"
 
-import type { SymbolHit } from "../../shared/api-types.js"
+import { type SymbolHit } from "../../shared/symbol-hit.js"
 
 import type { CandleSource } from "../../shared/candle.js"
 

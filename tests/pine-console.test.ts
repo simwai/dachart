@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  MAX_PINE_LOG_ENTRIES,
-  PINE_PROTOCOL_VERSION,
-  type PineCandle,
-  type PineRunResult,
-} from "../src/shared/pine.js"
+import { MAX_PINE_LOG_ENTRIES, PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
 import { buildConsoleModel } from "../src/web/pine/pine-console.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
 

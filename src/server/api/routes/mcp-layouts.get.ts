@@ -1,6 +1,6 @@
 import { ok } from "super-result"
 
-import type { McpLayoutSummaryView } from "../../../shared/results.js"
+import { type McpLayoutSummaryView } from "../../../shared/mcp-layout-summary-view.js"
 import { jsonResponse } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"
 import { pageToWire } from "../wire-mappers.js"

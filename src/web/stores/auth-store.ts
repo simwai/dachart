@@ -9,9 +9,9 @@ import {
   authResponseSchema,
   passwordResetAcceptedSchema,
   passwordResetConfirmedSchema,
-  type AuthResponse,
-  type UserView,
 } from "../../shared/api-types.js"
+import { type AuthResponse } from "../../shared/auth-response.js"
+import { type UserView } from "../../shared/user-view.js"
 import { postJson, postNoContent, setUnauthorizedHandler } from "../api/http-client"
 
 export const useAuthStore = defineStore("auth", () => {

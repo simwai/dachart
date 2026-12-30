@@ -1,7 +1,8 @@
 import { err, ok, type Result } from "super-result"
 import { IsNull, type Repository } from "typeorm"
 
-import type { ScriptAccessLevel, ScriptGrantLevel, ScriptGrantView } from "../../shared/share.js"
+import type { ScriptAccessLevel, ScriptGrantLevel } from "../../shared/share.js"
+import { type ScriptGrantView } from "../../shared/script-grant-view.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { ScriptEntity } from "../db/script-entity.js"
 import { ScriptGrantEntity } from "../db/script-grant-entity.js"

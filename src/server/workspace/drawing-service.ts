@@ -2,7 +2,8 @@ import { err, ok, type Result } from "super-result"
 
 import type { Repository } from "typeorm"
 
-import { parseDrawingSet, type Drawing, type DrawingSet } from "../../shared/drawing.js"
+import { parseDrawingSet, type Drawing } from "../../shared/drawing.js"
+import { type DrawingSet } from "../../shared/drawing-set.js"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
 

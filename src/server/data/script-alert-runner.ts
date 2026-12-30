@@ -4,7 +4,8 @@ import { err, from, ok, type Result } from "super-result"
 
 import type { Candle } from "../../shared/candle.js"
 
-import { toPineTimeframe, type PineHostData } from "../../shared/pine.js"
+import { toPineTimeframe } from "../../shared/pine.js"
+import { type PineHostData } from "../../shared/pine-host-data-interface.js"
 
 import { maxBarsBackError, maxBarsBackViolation } from "../../shared/pine-host-data.js"
 

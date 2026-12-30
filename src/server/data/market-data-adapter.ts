@@ -1,6 +1,6 @@
 import type { Result } from "super-result"
 
-import type { SymbolHit } from "../../shared/api-types.js"
+import { type SymbolHit } from "../../shared/symbol-hit.js"
 import type { Candle, CandleSource } from "../../shared/candle.js"
 
 // Consumers route by source and depend on this contract alone, so a new

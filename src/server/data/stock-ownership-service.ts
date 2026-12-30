@@ -7,7 +7,8 @@
 // six-month net read counts the full returned set.
 import { ok, type Result } from "super-result"
 
-import type { StockOwnershipData, StockOwnershipResponse } from "../../shared/api-types.js"
+import { type StockOwnershipData } from "../../shared/stock-ownership-data.js"
+import { type StockOwnershipResponse } from "../../shared/stock-ownership-response.js"
 
 import { summariseInsiderNet } from "../../shared/stock-ownership.js"
 

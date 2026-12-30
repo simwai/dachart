@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { ok, type Result } from "super-result"
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { SymbolHit } from "../src/shared/api-types.js"
+import { type SymbolHit } from "../src/shared/symbol-hit.js"
 import { timeframeMs, type Candle, type CandleSource } from "../src/shared/candle.js"
 import type { PaneState } from "../src/shared/layout.js"
 import { createApiServer } from "../src/server/api/http-server.js"
@@ -434,7 +434,10 @@ describe("market store series load states", () => {
   it("marks a settled empty answer as empty, distinct from loading", async () => {
     setActivePinia(createPinia())
     const market = useMarketStore()
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(seriesBody([]))))
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(seriesBody([]))),
+    )
     const target = pane()
     await market.loadSeries(undefined, target)
     expect(market.loadStateFor(target)).toBe("empty")

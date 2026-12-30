@@ -6,16 +6,14 @@ import {
   scriptListResponseSchema,
   scriptViewSchema,
   type SaveScriptRequest,
-  type ScriptView,
 } from "../../shared/api-types.js"
-import type {
-  PineCandle,
-  PineDebugRequest,
-  PineInputValue,
-  PineInputView,
-  PineRunRequest,
-  PineRunResult,
-} from "../../shared/pine.js"
+import { type ScriptView } from "../../shared/script-view.js"
+import type { PineInputValue } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineDebugRequest } from "../../shared/pine-debug-request.js"
+import { type PineInputView } from "../../shared/pine-input-view.js"
+import { type PineRunRequest } from "../../shared/pine-run-request.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
 import type { TesterProperties } from "../../shared/tester-properties.js"
 import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
 import { i18n } from "../i18n"
@@ -49,7 +47,6 @@ export interface AppliedStudy {
 }
 
 const MAX_SCRIPT_NAME_LENGTH = 60
-
 
 /**
  * Resolve the buffer a new store opens with. A restored session is

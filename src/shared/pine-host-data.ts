@@ -5,13 +5,13 @@
 // the paper evaluator and the alert evaluator all read the same
 // signals the same way; the fetching halves live with each surface's
 // data layer.
-import type { PineCandle, PineErrorView } from "./pine.js"
+import { type PineCandle } from "./pine-candle.js"
 
-/** One unsupplied security request, read back out of a run's warnings. */
-export interface MissingSecurityRequest {
-  readonly symbol: string
-  readonly timeframe: string
-}
+import { type PineErrorView } from "./pine-error-view.js"
+
+import { type MissingSecurityRequest } from "./missing-security-request.js"
+
+import { type MaxBarsBackViolation } from "./max-bars-back-violation.js"
 
 // The engine's own wording for an unsupplied security (Session
 // .runHistoryOnce assembles it); the two-pass hosts parse exactly
@@ -107,7 +107,9 @@ export function completedBarsOnly(
 
 /** Bars of lookback a supplied series carries beyond the chart's own span. */
 export const HOST_SERIES_LOOKBACK_BARS = 250
+
 export const HOST_SERIES_MIN_BARS = 100
+
 export const HOST_SERIES_MAX_BARS = 2000
 
 /** How many bars of a requested timeframe a host fetches for one run. */
@@ -168,7 +170,9 @@ export function withRequestDataLimitations(
 // ---------------------------------------------------------------------
 
 const MAX_BARS_BACK_CALL = /max_bars_back\s*\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*,\s*(\d+)\s*\)/g
+
 const MAX_BARS_BACK_PARAM = /max_bars_back\s*=\s*(\d+)/
+
 const CONSTANT_OFFSET_READ = /([A-Za-z_][A-Za-z0-9_.]*)\[\s*(\d+)\s*\]/g
 
 /**
@@ -209,14 +213,6 @@ function codeOnly(source: string): string {
       return out
     })
     .join("\n")
-}
-
-export interface MaxBarsBackViolation {
-  readonly series: string
-  readonly offset: number
-  readonly buffer: number
-  /** 1-based source line of the offending read. */
-  readonly line: number
 }
 
 /** The first constant-offset read past a declared buffer, if any. */

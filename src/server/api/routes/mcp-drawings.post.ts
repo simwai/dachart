@@ -1,8 +1,9 @@
 import { err, ok } from "super-result"
 
-import type { DrawingsResponse } from "../../../shared/api-types.js"
+import { type DrawingsResponse } from "../../../shared/drawings-response.js"
 import { MAX_DRAWINGS_PER_LAYOUT } from "../../../shared/drawing.js"
-import { addDrawingRequestSchema, type AddDrawingRequest } from "../../../shared/results.js"
+import { addDrawingRequestSchema } from "../../../shared/results.js"
+import { type AddDrawingRequest } from "../../../shared/add-drawing-request.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { MAX_DRAWINGS_BODY_BYTES } from "../request-readers.js"

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 
 import { parseLayoutState } from "../src/shared/layout.js"
-import type { PineCandle, PineRunResult, PineTradeView } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
+import { type PineTradeView } from "../src/shared/pine-trade-view.js"
 import {
   candlesInWindow,
   filterResultToWindow,
@@ -9,8 +11,8 @@ import {
   formatTesterRangeLabel,
   resolveTesterWindow,
   testerDataBounds,
-  type TesterRangeWindow,
 } from "../src/shared/tester-range.js"
+import { type TesterRangeWindow } from "../src/shared/tester-range-window.js"
 
 const HOUR = 3_600_000
 const START = Date.UTC(2025, 0, 1, 0, 0)

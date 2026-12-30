@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import type { PineRunResult, PineTradeView } from "../src/shared/pine.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
+import { type PineTradeView } from "../src/shared/pine-trade-view.js"
 import type { StrategyMetrics } from "../src/shared/strategy-metrics.js"
 import {
   buildTesterCsv,

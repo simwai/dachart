@@ -1,7 +1,8 @@
 import { err, ok, type Result } from "super-result"
 import { IsNull, type Repository } from "typeorm"
 
-import type { OpenChartRequest, PendingViewView } from "../../shared/results.js"
+import type { OpenChartRequest } from "../../shared/results.js"
+import { type PendingViewView } from "../../shared/pending-view-view.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { PendingViewEntity } from "../db/pending-view-entity.js"
 import { HttpProblem } from "../http-problem.js"

@@ -29,13 +29,13 @@ import type {
   AddIndicatorRequest,
   CreateMcpLayoutRequest,
   InputOverrideValue,
-  McpLayoutDetailView,
-  McpLayoutSummaryView,
-  McpPaneView,
-  McpStudyView,
   RemoveIndicatorRequest,
   SetPaneSymbolRequest,
 } from "../../shared/results.js"
+import { type McpLayoutDetailView } from "../../shared/mcp-layout-detail-view.js"
+import { type McpLayoutSummaryView } from "../../shared/mcp-layout-summary-view.js"
+import { type McpPaneView } from "../../shared/mcp-pane-view.js"
+import { type McpStudyView } from "../../shared/mcp-study-view.js"
 import { HttpProblem } from "../http-problem.js"
 import type { LayoutService } from "../workspace/layout-service.js"
 import { type LayoutRecord } from "../workspace/layout-record.js"

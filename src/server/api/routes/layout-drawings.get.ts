@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import type { DrawingsResponse } from "../../../shared/api-types.js"
+import { type DrawingsResponse } from "../../../shared/drawings-response.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"
 import { drawingsToWire } from "../wire-mappers.js"

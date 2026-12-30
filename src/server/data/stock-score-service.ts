@@ -7,7 +7,8 @@
 // stamps.
 import { ok, type Result } from "super-result"
 
-import type { StockScoreInputs, StockScoreResponse } from "../../shared/api-types.js"
+import { type StockScoreInputs } from "../../shared/stock-score-inputs.js"
+import { type StockScoreResponse } from "../../shared/stock-score-response.js"
 
 import { computeStockScore } from "../../shared/stock-score.js"
 

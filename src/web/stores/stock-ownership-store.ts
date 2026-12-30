@@ -1,10 +1,8 @@
 import { defineStore } from "pinia"
 import { ref } from "vue"
 
-import {
-  stockOwnershipResponseSchema,
-  type StockOwnershipResponse,
-} from "../../shared/api-types.js"
+import { stockOwnershipResponseSchema } from "../../shared/api-types.js"
+import { type StockOwnershipResponse } from "../../shared/stock-ownership-response.js"
 import { getJson } from "../api/http-client"
 
 // Session caching follows the fundamentals store's reasoning: the

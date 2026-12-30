@@ -5,11 +5,8 @@ import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 import { z } from "zod"
 
-import {
-  apiTokenViewSchema,
-  createApiTokenResponseSchema,
-  type ApiTokenView,
-} from "../../shared/results.js"
+import { apiTokenViewSchema, createApiTokenResponseSchema } from "../../shared/results.js"
+import { type ApiTokenView } from "../../shared/api-token-view.js"
 import { deleteJson, getJson, postJson } from "../api/http-client"
 
 const tokenListSchema = z.array(apiTokenViewSchema)

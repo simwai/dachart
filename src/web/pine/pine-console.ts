@@ -1,4 +1,4 @@
-import type { PineRunResult } from "../../shared/pine.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
 
 export type PineConsoleKind = "compile" | "runtime" | "log"
 

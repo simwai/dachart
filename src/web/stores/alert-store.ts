@@ -11,12 +11,12 @@ import {
   scriptAlertTriggerListResponseSchema,
   scriptAlertViewSchema,
   scriptListResponseSchema,
-  type AlertTriggerView,
-  type AlertView,
-  type ScriptAlertConditionView,
-  type ScriptAlertTriggerView,
-  type ScriptAlertView,
 } from "../../shared/api-types.js"
+import { type AlertTriggerView } from "../../shared/alert-trigger-view.js"
+import { type AlertView } from "../../shared/alert-view.js"
+import { type ScriptAlertConditionView } from "../../shared/script-alert-condition-view.js"
+import { type ScriptAlertTriggerView } from "../../shared/script-alert-trigger-view.js"
+import { type ScriptAlertView } from "../../shared/script-alert-view.js"
 import { deleteJson, getJson, patchJson, postJson } from "../api/http-client"
 
 export interface NewAlertInput {

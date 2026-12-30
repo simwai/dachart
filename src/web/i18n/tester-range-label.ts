@@ -1,4 +1,5 @@
-import type { TesterRangeLabelText, TesterRangeMessages } from "../../shared/tester-range.js"
+import { type TesterRangeLabelText } from "../../shared/tester-range-label-text.js"
+import { type TesterRangeMessages } from "../../shared/tester-range-messages.js"
 import { i18n, intlLocale } from "./index"
 
 // Builds the range label's text from the active locale at call time,

@@ -1,28 +1,14 @@
 import { timeframeMs } from "./candle.js"
+
 import type { EquityPoint, GateVariants, ResultMetrics, ResultTrade } from "./results.js"
+
 import { mean, sum } from "./stats.js"
 
-export interface OutlierStats {
-  readonly avgR: number | undefined
-  readonly avgRExTop5: number | undefined
-  readonly avgRExBest: number | undefined
-  readonly medianR: number | undefined
-  readonly top5SharePct: number | undefined
-  readonly outlierCarried: boolean
-}
+import { type OutlierStats } from "./outlier-stats.js"
 
-export interface CostFragility {
-  readonly medianHoldBars: number | undefined
-  readonly totalCostSharePct: number | undefined
-  readonly netAvgRAt2xCosts: number | undefined
-  readonly costFragile: boolean
-}
+import { type CostFragility } from "./cost-fragility.js"
 
-export interface RunSpan {
-  readonly startMs: number | undefined
-  readonly endMs: number | undefined
-  readonly tradesPerMonth: number | undefined
-}
+import { type RunSpan } from "./run-span.js"
 
 const MS_PER_MONTH = (365.25 / 12) * 86_400_000
 

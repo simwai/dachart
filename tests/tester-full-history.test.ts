@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import type { Candle } from "../src/shared/candle.js"
-import { PINE_PROTOCOL_VERSION, type PineCandle } from "../src/shared/pine.js"
+import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
 import { computeStrategyMetrics } from "../src/shared/strategy-metrics.js"
 import {

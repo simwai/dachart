@@ -1,9 +1,7 @@
 import { err, ok } from "super-result"
 
-import {
-  createApiTokenRequestSchema,
-  type CreateApiTokenResponse,
-} from "../../../shared/results.js"
+import { createApiTokenRequestSchema } from "../../../shared/results.js"
+import { type CreateApiTokenResponse } from "../../../shared/create-api-token-response.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"

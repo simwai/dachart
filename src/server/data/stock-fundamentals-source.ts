@@ -1,4 +1,4 @@
-import { type StockFundamentalsData } from "../../shared/api-types.js"
+import { type StockFundamentalsData } from "../../shared/stock-fundamentals-data.js"
 import { type Result } from "super-result"
 
 export interface StockFundamentalsSource {

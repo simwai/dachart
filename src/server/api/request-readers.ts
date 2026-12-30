@@ -8,10 +8,10 @@ import {
   saveLayoutRequestSchema,
   saveScriptRequestSchema,
   type AuthRequest,
-  type SaveDrawingsRequest,
-  type SaveLayoutRequest,
   type SaveScriptRequest,
 } from "../../shared/api-types.js"
+import { type SaveDrawingsRequest } from "../../shared/save-drawings-request.js"
+import { type SaveLayoutRequest } from "../../shared/save-layout-request.js"
 import { SYMBOL_ID_PATTERN, parseCandleSource, type CandleSource } from "../../shared/candle.js"
 import { MAX_PANES } from "../../shared/layout.js"
 import { HttpProblem } from "../http-problem.js"

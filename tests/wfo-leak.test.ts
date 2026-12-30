@@ -1,10 +1,13 @@
 import { ok, type Result } from "super-result"
 import { describe, expect, it } from "vitest"
 
-import type { PineCandle, PineRunRequest, PineRunResult } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
+import { type PineRunRequest } from "../src/shared/pine-run-request.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
 import { runWalkForward, type WfoExecutor, type WfoRunContext } from "../src/web/pine/wfo-runner.js"
-import type { WfoConfig, WfoRunRecord } from "../src/shared/wfo.js"
+import type { WfoConfig } from "../src/shared/wfo.js"
+import { type WfoRunRecord } from "../src/shared/wfo-run-record.js"
 
 // The engineered leak case (spec §7.3 tests 2 and 3). The price path
 // is three steps: 100 (bars 0–99), 110 (bars 100–249), 130 (bars

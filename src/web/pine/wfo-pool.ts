@@ -1,6 +1,8 @@
 import { err, from, ok, type Result } from "super-result"
 
-import type { PineRunRequest, PineRunResult, PineWorkerResponse } from "../../shared/pine.js"
+import type { PineWorkerResponse } from "../../shared/pine.js"
+import { type PineRunRequest } from "../../shared/pine-run-request.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
 
 /**
  * The request a caller hands over can carry Vue-reactive values: the

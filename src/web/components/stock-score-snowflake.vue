@@ -2,7 +2,7 @@
 import { computed } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { StockScoreResult } from "../../shared/api-types.js"
+import { type StockScoreResult } from "../../shared/stock-score-result.js"
 import {
   SNOWFLAKE_CENTER,
   snowflakeAxes,

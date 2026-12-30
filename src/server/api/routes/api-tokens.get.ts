@@ -1,6 +1,6 @@
 import { ok } from "super-result"
 
-import type { ApiTokenView } from "../../../shared/results.js"
+import { type ApiTokenView } from "../../../shared/api-token-view.js"
 import { jsonResponse } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"
 

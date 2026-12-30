@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { PineCandle } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
 import { buildFolds } from "../src/shared/wfo.js"
 
 const DAY_MS = 86_400_000

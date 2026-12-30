@@ -1,14 +1,32 @@
 import { z } from "zod"
 
-import {
-  pineTradeViewSchema,
-  type PineCandle,
-  type PineEquityPoint,
-  type PineInputValue,
-  type PineInputView,
-  type PineTradeView,
-} from "./pine.js"
+import { pineTradeViewSchema, type PineInputValue } from "./pine.js"
+
+import { type PineCandle } from "./pine-candle.js"
+
+import { type PineEquityPoint } from "./pine-equity-point.js"
+
+import { type PineInputView } from "./pine-input-view.js"
+
 import type { StrategyMetrics } from "./strategy-metrics.js"
+
+import { type WfoFold } from "./wfo-fold.js"
+
+import { type LinearValues } from "./linear-values.js"
+
+import { type WfoSpaceAudit } from "./wfo-space-audit.js"
+
+import { type WfoCandidate } from "./wfo-candidate.js"
+
+import { type WfoScoredCandidate } from "./wfo-scored-candidate.js"
+
+import { type WfoSelection } from "./wfo-selection.js"
+
+import { type WfoMetricsSummary } from "./wfo-metrics-summary.js"
+
+import { type WfoFoldRecord } from "./wfo-fold-record.js"
+
+import { type WfoRunIdentity } from "./wfo-run-identity.js"
 
 // Walk-forward optimisation, Phase 1 (expanding only). This module is
 // the methodology core: fold construction, space audit, deterministic
@@ -21,21 +39,29 @@ import type { StrategyMetrics } from "./strategy-metrics.js"
 // static and walk-forward numbers are separate classes everywhere.
 
 export const WFO_ENGINE_VERSION = "openpinescript@0.2.2"
+
 export const WFO_TIE_BREAK_VERSION = 1
+
 /** A fold whose train window holds fewer bars than this is skipped:
  * indicator warm-up would dominate the measurement. */
 export const WFO_DEFAULT_MIN_TRAIN_BARS = 200
+
 export const WFO_MAX_VALUES_PER_DIMENSION = 64
+
 export const WFO_SOFT_EVALUATION_LIMIT = 2_500
+
 export const WFO_HARD_EVALUATION_LIMIT = 25_000
+
 /** Boolean admission threshold for a later phase: |Δ score| at or
  * above this share of the on-run's score magnitude counts as a pulse. */
 export const WFO_BOOLEAN_PULSE_SHARE = 0.05
 
 export const wfoCadenceSchema = z.enum(["week", "month", "quarter"])
+
 export type WfoCadence = z.infer<typeof wfoCadenceSchema>
 
 export const wfoScoreSchema = z.enum(["stern", "calmar"])
+
 export type WfoScoreKind = z.infer<typeof wfoScoreSchema>
 
 const pineInputValueSchema = z.union([z.number(), z.string(), z.boolean()])
@@ -213,20 +239,6 @@ export function nextCadenceBoundary(ms: number, cadence: WfoCadence): number {
   return addMonthsMs(ms, cadence === "month" ? 1 : 3)
 }
 
-export interface WfoFold {
-  readonly index: number
-  readonly trainStartMs: number
-  /** Fold boundary: train is bars before this, OOS starts here. */
-  readonly boundaryMs: number
-  /** Exclusive OOS end (the next boundary, or just past the last bar). */
-  readonly oosEndExclusiveMs: number
-  /** The last OOS bar's open time. */
-  readonly oosLastBarMs: number
-  readonly trainBarCount: number
-  readonly oosBarCount: number
-  readonly partial: boolean
-}
-
 export type WfoFoldBuild =
   | {
       readonly status: "ok"
@@ -354,12 +366,6 @@ export function fibonacciValues(min: number, max: number, defaultValue: number):
   return [...values].sort((x, y) => x - y)
 }
 
-export interface LinearValues {
-  readonly values: number[]
-  /** True when the default was not on the step grid and was inserted. */
-  readonly defaultInserted: boolean
-}
-
 export function linearValues(
   min: number,
   max: number,
@@ -429,7 +435,9 @@ export function classifyInputView(input: PineInputView): WfoInputKind {
 }
 
 const PRESENTATION_TITLE_START = /^(show|display|hide)\b/i
+
 const PRESENTATION_TITLE_WORD = /\b(colou?rs?|text size|font size)\b/i
+
 const PRESENTATION_GROUP = /\b(display|colou?rs?|appearance)\b/i
 
 /**
@@ -448,13 +456,6 @@ export function isPresentationInput(input: PineInputView): boolean {
     return true
   }
   return input.group !== undefined && PRESENTATION_GROUP.test(input.group)
-}
-
-export interface WfoSpaceAudit {
-  readonly combinations: number
-  readonly totalEvaluations: number
-  readonly errors: readonly string[]
-  readonly warnings: readonly string[]
 }
 
 /** The pre-run audit: counts, caps and the defaults-inside rule. */
@@ -492,19 +493,6 @@ export function largestDimension(dimensions: readonly WfoDimension[]): WfoDimens
         : largest,
     undefined,
   )
-}
-
-// ---------------------------------------------------------------------------
-// Candidate enumeration and selection (deterministic total order)
-
-export interface WfoCandidate {
-  /** Varied values only, keyed by input id. */
-  readonly varied: Readonly<Record<string, PineInputValue>>
-  /** The full input record the run used (base inputs + varied). */
-  readonly inputs: Readonly<Record<string, PineInputValue>>
-  /** Position of each varied value in its dimension's value list,
-   * in dimension order — the tie-break tuple. */
-  readonly tuple: readonly number[]
 }
 
 /**
@@ -545,22 +533,7 @@ export function enumerateCandidates(
   return candidates
 }
 
-export interface WfoScoredCandidate {
-  readonly candidate: WfoCandidate
-  /** The selection score; undefined is possible for Calmar (no
-   * drawdown to divide by) and ranks below every defined score. */
-  readonly score: number | undefined
-  readonly closedTrades: number
-  readonly errored: boolean
-}
-
 export type WfoSelectionOutcome = "selected" | "gate-blocked" | "score-undefined" | "failed"
-
-export interface WfoSelection {
-  readonly outcome: WfoSelectionOutcome
-  /** The best candidate by the total order, when any run succeeded. */
-  readonly best: WfoScoredCandidate | undefined
-}
 
 function compareTuples(a: readonly number[], b: readonly number[]): number {
   for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
@@ -685,25 +658,6 @@ export function stitchFolds(
   return stitched
 }
 
-// ---------------------------------------------------------------------------
-// Records
-
-/** The fold/OOS metrics a record carries; null is "not available",
- * because a record is JSON and undefined does not survive it. */
-export interface WfoMetricsSummary {
-  readonly netProfit: number
-  readonly netProfitPct: number | null
-  readonly grossProfit: number
-  readonly grossLoss: number
-  readonly profitFactor: number | null
-  readonly closedTrades: number
-  readonly winRatePct: number | null
-  readonly maxDrawdown: number | null
-  readonly maxDrawdownPct: number | null
-  readonly stern: number
-  readonly calmar: number | null
-}
-
 export function toMetricsSummary(metrics: StrategyMetrics): WfoMetricsSummary {
   return {
     netProfit: metrics.netProfit,
@@ -722,56 +676,6 @@ export function toMetricsSummary(metrics: StrategyMetrics): WfoMetricsSummary {
 
 export type WfoFoldGate =
   "passed" | "off" | "blocked" | "score-undefined" | "failed" | "train-too-short"
-
-export interface WfoFoldRecord {
-  readonly index: number
-  readonly trainStartMs: number
-  readonly trainEndMs: number
-  readonly oosStartMs: number
-  readonly oosEndMs: number
-  readonly candidateCount: number
-  readonly candidatesErrored: number
-  /** The winner's full input record (all inputs, not only varied). */
-  readonly winnerInputs: Readonly<Record<string, PineInputValue>> | null
-  readonly winnerVaried: Readonly<Record<string, PineInputValue>>
-  readonly trainScore: number | null
-  readonly gate: WfoFoldGate
-  readonly oos: WfoMetricsSummary | null
-  /** Net funding for the fold's counted trades; null = not covered. */
-  readonly funding: number | null
-  readonly trades: readonly PineTradeView[]
-  readonly partial: boolean
-}
-
-export interface WfoRunRecord {
-  readonly configHash: string
-  readonly createdAtMs: number
-  readonly strategyTitle: string
-  readonly scriptSourceHash: string
-  readonly symbol: string
-  readonly timeframe: string
-  readonly dataSource: string
-  readonly dataStartMs: number
-  readonly dataEndMs: number
-  readonly barCount: number
-  readonly config: WfoConfig
-  readonly coverage: "complete" | "cancelled"
-  readonly foldsTotal: number
-  readonly folds: readonly WfoFoldRecord[]
-  readonly stitchedEquity: readonly PineEquityPoint[]
-  readonly stitchedTrades: readonly PineTradeView[]
-  readonly stitched: WfoMetricsSummary
-  /** The static defaults result: its own class, never merged. */
-  readonly staticResult: WfoMetricsSummary
-  readonly staticTrades: number
-  readonly funding: {
-    readonly total: number | null
-    readonly foldsCovered: number
-    readonly foldsTotal: number
-  }
-  readonly device: { readonly poolSize: number; readonly probeMs: number; readonly wallMs: number }
-  readonly droppedTail: boolean
-}
 
 const wfoMetricsSummarySchema = z.object({
   netProfit: z.number(),
@@ -917,15 +821,6 @@ export function canonicalJson(value: unknown): string {
 export async function sha256Hex(text: string): Promise<string> {
   const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
-}
-
-export interface WfoRunIdentity {
-  readonly scriptSource: string
-  readonly symbol: string
-  readonly timeframe: string
-  readonly firstBarMs: number
-  readonly lastBarMs: number
-  readonly barCount: number
 }
 
 export async function wfoConfigHash(config: WfoConfig, identity: WfoRunIdentity): Promise<string> {

@@ -3,7 +3,8 @@ import { PhArrowLineRight, PhFlag, PhPlay, PhSkipForward, PhStop } from "@phosph
 import { computed, ref } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { PineDebugHaltView, PineErrorView } from "../../shared/pine.js"
+import { type PineDebugHaltView } from "../../shared/pine-debug-halt-view.js"
+import { type PineErrorView } from "../../shared/pine-error-view.js"
 import type { PineDebugStatus } from "../stores/pine-debug-store"
 import { formatIsoMinute } from "../time-format"
 import AppButton from "./app-button.vue"

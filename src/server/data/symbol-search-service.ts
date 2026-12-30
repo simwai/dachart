@@ -3,7 +3,7 @@
 // never hides the remaining symbols.
 import { err, from, ok, type Result } from "super-result"
 
-import type { SymbolHit } from "../../shared/api-types.js"
+import { type SymbolHit } from "../../shared/symbol-hit.js"
 import type { CandleSource } from "../../shared/candle.js"
 import { withTimeout } from "./async-helpers.js"
 import type { CcxtExchangeRegistry } from "./ccxt-exchange-registry.js"

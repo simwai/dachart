@@ -1,11 +1,8 @@
 import { err, ok, type Result } from "super-result"
 
-import type {
-  StockScoreCheckResult,
-  StockScoreDimensionKey,
-  StockScoreDimensionResult,
-  StockScoreValueFormat,
-} from "../shared/api-types.js"
+import type { StockScoreDimensionKey, StockScoreValueFormat } from "../shared/api-types.js"
+import { type StockScoreCheckResult } from "../shared/stock-score-check-result.js"
+import { type StockScoreDimensionResult } from "../shared/stock-score-dimension-result.js"
 import { formatNumber } from "./i18n"
 
 // Number formatting for the score block's printed checks. The engine

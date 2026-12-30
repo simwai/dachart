@@ -1,6 +1,7 @@
 import { err, ok } from "super-result"
 
-import { pushResultRequestSchema, type ResultDetailView } from "../../../shared/results.js"
+import { pushResultRequestSchema } from "../../../shared/results.js"
+import { type ResultDetailView } from "../../../shared/result-detail-view.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { MAX_RESULT_BODY_BYTES } from "../request-readers.js"

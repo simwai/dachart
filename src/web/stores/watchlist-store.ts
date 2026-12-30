@@ -5,11 +5,8 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import {
-  watchlistItemViewSchema,
-  watchlistResponseSchema,
-  type WatchlistItemView,
-} from "../../shared/api-types.js"
+import { watchlistItemViewSchema, watchlistResponseSchema } from "../../shared/api-types.js"
+import { type WatchlistItemView } from "../../shared/watchlist-item-view.js"
 import type { SymbolRef } from "../../shared/candle.js"
 import { deleteJson, getJson, postJson } from "../api/http-client"
 import {

@@ -1,6 +1,7 @@
 import { err, ok } from "super-result"
 
-import { openChartRequestSchema, type PendingViewView } from "../../../shared/results.js"
+import { openChartRequestSchema } from "../../../shared/results.js"
+import { type PendingViewView } from "../../../shared/pending-view-view.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"

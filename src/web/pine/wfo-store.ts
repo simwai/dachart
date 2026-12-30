@@ -1,6 +1,7 @@
 import { from } from "super-result"
 
-import { wfoRunRecordSchema, type WfoRunRecord } from "../../shared/wfo.js"
+import { wfoRunRecordSchema } from "../../shared/wfo.js"
+import { type WfoRunRecord } from "../../shared/wfo-run-record.js"
 
 /**
  * Walk-forward results live in IndexedDB on this device, keyed by

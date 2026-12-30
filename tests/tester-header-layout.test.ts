@@ -9,10 +9,7 @@ import { describe, expect, it } from "vitest"
 // a single line with an ellipsis on a min-width floor, never
 // break-words -- is a source property, so it is pinned here the
 // way the resize-handle dimensions are.
-const TESTER = readFileSync(
-  join(process.cwd(), "src/web/components/strategy-tester.vue"),
-  "utf8",
-)
+const TESTER = readFileSync(join(process.cwd(), "src/web/components/strategy-tester.vue"), "utf8")
 
 describe("tester header name layout (Item H)", () => {
   it("keeps the name on one line with an ellipsis", () => {

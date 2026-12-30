@@ -5,6 +5,14 @@ import { z } from "zod"
 
 import { MAX_PANES } from "./layout.js"
 
+import { type DrawingSet } from "./drawing-set.js"
+
+import { type SnapCandle } from "./snap-candle.js"
+
+import { type DrawingView } from "./drawing-view.js"
+
+import { type DrawingHit } from "./drawing-hit.js"
+
 export const MAX_DRAWINGS_PER_LAYOUT = 500
 
 export const DEFAULT_DRAWING_COLOR = "#9a8ac6"
@@ -12,6 +20,7 @@ export const DEFAULT_DRAWING_COLOR = "#9a8ac6"
 export const FIB_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]
 
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
+
 const MAX_DRAWING_ID_LENGTH = 64
 
 export const drawingKindSchema = z.enum([
@@ -139,13 +148,6 @@ export const drawingSetSchema = z
     }
   })
 
-// The public type keeps its readonly array (the web stores hold drawing
-// sets as readonly data); the schema output is assignable to it, and the
-// parse function below is type-checked against it, so the two cannot drift.
-export interface DrawingSet {
-  readonly drawings: readonly Drawing[]
-}
-
 export function parseDrawingAnchor(value: unknown): DrawingAnchor | undefined {
   const parsed = drawingAnchorSchema.safeParse(value)
   return parsed.success ? parsed.data : undefined
@@ -170,14 +172,6 @@ export function fibLevelPrices(drawing: Drawing): readonly number[] {
   return FIB_LEVELS.map((level) => fibLevelPrice(first.price, second.price, level))
 }
 
-export interface SnapCandle {
-  readonly timeMs: number
-  readonly open: number
-  readonly high: number
-  readonly low: number
-  readonly close: number
-}
-
 /**
  * Magnet snap: move an anchor's price onto the nearest OHLC value of the
  * candle at the anchor's time. The returned price is the candle's own
@@ -199,14 +193,6 @@ export function snapAnchorToOHLC(
     }
   }
   return best === anchor.price ? anchor : { timeMs: anchor.timeMs, price: best }
-}
-
-export interface DrawingView {
-  readonly timeToX: (timeSec: number) => number | null
-  readonly priceToY: (price: number) => number | null
-  readonly width: number
-  readonly height: number
-  readonly showFibLabels: boolean
 }
 
 export type DrawingPart = "anchor-0" | "anchor-1" | "body" | "target" | "stop" | "offset"
@@ -275,6 +261,7 @@ export type DrawingRenderItem =
     }
 
 const CULL_MARGIN_PX = 64
+
 /** Fib labels need horizontal room; below this bar pitch they are LOD-off. */
 export const FIB_LABEL_MIN_PITCH_PX = 6
 
@@ -867,12 +854,8 @@ export function distanceToSegment(
   return Math.hypot(px - closestX, py - closestY)
 }
 
-export interface DrawingHit {
-  readonly drawingId: string
-  readonly part: DrawingPart
-}
-
 export const HANDLE_HIT_PX = 7
+
 export const BODY_HIT_PX = 6
 
 export function hitTestDrawingItems(

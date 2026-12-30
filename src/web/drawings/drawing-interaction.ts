@@ -22,8 +22,8 @@ import {
   type DrawingAnchor,
   type DrawingPart,
   type DrawingRenderItem,
-  type DrawingView,
 } from "../../shared/drawing.js"
+import { type DrawingView } from "../../shared/drawing-view.js"
 import { i18n } from "../i18n"
 import type { DrawingTool } from "../stores/drawing-store"
 import { ManualDrawingsPrimitive, type ManualDrawingStore } from "./manual-drawings"

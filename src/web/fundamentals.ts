@@ -1,4 +1,4 @@
-import type { StockFundamentalsResponse } from "../shared/api-types.js"
+import { type StockFundamentalsResponse } from "../shared/stock-fundamentals-response.js"
 import type { CandleSource } from "../shared/candle.js"
 import { formatDate, formatNumber } from "./i18n"
 

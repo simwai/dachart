@@ -458,10 +458,8 @@ async function saveSettings(): Promise<void> {
               </td>
               <td class="py-0.5 text-right">
                 <template v-if="trade.fundingTotal !== null">
-{{
-                  signed(trade.fundingTotal)
-                }}
-</template>
+                  {{ signed(trade.fundingTotal) }}
+                </template>
                 <span v-else class="text-muted">–</span>
               </td>
             </tr>

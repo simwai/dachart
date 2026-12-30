@@ -1,6 +1,6 @@
 import { ok } from "super-result"
 
-import type { RoadmapResponse } from "../../../shared/roadmap.js"
+import { type RoadmapResponse } from "../../../shared/roadmap-response.js"
 import { jsonResponse } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"
 

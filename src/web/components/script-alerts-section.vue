@@ -12,7 +12,7 @@ import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import { MAX_ACTIVE_SCRIPT_ALERTS } from "../../shared/alert.js"
-import type { ScriptAlertView } from "../../shared/api-types.js"
+import { type ScriptAlertView } from "../../shared/script-alert-view.js"
 import { CRYPTO_TIMEFRAMES } from "../../shared/candle.js"
 import { formatAlertLevel, scriptAlertStateLabel } from "../alert-labels"
 import AppButton from "../components/app-button.vue"

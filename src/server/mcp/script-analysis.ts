@@ -10,7 +10,8 @@ import { from } from "super-result"
 
 import { z } from "zod"
 
-import type { DeclaredInputView, InputOverrideValue } from "../../shared/results.js"
+import type { InputOverrideValue } from "../../shared/results.js"
+import { type DeclaredInputView } from "../../shared/declared-input-view.js"
 
 import { type ScriptAnalysisError } from "./script-analysis-error.js"
 

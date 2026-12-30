@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { PineDrawingView } from "../src/shared/pine.js"
+import { type PineDrawingView } from "../src/shared/pine-drawing-view.js"
 import {
   buildGraphicsItems,
   labelTopAtAnchor,

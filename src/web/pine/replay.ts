@@ -1,6 +1,6 @@
 import type { Candle } from "../../shared/candle.js"
 import type { Drawing } from "../../shared/drawing.js"
-import type { PineCandle } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
 
 /**
  * The candle window a Pine run may see: closed bars only, and — while

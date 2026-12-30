@@ -1,6 +1,7 @@
 import { err, ok } from "super-result"
 
-import { createMcpLayoutRequestSchema, type McpLayoutDetailView } from "../../../shared/results.js"
+import { createMcpLayoutRequestSchema } from "../../../shared/results.js"
+import { type McpLayoutDetailView } from "../../../shared/mcp-layout-detail-view.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"

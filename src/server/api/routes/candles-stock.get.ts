@@ -1,7 +1,7 @@
 import { err, ok } from "super-result"
 
 import { STOCK_TIMEFRAMES } from "../../../shared/candle.js"
-import type { CandleSeriesResponse } from "../../../shared/api-types.js"
+import { type CandleSeriesResponse } from "../../../shared/candle-series-response.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { readSymbolId } from "../request-readers.js"

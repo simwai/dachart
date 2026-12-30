@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import type { StockFundamentalsResponse } from "../../../shared/api-types.js"
+import { type StockFundamentalsResponse } from "../../../shared/stock-fundamentals-response.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { readSymbolId } from "../request-readers.js"

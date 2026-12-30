@@ -22,7 +22,7 @@ import {
 import { computed, nextTick, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { SymbolHit } from "../../shared/api-types.js"
+import { type SymbolHit } from "../../shared/symbol-hit.js"
 import { sourceDisplayName, type CandleSource, type SymbolRef } from "../../shared/candle.js"
 import { fundamentalsApplies } from "../fundamentals"
 import { useAuthStore } from "../stores/auth-store"

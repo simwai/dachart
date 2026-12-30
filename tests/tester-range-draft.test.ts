@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { TesterRangeMessages } from "../src/shared/tester-range.js"
+import { type TesterRangeMessages } from "../src/shared/tester-range-messages.js"
 import {
   closeTesterRangeDraft,
   EMPTY_TESTER_RANGE_DRAFT,

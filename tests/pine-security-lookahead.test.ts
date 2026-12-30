@@ -13,7 +13,9 @@
 
 import { describe, expect, it } from "vitest"
 
-import { PINE_PROTOCOL_VERSION, type PineCandle, type PineRunResult } from "../src/shared/pine.js"
+import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
 
 // 48 hourly bars from 2026-01-05T00:00Z (a Monday, so the 4h periods

@@ -13,7 +13,8 @@ import { createChart, type IChartApi, type ISeriesApi } from "lightweight-charts
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineSeriesView } from "../../shared/pine-series-view.js"
 import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
 import { LegendGestureTracker } from "../legend-gesture"
 import { AxisChipsPrimitive, type AxisChipsStore } from "../pine/axis-chips"
@@ -237,9 +238,7 @@ function applyRange(range: VisibleTimeRange | null): void {
     const first = props.candles[0]
     const last = props.candles[props.candles.length - 1]
     _parentWindow =
-      first && last
-        ? clampVisibleTimeRange(range, first.time / 1000, last.time / 1000)
-        : range
+      first && last ? clampVisibleTimeRange(range, first.time / 1000, last.time / 1000) : range
     _rangeAnchor.settle(range)
     applyVisibleTimeRange(_chart.timeScale(), range)
   }

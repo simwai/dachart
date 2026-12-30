@@ -7,8 +7,8 @@ import {
   seriesMarkerSchema,
   seriesPlacementSchema,
   type PushSeriesRequest,
-  type SeriesPlotView,
 } from "../../shared/results.js"
+import { type SeriesPlotView } from "../../shared/series-plot-view.js"
 import { z } from "zod"
 
 import { epochSecondsNow, type Database } from "../db/client.js"

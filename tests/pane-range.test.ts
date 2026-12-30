@@ -163,4 +163,3 @@ describe("SettledPaneRange", () => {
     expect(anchor.settled()).toEqual(second)
   })
 })
-

@@ -66,7 +66,9 @@ function formatPrice(value: number): string {
       </span>
     </template>
     <span
-      v-else-if="props.loadState === undefined || props.loadState === 'idle' || props.loadState === 'loading'"
+      v-else-if="
+        props.loadState === undefined || props.loadState === 'idle' || props.loadState === 'loading'
+      "
       class="flex items-center gap-1.5"
       role="status"
     >

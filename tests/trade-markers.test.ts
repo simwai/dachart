@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import type {
-  PineCandle,
-  PineDrawingView,
-  PineOpenPositionView,
-  PineRunResult,
-  PineTradeView,
-} from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
+import { type PineDrawingView } from "../src/shared/pine-drawing-view.js"
+import { type PineOpenPositionView } from "../src/shared/pine-open-position-view.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
+import { type PineTradeView } from "../src/shared/pine-trade-view.js"
 import { buildTradeMarkers, compactExitLabel } from "../src/web/pine/trade-markers.js"
 
 function trade(overrides: Partial<PineTradeView> = {}): PineTradeView {

@@ -1,42 +1,12 @@
 import { timeframeMs } from "./candle.js"
-import type { PineCandle, PineRunResult, PineTradeView } from "./pine.js"
+
+import { type PineRunResult } from "./pine-run-result.js"
+
+import { type PineTradeView } from "./pine-trade-view.js"
+
 import { mean, sum } from "./stats.js"
 
-export interface StrategyMetrics {
-  readonly netProfit: number
-  readonly netProfitPct: number | undefined
-  readonly grossProfit: number
-  /** Signed: the sum of losing P&L, so zero or negative. */
-  readonly grossLoss: number
-  readonly profitFactor: number | undefined
-  readonly maxDrawdown: number | undefined
-  readonly maxDrawdownPct: number | undefined
-  readonly totalTrades: number
-  readonly percentProfitable: number | undefined
-  readonly winningTrades: number
-  readonly losingTrades: number
-  readonly avgTrade: number | undefined
-  readonly avgWinningTrade: number | undefined
-  readonly avgLosingTrade: number | undefined
-  readonly largestWinningTrade: number | undefined
-  readonly largestLosingTrade: number | undefined
-  readonly avgBarsInTrade: number | undefined
-  readonly sharpeRatio: number | undefined
-  readonly sortinoRatio: number | undefined
-  /** False when the timeframe is unknown and the ratios are per-bar. */
-  readonly ratiosAnnualised: boolean
-  readonly calmarRatio: number | undefined
-  /** Always a number: STERN's signed scale (-100..100) uses 0 for runs too thin to score. */
-  readonly sternScore: number
-  readonly buyAndHoldReturnPct: number | undefined
-}
-
-export interface StrategyMetricsInput {
-  /** App timeframe spelling ("1h", "4h", ...); absent = ratios stay per-bar. */
-  readonly timeframe?: string | undefined
-  /** The bars the run executed on; absent = no Buy & Hold figure. */
-  readonly candles?: readonly PineCandle[] | undefined
-}
+import { type StrategyMetricsInput } from "./strategy-metrics-input.js"
 
 // The symbols this app trades run around the clock, so a calendar year
 // of bars is the annualisation basis (the same 365.25-day year the
@@ -150,10 +120,15 @@ function equityCalmar(
 // 20 trades); the cases that stay 0 are the ones with too little data
 // to judge, never a fallback to another metric.
 const STERN_MDD_REF = 0.1
+
 const STERN_UI_REF = 0.04
+
 const STERN_LAMBDA = 1.0
+
 const STERN_MAR = 0.0
+
 const STERN_PERIODS_PER_YEAR = 365
+
 const STERN_MIN_TRADES = 20
 
 export function computeSternScore(
@@ -296,4 +271,33 @@ export function computeStrategyMetrics(
         ? (lastClose / firstClose - 1) * 100
         : undefined,
   }
+}
+
+export interface StrategyMetrics {
+  readonly netProfit: number
+  readonly netProfitPct: number | undefined
+  readonly grossProfit: number
+  /** Signed: the sum of losing P&L, so zero or negative. */
+  readonly grossLoss: number
+  readonly profitFactor: number | undefined
+  readonly maxDrawdown: number | undefined
+  readonly maxDrawdownPct: number | undefined
+  readonly totalTrades: number
+  readonly percentProfitable: number | undefined
+  readonly winningTrades: number
+  readonly losingTrades: number
+  readonly avgTrade: number | undefined
+  readonly avgWinningTrade: number | undefined
+  readonly avgLosingTrade: number | undefined
+  readonly largestWinningTrade: number | undefined
+  readonly largestLosingTrade: number | undefined
+  readonly avgBarsInTrade: number | undefined
+  readonly sharpeRatio: number | undefined
+  readonly sortinoRatio: number | undefined
+  /** False when the timeframe is unknown and the ratios are per-bar. */
+  readonly ratiosAnnualised: boolean
+  readonly calmarRatio: number | undefined
+  /** Always a number: STERN's signed scale (-100..100) uses 0 for runs too thin to score. */
+  readonly sternScore: number
+  readonly buyAndHoldReturnPct: number | undefined
 }

@@ -28,13 +28,10 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import { FUNDING_SOURCES, timeframeMs, type SymbolRef } from "../../shared/candle.js"
-import {
-  PINE_PROTOCOL_VERSION,
-  toPineTimeframe,
-  type PineCandle,
-  type PineRunResult,
-  type PineTradeView,
-} from "../../shared/pine.js"
+import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
+import { type PineTradeView } from "../../shared/pine-trade-view.js"
 import {
   resolveTesterWindow,
   testerDataBounds,

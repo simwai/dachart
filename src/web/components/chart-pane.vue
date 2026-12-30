@@ -24,7 +24,7 @@ import {
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { SymbolHit } from "../../shared/api-types.js"
+import { type SymbolHit } from "../../shared/symbol-hit.js"
 import { sourceDisplayName, timeframeMs, type Candle } from "../../shared/candle.js"
 import {
   LEGACY_STUDY_ID,
@@ -34,7 +34,9 @@ import {
   type PaneState,
   type PaneStudyInstance,
 } from "../../shared/layout.js"
-import type { PineCandle, PineRunResult, PineSeriesView } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
+import { type PineSeriesView } from "../../shared/pine-series-view.js"
 import { useLayoutMode } from "../composables/use-layout-mode"
 import { LegendGestureTracker } from "../legend-gesture"
 import type { AxisMenuRequest } from "./candle-chart.vue"

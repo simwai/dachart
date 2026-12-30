@@ -1,6 +1,7 @@
 import { err, ok } from "super-result"
 
-import { castRoadmapVoteRequestSchema, type RoadmapVoteResponse } from "../../../shared/roadmap.js"
+import { castRoadmapVoteRequestSchema } from "../../../shared/roadmap.js"
+import { type RoadmapVoteResponse } from "../../../shared/roadmap-vote-response.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"

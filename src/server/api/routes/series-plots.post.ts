@@ -1,6 +1,7 @@
 import { err, ok } from "super-result"
 
-import { pushSeriesRequestSchema, type SeriesPlotView } from "../../../shared/results.js"
+import { pushSeriesRequestSchema } from "../../../shared/results.js"
+import { type SeriesPlotView } from "../../../shared/series-plot-view.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { MAX_SERIES_BODY_BYTES } from "../request-readers.js"

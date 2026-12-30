@@ -1,12 +1,9 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import {
-  layoutListResponseSchema,
-  layoutViewSchema,
-  type LayoutView,
-  type SaveLayoutRequest,
-} from "../../shared/api-types.js"
+import { layoutListResponseSchema, layoutViewSchema } from "../../shared/api-types.js"
+import { type LayoutView } from "../../shared/layout-view.js"
+import { type SaveLayoutRequest } from "../../shared/save-layout-request.js"
 import { STOCK_TIMEFRAME, STOCK_TIMEFRAMES, type SymbolRef } from "../../shared/candle.js"
 import {
   defaultLayoutState,

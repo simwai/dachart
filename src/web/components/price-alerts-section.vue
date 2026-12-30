@@ -12,7 +12,7 @@ import { ref } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { AlertCondition } from "../../shared/alert.js"
-import type { AlertView } from "../../shared/api-types.js"
+import { type AlertView } from "../../shared/alert-view.js"
 import { CRYPTO_TIMEFRAMES } from "../../shared/candle.js"
 import { alertConditionLabel, formatAlertLevel, priceAlertStateLabel } from "../alert-labels"
 import AppButton from "../components/app-button.vue"

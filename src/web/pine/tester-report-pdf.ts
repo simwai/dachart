@@ -1,4 +1,4 @@
-import type { PineRunResult } from "../../shared/pine.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
 import type { StrategyMetrics } from "../../shared/strategy-metrics.js"
 import { formatNumber as formatLocaleNumber, i18n } from "../i18n"
 import { formatIsoMinute } from "../time-format"

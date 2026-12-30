@@ -4,10 +4,10 @@ import {
   PINE_PROTOCOL_VERSION,
   pineTableCellViewSchema,
   pineTableViewSchema,
-  type PineCandle,
-  type PineRunResult,
-  type PineTableView,
 } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
+import { type PineTableView } from "../src/shared/pine-table-view.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
 import { buildTableGrid, collectTableTabs } from "../src/web/pine/table-grid.js"
 

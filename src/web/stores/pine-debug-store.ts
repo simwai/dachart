@@ -3,7 +3,9 @@ import { from } from "super-result"
 import { computed, ref } from "vue"
 import { z } from "zod"
 
-import type { PineCandle, PineDebugHaltView, PineDebugResult } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineDebugHaltView } from "../../shared/pine-debug-halt-view.js"
+import { type PineDebugResult } from "../../shared/pine-debug-result.js"
 
 export type PineDebugStatus = "idle" | "running" | "halted" | "done" | "failed"
 

@@ -1,19 +1,18 @@
 import type { Context } from "hono"
 
-import type {
-  AlertTriggerView,
-  AlertView,
-  AuthResponse,
-  DrawingsResponse,
-  FeedbackView,
-  LayoutView,
-  ScriptAlertTriggerView,
-  ScriptAlertView,
-  ScriptView,
-  UserView,
-  WatchlistItemView,
-} from "../../shared/api-types.js"
-import { resolveShareBaseUrl, shareUrlFor, type ShareLinkView } from "../../shared/share.js"
+import { type AlertTriggerView } from "../../shared/alert-trigger-view.js"
+import { type AlertView } from "../../shared/alert-view.js"
+import { type AuthResponse } from "../../shared/auth-response.js"
+import { type DrawingsResponse } from "../../shared/drawings-response.js"
+import { type FeedbackView } from "../../shared/feedback-view.js"
+import { type LayoutView } from "../../shared/layout-view.js"
+import { type ScriptAlertTriggerView } from "../../shared/script-alert-trigger-view.js"
+import { type ScriptAlertView } from "../../shared/script-alert-view.js"
+import { type ScriptView } from "../../shared/script-view.js"
+import { type UserView } from "../../shared/user-view.js"
+import { type WatchlistItemView } from "../../shared/watchlist-item-view.js"
+import { resolveShareBaseUrl, shareUrlFor } from "../../shared/share.js"
+import { type ShareLinkView } from "../../shared/share-link-view.js"
 import { type AuthRecord } from "../auth/auth-record.js"
 import { type UserRecord } from "../auth/user-record.js"
 import { HttpProblem } from "../http-problem.js"

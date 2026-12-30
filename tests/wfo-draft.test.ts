@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { PineInputView } from "../src/shared/pine.js"
+import { type PineInputView } from "../src/shared/pine-input-view.js"
 import { auditSpace, WFO_HARD_EVALUATION_LIMIT, type WfoDimension } from "../src/shared/wfo.js"
 import {
   fitDraftsToBudget,
@@ -90,9 +90,7 @@ describe("fitDraftsToBudget", () => {
   // against the 25,000 hard limit (live finding, 2026-12-30).
   function pivotDrafts(): WfoDimDraft[] {
     return [
-      proposeWfoDraft(
-        floatInput("in_prd", "Pivot Point Period", 2, { minval: 1, maxval: 50 }),
-      ),
+      proposeWfoDraft(floatInput("in_prd", "Pivot Point Period", 2, { minval: 1, maxval: 50 })),
       proposeWfoDraft(floatInput("in_factor", "ATR Factor", 3, { minval: 1, step: 0.1 })),
       proposeWfoDraft(floatInput("in_pd", "ATR Period", 10, { minval: 1 })),
     ]
@@ -151,7 +149,11 @@ describe("restoreWfoDraft", () => {
   it("restores the step from the stored list instead of resetting it to the proposal", () => {
     // Regression (live, 2026-12-30): a dimension measured at step 10
     // reopened at step 1 because the restore kept only min and max.
-    const draft = restoreWfoDraft(FAST, storedDimension("in_fast", [50, 60, 70, 80, 90], "linear"), true)
+    const draft = restoreWfoDraft(
+      FAST,
+      storedDimension("in_fast", [50, 60, 70, 80, 90], "linear"),
+      true,
+    )
     expect(draft.included).toBe(true)
     expect(draft.min).toBe(50)
     expect(draft.max).toBe(90)
@@ -163,12 +165,20 @@ describe("restoreWfoDraft", () => {
     // linearValues inserts an in-range default into the list, so a
     // stored list can carry a gap no single step reproduces; the
     // reopened draft must still mean the measured candidates.
-    const draft = restoreWfoDraft(FAST, storedDimension("in_fast", [2, 4, 6, 9, 10], "linear"), true)
+    const draft = restoreWfoDraft(
+      FAST,
+      storedDimension("in_fast", [2, 4, 6, 9, 10], "linear"),
+      true,
+    )
     expect(wfoDraftValues(draft)).toEqual([2, 4, 6, 9, 10])
   })
 
   it("drops the verbatim list once the user edits the range", () => {
-    const draft = restoreWfoDraft(FAST, storedDimension("in_fast", [2, 4, 6, 9, 10], "linear"), true)
+    const draft = restoreWfoDraft(
+      FAST,
+      storedDimension("in_fast", [2, 4, 6, 9, 10], "linear"),
+      true,
+    )
     draft.step = 3
     expect(wfoDraftValues(draft)).toEqual([2, 5, 8])
   })

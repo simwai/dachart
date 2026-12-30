@@ -1,4 +1,5 @@
-import type { PinePropertyView, PineRunResult } from "../../shared/pine.js"
+import { type PinePropertyView } from "../../shared/pine-property-view.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
 import { propertyByKey } from "../../shared/tester-properties.js"
 import {
   computeCostFragility,

@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import type { ScriptView } from "../src/shared/api-types.js"
+import { type ScriptView } from "../src/shared/script-view.js"
 import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from "../src/web/pine/sample-scripts.js"
 import {
   buildScriptCatalogue,

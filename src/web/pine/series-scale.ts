@@ -1,4 +1,5 @@
-import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineSeriesView } from "../../shared/pine-series-view.js"
 
 /**
  * Scale assignment for one pane surface: which price scale each of a

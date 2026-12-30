@@ -1,4 +1,4 @@
-import { type StockScoreInputs } from "../../shared/api-types.js"
+import { type StockScoreInputs } from "../../shared/stock-score-inputs.js"
 import { type Result } from "super-result"
 
 export interface StockScoreSource {

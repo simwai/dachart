@@ -16,7 +16,8 @@ import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { PINE_PROTOCOL_VERSION, type PineCandle } from "../src/shared/pine.js"
+import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
 import {
   EMA_CROSS_EXAMPLE,
@@ -201,14 +202,12 @@ const EXPECTED_PARAMETERS: Readonly<Record<string, string>> = {
   "pack-supertrend": "ATR Period 10 · ATR Multiplier 3.0",
   "pack-pivot-point-supertrend": "Pivot Point Period 2 · ATR Factor 3 · ATR Period 10",
   "pack-pivot-point-supertrend-strategy": "Pivot Point Period 2 · ATR Factor 3 · ATR Period 10",
-  "pack-macd-zero-cross-state":
-    "Fast 12 · Slow 26 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
+  "pack-macd-zero-cross-state": "Fast 12 · Slow 26 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
   "pack-candlestick-trend-confirmed":
     "Hull Confirmation 20 · MACD 12/26/9 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
   "pack-pivot-filtered-break":
     "Mode Break · Monthly Pivots · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
-  "pack-hull-suite-state":
-    "Mode HMA · Length 55 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
+  "pack-hull-suite-state": "Mode HMA · Length 55 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
   "pack-parabolic-sar-state":
     "SAR Start 0.02 · Increment 0.02 · Max 0.20 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop",
 }

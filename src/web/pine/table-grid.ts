@@ -1,4 +1,6 @@
-import type { PineRunResult, PineTableCellView, PineTableView } from "../../shared/pine.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
+import { type PineTableCellView } from "../../shared/pine-table-cell-view.js"
+import { type PineTableView } from "../../shared/pine-table-view.js"
 
 /** One slot of a rendered table grid. */
 export interface TableGridSlot {

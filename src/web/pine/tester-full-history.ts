@@ -1,9 +1,6 @@
 import type { Candle } from "../../shared/candle.js"
-import {
-  resolveTesterWindow,
-  type TesterRangeSelection,
-  type TesterRangeWindow,
-} from "../../shared/tester-range.js"
+import { resolveTesterWindow, type TesterRangeSelection } from "../../shared/tester-range.js"
+import { type TesterRangeWindow } from "../../shared/tester-range-window.js"
 
 /**
  * The Strategy Tester's own history loading. A tester run must not

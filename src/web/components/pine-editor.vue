@@ -23,10 +23,10 @@ import {
   MAX_SCRIPT_DRAWINGS,
   PINE_PROTOCOL_VERSION,
   toPineTimeframe,
-  type PineDebugRequest,
   type PineInputValue,
-  type PineRunRequest,
 } from "../../shared/pine.js"
+import { type PineDebugRequest } from "../../shared/pine-debug-request.js"
+import { type PineRunRequest } from "../../shared/pine-run-request.js"
 import { useLayoutMode } from "../composables/use-layout-mode"
 import { useScriptFileOps } from "../composables/use-script-file-ops"
 import {

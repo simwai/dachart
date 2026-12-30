@@ -7,7 +7,8 @@ import ccxt, { type Exchange } from "ccxt"
 
 import { err, from, ok, type Result } from "super-result"
 
-import type { FundingRatePoint, SymbolHit } from "../../shared/api-types.js"
+import type { FundingRatePoint } from "../../shared/api-types.js"
+import { type SymbolHit } from "../../shared/symbol-hit.js"
 
 import {
   resampleCandles,

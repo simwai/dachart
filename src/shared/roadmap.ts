@@ -1,17 +1,10 @@
 import { z } from "zod"
 
+import { type RoadmapFeature } from "./roadmap-feature.js"
+
 export const roadmapFeatureStatusSchema = z.enum(["planned", "in-progress", "shipped"])
 
 export type RoadmapFeatureStatus = z.infer<typeof roadmapFeatureStatusSchema>
-
-export interface RoadmapFeature {
-  readonly id: string
-  readonly status: RoadmapFeatureStatus
-  readonly titleEn: string
-  readonly titleDe: string
-  readonly descriptionEn: string
-  readonly descriptionDe: string
-}
 
 // The curated list behind the public roadmap on the landing page. The
 // human-readable master with the internal notes lives in
@@ -174,14 +167,6 @@ export function roadmapFeatureById(id: string): RoadmapFeature | undefined {
   return ROADMAP_FEATURES.find((feature) => feature.id === id)
 }
 
-export interface RoadmapFeatureView extends RoadmapFeature {
-  readonly votes: number
-}
-
-export interface RoadmapResponse {
-  readonly features: readonly RoadmapFeatureView[]
-}
-
 export const castRoadmapVoteRequestSchema = z.object({
   featureId: z.string().min(1).max(64),
   // A random id the browser keeps in localStorage. It is hashed before
@@ -190,10 +175,3 @@ export const castRoadmapVoteRequestSchema = z.object({
 })
 
 export type CastRoadmapVoteRequest = z.infer<typeof castRoadmapVoteRequestSchema>
-
-export interface RoadmapVoteResponse {
-  readonly featureId: string
-  readonly votes: number
-  /** False when this browser had already voted: the count did not move. */
-  readonly counted: boolean
-}

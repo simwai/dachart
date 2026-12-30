@@ -12,13 +12,11 @@ import { useI18n } from "vue-i18n"
 
 import { fundingHistoryResponseSchema, type FundingRatePoint } from "../../shared/api-types.js"
 import type { CandleSource } from "../../shared/candle.js"
-import type { FundingRange } from "../../shared/funding.js"
-import type {
-  PineCandle,
-  PineInputValue,
-  PineInputView,
-  PinePropertyView,
-} from "../../shared/pine.js"
+import { type FundingRange } from "../../shared/funding-range.js"
+import type { PineInputValue } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineInputView } from "../../shared/pine-input-view.js"
+import { type PinePropertyView } from "../../shared/pine-property-view.js"
 import {
   isTesterPropertyKey,
   toPropertyOverrideRecord,
@@ -38,9 +36,9 @@ import {
   type WfoConfig,
   type WfoDimension,
   type WfoResultSummary,
-  type WfoRunRecord,
   type WfoScoreKind,
 } from "../../shared/wfo.js"
+import { type WfoRunRecord } from "../../shared/wfo-run-record.js"
 import { getJson } from "../api/http-client"
 import { CHART_THEME } from "../chart-theme"
 import { formatNumber } from "../i18n"
@@ -860,15 +858,9 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
 
         <div v-if="_notInSpace.length > 0" class="flex flex-col gap-0.5">
           <span class="text-[12px] font-semibold">{{ t("tester.wfo.notInSpaceTitle") }}</span>
-          <span
-            v-for="entry in _notInSpace"
-            :key="entry.input.id"
-            class="text-[11px] text-muted"
-          >
+          <span v-for="entry in _notInSpace" :key="entry.input.id" class="text-[11px] text-muted">
             {{ entry.input.title }}: {{ formatWfoValue(entry.input.currentValue) }}
-            <template v-if="entry.presentation">
-              · {{ t("tester.wfo.presentationTag") }}
-            </template>
+            <template v-if="entry.presentation"> · {{ t("tester.wfo.presentationTag") }} </template>
           </span>
         </div>
 
@@ -918,7 +910,11 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         <span class="text-[11px] text-muted">
           {{ t("tester.wfo.autoFitNote", { limit: WFO_HARD_EVALUATION_LIMIT }) }}
         </span>
-        <span v-for="adjustment in _autoFit" :key="adjustment.inputId" class="text-[11px] text-muted">
+        <span
+          v-for="adjustment in _autoFit"
+          :key="adjustment.inputId"
+          class="text-[11px] text-muted"
+        >
           {{
             t("tester.wfo.autoFitLine", {
               title: adjustment.title,

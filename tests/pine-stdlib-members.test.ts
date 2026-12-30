@@ -4,7 +4,8 @@
 // a filed script stops compiling in the chart.
 import { describe, expect, it } from "vitest"
 
-import { PINE_PROTOCOL_VERSION, type PineRunResult } from "../src/shared/pine.js"
+import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
 import { analyzeScript } from "../src/server/mcp/script-analysis.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
 

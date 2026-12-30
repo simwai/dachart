@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Candle } from "../src/shared/candle.js"
 import type { PaneState } from "../src/shared/layout.js"
-import type { PineRunRequest, PineRunResult } from "../src/shared/pine.js"
+import { type PineRunRequest } from "../src/shared/pine-run-request.js"
+import { type PineRunResult } from "../src/shared/pine-run-result.js"
 
 // The stores are replaced wholesale: the runner's contract is which
 // runs it issues, with which candles, and what it writes back — the

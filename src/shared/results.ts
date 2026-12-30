@@ -6,12 +6,17 @@
 import { z } from "zod"
 
 import { candleSourceSchema, SYMBOL_ID_PATTERN } from "./candle.js"
+
 import { drawingSchema, type Drawing } from "./drawing.js"
+
 import { chartTypeSchema, MAX_PANES } from "./layout.js"
 
 export const MAX_RESULT_TITLE_LENGTH = 120
+
 export const MAX_RESULT_TRADES = 5_000
+
 export const MAX_EQUITY_POINTS = 20_000
+
 export const MAX_SERIES_POINTS = 20_000
 
 export const runKindSchema = z.enum(["backtest", "forward", "test"])
@@ -115,23 +120,6 @@ export const pushResultRequestSchema = z.object({
 
 export type PushResultRequest = z.infer<typeof pushResultRequestSchema>
 
-export interface ResultSummaryView {
-  readonly id: string
-  readonly title: string
-  readonly strategyName: string
-  readonly symbolId: string
-  readonly source: z.infer<typeof candleSourceSchema>
-  readonly timeframe: string
-  readonly fidelityLabel: string
-  readonly fillModel: string
-  /** Null when the package predates the field; never backfilled. */
-  readonly universe: string | null
-  readonly runKind: RunKind
-  readonly metrics: ResultMetrics
-  readonly tradeCount: number
-  readonly createdAt: string
-}
-
 export const resultSummaryViewSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -147,13 +135,6 @@ export const resultSummaryViewSchema = z.object({
   tradeCount: z.number(),
   createdAt: z.string(),
 })
-
-export interface ResultDetailView extends ResultSummaryView {
-  readonly parameters: Readonly<Record<string, string | number | boolean>>
-  readonly equityUnit: EquityUnit
-  readonly equityCurve: readonly EquityPoint[]
-  readonly trades: readonly ResultTrade[]
-}
 
 export const resultDetailViewSchema = resultSummaryViewSchema.extend({
   parameters: z.record(z.string(), resultParameterValueSchema),
@@ -228,20 +209,6 @@ export const pushSeriesRequestSchema = z
 
 export type PushSeriesRequest = z.infer<typeof pushSeriesRequestSchema>
 
-export interface SeriesPlotView {
-  readonly id: string
-  readonly resultId: string | null
-  readonly title: string
-  readonly symbolId: string
-  readonly source: z.infer<typeof candleSourceSchema>
-  readonly timeframe: string
-  readonly placement: SeriesPlacement
-  readonly lines: readonly SeriesLine[]
-  readonly bands: readonly SeriesBand[]
-  readonly markers: readonly SeriesMarker[]
-  readonly createdAt: string
-}
-
 export const seriesPlotViewSchema = z.object({
   id: z.string(),
   resultId: z.string().nullable(),
@@ -264,11 +231,6 @@ export const openChartRequestSchema = z.object({
 
 export type OpenChartRequest = z.infer<typeof openChartRequestSchema>
 
-export interface PendingViewView extends OpenChartRequest {
-  readonly id: string
-  readonly createdAt: string
-}
-
 export const pendingViewViewSchema = z.object({
   id: z.string(),
   symbolId: z.string(),
@@ -286,24 +248,11 @@ export const addDrawingRequestSchema = z.object({
   drawing: drawingSchema,
 })
 
-export interface AddDrawingRequest {
-  readonly layoutId: string
-  readonly drawing: Drawing
-}
-
 export const createApiTokenRequestSchema = z.object({
   name: z.string().min(1).max(60),
 })
 
 export type CreateApiTokenRequest = z.infer<typeof createApiTokenRequestSchema>
-
-export interface ApiTokenView {
-  readonly id: string
-  readonly name: string
-  readonly createdAt: string
-  readonly lastUsedAt: string | null
-  readonly revokedAt: string | null
-}
 
 export const apiTokenViewSchema = z.object({
   id: z.string(),
@@ -312,11 +261,6 @@ export const apiTokenViewSchema = z.object({
   lastUsedAt: z.string().nullable(),
   revokedAt: z.string().nullable(),
 })
-
-/** The plaintext token exists exactly once: in this creation response. */
-export interface CreateApiTokenResponse extends ApiTokenView {
-  readonly token: string
-}
 
 export const createApiTokenResponseSchema = apiTokenViewSchema.extend({
   token: z.string(),
@@ -395,25 +339,6 @@ export const setPaneSymbolRequestSchema = z.object({
 
 export type SetPaneSymbolRequest = z.infer<typeof setPaneSymbolRequestSchema>
 
-/**
- * One input a script declares, as the engine reports it at compile
- * time. `currentValue` is the value in force for the study: the stored
- * override where one exists, the script default otherwise.
- */
-export interface DeclaredInputView {
-  readonly id: string
-  readonly title: string
-  readonly type: string
-  readonly defaultValue: InputOverrideValue
-  readonly currentValue: InputOverrideValue
-  readonly minval?: number
-  readonly maxval?: number
-  readonly step?: number
-  readonly options?: readonly InputOverrideValue[]
-  readonly tooltip?: string
-  readonly group?: string
-}
-
 export const declaredInputViewSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -428,19 +353,6 @@ export const declaredInputViewSchema = z.object({
   group: z.string().optional(),
 })
 
-export interface McpStudyView {
-  /** The study instance id: stable per applied instance, unique per pane. */
-  readonly id: string
-  readonly name: string
-  readonly scriptId: string | null
-  /** From the script's own declaration; null when the source no longer compiles. */
-  readonly placement: "overlay" | "panel" | null
-  readonly inputs: Readonly<Record<string, InputOverrideValue>>
-  readonly declaredInputs: readonly DeclaredInputView[]
-  /** Set when the stored source failed to compile during analysis. */
-  readonly analysisError?: string
-}
-
 export const mcpStudyViewSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -451,16 +363,6 @@ export const mcpStudyViewSchema = z.object({
   analysisError: z.string().optional(),
 })
 
-export interface McpPaneView {
-  readonly index: number
-  readonly symbolId: string
-  readonly source: z.infer<typeof candleSourceSchema>
-  readonly timeframe: string
-  readonly chartType: z.infer<typeof chartTypeSchema>
-  /** Every study instance applied to the pane, in stored order. */
-  readonly studies: readonly McpStudyView[]
-}
-
 export const mcpPaneViewSchema = z.object({
   index: z.number().int().min(0),
   symbolId: z.string(),
@@ -470,14 +372,6 @@ export const mcpPaneViewSchema = z.object({
   studies: z.array(mcpStudyViewSchema),
 })
 
-export interface McpLayoutDetailView {
-  readonly id: string
-  readonly name: string
-  readonly panes: readonly McpPaneView[]
-  readonly createdAt: string
-  readonly updatedAt: string
-}
-
 export const mcpLayoutDetailViewSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -485,14 +379,6 @@ export const mcpLayoutDetailViewSchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
 })
-
-export interface McpLayoutSummaryView {
-  readonly id: string
-  readonly name: string
-  readonly paneCount: number
-  readonly createdAt: string
-  readonly updatedAt: string
-}
 
 export const mcpLayoutSummaryViewSchema = z.object({
   id: z.string(),

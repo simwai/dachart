@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import type { PineCandle, PinePoint, PineSeriesView } from "../src/shared/pine.js"
+import type { PinePoint } from "../src/shared/pine.js"
+import { type PineCandle } from "../src/shared/pine-candle.js"
+import { type PineSeriesView } from "../src/shared/pine-series-view.js"
 import {
   assignMainPaneScales,
   assignSubPaneScales,

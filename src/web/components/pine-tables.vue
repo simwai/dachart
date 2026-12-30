@@ -3,7 +3,8 @@ import { PhCaretDown, PhCaretUp, PhTable } from "@phosphor-icons/vue"
 import { computed, ref, type CSSProperties } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { PineTableCellView, PineTableView } from "../../shared/pine.js"
+import { type PineTableCellView } from "../../shared/pine-table-cell-view.js"
+import { type PineTableView } from "../../shared/pine-table-view.js"
 import { buildTableGrid } from "../pine/table-grid"
 import { useLayoutMode } from "../composables/use-layout-mode.js"
 

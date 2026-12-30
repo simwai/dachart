@@ -1,7 +1,9 @@
 import { err, from, ok, type Result } from "super-result"
 
-import { candleSeriesResponseSchema, type CandleSeriesResponse } from "../../shared/api-types.js"
-import { shareViewSchema, type ShareView } from "../../shared/share.js"
+import { candleSeriesResponseSchema } from "../../shared/api-types.js"
+import { type CandleSeriesResponse } from "../../shared/candle-series-response.js"
+import { shareViewSchema } from "../../shared/share.js"
+import { type ShareView } from "../../shared/share-view.js"
 
 // The share surface is the one part of the API a browser calls with
 // no credential at all: the token in the path is the whole

@@ -14,14 +14,12 @@ import { err, from, ok, type Result } from "super-result"
 
 import { z } from "zod"
 
-import type {
-  InsiderTransaction,
-  InstitutionalHolder,
-  StockFundamentalsData,
-  StockOwnershipData,
-  StockScoreInputs,
-  SymbolHit,
-} from "../../shared/api-types.js"
+import { type InsiderTransaction } from "../../shared/insider-transaction.js"
+import { type InstitutionalHolder } from "../../shared/institutional-holder.js"
+import { type StockFundamentalsData } from "../../shared/stock-fundamentals-data.js"
+import { type StockOwnershipData } from "../../shared/stock-ownership-data.js"
+import { type StockScoreInputs } from "../../shared/stock-score-inputs.js"
+import { type SymbolHit } from "../../shared/symbol-hit.js"
 
 import {
   resampleCandles,

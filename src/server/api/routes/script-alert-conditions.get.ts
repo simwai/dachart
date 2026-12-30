@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import type { ScriptAlertConditionsResponse } from "../../../shared/api-types.js"
+import { type ScriptAlertConditionsResponse } from "../../../shared/script-alert-conditions-response.js"
 import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "../../../shared/candle.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"

@@ -1,10 +1,7 @@
 import type { PineInputValue } from "../../shared/pine.js"
-import {
-  WFO_ENGINE_VERSION,
-  winnerChanges,
-  type WfoMetricsSummary,
-  type WfoRunRecord,
-} from "../../shared/wfo.js"
+import { WFO_ENGINE_VERSION, winnerChanges } from "../../shared/wfo.js"
+import { type WfoMetricsSummary } from "../../shared/wfo-metrics-summary.js"
+import { type WfoRunRecord } from "../../shared/wfo-run-record.js"
 import { formatNumber as formatLocaleNumber, i18n } from "../i18n"
 import { formatIsoMinute } from "../time-format"
 

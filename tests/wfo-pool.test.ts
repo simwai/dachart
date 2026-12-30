@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import { isReactive, reactive } from "vue"
 
-import { PINE_PROTOCOL_VERSION, type PineRunRequest } from "../src/shared/pine.js"
+import { PINE_PROTOCOL_VERSION } from "../src/shared/pine.js"
+import { type PineRunRequest } from "../src/shared/pine-run-request.js"
 import { plainWfoRequest } from "../src/web/pine/wfo-pool.js"
 
 function requestWithReactiveCandles(): PineRunRequest {
@@ -11,7 +12,7 @@ function requestWithReactiveCandles(): PineRunRequest {
   ])
   return {
     protocolVersion: PINE_PROTOCOL_VERSION,
-    source: "//@version=5\nstrategy(\"x\")",
+    source: '//@version=5\nstrategy("x")',
     symbol: "AAPL",
     timeframe: "D",
     candles,

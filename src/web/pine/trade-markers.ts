@@ -1,9 +1,7 @@
-import type {
-  PineCandle,
-  PineDrawingView,
-  PineRunResult,
-  PineTradeView,
-} from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineDrawingView } from "../../shared/pine-drawing-view.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
+import { type PineTradeView } from "../../shared/pine-trade-view.js"
 import { formatNumber, i18n } from "../i18n"
 
 // The marker palette of Simon's Pine strategy template (Octopus),

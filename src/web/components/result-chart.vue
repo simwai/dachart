@@ -21,7 +21,8 @@ import { onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { Candle } from "../../shared/candle.js"
-import type { ResultTrade, SeriesPlotView } from "../../shared/results.js"
+import type { ResultTrade } from "../../shared/results.js"
+import { type SeriesPlotView } from "../../shared/series-plot-view.js"
 import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
 
 interface Props {

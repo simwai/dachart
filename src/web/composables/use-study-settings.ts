@@ -2,12 +2,8 @@ import { computed, ref, type ComputedRef, type Ref } from "vue"
 
 import { timeframeMs } from "../../shared/candle.js"
 import type { PaneState, PaneStudyInstance } from "../../shared/layout.js"
-import {
-  PINE_PROTOCOL_VERSION,
-  toPineTimeframe,
-  type PineInputValue,
-  type PineRunRequest,
-} from "../../shared/pine.js"
+import { PINE_PROTOCOL_VERSION, toPineTimeframe, type PineInputValue } from "../../shared/pine.js"
+import { type PineRunRequest } from "../../shared/pine-run-request.js"
 import { toPropertyOverrideRecord, type TesterProperties } from "../../shared/tester-properties.js"
 import { closedRunCandles } from "../pine/replay.js"
 import { useAuthStore } from "../stores/auth-store.js"

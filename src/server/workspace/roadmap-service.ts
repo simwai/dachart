@@ -1,12 +1,9 @@
 import { err, ok, type Result } from "super-result"
 import { QueryFailedError, type Repository } from "typeorm"
 
-import {
-  ROADMAP_FEATURES,
-  roadmapFeatureById,
-  type RoadmapFeatureView,
-  type RoadmapVoteResponse,
-} from "../../shared/roadmap.js"
+import { ROADMAP_FEATURES, roadmapFeatureById } from "../../shared/roadmap.js"
+import { type RoadmapFeatureView } from "../../shared/roadmap-feature-view.js"
+import { type RoadmapVoteResponse } from "../../shared/roadmap-vote-response.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { RoadmapVoteEntity } from "../db/roadmap-vote-entity.js"
 import { HttpProblem } from "../http-problem.js"

@@ -10,7 +10,7 @@ import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import { PhCaretDown } from "@phosphor-icons/vue"
 
-import type { StockScoreDimensionResult } from "../../shared/api-types.js"
+import { type StockScoreDimensionResult } from "../../shared/stock-score-dimension-result.js"
 import type { CandleSource } from "../../shared/candle.js"
 import { MODEL_VALUE_ASSUMPTIONS } from "../../shared/stock-score.js"
 import { fundamentalsApplies } from "../fundamentals"
@@ -205,10 +205,7 @@ watch(
           </template>
           {{ t("stockScore.analystOpinions", { count: _analyst.opinions ?? "–" }) }}
         </p>
-        <p
-          v-if="_analyst.strongBuy !== null"
-          class="numeric text-caption text-muted"
-        >
+        <p v-if="_analyst.strongBuy !== null" class="numeric text-caption text-muted">
           {{
             t("stockScore.analystCounts", {
               strongBuy: _analyst.strongBuy ?? "–",

@@ -1,7 +1,8 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
-import { drawingsResponseSchema, type SaveDrawingsRequest } from "../../shared/api-types.js"
+import { drawingsResponseSchema } from "../../shared/api-types.js"
+import { type SaveDrawingsRequest } from "../../shared/save-drawings-request.js"
 import type { Drawing } from "../../shared/drawing.js"
 import { getJson, putJson } from "../api/http-client"
 import { createDrawingHistory, type DrawingHistory } from "../drawings/drawing-history"

@@ -6,8 +6,8 @@ import {
   shareLinkListResponseSchema,
   shareLinkViewSchema,
   type PublishShareSnapshotRequest,
-  type ShareLinkView,
 } from "../../shared/share.js"
+import { type ShareLinkView } from "../../shared/share-link-view.js"
 import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
 import { buildShareSnapshot } from "../pine/share-snapshot"
 import { useLayoutStore } from "./layout-store"

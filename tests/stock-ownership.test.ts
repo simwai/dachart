@@ -3,11 +3,9 @@ import type { Server } from "node:http"
 import { err, ok, type Result } from "super-result"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-import type {
-  InsiderTransaction,
-  StockOwnershipData,
-  StockOwnershipResponse,
-} from "../src/shared/api-types.js"
+import { type InsiderTransaction } from "../src/shared/insider-transaction.js"
+import { type StockOwnershipData } from "../src/shared/stock-ownership-data.js"
+import { type StockOwnershipResponse } from "../src/shared/stock-ownership-response.js"
 import { summariseInsiderNet } from "../src/shared/stock-ownership.js"
 import { createApiServer } from "../src/server/api/http-server.js"
 import { AuthService } from "../src/server/auth/auth-service.js"

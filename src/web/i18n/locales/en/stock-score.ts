@@ -20,7 +20,8 @@ export default {
   noDividend:
     "No dividend — the company pays none. A payout policy is not a quality defect, so this dimension stays out of the total.",
   noData: "No data",
-  financialSectorNote: "For financial stocks these leverage checks are only of limited use in this form.",
+  financialSectorNote:
+    "For financial stocks these leverage checks are only of limited use in this form.",
   roeDistortedNote: "ROE distorted by share buybacks.",
   valuationNote:
     "Absolute thresholds: without a peer comparison they favour cheap-looking sectors (e.g. banks, autos) over asset-light compounders.",

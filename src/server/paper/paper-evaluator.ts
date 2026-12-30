@@ -4,7 +4,8 @@ import { closedSeries } from "../../shared/alert.js"
 
 import { timeframeMs, type Candle, type CandleSource } from "../../shared/candle.js"
 
-import type { PineInputValue, PineRunResult } from "../../shared/pine.js"
+import type { PineInputValue } from "../../shared/pine.js"
+import { type PineRunResult } from "../../shared/pine-run-result.js"
 
 import type { PaperPosition } from "../../shared/paper.js"
 

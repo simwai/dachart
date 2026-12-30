@@ -2,7 +2,8 @@
 import { computed } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { PineInputValue, PineInputView } from "../../shared/pine.js"
+import type { PineInputValue } from "../../shared/pine.js"
+import { type PineInputView } from "../../shared/pine-input-view.js"
 
 interface Props {
   inputs: readonly PineInputView[]

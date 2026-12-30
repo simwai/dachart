@@ -5,8 +5,8 @@ import {
   feedbackListResponseSchema,
   feedbackViewSchema,
   type FeedbackCategory,
-  type FeedbackView,
 } from "../../shared/api-types.js"
+import { type FeedbackView } from "../../shared/feedback-view.js"
 import { getJson, postJson } from "../api/http-client"
 import { i18n } from "../i18n"
 import { useAuthStore } from "./auth-store"

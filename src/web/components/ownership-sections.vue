@@ -8,7 +8,7 @@
 import { computed, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { InsiderTransaction } from "../../shared/api-types.js"
+import { type InsiderTransaction } from "../../shared/insider-transaction.js"
 import type { CandleSource } from "../../shared/candle.js"
 import { fundamentalsApplies } from "../fundamentals"
 import {

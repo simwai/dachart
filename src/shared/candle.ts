@@ -1,5 +1,9 @@
 import { z } from "zod"
 
+import { type SanityReport } from "./sanity-report.js"
+
+import { type TimeframeMenuEntry } from "./timeframe-menu-entry.js"
+
 // A source id names a feed: the two native adapters ("bybit", "yahoo")
 // or any CCXT exchange id. Which ids the server actually serves is
 // decided by its runtime exchange registry, enumerated from CCXT
@@ -95,19 +99,6 @@ export function parseCandleSource(value: unknown): CandleSource | undefined {
   return parsed.success ? parsed.data : undefined
 }
 
-export interface Candle {
-  /** Bar open time, epoch milliseconds. */
-  readonly timeMs: number
-  readonly open: number
-  readonly high: number
-  readonly low: number
-  readonly close: number
-  readonly volume: number
-  readonly symbolId: string
-  readonly timeframe: string
-  readonly source: CandleSource
-}
-
 export const candleSchema = z.object({
   timeMs: z.number(),
   open: z.number(),
@@ -119,16 +110,6 @@ export const candleSchema = z.object({
   timeframe: z.string(),
   source: candleSourceSchema,
 })
-
-export interface SanityReport {
-  readonly count: number
-  readonly firstTimeMs: number
-  readonly lastTimeMs: number
-  readonly lastClose: number
-  readonly newestAgeMinutes: number
-  readonly allSane: boolean
-  readonly problems: readonly string[]
-}
 
 export function checkSanity(candles: readonly Candle[], nowMs: number): SanityReport {
   const problems: string[] = []
@@ -311,11 +292,6 @@ export function isTimeframeServed(source: CandleSource, timeframe: string): bool
   return timeframesForSource(source).includes(timeframe)
 }
 
-export interface TimeframeMenuEntry {
-  readonly timeframe: string
-  readonly served: boolean
-}
-
 /**
  * Every timeframe in the canonical ascending order (CRYPTO_TIMEFRAMES
  * is sorted by duration), each flagged with whether the source
@@ -353,4 +329,17 @@ export function streamKey(source: CandleSource, symbolId: string, timeframe: str
 export function parseSymbolRef(value: unknown): SymbolRef | undefined {
   const parsed = symbolRefSchema.safeParse(value)
   return parsed.success ? parsed.data : undefined
+}
+
+export interface Candle {
+  /** Bar open time, epoch milliseconds. */
+  readonly timeMs: number
+  readonly open: number
+  readonly high: number
+  readonly low: number
+  readonly close: number
+  readonly volume: number
+  readonly symbolId: string
+  readonly timeframe: string
+  readonly source: CandleSource
 }

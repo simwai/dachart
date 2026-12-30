@@ -18,7 +18,9 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts"
 
-import type { PineCandle, PinePoint, PineSeriesView } from "../../shared/pine.js"
+import type { PinePoint } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineSeriesView } from "../../shared/pine-series-view.js"
 import type { AxisChipDatum } from "./axis-chips.js"
 import { readableTextOn } from "./label-contrast.js"
 import { pineTextSizePx, type GraphicsItem } from "./script-graphics.js"

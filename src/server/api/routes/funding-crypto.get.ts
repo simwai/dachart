@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import type { FundingHistoryResponse } from "../../../shared/api-types.js"
+import { type FundingHistoryResponse } from "../../../shared/funding-history-response.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { readCryptoSource, readFundingRange, readSymbolId } from "../request-readers.js"

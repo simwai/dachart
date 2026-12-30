@@ -10,9 +10,9 @@ import {
   resultTradeSchema,
   runKindSchema,
   type PushResultRequest,
-  type ResultDetailView,
-  type ResultSummaryView,
 } from "../../shared/results.js"
+import { type ResultDetailView } from "../../shared/result-detail-view.js"
+import { type ResultSummaryView } from "../../shared/result-summary-view.js"
 import { epochSecondsNow, type Database } from "../db/client.js"
 import { ResultPackageEntity } from "../db/result-package-entity.js"
 import { SeriesPlotEntity } from "../db/series-plot-entity.js"

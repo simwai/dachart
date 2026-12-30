@@ -6,7 +6,8 @@
 // an hour later is a worse answer than a retry on the next view.
 import { ok, type Result } from "super-result"
 
-import type { StockFundamentalsData, StockFundamentalsResponse } from "../../shared/api-types.js"
+import { type StockFundamentalsData } from "../../shared/stock-fundamentals-data.js"
+import { type StockFundamentalsResponse } from "../../shared/stock-fundamentals-response.js"
 
 import { type StockFundamentalsSource } from "./stock-fundamentals-source.js"
 

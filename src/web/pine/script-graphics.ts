@@ -4,12 +4,10 @@
 
 import { z } from "zod"
 
-import type {
-  PineCandle,
-  PineDrawingView,
-  PineFillView,
-  PineSeriesView,
-} from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineDrawingView } from "../../shared/pine-drawing-view.js"
+import { type PineFillView } from "../../shared/pine-fill-view.js"
+import { type PineSeriesView } from "../../shared/pine-series-view.js"
 import { readableTextOn } from "./label-contrast.js"
 
 const polylinePointsSchema = z.array(z.unknown())

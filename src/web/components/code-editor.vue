@@ -6,7 +6,7 @@
 import { computed, ref } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { PineErrorView } from "../../shared/pine.js"
+import { type PineErrorView } from "../../shared/pine-error-view.js"
 import type { EditorTheme } from "../pine/editor-themes"
 import { tokenizePine } from "../pine/pine-highlight"
 

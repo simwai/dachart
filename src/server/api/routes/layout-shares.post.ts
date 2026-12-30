@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import type { ShareLinkView } from "../../../shared/share.js"
+import { type ShareLinkView } from "../../../shared/share-link-view.js"
 import { jsonResponse, notFoundProblem } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"
 import { shareLinkToWire } from "../wire-mappers.js"

@@ -1,4 +1,4 @@
-import { type SymbolHit } from "../../shared/api-types.js"
+import { type SymbolHit } from "../../shared/symbol-hit.js"
 
 export interface CcxtCatalogue {
   // The exchange's own display name as CCXT reports it ("KuCoin"),

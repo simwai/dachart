@@ -2,12 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { paneStudyInstanceSchema } from "../src/shared/layout.js"
 import { publishedStudySchema } from "../src/shared/share.js"
-import {
-  wfoRunRecordSchema,
-  type WfoConfig,
-  type WfoResultSummary,
-  type WfoRunRecord,
-} from "../src/shared/wfo.js"
+import { wfoRunRecordSchema, type WfoConfig, type WfoResultSummary } from "../src/shared/wfo.js"
+import { type WfoRunRecord } from "../src/shared/wfo-run-record.js"
 
 const config: WfoConfig = {
   mode: "expanding",

@@ -1,6 +1,7 @@
 import { err, ok } from "super-result"
 
-import { shareTokenSchema, type ShareView } from "../../../shared/share.js"
+import { shareTokenSchema } from "../../../shared/share.js"
+import { type ShareView } from "../../../shared/share-view.js"
 import { jsonResponse } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"
 import { shareNotFound } from "../wire-mappers.js"

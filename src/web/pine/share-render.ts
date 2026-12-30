@@ -1,14 +1,12 @@
-import type {
-  PineCandle,
-  PineDrawingView,
-  PineFillView,
-  PineMetaView,
-  PineOpenPositionView,
-  PinePoint,
-  PineSeriesView,
-  PineTableView,
-  PineTradeView,
-} from "../../shared/pine.js"
+import type { PinePoint } from "../../shared/pine.js"
+import { type PineCandle } from "../../shared/pine-candle.js"
+import { type PineDrawingView } from "../../shared/pine-drawing-view.js"
+import { type PineFillView } from "../../shared/pine-fill-view.js"
+import { type PineMetaView } from "../../shared/pine-meta-view.js"
+import { type PineOpenPositionView } from "../../shared/pine-open-position-view.js"
+import { type PineSeriesView } from "../../shared/pine-series-view.js"
+import { type PineTableView } from "../../shared/pine-table-view.js"
+import { type PineTradeView } from "../../shared/pine-trade-view.js"
 import type { PublishedStudy } from "../../shared/share.js"
 
 // The published snapshot is wire data: its types come from the Zod
