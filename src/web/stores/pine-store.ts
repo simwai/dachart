@@ -1,7 +1,6 @@
 import { defineStore } from "pinia"
 import { from, type Result } from "super-result"
 import { computed, ref } from "vue"
-import { z } from "zod"
 
 import {
   scriptListResponseSchema,
@@ -11,9 +10,7 @@ import {
 } from "../../shared/api-types.js"
 import type {
   PineCandle,
-  PineDebugHaltView,
   PineDebugRequest,
-  PineDebugResult,
   PineInputValue,
   PineInputView,
   PineRunRequest,
@@ -37,6 +34,7 @@ import {
   type PineEditorSession,
 } from "../pine/editor-session"
 import { PineClient } from "../pine/pine-client"
+import { usePineDebugStore } from "./pine-debug-store"
 import { fetchPineHostData } from "../pine/pine-host-fetch"
 import { EMA_CROSS_EXAMPLE } from "../pine/sample-scripts"
 import { useAuthStore } from "./auth-store"
@@ -49,14 +47,6 @@ export interface AppliedStudy {
   readonly result: PineRunResult
   readonly candles: readonly PineCandle[]
 }
-
-export type PineDebugStatus = "idle" | "running" | "halted" | "done" | "failed"
-
-const BREAKPOINTS_STORAGE_KEY = "dachart.debug.breakpoints.v1"
-
-// A corrupt entry degrades to an empty list for that key instead of
-// discarding every script's breakpoints with it.
-const breakpointMapSchema = z.record(z.string(), z.array(z.number()).catch([]))
 
 const MAX_SCRIPT_NAME_LENGTH = 60
 
@@ -124,23 +114,6 @@ export function nextCopyName(existingNames: readonly string[], baseName: string)
   return first
 }
 
-export function parseBreakpointMap(raw: string | null): Record<string, number[]> {
-  if (!raw) {
-    return {}
-  }
-  const parsed = from((): unknown => JSON.parse(raw))
-  if (!parsed.ok) {
-    return {}
-  }
-  const result = breakpointMapSchema.safeParse(parsed.value)
-  return result.success ? result.data : {}
-}
-
-function loadBreakpointMap(): Record<string, number[]> {
-  const stored = from(() => localStorage.getItem(BREAKPOINTS_STORAGE_KEY))
-  return parseBreakpointMap(stored.ok ? stored.value : null)
-}
-
 export const usePineStore = defineStore("pine", () => {
   const _restoredSession = startingEditorSession(loadEditorSession())
   const _scripts = ref<readonly ScriptView[]>([])
@@ -168,14 +141,9 @@ export const usePineStore = defineStore("pine", () => {
   /** Pane whose latest run was refused by the indicator-pane cap. */
   const _capRefusedPane = ref<number | undefined>(undefined)
   const _runCandles = ref<readonly PineCandle[]>([])
-  /** Breakpoint lines (1-based) of the current script, sorted ascending. */
-  const _breakpoints = ref<readonly number[]>([])
-  const _debugStatus = ref<PineDebugStatus>("idle")
-  const _debugResult = ref<PineDebugResult | undefined>(undefined)
-  const _debugPane = ref(-1)
-  const _debugCandles = ref<readonly PineCandle[]>([])
 
   const _client = new PineClient()
+  const _debug = usePineDebugStore()
 
   // Local mode mirrors the other stores': without a token the script
   // library is the guest workspace in local storage.
@@ -186,17 +154,7 @@ export const usePineStore = defineStore("pine", () => {
   }
 
   function _loadBreakpoints(): void {
-    const map = loadBreakpointMap()
-    _breakpoints.value = [...(map[_scriptKey()] ?? [])].sort((a, b) => a - b)
-  }
-
-  function _persistBreakpoints(): void {
-    const map = loadBreakpointMap()
-    map[_scriptKey()] = [..._breakpoints.value]
-    // Storage full/blocked: breakpoints stay in memory for the session.
-    void from(() => {
-      localStorage.setItem(BREAKPOINTS_STORAGE_KEY, JSON.stringify(map))
-    })
+    _debug.loadBreakpointsFor(_scriptKey())
   }
 
   function _persistEditorSession(): void {
@@ -233,14 +191,12 @@ export const usePineStore = defineStore("pine", () => {
   const resultPane = computed(() => _resultPane.value)
   const capRefusedPane = computed(() => _capRefusedPane.value)
   const runCandles = computed(() => _runCandles.value)
-  const breakpoints = computed(() => _breakpoints.value)
-  const debugStatus = computed(() => _debugStatus.value)
-  const debugResult = computed(() => _debugResult.value)
-  const debugHalt = computed<PineDebugHaltView | undefined>(
-    () => _debugResult.value?.halt ?? undefined,
-  )
-  const debugPane = computed(() => _debugPane.value)
-  const debugCandles = computed(() => _debugCandles.value)
+  const breakpoints = computed(() => _debug.breakpoints)
+  const debugStatus = computed(() => _debug.debugStatus)
+  const debugResult = computed(() => _debug.debugResult)
+  const debugHalt = computed(() => _debug.debugHalt)
+  const debugPane = computed(() => _debug.debugPane)
+  const debugCandles = computed(() => _debug.debugCandles)
   const dirty = computed(() =>
     _savedSource.value === undefined
       ? _source.value.length > 0
@@ -637,21 +593,12 @@ export const usePineStore = defineStore("pine", () => {
   }
 
   function toggleBreakpoint(line: number): void {
-    const next = new Set(_breakpoints.value)
-    if (next.has(line)) {
-      next.delete(line)
-    } else {
-      next.add(line)
-    }
-    _breakpoints.value = [...next].sort((a, b) => a - b)
-    _persistBreakpoints()
+    _debug.toggleBreakpoint(line, _scriptKey())
   }
 
   async function debug(request: PineDebugRequest, paneIndex: number): Promise<void> {
-    _debugStatus.value = "running"
+    _debug.beginDebug(paneIndex, request.run.candles)
     _error.value = undefined
-    _debugPane.value = paneIndex
-    _debugCandles.value = request.run.candles
     // The breakpoints array handed in can be this store's reactive
     // array; a Worker postMessage cannot structured-clone a Vue proxy,
     // so the request crosses the seam with a plain copy.
@@ -660,19 +607,15 @@ export const usePineStore = defineStore("pine", () => {
       breakpoints: [...request.breakpoints],
     })
     if (!outcome.ok) {
-      _debugStatus.value = "failed"
+      _debug.failDebug()
       _error.value = outcome.error.message
       return
     }
-    _debugResult.value = outcome.value
-    _debugStatus.value = outcome.value.halt ? "halted" : "done"
+    _debug.completeDebug(outcome.value)
   }
 
   function stopDebug(): void {
-    _debugStatus.value = "idle"
-    _debugResult.value = undefined
-    _debugPane.value = -1
-    _debugCandles.value = []
+    _debug.stopDebug()
   }
 
   function _resetRun(): void {

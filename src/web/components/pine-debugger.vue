@@ -4,7 +4,7 @@ import { computed, ref } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { PineDebugHaltView, PineErrorView } from "../../shared/pine.js"
-import type { PineDebugStatus } from "../stores/pine-store"
+import type { PineDebugStatus } from "../stores/pine-debug-store"
 import { formatIsoMinute } from "../time-format"
 import AppButton from "./app-button.vue"
 
