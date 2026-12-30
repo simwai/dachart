@@ -1,6 +1,7 @@
 import { LEGACY_STUDY_ID, studiesOfPane, type PaneState } from "../../shared/layout.js"
 import type { TesterProperties } from "../../shared/tester-properties.js"
 import type { TesterRangeSelection } from "../../shared/tester-range.js"
+import type { WfoConfig, WfoResultSummary } from "../../shared/wfo.js"
 import type {
   PublishedPane,
   PublishedStudy,
@@ -20,9 +21,10 @@ function publishStudy(
   name: string,
   instanceId: string,
   source: string,
-  showOrderLabels: boolean | undefined,
   testerRange: TesterRangeSelection | undefined,
   testerProperties: TesterProperties | undefined,
+  wfoConfig: WfoConfig | undefined,
+  wfoResultSummary: WfoResultSummary | undefined,
   applied: AppliedStudy | undefined,
 ): PublishedStudy {
   const declaredScale: DeclaredScale | undefined = parseDeclaredScale(source)
@@ -30,9 +32,10 @@ function publishStudy(
     instanceId,
     name,
     ...(declaredScale !== undefined ? { declaredScale } : {}),
-    ...(showOrderLabels !== undefined ? { showOrderLabels } : {}),
     ...(testerRange !== undefined ? { testerRange } : {}),
     ...(testerProperties !== undefined ? { testerProperties: { ...testerProperties } } : {}),
+    ...(wfoConfig !== undefined ? { wfoConfig } : {}),
+    ...(wfoResultSummary !== undefined ? { wfoResultSummary } : {}),
   }
   if (applied === undefined) {
     return {
@@ -106,9 +109,10 @@ export function buildShareSnapshot(
         study.name,
         instanceId,
         study.source,
-        study.showOrderLabels,
         study.testerRange,
         study.testerProperties,
+        study.wfoConfig,
+        study.wfoResultSummary,
         applied(paneIndex, instanceId),
       )
     }),

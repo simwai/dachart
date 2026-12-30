@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
-  PhArrowsIn,
-  PhArrowsOut,
+  PhArrowsLeftRight,
   PhBell,
   PhBookOpen,
   PhChartLine,
@@ -19,6 +18,7 @@ import {
   PhSignIn,
   PhSignOut,
   PhSlidersHorizontal,
+  PhStack,
   PhTrash,
   PhTray,
   PhUserPlus,
@@ -28,9 +28,20 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import { FUNDING_SOURCES, timeframeMs, type SymbolRef } from "../../shared/candle.js"
-import { PINE_PROTOCOL_VERSION, toPineTimeframe, type PineRunResult } from "../../shared/pine.js"
-import type { TesterRangeSelection } from "../../shared/tester-range.js"
+import {
+  PINE_PROTOCOL_VERSION,
+  toPineTimeframe,
+  type PineCandle,
+  type PineRunResult,
+  type PineTradeView,
+} from "../../shared/pine.js"
+import {
+  resolveTesterWindow,
+  testerDataBounds,
+  type TesterRangeSelection,
+} from "../../shared/tester-range.js"
 import { toPropertyOverrideRecord, type TesterProperties } from "../../shared/tester-properties.js"
+import type { WfoConfig, WfoResultSummary } from "../../shared/wfo.js"
 import {
   gridColumns,
   LEGACY_STUDY_ID,
@@ -50,7 +61,6 @@ import ChartPane from "../components/chart-pane.vue"
 import FeedbackDialog from "../components/feedback-dialog.vue"
 import LayoutBar from "../components/layout-bar.vue"
 import PineEditor from "../components/pine-editor.vue"
-import ReplayBar from "../components/replay-bar.vue"
 import TickerRow from "../components/ticker-row.vue"
 import WatchlistPanel from "../components/watchlist-panel.vue"
 import { useFullscreen } from "../composables/use-fullscreen"
@@ -58,6 +68,7 @@ import { useLayoutMode } from "../composables/use-layout-mode"
 import { usePendingView } from "../composables/use-pending-view"
 import { importGuestWorkspace } from "../guest/guest-migration"
 import AlertsView from "./alerts-view.vue"
+import PaperView from "./paper-view.vue"
 import DocsView from "./docs-view.vue"
 import FeedbackInboxView from "./feedback-inbox-view.vue"
 import McpView from "./mcp-view.vue"
@@ -65,7 +76,12 @@ import ResultsView from "./results-view.vue"
 import { closedRunCandles } from "../pine/replay"
 import { runPaneStudies } from "../pine/run-pane-studies"
 import { collectTableTabs } from "../pine/table-grid"
-import { savedTesterKey, scriptIdFromTesterKey } from "../pine/tester-picker"
+import {
+  testerCoverage,
+  testerLoadTargetMs,
+  type FullHistoryResult,
+  type TesterCoverage,
+} from "../pine/tester-full-history"
 import { useAuthStore } from "../stores/auth-store"
 import { useDrawingStore } from "../stores/drawing-store"
 import { useLayoutStore } from "../stores/layout-store"
@@ -89,25 +105,36 @@ const { mode: _layoutMode, isPhone: _isPhone, isDesktop: _isDesktop } = useLayou
 
 const _activePane = ref(0)
 
-// The fullscreen button in the pane grid's bottom-right corner takes
-// the grid itself fullscreen (not a single pane, not the whole page),
-// so the watchlist and panels stay out and the panes split the screen.
+// The fullscreen toggle takes the pane grid itself fullscreen
+// (not a single pane, not the whole page), so the watchlist and
+// panels stay out and the panes split the screen. The button sits
+// in each pane's header beside its screenshot button; the view
+// owns the state and the panes only report the press.
 const _paneGridEl = ref<HTMLElement | undefined>(undefined)
 const { isFullscreen: _isChartFullscreen, toggle: _toggleChartFullscreen } =
   useFullscreen(_paneGridEl)
 
 // Study removal and settings stay with the pane component that owns
 // the applied results and the settings sheet; the phone menu reaches
-// them through these handles instead of duplicating the flows.
+// them through these handles instead of duplicating the flows. The
+// tester trade jump uses the same handle: the pane owns its charts
+// and its series, so it pages and frames the trade itself.
 interface PaneStudyActions {
   removeStudy: (instanceId: string) => void
   openStudySettings: (instanceId: string) => void
+  jumpToTrade: (entryTimeMs: number, exitTimeMs: number) => void
 }
 
 const _paneActions = new Map<number, PaneStudyActions>()
 
 function bindPaneActions(index: number, el: unknown): void {
-  if (el !== null && typeof el === "object" && "removeStudy" in el && "openStudySettings" in el) {
+  if (
+    el !== null &&
+    typeof el === "object" &&
+    "removeStudy" in el &&
+    "openStudySettings" in el &&
+    "jumpToTrade" in el
+  ) {
     _paneActions.set(index, el as PaneStudyActions)
   } else {
     _paneActions.delete(index)
@@ -118,6 +145,62 @@ const _activeStudies = computed(() => {
   const pane = layout.panes[_activePane.value]
   return pane ? studiesOfPane(pane) : []
 })
+
+/**
+ * The tester's full-history runs, one per strategy instance. A
+ * tester measures over the history its own load fetched for the
+ * selected range -- never over whatever the chart had preloaded --
+ * so the same strategy and range give the same numbers at any
+ * scroll depth. While a full run is still loading, the panel entry
+ * falls back to the chart's run; the coverage line appears with the
+ * full run and names the span it really measured.
+ */
+interface TesterFullRun {
+  readonly signature: string
+  readonly result: PineRunResult
+  readonly candles: readonly PineCandle[]
+  readonly history: FullHistoryResult
+}
+
+const _testerFullRuns = ref<ReadonlyMap<string, TesterFullRun>>(new Map())
+const _testerRunGenerations = new Map<string, number>()
+
+/** What makes two runs of one instance different runs: the market,
+ * the script and its settings. The chart's candle count is NOT part
+ * of it -- that independence is the point of the tester load. */
+function testerStudySignature(pane: PaneState, study: PaneStudyInstance): string {
+  return [
+    pane.source,
+    pane.symbolId,
+    pane.timeframe,
+    study.source,
+    JSON.stringify(study.inputs ?? {}),
+    JSON.stringify(study.testerProperties ?? null),
+  ].join("|")
+}
+
+function testerHistoryCovers(
+  history: FullHistoryResult,
+  targetStartMs: number | undefined,
+): boolean {
+  return (
+    history.exhausted ||
+    history.hitCap ||
+    targetStartMs === undefined ||
+    (history.candles[0] !== undefined && history.candles[0].timeMs <= targetStartMs)
+  )
+}
+
+function testerCoverageOf(
+  full: TesterFullRun,
+  study: PaneStudyInstance,
+): TesterCoverage | undefined {
+  const resolution = resolveTesterWindow(study.testerRange, testerDataBounds(full.candles))
+  if (resolution.status !== "ok") {
+    return undefined
+  }
+  return testerCoverage(full.history.candles, resolution.window)
+}
 
 // The bottom panel answers to the panes on screen: on a phone that
 // is the active pane alone, on wider layouts every visible pane. The
@@ -142,17 +225,30 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
       const key = `${index}:${studyInstanceId(study)}`
       applied.push({ key, name: entry.result.meta?.title ?? study.name, result: entry.result })
       if (entry.result.meta?.kind === "strategy") {
+        const full = _testerFullRuns.value.get(key)
+        const fullMatches =
+          full !== undefined && full.signature === testerStudySignature(pane, study)
         testers.push({
           kind: "tester",
           key,
           name: entry.result.meta.title,
-          result: entry.result,
-          candles: entry.candles,
+          // The entry stays listed when the eye hides the strategy:
+          // the panel needs to know the strategy exists so its
+          // tester can fall back — and, with every strategy hidden,
+          // show its empty state instead of vanishing.
+          hidden: study.hidden === true,
+          result: fullMatches ? full.result : entry.result,
+          candles: fullMatches ? full.candles : entry.candles,
           timeframe: pane.timeframe,
           symbolId: FUNDING_SOURCES.includes(pane.source) ? pane.symbolId : undefined,
           source: FUNDING_SOURCES.includes(pane.source) ? pane.source : undefined,
           testerRange: study.testerRange,
           testerProperties: study.testerProperties,
+          coverage: fullMatches ? testerCoverageOf(full, study) : undefined,
+          scriptSource: study.source,
+          symbol: pane.symbolId,
+          wfoConfig: study.wfoConfig,
+          wfoResultSummary: study.wfoResultSummary,
         })
       }
     }
@@ -166,119 +262,113 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
     tables: tab.tables,
   }))
   const entries: BottomPanelEntry[] = [...testers, ...tables]
-  if (_standaloneTester.value !== undefined) {
-    entries.splice(testers.length, 0, _standaloneTester.value)
-  }
   return entries
 })
 
-const _standaloneTester = ref<TesterPanelEntry | undefined>(undefined)
-const _standaloneNote = ref<string | undefined>(undefined)
+interface TesterTarget {
+  readonly key: string
+  readonly pane: PaneState
+  readonly study: PaneStudyInstance
+  readonly latestMs: number
+}
 
-// Saved scripts the tester picker offers below the chart's own
-// strategies: a script already running on a visible pane is not
-// offered twice.
-const _savedScriptOptions = computed(() => {
+/** The strategy instances the panel shows, with the pane and study
+ * the full-history load needs -- the same visible-pane rule the
+ * panel entries follow. An eye-hidden strategy is no tester
+ * candidate, so its full-history load waits until the eye shows
+ * it again. */
+const _testerTargets = computed<readonly TesterTarget[]>(() => {
+  const targets: TesterTarget[] = []
   const paneIndexes = _isPhone.value ? [_activePane.value] : layout.panes.map((_, index) => index)
-  const onChart = new Set<string>()
   for (const index of paneIndexes) {
     const pane = layout.panes[index]
     if (!pane) {
       continue
     }
     for (const study of studiesOfPane(pane)) {
-      if (study.scriptId !== undefined) {
-        onChart.add(study.scriptId)
+      const entry = pine.appliedInstance(index, studyInstanceId(study))
+      if (!entry || entry.result.meta?.kind !== "strategy" || study.hidden === true) {
+        continue
       }
+      const latest = entry.candles[entry.candles.length - 1]
+      if (latest === undefined) {
+        continue
+      }
+      targets.push({
+        key: `${index}:${studyInstanceId(study)}`,
+        pane,
+        study,
+        latestMs: latest.time,
+      })
     }
   }
-  return pine.scripts
-    .filter((script) => !onChart.has(script.id))
-    .map((script) => ({ id: script.id, name: script.name }))
+  return targets
 })
 
-/**
- * Run a saved script for the tester alone: the run is marked as a
- * bare pane run, so its result lands under a one-off id the layout
- * never references and nothing is plotted; the tester entry is
- * assembled here from the run instead. The run follows the house
- * candle rules -- closed bars only, ending at the replay cutoff
- * while a replay runs.
- */
-async function runSavedStrategy(scriptId: string, properties?: TesterProperties): Promise<void> {
-  const token = auth.accessToken
-  const script = pine.scripts.find((entry) => entry.id === scriptId)
-  const pane = layout.panes[_activePane.value]
-  if (!script || !pane) {
+async function ensureTesterFullRun(target: TesterTarget): Promise<void> {
+  const { key, pane, study } = target
+  const signature = testerStudySignature(pane, study)
+  const targetStartMs = testerLoadTargetMs(study.testerRange, target.latestMs)
+  const cached = _testerFullRuns.value.get(key)
+  if (
+    cached !== undefined &&
+    cached.signature === signature &&
+    testerHistoryCovers(cached.history, targetStartMs)
+  ) {
     return
   }
-  _standaloneNote.value = undefined
-  await market.loadSeries(token, pane)
+  const generation = (_testerRunGenerations.get(key) ?? 0) + 1
+  _testerRunGenerations.set(key, generation)
+  const history = await market.loadFullSeries(auth.accessToken, pane, targetStartMs)
+  if (_testerRunGenerations.get(key) !== generation || history === undefined) {
+    return
+  }
   const pineTimeframe = toPineTimeframe(pane.timeframe)
-  if (!pineTimeframe) {
+  const barMs = timeframeMs(pane.timeframe)
+  if (pineTimeframe === undefined || barMs === undefined) {
     return
   }
-  const barMs = timeframeMs(pane.timeframe) ?? 0
-  const candles = closedRunCandles(
-    market.seriesFor(pane),
-    barMs,
-    Date.now(),
-    replay.active ? replay.cutoffMs : undefined,
-  )
+  const candles = closedRunCandles(history.candles, barMs, Date.now(), undefined)
   if (candles.length === 0) {
-    _standaloneNote.value = t("chart.notes.noClosedBars", {
-      symbol: pane.symbolId,
-      name: script.name,
-    })
     return
   }
-  pine.setTargetPane(_activePane.value)
-  pine.markRunPane(_activePane.value)
-  await pine.run({
+  const outcome = await pine.runDetached({
     protocolVersion: PINE_PROTOCOL_VERSION,
-    source: script.source,
+    source: study.source,
     symbol: pane.symbolId,
     timeframe: pineTimeframe,
     candles,
-    inputs: {},
-    ...(properties !== undefined ? { properties: toPropertyOverrideRecord(properties) } : {}),
+    inputs: { ...(study.inputs ?? {}) },
+    ...(study.testerProperties !== undefined
+      ? { properties: toPropertyOverrideRecord(study.testerProperties) }
+      : {}),
   })
-  const result = pine.result
-  if (pine.status !== "done" || !result) {
-    _standaloneNote.value = pine.error ?? t("chart.notes.couldNotRun", { name: script.name })
+  if (_testerRunGenerations.get(key) !== generation || !outcome.ok) {
     return
   }
-  if (result.meta?.kind !== "strategy") {
-    _standaloneTester.value = undefined
-    _standaloneNote.value = t("chart.notes.notStrategy", { name: script.name })
-    return
-  }
-  _standaloneTester.value = {
-    kind: "tester",
-    key: savedTesterKey(scriptId),
-    name: result.meta.title,
-    result,
-    candles: pine.runCandles,
-    timeframe: pane.timeframe,
-    symbolId: FUNDING_SOURCES.includes(pane.source) ? pane.symbolId : undefined,
-    source: FUNDING_SOURCES.includes(pane.source) ? pane.source : undefined,
-    testerProperties: properties,
-    standalone: true,
-  }
+  const next = new Map(_testerFullRuns.value)
+  next.set(key, { signature, result: outcome.value, candles, history })
+  _testerFullRuns.value = next
 }
 
-// A standalone result belongs to the pane context it was computed
-// in: switching layout, pane, symbol, source or timeframe retires
-// it instead of letting it pose as a result for the new context.
+// A target's identity for the watcher: its key, its study signature
+// and its range pick. The range is in the key because a deeper pick
+// can demand a deeper load; the chart's own candle count is
+// deliberately NOT in it.
 watch(
+  () =>
+    _testerTargets.value
+      .map(
+        (target) =>
+          `${target.key}#${testerStudySignature(target.pane, target.study)}#${JSON.stringify(target.study.testerRange ?? null)}`,
+      )
+      .join(";"),
   () => {
-    const pane = layout.panes[_activePane.value]
-    return pane ? `${_activePane.value}|${pane.symbolId}|${pane.source}|${pane.timeframe}` : ""
+    for (const target of _testerTargets.value) {
+      void ensureTesterFullRun(target)
+    }
   },
-  () => {
-    _standaloneTester.value = undefined
-    _standaloneNote.value = undefined
-  },
+  { immediate: true },
 )
 
 function studyInstanceId(study: PaneStudyInstance): string {
@@ -289,8 +379,7 @@ function studyInstanceId(study: PaneStudyInstance): string {
  * A tester range pick belongs to the strategy instance it measures:
  * it is written into that instance's layout entry, so the layout
  * save carries it and a layout switch restores it. Keys that do not
- * name a pane instance (standalone tester runs) own no entry and are
- * ignored.
+ * name a pane instance own no entry and are ignored.
  */
 function onTesterRangeChange(key: string, range: TesterRangeSelection): void {
   const separator = key.indexOf(":")
@@ -313,20 +402,49 @@ function onTesterRangeChange(key: string, range: TesterRangeSelection): void {
 }
 
 /**
+ * A walk-forward config or result summary belongs to the strategy
+ * instance it was measured on, written back like the tester range:
+ * the layout carries the config and the headline, the fold record
+ * itself stays in the computing device's IndexedDB. Standalone keys
+ * name no pane instance and are ignored, as with the range.
+ */
+function updateTesterInstance(
+  key: string,
+  patch: (study: PaneStudyInstance) => PaneStudyInstance,
+): void {
+  const separator = key.indexOf(":")
+  if (separator < 0) {
+    return
+  }
+  const paneIndex = Number(key.slice(0, separator))
+  const instanceId = key.slice(separator + 1)
+  const pane = layout.panes[paneIndex]
+  if (!pane || !Number.isInteger(paneIndex)) {
+    return
+  }
+  layout.updatePane(paneIndex, {
+    studies: studiesOfPane(pane).map((study) =>
+      studyInstanceId(study) === instanceId ? patch({ ...study, id: instanceId }) : { ...study },
+    ),
+  })
+}
+
+function onTesterWfoConfigChange(key: string, config: WfoConfig): void {
+  updateTesterInstance(key, (study) => ({ ...study, wfoConfig: config }))
+}
+
+function onTesterWfoResultSummaryChange(key: string, summary: WfoResultSummary): void {
+  updateTesterInstance(key, (study) => ({ ...study, wfoResultSummary: summary }))
+}
+
+/**
  * A properties change is not a re-read of the finished run like the
  * range: it changes what the strategy runs with, so the instance is
  * written back and re-run, and the tester re-renders from the new
  * result. An empty override set clears the stored field, so "reset
  * to script values" returns the entry to its pre-properties shape.
- * A standalone key names a saved script instead: its overrides live
- * on the session's tester entry and the script simply re-runs.
  */
 function onTesterPropertiesChange(key: string, properties: TesterProperties): void {
-  const scriptId = scriptIdFromTesterKey(key)
-  if (scriptId !== undefined) {
-    void runSavedStrategy(scriptId, properties)
-    return
-  }
   const separator = key.indexOf(":")
   if (separator < 0) {
     return
@@ -354,7 +472,45 @@ function onTesterPropertiesChange(key: string, properties: TesterProperties): vo
     void runPaneStudies(paneIndex, updated, auth.accessToken)
   }
 }
+
+/**
+ * A click on a tester trade row jumps that pane's chart to the
+ * trade. The jump belongs to the pane the tester entry names: its
+ * symbol and timeframe must still be the run's, checked against
+ * the entry itself — entries are rebuilt from the live panes on
+ * every change, so a mismatch can only be a click racing a symbol
+ * or timeframe switch, and that click simply does nothing. The
+ * chart is never switched to another symbol behind the user's
+ * back. On the phone the jump also brings the pane forward (the
+ * entries there already belong to the active pane; on desktop it
+ * focuses the pane the tester measures).
+ */
+function onTesterTradeSelect(key: string, trade: PineTradeView): void {
+  const separator = key.indexOf(":")
+  if (separator < 0) {
+    return
+  }
+  const paneIndex = Number(key.slice(0, separator))
+  const pane = layout.panes[paneIndex]
+  if (!pane || !Number.isInteger(paneIndex)) {
+    return
+  }
+  const entry = _panelEntries.value.find(
+    (candidate): candidate is TesterPanelEntry =>
+      candidate.kind === "tester" && candidate.key === key,
+  )
+  if (
+    entry === undefined ||
+    entry.timeframe !== pane.timeframe ||
+    (entry.symbolId !== undefined && entry.symbolId !== pane.symbolId)
+  ) {
+    return
+  }
+  _activePane.value = paneIndex
+  _paneActions.get(paneIndex)?.jumpToTrade(trade.entryTimeMs, trade.exitTimeMs)
+}
 const _watchlistOpen = ref(false)
+const _layoutSwitcherOpen = ref(false)
 const _pineOpen = ref(false)
 const _resultsOpen = ref(false)
 const _mcpOpen = ref(false)
@@ -362,6 +518,7 @@ const _mcpOpen = ref(false)
 // opens the guide directly instead of leaving the visitor in the chart.
 const _docsOpen = ref(typeof window !== "undefined" && window.location.hash === "#docs")
 const _alertsOpen = ref(false)
+const _paperOpen = ref(false)
 const _feedbackOpen = ref(false)
 const _feedbackInboxOpen = ref(false)
 const _actionsOpen = ref(false)
@@ -376,6 +533,7 @@ const _overlayOpen = computed(
     _mcpOpen.value ||
     _docsOpen.value ||
     _alertsOpen.value ||
+    _paperOpen.value ||
     _feedbackInboxOpen.value ||
     _sheetOpen.value ||
     (_isCompact.value && (_watchlistOpen.value || _pineOpen.value || _actionsOpen.value)),
@@ -499,8 +657,6 @@ watch(
     const token = auth.accessToken
     if (id !== previousId) {
       replay.exit()
-      _standaloneTester.value = undefined
-      _standaloneNote.value = undefined
     }
     if (id !== undefined && id !== drawing.layoutId) {
       void drawing.attachLayout(token, id)
@@ -699,12 +855,18 @@ function selectPane(index: number): void {
   _activePane.value = index
 }
 
+function onLayoutSwitcherSelect(index: number): void {
+  selectPane(index)
+  _layoutSwitcherOpen.value = false
+}
+
 function openResults(): void {
   _actionsOpen.value = false
   _sheetOpen.value = false
   _mcpOpen.value = false
   _docsOpen.value = false
   _alertsOpen.value = false
+  _paperOpen.value = false
   _feedbackInboxOpen.value = false
   _resultsOpen.value = true
 }
@@ -715,6 +877,7 @@ function openDocs(): void {
   _resultsOpen.value = false
   _mcpOpen.value = false
   _alertsOpen.value = false
+  _paperOpen.value = false
   _feedbackInboxOpen.value = false
   _docsOpen.value = true
 }
@@ -725,6 +888,7 @@ function openMcp(): void {
   _resultsOpen.value = false
   _docsOpen.value = false
   _alertsOpen.value = false
+  _paperOpen.value = false
   _feedbackInboxOpen.value = false
   _mcpOpen.value = true
 }
@@ -735,8 +899,20 @@ function openAlerts(): void {
   _resultsOpen.value = false
   _mcpOpen.value = false
   _docsOpen.value = false
+  _paperOpen.value = false
   _feedbackInboxOpen.value = false
   _alertsOpen.value = true
+}
+
+function openPaper(): void {
+  _actionsOpen.value = false
+  _sheetOpen.value = false
+  _resultsOpen.value = false
+  _mcpOpen.value = false
+  _docsOpen.value = false
+  _alertsOpen.value = false
+  _feedbackInboxOpen.value = false
+  _paperOpen.value = true
 }
 
 function openFeedback(): void {
@@ -876,8 +1052,8 @@ function openAuth(mode: "sign-in" | "register"): void {
       class="app-toolbar flex min-w-0 flex-wrap items-center gap-1 px-1 min-[1101px]:h-9 min-[1101px]:flex-nowrap max-[768px]:hidden"
     >
       <img :src="brandMarkUrl" alt="" class="h-5 w-auto shrink-0" data-testid="app-brand-mark" />
-      <h1 class="shrink-0 text-sm font-semibold tracking-tight">DaChart</h1>
-      <span class="max-w-44 min-w-0 truncate text-xs text-muted max-[1400px]:hidden">
+      <h1 class="shrink-0 text-body font-semibold tracking-display">DaChart</h1>
+      <span class="max-w-44 min-w-0 truncate text-label text-muted max-[1400px]:hidden">
         {{ auth.user?.email }}
       </span>
       <LayoutBar />
@@ -936,11 +1112,11 @@ function openAuth(mode: "sign-in" | "register"): void {
           <!-- No settings detour: the language is picked right in
                this menu, and the editor theme lives in the Pine
                editor's own picker. -->
-          <label class="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-fg">
+          <label class="flex min-h-11 items-center gap-2 rounded-md px-2 text-body text-fg">
             <PhGlobe :size="18" aria-hidden="true" class="shrink-0 text-muted" />
             <span class="min-w-0 flex-1">{{ t("common.language") }}</span>
             <select
-              class="rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg"
+              class="rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg"
               :value="settings.language"
               data-testid="menu-language"
               :aria-label="t('common.language')"
@@ -1002,6 +1178,13 @@ function openAuth(mode: "sign-in" | "register"): void {
       />
       <AppButton
         class="shrink-0 max-[1100px]:hidden"
+        :icon="PhArrowsLeftRight"
+        :tooltip="t('paper.title')"
+        testid="paper-button"
+        @click="openPaper"
+      />
+      <AppButton
+        class="shrink-0 max-[1100px]:hidden"
         :icon="PhPlugsConnected"
         :tooltip="t('chart.header.mcpAccess')"
         testid="mcp-button"
@@ -1011,7 +1194,7 @@ function openAuth(mode: "sign-in" | "register"): void {
            is no settings panel behind a gear any more, and the
            editor theme is picked in the Pine editor itself. -->
       <select
-        class="h-8 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg max-[1100px]:hidden"
+        class="h-8 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg max-[1100px]:hidden"
         :value="settings.language"
         data-testid="settings-language"
         :aria-label="t('common.language')"
@@ -1061,14 +1244,16 @@ function openAuth(mode: "sign-in" | "register"): void {
         @click="signOut"
       />
     </header>
-    <p v-if="_firstError" class="px-1 text-sm text-danger" role="alert">
+    <p v-if="_firstError" class="px-1 text-body text-danger" role="alert">
       {{ _firstError }}
     </p>
     <!-- The ticker row replaces the old phone-only pane tabs: it is
          always on screen (even with a single ticker, where the tabs
          never appeared at all) and carries the add/remove controls
-         for the tickers themselves, not just switching. -->
-    <TickerRow :active-index="_activePane" @select="selectPane" />
+         for the tickers themselves, not just switching. On the phone
+         the row collapses into the pane header's layout switcher
+         (Variant B), so the chart keeps the row's height. -->
+    <TickerRow v-if="!_isPhone" :active-index="_activePane" @select="selectPane" />
     <div class="pane-area flex min-w-0 items-start gap-2">
       <div
         ref="_paneGridEl"
@@ -1084,29 +1269,65 @@ function openAuth(mode: "sign-in" | "register"): void {
           :index="index"
           :pane="pane"
           :removable="layout.panes.length > 1"
+          :is-fullscreen="_isChartFullscreen"
           @activate="_activePane = index"
           @edit-study="onEditStudy(index)"
-        />
-        <AppButton
-          class="absolute right-1 bottom-1 z-20"
-          :icon="_isChartFullscreen ? PhArrowsIn : PhArrowsOut"
-          :tooltip="t(_isChartFullscreen ? 'chart.fullscreen.exit' : 'chart.fullscreen.enter')"
-          testid="chart-fullscreen"
-          @click="_toggleChartFullscreen"
+          @toggle-fullscreen="_toggleChartFullscreen"
+          @open-scripts="_pineOpen = true"
+        >
+          <template v-if="_isPhone" #header-lead>
+            <!-- Clicks inside the switcher must not bubble to the
+                 pane's activate handler: choosing another pane would
+                 be undone at once by the current pane re-activating
+                 itself. -->
+            <div class="relative" @click.stop>
+              <AppButton
+                :icon="PhStack"
+                :tooltip="t('chart.pane.switchPane')"
+                :active="_layoutSwitcherOpen"
+                variant="ghost"
+                testid="layout-switcher"
+                @click="_layoutSwitcherOpen = !_layoutSwitcherOpen"
+              />
+              <template v-if="_layoutSwitcherOpen">
+                <button
+                  type="button"
+                  class="fixed inset-0 z-40 h-full w-full cursor-default"
+                  :aria-label="t('chart.pane.closeLayoutSwitcher')"
+                  data-testid="layout-switcher-backdrop"
+                  @click="_layoutSwitcherOpen = false"
+                />
+                <div
+                  class="absolute top-full left-0 z-50 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-md border border-border bg-surface p-1 shadow-lg"
+                  data-testid="layout-switcher-panel"
+                >
+                  <TickerRow stacked :active-index="_activePane" @select="onLayoutSwitcherSelect" />
+                </div>
+              </template>
+            </div>
+          </template>
+        </ChartPane>
+      </div>
+      <!-- The right rail is the watchlist alone: the active symbol's
+           fundamentals live behind the panel's drill-in entry, so the
+           rail's resting state stays the list for every symbol. -->
+      <div v-if="_isDesktop" class="rail-column flex w-60 shrink-0 flex-col gap-2">
+        <WatchlistPanel
+          :symbol-id="_activePaneState?.symbolId"
+          :source="_activePaneState?.source"
+          @load="onWatchlistLoad"
         />
       </div>
-      <WatchlistPanel v-if="_isDesktop" @load="onWatchlistLoad" />
     </div>
-    <ReplayBar v-if="replay.mode !== 'off'" />
     <BottomPanel
-      v-if="_panelEntries.length > 0 || _savedScriptOptions.length > 0"
+      v-if="_panelEntries.length > 0"
       :entries="_panelEntries"
       :layout-id="layout.activeId"
-      :saved-scripts="_savedScriptOptions"
-      :standalone-note="_standaloneNote"
-      @pick-saved="runSavedStrategy"
       @tester-range-change="onTesterRangeChange"
       @tester-properties-change="onTesterPropertiesChange"
+      @tester-trade-select="onTesterTradeSelect"
+      @tester-wfo-config-change="onTesterWfoConfigChange"
+      @tester-wfo-result-summary-change="onTesterWfoResultSummaryChange"
     />
     <PineEditor v-if="_isDesktop" @applied="onPineRunApplied" />
     <ResultsView v-if="_resultsOpen" @close="_resultsOpen = false" @open-mcp="openMcp" />
@@ -1116,6 +1337,7 @@ function openAuth(mode: "sign-in" | "register"): void {
       :initial-timeframe="_activePaneState?.timeframe"
       @close="_alertsOpen = false"
     />
+    <PaperView v-if="_paperOpen" @close="_paperOpen = false" />
     <McpView v-if="_mcpOpen" @close="_mcpOpen = false" />
     <DocsView v-if="_docsOpen" @close="_docsOpen = false" />
     <FeedbackDialog v-if="_feedbackOpen" @close="_feedbackOpen = false" />
@@ -1123,6 +1345,8 @@ function openAuth(mode: "sign-in" | "register"): void {
     <WatchlistPanel
       v-if="_watchlistOpen && !_isDesktop"
       overlay
+      :symbol-id="_activePaneState?.symbolId"
+      :source="_activePaneState?.source"
       @load="onWatchlistLoad"
       @close="_watchlistOpen = false"
     />
@@ -1146,7 +1370,7 @@ function openAuth(mode: "sign-in" | "register"): void {
         :aria-label="t('chart.sheet.menu')"
       >
         <div class="mb-1 flex min-h-11 items-center gap-2 px-1">
-          <h2 class="text-sm font-semibold">{{ t("chart.sheet.menu") }}</h2>
+          <h2 class="text-body font-semibold">{{ t("chart.sheet.menu") }}</h2>
           <span class="flex-1" />
           <AppButton
             :icon="PhX"
@@ -1212,12 +1436,12 @@ function openAuth(mode: "sign-in" | "register"): void {
         >
           <PhFolderOpen :size="18" aria-hidden="true" />
           {{ t("layout.loadLayout") }}
-          <span class="min-w-0 flex-1 truncate text-right text-[13px] text-muted">
+          <span class="min-w-0 flex-1 truncate text-right text-body text-muted">
             {{ layout.name }}
           </span>
         </button>
         <template v-if="_loadListOpen">
-          <p v-if="layout.layouts.length === 0" class="px-2 py-1 text-[13px] text-muted">
+          <p v-if="layout.layouts.length === 0" class="px-2 py-1 text-body text-muted">
             {{ t("layout.noSavedLayouts") }}
           </p>
           <button
@@ -1232,7 +1456,7 @@ function openAuth(mode: "sign-in" | "register"): void {
             <PhCheck v-if="entry.id === layout.activeId" :size="16" aria-hidden="true" />
           </button>
         </template>
-        <label class="flex flex-col gap-1 px-2 py-1 text-[13px] text-muted">
+        <label class="flex flex-col gap-1 px-2 py-1 text-body text-muted">
           {{ t("layout.layoutName") }}
           <input
             v-model="_sheetNameDraft"
@@ -1240,7 +1464,7 @@ function openAuth(mode: "sign-in" | "register"): void {
             :aria-label="t('layout.layoutName')"
             data-testid="sheet-layout-name"
             maxlength="60"
-            class="w-full min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg outline-none focus:border-accent"
+            class="w-full min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
             @change="onSheetRename"
             @keyup.enter="onSheetRename"
           />
@@ -1273,6 +1497,10 @@ function openAuth(mode: "sign-in" | "register"): void {
           <PhBell :size="18" aria-hidden="true" />
           {{ t("chart.header.priceAlerts") }}
         </button>
+        <button type="button" class="sheet-row" data-testid="sheet-paper" @click="openPaper">
+          <PhArrowsLeftRight :size="18" aria-hidden="true" />
+          {{ t("paper.title") }}
+        </button>
         <button type="button" class="sheet-row" data-testid="sheet-mcp" @click="openMcp">
           <PhPlugsConnected :size="18" aria-hidden="true" />
           {{ t("chart.header.mcpAccess") }}
@@ -1287,7 +1515,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           <PhGlobe :size="18" aria-hidden="true" />
           <span class="min-w-0 flex-1">{{ t("common.language") }}</span>
           <select
-            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg"
+            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg"
             :value="settings.language"
             data-testid="sheet-language"
             :aria-label="t('common.language')"
@@ -1341,7 +1569,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           <PhSignIn :size="18" aria-hidden="true" />
           {{ t("account.logIn") }}
         </button>
-        <p class="px-2 pt-2 pb-1 text-xs text-muted" data-testid="sheet-info">
+        <p class="px-2 pt-2 pb-1 text-label text-muted" data-testid="sheet-info">
           <template v-if="auth.isAuthenticated">
             {{ auth.user?.email }}<span v-if="_sheetSaveText"> · {{ _sheetSaveText }}</span>
           </template>
@@ -1420,9 +1648,9 @@ function openAuth(mode: "sign-in" | "register"): void {
      instead of sizing itself by its content -- a stack taller than
      the window pushed the page into a scroll and a shorter one left
      the leftover height dead under the last pane. The grid's rows
-     share the area the same way its columns already do. The
-     watchlist keeps its content height beside the stretched grid
-     and scrolls internally once it outgrows the area. */
+     share the area the same way its columns already do. The right
+     rail keeps its content height beside the stretched grid and
+     scrolls internally once it outgrows the area. */
   .chart-view-main {
     height: 100dvh;
     min-height: 100dvh;
@@ -1439,14 +1667,10 @@ function openAuth(mode: "sign-in" | "register"): void {
     min-height: 0;
   }
 
-  .pane-area > aside {
+  .pane-area > .rail-column {
     align-self: flex-start;
     max-height: 100%;
     overflow-y: auto;
-  }
-
-  .replay-bar {
-    flex: none;
   }
 }
 
@@ -1482,12 +1706,6 @@ function openAuth(mode: "sign-in" | "register"): void {
     grid-template-rows: minmax(0, 1fr);
     min-height: 0;
   }
-
-  /* The replay bar is one row of controls: it takes its height out
-     of the same fixed viewport and the pane area flexes around it. */
-  .replay-bar {
-    flex: none;
-  }
 }
 
 /* The button is only as tall as its content needs: a taller box
@@ -1503,7 +1721,7 @@ function openAuth(mode: "sign-in" | "register"): void {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: 10px;
+  font-size: var(--text-caption);
   line-height: 1;
   color: var(--color-muted);
 }
@@ -1516,9 +1734,9 @@ function openAuth(mode: "sign-in" | "register"): void {
 
 .sheet-group-label {
   padding: 0.5rem 0.5rem 0.25rem;
-  font-size: 11px;
+  font-size: var(--text-caption);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--color-muted);
 }
@@ -1532,7 +1750,7 @@ function openAuth(mode: "sign-in" | "register"): void {
   border-radius: 0.375rem;
   padding: 0 0.5rem;
   text-align: left;
-  font-size: 14px;
+  font-size: var(--text-body);
   color: var(--color-text);
 }
 

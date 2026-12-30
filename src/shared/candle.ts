@@ -195,27 +195,109 @@ export function timeframeMs(timeframe: string): number | undefined {
   switch (timeframe) {
     case "1m":
       return 60_000
+    case "3m":
+      return 180_000
+    case "5m":
+      return 300_000
     case "15m":
       return 900_000
+    case "30m":
+      return 1_800_000
     case "1h":
       return 3_600_000
+    case "2h":
+      return 7_200_000
+    case "3h":
+      return 10_800_000
     case "4h":
       return 14_400_000
+    case "6h":
+      return 21_600_000
+    case "12h":
+      return 43_200_000
     case "1d":
       return 86_400_000
+    case "1w":
+      return 604_800_000
+    case "1M":
+      // A calendar month has no fixed length; 30 days is the nominal
+      // step the paging anchors and the closed-bar check use. Both
+      // err on the late side (a month bar counts as closed only once
+      // a full nominal month has passed its open), so a forming
+      // month bar is never treated as closed early.
+      return 2_592_000_000
     default:
       return undefined
   }
 }
 
-export const CRYPTO_TIMEFRAMES: readonly string[] = ["1m", "15m", "1h", "4h", "1d"]
+/**
+ * The timeframe ladder, ascending: the set every surface (chart
+ * menu, tester history load, script engine, alerts) shares. Crypto
+ * exchanges serve these natively through CCXT where the exchange
+ * declares them; Yahoo serves a subset natively and the rest by
+ * aggregation (see the Yahoo adapter), so the served set for stocks
+ * is the same ladder.
+ */
+export const CRYPTO_TIMEFRAMES: readonly string[] = [
+  "1m",
+  "3m",
+  "5m",
+  "15m",
+  "30m",
+  "1h",
+  "2h",
+  "3h",
+  "4h",
+  "6h",
+  "12h",
+  "1d",
+  "1w",
+  "1M",
+]
 
-// The timeframes Yahoo actually serves for stocks: intraday bars
-// exist (1m for the last ~7 days, 15m for ~60 days, 1h for ~2 years)
-// alongside the daily series. 4h is absent because Yahoo has no 4h
-// interval — a stock pane on 4h could never load, so the contract
-// refuses it instead of letting the UI strand the pane.
-export const STOCK_TIMEFRAMES: readonly string[] = ["1m", "15m", "1h", "1d"]
+// The timeframes Yahoo serves for stocks: natively 1m (last ~7
+// days), 5m/15m/30m (~60 days), 1h (~2 years), 1d, 1w and 1M; the
+// remaining ladder steps (3m, 2h, 3h, 4h, 6h, 12h) are aggregated
+// from the next-lower native interval by the Yahoo adapter, so a
+// stock pane can sit on any ladder timeframe and load real bars.
+export const STOCK_TIMEFRAMES: readonly string[] = [...CRYPTO_TIMEFRAMES]
+
+/**
+ * Aggregate an ascending series into a coarser fixed-length
+ * timeframe: buckets anchor at UTC midnight (every intraday ladder
+ * step divides the day, so buckets never straddle a day boundary),
+ * open is the first bar's open, close the last bar's close, high
+ * and low the extremes, volume the sum. Bars carry the target
+ * timeframe afterwards. Calendar steps (1w, 1M) are never built
+ * here -- both data sources serve them natively.
+ */
+export function resampleCandles(
+  candles: readonly Candle[],
+  targetTimeframe: string,
+): readonly Candle[] {
+  const targetMs = timeframeMs(targetTimeframe)
+  if (targetMs === undefined || targetTimeframe === "1w" || targetTimeframe === "1M") {
+    return candles
+  }
+  const out: Candle[] = []
+  for (const candle of candles) {
+    const bucketStart = Math.floor(candle.timeMs / targetMs) * targetMs
+    const current = out[out.length - 1]
+    if (current === undefined || current.timeMs !== bucketStart) {
+      out.push({ ...candle, timeMs: bucketStart, timeframe: targetTimeframe })
+      continue
+    }
+    out[out.length - 1] = {
+      ...current,
+      high: Math.max(current.high, candle.high),
+      low: Math.min(current.low, candle.low),
+      close: candle.close,
+      volume: current.volume + candle.volume,
+    }
+  }
+  return out
+}
 
 // The timeframe a stock pane starts on and falls back to when it
 // arrives carrying one Yahoo does not serve.
@@ -227,6 +309,26 @@ export function timeframesForSource(source: CandleSource): readonly string[] {
 
 export function isTimeframeServed(source: CandleSource, timeframe: string): boolean {
   return timeframesForSource(source).includes(timeframe)
+}
+
+export interface TimeframeMenuEntry {
+  readonly timeframe: string
+  readonly served: boolean
+}
+
+/**
+ * Every timeframe in the canonical ascending order (CRYPTO_TIMEFRAMES
+ * is sorted by duration), each flagged with whether the source
+ * serves it. Menus render this single list so an unserved timeframe
+ * keeps its sorted place (a stock pane's 4h sits between 1h and 1d)
+ * instead of trailing the served ones.
+ */
+export function timeframeMenuEntries(source: CandleSource): readonly TimeframeMenuEntry[] {
+  const served = timeframesForSource(source)
+  return CRYPTO_TIMEFRAMES.map((timeframe) => ({
+    timeframe,
+    served: served.includes(timeframe),
+  }))
 }
 
 // CCXT-shaped sources name symbols in unified form ("BTC/USDT" spot,

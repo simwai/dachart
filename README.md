@@ -90,6 +90,9 @@ malformed required setting exits non-zero and names the setting.
 
 ## Run
 
+For running your own deployment (Docker Compose or PM2) instead of
+developing, see [docs/deployment.md](docs/deployment.md).
+
 ```bash
 npm install        # .npmrc already sets legacy-peer-deps (see the note there)
 npm run dev:server # API on :8787 (migrations apply automatically at start)

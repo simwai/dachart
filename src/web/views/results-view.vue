@@ -230,8 +230,8 @@ function deleteRun(id: string): void {
     <div class="flex w-full flex-col gap-3">
       <header class="flex min-h-11 items-center gap-2">
         <PhChartLineUp :size="20" aria-hidden="true" class="text-accent" />
-        <h2 class="text-base font-semibold">{{ t("results.title") }}</h2>
-        <span class="text-xs text-muted">{{ t("results.subtitle") }}</span>
+        <h2 class="text-title font-semibold">{{ t("results.title") }}</h2>
+        <span class="text-label text-muted">{{ t("results.subtitle") }}</span>
         <span class="flex-1" />
         <AppButton
           :icon="PhX"
@@ -240,11 +240,11 @@ function deleteRun(id: string): void {
           @click="emit('close')"
         />
       </header>
-      <p v-if="results.error" class="text-sm text-danger" role="alert">{{ results.error }}</p>
+      <p v-if="results.error" class="text-body text-danger" role="alert">{{ results.error }}</p>
       <div class="flex flex-col gap-3 min-[900px]:flex-row">
         <aside class="flex w-full shrink-0 flex-col gap-2 min-[900px]:w-80">
           <div class="flex flex-col gap-1" data-testid="results-list">
-            <p v-if="results.items.length === 0 && !results.busy" class="px-1 text-sm text-muted">
+            <p v-if="results.items.length === 0 && !results.busy" class="px-1 text-body text-muted">
               {{ t("results.list.empty") }}
             </p>
             <button
@@ -260,12 +260,12 @@ function deleteRun(id: string): void {
               :data-testid="`results-item-${item.id}`"
               @click="openRun(item.id)"
             >
-              <span class="truncate text-[13px] font-medium">{{ item.title }}</span>
-              <span class="truncate text-[11px] text-muted">
+              <span class="truncate text-body font-medium">{{ item.title }}</span>
+              <span class="truncate text-caption text-muted">
                 {{ item.strategyName }} · {{ item.symbolId }} {{ item.timeframe }} ·
                 {{ t("results.list.trades", { count: item.tradeCount }, item.tradeCount) }}
               </span>
-              <span class="truncate text-[11px] text-muted">
+              <span class="truncate text-caption text-muted">
                 {{ item.fidelityLabel }} · {{ item.fillModel }} ·
                 {{ formatEpochSeconds(item.createdAt) }}
               </span>
@@ -286,8 +286,8 @@ function deleteRun(id: string): void {
           <section class="rounded-md border border-border bg-surface p-3">
             <div class="flex flex-wrap items-start gap-2">
               <div class="min-w-0 flex-1">
-                <h3 class="truncate text-sm font-semibold">{{ results.detail.title }}</h3>
-                <p class="text-[12px] text-muted">
+                <h3 class="truncate text-body font-semibold">{{ results.detail.title }}</h3>
+                <p class="text-label text-muted">
                   {{ results.detail.strategyName }} · {{ results.detail.symbolId }} ·
                   {{ results.detail.timeframe }} · {{ results.detail.source }} ·
                   {{ formatEpochSeconds(results.detail.createdAt) }}
@@ -305,7 +305,7 @@ function deleteRun(id: string): void {
                 @click="deleteRun(results.detail.id)"
               />
             </div>
-            <div class="flex flex-wrap gap-1.5 pt-2 text-[11px]">
+            <div class="flex flex-wrap gap-1.5 pt-2 text-caption">
               <span class="rounded border border-accent px-1.5 py-0.5 text-accent">
                 {{ t("results.detail.fidelity") }}: {{ results.detail.fidelityLabel }}
               </span>
@@ -322,16 +322,16 @@ function deleteRun(id: string): void {
               data-testid="results-metrics"
             >
               <div v-for="row in _metricRows" :key="row.key" class="flex flex-col">
-                <dt class="text-[11px] text-muted">{{ row.label }}</dt>
-                <dd class="numeric text-[13px]">{{ row.value }}</dd>
+                <dt class="text-caption text-muted">{{ row.label }}</dt>
+                <dd class="numeric text-body">{{ row.value }}</dd>
               </div>
             </dl>
             <div v-if="_parameterRows.length > 0" class="pt-3" data-testid="results-parameters">
-              <h4 class="pb-1 text-[12px] font-semibold text-muted">
+              <h4 class="pb-1 text-label font-semibold text-muted">
                 {{ t("results.detail.parameters") }}
               </h4>
               <div class="flex flex-wrap gap-x-4 gap-y-0.5">
-                <span v-for="row in _parameterRows" :key="row.key" class="text-[12px]">
+                <span v-for="row in _parameterRows" :key="row.key" class="text-label">
                   <span class="text-muted">{{ row.key }}:</span>
                   <span class="numeric"> {{ row.value }}</span>
                 </span>
@@ -343,43 +343,43 @@ function deleteRun(id: string): void {
               class="rounded-md border border-border bg-surface p-3"
               data-testid="results-block-origin"
             >
-              <h4 class="pb-2 text-[12px] font-semibold text-muted">
+              <h4 class="pb-2 text-label font-semibold text-muted">
                 {{ t("results.blocks.origin") }}
               </h4>
               <dl class="grid grid-cols-2 gap-x-4 gap-y-1">
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.origin.fidelity") }}</dt>
-                  <dd class="text-[13px]">{{ results.detail.fidelityLabel }}</dd>
+                  <dt class="text-caption text-muted">{{ t("results.origin.fidelity") }}</dt>
+                  <dd class="text-body">{{ results.detail.fidelityLabel }}</dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.origin.fillModel") }}</dt>
-                  <dd class="text-[13px]">{{ results.detail.fillModel }}</dd>
+                  <dt class="text-caption text-muted">{{ t("results.origin.fillModel") }}</dt>
+                  <dd class="text-body">{{ results.detail.fillModel }}</dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.origin.universe") }}</dt>
-                  <dd class="text-[13px]">
+                  <dt class="text-caption text-muted">{{ t("results.origin.universe") }}</dt>
+                  <dd class="text-body">
                     {{ results.detail.universe ?? t("results.detail.notSupplied") }}
                   </dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.origin.symbolSource") }}</dt>
-                  <dd class="text-[13px]">
+                  <dt class="text-caption text-muted">{{ t("results.origin.symbolSource") }}</dt>
+                  <dd class="text-body">
                     {{ results.detail.symbolId }} · {{ results.detail.source }}
                   </dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.origin.timeframe") }}</dt>
-                  <dd class="text-[13px]">{{ results.detail.timeframe }}</dd>
+                  <dt class="text-caption text-muted">{{ t("results.origin.timeframe") }}</dt>
+                  <dd class="text-body">{{ results.detail.timeframe }}</dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.origin.tradesPerMonth") }}</dt>
-                  <dd class="numeric text-[13px]">
+                  <dt class="text-caption text-muted">{{ t("results.origin.tradesPerMonth") }}</dt>
+                  <dd class="numeric text-body">
                     {{ formatBlockValue(_span?.tradesPerMonth) }}
                   </dd>
                 </div>
                 <div class="flex flex-col col-span-2">
-                  <dt class="text-[11px] text-muted">{{ t("results.origin.period") }}</dt>
-                  <dd class="text-[13px]">{{ _periodLabel }}</dd>
+                  <dt class="text-caption text-muted">{{ t("results.origin.period") }}</dt>
+                  <dd class="text-body">{{ _periodLabel }}</dd>
                 </div>
               </dl>
             </section>
@@ -387,32 +387,32 @@ function deleteRun(id: string): void {
               class="rounded-md border border-border bg-surface p-3"
               data-testid="results-block-outliers"
             >
-              <h4 class="pb-2 text-[12px] font-semibold text-muted">
+              <h4 class="pb-2 text-label font-semibold text-muted">
                 {{ t("results.blocks.outliers") }}
               </h4>
               <dl class="grid grid-cols-2 gap-x-4 gap-y-1">
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.outliers.avgRExTop5") }}</dt>
-                  <dd class="numeric text-[13px]">{{ formatBlockValue(_outliers?.avgRExTop5) }}</dd>
+                  <dt class="text-caption text-muted">{{ t("results.outliers.avgRExTop5") }}</dt>
+                  <dd class="numeric text-body">{{ formatBlockValue(_outliers?.avgRExTop5) }}</dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.outliers.avgRExBest") }}</dt>
-                  <dd class="numeric text-[13px]">{{ formatBlockValue(_outliers?.avgRExBest) }}</dd>
+                  <dt class="text-caption text-muted">{{ t("results.outliers.avgRExBest") }}</dt>
+                  <dd class="numeric text-body">{{ formatBlockValue(_outliers?.avgRExBest) }}</dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.outliers.medianR") }}</dt>
-                  <dd class="numeric text-[13px]">{{ formatBlockValue(_outliers?.medianR) }}</dd>
+                  <dt class="text-caption text-muted">{{ t("results.outliers.medianR") }}</dt>
+                  <dd class="numeric text-body">{{ formatBlockValue(_outliers?.medianR) }}</dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.outliers.top5Share") }}</dt>
-                  <dd class="numeric text-[13px]">
+                  <dt class="text-caption text-muted">{{ t("results.outliers.top5Share") }}</dt>
+                  <dd class="numeric text-body">
                     {{ formatBlockValue(_outliers?.top5SharePct) }}
                   </dd>
                 </div>
               </dl>
               <p
                 v-if="_outliers?.outlierCarried"
-                class="mt-2 rounded border border-danger px-2 py-1 text-[12px] font-semibold text-danger"
+                class="mt-2 rounded border border-danger px-2 py-1 text-label font-semibold text-danger"
                 data-testid="results-outlier-carried"
                 role="alert"
               >
@@ -423,32 +423,32 @@ function deleteRun(id: string): void {
               class="rounded-md border border-border bg-surface p-3"
               data-testid="results-block-cost"
             >
-              <h4 class="pb-2 text-[12px] font-semibold text-muted">
+              <h4 class="pb-2 text-label font-semibold text-muted">
                 {{ t("results.blocks.costFragility") }}
               </h4>
               <dl class="grid grid-cols-2 gap-x-4 gap-y-1">
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.cost.medianHoldBars") }}</dt>
-                  <dd class="numeric text-[13px]">
+                  <dt class="text-caption text-muted">{{ t("results.cost.medianHoldBars") }}</dt>
+                  <dd class="numeric text-body">
                     {{ formatBlockValue(_costFragility?.medianHoldBars) }}
                   </dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.cost.totalCostShare") }}</dt>
-                  <dd class="numeric text-[13px]">
+                  <dt class="text-caption text-muted">{{ t("results.cost.totalCostShare") }}</dt>
+                  <dd class="numeric text-body">
                     {{ formatBlockValue(_costFragility?.totalCostSharePct) }}
                   </dd>
                 </div>
                 <div class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ t("results.cost.netAvgRAt2x") }}</dt>
-                  <dd class="numeric text-[13px]">
+                  <dt class="text-caption text-muted">{{ t("results.cost.netAvgRAt2x") }}</dt>
+                  <dd class="numeric text-body">
                     {{ formatBlockValue(_costFragility?.netAvgRAt2xCosts) }}
                   </dd>
                 </div>
               </dl>
               <p
                 v-if="_costFragility?.costFragile"
-                class="mt-2 rounded border border-danger px-2 py-1 text-[12px] font-semibold text-danger"
+                class="mt-2 rounded border border-danger px-2 py-1 text-label font-semibold text-danger"
                 data-testid="results-cost-fragile"
                 role="alert"
               >
@@ -459,16 +459,16 @@ function deleteRun(id: string): void {
               class="rounded-md border border-border bg-surface p-3"
               data-testid="results-block-gates"
             >
-              <h4 class="pb-2 text-[12px] font-semibold text-muted">
+              <h4 class="pb-2 text-label font-semibold text-muted">
                 {{ t("results.blocks.gateVariants") }}
               </h4>
-              <p v-if="!_gateVariants" class="text-[12px] text-muted">
+              <p v-if="!_gateVariants" class="text-label text-muted">
                 {{ t("results.blocks.gatesNone") }}
               </p>
               <dl v-else class="grid grid-cols-1 gap-y-1">
                 <div v-for="row in _gateRows" :key="row.key" class="flex flex-col">
-                  <dt class="text-[11px] text-muted">{{ row.label }}</dt>
-                  <dd class="numeric text-[13px]">{{ row.value }}</dd>
+                  <dt class="text-caption text-muted">{{ row.label }}</dt>
+                  <dd class="numeric text-body">{{ row.value }}</dd>
                 </div>
               </dl>
             </section>
@@ -478,7 +478,7 @@ function deleteRun(id: string): void {
             class="rounded-md border border-border bg-surface p-2"
             data-testid="results-equity"
           >
-            <h4 class="px-1 pb-1 text-[12px] font-semibold text-muted">
+            <h4 class="px-1 pb-1 text-label font-semibold text-muted">
               {{ t("results.detail.equityCurve") }}
             </h4>
             <LineChart :series="_equitySeries" :height="180" />
@@ -487,7 +487,7 @@ function deleteRun(id: string): void {
             class="rounded-md border border-border bg-surface p-2"
             data-testid="results-price-chart"
           >
-            <h4 class="px-1 pb-1 text-[12px] font-semibold text-muted">
+            <h4 class="px-1 pb-1 text-label font-semibold text-muted">
               {{
                 t("results.detail.tradesOnPrice", {
                   symbol: results.detail.symbolId,
@@ -501,7 +501,7 @@ function deleteRun(id: string): void {
               :plots="_overlayPlots"
               :height="320"
             />
-            <p v-if="results.candles.length === 0" class="px-1 pt-1 text-[11px] text-muted">
+            <p v-if="results.candles.length === 0" class="px-1 pt-1 text-caption text-muted">
               {{ t("results.detail.noPriceHistory") }}
             </p>
           </section>
@@ -511,17 +511,17 @@ function deleteRun(id: string): void {
             class="rounded-md border border-border bg-surface p-2"
             data-testid="results-panel-plot"
           >
-            <h4 class="px-1 pb-1 text-[12px] font-semibold text-muted">{{ plot.title }}</h4>
+            <h4 class="px-1 pb-1 text-label font-semibold text-muted">{{ plot.title }}</h4>
             <LineChart :series="panelSeries(plot.id)" :height="150" />
           </section>
           <section
             class="overflow-x-auto rounded-md border border-border bg-surface p-2"
             data-testid="results-trades"
           >
-            <h4 class="px-1 pb-1 text-[12px] font-semibold text-muted">
+            <h4 class="px-1 pb-1 text-label font-semibold text-muted">
               {{ t("results.detail.tradesHeading", { count: results.detail.trades.length }) }}
             </h4>
-            <table class="w-full text-left text-[12px]">
+            <table class="w-full text-left text-label">
               <thead>
                 <tr class="text-muted">
                   <th class="px-1 py-0.5 font-medium">{{ t("results.table.side") }}</th>
@@ -562,7 +562,7 @@ function deleteRun(id: string): void {
         </div>
         <div
           v-else
-          class="flex flex-1 items-center justify-center rounded-md border border-border bg-surface p-6 text-sm text-muted"
+          class="flex flex-1 items-center justify-center rounded-md border border-border bg-surface p-6 text-body text-muted"
         >
           {{ t("results.detail.selectRun") }}
         </div>

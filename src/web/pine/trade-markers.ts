@@ -6,55 +6,49 @@ import type {
 } from "../../shared/pine.js"
 import { formatNumber, i18n } from "../i18n"
 
-// The marker palette of Simon's Pine strategy template (Octopus):
-// entries and exits float at a smoothed close instead of hugging the
-// bar extremes, in these colours.
+// The marker palette of Simon's Pine strategy template (Octopus),
+// in these colours.
 const LONG_ENTRY_COLOR = "#68df99" // mediumAquamarine
 const SHORT_ENTRY_COLOR = "#ef922e" // carrotOrange
 const LONG_EXIT_COLOR = "#abedc6" // magicMint
 const SHORT_EXIT_COLOR = "#f2a654" // rajah
 
-/**
- * Length of the smoothed close the markers anchor to. Simon's Octopus
- * anchors its shapes on a 100-period moving average of the close; the
- * DaChart reading is the plain SMA of the chart's own closes, because
- * the anchor only positions the glyphs and must exist for every bar a
- * fill can land on.
- */
-export const SMOOTHED_CLOSE_LENGTH = 100
-
 /** One chart marker for a strategy fill, in the main chart's terms. */
 export interface TradeMarker {
   readonly timeMs: number
-  /** The invisible smoothed close at the fill's bar: the glyph's anchor. */
+  /**
+   * The fill bar's own extreme on the glyph's side: its low for a
+   * glyph below the bar, its high for one above. The glyph floats a
+   * fixed screen gap outside this price, so it stays tied to its bar
+   * at any bar size.
+   */
   readonly anchorPrice: number
-  /** Which side of the anchor the glyph sits on. */
+  /** Which side of the bar the glyph sits on. */
   readonly placement: "above" | "below"
   readonly shape: "arrowUp" | "arrowDown" | "circle"
   readonly color: string
   readonly text: string
 }
 
-// The engine names an unnamed close "Close entry(s) order Long/Short",
-// which is far too long to sit beside a glyph on a phone-width chart.
-// The compact tag keeps the side and drops the filler; a script that
-// names its own exit keeps its name untouched.
-const ENGINE_CLOSE_LABEL = /^Close entry\(s\) order (Long|Short)\b.*$/i
+// The engine names its own closes with order-type prose, not with
+// the script's words: a whole-position close is "Close position
+// order" and an entry close is "Close entry(s) order <entry id>".
+// Both are far too long to sit beside a glyph on a phone-width
+// chart, so they compact to the trade's own side tag; a script that
+// names its own exit ("Stop Loss", "TP1") keeps its name untouched.
+const ENGINE_CLOSE_LABELS: readonly RegExp[] = [
+  /^Close entry\(s\) order\b.*$/i,
+  /^Close position order$/i,
+]
 
 export function compactExitLabel(exitId: string | undefined, direction: "long" | "short"): string {
-  if (exitId === undefined) {
-    return i18n.global.t(
-      direction === "long" ? "results.markers.closeLong" : "results.markers.closeShort",
-    )
-  }
-  const match = ENGINE_CLOSE_LABEL.exec(exitId.trim())
-  const side = match?.[1]
-  if (side === undefined) {
-    return exitId
-  }
-  return i18n.global.t(
-    side.toLowerCase() === "long" ? "results.markers.closeLong" : "results.markers.closeShort",
+  const sideTag = i18n.global.t(
+    direction === "long" ? "results.markers.closeLong" : "results.markers.closeShort",
   )
+  if (exitId === undefined) {
+    return sideTag
+  }
+  return ENGINE_CLOSE_LABELS.some((pattern) => pattern.test(exitId.trim())) ? sideTag : exitId
 }
 
 function formatPnl(pnl: number): string {
@@ -65,46 +59,40 @@ function formatPnl(pnl: number): string {
   return `${pnl < 0 ? "-" : "+"}${magnitude}`
 }
 
-/**
- * The smoothed close per bar, as prefix means over a window that is
- * partial at the start of the series: Pine's ta.sma is na for the
- * first length-1 bars, but a fill there still needs its anchor, and a
- * partial window keeps it close to the price it belongs to.
- */
-function smoothedCloses(candles: readonly PineCandle[]): number[] {
-  const anchors: number[] = []
-  let windowSum = 0
-  for (let index = 0; index < candles.length; index += 1) {
-    windowSum += candles[index]?.close ?? 0
-    if (index >= SMOOTHED_CLOSE_LENGTH) {
-      windowSum -= candles[index - SMOOTHED_CLOSE_LENGTH]?.close ?? 0
-    }
-    const count = Math.min(index + 1, SMOOTHED_CLOSE_LENGTH)
-    anchors.push(windowSum / count)
-  }
-  return anchors
+interface BarLookup {
+  /**
+   * The fill bar's extreme on the glyph's side — its low for a glyph
+   * below the bar, its high for one above — falling back to the
+   * fill's own price when the bar is not in the supplied candles.
+   */
+  extremeAt(
+    barIndex: number | undefined,
+    timeMs: number,
+    side: "above" | "below",
+    fallbackPrice: number,
+  ): number
 }
 
-interface AnchorLookup {
-  /** The smoothed close at a bar, falling back to the fill's own price. */
-  at(barIndex: number | undefined, timeMs: number, fallbackPrice: number): number
-}
-
-function anchorLookup(candles: readonly PineCandle[] | undefined): AnchorLookup {
-  if (!candles || candles.length === 0) {
-    return { at: (_index, _timeMs, fallbackPrice) => fallbackPrice }
-  }
-  const anchors = smoothedCloses(candles)
+// The glyphs used to anchor to an invisible SMA of the close, after
+// Simon's Octopus template. He abandoned that anchor on 2026-12-30:
+// a long smoothing length lags far behind a fast move, so the glyphs
+// floated away from the bars their fills belonged to. The bar's own
+// extreme cannot drift away from its bar.
+function barLookup(candles: readonly PineCandle[] | undefined): BarLookup {
   const indexByTime = new Map<number, number>()
-  candles.forEach((candle, index) => indexByTime.set(candle.time, index))
+  candles?.forEach((candle, index) => indexByTime.set(candle.time, index))
   return {
-    at(barIndex, timeMs, fallbackPrice) {
+    extremeAt(barIndex, timeMs, side, fallbackPrice) {
       // The engine's bar index is trusted only when its bar is the one
       // the fill names; a replay-trimmed candle set can shift indices.
       const indexed =
-        barIndex !== undefined && candles[barIndex]?.time === timeMs ? barIndex : undefined
+        barIndex !== undefined && candles?.[barIndex]?.time === timeMs ? barIndex : undefined
       const index = indexed ?? indexByTime.get(timeMs)
-      return index !== undefined ? (anchors[index] ?? fallbackPrice) : fallbackPrice
+      const candle = index !== undefined ? candles?.[index] : undefined
+      if (!candle) {
+        return fallbackPrice
+      }
+      return side === "below" ? candle.low : candle.high
     },
   }
 }
@@ -175,62 +163,52 @@ function entryBarResolver(
   }
 }
 
-function entryMarker(trade: PineTradeView, showTag: boolean, anchors: AnchorLookup): TradeMarker {
+function entryMarker(trade: PineTradeView, named: boolean, bars: BarLookup): TradeMarker {
   const long = trade.direction === "long"
+  const placement = long ? "below" : "above"
   return {
     timeMs: trade.entryTimeMs,
-    anchorPrice: anchors.at(trade.entryBarIndex, trade.entryTimeMs, trade.entryPrice),
-    placement: long ? "below" : "above",
+    anchorPrice: bars.extremeAt(
+      trade.entryBarIndex,
+      trade.entryTimeMs,
+      placement,
+      trade.entryPrice,
+    ),
+    placement,
     shape: long ? "arrowUp" : "arrowDown",
     color: long ? LONG_ENTRY_COLOR : SHORT_ENTRY_COLOR,
-    text: showTag ? (trade.entryId ?? i18n.global.t("results.markers.entry")) : "",
+    text: named ? "" : (trade.entryId ?? i18n.global.t("results.markers.entry")),
   }
 }
 
 // An exit shares its bar with the next entry on a reversing strategy,
 // so it gets a shape entries never use, its own colour, and a label
 // naming the close and the trade's result: that is what makes it read
-// as an exit. Its side of the anchor is the trade's own side -- under
-// the smoothed close for a long, over it for a short, the same side
-// as the entry. (The exit originally sat on the opposite side; that
-// was Simon's own earlier mistake, corrected 2026-12-28.) Same-side
-// neighbours are the marker unit placer's problem: it stacks whole
-// units outward, so a stacked entry and exit stay legible.
-function exitMarker(
-  trade: PineTradeView,
-  showExitLabels: boolean,
-  anchors: AnchorLookup,
-): TradeMarker {
+// as an exit. Its side of the bar is the opposite of its entry's:
+// over the bar for a long exit, under it for a short exit. (Marker
+// correction v2 coded the exits same-side as the entries, from a
+// statement Simon has since retracted; his 2026-12-29 correction
+// restores the opposite sides.) A same-bar neighbour on the exit's
+// side -- the next entry of a reversal -- is the marker unit placer's
+// problem: it stacks whole units outward, so a stacked entry and exit
+// stay legible.
+function exitMarker(trade: PineTradeView, bars: BarLookup): TradeMarker {
   const label = compactExitLabel(trade.exitId, trade.direction)
   const long = trade.direction === "long"
+  const placement = long ? "above" : "below"
   return {
     timeMs: trade.exitTimeMs,
-    anchorPrice: anchors.at(trade.exitBarIndex, trade.exitTimeMs, trade.exitPrice),
-    placement: long ? "below" : "above",
+    anchorPrice: bars.extremeAt(trade.exitBarIndex, trade.exitTimeMs, placement, trade.exitPrice),
+    placement,
     shape: "circle",
     color: long ? LONG_EXIT_COLOR : SHORT_EXIT_COLOR,
-    text: showExitLabels ? `${label} (${formatPnl(trade.pnl)})` : "",
+    text: `${label} (${formatPnl(trade.pnl)})`,
   }
 }
 
-/** Display choices for one instance's markers, from its settings. */
+/** Inputs for one instance's markers, beyond the run itself. */
 export interface TradeMarkerOptions {
-  /**
-   * Whether the markers carry their text tags. The chart splits each
-   * marker into its glyph (drawn on the graphics primitive) and its
-   * text (a tag beside the glyph) and drops the tag when the text is
-   * empty, so blanking the text hides the tags while the arrows and
-   * circles stay — TradingView's order-labels toggle.
-   */
-  readonly showLabels?: boolean
-  /**
-   * Whether the exit markers carry their tags. Exit tags are the
-   * verbose ones, so unlike the entry tags they are opt-in: absent
-   * means hidden, and the study's order-labels setting is what opts
-   * in. The exit glyphs themselves always draw.
-   */
-  readonly showExitLabels?: boolean
-  /** The bars the run executed on; their closes feed the anchor. */
+  /** The bars the run executed on; their extremes anchor the glyphs. */
   readonly candles?: readonly PineCandle[]
   /**
    * The run's own drawings. An entry the script already names with
@@ -242,13 +220,18 @@ export interface TradeMarkerOptions {
 
 /**
  * The markers for one applied run: entries and exits of every closed
- * trade, plus the open position's entry. Every glyph anchors to the
- * invisible smoothed close at its bar and sits on its trade's side of
- * it -- an up arrow under it for a long entry, a circle under it for
- * the long exit, both mirrored over it for a short — the marker style
- * of Simon's Pine strategy template. Non-strategy runs have no fills
- * to mark. An entry the script names with its own label keeps its
- * arrow but not its tag: one entry, one name.
+ * trade, plus the open position's entry. Every glyph anchors to its
+ * own bar's extreme: entries sit outside the bar on the trade's side
+ * (an up arrow under the bar's low for a long entry, a down arrow
+ * over its high for a short entry) and exits on the opposite side (a
+ * circle over the bar's high for the long exit, under its low for
+ * the short exit). Non-strategy runs have no fills to mark. Every
+ * marker carries its text unconditionally: a tester jump lands on a
+ * trade's bar, and that bar must never be nameless — the only way a
+ * strategy's points lose their labels is the per-instance toggle
+ * that removes the markers wholesale. An entry the script names
+ * with its own label keeps its arrow but not its tag: one entry,
+ * one name.
  */
 export function buildTradeMarkers(
   result: PineRunResult,
@@ -274,9 +257,7 @@ export function buildTradeMarkersFromParts(
   if (meta?.kind !== "strategy") {
     return []
   }
-  const showLabels = options?.showLabels !== false
-  const showExitLabels = options?.showExitLabels === true
-  const anchors = anchorLookup(options?.candles)
+  const bars = barLookup(options?.candles)
   const labels = scriptLabels(options?.drawings)
   const entryBar = entryBarResolver(options?.candles)
   const markers: TradeMarker[] = []
@@ -286,20 +267,26 @@ export function buildTradeMarkersFromParts(
       entryBar(trade.entryBarIndex, trade.entryTimeMs),
       trade.direction,
     )
-    markers.push(entryMarker(trade, showLabels && !named, anchors))
-    markers.push(exitMarker(trade, showExitLabels, anchors))
+    markers.push(entryMarker(trade, named, bars))
+    markers.push(exitMarker(trade, bars))
   }
   const open = openPosition
   if (open?.entryTimeMs !== undefined) {
     const long = open.size > 0
     const named = namesEntry(labels, entryBar(undefined, open.entryTimeMs), long ? "long" : "short")
+    const placement = long ? "below" : "above"
     markers.push({
       timeMs: open.entryTimeMs,
-      anchorPrice: anchors.at(undefined, open.entryTimeMs, open.entryPrice ?? open.avgPrice),
-      placement: long ? "below" : "above",
+      anchorPrice: bars.extremeAt(
+        undefined,
+        open.entryTimeMs,
+        placement,
+        open.entryPrice ?? open.avgPrice,
+      ),
+      placement,
       shape: long ? "arrowUp" : "arrowDown",
       color: long ? LONG_ENTRY_COLOR : SHORT_ENTRY_COLOR,
-      text: showLabels && !named ? i18n.global.t("results.markers.open") : "",
+      text: named ? "" : i18n.global.t("results.markers.open"),
     })
   }
   return markers

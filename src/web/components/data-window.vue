@@ -8,6 +8,10 @@ import type { HoverBar } from "./candle-chart.vue"
 
 interface Props {
   bar: HoverBar | undefined
+  // The series' first-load state: while a fetch is unsettled the
+  // readout says so, and "No data" is reserved for a fetch that
+  // settled empty or failed.
+  loadState?: "idle" | "loading" | "loaded" | "empty" | "failed"
 }
 
 const props = defineProps<Props>()
@@ -40,7 +44,7 @@ function formatPrice(value: number): string {
 
 <template>
   <div
-    class="data-window numeric flex flex-nowrap items-baseline gap-x-3 text-xs text-muted"
+    class="data-window numeric flex flex-nowrap items-baseline gap-x-3 text-label text-muted"
     data-testid="data-window"
   >
     <template v-if="props.bar">
@@ -61,6 +65,14 @@ function formatPrice(value: number): string {
         {{ _changePct >= 0 ? "+" : "" }}{{ _changePct.toFixed(2) }}%
       </span>
     </template>
+    <span
+      v-else-if="props.loadState === undefined || props.loadState === 'idle' || props.loadState === 'loading'"
+      class="flex items-center gap-1.5"
+      role="status"
+    >
+      <span class="data-window-spinner" aria-hidden="true" />
+      {{ t("common.loading") }}
+    </span>
     <span v-else>{{ t("chart.dataWindow.noData") }}</span>
   </div>
 </template>
@@ -74,10 +86,33 @@ function formatPrice(value: number): string {
   overflow: hidden;
 }
 
+.data-window-spinner {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  opacity: 0.7;
+  animation: data-window-spin 0.8s linear infinite;
+}
+
+@keyframes data-window-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-window-spinner {
+    animation: none;
+  }
+}
+
 @media (max-width: 560px) {
   .data-window {
     gap: 0.5rem;
-    font-size: 11px;
+    font-size: var(--text-caption);
   }
 
   .data-window > span:first-child {

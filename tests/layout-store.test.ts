@@ -38,6 +38,19 @@ describe("layout store updatePane", () => {
     expect(store.panes).toBe(changed)
   })
 
+  it("applies a renko box size patch instead of reading it as no change", () => {
+    const store = useLayoutStore()
+    const before = store.panes
+    // _paneEquals enumerates the pane's fields: a field missing from
+    // it makes its patch a silent no-op (this is the regression pin).
+    store.updatePane(0, { renkoBoxSize: 100 })
+    expect(store.panes).not.toBe(before)
+    expect(store.panes[0]?.renkoBoxSize).toBe(100)
+    const pinned = store.panes
+    store.updatePane(0, { renkoBoxSize: 100 })
+    expect(store.panes).toBe(pinned)
+  })
+
   it("emits a fresh pane and schedules a save for a real change", () => {
     const store = useLayoutStore()
     const before = store.panes
@@ -50,10 +63,10 @@ describe("layout store updatePane", () => {
   it("keeps a stock pane's forced timeframe a no-op as well", () => {
     const store = useLayoutStore()
     const before = store.panes
-    // Pane 1 is the default layout's stock pane: its timeframe is
-    // forced to 1d, so asking for any other lands on the current
-    // value and must not emit either.
-    store.updatePane(1, { timeframe: "4h" })
+    // Pane 1 is the default layout's stock pane: a timeframe
+    // outside the ladder is forced to 1d, so asking for one lands
+    // on the current value and must not emit either.
+    store.updatePane(1, { timeframe: "7m" })
     expect(store.panes).toBe(before)
     expect(store.panes[1]?.timeframe).toBe("1d")
   })
@@ -124,8 +137,16 @@ describe("layout store addPane", () => {
 
   it("forces the daily timeframe for a stock pane on an unserved timeframe", () => {
     const store = useLayoutStore()
-    const index = store.addPane({ symbolId: "MSFT", source: "yahoo" }, "4h")
+    const index = store.addPane({ symbolId: "MSFT", source: "yahoo" }, "7m")
     expect(store.panes[index]?.timeframe).toBe("1d")
+  })
+
+  it("keeps an aggregated ladder timeframe for a stock pane", () => {
+    const store = useLayoutStore()
+    // 4h has no native Yahoo interval but is served by aggregation,
+    // so it is a served ladder timeframe like any other.
+    const index = store.addPane({ symbolId: "MSFT", source: "yahoo" }, "4h")
+    expect(store.panes[index]?.timeframe).toBe("4h")
   })
 
   it("keeps a served intraday timeframe for a stock pane", () => {
@@ -140,7 +161,7 @@ describe("layout store addPane", () => {
     store.updatePane(index, { timeframe: "1m" })
     expect(store.panes[index]?.timeframe).toBe("1m")
     // And an unserved one falls back to daily instead of stranding the pane.
-    store.updatePane(index, { timeframe: "4h" })
+    store.updatePane(index, { timeframe: "7m" })
     expect(store.panes[index]?.timeframe).toBe("1d")
   })
 

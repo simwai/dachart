@@ -12,6 +12,15 @@ import { usePineStore } from "../stores/pine-store"
 // symbol or timeframe can never land on the newer candles.
 const generations = new Map<number, number>()
 
+// Panes with a pass currently between its first await and its end.
+// The generation check alone cannot stop a superseded pass's worker
+// job: the run it already posted still occupies the single Pine
+// worker, and every pass the user triggers behind it queues up, so a
+// slow or hanging script makes the pane load again and again instead
+// of settling. A new pass for a pane in this set therefore terminates
+// the worker first, which fails the stale job on the spot.
+const inFlightPanes = new Set<number>()
+
 function nextGeneration(index: number): number {
   const generation = (generations.get(index) ?? 0) + 1
   generations.set(index, generation)
@@ -32,14 +41,34 @@ export async function runPaneStudies(
   token: string | undefined,
   cutoffMs?: number,
 ): Promise<void> {
-  const market = useMarketStore()
   const pine = usePineStore()
-  const layout = useLayoutStore()
   const generation = nextGeneration(index)
   const studies = studiesOfPane(pane)
   if (studies.length === 0) {
     return
   }
+  if (inFlightPanes.has(index)) {
+    pine.terminateWorker()
+  }
+  inFlightPanes.add(index)
+  try {
+    await runPass(index, pane, token, cutoffMs, generation, studies)
+  } finally {
+    inFlightPanes.delete(index)
+  }
+}
+
+async function runPass(
+  index: number,
+  pane: PaneState,
+  token: string | undefined,
+  cutoffMs: number | undefined,
+  generation: number,
+  studies: ReturnType<typeof studiesOfPane>,
+): Promise<void> {
+  const market = useMarketStore()
+  const pine = usePineStore()
+  const layout = useLayoutStore()
   await market.loadSeries(token, pane)
   if (generations.get(index) !== generation) {
     return

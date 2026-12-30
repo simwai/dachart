@@ -87,11 +87,11 @@ function cellStyle(cell: PineTableCellView | undefined, table: PineTableView): C
   >
     <header class="flex items-center gap-2">
       <PhTable :size="14" aria-hidden="true" class="shrink-0 text-muted" />
-      <h3 class="min-w-0 truncate text-[13px] font-semibold">{{ props.heading }}</h3>
-      <span class="shrink-0 text-[11px] text-muted">{{ t("pine.tables.title") }}</span>
+      <h3 class="min-w-0 truncate text-body font-semibold">{{ props.heading }}</h3>
+      <span class="shrink-0 text-caption text-muted">{{ t("pine.tables.title") }}</span>
       <button
         type="button"
-        class="ml-auto flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
+        class="ml-auto flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-label text-muted outline-none focus:border-accent"
         data-testid="tables-collapse-toggle"
         :aria-expanded="_expanded"
         :aria-label="t('pine.tables.togglePanel')"

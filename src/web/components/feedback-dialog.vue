@@ -43,7 +43,7 @@ async function submit(): Promise<void> {
     >
       <div class="flex items-center gap-2">
         <PhChatText :size="18" aria-hidden="true" class="text-accent" />
-        <h2 class="flex-1 text-sm font-semibold">{{ t("feedback.dialog.title") }}</h2>
+        <h2 class="flex-1 text-body font-semibold">{{ t("feedback.dialog.title") }}</h2>
         <AppButton
           :icon="PhX"
           :tooltip="t('feedback.dialog.closeTooltip')"
@@ -53,7 +53,7 @@ async function submit(): Promise<void> {
         />
       </div>
       <template v-if="_sent">
-        <p class="text-sm text-muted">
+        <p class="text-body text-muted">
           {{ t("feedback.dialog.thanks") }}
         </p>
         <AppButton
@@ -65,11 +65,11 @@ async function submit(): Promise<void> {
         />
       </template>
       <form v-else class="flex flex-col gap-2" @submit.prevent="submit">
-        <label class="flex flex-col gap-1 text-[13px] text-muted">
+        <label class="flex flex-col gap-1 text-body text-muted">
           {{ t("feedback.dialog.kind") }}
           <select
             v-model="_category"
-            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-sm text-fg outline-none focus:border-accent"
+            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
             data-testid="feedback-category"
           >
             <option value="bug">{{ t("feedback.dialog.categoryBug") }}</option>
@@ -77,29 +77,29 @@ async function submit(): Promise<void> {
             <option value="other">{{ t("feedback.dialog.categoryOther") }}</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1 text-[13px] text-muted">
+        <label class="flex flex-col gap-1 text-body text-muted">
           {{ t("feedback.dialog.message") }}
           <textarea
             v-model="_message"
             required
             maxlength="4000"
             rows="5"
-            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-sm text-fg outline-none focus:border-accent"
+            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
             data-testid="feedback-message"
             :placeholder="t('feedback.dialog.messagePlaceholder')"
           />
         </label>
-        <label v-if="!auth.isAuthenticated" class="flex flex-col gap-1 text-[13px] text-muted">
+        <label v-if="!auth.isAuthenticated" class="flex flex-col gap-1 text-body text-muted">
           {{ t("feedback.dialog.emailOptional") }}
           <input
             v-model="_email"
             type="email"
             autocomplete="email"
-            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-sm text-fg outline-none focus:border-accent"
+            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
             data-testid="feedback-email"
           />
         </label>
-        <p v-if="feedback.error" class="text-sm text-danger" role="alert">{{ feedback.error }}</p>
+        <p v-if="feedback.error" class="text-body text-danger" role="alert">{{ feedback.error }}</p>
         <AppButton
           :icon="PhPaperPlaneTilt"
           :label="t('feedback.dialog.send')"

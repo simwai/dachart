@@ -1,7 +1,6 @@
 import { defineStore } from "pinia"
-import { from } from "super-result"
+import { from, type Result } from "super-result"
 import { computed, ref } from "vue"
-import { z } from "zod"
 
 import {
   scriptListResponseSchema,
@@ -11,9 +10,7 @@ import {
 } from "../../shared/api-types.js"
 import type {
   PineCandle,
-  PineDebugHaltView,
   PineDebugRequest,
-  PineDebugResult,
   PineInputValue,
   PineInputView,
   PineRunRequest,
@@ -29,7 +26,18 @@ import {
   newGuestId,
   upsertGuestScript,
 } from "../guest/guest-workspace"
+import {
+  EDITOR_SESSION_STORAGE_KEY,
+  loadEditorSession,
+  serializeEditorSession,
+  type PineEditorCursor,
+  type PineEditorSession,
+} from "../pine/editor-session"
 import { PineClient } from "../pine/pine-client"
+import { usePineDebugStore } from "./pine-debug-store"
+import { fetchPineHostData } from "../pine/pine-host-fetch"
+import { EMA_CROSS_EXAMPLE } from "../pine/sample-scripts"
+import { useAuthStore } from "./auth-store"
 
 export type PineRunStatus = "idle" | "running" | "done" | "failed"
 
@@ -40,63 +48,33 @@ export interface AppliedStudy {
   readonly candles: readonly PineCandle[]
 }
 
-export type PineDebugStatus = "idle" | "running" | "halted" | "done" | "failed"
-
-const BREAKPOINTS_STORAGE_KEY = "dachart.debug.breakpoints.v1"
-
-// A corrupt entry degrades to an empty list for that key instead of
-// discarding every script's breakpoints with it.
-const breakpointMapSchema = z.record(z.string(), z.array(z.number()).catch([]))
-
 const MAX_SCRIPT_NAME_LENGTH = 60
 
-const EDITOR_SESSION_STORAGE_KEY = "dachart.pine.editorSession.v1"
 
-export interface PineEditorCursor {
-  readonly line: number
-  readonly col: number
-}
-
-export interface PineEditorSession {
-  readonly activeId?: string | undefined
-  readonly name: string
-  readonly source: string
-  readonly savedName?: string | undefined
-  readonly savedSource?: string | undefined
-  readonly cursor: PineEditorCursor
-}
-
-const editorSessionSchema = z.object({
-  activeId: z.string().min(1).optional(),
-  name: z.string(),
-  source: z.string(),
-  savedName: z.string().optional(),
-  savedSource: z.string().optional(),
-  cursor: z.object({
-    line: z.number().int().positive(),
-    col: z.number().int().positive(),
-  }),
-})
-
-export function parseEditorSession(raw: string | null): PineEditorSession | undefined {
-  if (!raw) {
-    return undefined
-  }
-  const parsed = from((): unknown => JSON.parse(raw))
-  if (!parsed.ok) {
-    return undefined
-  }
-  const result = editorSessionSchema.safeParse(parsed.value)
-  return result.success ? result.data : undefined
-}
-
-export function serializeEditorSession(session: PineEditorSession): string {
-  return JSON.stringify(session)
-}
-
-function loadEditorSession(): PineEditorSession | undefined {
-  const stored = from(() => localStorage.getItem(EDITOR_SESSION_STORAGE_KEY))
-  return parseEditorSession(stored.ok ? stored.value : null)
+/**
+ * Resolve the buffer a new store opens with. A restored session is
+ * the visitor's own work whenever it names a saved script, carries a
+ * saved baseline, has a non-default name, or contains any source; it
+ * is returned exactly as stored. Only the absence of a session, or a
+ * default empty draft, earns the starting example, so opening a study
+ * or restoring a layout can replace the example but the example can
+ * never replace a visitor's content.
+ */
+export function startingEditorSession(restored: PineEditorSession | undefined): PineEditorSession {
+  const untitled = i18n.global.t("pine.editor.untitledScript")
+  const untouched =
+    restored === undefined ||
+    (restored.activeId === undefined &&
+      restored.savedSource === undefined &&
+      restored.source.trim().length === 0 &&
+      (restored.name === untitled || restored.name === EMA_CROSS_EXAMPLE.name))
+  return untouched
+    ? {
+        name: EMA_CROSS_EXAMPLE.name,
+        source: EMA_CROSS_EXAMPLE.source,
+        cursor: { line: 1, col: 1 },
+      }
+    : restored
 }
 
 export interface PineStudyEditorSource {
@@ -136,32 +114,15 @@ export function nextCopyName(existingNames: readonly string[], baseName: string)
   return first
 }
 
-export function parseBreakpointMap(raw: string | null): Record<string, number[]> {
-  if (!raw) {
-    return {}
-  }
-  const parsed = from((): unknown => JSON.parse(raw))
-  if (!parsed.ok) {
-    return {}
-  }
-  const result = breakpointMapSchema.safeParse(parsed.value)
-  return result.success ? result.data : {}
-}
-
-function loadBreakpointMap(): Record<string, number[]> {
-  const stored = from(() => localStorage.getItem(BREAKPOINTS_STORAGE_KEY))
-  return parseBreakpointMap(stored.ok ? stored.value : null)
-}
-
 export const usePineStore = defineStore("pine", () => {
-  const _restoredSession = loadEditorSession()
+  const _restoredSession = startingEditorSession(loadEditorSession())
   const _scripts = ref<readonly ScriptView[]>([])
-  const _activeId = ref<string | undefined>(_restoredSession?.activeId)
-  const _name = ref(_restoredSession?.name ?? i18n.global.t("pine.editor.untitledScript"))
-  const _source = ref(_restoredSession?.source ?? "")
-  const _savedSource = ref<string | undefined>(_restoredSession?.savedSource)
-  const _savedName = ref<string | undefined>(_restoredSession?.savedName)
-  const _editorCursor = ref<PineEditorCursor>(_restoredSession?.cursor ?? { line: 1, col: 1 })
+  const _activeId = ref<string | undefined>(_restoredSession.activeId)
+  const _name = ref(_restoredSession.name)
+  const _source = ref(_restoredSession.source)
+  const _savedSource = ref<string | undefined>(_restoredSession.savedSource)
+  const _savedName = ref<string | undefined>(_restoredSession.savedName)
+  const _editorCursor = ref<PineEditorCursor>(_restoredSession.cursor)
   const _editorLoadRevision = ref(0)
   const _status = ref<PineRunStatus>("idle")
   const _result = ref<PineRunResult | undefined>(undefined)
@@ -180,14 +141,9 @@ export const usePineStore = defineStore("pine", () => {
   /** Pane whose latest run was refused by the indicator-pane cap. */
   const _capRefusedPane = ref<number | undefined>(undefined)
   const _runCandles = ref<readonly PineCandle[]>([])
-  /** Breakpoint lines (1-based) of the current script, sorted ascending. */
-  const _breakpoints = ref<readonly number[]>([])
-  const _debugStatus = ref<PineDebugStatus>("idle")
-  const _debugResult = ref<PineDebugResult | undefined>(undefined)
-  const _debugPane = ref(-1)
-  const _debugCandles = ref<readonly PineCandle[]>([])
 
   const _client = new PineClient()
+  const _debug = usePineDebugStore()
 
   // Local mode mirrors the other stores': without a token the script
   // library is the guest workspace in local storage.
@@ -198,17 +154,7 @@ export const usePineStore = defineStore("pine", () => {
   }
 
   function _loadBreakpoints(): void {
-    const map = loadBreakpointMap()
-    _breakpoints.value = [...(map[_scriptKey()] ?? [])].sort((a, b) => a - b)
-  }
-
-  function _persistBreakpoints(): void {
-    const map = loadBreakpointMap()
-    map[_scriptKey()] = [..._breakpoints.value]
-    // Storage full/blocked: breakpoints stay in memory for the session.
-    void from(() => {
-      localStorage.setItem(BREAKPOINTS_STORAGE_KEY, JSON.stringify(map))
-    })
+    _debug.loadBreakpointsFor(_scriptKey())
   }
 
   function _persistEditorSession(): void {
@@ -245,14 +191,12 @@ export const usePineStore = defineStore("pine", () => {
   const resultPane = computed(() => _resultPane.value)
   const capRefusedPane = computed(() => _capRefusedPane.value)
   const runCandles = computed(() => _runCandles.value)
-  const breakpoints = computed(() => _breakpoints.value)
-  const debugStatus = computed(() => _debugStatus.value)
-  const debugResult = computed(() => _debugResult.value)
-  const debugHalt = computed<PineDebugHaltView | undefined>(
-    () => _debugResult.value?.halt ?? undefined,
-  )
-  const debugPane = computed(() => _debugPane.value)
-  const debugCandles = computed(() => _debugCandles.value)
+  const breakpoints = computed(() => _debug.breakpoints)
+  const debugStatus = computed(() => _debug.debugStatus)
+  const debugResult = computed(() => _debug.debugResult)
+  const debugHalt = computed(() => _debug.debugHalt)
+  const debugPane = computed(() => _debug.debugPane)
+  const debugCandles = computed(() => _debug.debugCandles)
   const dirty = computed(() =>
     _savedSource.value === undefined
       ? _source.value.length > 0
@@ -563,11 +507,44 @@ export const usePineStore = defineStore("pine", () => {
     return overrides
   }
 
+  /**
+   * Stop the worker outright, failing every run still parked in it.
+   * A superseded pass cannot cancel the job it already posted — the
+   * worker would chew through it (and every stale job queued behind
+   * it) before the current pass's runs start, which reads to the user
+   * as the study loading again and again. Terminating ends the stale
+   * job now; its caller observes the failure and, in a pane pass,
+   * exits through its generation check.
+   */
+  function terminateWorker(): void {
+    _client.terminate()
+  }
+
+  /**
+   * One run, plus the host-data second pass when the first run names
+   * security series it was never supplied: fetch exactly those
+   * through the candles API and re-run with them, so a script
+   * reading another symbol computes on data instead of na. A script
+   * that asks for nothing external costs the one run it always cost.
+   */
+  async function runWithHostData(request: PineRunRequest): Promise<Result<PineRunResult, Error>> {
+    const first = await _client.run(request)
+    if (!first.ok) {
+      return first
+    }
+    const auth = useAuthStore()
+    const hostData = await fetchPineHostData(request, first.value.warnings, auth.accessToken)
+    if (hostData.securities === undefined || hostData.securities.length === 0) {
+      return first
+    }
+    return _client.run({ ...request, hostData })
+  }
+
   async function run(request: PineRunRequest): Promise<void> {
     _status.value = "running"
     _error.value = undefined
     _runCandles.value = request.candles
-    const outcome = await _client.run(request)
+    const outcome = await runWithHostData(request)
     if (!outcome.ok) {
       _status.value = "failed"
       _error.value = outcome.error.message
@@ -604,22 +581,24 @@ export const usePineStore = defineStore("pine", () => {
     _inputValues.value = seeded
   }
 
+  /**
+   * A run that applies nowhere: the Strategy Tester's full-history
+   * run executes on its own loaded series and its result belongs to
+   * the tester alone -- routing it through run() would overwrite the
+   * pane's applied chart run (and its plots and markers) with a run
+   * the chart never showed.
+   */
+  async function runDetached(request: PineRunRequest): Promise<Result<PineRunResult, Error>> {
+    return runWithHostData(request)
+  }
+
   function toggleBreakpoint(line: number): void {
-    const next = new Set(_breakpoints.value)
-    if (next.has(line)) {
-      next.delete(line)
-    } else {
-      next.add(line)
-    }
-    _breakpoints.value = [...next].sort((a, b) => a - b)
-    _persistBreakpoints()
+    _debug.toggleBreakpoint(line, _scriptKey())
   }
 
   async function debug(request: PineDebugRequest, paneIndex: number): Promise<void> {
-    _debugStatus.value = "running"
+    _debug.beginDebug(paneIndex, request.run.candles)
     _error.value = undefined
-    _debugPane.value = paneIndex
-    _debugCandles.value = request.run.candles
     // The breakpoints array handed in can be this store's reactive
     // array; a Worker postMessage cannot structured-clone a Vue proxy,
     // so the request crosses the seam with a plain copy.
@@ -628,19 +607,15 @@ export const usePineStore = defineStore("pine", () => {
       breakpoints: [...request.breakpoints],
     })
     if (!outcome.ok) {
-      _debugStatus.value = "failed"
+      _debug.failDebug()
       _error.value = outcome.error.message
       return
     }
-    _debugResult.value = outcome.value
-    _debugStatus.value = outcome.value.halt ? "halted" : "done"
+    _debug.completeDebug(outcome.value)
   }
 
   function stopDebug(): void {
-    _debugStatus.value = "idle"
-    _debugResult.value = undefined
-    _debugPane.value = -1
-    _debugCandles.value = []
+    _debug.stopDebug()
   }
 
   function _resetRun(): void {
@@ -702,6 +677,8 @@ export const usePineStore = defineStore("pine", () => {
     capRefusedPane,
     overridesFor,
     run,
+    runDetached,
+    terminateWorker,
     toggleBreakpoint,
     debug,
     stopDebug,

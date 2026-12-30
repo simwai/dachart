@@ -10,6 +10,8 @@ import type {
 
 import type { DrawingRenderItem } from "../../shared/drawing.js"
 
+import { FONT_FAMILY_BODY } from "../chart-theme"
+
 export interface ManualDrawingStore {
   items: readonly DrawingRenderItem[]
 }
@@ -62,7 +64,7 @@ class ManualDrawingsRenderer {
             Math.abs(item.y2 - item.y1),
           )
         } else if (item.kind === "position-label") {
-          ctx.font = "10px sans-serif"
+          ctx.font = `11px ${FONT_FAMILY_BODY}`
           const width = ctx.measureText(item.text).width + 8
           ctx.fillStyle = POSITION_LABEL_BG
           ctx.beginPath()
@@ -72,6 +74,29 @@ class ManualDrawingsRenderer {
           ctx.textAlign = "left"
           ctx.textBaseline = "middle"
           ctx.fillText(item.text, item.x + 4, item.y)
+        } else if (item.kind === "polygon") {
+          const [first, ...rest] = item.points
+          if (first) {
+            ctx.fillStyle = item.fillColor
+            ctx.beginPath()
+            ctx.moveTo(first.x, first.y)
+            for (const point of rest) {
+              ctx.lineTo(point.x, point.y)
+            }
+            ctx.closePath()
+            ctx.fill()
+          }
+        } else if (item.kind === "text-label") {
+          ctx.font = `12px ${FONT_FAMILY_BODY}`
+          const width = ctx.measureText(item.text).width + 12
+          ctx.fillStyle = POSITION_LABEL_BG
+          ctx.beginPath()
+          ctx.roundRect(item.x - 2, item.y - 10, width, 20, 4)
+          ctx.fill()
+          ctx.fillStyle = item.color
+          ctx.textAlign = "left"
+          ctx.textBaseline = "middle"
+          ctx.fillText(item.text, item.x + 4, item.y + 1)
         } else if (item.kind === "segment") {
           if (item.selected) {
             ctx.strokeStyle = SELECTED_UNDERLAY_COLOR
@@ -82,13 +107,17 @@ class ManualDrawingsRenderer {
             ctx.stroke()
           }
           ctx.strokeStyle = item.color
-          ctx.lineWidth = item.selected ? 2.5 : 1.5
+          ctx.lineWidth = item.widthPx
+          ctx.setLineDash(
+            item.lineStyle === "dashed" ? [6, 4] : item.lineStyle === "dotted" ? [2, 3] : [],
+          )
           ctx.beginPath()
           ctx.moveTo(item.x1, item.y1)
           ctx.lineTo(item.x2, item.y2)
           ctx.stroke()
+          ctx.setLineDash([])
         } else if (item.kind === "fib-label") {
-          ctx.font = "10px sans-serif"
+          ctx.font = `11px ${FONT_FAMILY_BODY}`
           ctx.fillStyle = FIB_LABEL_COLOR
           ctx.textAlign = "left"
           ctx.textBaseline = "middle"

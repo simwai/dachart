@@ -1,0 +1,24 @@
+[Unit]
+Description=DaChart paper trading service (STAGING)
+After=network.target
+
+[Service]
+Type=simple
+User=dachart
+Group=dachart
+WorkingDirectory=/var/www/dachart-staging/current
+EnvironmentFile=/var/www/dachart-staging/dachart.env
+Environment=DACHART_PAPER_PORT=8791
+Environment=DACHART_PAPER_DB_URL=file:/var/www/dachart-staging/data/paper.db
+ExecStart=/opt/plesk/node/22/bin/node dist-server/server/paper/paper-main.js
+Restart=on-failure
+RestartSec=3
+MemoryMax=1G
+Nice=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/www/dachart-staging/data
+
+[Install]
+WantedBy=multi-user.target

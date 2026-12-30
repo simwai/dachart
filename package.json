@@ -58,7 +58,8 @@
   "name": "dachart",
   "private": true,
   "scripts": {
-    "build:server": "swc src/server src/shared -d dist-server --strip-leading-paths",
+    "bench:paper": "node --import @swc-node/register/esm-register scripts/paper-benchmark.ts",
+    "build:server": "node scripts/generate-routes-index.mjs && swc src/server src/shared -d dist-server --strip-leading-paths",
     "build:web": "vite build",
     "db:migrate": "node --import @swc-node/register/esm-register ./node_modules/typeorm/cli.js -d src/server/db/data-source.ts migration:run",
     "db:migrations:show": "node --import @swc-node/register/esm-register ./node_modules/typeorm/cli.js -d src/server/db/data-source.ts migration:show",
@@ -69,7 +70,8 @@
     "postinstall": "patch-package",
     "prepare": "husky",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json && vue-tsc --noEmit -p tsconfig.web.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json && vue-tsc --noEmit -p tsconfig.web.json",
+    "generate:routes": "node scripts/generate-routes-index.mjs"
   },
   "type": "module",
   "version": "0.1.0"

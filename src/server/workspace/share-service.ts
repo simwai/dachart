@@ -68,7 +68,6 @@ function unpublishedPanes(state: LayoutState): PublishedPane[] {
     studies: studiesOfPane(pane).map((study) => ({
       instanceId: study.id ?? LEGACY_STUDY_ID,
       name: study.name,
-      ...(study.showOrderLabels !== undefined ? { showOrderLabels: study.showOrderLabels } : {}),
       inputs: [],
       series: [],
       fills: [],

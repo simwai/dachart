@@ -23,6 +23,9 @@ import SymbolSearch from "./symbol-search.vue"
 
 interface Props {
   activeIndex: number
+  // Stacked renders the chips as full-width rows for the phone layout
+  // switcher popover; the horizontal bar stays the default.
+  stacked?: boolean
 }
 
 const props = defineProps<Props>()
@@ -53,7 +56,8 @@ function onRemoveTicker(index: number): void {
 
 <template>
   <nav
-    class="flex min-w-0 items-center gap-1 overflow-x-auto px-1"
+    class="flex min-w-0 gap-1 px-1"
+    :class="props.stacked ? 'flex-col items-stretch' : 'items-center overflow-x-auto'"
     :aria-label="t('chart.tickers.row')"
     data-testid="ticker-row"
   >
@@ -61,11 +65,12 @@ function onRemoveTicker(index: number): void {
       v-for="(pane, index) in layout.panes"
       :key="index"
       class="group flex shrink-0 items-center rounded-md border"
-      :class="
+      :class="[
+        props.stacked ? 'w-full' : undefined,
         index === props.activeIndex
           ? 'border-accent bg-surface-muted text-fg'
-          : 'border-border bg-surface text-muted'
-      "
+          : 'border-border bg-surface text-muted',
+      ]"
     >
       <button
         type="button"
@@ -88,11 +93,11 @@ function onRemoveTicker(index: number): void {
         :data-testid="`pane-tab-${index}`"
         @click="emit('select', index)"
       >
-        <span class="min-w-0 truncate text-[13px] font-medium">
+        <span class="min-w-0 truncate text-body font-medium">
           {{ index + 1 }}. {{ pane.symbolId }}
         </span>
-        <span class="shrink-0 text-[11px]">{{ pane.timeframe }}</span>
-        <span class="shrink-0 text-[11px] max-[480px]:hidden">
+        <span class="shrink-0 text-caption">{{ pane.timeframe }}</span>
+        <span class="shrink-0 text-caption max-[480px]:hidden">
           · {{ sourceDisplayName(pane.source) }}
         </span>
       </button>

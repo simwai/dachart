@@ -10,6 +10,7 @@ import { loadConfig } from "./config.js"
 import { createDatabase, migrateDatabase } from "./db/client.js"
 import { AlertEvaluator } from "./data/alert-evaluator.js"
 import { ScriptAlertEvaluator } from "./data/script-alert-evaluator.js"
+import { PineHostDataService } from "./data/pine-host-data.js"
 import { ScriptAlertRunner } from "./data/script-alert-runner.js"
 import { BybitAdapter } from "./data/bybit-adapter.js"
 import { CandleStore } from "./data/candle-store.js"
@@ -17,6 +18,9 @@ import { CcxtAdapter } from "./data/ccxt-adapter.js"
 import { CcxtExchangeRegistry } from "./data/ccxt-exchange-registry.js"
 import { FundingStore, type FundingDataSource } from "./data/funding-store.js"
 import { LiveStream } from "./data/live-stream.js"
+import { StockFundamentalsService } from "./data/stock-fundamentals-service.js"
+import { StockOwnershipService } from "./data/stock-ownership-service.js"
+import { StockScoreService } from "./data/stock-score-service.js"
 import { SymbolSearchService } from "./data/symbol-search-service.js"
 import { YahooAdapter } from "./data/yahoo-adapter.js"
 import { PasswordResetService } from "./auth/password-reset-service.js"
@@ -122,6 +126,7 @@ async function start(): Promise<void> {
     scriptAlertService,
     scriptAlertRunner,
     candleStore,
+    new PineHostDataService(candleStore),
   )
 
   const server = createApiServer({
@@ -136,6 +141,9 @@ async function start(): Promise<void> {
     scriptAlertService,
     scriptService,
     symbolSearchService,
+    stockFundamentalsService: new StockFundamentalsService(yahoo),
+    stockScoreService: new StockScoreService(yahoo),
+    stockOwnershipService: new StockOwnershipService(yahoo),
     apiTokenService: new ApiTokenService(db),
     layoutManagementService: new LayoutManagementService(layoutService, scriptService),
     resultService: new ResultService(db),

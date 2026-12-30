@@ -99,6 +99,7 @@ function _paneEquals(a: PaneState, b: PaneState): boolean {
     a.source === b.source &&
     a.timeframe === b.timeframe &&
     a.chartType === b.chartType &&
+    a.renkoBoxSize === b.renkoBoxSize &&
     a.subPaneFirst === b.subPaneFirst &&
     a.study === b.study &&
     _listEquals(a.studies, b.studies) &&

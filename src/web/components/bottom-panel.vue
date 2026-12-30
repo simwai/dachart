@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { PhChartLineUp, PhTable } from "@phosphor-icons/vue"
+import { PhChartLineUp, PhEyeSlash, PhTable } from "@phosphor-icons/vue"
 import { from } from "super-result"
-import { computed, onBeforeUnmount, ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { CandleSource } from "../../shared/candle.js"
-import type { PineCandle, PineRunResult, PineTableView } from "../../shared/pine.js"
+import type { PineCandle, PineRunResult, PineTableView, PineTradeView } from "../../shared/pine.js"
 import type { TesterProperties } from "../../shared/tester-properties.js"
+import type { WfoConfig, WfoResultSummary } from "../../shared/wfo.js"
 import { DEFAULT_TESTER_RANGE, type TesterRangeSelection } from "../../shared/tester-range.js"
 import {
   buildPanelSections,
@@ -17,16 +18,10 @@ import {
   serializePanelSelection,
   type PanelSelection,
 } from "../pine/bottom-panel-sections.js"
-import {
-  PANEL_MINIMIZE_SLOP_PX,
-  clampPanelDragHeightPx,
-  isMinimizedPanelHeight,
-  resolvePanelSnap,
-  type PanelSnap,
-} from "../pine/bottom-panel-height.js"
-import { buildTesterPicker, scriptIdFromTesterKey } from "../pine/tester-picker.js"
 import { useLayoutMode } from "../composables/use-layout-mode.js"
-import { useTesterSelectionStore } from "../stores/tester-selection-store.js"
+import { usePanelResize } from "../composables/use-panel-resize.js"
+import type { TesterCoverage } from "../pine/tester-full-history.js"
+import { allTestersEyeHidden, resolveTesterCandidateKey } from "../pine/tester-candidates.js"
 import PineTables from "./pine-tables.vue"
 import StrategyTester from "./strategy-tester.vue"
 
@@ -34,6 +29,12 @@ export interface TesterPanelEntry {
   readonly kind: "tester"
   readonly key: string
   readonly name: string
+  /**
+   * The strategy's eye state in its chart legend: an eye-hidden
+   * strategy stays listed (so the panel knows it exists) but is no
+   * tester candidate. Absent means visible.
+   */
+  readonly hidden?: boolean | undefined
   readonly result: PineRunResult
   readonly candles: readonly PineCandle[]
   readonly timeframe: string
@@ -42,22 +43,31 @@ export interface TesterPanelEntry {
   readonly source: CandleSource | undefined
   /**
    * The tester window stored on the strategy's layout instance;
-   * absent = the full range. Standalone entries carry none and keep
-   * their selection inside the tester instead.
+   * absent = the full range.
    */
   readonly testerRange?: TesterRangeSelection | undefined
   /**
    * The tester property overrides stored on the strategy's layout
-   * instance; absent = the script's declared values. Standalone
-   * entries carry the session's overrides instead.
+   * instance; absent = the script's declared values.
    */
   readonly testerProperties?: TesterProperties | undefined
   /**
-   * A run the tester picker started for a saved script that is not
-   * plotted on the chart. Standalone entries never govern the chart,
-   * so the tester-selection publishing skips them.
+   * What the tester's full-history run actually covered; absent
+   * while that run is still loading (the entry then shows the
+   * chart's run).
    */
+  readonly coverage?: TesterCoverage | undefined
   readonly standalone?: boolean
+  /** The script source the walk-forward mode runs candidates from;
+   * absent = the entry cannot offer WFO. */
+  readonly scriptSource?: string | undefined
+  /** The pane's symbol, the identity WFO candidates execute on. */
+  readonly symbol?: string | undefined
+  /** The walk-forward config stored on the strategy's layout
+   * instance; absent = no WFO run configured yet. */
+  readonly wfoConfig?: WfoConfig | undefined
+  /** The headline summary of the instance's last WFO result. */
+  readonly wfoResultSummary?: WfoResultSummary | undefined
 }
 
 export interface TablesPanelEntry {
@@ -74,11 +84,6 @@ interface Props {
   /** The layout the entries belong to; the panel's selection is
    * remembered per layout, so it needs the layout's identity. */
   layoutId?: string | undefined
-  /** Saved scripts the tester picker offers below the chart's own
-   * strategies; picking one emits `pickSaved` for the parent to run. */
-  savedScripts?: readonly { readonly id: string; readonly name: string }[] | undefined
-  /** Why the last saved-script pick produced no tester entry. */
-  standaloneNote?: string | undefined
 }
 
 const props = defineProps<Props>()
@@ -86,9 +91,11 @@ const props = defineProps<Props>()
 const { t } = useI18n()
 
 const emit = defineEmits<{
-  pickSaved: [scriptId: string]
   testerRangeChange: [key: string, range: TesterRangeSelection]
   testerPropertiesChange: [key: string, properties: TesterProperties]
+  testerTradeSelect: [key: string, trade: PineTradeView]
+  testerWfoConfigChange: [key: string, config: WfoConfig]
+  testerWfoResultSummaryChange: [key: string, summary: WfoResultSummary]
 }>()
 
 function loadSelection(layoutId: string | undefined): PanelSelection {
@@ -123,33 +130,27 @@ function persistSelection(next: PanelSelection): void {
 const _testers = computed(() =>
   props.entries.filter((entry): entry is TesterPanelEntry => entry.kind === "tester"),
 )
+
+// The tester's candidates are the strategies the legend eye left
+// visible (see tester-candidates.ts): eye-hiding is the only way a
+// strategy leaves the tester, and the pick inside the tester never
+// hides anything anywhere.
+const _visibleTesters = computed(() => _testers.value.filter((tester) => tester.hidden !== true))
+
+// The heading menu's choices are the candidate entries themselves:
+// the visible strategies on the chart, in chart order.
+const _strategyOptions = computed(() =>
+  _visibleTesters.value.map((tester) => ({ key: tester.key, name: tester.name })),
+)
 const _tablesEntries = computed(() =>
   props.entries.filter((entry): entry is TablesPanelEntry => entry.kind === "tables"),
 )
 
-const _standaloneTester = computed(() => _testers.value.find((tester) => tester.standalone))
-
-const _picker = computed(() =>
-  buildTesterPicker({
-    chartTesters: _testers.value
-      .filter((tester) => !tester.standalone)
-      .map((tester) => ({ key: tester.key, name: tester.name })),
-    savedScripts: props.savedScripts ?? [],
-    standalone:
-      _standaloneTester.value === undefined
-        ? undefined
-        : { key: _standaloneTester.value.key, name: _standaloneTester.value.name },
-  }),
-)
-
-// The tester section exists when the chart carries a strategy or
-// when saved scripts give the picker something to run: a layout
-// without a plotted strategy still gets a working tester.
+// The tester section exists when the chart carries a strategy —
+// even when every strategy is eye-hidden, so the section can show
+// its empty state instead of disappearing as if none existed.
 const _sections = computed(() =>
-  buildPanelSections(
-    _testers.value.length > 0 || (props.savedScripts?.length ?? 0) > 0,
-    _tablesEntries.value,
-  ),
+  buildPanelSections(_testers.value.length > 0, _tablesEntries.value),
 )
 
 const _activeSectionKey = computed(() =>
@@ -162,13 +163,17 @@ const _activeSection = computed(() =>
   _sections.value.find((section) => section.key === _activeSectionKey.value),
 )
 
+// The displayed strategy resolves among the candidates: the
+// stored pick while its strategy stays visible, else the first
+// visible one — so eye-hiding the displayed strategy falls back
+// on the next render, and with none visible there is no active
+// tester and the section renders its empty state.
 const _activeTester = computed(() => {
-  const key = resolveSelectedKey(
-    _testers.value.map((tester) => tester.key),
-    _selection.value.strategyKey,
-  )
-  return _testers.value.find((tester) => tester.key === key)
+  const key = resolveTesterCandidateKey(_testers.value, _selection.value.strategyKey)
+  return _visibleTesters.value.find((tester) => tester.key === key)
 })
+
+const _allTestersHidden = computed(() => allTestersEyeHidden(_testers.value))
 
 const _activeTables = computed(() =>
   _tablesEntries.value.find((entry) => entry.key === _activeSectionKey.value),
@@ -176,238 +181,27 @@ const _activeTables = computed(() =>
 
 const { isPhone } = useLayoutMode()
 
-// The panel resizes by dragging the handle on its top edge, on
-// every layout. On the phone the panel is a bottom sheet and the
-// drag settles into a snap stop; wider layouts keep the released
-// height, the way the chart pane's stack splits keep theirs. Both
-// can be dragged all the way down to the handle bar itself: that
-// is the minimized state, a resize outcome rather than a separate
-// collapse mode, and dragging or tapping the handle brings the
-// panel back. The snap is a max-height on the panel itself; the
-// content scrolls inside it, as it did under the old single cap.
-const _snap = ref<PanelSnap>("compact")
-const _customHeightPx = ref<number | undefined>(undefined)
-const _minimized = ref(false)
 const _panelEl = ref<HTMLElement | undefined>(undefined)
 const _handleEl = ref<HTMLElement | undefined>(undefined)
-const _dragging = ref(false)
-let _drag:
-  | {
-      startY: number
-      startHeight: number
-      headerHeightPx: number
-      lastHeightPx: number
-      moved: boolean
-    }
-  | undefined
-let _wasDragged = false
-
-const _isMinimized = computed(() =>
-  isPhone.value ? _snap.value === "minimized" : _minimized.value,
-)
-
-// A user-dragged height on the wider layouts caps the panel inline;
-// the phone's cap comes from its snap classes instead.
-const _panelStyle = computed(() =>
-  !isPhone.value && !_minimized.value && _customHeightPx.value !== undefined
-    ? { maxHeight: `${_customHeightPx.value}px` }
-    : undefined,
-)
-
-function headerHeightPx(): number {
-  return _handleEl.value?.offsetHeight ?? 24
-}
-
-function onHandlePointerDown(event: PointerEvent): void {
-  const el = _panelEl.value
-  if (!el || _drag !== undefined) {
-    return
-  }
-  const height = el.getBoundingClientRect().height
-  _drag = {
-    startY: event.clientY,
-    startHeight: height,
-    headerHeightPx: headerHeightPx(),
-    lastHeightPx: height,
-    moved: false,
-  }
-  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-  _dragging.value = true
-}
-
-function onHandlePointerMove(event: PointerEvent): void {
-  const drag = _drag
-  const el = _panelEl.value
-  if (!drag || !el) {
-    return
-  }
-  const delta = drag.startY - event.clientY
-  if (Math.abs(delta) > 6) {
-    drag.moved = true
-  }
-  if (!drag.moved) {
-    return
-  }
-  const next = clampPanelDragHeightPx(
-    drag.startHeight + delta,
-    window.innerHeight,
-    drag.headerHeightPx,
-  )
-  drag.lastHeightPx = next
-  el.style.maxHeight = `${Math.round(next)}px`
-  // A minimized panel has no visible body to grow, so the drag
-  // un-minimizes it live once it leaves the header's landing zone;
-  // otherwise the gesture would move nothing on screen until the
-  // pointer was released.
-  if (_isMinimized.value && !isMinimizedPanelHeight(next, drag.headerHeightPx)) {
-    if (isPhone.value) {
-      _snap.value = "compact"
-    } else {
-      _minimized.value = false
-    }
-  }
-}
-
-// Where a released drag leaves the panel: a snap stop on the
-// phone, the dragged height (or minimized, inside the header's
-// landing zone) on the wider layouts.
-function settleDrag(heightPx: number, headerPx: number): void {
-  if (isPhone.value) {
-    _snap.value = resolvePanelSnap(heightPx, window.innerHeight, headerPx)
-    return
-  }
-  if (isMinimizedPanelHeight(heightPx, headerPx)) {
-    _minimized.value = true
-    _customHeightPx.value = undefined
-    return
-  }
-  _minimized.value = false
-  _customHeightPx.value = Math.round(heightPx)
-}
-
-function onHandlePointerUp(): void {
-  const drag = _drag
-  const el = _panelEl.value
-  _drag = undefined
-  _dragging.value = false
-  if (!drag || !el) {
-    return
-  }
-  _wasDragged = drag.moved
-  if (!drag.moved) {
-    return
-  }
-  el.style.maxHeight = ""
-  settleDrag(drag.lastHeightPx, drag.headerHeightPx)
-  // When the settled height equals the one already bound, Vue sees
-  // no style change and would leave the cleared inline value gone;
-  // write the settled cap back so the panel keeps it.
-  if (!isPhone.value && !_minimized.value && _customHeightPx.value !== undefined) {
-    el.style.maxHeight = `${_customHeightPx.value}px`
-  }
-}
-
-function onHandleClick(): void {
-  // A drag ends in a click as well; only a clean tap toggles.
-  if (_wasDragged) {
-    _wasDragged = false
-    return
-  }
-  if (isPhone.value) {
-    _snap.value = _snap.value === "compact" ? "expanded" : "compact"
-    return
-  }
-  _minimized.value = !_minimized.value
-}
-
-const PANEL_KEY_STEP_PX = 8
-
-function onHandleKeydown(event: KeyboardEvent): void {
-  if (event.key === "Enter" || event.key === " ") {
-    event.preventDefault()
-    onHandleClick()
-    return
-  }
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
-    return
-  }
-  event.preventDefault()
-  if (isPhone.value) {
-    const stops: readonly PanelSnap[] = ["minimized", "compact", "expanded"]
-    const at = stops.indexOf(_snap.value)
-    const next = event.key === "ArrowUp" ? Math.min(stops.length - 1, at + 1) : Math.max(0, at - 1)
-    _snap.value = stops[next] ?? _snap.value
-    return
-  }
-  const el = _panelEl.value
-  if (!el) {
-    return
-  }
-  const headerPx = headerHeightPx()
-  // Stepping out of minimized starts above the landing zone: from
-  // the header itself one step would land back inside it and the
-  // panel could never grow by keyboard.
-  const current = _minimized.value
-    ? headerPx + PANEL_MINIMIZE_SLOP_PX
-    : el.getBoundingClientRect().height
-  const delta = event.key === "ArrowUp" ? PANEL_KEY_STEP_PX : -PANEL_KEY_STEP_PX
-  settleDrag(clampPanelDragHeightPx(current + delta, window.innerHeight, headerPx), headerPx)
-}
-
-function onHandleDblClick(): void {
-  // Double-click resets the wider layouts to the natural height,
-  // the chart pane handles' reset gesture.
-  if (isPhone.value) {
-    return
-  }
-  _minimized.value = false
-  _customHeightPx.value = undefined
-}
-
-const testerSelection = useTesterSelectionStore()
-
-// The chart blends out every governed strategy but the picked one,
-// so it needs the same resolved answer the panel renders — the
-// resolved key, not the raw stored pick, because a removed
-// strategy's pick falls back here first and the chart must follow
-// the fallback, not the stale key.
-// A standalone pick governs nothing on the chart: while it is the
-// active tester the chart shows every governed strategy again,
-// because blending follows the panel's pick and the standalone is
-// not one of the chart's strategies.
-watch(
-  () => {
-    const active = _activeTester.value
-    const standaloneActive = active?.standalone === true
-    return {
-      layoutId: props.layoutId,
-      strategyKeys: standaloneActive
-        ? []
-        : _testers.value.filter((tester) => !tester.standalone).map((tester) => tester.key),
-      activeStrategyKey: standaloneActive ? undefined : active?.key,
-    }
-  },
-  (state) => {
-    testerSelection.publish(state.layoutId, state.strategyKeys, state.activeStrategyKey)
-  },
-  { immediate: true },
-)
-
-// An unmounted panel governs nothing: with no entries there is no
-// tester pick on screen for the chart to follow.
-onBeforeUnmount(() => {
-  testerSelection.clear()
-})
+const {
+  snap: _snap,
+  customHeightPx: _customHeightPx,
+  minimized: _minimized,
+  dragging: _dragging,
+  isMinimized: _isMinimized,
+  panelStyle: _panelStyle,
+  onHandlePointerDown,
+  onHandlePointerMove,
+  onHandlePointerUp,
+  onHandleClick,
+  onHandleKeydown,
+  onHandleDblClick,
+} = usePanelResize(_panelEl, _handleEl, isPhone)
 
 // With a single section the panel is exactly what it was before
 // tabs: the section itself, no tab bar competing for the phone's
 // height.
 const _showTabs = computed(() => _sections.value.length > 1)
-
-// One chart strategy and nothing saved needs no picker: its tester
-// already heads itself with the strategy's name. The dropdown exists
-// for choosing between several, as in TradingView's tester.
-const _showStrategySelect = computed(() => _picker.value.showPicker)
 
 const _tabButtons = ref<(HTMLButtonElement | undefined)[]>([])
 
@@ -418,6 +212,25 @@ function bindTabButton(index: number, el: unknown): void {
 
 function selectSection(key: string): void {
   persistSelection({ ..._selection.value, sectionKey: key })
+}
+
+// A heading pick is the same stored selection the chart already
+// follows; the panel re-renders from the picked entry's stored
+// run, so switching strategies never re-runs one.
+function selectStrategy(key: string): void {
+  persistSelection({ ..._selection.value, strategyKey: key })
+}
+
+// The WFO workspace is a long form with its own run state; at the
+// sheet's compact snap (40dvh) only a slice of it shows and its
+// actions sit far below the fold, which reads as "the job cannot
+// be managed here". Opening WFO therefore raises the sheet to its
+// expanded stop, where the form and its sticky action bar have
+// room to work. The wider layouts have no snaps and ignore this.
+function onTesterWfoOpenChange(open: boolean): void {
+  if (open && isPhone.value) {
+    _snap.value = "expanded"
+  }
 }
 
 // The tables tabs are captioned with the view name alone, so the
@@ -449,32 +262,6 @@ function onTabKeydown(event: KeyboardEvent): void {
   }
   selectSection(target.key)
   _tabButtons.value[next]?.focus()
-}
-
-// The saved pick the parent is still running: once its standalone
-// entry lands in the entries, the pick becomes the stored selection
-// like any chart strategy's.
-const _pendingSavedKey = ref<string | undefined>(undefined)
-
-watch(_testers, (testers) => {
-  const pending = _pendingSavedKey.value
-  if (pending !== undefined && testers.some((tester) => tester.key === pending)) {
-    _pendingSavedKey.value = undefined
-    persistSelection({ ..._selection.value, strategyKey: pending })
-  }
-})
-
-function onStrategyChange(event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
-  if (_testers.value.some((tester) => tester.key === value)) {
-    persistSelection({ ..._selection.value, strategyKey: value })
-    return
-  }
-  const scriptId = scriptIdFromTesterKey(value)
-  if (scriptId !== undefined) {
-    _pendingSavedKey.value = value
-    emit("pickSaved", scriptId)
-  }
 }
 </script>
 
@@ -525,7 +312,7 @@ function onStrategyChange(event: Event): void {
         :ref="(el) => bindTabButton(index, el)"
         type="button"
         role="tab"
-        class="flex min-h-8 min-w-0 items-center gap-1 rounded border px-2 py-1 text-[12px] outline-none focus:border-accent"
+        class="flex min-h-8 min-w-0 items-center gap-1 rounded border px-2 py-1 text-label outline-none focus:border-accent"
         :class="
           section.key === _activeSectionKey
             ? 'border-accent bg-surface-muted text-fg'
@@ -545,64 +332,42 @@ function onStrategyChange(event: Event): void {
       </button>
     </div>
     <template v-if="_activeSection?.kind === 'tester'">
-      <div v-if="_showStrategySelect" class="flex items-center gap-2">
-        <span class="text-[12px] text-muted" aria-hidden="true">{{
-          t("pine.panel.strategy")
-        }}</span>
-        <select
-          :value="_activeTester?.key"
-          data-testid="tester-strategy-select"
-          :aria-label="t('pine.panel.activeStrategy')"
-          class="h-8 min-w-0 rounded-md border border-border bg-surface-muted px-1.5 py-0 text-[13px] text-fg"
-          @change="onStrategyChange"
-        >
-          <template v-if="_picker.savedOptions.length > 0">
-            <optgroup v-if="_picker.chartOptions.length > 0" :label="t('pine.panel.onChart')">
-              <option v-for="option in _picker.chartOptions" :key="option.key" :value="option.key">
-                {{ option.name }}
-              </option>
-            </optgroup>
-            <optgroup :label="t('pine.panel.savedScripts')">
-              <option v-for="option in _picker.savedOptions" :key="option.key" :value="option.key">
-                {{ option.name }}
-              </option>
-            </optgroup>
-          </template>
-          <option
-            v-for="option in _picker.chartOptions"
-            v-else
-            :key="option.key"
-            :value="option.key"
-          >
-            {{ option.name }}
-          </option>
-        </select>
-      </div>
-      <p
-        v-if="props.standaloneNote"
-        class="text-[12px] text-muted"
-        data-testid="tester-standalone-note"
-      >
-        {{ props.standaloneNote }}
-      </p>
-      <p v-else-if="!_activeTester" class="text-[12px] text-muted" data-testid="tester-picker-hint">
-        {{ t("pine.panel.pickerHint") }}
-      </p>
       <StrategyTester
         v-if="_activeTester"
         :heading="_activeTester.name"
+        :strategies="_strategyOptions"
+        :active-strategy-key="_activeTester.key"
         :result="_activeTester.result"
         :candles="_activeTester.candles"
         :timeframe="_activeTester.timeframe"
         :symbol-id="_activeTester.symbolId"
         :source="_activeTester.source"
-        :tester-range="
-          _activeTester.standalone ? undefined : (_activeTester.testerRange ?? DEFAULT_TESTER_RANGE)
-        "
+        :tester-range="_activeTester.testerRange ?? DEFAULT_TESTER_RANGE"
         :tester-properties="_activeTester.testerProperties"
+        :coverage="_activeTester.coverage"
+        :script-source="_activeTester.scriptSource"
+        :symbol="_activeTester.symbol"
+        :wfo-config="_activeTester.standalone ? undefined : _activeTester.wfoConfig"
+        :wfo-result-summary="_activeTester.standalone ? undefined : _activeTester.wfoResultSummary"
         @range-change="emit('testerRangeChange', _activeTester.key, $event)"
         @properties-change="emit('testerPropertiesChange', _activeTester.key, $event)"
+        @trade-select="emit('testerTradeSelect', _activeTester.key, $event)"
+        @strategy-change="selectStrategy"
+        @wfo-config-change="emit('testerWfoConfigChange', _activeTester.key, $event)"
+        @wfo-result-summary-change="emit('testerWfoResultSummaryChange', _activeTester.key, $event)"
+        @wfo-open-change="onTesterWfoOpenChange"
       />
+      <!-- Every strategy on the chart is eye-hidden: the tester
+           shows this empty state instead of a stale run of a
+           strategy the user just hid, or vanishing altogether. -->
+      <section
+        v-else-if="_allTestersHidden"
+        class="flex min-w-0 items-center gap-2 rounded-[var(--radius-card)] border border-border bg-surface p-3 text-label text-muted"
+        data-testid="tester-all-hidden"
+      >
+        <PhEyeSlash :size="16" aria-hidden="true" class="shrink-0" />
+        <p>{{ t("tester.allHidden") }}</p>
+      </section>
     </template>
     <PineTables
       v-else-if="_activeSection?.kind === 'tables' && _activeTables"
@@ -617,12 +382,13 @@ function onStrategyChange(event: Event): void {
    resizes the panel on every layout, and all that remains visible
    of it in the minimized state. It follows the chart pane resize
    handles' shape (a centred grip that lights up on hover, focus
-   and drag); the visible grip stays slim while the full row is
-   the grab area, so the bar reads quiet but is easy to catch.
+   and drag); the bar is 16px — the full row is the grab area and a
+   tap toggles the snap, so the slim bar stays easy to catch while
+   it costs the phone layout as little height as a header can.
    touch-action stays off so a drag is never stolen by scrolling. */
 .panel-resize-handle {
   display: flex;
-  height: 24px;
+  height: 16px;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -633,8 +399,8 @@ function onStrategyChange(event: Event): void {
 }
 
 .panel-resize-grip {
-  width: 32px;
-  height: 3px;
+  width: 24px;
+  height: 2px;
   border-radius: 999px;
   background: var(--color-border);
 }
@@ -678,6 +444,16 @@ function onStrategyChange(event: Event): void {
     gap: 4px;
     max-height: 40dvh;
     overflow-y: auto;
+    /* The sheet scrolls vertically only. With overflow-y: auto
+       the x axis would otherwise compute to auto as well, making
+       the sheet a two-axis scroll container: any content a few
+       pixels too wide (the tester header was ~70px over) could
+       then be left horizontally scrolled by a sideways pan or a
+       focus scroll-into-view, rendering the whole panel shifted
+       left with its left edge clipped (Simon's 2026-12-30
+       screenshot). Clipping the x axis means no scrollLeft state
+       can exist or be restored here. */
+    overflow-x: clip;
   }
 
   .bottom-panel[data-snap="expanded"] {

@@ -19,14 +19,32 @@ export function toPineTimeframe(timeframe: string): string | undefined {
   switch (timeframe) {
     case "1m":
       return "1"
+    case "3m":
+      return "3"
+    case "5m":
+      return "5"
     case "15m":
       return "15"
+    case "30m":
+      return "30"
     case "1h":
       return "60"
+    case "2h":
+      return "120"
+    case "3h":
+      return "180"
     case "4h":
       return "240"
+    case "6h":
+      return "360"
+    case "12h":
+      return "720"
     case "1d":
       return "D"
+    case "1w":
+      return "W"
+    case "1M":
+      return "M"
     default:
       return undefined
   }
@@ -397,6 +415,33 @@ export const pineOpenPositionViewSchema = z.object({
   entryPrice: z.number().optional(),
 })
 
+/** One security series the host fetched for a run, keyed exactly as the script asked for it. */
+export interface PineHostSecurity {
+  /** The symbol spelling the script requested ("NASDAQ:AAPL"), not the app's symbol id. */
+  readonly symbol: string
+  /** The Pine timeframe spelling the script requested ("D", "240"). */
+  readonly timeframe: string
+  readonly candles: readonly PineCandle[]
+}
+
+/** Samples for one `request.currency_rate(from, to)` pair: day-start ms + rate. */
+export interface PineHostCurrencyRate {
+  readonly from: string
+  readonly to: string
+  readonly samples: readonly { readonly time: number; readonly value: number }[]
+}
+
+/**
+ * Data a host fetched on a script's behalf. The engine can only
+ * answer `request.*` calls from what the host supplies; a run
+ * without host data computes those calls as `na` (securities) or
+ * fails (the request-data family — see pine-host-data.ts).
+ */
+export interface PineHostData {
+  readonly securities?: readonly PineHostSecurity[]
+  readonly currencyRates?: readonly PineHostCurrencyRate[]
+}
+
 export interface PineRunRequest {
   readonly protocolVersion: number
   readonly source: string
@@ -404,6 +449,12 @@ export interface PineRunRequest {
   /** Pine timeframe spelling ("60", "D", ...), already mapped. */
   readonly timeframe: string
   readonly candles: readonly PineCandle[]
+  /**
+   * Host-supplied data for the script's `request.*` calls, fetched by
+   * a two-pass host after a first run reported what was missing.
+   * Absent on first passes and on hosts that cannot fetch.
+   */
+  readonly hostData?: PineHostData
   /** Input overrides by engine input id; absent keys keep script defaults. */
   readonly inputs: Readonly<Record<string, PineInputValue>>
   /**
@@ -417,6 +468,13 @@ export interface PineRunRequest {
    * import libraries fail compile with the engine's own message.
    */
   readonly libraries?: Readonly<Record<string, string>>
+  /**
+   * Lean projection for batch consumers (walk-forward): the result
+   * carries trades, equity, summary, inputs, properties and errors
+   * only — no series, fills, drawings, tables or logs cross the wire.
+   * The engine computes identically; only the projection shrinks.
+   */
+  readonly lean?: boolean
 }
 
 export type PineWorkerRequest =

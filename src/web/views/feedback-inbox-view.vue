@@ -41,8 +41,8 @@ onMounted(() => {
     <div class="mx-auto flex w-full max-w-[900px] flex-col gap-3">
       <header class="flex min-h-11 items-center gap-2">
         <PhChatText :size="20" aria-hidden="true" class="text-accent" />
-        <h2 class="text-base font-semibold">{{ t("feedback.inbox.title") }}</h2>
-        <span class="text-xs text-muted">{{ t("feedback.inbox.newestFirst") }}</span>
+        <h2 class="text-title font-semibold">{{ t("feedback.inbox.title") }}</h2>
+        <span class="text-label text-muted">{{ t("feedback.inbox.newestFirst") }}</span>
         <span class="flex-1" />
         <AppButton
           :icon="PhX"
@@ -51,10 +51,13 @@ onMounted(() => {
           @click="emit('close')"
         />
       </header>
-      <p v-if="feedback.inboxError" class="text-sm text-danger" role="alert">
+      <p v-if="feedback.inboxError" class="text-body text-danger" role="alert">
         {{ feedback.inboxError }}
       </p>
-      <p v-else-if="!feedback.inboxBusy && feedback.inbox.length === 0" class="text-sm text-muted">
+      <p
+        v-else-if="!feedback.inboxBusy && feedback.inbox.length === 0"
+        class="text-body text-muted"
+      >
         {{ t("feedback.inbox.empty") }}
       </p>
       <article
@@ -63,13 +66,13 @@ onMounted(() => {
         class="flex flex-col gap-1 rounded-md border border-border bg-surface p-3"
         data-testid="feedback-inbox-entry"
       >
-        <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
+        <div class="flex flex-wrap items-center gap-2 text-label text-muted">
           <span class="font-semibold text-fg">{{ categoryLabel(entry.category) }}</span>
           <span>{{ entry.email ?? t("feedback.inbox.noEmail") }}</span>
           <span class="flex-1" />
           <span>{{ formatCreatedAt(entry.createdAt) }}</span>
         </div>
-        <p class="text-sm whitespace-pre-wrap">{{ entry.message }}</p>
+        <p class="text-body whitespace-pre-wrap">{{ entry.message }}</p>
       </article>
       <AppButton
         v-if="feedback.inboxHasMore"

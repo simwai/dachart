@@ -1,13 +1,6 @@
 // Anchors convert to pixels at draw time, never earlier: the price and
 // time scales move under the drawings. buildGraphicsItems stays pure so
 // it is testable without a chart.
-import type {
-  IChartApiBase,
-  ISeriesApi,
-  ISeriesPrimitive,
-  SeriesAttachedParameter,
-  Time,
-} from "lightweight-charts"
 
 import { z } from "zod"
 
@@ -17,7 +10,7 @@ import type {
   PineFillView,
   PineSeriesView,
 } from "../../shared/pine.js"
-import { placeMarkerParts, placeTags, type MarkerParts, type TagBox } from "./tag-collision.js"
+import { readableTextOn } from "./label-contrast.js"
 
 const polylinePointsSchema = z.array(z.unknown())
 const polylinePointSchema = z.record(z.string(), z.unknown())
@@ -52,6 +45,8 @@ export type GraphicsItem =
       readonly price2: number
       readonly background: string
       readonly border: string
+      readonly extendLeft: boolean
+      readonly extendRight: boolean
     }
   | { readonly kind: "band"; readonly time: number; readonly color: string }
   | {
@@ -81,11 +76,11 @@ export type GraphicsItem =
       readonly sizePx: number
     }
   | {
-      // A strategy fill's glyph, anchored to a price of its own (the
-      // invisible smoothed close at its bar) rather than to a bar
-      // extreme: the chart library's marker layer can only sit above
-      // or below a whole bar, so trade glyphs ride this primitive,
-      // where the anchor is exact.
+      // A strategy fill's glyph, anchored to a price of its own (its
+      // bar's extreme) rather than to the whole bar: the chart
+      // library's marker layer can only sit above or below a whole
+      // bar, so trade glyphs ride this primitive, where the anchor
+      // is exact.
       readonly kind: "tradeGlyph"
       readonly time: number
       readonly price: number
@@ -95,18 +90,18 @@ export type GraphicsItem =
     }
   | {
       // A strategy fill drawn as one marker: the glyph (arrow or
-      // circle) anchored to the invisible smoothed close at its bar,
-      // floating on the trade's side of that line -- below it for a
-      // long, above it for a short, entries and exits alike -- with
-      // its text tag riding past the glyph on the same side. Glyph
-      // and tag place separately (the glyph first, the tag riding
-      // it), so a tag collision never drags the glyph off the line
-      // and a dense cluster's tags step by tag heights instead of
-      // whole marker heights; the tag's box never reaches into the
-      // price axis: its left edge is clamped to the plot area.
+      // circle) anchored to its own bar's extreme -- entries floating
+      // outside the bar on the trade's side (below its low for a
+      // long, above its high for a short), exits on the opposite
+      // side -- with its text tag riding past the glyph on the same
+      // side. The glyph is exempt from placement and sits exactly at
+      // its anchor; only the tag is placed, stepping outward from
+      // beside the glyph until it finds a free slot, so a fill never
+      // loses its name to density; the tag's box never reaches into
+      // the price axis: its left edge is clamped to the plot area.
       readonly kind: "tradeMarker"
       readonly time: number
-      /** The invisible smoothed close the glyph anchors to. */
+      /** The fill bar's extreme the glyph anchors to. */
       readonly price: number
       readonly placement: "above" | "below"
       readonly shape: "arrowUp" | "arrowDown" | "circle"
@@ -115,6 +110,12 @@ export type GraphicsItem =
       readonly text: string
       readonly textColor: string
       readonly sizePx: number
+      /**
+       * The marker belongs to the trade the user last jumped to:
+       * it places before the surrounding markers and paints after
+       * them, so the jump's landing point always carries its tag.
+       */
+      readonly priority?: boolean
     }
 
 const DEFAULT_COLOR = "#787b86"
@@ -131,14 +132,42 @@ export function pineTextSizePx(size: string | undefined): number {
   return LABEL_SIZE_PX[size ?? "normal"] ?? 10
 }
 
+/**
+ * The top of a Pine drawing label's box, or null when the label must
+ * not paint at all. A script label is locked to its anchor:
+ * TradingView runs no de-collision pass over script labels, so the
+ * box sits at the anchor's own position and overlapping labels paint
+ * over each other in creation order. An anchor outside the visible
+ * price range culls the label — the price scale extrapolates a
+ * coordinate for it beyond the pane, and clamping that back inside
+ * dragged off-range labels onto the pane's edge (the "Break Sup"
+ * ghost under the legend). Only an anchor just inside the range
+ * keeps the near-edge clamp, so a label whose box would spill a few
+ * px past the edge still reads whole.
+ */
+export function labelTopAtAnchor(
+  anchorY: number,
+  offsetY: number,
+  boxHeight: number,
+  mediaHeight: number,
+): number | null {
+  if (anchorY < 0 || anchorY > mediaHeight) {
+    return null
+  }
+  return Math.min(
+    Math.max(anchorY + offsetY - boxHeight / 2, 0),
+    Math.max(mediaHeight - boxHeight, 0),
+  )
+}
+
 // Trade glyph geometry: the glyph floats this far off its anchor, and
 // a tag on the same side starts past TRADE_GLYPH_CLEARANCE_PX so the
 // two never paint over each other.
-const GLYPH_GAP_PX = 3
-const GLYPH_HEIGHT_PX = 9
-const GLYPH_WIDTH_PX = 9
-const GLYPH_CIRCLE_RADIUS_PX = 3.5
-const TAG_GAP_PX = 2
+export const GLYPH_GAP_PX = 3
+export const GLYPH_HEIGHT_PX = 9
+export const GLYPH_WIDTH_PX = 9
+export const GLYPH_CIRCLE_RADIUS_PX = 3.5
+export const TAG_GAP_PX = 2
 export const TRADE_GLYPH_CLEARANCE_PX = GLYPH_GAP_PX + GLYPH_HEIGHT_PX + 2
 
 function asNumber(value: unknown): number | undefined {
@@ -219,13 +248,14 @@ export function buildGraphicsItems(
       const y = asNumber(props["y"])
       const time = x !== undefined ? xToSeconds(x, xloc, candles) : undefined
       if (time !== undefined && y !== undefined) {
+        const color = asString(props["color"]) ?? DEFAULT_COLOR
         items.push({
           kind: "label",
           time,
           price: y,
           text: (asString(props["text"]) ?? "").slice(0, 48),
-          color: asString(props["color"]) ?? DEFAULT_COLOR,
-          textColor: asString(props["textcolor"]) ?? "#ffffff",
+          color,
+          textColor: asString(props["textcolor"]) ?? readableTextOn(color),
           style: asString(props["style"]) ?? "label_down",
           sizePx: pineTextSizePx(asString(props["size"])),
         })
@@ -235,8 +265,21 @@ export function buildGraphicsItems(
       const y1 = asNumber(props["y1"]) ?? asNumber(props["top"])
       const x2 = asNumber(props["x2"]) ?? asNumber(props["right"])
       const y2 = asNumber(props["y2"]) ?? asNumber(props["bottom"])
-      const t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined
-      const t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined
+      const extend = asString(props["extend"]) ?? "none"
+      const extendLeft = extend === "left" || extend === "both"
+      const extendRight = extend === "right" || extend === "both"
+      let t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined
+      let t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined
+      // An extended side's anchor may sit outside the loaded bars —
+      // channel boxes anchor their right edge one bar past the last
+      // bar — where no candle time exists. Clamp that side to the
+      // edge bar; the renderer extends from there to the plot edge.
+      if (t1 === undefined && extendLeft && candles.length > 0) {
+        t1 = (candles[0] as PineCandle).time / 1000
+      }
+      if (t2 === undefined && extendRight && candles.length > 0) {
+        t2 = (candles[candles.length - 1] as PineCandle).time / 1000
+      }
       if (t1 !== undefined && t2 !== undefined && y1 !== undefined && y2 !== undefined) {
         items.push({
           kind: "box",
@@ -246,6 +289,8 @@ export function buildGraphicsItems(
           price2: y2,
           background: asString(props["bgcolor"]) ?? asString(props["color"]) ?? DEFAULT_COLOR,
           border: asString(props["border_color"]) ?? DEFAULT_COLOR,
+          extendLeft,
+          extendRight,
         })
       }
     } else if (drawing.kind === "polyline") {
@@ -333,470 +378,4 @@ export interface GraphicsStore {
   items: readonly GraphicsItem[]
   /** Bar open times in epoch seconds, for the fill/band stroke pitch. */
   barTimesSec: readonly number[]
-}
-
-interface PrimitiveOwner {
-  readonly store: GraphicsStore
-  chart: IChartApiBase<Time> | undefined
-  series: ISeriesApi<"Candlestick"> | undefined
-  requestUpdate: (() => void) | undefined
-}
-
-class GraphicsRenderer {
-  private readonly _owner: PrimitiveOwner
-  private readonly _layer: "bottom" | "top"
-
-  constructor(owner: PrimitiveOwner, layer: "bottom" | "top") {
-    this._owner = owner
-    this._layer = layer
-  }
-
-  draw(target: {
-    useMediaCoordinateSpace: (
-      callback: (scope: {
-        context: CanvasRenderingContext2D
-        mediaSize: { width: number; height: number }
-      }) => void,
-    ) => void
-  }): void {
-    const { chart, series, store } = this._owner
-    if (!chart || !series) {
-      return
-    }
-    const timeScale = chart.timeScale()
-    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
-      const toX = (time: number): number | null => timeScale.timeToCoordinate(time as Time)
-      const toY = (price: number): number | null => series.priceToCoordinate(price)
-      // The media space spans the whole pane including the price
-      // axes, so a tag centred on a bar near the edge would paint
-      // over the axis labels. Tag boxes clamp to the plot area
-      // between the two axes instead.
-      const plotLeft = chart.priceScale("left").width()
-      const plotRight = Math.max(plotLeft, mediaSize.width - chart.priceScale("right").width())
-      const clampTagLeft = (centerX: number, width: number): number =>
-        Math.min(Math.max(centerX - width / 2, plotLeft), Math.max(plotRight - width, plotLeft))
-      // Bar pitch (fill strokes and bands are one bar wide) from the
-      // first two bar times; falls back to a thin stroke when unknown.
-      let pitch = 3
-      const [t0, t1] = store.barTimesSec
-      if (t0 !== undefined && t1 !== undefined) {
-        const x0 = toX(t0)
-        const x1 = toX(t1)
-        if (x0 !== null && x1 !== null && x1 > x0) {
-          pitch = x1 - x0
-        }
-      }
-      ctx.save()
-      // Tags are collected during the pass and painted after it, once
-      // placeTags has de-collided their boxes; everything else paints
-      // in place. Trade markers collect the same way: glyph and tag
-      // place as separate parts through placeMarkerParts.
-      const tagJobs: { box: TagBox; paint: (top: number) => void }[] = []
-      const markerJobs: {
-        parts: MarkerParts
-        paint: (glyphOffsetPx: number, tagOffsetPx: number, showTag: boolean) => void
-      }[] = []
-      for (const item of store.items) {
-        if (this._layer === "bottom" && item.kind !== "band" && item.kind !== "fill") {
-          continue
-        }
-        if (this._layer === "top" && (item.kind === "band" || item.kind === "fill")) {
-          continue
-        }
-        if (item.kind === "band") {
-          const x = toX(item.time)
-          if (x === null || x < -50 || x > mediaSize.width + 50) {
-            continue
-          }
-          ctx.fillStyle = item.color
-          ctx.fillRect(x - pitch / 2, 0, Math.max(pitch, 1), mediaSize.height)
-        } else if (item.kind === "fill") {
-          const x = toX(item.time)
-          const y1 = toY(item.price1)
-          const y2 = toY(item.price2)
-          if (x === null || y1 === null || y2 === null || x < -50 || x > mediaSize.width + 50) {
-            continue
-          }
-          ctx.strokeStyle = item.color
-          ctx.lineWidth = Math.max(pitch, 1)
-          ctx.beginPath()
-          ctx.moveTo(x, y1)
-          ctx.lineTo(x, y2)
-          ctx.stroke()
-        } else if (item.kind === "line") {
-          const x1 = toX(item.time1)
-          const y1 = toY(item.price1)
-          const x2 = toX(item.time2)
-          const y2 = toY(item.price2)
-          if (x1 === null || y1 === null || x2 === null || y2 === null) {
-            continue
-          }
-          if (Math.max(x1, x2) < -50 || Math.min(x1, x2) > mediaSize.width + 50) {
-            continue
-          }
-          ctx.strokeStyle = item.color
-          ctx.lineWidth = item.width
-          ctx.setLineDash(item.dashed ? [5, 4] : [])
-          ctx.beginPath()
-          ctx.moveTo(x1, y1)
-          if (item.extendRight && x2 !== x1) {
-            const slope = (y2 - y1) / (x2 - x1)
-            ctx.lineTo(mediaSize.width, y1 + slope * (mediaSize.width - x1))
-          } else {
-            ctx.lineTo(x2, y2)
-          }
-          ctx.stroke()
-          ctx.setLineDash([])
-        } else if (item.kind === "box") {
-          const x1 = toX(item.time1)
-          const y1 = toY(item.price1)
-          const x2 = toX(item.time2)
-          const y2 = toY(item.price2)
-          if (x1 === null || y1 === null || x2 === null || y2 === null) {
-            continue
-          }
-          const left = Math.min(x1, x2)
-          const top = Math.min(y1, y2)
-          ctx.fillStyle = item.background
-          ctx.fillRect(left, top, Math.abs(x2 - x1), Math.abs(y2 - y1))
-          ctx.strokeStyle = item.border
-          ctx.lineWidth = 1
-          ctx.strokeRect(left, top, Math.abs(x2 - x1), Math.abs(y2 - y1))
-        } else if (item.kind === "label") {
-          if (item.text.length === 0) {
-            continue
-          }
-          const x = toX(item.time)
-          const y = toY(item.price)
-          if (x === null || y === null || x < -60 || x > mediaSize.width + 60) {
-            continue
-          }
-          ctx.font = `${item.sizePx}px sans-serif`
-          const width = ctx.measureText(item.text).width + 8
-          const height = item.sizePx + 6
-          const offsetY = item.style.includes("up")
-            ? height / 2 + 4
-            : item.style.includes("down")
-              ? -height / 2 - 4
-              : 0
-          // A label anchored near a pane edge would paint past the
-          // canvas and clip mid-text; slide its box back inside the
-          // plot area.
-          const left = clampTagLeft(x, width)
-          const top = Math.min(
-            Math.max(y + offsetY - height / 2, 0),
-            Math.max(mediaSize.height - height, 0),
-          )
-          tagJobs.push({
-            box: { left, top, width, height },
-            paint: (placedTop: number) => {
-              ctx.fillStyle = item.color
-              ctx.beginPath()
-              ctx.roundRect(left, placedTop, width, height, 3)
-              ctx.fill()
-              ctx.fillStyle = item.textColor
-              ctx.textAlign = "center"
-              ctx.textBaseline = "middle"
-              ctx.fillText(item.text, left + width / 2, placedTop + height / 2 + 0.5)
-            },
-          })
-        } else if (item.kind === "markerLabel") {
-          if (item.text.length === 0) {
-            continue
-          }
-          const x = toX(item.time)
-          if (x === null || x < -60 || x > mediaSize.width + 60) {
-            continue
-          }
-          ctx.font = `${item.sizePx}px sans-serif`
-          const width = ctx.measureText(item.text).width + 8
-          const height = item.sizePx + 6
-          let centerY: number
-          if (item.placement === "top") {
-            centerY = height / 2 + 2
-          } else if (item.placement === "bottom") {
-            centerY = mediaSize.height - height / 2 - 2
-          } else {
-            if (item.price === undefined) {
-              continue
-            }
-            const y = toY(item.price)
-            if (y === null) {
-              continue
-            }
-            const gap = item.gapPx ?? 4
-            centerY =
-              item.placement === "above"
-                ? y - height / 2 - gap
-                : item.placement === "below"
-                  ? y + height / 2 + gap
-                  : y
-          }
-          const left = clampTagLeft(x, width)
-          const top = Math.min(
-            Math.max(centerY - height / 2, 0),
-            Math.max(mediaSize.height - height, 0),
-          )
-          tagJobs.push({
-            box: { left, top, width, height },
-            paint: (placedTop: number) => {
-              ctx.fillStyle = item.color
-              ctx.beginPath()
-              ctx.roundRect(left, placedTop, width, height, 3)
-              ctx.fill()
-              ctx.fillStyle = item.textColor
-              ctx.textAlign = "center"
-              ctx.textBaseline = "middle"
-              ctx.fillText(item.text, left + width / 2, placedTop + height / 2 + 0.5)
-            },
-          })
-        } else if (item.kind === "tradeGlyph") {
-          const x = toX(item.time)
-          const y = toY(item.price)
-          if (x === null || y === null || x < -60 || x > mediaSize.width + 60) {
-            continue
-          }
-          ctx.fillStyle = item.color
-          ctx.beginPath()
-          if (item.shape === "circle") {
-            const centerY =
-              item.placement === "above"
-                ? y - GLYPH_GAP_PX - GLYPH_CIRCLE_RADIUS_PX
-                : y + GLYPH_GAP_PX + GLYPH_CIRCLE_RADIUS_PX
-            ctx.arc(x, centerY, GLYPH_CIRCLE_RADIUS_PX, 0, Math.PI * 2)
-          } else if (item.shape === "arrowUp") {
-            // The tip points at the anchor, the body floats below it.
-            const tipY = y + GLYPH_GAP_PX
-            ctx.moveTo(x, tipY)
-            ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
-            ctx.lineTo(x + GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
-            ctx.closePath()
-          } else {
-            const tipY = y - GLYPH_GAP_PX
-            ctx.moveTo(x, tipY)
-            ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY - GLYPH_HEIGHT_PX)
-            ctx.lineTo(x + GLYPH_WIDTH_PX / 2, tipY - GLYPH_HEIGHT_PX)
-            ctx.closePath()
-          }
-          ctx.fill()
-        } else if (item.kind === "tradeMarker") {
-          const x = toX(item.time)
-          const anchorY = toY(item.price)
-          if (x === null || anchorY === null || x < plotLeft - 40 || x > plotRight + 40) {
-            continue
-          }
-          const below = item.placement === "below"
-          // Glyph geometry, matching the tradeGlyph shapes: an
-          // arrow's tip points at the anchor from its own side (an
-          // up arrow floats below it, a down arrow above), a circle
-          // floats just off the anchor on its placement side.
-          let glyphTop: number
-          let glyphHeight: number
-          if (item.shape === "circle") {
-            glyphHeight = GLYPH_CIRCLE_RADIUS_PX * 2
-            glyphTop = below ? anchorY + GLYPH_GAP_PX : anchorY - GLYPH_GAP_PX - glyphHeight
-          } else if (item.shape === "arrowUp") {
-            glyphHeight = GLYPH_HEIGHT_PX
-            glyphTop = anchorY + GLYPH_GAP_PX
-          } else {
-            glyphHeight = GLYPH_HEIGHT_PX
-            glyphTop = anchorY - GLYPH_GAP_PX - glyphHeight
-          }
-          const glyphLeft = x - GLYPH_WIDTH_PX / 2
-          // The tag rides past the glyph on the same side, centred on
-          // the bar but clamped into the plot area.
-          let tagLeft = 0
-          let tagTop = 0
-          let tagWidth = 0
-          let tagHeight = 0
-          const hasTag = item.text.length > 0
-          if (hasTag) {
-            ctx.font = `${item.sizePx}px sans-serif`
-            tagWidth = ctx.measureText(item.text).width + 8
-            tagHeight = item.sizePx + 6
-            tagLeft = clampTagLeft(x, tagWidth)
-            tagTop = below ? glyphTop + glyphHeight + TAG_GAP_PX : glyphTop - TAG_GAP_PX - tagHeight
-          }
-          // The marker as a whole (glyph plus tag) slides into the
-          // pane when it would spill past the top or bottom edge, so
-          // an edge bar's marker stays whole; placement then works
-          // from the slid base boxes, glyph and tag separately.
-          const rawTop = hasTag ? Math.min(glyphTop, tagTop) : glyphTop
-          const rawBottom = hasTag
-            ? Math.max(glyphTop + glyphHeight, tagTop + tagHeight)
-            : glyphTop + glyphHeight
-          const unitHeight = rawBottom - rawTop
-          const unitTop = Math.min(Math.max(rawTop, 0), Math.max(mediaSize.height - unitHeight, 0))
-          const clampShift = unitTop - rawTop
-          const parts: MarkerParts = hasTag
-            ? {
-                glyph: {
-                  left: glyphLeft,
-                  top: glyphTop + clampShift,
-                  width: GLYPH_WIDTH_PX,
-                  height: glyphHeight,
-                },
-                tag: {
-                  left: tagLeft,
-                  top: tagTop + clampShift,
-                  width: tagWidth,
-                  height: tagHeight,
-                },
-                direction: below ? 1 : -1,
-              }
-            : {
-                glyph: {
-                  left: glyphLeft,
-                  top: glyphTop + clampShift,
-                  width: GLYPH_WIDTH_PX,
-                  height: glyphHeight,
-                },
-                direction: below ? 1 : -1,
-              }
-          markerJobs.push({
-            parts,
-            paint: (glyphOffsetPx: number, tagOffsetPx: number, showTag: boolean) => {
-              const dy = clampShift + glyphOffsetPx
-              ctx.fillStyle = item.color
-              ctx.beginPath()
-              if (item.shape === "circle") {
-                ctx.arc(
-                  x,
-                  glyphTop + dy + GLYPH_CIRCLE_RADIUS_PX,
-                  GLYPH_CIRCLE_RADIUS_PX,
-                  0,
-                  Math.PI * 2,
-                )
-              } else if (item.shape === "arrowUp") {
-                const tipY = glyphTop + dy
-                ctx.moveTo(x, tipY)
-                ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
-                ctx.lineTo(x + GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
-                ctx.closePath()
-              } else {
-                const tipY = glyphTop + dy + GLYPH_HEIGHT_PX
-                ctx.moveTo(x, tipY)
-                ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY - GLYPH_HEIGHT_PX)
-                ctx.lineTo(x + GLYPH_WIDTH_PX / 2, tipY - GLYPH_HEIGHT_PX)
-                ctx.closePath()
-              }
-              ctx.fill()
-              if (showTag && hasTag) {
-                const top = tagTop + clampShift + tagOffsetPx
-                ctx.fillStyle = item.color
-                ctx.beginPath()
-                ctx.roundRect(tagLeft, top, tagWidth, tagHeight, 3)
-                ctx.fill()
-                ctx.fillStyle = item.textColor
-                ctx.textAlign = "center"
-                ctx.textBaseline = "middle"
-                ctx.fillText(item.text, tagLeft + tagWidth / 2, top + tagHeight / 2 + 0.5)
-              }
-            },
-          })
-        }
-      }
-      // Trade markers place first: their placed glyph and tag boxes
-      // become obstacles for the tag pass, so a script label never
-      // paints over a marker.
-      let markerBoxes: TagBox[] = []
-      if (markerJobs.length > 0) {
-        const placements = placeMarkerParts(
-          markerJobs.map((job) => job.parts),
-          mediaSize.height,
-        )
-        markerBoxes = markerJobs.flatMap((job, index) => {
-          const placement = placements[index]
-          if (!placement) {
-            return []
-          }
-          const boxes: TagBox[] = [
-            { ...job.parts.glyph, top: job.parts.glyph.top + placement.glyphOffsetPx },
-          ]
-          if (job.parts.tag && placement.tagVisible) {
-            boxes.push({ ...job.parts.tag, top: job.parts.tag.top + placement.tagOffsetPx })
-          }
-          return boxes
-        })
-        markerJobs.forEach((job, index) => {
-          const placement = placements[index]
-          if (placement) {
-            job.paint(placement.glyphOffsetPx, placement.tagOffsetPx, placement.tagVisible)
-          }
-        })
-      }
-      if (tagJobs.length > 0) {
-        const placed = placeTags(
-          tagJobs.map((job) => job.box),
-          mediaSize.height,
-          markerBoxes,
-        )
-        tagJobs.forEach((job, index) => {
-          const placement = placed[index]
-          if (placement?.visible) {
-            job.paint(placement.top)
-          }
-        })
-      }
-      ctx.restore()
-    })
-  }
-}
-
-class GraphicsPaneView {
-  private readonly _renderer: GraphicsRenderer
-  private readonly _layer: "bottom" | "top"
-
-  constructor(owner: PrimitiveOwner, layer: "bottom" | "top") {
-    this._renderer = new GraphicsRenderer(owner, layer)
-    this._layer = layer
-  }
-
-  zOrder(): "bottom" | "top" {
-    return this._layer
-  }
-
-  renderer(): GraphicsRenderer {
-    return this._renderer
-  }
-}
-
-/**
- * One script-graphics primitive for one layer ("bottom": bands + fills,
- * under the candles; "top": lines, boxes, labels, over them).
- */
-export class ScriptGraphicsPrimitive implements ISeriesPrimitive {
-  private readonly _owner: PrimitiveOwner
-  private readonly _layer: "bottom" | "top"
-  private _paneView: GraphicsPaneView | undefined
-
-  constructor(store: GraphicsStore, layer: "bottom" | "top") {
-    this._owner = { store, chart: undefined, series: undefined, requestUpdate: undefined }
-    this._layer = layer
-  }
-
-  attached(param: SeriesAttachedParameter<Time>): void {
-    this._owner.chart = param.chart
-    this._owner.series = param.series as ISeriesApi<"Candlestick">
-    this._owner.requestUpdate = param.requestUpdate
-    this._paneView = new GraphicsPaneView(this._owner, this._layer)
-  }
-
-  detached(): void {
-    this._owner.chart = undefined
-    this._owner.series = undefined
-    this._owner.requestUpdate = undefined
-  }
-
-  paneViews(): readonly GraphicsPaneView[] {
-    return this._paneView ? [this._paneView] : []
-  }
-
-  updateAllViews(): void {
-    // The renderer reads the store at draw time; nothing to precompute.
-  }
-
-  requestRedraw(): void {
-    this._owner.requestUpdate?.()
-  }
 }

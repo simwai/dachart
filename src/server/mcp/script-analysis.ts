@@ -1,9 +1,9 @@
 // Compile-only script analysis for the MCP layout tools: what a script
 // declares (its inputs, its overlay flag, its kind) without running it
-// on market data. The web runner (src/web/pine/pine-runner.ts) maps the
-// same engine views for the browser; this module mirrors that mapping
-// because the server build does not include src/web, and the two must
-// agree on what an input is called and what value it carries.
+// on market data. The shared runner (src/shared/pine-runner.ts) maps
+// the same engine views for the browser; this module mirrors that
+// mapping for its compile-only subset, and the two must agree on what
+// an input is called and what value it carries.
 import { Session, type InputView } from "openpinescript"
 import { from } from "super-result"
 import { z } from "zod"

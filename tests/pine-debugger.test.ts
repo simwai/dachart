@@ -29,7 +29,7 @@ import {
   type PineRunRequest,
 } from "../src/shared/pine.js"
 import { breakpointLineKinds, debugPineScript } from "../src/web/pine/pine-debugger.js"
-import { runPineScript } from "../src/web/pine/pine-runner.js"
+import { runPineScript } from "../src/shared/pine-runner.js"
 
 const ENGINE_TEST_DIR =
   process.env["DACHART_ENGINE_TEST_DIR"] ?? join(homedir(), "workspace/tv-clone/engine-test")

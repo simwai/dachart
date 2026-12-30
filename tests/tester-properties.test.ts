@@ -10,7 +10,7 @@ import {
   testerPropertiesSchema,
   validatePropertyValue,
 } from "../src/shared/tester-properties.js"
-import { runPineScript } from "../src/web/pine/pine-runner.js"
+import { runPineScript } from "../src/shared/pine-runner.js"
 
 const SCRIPT = `//@version=6
 strategy("Properties probe", overlay=true, initial_capital=10000, default_qty_type=strategy.fixed, default_qty_value=1, commission_type=strategy.commission.percent, commission_value=0, slippage=0)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import type { PinePoint, PineSeriesView } from "../src/shared/pine.js"
-import { buildLegendValues } from "../src/web/pine/study-legend.js"
+import type { PinePoint, PineRunResult, PineSeriesView } from "../src/shared/pine.js"
+import { buildLegendValues, firstStudyError } from "../src/web/pine/study-legend.js"
 
 function series(overrides: Partial<PineSeriesView> = {}): PineSeriesView {
   return {
@@ -55,5 +55,27 @@ describe("buildLegendValues", () => {
     ])
     expect(values.map((value) => value.title)).toEqual(["Fast", "Slow"])
     expect(values.map((value) => value.text)).toEqual(["10.00", "9.50"])
+  })
+})
+
+describe("firstStudyError", () => {
+  function resultWith(errors: PineRunResult["errors"]): PineRunResult {
+    return { errors } as unknown as PineRunResult
+  }
+
+  it("returns the first hard error's message", () => {
+    const result = resultWith([
+      { phase: "runtime", message: "just a warning", severity: "warning" },
+      { phase: "runtime", message: "index out of bounds", severity: "error" },
+      { phase: "runtime", message: "second error", severity: "error" },
+    ])
+    expect(firstStudyError(result)).toBe("index out of bounds")
+  })
+
+  it("stays silent for warnings and clean runs", () => {
+    expect(
+      firstStudyError(resultWith([{ phase: "runtime", message: "careful", severity: "warning" }])),
+    ).toBeUndefined()
+    expect(firstStudyError(resultWith([]))).toBeUndefined()
   })
 })

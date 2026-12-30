@@ -9,6 +9,7 @@ import {
 } from "./candle.js"
 import { testerPropertiesSchema } from "./tester-properties.js"
 import { testerRangeSelectionSchema } from "./tester-range.js"
+import { wfoConfigSchema, wfoResultSummarySchema } from "./wfo.js"
 
 export const MAX_PANES = 4
 
@@ -19,9 +20,14 @@ export const MAX_PANES = 4
  */
 export const MAX_INDICATOR_PANES = 6
 
-export const chartTypeSchema = z.enum(["candles", "heikin-ashi"])
+export const chartTypeSchema = z.enum(["candles", "heikin-ashi", "renko"])
 
 export type ChartType = z.infer<typeof chartTypeSchema>
+
+// The selectable chart types in menu order, derived from the schema
+// so a new series type joins every chart-type menu by extending the
+// enum alone.
+export const CHART_TYPES: readonly ChartType[] = chartTypeSchema.options
 
 // The study applied to a pane, persisted with the layout so it is
 // restored on load and swapped with the layout: the script source is
@@ -50,13 +56,21 @@ export type PaneStudy = z.infer<typeof paneStudySchema>
 export const paneStudyInstanceSchema = paneStudySchema.extend({
   id: z.string().min(1).max(64).optional(),
   overlay: z.boolean().optional(),
-  // A strategy's exit text tags on the chart (the "Close entry(s)
-  // order ..." pills) are chart chrome the script itself cannot
-  // switch off, so the choice lives on the instance, where
-  // TradingView keeps it in the study's own settings. The entry tags
-  // are short and always shown; the exit tags are verbose, so absent
-  // means hidden and only an explicit true shows them.
-  showOrderLabels: z.boolean().optional(),
+  // Eye-hidden from the study's legend: the instance stays on the
+  // pane (its run, settings and place in the layout all survive),
+  // but it draws nothing — no plots, drawings or markers — and the
+  // Strategy Tester leaves it out of its strategies. Absent means
+  // visible; only an explicit true hides, so layouts written before
+  // the toggle existed load fully visible.
+  hidden: z.boolean().optional(),
+  // Trade markers hidden from this strategy instance's legend: the
+  // study still runs and draws its plots, and the Strategy Tester
+  // still lists every trade — only the entry/exit glyphs and tags
+  // on the main chart are suppressed, because on a busy chart they
+  // bury the plots they annotate. Absent means visible; only an
+  // explicit true hides, so layouts written before the toggle
+  // existed load with their markers showing.
+  hideMarkers: z.boolean().optional(),
   // The Strategy Tester window this instance is measured over. It
   // lives on the instance because it is a property of how this
   // strategy is read, not of the pane; absent means the full range.
@@ -67,6 +81,12 @@ export const paneStudyInstanceSchema = paneStudySchema.extend({
   // the same script at different capital are different measurements.
   // Absent means no overrides, i.e. the script's declared values.
   testerProperties: testerPropertiesSchema.optional(),
+  // The walk-forward configuration this instance is measured with,
+  // persisted like the range and properties. The full result record
+  // stays in the computing device's IndexedDB; the layout carries
+  // only the config and the headline summary below.
+  wfoConfig: wfoConfigSchema.optional(),
+  wfoResultSummary: wfoResultSummarySchema.optional(),
 })
 
 export type PaneStudyInstance = z.infer<typeof paneStudyInstanceSchema>
@@ -83,22 +103,41 @@ export const LEGACY_STUDY_ID = "legacy"
  */
 export function studiesOfPane(pane: PaneState): readonly PaneStudyInstance[] {
   if (pane.studies !== undefined) {
-    let legacyUsed = false
-    return pane.studies.map((study) => {
-      if (study.id !== undefined) {
-        return study
-      }
-      if (!legacyUsed) {
-        legacyUsed = true
-        return { ...study, id: LEGACY_STUDY_ID }
-      }
-      return { ...study, id: `${LEGACY_STUDY_ID}-${study.name}` }
-    })
+    return resolveStudyIds(pane.studies)
   }
   if (pane.study !== undefined) {
     return [{ ...pane.study, id: LEGACY_STUDY_ID }]
   }
   return []
+}
+
+/**
+ * Stamp every entry with the id it answers to. Entries that carry an
+ * id keep it; id-less entries take the legacy fallback for the first
+ * of them and a name suffix for the next, and any further namesakes
+ * (or a collision with an id another entry already carries) get a
+ * counter suffix. The resolved ids must be unique per entry: removal
+ * and applied results key on them, so two entries resolving to one
+ * id would make deleting one study delete its namesakes with it.
+ */
+function resolveStudyIds(studies: readonly PaneStudyInstance[]): readonly PaneStudyInstance[] {
+  const usedIds = new Set(studies.flatMap((study) => (study.id !== undefined ? [study.id] : [])))
+  return studies.map((study) => {
+    if (study.id !== undefined) {
+      return study
+    }
+    let id = LEGACY_STUDY_ID
+    if (usedIds.has(id)) {
+      id = `${LEGACY_STUDY_ID}-${study.name}`
+    }
+    let counter = 2
+    while (usedIds.has(id)) {
+      id = `${LEGACY_STUDY_ID}-${study.name}-${counter}`
+      counter += 1
+    }
+    usedIds.add(id)
+    return { ...study, id }
+  })
 }
 
 /** Panel (non-overlay) studies are the ones the sub-pane cap counts. */
@@ -109,16 +148,18 @@ export function panelStudyCount(studies: readonly PaneStudyInstance[]): number {
 /**
  * The instance list with one instance removed, as fresh objects: a
  * removal writes the survivors back into the layout, whose stored
- * entries are readonly, so they are copied rather than shared. An
- * id-less instance answers to the legacy id, the same resolution
- * studiesOfPane applies when it hands instances out.
+ * entries are readonly, so they are copied rather than shared. The
+ * list is resolved through the same unique-id assignment studiesOfPane
+ * applies, so removing one id-less entry removes exactly that entry —
+ * filtering on the bare legacy fallback would match every id-less
+ * entry at once and delete them all.
  */
 export function studiesWithoutInstance(
   studies: readonly PaneStudyInstance[],
   instanceId: string,
 ): PaneStudyInstance[] {
-  return studies
-    .filter((study) => (study.id ?? LEGACY_STUDY_ID) !== instanceId)
+  return resolveStudyIds(studies)
+    .filter((study) => study.id !== instanceId)
     .map((study) => ({ ...study }))
 }
 
@@ -150,6 +191,11 @@ export const paneStateSchema = z
     source: candleSourceSchema,
     timeframe: z.string(),
     chartType: chartTypeSchema,
+    /** Renko only: the fixed box size in price units. Absent derives
+     * ~1% of the last close (the spec's Percentage default); the
+     * derived value is never written back, so the box tracks the
+     * symbol until the user pins one. */
+    renkoBoxSize: z.number().positive().optional(),
     // The pane stack's order: true stacks the indicator sub-pane above
     // the main chart (TradingView's move-pane-up), default below.
     // Superseded by stackOrder when several studies are stacked.

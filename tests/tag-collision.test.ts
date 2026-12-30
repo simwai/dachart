@@ -72,21 +72,21 @@ describe("placeMarkerParts", () => {
     expect(placed).toEqual([{ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: false }])
   })
 
-  it("steps a colliding glyph by a glyph height, not a whole marker height", () => {
+  it("never moves a glyph, even when glyphs collide head-on", () => {
     const placed = placeMarkerParts(
       [marker(box(100, 200, 9, 9), 1), marker(box(100, 200, 9, 9), 1)],
       400,
     )
     expect(placed[0]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: false })
-    expect(placed[1]).toEqual({ glyphOffsetPx: 12, tagOffsetPx: 12, tagVisible: false })
+    expect(placed[1]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: false })
   })
 
-  it("steps a colliding above-side glyph upward, never down into its bar", () => {
+  it("never moves an above-side glyph either: it paints at its anchor, overlap or not", () => {
     const placed = placeMarkerParts(
       [marker(box(100, 200, 9, 9), -1), marker(box(100, 200, 9, 9), -1)],
       400,
     )
-    expect(placed[1]?.glyphOffsetPx).toBe(-12)
+    expect(placed[1]?.glyphOffsetPx).toBe(0)
   })
 
   it("moves only the tag when tags collide but glyphs are far apart", () => {
@@ -103,19 +103,20 @@ describe("placeMarkerParts", () => {
     expect(placed[1]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 19, tagVisible: true })
   })
 
-  it("lets the tag ride its glyph when the glyph had to step", () => {
+  it("keeps the tag beside its glyph even when the glyphs themselves overlap", () => {
     const placed = placeMarkerParts(
       [marker(box(100, 200, 9, 9), 1), marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16))],
       400,
     )
-    expect(placed[1]).toEqual({ glyphOffsetPx: 12, tagOffsetPx: 12, tagVisible: true })
+    expect(placed[1]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: true })
   })
 
-  it("keeps a same-bar entry and exit legible without scattering them", () => {
+  it("keeps a same-bar entry and exit at their anchors, stepping only the exit tag once", () => {
     // The reversing pair: entry arrow and exit circle on one bar,
-    // same side, both tagged. The exit glyph steps past the entry's
-    // glyph and tag (30px total); the union placer needed 54px for
-    // the same pair and dragged the entry's row down with it.
+    // same side, both tagged. Both glyphs stay on the bar's extreme;
+    // the exit's wide tag overlaps the entry's glyph and tag at its
+    // base slot, so it steps outward once -- one tag height -- and
+    // clears both.
     const placed = placeMarkerParts(
       [
         marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16)),
@@ -124,7 +125,7 @@ describe("placeMarkerParts", () => {
       400,
     )
     expect(placed[0]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: true })
-    expect(placed[1]).toEqual({ glyphOffsetPx: 30, tagOffsetPx: 30, tagVisible: true })
+    expect(placed[1]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 19, tagVisible: true })
   })
 
   it("leaves markers on opposite sides of their anchors alone", () => {
@@ -164,11 +165,76 @@ describe("placeMarkerParts", () => {
     expect(placed[1]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: false })
   })
 
-  it("steps around an obstacle box", () => {
+  it("routes the tag around an obstacle box but leaves the glyph under it", () => {
     const placed = placeMarkerParts([marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16))], 400, [
       box(100, 200, 40, 27),
     ])
-    expect(placed).toEqual([{ glyphOffsetPx: 36, tagOffsetPx: 36, tagVisible: true }])
+    expect(placed).toEqual([{ glyphOffsetPx: 0, tagOffsetPx: 19, tagVisible: true }])
+  })
+
+  it("stacks a dense cluster's tags outward until the pane is full, dropping only what cannot fit", () => {
+    // Twelve markers on the same bar and side, boxes built the way
+    // the renderer builds them. Every glyph stays at its anchor;
+    // the tags stack by whole tag heights (16 + gaps = 19px) from
+    // the base slot at 211 in a 400px pane, so ten slots fit (tops
+    // 211..382) and the last two tags drop for the one reason a tag
+    // may drop: no fully in-pane slot is left on their ray.
+    const parts = Array.from({ length: 12 }, () =>
+      marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16)),
+    )
+    const placed = placeMarkerParts(parts, 400)
+    expect(placed.every((entry) => entry.glyphOffsetPx === 0)).toBe(true)
+    expect(placed.filter((entry) => entry.tagVisible)).toHaveLength(10)
+    expect(placed.map((entry) => entry.tagOffsetPx)).toEqual([
+      0, 19, 38, 57, 76, 95, 114, 133, 152, 171, 0, 0,
+    ])
+    expect(placed.map((entry) => entry.tagVisible)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ])
+  })
+
+  it("places a priority tag first, so the focused trade keeps its base slot in a full cluster", () => {
+    // The same twelve-marker stack in a 300px pane, where only
+    // four slots fit: the priority marker is listed last yet places
+    // first and takes the base slot; the stack then fills the
+    // remaining three slots in input order and the rest drop.
+    const parts = Array.from({ length: 12 }, (_, index) => ({
+      ...marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16)),
+      ...(index === 11 ? { priority: true } : {}),
+    }))
+    const placed = placeMarkerParts(parts, 300)
+    expect(placed[11]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: true })
+    expect(placed.map((entry) => entry.tagOffsetPx)).toEqual([
+      19, 38, 57, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ])
+    expect(placed.filter((entry) => entry.tagVisible)).toHaveLength(4)
+    // Results come back in input order, not placement order.
+    expect(placed).toHaveLength(12)
+  })
+
+  it("returns priority placements in input order alongside the rest", () => {
+    const parts = [
+      marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16)),
+      { ...marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16)), priority: true },
+      marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16)),
+    ]
+    const placed = placeMarkerParts(parts, 400)
+    expect(placed).toEqual([
+      { glyphOffsetPx: 0, tagOffsetPx: 19, tagVisible: true },
+      { glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: true },
+      { glyphOffsetPx: 0, tagOffsetPx: 38, tagVisible: true },
+    ])
   })
 
   it("is deterministic: the same input places identically twice", () => {
@@ -181,14 +247,15 @@ describe("placeMarkerParts", () => {
     expect(placeMarkerParts(parts, 300)).toEqual(placeMarkerParts(parts, 300))
   })
 
-  it("keeps a whipsaw cluster's exit tags near the line (regression)", () => {
+  it("keeps a whipsaw cluster's glyphs on their bars and every tag visible (regression)", () => {
     // The EMA-cross ranging case, boxes built the way the renderer
     // builds them: flat anchor at y=300, 6px bar pitch, narrow entry
     // tags ("Long", 32px) and wide exit tags ("Close Long (+…)",
-    // 113px), trades 12/18 bars apart. The union placer pushed the
-    // exit tags' near edges to 66/93/66px from the anchor; part-wise
-    // placement keeps every glyph on the line and the tags at
-    // 31/50/31px -- only as far as real overlaps force them.
+    // 113px), trades 12/18 bars apart. Every glyph stays at its bar;
+    // the wide exit tags step outward where they graze a neighbour.
+    // The fourth tag's first step lands inside the second tag's
+    // stepped box, so it steps once more (38px) instead of dropping
+    // the way the one-step cap used to drop it.
     const anchorY = 300
     const glyphTop = anchorY + 3
     const build = (bar: number, glyphHeight: number, tagWidth: number): MarkerParts => {
@@ -212,6 +279,6 @@ describe("placeMarkerParts", () => {
     )
     expect(placed.map((entry) => entry.glyphOffsetPx)).toEqual([0, 0, 0, 0, 0, 0])
     expect(placed.map((entry) => entry.tagOffsetPx)).toEqual([0, 19, 0, 38, 0, 19])
-    expect(placed.every((entry) => entry.tagVisible)).toBe(true)
+    expect(placed.map((entry) => entry.tagVisible)).toEqual([true, true, true, true, true, true])
   })
 })

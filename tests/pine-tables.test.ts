@@ -8,7 +8,7 @@ import {
   type PineRunResult,
   type PineTableView,
 } from "../src/shared/pine.js"
-import { runPineScript } from "../src/web/pine/pine-runner.js"
+import { runPineScript } from "../src/shared/pine-runner.js"
 import { buildTableGrid, collectTableTabs } from "../src/web/pine/table-grid.js"
 
 function candles(count: number): PineCandle[] {

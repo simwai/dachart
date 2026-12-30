@@ -2,8 +2,10 @@ import { from } from "super-result"
 
 import { SCRIPT_ALERT_HISTORY_LIMIT, closedSeries } from "../../shared/alert.js"
 import { timeframeMs } from "../../shared/candle.js"
+import { parseMissingSecurities } from "../../shared/pine-host-data.js"
 import type { ActiveScriptAlert, ScriptAlertService } from "../workspace/script-alert-service.js"
 import type { AlertCandleSource } from "./alert-evaluator.js"
+import type { PineHostDataService } from "./pine-host-data.js"
 import type { ScriptAlertRunner } from "./script-alert-runner.js"
 
 const POLL_INTERVAL_MS = 60_000
@@ -22,13 +24,20 @@ export class ScriptAlertEvaluator {
   private readonly _alerts: ScriptAlertService
   private readonly _runner: ScriptAlertRunner
   private readonly _candles: AlertCandleSource
+  private readonly _hostData: PineHostDataService | undefined
   private _timer: ReturnType<typeof setInterval> | undefined
   private _running = false
 
-  constructor(alerts: ScriptAlertService, runner: ScriptAlertRunner, candles: AlertCandleSource) {
+  constructor(
+    alerts: ScriptAlertService,
+    runner: ScriptAlertRunner,
+    candles: AlertCandleSource,
+    hostData?: PineHostDataService,
+  ) {
     this._alerts = alerts
     this._runner = runner
     this._candles = candles
+    this._hostData = hostData
   }
 
   start(): void {
@@ -106,10 +115,37 @@ export class ScriptAlertEvaluator {
     if (pending.length === 0) {
       return
     }
-    const run = this._runner.run(first.source, first.symbolId, first.timeframe, closed)
+    let run = this._runner.run(first.source, first.symbolId, first.timeframe, closed)
     if (!run.ok) {
       this._log(`script run failed for alert group ${group.key}`)
       return
+    }
+    // Second pass, only when the first run names series the host
+    // never supplied: fetch those and re-run, so an alert condition
+    // over another symbol's data evaluates on data, not on na.
+    if (this._hostData !== undefined && run.value.errors.length === 0) {
+      const missing = parseMissingSecurities(run.value.warnings)
+      const firstCandle = closed[0]
+      if (missing.length > 0 && firstCandle !== undefined) {
+        const hostData = await this._hostData.fetchSecurities(missing, {
+          symbolId: first.symbolId,
+          timeframe: first.timeframe,
+          firstTimeMs: firstCandle.timeMs,
+          lastTimeMs: latest.timeMs,
+        })
+        if (hostData.securities !== undefined && hostData.securities.length > 0) {
+          const second = this._runner.run(
+            first.source,
+            first.symbolId,
+            first.timeframe,
+            closed,
+            hostData,
+          )
+          if (second.ok) {
+            run = second
+          }
+        }
+      }
     }
     const firstError = run.value.errors[0]
     if (firstError !== undefined) {
