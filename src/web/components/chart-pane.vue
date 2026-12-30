@@ -2198,6 +2198,31 @@ function onIndicatorsOpenEditor(): void {
             <span class="flex-1">{{ t(option.labelKey) }}</span>
             <PhCheck v-if="option.type === props.pane.chartType" :size="14" aria-hidden="true" />
           </button>
+          <!-- Same honesty as the desktop dropdown (D3): the note
+               and the Renko box belong to the phone menu too, since
+               the phone is where the type gets picked there. -->
+          <p
+            v-if="props.pane.chartType !== 'candles'"
+            class="px-2 pt-1 pb-0.5 text-caption text-muted"
+            data-testid="overflow-chart-type-display-note"
+          >
+            {{ t("chart.pane.displayOnlyNote") }}
+          </p>
+          <div
+            v-if="props.pane.chartType === 'renko'"
+            class="flex items-center gap-2 px-2 pt-1 pb-0.5"
+          >
+            <span class="flex-1 text-caption text-muted">{{ t("chart.pane.renkoBoxSize") }}</span>
+            <input
+              type="number"
+              min="0"
+              step="any"
+              class="h-7 w-20 rounded border border-border bg-surface-muted px-1.5 text-body text-fg"
+              :value="_renkoBox"
+              data-testid="overflow-renko-box-input"
+              @change="onRenkoBoxChange"
+            />
+          </div>
         </div>
         <button
           type="button"
