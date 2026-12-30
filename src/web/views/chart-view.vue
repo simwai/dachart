@@ -61,7 +61,6 @@ import ChartPane from "../components/chart-pane.vue"
 import FeedbackDialog from "../components/feedback-dialog.vue"
 import LayoutBar from "../components/layout-bar.vue"
 import PineEditor from "../components/pine-editor.vue"
-import FundamentalsPanel from "../components/fundamentals-panel.vue"
 import TickerRow from "../components/ticker-row.vue"
 import WatchlistPanel from "../components/watchlist-panel.vue"
 import { useFullscreen } from "../composables/use-fullscreen"
@@ -1309,14 +1308,14 @@ function openAuth(mode: "sign-in" | "register"): void {
           </template>
         </ChartPane>
       </div>
-      <!-- The right rail: the watchlist, with the active symbol's
-           fundamentals under it (the block renders only for stock
-           symbols, so a crypto layout's rail is the watchlist alone). -->
+      <!-- The right rail is the watchlist alone: the active symbol's
+           fundamentals live behind the panel's drill-in entry, so the
+           rail's resting state stays the list for every symbol. -->
       <div v-if="_isDesktop" class="rail-column flex w-60 shrink-0 flex-col gap-2">
-        <WatchlistPanel @load="onWatchlistLoad" />
-        <FundamentalsPanel
+        <WatchlistPanel
           :symbol-id="_activePaneState?.symbolId"
           :source="_activePaneState?.source"
+          @load="onWatchlistLoad"
         />
       </div>
     </div>
@@ -1346,14 +1345,11 @@ function openAuth(mode: "sign-in" | "register"): void {
     <WatchlistPanel
       v-if="_watchlistOpen && !_isDesktop"
       overlay
+      :symbol-id="_activePaneState?.symbolId"
+      :source="_activePaneState?.source"
       @load="onWatchlistLoad"
       @close="_watchlistOpen = false"
-    >
-      <FundamentalsPanel
-        :symbol-id="_activePaneState?.symbolId"
-        :source="_activePaneState?.source"
-      />
-    </WatchlistPanel>
+    />
     <PineEditor
       v-if="_pineOpen && !_isDesktop"
       overlay

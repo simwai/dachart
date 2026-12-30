@@ -12,4 +12,6 @@ export default {
   loading: "Loading…",
   unavailable: "Fundamentals unavailable.",
   sourceNote: "Source: Yahoo Finance · {time}",
+  back: "Back to watchlist",
+  scoreTeaser: "Score {index}",
 }

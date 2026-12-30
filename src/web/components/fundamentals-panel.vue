@@ -16,6 +16,11 @@ import { useFundamentalsStore } from "../stores/fundamentals-store"
 interface Props {
   symbolId: string | undefined
   source: CandleSource | undefined
+  // Bare drops the card chrome and the symbol in the header: the
+  // watchlist drill-in already frames the block and names the symbol
+  // in its own header row, so repeating either would nest a card in
+  // a card and print the symbol twice.
+  bare?: boolean
 }
 
 const props = defineProps<Props>()
@@ -54,13 +59,20 @@ watch(
 <template>
   <section
     v-if="_applies"
-    class="flex flex-col gap-1 rounded-[var(--radius-card)] border border-border bg-surface p-2"
+    :class="
+      props.bare
+        ? 'flex flex-col gap-1'
+        : 'flex flex-col gap-1 rounded-[var(--radius-card)] border border-border bg-surface p-2'
+    "
     data-testid="fundamentals"
     :aria-label="t('fundamentals.title')"
   >
     <header class="flex items-baseline gap-1.5">
       <h3 class="text-body font-semibold tracking-label">{{ t("fundamentals.title") }}</h3>
-      <span class="min-w-0 flex-1 truncate text-caption text-muted">{{ props.symbolId }}</span>
+      <span v-if="!props.bare" class="min-w-0 flex-1 truncate text-caption text-muted">
+        {{ props.symbolId }}
+      </span>
+      <span v-else class="flex-1" />
       <span
         v-if="_data?.currency"
         class="shrink-0 text-caption uppercase tracking-label text-muted"
