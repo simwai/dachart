@@ -2072,6 +2072,15 @@ function onIndicatorsOpenEditor(): void {
           <span class="flex-1">{{ t(option.labelKey) }}</span>
           <PhCheck v-if="option.type === props.pane.chartType" :size="14" aria-hidden="true" />
         </button>
+        <!-- Transformed types never feed the engine (D3): the menu
+             says so where the choice is made, not in a help page. -->
+        <p
+          v-if="props.pane.chartType !== 'candles'"
+          class="border-t border-border px-2 pt-1.5 pb-1 text-caption text-muted"
+          data-testid="pane-chart-type-display-note"
+        >
+          {{ t("chart.pane.displayOnlyNote") }}
+        </p>
       </div>
     </div>
     <div v-if="_overflowMenuOpen" class="fixed inset-0 z-50">
