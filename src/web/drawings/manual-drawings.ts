@@ -10,6 +10,8 @@ import type {
 
 import type { DrawingRenderItem } from "../../shared/drawing.js"
 
+import { FONT_FAMILY_BODY } from "../chart-theme"
+
 export interface ManualDrawingStore {
   items: readonly DrawingRenderItem[]
 }
@@ -62,7 +64,7 @@ class ManualDrawingsRenderer {
             Math.abs(item.y2 - item.y1),
           )
         } else if (item.kind === "position-label") {
-          ctx.font = "10px sans-serif"
+          ctx.font = `11px ${FONT_FAMILY_BODY}`
           const width = ctx.measureText(item.text).width + 8
           ctx.fillStyle = POSITION_LABEL_BG
           ctx.beginPath()
@@ -88,7 +90,7 @@ class ManualDrawingsRenderer {
           ctx.lineTo(item.x2, item.y2)
           ctx.stroke()
         } else if (item.kind === "fib-label") {
-          ctx.font = "10px sans-serif"
+          ctx.font = `11px ${FONT_FAMILY_BODY}`
           ctx.fillStyle = FIB_LABEL_COLOR
           ctx.textAlign = "left"
           ctx.textBaseline = "middle"

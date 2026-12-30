@@ -2,6 +2,8 @@
 import {
   PhArrowDown,
   PhArrowUp,
+  PhArrowsIn,
+  PhArrowsOut,
   PhCamera,
   PhCaretDown,
   PhChartBar,
@@ -9,6 +11,7 @@ import {
   PhCheck,
   PhClockCounterClockwise,
   PhCode,
+  PhEye,
   PhEyeSlash,
   PhMagnifyingGlass,
   PhPencilSimple,
@@ -88,6 +91,7 @@ import {
   type SeriesScaleAssignment,
 } from "../pine/series-scale"
 import { buildSubPaneStack, MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
+import { tradeJumpRange, tradeJumpWindowMs } from "../pine/trade-jump"
 import { buildTradeMarkers } from "../pine/trade-markers"
 import {
   filterResultToWindow,
@@ -101,7 +105,6 @@ import { useLayoutStore } from "../stores/layout-store"
 import { useMarketStore } from "../stores/market-store"
 import { usePineStore } from "../stores/pine-store"
 import { useReplayStore } from "../stores/replay-store"
-import { useTesterSelectionStore } from "../stores/tester-selection-store"
 import AppButton from "./app-button.vue"
 import CandleChart, { type HoverBar } from "./candle-chart.vue"
 import DataWindow from "./data-window.vue"
@@ -115,11 +118,15 @@ interface Props {
   index: number
   pane: PaneState
   removable: boolean
+  /** Whether the view's pane grid is fullscreen; the header's
+   * fullscreen button (beside the screenshot button) shows the
+   * state, the view owns the toggle itself. */
+  isFullscreen?: boolean
 }
 
 const props = defineProps<Props>()
 
-const emit = defineEmits<{ activate: []; editStudy: []; axisWidth: [width: number] }>()
+const emit = defineEmits<{ activate: []; editStudy: []; toggleFullscreen: [] }>()
 
 const { t } = useI18n()
 
@@ -129,7 +136,6 @@ const market = useMarketStore()
 const pine = usePineStore()
 const drawing = useDrawingStore()
 const replay = useReplayStore()
-const testerSelection = useTesterSelectionStore()
 
 // In replay a drawing that starts past the cutoff would paint a
 // price level from a moment the replay has not reached onto the
@@ -395,40 +401,36 @@ const _instances = computed<readonly RenderedStudy[]>(() =>
   }),
 )
 
-function isStrategyInstance(inst: RenderedStudy): boolean {
-  return inst.result.meta?.kind === "strategy"
-}
-
 /**
- * The pane-local ids of the strategy instances the tester selection
- * blends out: once the panel governs two or more strategies, only
- * the picked one draws. This decides painting only — every run
- * stays applied, so the tester, the tables and a replay at the same
- * selection all read the same results.
+ * The legend eye is the one visibility control (Simon's model,
+ * 2026-12-30): an eye-hidden instance stays applied — its run,
+ * settings and layout entry all survive — but it draws nothing:
+ * no plots, no drawings, no markers, no sub-pane. Until then the
+ * Strategy Tester's pick blended the unpicked strategies out of
+ * the chart; that coupling is gone, so the tester selection now
+ * hides nothing here and only the eye decides.
  */
-const _testerHiddenIds = computed<ReadonlySet<string>>(() => {
-  const hidden = testerSelection.hiddenKeysFor(layout.activeId)
-  if (hidden.size === 0) {
-    return hidden
-  }
-  const ids = new Set<string>()
-  for (const inst of _instances.value) {
-    if (isStrategyInstance(inst) && hidden.has(`${props.index}:${instanceKey(inst.study)}`)) {
-      ids.add(instanceKey(inst.study))
-    }
-  }
-  return ids
-})
-
-function isTesterHidden(inst: RenderedStudy): boolean {
-  return _testerHiddenIds.value.has(instanceKey(inst.study))
+function isEyeHidden(inst: RenderedStudy): boolean {
+  return inst.study.hidden === true
 }
 
 const _visibleInstances = computed<readonly RenderedStudy[]>(() =>
-  _testerHiddenIds.value.size === 0
-    ? _instances.value
-    : _instances.value.filter((inst) => !isTesterHidden(inst)),
+  _instances.value.filter((inst) => !isEyeHidden(inst)),
 )
+
+// The eye writes straight into the layout entry, like the
+// order-labels toggle: no re-run is needed because the pane
+// rebuilds everything it draws from the instance on the next
+// render, and the layout save carries the choice with it.
+function onToggleStudyHidden(instanceId: string): void {
+  layout.updatePane(props.index, {
+    studies: _studies.value.map((entry) =>
+      instanceKey(entry) === instanceId
+        ? { ...entry, id: instanceId, hidden: entry.hidden !== true }
+        : { ...entry },
+    ),
+  })
+}
 
 const _isRunningHere = computed(() => pine.status === "running" && pine.resultPane === props.index)
 
@@ -607,39 +609,6 @@ const _admittedPanelInstances = computed(() =>
 // phone budget all speak about exactly this set.
 const _renderedStackKeys = computed<readonly string[]>(() =>
   _stackKeys.value.filter((key) => key === "main" || _admittedPanelIds.value.has(key)),
-)
-
-// The right price-axis width of the stack's bottom surface — the
-// main chart's own axis while it is the only surface, the bottom
-// sub-pane's after that. The view parks its fullscreen button clear
-// of exactly this axis strip, so the width is reported upward
-// whenever it settles.
-const _subAxisWidths = ref<ReadonlyMap<string, number>>(new Map())
-
-function onSubAxisWidth(id: string, width: number): void {
-  if (_subAxisWidths.value.get(id) === width) {
-    return
-  }
-  const next = new Map(_subAxisWidths.value)
-  next.set(id, width)
-  _subAxisWidths.value = next
-}
-
-const _bottomAxisWidth = computed<number>(() => {
-  const keys = _renderedStackKeys.value
-  const bottom = keys[keys.length - 1]
-  if (bottom === undefined || bottom === "main") {
-    return _priceAxisWidth.value
-  }
-  return _subAxisWidths.value.get(bottom) ?? _priceAxisWidth.value
-})
-
-watch(
-  _bottomAxisWidth,
-  (width) => {
-    emit("axisWidth", width)
-  },
-  { immediate: true },
 )
 
 const _heightDefaults = computed<StackHeightDefaults>(() => ({
@@ -1085,6 +1054,9 @@ async function rerunStudy(): Promise<void> {
               ...(entry.showOrderLabels !== undefined
                 ? { showOrderLabels: entry.showOrderLabels }
                 : {}),
+              // The eye state is the user's visibility choice, not
+              // a property of the run, so it carries over too.
+              ...(entry.hidden !== undefined ? { hidden: entry.hidden } : {}),
               ...(entry.testerRange !== undefined ? { testerRange: entry.testerRange } : {}),
               ...(entry.testerProperties !== undefined
                 ? { testerProperties: entry.testerProperties }
@@ -1103,6 +1075,7 @@ async function rerunStudy(): Promise<void> {
 defineExpose({
   removeStudy: onRemoveStudy,
   openStudySettings,
+  jumpToTrade,
 })
 
 // Legend studies are reached through their legend on every layout:
@@ -1392,6 +1365,43 @@ function onSubRange(sourceId: string, range: VisibleTimeRange | null): void {
   _syncingRange = false
 }
 
+/**
+ * A tester trade jump lands here: the pane pages its own series
+ * back until the trade's window is covered — the tester's run may
+ * rest on its full-history load, far deeper than the chart's
+ * preload — then applies the framed range to the main chart;
+ * onMainRange carries it to the sub-panes like any other range
+ * change. Pages arrive a thousand bars at a time and the store
+ * stops at the series cap, so the loop also ends the moment a
+ * page adds nothing.
+ */
+async function jumpToTrade(entryTimeMs: number, exitTimeMs: number): Promise<void> {
+  const barMs = timeframeMs(props.pane.timeframe)
+  if (barMs === undefined) {
+    return
+  }
+  const trade = { entryTimeMs, exitTimeMs }
+  const window = tradeJumpWindowMs(trade, barMs)
+  if (window === null) {
+    return
+  }
+  for (let page = 0; page < 30; page++) {
+    const first = _raw.value[0]
+    if (first === undefined || first.timeMs <= window.fromMs) {
+      break
+    }
+    await market.loadOlderSeries(auth.accessToken, props.pane)
+    const paged = _raw.value[0]
+    if (paged === undefined || paged.timeMs >= first.timeMs) {
+      break
+    }
+  }
+  const range = tradeJumpRange(trade, _raw.value, barMs)
+  if (range) {
+    _mainChart.value?.applyRange(range)
+  }
+}
+
 function _load(): void {
   void market.loadSeries(auth.accessToken, props.pane)
 }
@@ -1493,7 +1503,7 @@ function onBarPick(timeMs: number): void {
       </div>
       <button
         type="button"
-        class="flex h-9 shrink-0 items-center gap-1 rounded-md border border-border bg-surface-muted px-2 text-[13px] whitespace-nowrap text-fg min-[769px]:h-11 min-[1101px]:h-7"
+        class="flex h-9 shrink-0 items-center gap-1 rounded-md border border-border bg-surface-muted px-2 text-body whitespace-nowrap text-fg min-[769px]:h-11 min-[1101px]:h-7"
         data-testid="pane-timeframe"
         :aria-label="t('chart.pane.timeframe')"
         aria-haspopup="listbox"
@@ -1551,6 +1561,13 @@ function onBarPick(timeMs: number): void {
         @click="onScreenshot"
       />
       <AppButton
+        :icon="props.isFullscreen ? PhArrowsIn : PhArrowsOut"
+        :tooltip="t(props.isFullscreen ? 'chart.fullscreen.exit' : 'chart.fullscreen.enter')"
+        variant="ghost"
+        testid="pane-fullscreen"
+        @click="emit('toggleFullscreen')"
+      />
+      <AppButton
         v-if="props.removable"
         class="max-[768px]:hidden"
         :icon="PhX"
@@ -1594,20 +1611,10 @@ function onBarPick(timeMs: number): void {
               <div
                 v-for="inst in _mainLegendInstances"
                 :key="instanceKey(inst.study)"
-                class="study-legend-row flex w-full items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-[11px] text-muted select-none"
-                :class="{ 'opacity-60': isTesterHidden(inst) }"
+                class="study-legend-row flex w-full items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
+                :class="{ 'opacity-60': isEyeHidden(inst) }"
                 data-testid="study-legend-main"
               >
-                <span
-                  v-if="isTesterHidden(inst)"
-                  class="pointer-events-auto shrink-0"
-                  role="img"
-                  :aria-label="t('chart.pane.hiddenTester')"
-                  :title="t('chart.pane.hiddenTester')"
-                  :data-testid="`study-legend-tester-hidden-${instanceKey(inst.study)}`"
-                >
-                  <PhEyeSlash :size="14" aria-hidden="true" />
-                </span>
                 <span
                   class="pointer-events-auto max-w-[45%] min-w-0 shrink-0 cursor-pointer truncate"
                   :data-testid="`study-legend-name-${instanceKey(inst.study)}`"
@@ -1641,6 +1648,20 @@ function onBarPick(timeMs: number): void {
                   {{ t("chart.pane.studyError") }}
                 </span>
                 <span v-if="_isRunningHere" class="shrink-0">{{ t("chart.pane.running") }}</span>
+                <button
+                  type="button"
+                  class="study-visibility-btn pointer-events-auto shrink-0"
+                  :data-testid="`study-visibility-main-${instanceKey(inst.study)}`"
+                  :aria-label="
+                    isEyeHidden(inst) ? t('chart.pane.showStudy') : t('chart.pane.hideStudy')
+                  "
+                  :aria-pressed="isEyeHidden(inst)"
+                  :title="isEyeHidden(inst) ? t('chart.pane.showStudy') : t('chart.pane.hideStudy')"
+                  @click="onToggleStudyHidden(instanceKey(inst.study))"
+                >
+                  <PhEyeSlash v-if="isEyeHidden(inst)" :size="14" aria-hidden="true" />
+                  <PhEye v-else :size="14" aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   class="study-settings-btn pointer-events-auto shrink-0"
@@ -1751,8 +1772,9 @@ function onBarPick(timeMs: number): void {
           :title="inst.result.meta?.title ?? inst.study.name"
           :legend-values="legendValuesOf(inst)"
           :error="errorOf(inst)"
+          :hidden="isEyeHidden(inst)"
+          @toggle-hidden="onToggleStudyHidden(instanceKey(inst.study))"
           @range-change="onSubRange(instanceKey(inst.study), $event)"
-          @axis-width="(width) => onSubAxisWidth(instanceKey(inst.study), width)"
           @move-up="moveStackKey(instanceKey(inst.study), -1)"
           @move-down="moveStackKey(instanceKey(inst.study), 1)"
           @remove="onRemoveStudy(instanceKey(inst.study))"
@@ -1791,7 +1813,7 @@ function onBarPick(timeMs: number): void {
         </div>
         <p
           v-if="_subStack.capHit || pine.capRefusedPane === props.index"
-          class="pane-cap-notice px-1.5 text-[11px] text-muted"
+          class="pane-cap-notice px-1.5 text-caption text-muted"
           role="status"
           data-testid="sub-pane-cap-notice"
           :style="{ order: _fixedOrder.notice }"
@@ -1800,7 +1822,7 @@ function onBarPick(timeMs: number): void {
         </p>
         <p
           v-if="_timeframeNotice"
-          class="pane-timeframe-notice px-1.5 text-[11px] text-muted"
+          class="pane-timeframe-notice px-1.5 text-caption text-muted"
           role="status"
           data-testid="pane-timeframe-notice"
           :style="{ order: _fixedOrder.notice }"
@@ -1836,7 +1858,11 @@ function onBarPick(timeMs: number): void {
           role="option"
           :aria-selected="entry.served && entry.timeframe === props.pane.timeframe"
           :data-testid="`pane-timeframe-option-${entry.timeframe}`"
-          @click="entry.served ? onTimeframeSelect(entry.timeframe) : onTimeframeUnavailable(entry.timeframe)"
+          @click="
+            entry.served
+              ? onTimeframeSelect(entry.timeframe)
+              : onTimeframeUnavailable(entry.timeframe)
+          "
         >
           <span class="flex-1">{{ entry.timeframe }}</span>
           <PhCheck
@@ -1992,7 +2018,7 @@ function onBarPick(timeMs: number): void {
         :aria-label="t('chart.scaleSheet.title')"
       >
         <div class="flex min-h-11 items-center gap-2">
-          <h3 class="min-w-0 flex-1 truncate text-sm font-semibold">
+          <h3 class="min-w-0 flex-1 truncate text-body font-semibold">
             {{ t("chart.scaleSheet.title") }}
           </h3>
           <AppButton
@@ -2111,7 +2137,7 @@ function onBarPick(timeMs: number): void {
         :aria-label="t('chart.pane.studySettings')"
       >
         <div class="flex min-h-11 items-center gap-2">
-          <h3 class="min-w-0 flex-1 truncate text-sm font-semibold">
+          <h3 class="min-w-0 flex-1 truncate text-body font-semibold">
             {{ _settingsStudy?.name ?? t("chart.pane.studyFallback") }}
           </h3>
           <AppButton
@@ -2299,7 +2325,8 @@ function onBarPick(timeMs: number): void {
 }
 
 .study-remove-btn,
-.study-settings-btn {
+.study-settings-btn,
+.study-visibility-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -2313,7 +2340,8 @@ function onBarPick(timeMs: number): void {
 }
 
 .study-remove-btn:hover,
-.study-settings-btn:hover {
+.study-settings-btn:hover,
+.study-visibility-btn:hover {
   background: var(--color-surface-muted);
   color: var(--color-text);
 }
@@ -2342,7 +2370,7 @@ function onBarPick(timeMs: number): void {
   border-radius: 0.375rem;
   padding: 0 0.5rem;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--text-body);
   color: var(--color-text);
 }
 
@@ -2359,7 +2387,7 @@ function onBarPick(timeMs: number): void {
   border-radius: 0.375rem;
   padding: 0 0.5rem;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--text-body);
   color: var(--color-text);
 }
 
@@ -2369,9 +2397,9 @@ function onBarPick(timeMs: number): void {
 
 .axis-menu-label {
   padding: 0.375rem 0.5rem 0.125rem;
-  font-size: 11px;
+  font-size: var(--text-caption);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--color-muted);
 }
@@ -2381,9 +2409,9 @@ function onBarPick(timeMs: number): void {
    heading against everything below it. */
 .sheet-section-label {
   padding: 0.375rem 0 0.125rem;
-  font-size: 11px;
+  font-size: var(--text-caption);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--color-muted);
 }
@@ -2401,7 +2429,7 @@ function onBarPick(timeMs: number): void {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  font-size: 13px;
+  font-size: var(--text-body);
 }
 
 .scale-sheet-select {
@@ -2411,7 +2439,7 @@ function onBarPick(timeMs: number): void {
   border: 1px solid var(--color-border);
   background: var(--color-surface-muted);
   padding: 0.25rem 0.375rem;
-  font-size: 13px;
+  font-size: var(--text-body);
   color: var(--color-text);
 }
 
@@ -2437,7 +2465,8 @@ function onBarPick(timeMs: number): void {
   /* The legend glyph buttons grow their hit area the same way the
      stack-move arrows do: small chrome, generous invisible target. */
   .study-remove-btn::after,
-  .study-settings-btn::after {
+  .study-settings-btn::after,
+  .study-visibility-btn::after {
     content: "";
     position: absolute;
     inset: -12px -6px;
@@ -2563,7 +2592,8 @@ function onBarPick(timeMs: number): void {
      full-size target: the visible glyph stays 20px and the hit area
      grows through invisible padding, like the stack arrows. */
   .study-remove-btn::after,
-  .study-settings-btn::after {
+  .study-settings-btn::after,
+  .study-visibility-btn::after {
     content: "";
     position: absolute;
     inset: -12px -6px;

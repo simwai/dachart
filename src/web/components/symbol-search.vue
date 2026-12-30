@@ -66,7 +66,7 @@ function onKeydown(event: KeyboardEvent): void {
         data-testid="symbol-search-input"
         type="text"
         :placeholder="t('chart.symbolSearch.placeholder')"
-        class="w-full bg-transparent text-sm text-fg outline-none placeholder:text-muted"
+        class="w-full bg-transparent text-body text-fg outline-none placeholder:text-muted"
         @keydown="onKeydown"
       />
       <AppButton
@@ -77,8 +77,8 @@ function onKeydown(event: KeyboardEvent): void {
         @click="emit('close')"
       />
     </div>
-    <p v-if="error" class="px-3 py-2 text-xs text-danger">{{ error }}</p>
-    <p v-else-if="loading" class="px-3 py-2 text-xs text-muted">
+    <p v-if="error" class="px-3 py-2 text-label text-danger">{{ error }}</p>
+    <p v-else-if="loading" class="px-3 py-2 text-label text-muted">
       {{ t("chart.symbolSearch.searching") }}
     </p>
     <ul
@@ -88,7 +88,7 @@ function onKeydown(event: KeyboardEvent): void {
       <li v-for="(hit, index) in results" :key="`${hit.source}|${hit.symbolId}`">
         <button
           type="button"
-          class="flex min-h-9 w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-surface-muted max-[1100px]:min-h-11"
+          class="flex min-h-9 w-full items-center gap-2 px-3 py-1.5 text-left text-body hover:bg-surface-muted max-[1100px]:min-h-11"
           :class="index === _highlight ? 'bg-surface-muted' : ''"
           :data-testid="`symbol-result-${hit.symbolId}`"
           @click="emit('select', hit)"
@@ -101,14 +101,14 @@ function onKeydown(event: KeyboardEvent): void {
             aria-hidden="true"
           />
           <span class="font-medium text-fg">{{ hit.symbolId }}</span>
-          <span class="truncate text-xs text-muted">{{ hit.label }}</span>
-          <span class="ml-auto shrink-0 text-[11px] uppercase tracking-wide text-muted">
+          <span class="truncate text-label text-muted">{{ hit.label }}</span>
+          <span class="ml-auto shrink-0 text-caption uppercase tracking-label text-muted">
             {{ hit.sourceName ?? sourceDisplayName(hit.source) }}
           </span>
         </button>
       </li>
     </ul>
-    <p v-else-if="query.trim().length > 0" class="px-3 py-2 text-xs text-muted">
+    <p v-else-if="query.trim().length > 0" class="px-3 py-2 text-label text-muted">
       {{ t("chart.symbolSearch.noMatches") }}
     </p>
   </div>

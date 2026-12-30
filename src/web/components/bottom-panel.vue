@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { PhChartLineUp, PhTable } from "@phosphor-icons/vue"
+import { PhChartLineUp, PhEyeSlash, PhTable } from "@phosphor-icons/vue"
 import { from } from "super-result"
-import { computed, onBeforeUnmount, ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { CandleSource } from "../../shared/candle.js"
-import type { PineCandle, PineRunResult, PineTableView } from "../../shared/pine.js"
+import type { PineCandle, PineRunResult, PineTableView, PineTradeView } from "../../shared/pine.js"
 import type { TesterProperties } from "../../shared/tester-properties.js"
 import { DEFAULT_TESTER_RANGE, type TesterRangeSelection } from "../../shared/tester-range.js"
 import {
@@ -26,7 +26,7 @@ import {
 } from "../pine/bottom-panel-height.js"
 import { useLayoutMode } from "../composables/use-layout-mode.js"
 import type { TesterCoverage } from "../pine/tester-full-history.js"
-import { useTesterSelectionStore } from "../stores/tester-selection-store.js"
+import { allTestersEyeHidden, resolveTesterCandidateKey } from "../pine/tester-candidates.js"
 import PineTables from "./pine-tables.vue"
 import StrategyTester from "./strategy-tester.vue"
 
@@ -34,6 +34,12 @@ export interface TesterPanelEntry {
   readonly kind: "tester"
   readonly key: string
   readonly name: string
+  /**
+   * The strategy's eye state in its chart legend: an eye-hidden
+   * strategy stays listed (so the panel knows it exists) but is no
+   * tester candidate. Absent means visible.
+   */
+  readonly hidden?: boolean | undefined
   readonly result: PineRunResult
   readonly candles: readonly PineCandle[]
   readonly timeframe: string
@@ -81,6 +87,7 @@ const { t } = useI18n()
 const emit = defineEmits<{
   testerRangeChange: [key: string, range: TesterRangeSelection]
   testerPropertiesChange: [key: string, properties: TesterProperties]
+  testerTradeSelect: [key: string, trade: PineTradeView]
 }>()
 
 function loadSelection(layoutId: string | undefined): PanelSelection {
@@ -116,18 +123,24 @@ const _testers = computed(() =>
   props.entries.filter((entry): entry is TesterPanelEntry => entry.kind === "tester"),
 )
 
-// The heading menu's choices are the tester entries themselves:
-// the strategies on the chart, in chart order.
+// The tester's candidates are the strategies the legend eye left
+// visible (see tester-candidates.ts): eye-hiding is the only way a
+// strategy leaves the tester, and the pick inside the tester never
+// hides anything anywhere.
+const _visibleTesters = computed(() => _testers.value.filter((tester) => tester.hidden !== true))
+
+// The heading menu's choices are the candidate entries themselves:
+// the visible strategies on the chart, in chart order.
 const _strategyOptions = computed(() =>
-  _testers.value.map((tester) => ({ key: tester.key, name: tester.name })),
+  _visibleTesters.value.map((tester) => ({ key: tester.key, name: tester.name })),
 )
 const _tablesEntries = computed(() =>
   props.entries.filter((entry): entry is TablesPanelEntry => entry.kind === "tables"),
 )
 
-// The tester section exists when the chart carries a strategy:
-// the tester governs a strategy chosen on the chart, never one
-// picked inside the panel.
+// The tester section exists when the chart carries a strategy —
+// even when every strategy is eye-hidden, so the section can show
+// its empty state instead of disappearing as if none existed.
 const _sections = computed(() =>
   buildPanelSections(_testers.value.length > 0, _tablesEntries.value),
 )
@@ -142,13 +155,17 @@ const _activeSection = computed(() =>
   _sections.value.find((section) => section.key === _activeSectionKey.value),
 )
 
+// The displayed strategy resolves among the candidates: the
+// stored pick while its strategy stays visible, else the first
+// visible one — so eye-hiding the displayed strategy falls back
+// on the next render, and with none visible there is no active
+// tester and the section renders its empty state.
 const _activeTester = computed(() => {
-  const key = resolveSelectedKey(
-    _testers.value.map((tester) => tester.key),
-    _selection.value.strategyKey,
-  )
-  return _testers.value.find((tester) => tester.key === key)
+  const key = resolveTesterCandidateKey(_testers.value, _selection.value.strategyKey)
+  return _visibleTesters.value.find((tester) => tester.key === key)
 })
+
+const _allTestersHidden = computed(() => allTestersEyeHidden(_testers.value))
 
 const _activeTables = computed(() =>
   _tablesEntries.value.find((entry) => entry.key === _activeSectionKey.value),
@@ -344,33 +361,6 @@ function onHandleDblClick(): void {
   _customHeightPx.value = undefined
 }
 
-const testerSelection = useTesterSelectionStore()
-
-// The chart blends out every governed strategy but the picked one,
-// so it needs the same resolved answer the panel renders — the
-// resolved key, not the raw stored pick, because a removed
-// strategy's pick falls back here first and the chart must follow
-// the fallback, not the stale key.
-watch(
-  () => {
-    return {
-      layoutId: props.layoutId,
-      strategyKeys: _testers.value.map((tester) => tester.key),
-      activeStrategyKey: _activeTester.value?.key,
-    }
-  },
-  (state) => {
-    testerSelection.publish(state.layoutId, state.strategyKeys, state.activeStrategyKey)
-  },
-  { immediate: true },
-)
-
-// An unmounted panel governs nothing: with no entries there is no
-// tester pick on screen for the chart to follow.
-onBeforeUnmount(() => {
-  testerSelection.clear()
-})
-
 // With a single section the panel is exactly what it was before
 // tabs: the section itself, no tab bar competing for the phone's
 // height.
@@ -473,7 +463,7 @@ function onTabKeydown(event: KeyboardEvent): void {
         :ref="(el) => bindTabButton(index, el)"
         type="button"
         role="tab"
-        class="flex min-h-8 min-w-0 items-center gap-1 rounded border px-2 py-1 text-[12px] outline-none focus:border-accent"
+        class="flex min-h-8 min-w-0 items-center gap-1 rounded border px-2 py-1 text-label outline-none focus:border-accent"
         :class="
           section.key === _activeSectionKey
             ? 'border-accent bg-surface-muted text-fg'
@@ -508,8 +498,20 @@ function onTabKeydown(event: KeyboardEvent): void {
         :coverage="_activeTester.coverage"
         @range-change="emit('testerRangeChange', _activeTester.key, $event)"
         @properties-change="emit('testerPropertiesChange', _activeTester.key, $event)"
+        @trade-select="emit('testerTradeSelect', _activeTester.key, $event)"
         @strategy-change="selectStrategy"
       />
+      <!-- Every strategy on the chart is eye-hidden: the tester
+           shows this empty state instead of a stale run of a
+           strategy the user just hid, or vanishing altogether. -->
+      <section
+        v-else-if="_allTestersHidden"
+        class="flex min-w-0 items-center gap-2 rounded-[var(--radius-card)] border border-border bg-surface p-3 text-label text-muted"
+        data-testid="tester-all-hidden"
+      >
+        <PhEyeSlash :size="16" aria-hidden="true" class="shrink-0" />
+        <p>{{ t("tester.allHidden") }}</p>
+      </section>
     </template>
     <PineTables
       v-else-if="_activeSection?.kind === 'tables' && _activeTables"
@@ -586,6 +588,16 @@ function onTabKeydown(event: KeyboardEvent): void {
     gap: 4px;
     max-height: 40dvh;
     overflow-y: auto;
+    /* The sheet scrolls vertically only. With overflow-y: auto
+       the x axis would otherwise compute to auto as well, making
+       the sheet a two-axis scroll container: any content a few
+       pixels too wide (the tester header was ~70px over) could
+       then be left horizontally scrolled by a sideways pan or a
+       focus scroll-into-view, rendering the whole panel shifted
+       left with its left edge clipped (Simon's 2026-12-30
+       screenshot). Clipping the x axis means no scrollLeft state
+       can exist or be restored here. */
+    overflow-x: clip;
   }
 
   .bottom-panel[data-snap="expanded"] {

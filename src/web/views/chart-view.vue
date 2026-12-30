@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import {
-  PhArrowsIn,
   PhArrowsLeftRight,
-  PhArrowsOut,
   PhBell,
   PhBookOpen,
   PhChartLine,
@@ -34,6 +32,7 @@ import {
   toPineTimeframe,
   type PineCandle,
   type PineRunResult,
+  type PineTradeView,
 } from "../../shared/pine.js"
 import {
   resolveTesterWindow,
@@ -104,49 +103,36 @@ const { mode: _layoutMode, isPhone: _isPhone, isDesktop: _isDesktop } = useLayou
 
 const _activePane = ref(0)
 
-// The fullscreen button in the pane grid's bottom-right corner takes
-// the grid itself fullscreen (not a single pane, not the whole page),
-// so the watchlist and panels stay out and the panes split the screen.
+// The fullscreen toggle takes the pane grid itself fullscreen
+// (not a single pane, not the whole page), so the watchlist and
+// panels stay out and the panes split the screen. The button sits
+// in each pane's header beside its screenshot button; the view
+// owns the state and the panes only report the press.
 const _paneGridEl = ref<HTMLElement | undefined>(undefined)
 const { isFullscreen: _isChartFullscreen, toggle: _toggleChartFullscreen } =
   useFullscreen(_paneGridEl)
 
-// The button parks in the bottom chart's plot-area corner, never on
-// its right price-axis strip: parked at the grid's own right edge it
-// covered the bottom pane's last-value tags and blocked axis drags
-// in that corner. Each pane reports its bottom surface's axis width;
-// before the first report lands, a typical axis width stands in so
-// the button never starts out on the strip either.
-const AXIS_WIDTH_FALLBACK_PX = 76
-const _paneAxisWidths = ref<ReadonlyMap<number, number>>(new Map())
-
-function onPaneAxisWidth(index: number, width: number): void {
-  if (_paneAxisWidths.value.get(index) === width) {
-    return
-  }
-  const next = new Map(_paneAxisWidths.value)
-  next.set(index, width)
-  _paneAxisWidths.value = next
-}
-
-const _fullscreenButtonRight = computed(() => {
-  const index = _isPhone.value ? _activePane.value : layout.panes.length - 1
-  const width = _paneAxisWidths.value.get(index) ?? 0
-  return `${(width > 0 ? width : AXIS_WIDTH_FALLBACK_PX) + 8}px`
-})
-
 // Study removal and settings stay with the pane component that owns
 // the applied results and the settings sheet; the phone menu reaches
-// them through these handles instead of duplicating the flows.
+// them through these handles instead of duplicating the flows. The
+// tester trade jump uses the same handle: the pane owns its charts
+// and its series, so it pages and frames the trade itself.
 interface PaneStudyActions {
   removeStudy: (instanceId: string) => void
   openStudySettings: (instanceId: string) => void
+  jumpToTrade: (entryTimeMs: number, exitTimeMs: number) => void
 }
 
 const _paneActions = new Map<number, PaneStudyActions>()
 
 function bindPaneActions(index: number, el: unknown): void {
-  if (el !== null && typeof el === "object" && "removeStudy" in el && "openStudySettings" in el) {
+  if (
+    el !== null &&
+    typeof el === "object" &&
+    "removeStudy" in el &&
+    "openStudySettings" in el &&
+    "jumpToTrade" in el
+  ) {
     _paneActions.set(index, el as PaneStudyActions)
   } else {
     _paneActions.delete(index)
@@ -244,6 +230,11 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
           kind: "tester",
           key,
           name: entry.result.meta.title,
+          // The entry stays listed when the eye hides the strategy:
+          // the panel needs to know the strategy exists so its
+          // tester can fall back — and, with every strategy hidden,
+          // show its empty state instead of vanishing.
+          hidden: study.hidden === true,
           result: fullMatches ? full.result : entry.result,
           candles: fullMatches ? full.candles : entry.candles,
           timeframe: pane.timeframe,
@@ -277,7 +268,9 @@ interface TesterTarget {
 
 /** The strategy instances the panel shows, with the pane and study
  * the full-history load needs -- the same visible-pane rule the
- * panel entries follow. */
+ * panel entries follow. An eye-hidden strategy is no tester
+ * candidate, so its full-history load waits until the eye shows
+ * it again. */
 const _testerTargets = computed<readonly TesterTarget[]>(() => {
   const targets: TesterTarget[] = []
   const paneIndexes = _isPhone.value ? [_activePane.value] : layout.panes.map((_, index) => index)
@@ -288,7 +281,7 @@ const _testerTargets = computed<readonly TesterTarget[]>(() => {
     }
     for (const study of studiesOfPane(pane)) {
       const entry = pine.appliedInstance(index, studyInstanceId(study))
-      if (!entry || entry.result.meta?.kind !== "strategy") {
+      if (!entry || entry.result.meta?.kind !== "strategy" || study.hidden === true) {
         continue
       }
       const latest = entry.candles[entry.candles.length - 1]
@@ -436,6 +429,43 @@ function onTesterPropertiesChange(key: string, properties: TesterProperties): vo
   if (updated) {
     void runPaneStudies(paneIndex, updated, auth.accessToken)
   }
+}
+
+/**
+ * A click on a tester trade row jumps that pane's chart to the
+ * trade. The jump belongs to the pane the tester entry names: its
+ * symbol and timeframe must still be the run's, checked against
+ * the entry itself — entries are rebuilt from the live panes on
+ * every change, so a mismatch can only be a click racing a symbol
+ * or timeframe switch, and that click simply does nothing. The
+ * chart is never switched to another symbol behind the user's
+ * back. On the phone the jump also brings the pane forward (the
+ * entries there already belong to the active pane; on desktop it
+ * focuses the pane the tester measures).
+ */
+function onTesterTradeSelect(key: string, trade: PineTradeView): void {
+  const separator = key.indexOf(":")
+  if (separator < 0) {
+    return
+  }
+  const paneIndex = Number(key.slice(0, separator))
+  const pane = layout.panes[paneIndex]
+  if (!pane || !Number.isInteger(paneIndex)) {
+    return
+  }
+  const entry = _panelEntries.value.find(
+    (candidate): candidate is TesterPanelEntry =>
+      candidate.kind === "tester" && candidate.key === key,
+  )
+  if (
+    entry === undefined ||
+    entry.timeframe !== pane.timeframe ||
+    (entry.symbolId !== undefined && entry.symbolId !== pane.symbolId)
+  ) {
+    return
+  }
+  _activePane.value = paneIndex
+  _paneActions.get(paneIndex)?.jumpToTrade(trade.entryTimeMs, trade.exitTimeMs)
 }
 const _watchlistOpen = ref(false)
 const _pineOpen = ref(false)
@@ -974,8 +1004,8 @@ function openAuth(mode: "sign-in" | "register"): void {
       class="app-toolbar flex min-w-0 flex-wrap items-center gap-1 px-1 min-[1101px]:h-9 min-[1101px]:flex-nowrap max-[768px]:hidden"
     >
       <img :src="brandMarkUrl" alt="" class="h-5 w-auto shrink-0" data-testid="app-brand-mark" />
-      <h1 class="shrink-0 text-sm font-semibold tracking-tight">DaChart</h1>
-      <span class="max-w-44 min-w-0 truncate text-xs text-muted max-[1400px]:hidden">
+      <h1 class="shrink-0 text-body font-semibold tracking-display">DaChart</h1>
+      <span class="max-w-44 min-w-0 truncate text-label text-muted max-[1400px]:hidden">
         {{ auth.user?.email }}
       </span>
       <LayoutBar />
@@ -1034,11 +1064,11 @@ function openAuth(mode: "sign-in" | "register"): void {
           <!-- No settings detour: the language is picked right in
                this menu, and the editor theme lives in the Pine
                editor's own picker. -->
-          <label class="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-fg">
+          <label class="flex min-h-11 items-center gap-2 rounded-md px-2 text-body text-fg">
             <PhGlobe :size="18" aria-hidden="true" class="shrink-0 text-muted" />
             <span class="min-w-0 flex-1">{{ t("common.language") }}</span>
             <select
-              class="rounded-md border border-border bg-surface-muted px-1.5 py-1 text-[13px] text-fg"
+              class="rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg"
               :value="settings.language"
               data-testid="menu-language"
               :aria-label="t('common.language')"
@@ -1116,7 +1146,7 @@ function openAuth(mode: "sign-in" | "register"): void {
            is no settings panel behind a gear any more, and the
            editor theme is picked in the Pine editor itself. -->
       <select
-        class="h-8 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg max-[1100px]:hidden"
+        class="h-8 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg max-[1100px]:hidden"
         :value="settings.language"
         data-testid="settings-language"
         :aria-label="t('common.language')"
@@ -1166,7 +1196,7 @@ function openAuth(mode: "sign-in" | "register"): void {
         @click="signOut"
       />
     </header>
-    <p v-if="_firstError" class="px-1 text-sm text-danger" role="alert">
+    <p v-if="_firstError" class="px-1 text-body text-danger" role="alert">
       {{ _firstError }}
     </p>
     <!-- The ticker row replaces the old phone-only pane tabs: it is
@@ -1189,17 +1219,10 @@ function openAuth(mode: "sign-in" | "register"): void {
           :index="index"
           :pane="pane"
           :removable="layout.panes.length > 1"
+          :is-fullscreen="_isChartFullscreen"
           @activate="_activePane = index"
           @edit-study="onEditStudy(index)"
-          @axis-width="(width) => onPaneAxisWidth(index, width)"
-        />
-        <AppButton
-          class="absolute bottom-1 z-20"
-          :style="{ right: _fullscreenButtonRight }"
-          :icon="_isChartFullscreen ? PhArrowsIn : PhArrowsOut"
-          :tooltip="t(_isChartFullscreen ? 'chart.fullscreen.exit' : 'chart.fullscreen.enter')"
-          testid="chart-fullscreen"
-          @click="_toggleChartFullscreen"
+          @toggle-fullscreen="_toggleChartFullscreen"
         />
       </div>
       <WatchlistPanel v-if="_isDesktop" @load="onWatchlistLoad" />
@@ -1210,6 +1233,7 @@ function openAuth(mode: "sign-in" | "register"): void {
       :layout-id="layout.activeId"
       @tester-range-change="onTesterRangeChange"
       @tester-properties-change="onTesterPropertiesChange"
+      @tester-trade-select="onTesterTradeSelect"
     />
     <PineEditor v-if="_isDesktop" @applied="onPineRunApplied" />
     <ResultsView v-if="_resultsOpen" @close="_resultsOpen = false" @open-mcp="openMcp" />
@@ -1250,7 +1274,7 @@ function openAuth(mode: "sign-in" | "register"): void {
         :aria-label="t('chart.sheet.menu')"
       >
         <div class="mb-1 flex min-h-11 items-center gap-2 px-1">
-          <h2 class="text-sm font-semibold">{{ t("chart.sheet.menu") }}</h2>
+          <h2 class="text-body font-semibold">{{ t("chart.sheet.menu") }}</h2>
           <span class="flex-1" />
           <AppButton
             :icon="PhX"
@@ -1316,12 +1340,12 @@ function openAuth(mode: "sign-in" | "register"): void {
         >
           <PhFolderOpen :size="18" aria-hidden="true" />
           {{ t("layout.loadLayout") }}
-          <span class="min-w-0 flex-1 truncate text-right text-[13px] text-muted">
+          <span class="min-w-0 flex-1 truncate text-right text-body text-muted">
             {{ layout.name }}
           </span>
         </button>
         <template v-if="_loadListOpen">
-          <p v-if="layout.layouts.length === 0" class="px-2 py-1 text-[13px] text-muted">
+          <p v-if="layout.layouts.length === 0" class="px-2 py-1 text-body text-muted">
             {{ t("layout.noSavedLayouts") }}
           </p>
           <button
@@ -1336,7 +1360,7 @@ function openAuth(mode: "sign-in" | "register"): void {
             <PhCheck v-if="entry.id === layout.activeId" :size="16" aria-hidden="true" />
           </button>
         </template>
-        <label class="flex flex-col gap-1 px-2 py-1 text-[13px] text-muted">
+        <label class="flex flex-col gap-1 px-2 py-1 text-body text-muted">
           {{ t("layout.layoutName") }}
           <input
             v-model="_sheetNameDraft"
@@ -1344,7 +1368,7 @@ function openAuth(mode: "sign-in" | "register"): void {
             :aria-label="t('layout.layoutName')"
             data-testid="sheet-layout-name"
             maxlength="60"
-            class="w-full min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg outline-none focus:border-accent"
+            class="w-full min-w-0 rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
             @change="onSheetRename"
             @keyup.enter="onSheetRename"
           />
@@ -1395,7 +1419,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           <PhGlobe :size="18" aria-hidden="true" />
           <span class="min-w-0 flex-1">{{ t("common.language") }}</span>
           <select
-            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] text-fg"
+            class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg"
             :value="settings.language"
             data-testid="sheet-language"
             :aria-label="t('common.language')"
@@ -1449,7 +1473,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           <PhSignIn :size="18" aria-hidden="true" />
           {{ t("account.logIn") }}
         </button>
-        <p class="px-2 pt-2 pb-1 text-xs text-muted" data-testid="sheet-info">
+        <p class="px-2 pt-2 pb-1 text-label text-muted" data-testid="sheet-info">
           <template v-if="auth.isAuthenticated">
             {{ auth.user?.email }}<span v-if="_sheetSaveText"> · {{ _sheetSaveText }}</span>
           </template>
@@ -1601,7 +1625,7 @@ function openAuth(mode: "sign-in" | "register"): void {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: 10px;
+  font-size: var(--text-caption);
   line-height: 1;
   color: var(--color-muted);
 }
@@ -1614,9 +1638,9 @@ function openAuth(mode: "sign-in" | "register"): void {
 
 .sheet-group-label {
   padding: 0.5rem 0.5rem 0.25rem;
-  font-size: 11px;
+  font-size: var(--text-caption);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--color-muted);
 }
@@ -1630,7 +1654,7 @@ function openAuth(mode: "sign-in" | "register"): void {
   border-radius: 0.375rem;
   padding: 0 0.5rem;
   text-align: left;
-  font-size: 14px;
+  font-size: var(--text-body);
   color: var(--color-text);
 }
 

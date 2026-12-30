@@ -59,7 +59,7 @@ import { getJson } from "../api/http-client"
 import { formatNumber } from "../i18n"
 import { testerRangeLabelText, testerRangeMessages } from "../i18n/tester-range-label"
 import { formatIsoMinute } from "../time-format"
-import { CHART_THEME } from "../chart-theme"
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
 import {
   buildTesterCsv,
   downloadTesterExport,
@@ -82,9 +82,10 @@ interface Props {
    * share the bottom panel and each needs its own title. */
   heading?: string
   /**
-   * The strategies on the chart, the heading's switch between them:
-   * with more than one, the name itself opens the menu of them.
-   * Absent (or a single entry) the name stays a plain heading.
+   * The visible strategies on the chart, the heading's switch
+   * between them: the name itself opens the menu of them, with a
+   * single entry as much as with several. Absent (no strategies)
+   * the name stays a plain heading.
    */
   strategies?: readonly TesterStrategyOption[] | undefined
   /** Key of the strategy in `strategies` whose run this tester shows. */
@@ -122,6 +123,7 @@ const emit = defineEmits<{
   rangeChange: [range: TesterRangeSelection]
   propertiesChange: [properties: TesterProperties]
   strategyChange: [key: string]
+  tradeSelect: [trade: PineTradeView]
 }>()
 
 const MAX_TRADE_ROWS = 200
@@ -169,6 +171,21 @@ const _metrics = computed(() =>
 )
 const _trades = computed(() => _rangedResult.value.trades)
 const _shownTrades = computed(() => _trades.value.slice(-MAX_TRADE_ROWS).reverse())
+
+// The trade the user last jumped to from the list: its row stays
+// lit so the list and the chart agree on which trade is being
+// looked at. The jump itself is the owner's (the chart lives
+// there); this component only names the trade.
+const _selectedTradeKey = ref<string | undefined>(undefined)
+
+function tradeRowKey(trade: PineTradeView): string {
+  return `${trade.entryTimeMs}-${trade.exitTimeMs}-${trade.id}`
+}
+
+function onTradeSelect(trade: PineTradeView): void {
+  _selectedTradeKey.value = tradeRowKey(trade)
+  emit("tradeSelect", trade)
+}
 const _open = computed(() => _rangedResult.value.openPosition)
 
 const _rangeLabel = computed(() =>
@@ -244,9 +261,9 @@ const _rangeMenuOpen = ref(false)
 const _exportMenuOpen = ref(false)
 const _strategyMenuOpen = ref(false)
 
-// The heading names the strategy on show; with several on the
-// chart it is also the switch between them, because the pick is
-// the heading's own question. The pick itself belongs to the
+// The heading names the strategy on show and is always the
+// switch between the visible ones, because the pick is the
+// heading's own question. The pick itself belongs to the
 // owner: switching only asks for another stored entry's run, so
 // nothing re-runs.
 const _strategyMenu = computed(() =>
@@ -1009,7 +1026,8 @@ function syncEquityChart(): void {
     layout: {
       background: { color: CHART_THEME.background },
       textColor: CHART_THEME.text,
-      fontFamily: "Consolas, 'Cascadia Code', monospace",
+      fontFamily: CHART_FONT_FAMILY,
+      fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
@@ -1056,9 +1074,12 @@ onUnmounted(destroyEquityChart)
              column next to the range selector and ran down the
              panel's edge (Simon's 2026-12-29 screenshot). The full
              name stays one tap away in the strategy menu and in the
-             title tooltip. With several strategies on the chart the
-             name itself is the switch between them, so no separate
-             picker row returns. -->
+             title tooltip. The name itself is the switch between
+             the visible strategies — always the menu button, even
+             for a lone strategy, so no separate picker row returns
+             and the header never changes shape (Simon, 2026-12-30).
+             The plain heading remains only for a tester with no
+             strategies at all. -->
         <div
           class="relative min-w-28 flex-1"
           data-testid="tester-strategy-name-wrap"
@@ -1066,7 +1087,7 @@ onUnmounted(destroyEquityChart)
         >
           <h3
             v-if="!_strategyMenu.showMenu"
-            class="truncate text-[13px] leading-snug font-semibold"
+            class="truncate text-body leading-snug font-semibold"
             data-testid="tester-strategy-name"
             :title="_displayName"
           >
@@ -1084,7 +1105,7 @@ onUnmounted(destroyEquityChart)
             @click="toggleStrategyMenu"
           >
             <span
-              class="min-w-0 flex-1 truncate text-[13px] leading-snug font-semibold"
+              class="min-w-0 flex-1 truncate text-body leading-snug font-semibold"
               data-testid="tester-strategy-name"
               :title="_displayName"
             >
@@ -1110,7 +1131,7 @@ onUnmounted(destroyEquityChart)
                 v-for="(item, index) in _strategyMenu.items"
                 :key="item.key"
                 type="button"
-                class="flex min-h-8 items-start gap-1.5 rounded px-2 py-1 text-left text-[12px] text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
+                class="flex min-h-8 items-start gap-1.5 rounded px-2 py-1 text-left text-label text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
                 role="menuitem"
                 :data-testid="`tester-strategy-option-${index}`"
                 :aria-current="item.isActive ? 'true' : undefined"
@@ -1127,11 +1148,20 @@ onUnmounted(destroyEquityChart)
             </span>
           </template>
         </div>
-        <span class="flex shrink-0 items-center gap-1">
+        <!-- The controls group is the header's flexible element:
+             the icon buttons keep their size and the range button
+             absorbs the squeeze by truncating its label. The group
+             used to be shrink-0 with an untruncatable label, so the
+             header's min-content (~430px) overflowed the phone
+             panel (~360px) and left it horizontally scrolled --
+             the whole tester rendered shifted left, its name
+             clipped to an ellipsis (Simon's 2026-12-30
+             screenshot). -->
+        <span class="flex min-w-0 items-center gap-1" data-testid="tester-header-controls">
           <button
             v-if="_hasProperties"
             type="button"
-            class="flex min-h-8 items-center rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            class="flex min-h-8 shrink-0 items-center rounded border border-border px-2 py-1 text-label text-muted outline-none focus:border-accent"
             data-testid="tester-properties-button"
             :aria-label="t('tester.properties.openLabel')"
             :title="t('tester.properties.openLabel')"
@@ -1140,23 +1170,23 @@ onUnmounted(destroyEquityChart)
             <PhGearSix :size="14" aria-hidden="true" />
           </button>
           <span
-            class="relative"
+            class="relative min-w-0"
             data-testid="tester-range-control"
             @keydown.escape="_rangeMenuOpen = false"
           >
             <button
               type="button"
-              class="flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-[11px] text-fg outline-none focus:border-accent"
+              class="flex min-h-8 max-w-full min-w-0 items-center gap-1 rounded border border-border px-2 py-1 text-caption text-fg outline-none focus:border-accent"
               data-testid="tester-range-button"
               aria-haspopup="menu"
               :aria-expanded="_rangeMenuOpen"
               :title="t('tester.range.help')"
               @click="toggleRangeMenu"
             >
-              <span data-testid="tester-range-label">{{
+              <span class="min-w-0 truncate" data-testid="tester-range-label">{{
                 _rangeLabel || t(`tester.range.presets.${_activePreset}`)
               }}</span>
-              <PhCaretDown :size="12" aria-hidden="true" />
+              <PhCaretDown :size="12" aria-hidden="true" class="shrink-0" />
             </button>
             <template v-if="_rangeMenuOpen">
               <button
@@ -1176,7 +1206,7 @@ onUnmounted(destroyEquityChart)
                   v-for="preset in TESTER_RANGE_PRESETS"
                   :key="preset.id"
                   type="button"
-                  class="flex min-h-8 items-center gap-1.5 rounded px-2 py-1 text-left text-[12px] text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
+                  class="flex min-h-8 items-center gap-1.5 rounded px-2 py-1 text-left text-label text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
                   role="menuitem"
                   :data-testid="`tester-range-${preset.id}`"
                   :aria-current="preset.id === _activePreset ? 'true' : undefined"
@@ -1190,12 +1220,12 @@ onUnmounted(destroyEquityChart)
               </span>
             </template>
           </span>
-          <span class="relative" @keydown.escape="_exportMenuOpen = false">
+          <span class="relative shrink-0" @keydown.escape="_exportMenuOpen = false">
             <!-- The exports live behind the row's overflow menu:
                  the header row itself carries no export button. -->
             <button
               type="button"
-              class="flex min-h-8 items-center rounded border border-border px-1.5 py-1 text-[12px] text-muted outline-none focus:border-accent"
+              class="flex min-h-8 items-center rounded border border-border px-1.5 py-1 text-label text-muted outline-none focus:border-accent"
               data-testid="tester-export-button"
               aria-haspopup="menu"
               :aria-expanded="_exportMenuOpen"
@@ -1221,7 +1251,7 @@ onUnmounted(destroyEquityChart)
               >
                 <button
                   type="button"
-                  class="flex min-h-8 items-center gap-1.5 rounded px-2 py-1 text-left text-[12px] text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
+                  class="flex min-h-8 items-center gap-1.5 rounded px-2 py-1 text-left text-label text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
                   role="menuitem"
                   data-testid="tester-export-csv"
                   :aria-label="t('tester.exportCsvLabel')"
@@ -1232,7 +1262,7 @@ onUnmounted(destroyEquityChart)
                 </button>
                 <button
                   type="button"
-                  class="flex min-h-8 items-center gap-1.5 rounded px-2 py-1 text-left text-[12px] text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
+                  class="flex min-h-8 items-center gap-1.5 rounded px-2 py-1 text-left text-label text-fg outline-none hover:bg-surface-muted focus:bg-surface-muted"
                   role="menuitem"
                   data-testid="tester-export-pdf"
                   :aria-label="t('tester.exportPdfLabel')"
@@ -1250,23 +1280,23 @@ onUnmounted(destroyEquityChart)
         <input
           v-model="_customFrom"
           type="date"
-          class="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[11px] text-fg outline-none focus:border-accent"
+          class="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-caption text-fg outline-none focus:border-accent"
           data-testid="tester-range-from"
           :aria-label="t('tester.range.startLabel')"
           @change="commitCustom"
         />
-        <span class="text-[11px] text-muted" aria-hidden="true">–</span>
+        <span class="text-caption text-muted" aria-hidden="true">–</span>
         <input
           v-model="_customTo"
           type="date"
-          class="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-[11px] text-fg outline-none focus:border-accent"
+          class="rounded border border-border bg-surface-muted px-1.5 py-0.5 text-caption text-fg outline-none focus:border-accent"
           data-testid="tester-range-to"
           :aria-label="t('tester.range.endLabel')"
           @change="commitCustom"
         />
         <span
           v-if="_customError"
-          class="text-[11px] text-danger"
+          class="text-caption text-danger"
           data-testid="tester-range-error"
           role="alert"
         >
@@ -1278,7 +1308,7 @@ onUnmounted(destroyEquityChart)
            this line names the bars the numbers really cover -- and
            says so when the source holds less than the range asked. -->
       <div v-if="props.coverage" class="flex flex-col gap-0.5">
-        <p class="text-[11px] text-muted" data-testid="tester-coverage">
+        <p class="text-caption text-muted" data-testid="tester-coverage">
           {{
             t("tester.coverage.line", {
               from: formatIsoMinute(props.coverage.fromMs),
@@ -1289,7 +1319,7 @@ onUnmounted(destroyEquityChart)
         </p>
         <p
           v-if="props.coverage.shortfall"
-          class="text-[11px] text-danger"
+          class="text-caption text-danger"
           data-testid="tester-coverage-shortfall"
           role="note"
         >
@@ -1311,7 +1341,7 @@ onUnmounted(destroyEquityChart)
         />
         <p v-if="_open" class="flex" data-testid="tester-open-position">
           <span
-            class="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-[11px] text-muted"
+            class="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-caption text-muted"
           >
             {{ t("tester.openPosition") }}
             <strong class="numeric text-fg">
@@ -1329,7 +1359,7 @@ onUnmounted(destroyEquityChart)
             :key="cell.label"
             class="flex min-w-0 flex-col gap-0.5 rounded border border-border px-2 py-1.5 min-[769px]:py-1"
           >
-            <dt class="flex items-center gap-1 text-[11px] text-muted">
+            <dt class="flex items-center gap-1 text-caption text-muted">
               <span class="truncate" :title="cell.title">{{ cell.label }}</span>
               <button
                 type="button"
@@ -1342,7 +1372,7 @@ onUnmounted(destroyEquityChart)
               </button>
             </dt>
             <dd
-              class="numeric truncate text-[12px] font-semibold min-[769px]:text-[13px]"
+              class="numeric truncate text-label font-semibold min-[769px]:text-body"
               :class="
                 cell.tone === 'long'
                   ? 'text-long'
@@ -1358,12 +1388,12 @@ onUnmounted(destroyEquityChart)
           </div>
         </dl>
         <div class="flex flex-col gap-1">
-          <h4 class="flex items-center gap-1 text-[12px] font-semibold">
+          <h4 class="flex items-center gap-1 text-label font-semibold">
             <PhListBullets :size="14" aria-hidden="true" />
             {{ t("tester.tradesTab") }}
           </h4>
           <div class="min-w-0 overflow-x-auto">
-            <table class="w-full min-w-[560px] text-left text-[12px]">
+            <table class="w-full min-w-[560px] text-left text-label">
               <thead>
                 <tr class="text-muted">
                   <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.entry") }}</th>
@@ -1381,8 +1411,16 @@ onUnmounted(destroyEquityChart)
               <tbody>
                 <tr
                   v-for="trade in _shownTrades"
-                  :key="`${trade.entryTimeMs}-${trade.exitTimeMs}-${trade.id}`"
-                  class="border-t border-border"
+                  :key="tradeRowKey(trade)"
+                  class="cursor-pointer border-t border-border outline-none hover:bg-surface-muted focus-visible:bg-surface-muted"
+                  :class="{ 'bg-surface-muted': _selectedTradeKey === tradeRowKey(trade) }"
+                  :title="t('tester.trades.showOnChart')"
+                  tabindex="0"
+                  data-testid="tester-trade-row"
+                  :data-selected="_selectedTradeKey === tradeRowKey(trade) ? 'true' : undefined"
+                  @click="onTradeSelect(trade)"
+                  @keydown.enter.prevent="onTradeSelect(trade)"
+                  @keydown.space.prevent="onTradeSelect(trade)"
                 >
                   <td class="numeric py-0.5 pr-2">{{ formatIsoMinute(trade.entryTimeMs) }}</td>
                   <td
@@ -1416,17 +1454,17 @@ onUnmounted(destroyEquityChart)
               </tbody>
             </table>
           </div>
-          <p v-if="_trades.length > MAX_TRADE_ROWS" class="pt-1 text-[11px] text-muted">
+          <p v-if="_trades.length > MAX_TRADE_ROWS" class="pt-1 text-caption text-muted">
             {{ t("tester.trades.showingLast", { max: MAX_TRADE_ROWS, total: _trades.length }) }}
           </p>
-          <p v-if="_trades.length === 0" class="text-[12px] text-muted">
+          <p v-if="_trades.length === 0" class="text-label text-muted">
             {{ t("tester.trades.noTrades") }}
           </p>
         </div>
       </div>
     </div>
     <div
-      class="flex items-center gap-1 text-[12px] text-muted"
+      class="flex items-center gap-1 text-label text-muted"
       data-testid="tester-closed-candles-note"
     >
       <button
@@ -1463,14 +1501,14 @@ onUnmounted(destroyEquityChart)
       >
         <div class="flex items-center gap-2">
           <PhInfo :size="16" aria-hidden="true" class="shrink-0 text-accent" />
-          <h4 class="min-w-0 flex-1 truncate text-sm font-semibold">
+          <h4 class="min-w-0 flex-1 truncate text-body font-semibold">
             {{ _infoCell.label }}
             <span class="numeric text-muted">{{ _infoCell.display }}</span>
           </h4>
           <button
             ref="_infoCloseButton"
             type="button"
-            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-label text-muted outline-none focus:border-accent"
             data-testid="tester-metric-info-close"
             :aria-label="t('tester.metricInfo.close')"
             @click="closeInfo"
@@ -1478,7 +1516,7 @@ onUnmounted(destroyEquityChart)
             <PhX :size="14" aria-hidden="true" />
           </button>
         </div>
-        <p class="text-[13px] leading-relaxed text-muted">{{ _infoCell.info }}</p>
+        <p class="text-body leading-relaxed text-muted">{{ _infoCell.info }}</p>
         <SternFormula v-if="_infoCell.formula === 'stern'" />
       </div>
     </section>
@@ -1497,13 +1535,13 @@ onUnmounted(destroyEquityChart)
       >
         <div class="flex items-center gap-2">
           <PhInfo :size="16" aria-hidden="true" class="shrink-0 text-accent" />
-          <h4 class="min-w-0 flex-1 truncate text-sm font-semibold">
+          <h4 class="min-w-0 flex-1 truncate text-body font-semibold">
             {{ t("tester.closedCandlesTitle") }}
           </h4>
           <button
             ref="_disclosureCloseButton"
             type="button"
-            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-label text-muted outline-none focus:border-accent"
             data-testid="tester-execution-info-close"
             :aria-label="t('tester.closedCandlesClose')"
             @click="closeDisclosure"
@@ -1511,20 +1549,20 @@ onUnmounted(destroyEquityChart)
             <PhX :size="14" aria-hidden="true" />
           </button>
         </div>
-        <p class="text-[13px] leading-relaxed text-muted">
+        <p class="text-body leading-relaxed text-muted">
           {{ t("tester.closedCandlesNote") }}
         </p>
-        <p class="text-[13px] leading-relaxed text-muted">
+        <p class="text-body leading-relaxed text-muted">
           {{ t("tester.engineNote") }}
         </p>
         <p
           v-if="_propertiesLine"
-          class="text-[13px] leading-relaxed text-muted"
+          class="text-body leading-relaxed text-muted"
           data-testid="tester-properties-note"
         >
           {{ t("tester.properties.disclosureNote", { line: _propertiesLine }) }}
         </p>
-        <p v-if="_hasProperties" class="text-[13px] leading-relaxed text-muted">
+        <p v-if="_hasProperties" class="text-body leading-relaxed text-muted">
           {{ t("tester.properties.fundingNote") }}
         </p>
       </div>
@@ -1544,13 +1582,13 @@ onUnmounted(destroyEquityChart)
       >
         <div class="flex items-center gap-2">
           <PhGearSix :size="16" aria-hidden="true" class="shrink-0 text-accent" />
-          <h4 class="min-w-0 flex-1 truncate text-sm font-semibold">
+          <h4 class="min-w-0 flex-1 truncate text-body font-semibold">
             {{ t("tester.properties.title") }}
           </h4>
           <button
             ref="_propertiesCloseButton"
             type="button"
-            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-[12px] text-muted outline-none focus:border-accent"
+            class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded border border-border px-1.5 py-1 text-label text-muted outline-none focus:border-accent"
             data-testid="tester-properties-close"
             :aria-label="t('tester.properties.close')"
             @click="closeProperties"
@@ -1559,19 +1597,19 @@ onUnmounted(destroyEquityChart)
           </button>
         </div>
         <div v-for="group in _propGroups" :key="group.id" class="flex flex-col gap-2">
-          <h5 v-if="group.id !== ''" class="text-[11px] font-semibold tracking-wide text-muted">
+          <h5 v-if="group.id !== ''" class="text-caption font-semibold tracking-label text-muted">
             {{ propGroupLabel(group.id) }}
           </h5>
           <div v-for="view in group.views" :key="view.key" class="flex flex-col gap-0.5">
             <label
-              class="flex items-center gap-1 text-[12px] text-muted"
+              class="flex items-center gap-1 text-label text-muted"
               :for="`tester-prop-${view.key}`"
             >
               <span class="min-w-0 flex-1 truncate">{{ propLabel(view) }}</span>
               <button
                 v-if="propChanged(view)"
                 type="button"
-                class="shrink-0 rounded px-1 py-0.5 text-[11px] text-accent outline-none hover:bg-surface-muted focus-visible:ring-1 focus-visible:ring-accent"
+                class="shrink-0 rounded px-1 py-0.5 text-caption text-accent outline-none hover:bg-surface-muted focus-visible:ring-1 focus-visible:ring-accent"
                 data-testid="tester-properties-reset-row"
                 :aria-label="t('tester.properties.resetRow', { label: propLabel(view) })"
                 @click="resetPropRow(view.key)"
@@ -1583,7 +1621,7 @@ onUnmounted(destroyEquityChart)
               <select
                 v-if="view.options !== undefined"
                 :id="`tester-prop-${view.key}`"
-                class="min-h-8 min-w-0 flex-1 rounded border border-border bg-surface-muted px-1.5 py-1 text-[12px] text-fg outline-none focus:border-accent"
+                class="min-h-8 min-w-0 flex-1 rounded border border-border bg-surface-muted px-1.5 py-1 text-label text-fg outline-none focus:border-accent"
                 :data-testid="`tester-prop-${view.key}`"
                 :value="_propDraft[view.key]"
                 @change="setPropDraft(view.key, ($event.target as HTMLSelectElement).value)"
@@ -1597,25 +1635,25 @@ onUnmounted(destroyEquityChart)
                 :id="`tester-prop-${view.key}`"
                 type="number"
                 inputmode="decimal"
-                class="numeric min-h-8 min-w-0 flex-1 rounded border border-border bg-surface-muted px-1.5 py-1 text-[12px] text-fg outline-none focus:border-accent"
+                class="numeric min-h-8 min-w-0 flex-1 rounded border border-border bg-surface-muted px-1.5 py-1 text-label text-fg outline-none focus:border-accent"
                 :data-testid="`tester-prop-${view.key}`"
                 :step="propStep(view)"
                 :value="_propDraft[view.key]"
                 @input="setPropDraft(view.key, ($event.target as HTMLInputElement).value)"
               />
-              <span v-if="propUnit(view)" class="shrink-0 text-[11px] text-muted">
+              <span v-if="propUnit(view)" class="shrink-0 text-caption text-muted">
                 {{ propUnit(view) }}
               </span>
             </span>
             <span
               v-if="propErrorText(view.key)"
-              class="text-[11px] text-danger"
+              class="text-caption text-danger"
               role="alert"
               :data-testid="`tester-prop-error-${view.key}`"
             >
               {{ propErrorText(view.key) }}
             </span>
-            <span v-else-if="propChanged(view)" class="text-[11px] text-muted">
+            <span v-else-if="propChanged(view)" class="text-caption text-muted">
               {{ t("tester.properties.declaredHint", { value: propertyValueText(view.declared) }) }}
             </span>
           </div>
@@ -1623,7 +1661,7 @@ onUnmounted(destroyEquityChart)
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="min-h-8 rounded border border-border px-2 py-1 text-[12px] whitespace-nowrap text-muted outline-none focus:border-accent"
+            class="min-h-8 rounded border border-border px-2 py-1 text-label whitespace-nowrap text-muted outline-none focus:border-accent"
             data-testid="tester-properties-reset-all"
             @click="resetAllProps"
           >
@@ -1632,7 +1670,7 @@ onUnmounted(destroyEquityChart)
           <span class="flex-1" />
           <button
             type="button"
-            class="min-h-8 rounded border border-border px-2 py-1 text-[12px] whitespace-nowrap text-muted outline-none focus:border-accent"
+            class="min-h-8 rounded border border-border px-2 py-1 text-label whitespace-nowrap text-muted outline-none focus:border-accent"
             data-testid="tester-properties-cancel"
             @click="closeProperties"
           >
@@ -1640,7 +1678,7 @@ onUnmounted(destroyEquityChart)
           </button>
           <button
             type="button"
-            class="min-h-8 rounded border border-accent px-2 py-1 text-[12px] font-semibold whitespace-nowrap text-fg outline-none focus:border-accent disabled:opacity-45"
+            class="min-h-8 rounded border border-accent px-2 py-1 text-label font-semibold whitespace-nowrap text-fg outline-none focus:border-accent disabled:opacity-45"
             data-testid="tester-properties-apply"
             :disabled="!_propValid"
             @click="applyPropDialog"

@@ -4,7 +4,7 @@
 // shipped sources: editing a .pine file under src/web/pine/free-pack
 // changes the author's script (or, for the five strategy readings, the
 // programme's tested reading), so a count change here is a deliberate
-// act, never drift. The five strategies are additionally pinned on
+// act, never drift. The strategies are additionally pinned on
 // their closed-trade counts and on determinism: two runs over the same
 // data must agree on everything except the wall-clock elapsedMs.
 //
@@ -48,12 +48,11 @@ const EXPECTED: Readonly<Record<string, { series: number; drawings: number }>> =
   "pack-sr-channels": { series: 6, drawings: 6 },
   "pack-high-volume-boxes": { series: 4, drawings: 44 },
   "pack-volume-profile-fixed-range": { series: 0, drawings: 50 },
-  "pack-macd-custom-mtf": { series: 5, drawings: 0 },
   "pack-adx-di": { series: 4, drawings: 0 },
-  "pack-cm-ultimate-ma-mtf-v4": { series: 4, drawings: 0 },
   "pack-alphatrend": { series: 4, drawings: 0 },
   "pack-supertrend": { series: 7, drawings: 0 },
   "pack-pivot-point-supertrend": { series: 8, drawings: 0 },
+  "pack-pivot-point-supertrend-strategy": { series: 8, drawings: 0 },
   "pack-macd-zero-cross-state": { series: 2, drawings: 0 },
   "pack-candlestick-trend-confirmed": { series: 1, drawings: 0 },
   "pack-pivot-filtered-break": { series: 2, drawings: 0 },
@@ -61,10 +60,12 @@ const EXPECTED: Readonly<Record<string, { series: number; drawings: number }>> =
   "pack-parabolic-sar-state": { series: 1, drawings: 0 },
 }
 
-// The pack's strategy readings, pinned on the closed trades the tester
-// run produces over the reference data and on whether the window ends
+// The pack's strategies — the five programme readings plus the one
+// author-port strategy — pinned on the closed trades the tester run
+// produces over the reference data and on whether the window ends
 // with a position still open.
 const STRATEGY_EXPECTED: Readonly<Record<string, { trades: number; openPosition: boolean }>> = {
+  "pack-pivot-point-supertrend-strategy": { trades: 28, openPosition: true },
   "pack-macd-zero-cross-state": { trades: 39, openPosition: false },
   "pack-candlestick-trend-confirmed": { trades: 83, openPosition: true },
   "pack-pivot-filtered-break": { trades: 10, openPosition: false },
@@ -79,6 +80,18 @@ describe("free pack scripts run clean through the app runner", () => {
     expect(FREE_PACK_SCRIPTS.map((script) => script.id).sort()).toEqual(
       Object.keys(EXPECTED).sort(),
     )
+  })
+
+  // Simon removed the two ChrisMoody author ports on 2026-12-30
+  // ("die sind halt echt sauschlecht"); the pack stays at 16 and
+  // neither id comes back without his word. A layout that still
+  // references one of them keeps working from its stored source —
+  // the session test pins that degradation.
+  it("the removed ChrisMoody ports stay out of the pack", () => {
+    const ids = FREE_PACK_SCRIPTS.map((script) => script.id)
+    expect(ids).toHaveLength(16)
+    expect(ids).not.toContain("pack-macd-custom-mtf")
+    expect(ids).not.toContain("pack-cm-ultimate-ma-mtf-v4")
   })
 
   for (const script of FREE_PACK_SCRIPTS) {
@@ -155,12 +168,11 @@ const EXPECTED_KIND: Readonly<Record<string, ScriptKind>> = {
   "pack-sr-channels": "indicator",
   "pack-high-volume-boxes": "indicator",
   "pack-volume-profile-fixed-range": "indicator",
-  "pack-macd-custom-mtf": "indicator",
   "pack-adx-di": "indicator",
-  "pack-cm-ultimate-ma-mtf-v4": "indicator",
   "pack-alphatrend": "indicator",
   "pack-supertrend": "indicator",
   "pack-pivot-point-supertrend": "indicator",
+  "pack-pivot-point-supertrend-strategy": "strategy",
   "pack-macd-zero-cross-state": "strategy",
   "pack-candlestick-trend-confirmed": "strategy",
   "pack-pivot-filtered-break": "strategy",
@@ -175,12 +187,11 @@ const EXPECTED_PARAMETERS: Readonly<Record<string, string>> = {
   "pack-sr-channels": "Pivot Period 10 · Max Channel Width 5% · Max S/R 6 · Loopback 290",
   "pack-high-volume-boxes": "Lookback Period 20 · Delta Volume Filter Length 2 · Box Width 1",
   "pack-volume-profile-fixed-range": "Number of Bars 150 · Row Size 24 · Value Area 70%",
-  "pack-macd-custom-mtf": "Fast Length 12 · Slow Length 26 · Signal Length 9 · Custom Timeframe 60",
   "pack-adx-di": "Length 14 · Threshold 20",
-  "pack-cm-ultimate-ma-mtf-v4": "Fast MA Length 20 (SMA) · Slow MA Length 50 (SMA)",
   "pack-alphatrend": "Multiplier 1 · Common Period 14",
   "pack-supertrend": "ATR Period 10 · ATR Multiplier 3.0",
   "pack-pivot-point-supertrend": "Pivot Point Period 2 · ATR Factor 3 · ATR Period 10",
+  "pack-pivot-point-supertrend-strategy": "Pivot Point Period 2 · ATR Factor 3 · ATR Period 10",
   "pack-macd-zero-cross-state":
     "Fast 12 · Slow 26 · Stop 2.1×ATR(14) · Target 1.3R · Trail 0.8/0.5R · Max Hold 89",
   "pack-candlestick-trend-confirmed":

@@ -186,8 +186,8 @@ function startInstance(instance: PaperInstanceView): void {
     <div class="flex w-full flex-col gap-3">
       <header class="flex min-h-11 items-center gap-2">
         <PhArrowsLeftRight :size="20" aria-hidden="true" class="text-accent" />
-        <h2 class="text-base font-semibold">{{ t("paper.title") }}</h2>
-        <span class="text-xs text-muted">{{ t("paper.subtitle") }}</span>
+        <h2 class="text-title font-semibold">{{ t("paper.title") }}</h2>
+        <span class="text-label text-muted">{{ t("paper.subtitle") }}</span>
         <span class="flex-1" />
         <AppButton
           :icon="PhX"
@@ -202,7 +202,7 @@ function startInstance(instance: PaperInstanceView): void {
           type="button"
           role="tab"
           aria-selected="true"
-          class="rounded-md border border-accent bg-surface px-3 py-1.5 text-[13px] font-semibold"
+          class="rounded-md border border-accent bg-surface px-3 py-1.5 text-body font-semibold"
           data-testid="paper-mode-paper"
         >
           {{ t("paper.mode.paper") }}
@@ -212,16 +212,16 @@ function startInstance(instance: PaperInstanceView): void {
           role="tab"
           aria-selected="false"
           disabled
-          class="cursor-not-allowed rounded-md border border-border bg-surface-muted px-3 py-1.5 text-[13px] text-muted"
+          class="cursor-not-allowed rounded-md border border-border bg-surface-muted px-3 py-1.5 text-body text-muted"
           data-testid="paper-mode-live"
           :title="t('paper.mode.liveNote')"
         >
           {{ t("paper.mode.live") }}
         </button>
-        <span class="text-[11px] text-muted">{{ t("paper.mode.liveNote") }}</span>
+        <span class="text-caption text-muted">{{ t("paper.mode.liveNote") }}</span>
       </div>
 
-      <p v-if="paper.error" class="text-sm text-danger" role="alert">{{ paper.error }}</p>
+      <p v-if="paper.error" class="text-body text-danger" role="alert">{{ paper.error }}</p>
 
       <section
         v-if="!auth.isAuthenticated"
@@ -229,8 +229,8 @@ function startInstance(instance: PaperInstanceView): void {
         data-testid="paper-guest-section"
         :aria-label="t('paper.guest.ariaLabel')"
       >
-        <h3 class="text-[13px] font-semibold">{{ t("paper.guest.heading") }}</h3>
-        <p class="text-[13px] text-muted">{{ t("paper.guest.body") }}</p>
+        <h3 class="text-body font-semibold">{{ t("paper.guest.heading") }}</h3>
+        <p class="text-body text-muted">{{ t("paper.guest.body") }}</p>
         <div class="flex flex-wrap gap-2">
           <AppButton
             :icon="PhUserPlus"
@@ -250,7 +250,7 @@ function startInstance(instance: PaperInstanceView): void {
       </section>
 
       <template v-if="auth.isAuthenticated">
-        <p v-if="_serviceLine" class="text-xs text-muted" data-testid="paper-service-line">
+        <p v-if="_serviceLine" class="text-label text-muted" data-testid="paper-service-line">
           {{ _serviceLine }}
         </p>
 
@@ -260,9 +260,9 @@ function startInstance(instance: PaperInstanceView): void {
           data-testid="paper-summary"
           :aria-label="t('paper.summary.ariaLabel')"
         >
-          <h3 class="text-[13px] font-semibold">{{ t("paper.summary.heading") }}</h3>
+          <h3 class="text-body font-semibold">{{ t("paper.summary.heading") }}</h3>
           <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <span class="text-lg font-semibold">
+            <span class="text-display font-semibold">
               {{
                 formatNumber(paper.aggregates.totalEquity, {
                   minimumFractionDigits: 2,
@@ -270,7 +270,7 @@ function startInstance(instance: PaperInstanceView): void {
                 })
               }}
             </span>
-            <span :class="pnlClass(paper.aggregates.netPnl)" class="text-[13px]">
+            <span :class="pnlClass(paper.aggregates.netPnl)" class="text-body">
               {{ signed(paper.aggregates.netPnl) }}
             </span>
           </div>
@@ -296,19 +296,19 @@ function startInstance(instance: PaperInstanceView): void {
           data-testid="paper-create-section"
           :aria-label="t('paper.create.ariaLabel')"
         >
-          <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
+          <h3 class="flex items-center gap-1.5 text-body font-semibold">
             <PhPlus :size="16" aria-hidden="true" /> {{ t("paper.create.heading") }}
           </h3>
-          <p class="text-[11px] text-muted">{{ t("paper.create.note") }}</p>
-          <p v-if="paper.savedScripts.length === 0" class="text-[13px] text-muted">
+          <p class="text-caption text-muted">{{ t("paper.create.note") }}</p>
+          <p v-if="paper.savedScripts.length === 0" class="text-body text-muted">
             {{ t("paper.create.noScripts") }}
           </p>
           <div v-else class="flex flex-wrap gap-2">
-            <label class="flex min-w-40 flex-1 flex-col gap-1 text-[13px]">
+            <label class="flex min-w-40 flex-1 flex-col gap-1 text-body">
               <span class="text-muted">{{ t("paper.create.script") }}</span>
               <select
                 v-model="_scriptId"
-                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] outline-none focus:border-accent"
+                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body outline-none focus:border-accent"
                 data-testid="paper-script"
               >
                 <option v-for="script in paper.savedScripts" :key="script.id" :value="script.id">
@@ -316,22 +316,22 @@ function startInstance(instance: PaperInstanceView): void {
                 </option>
               </select>
             </label>
-            <label class="flex min-w-28 flex-1 flex-col gap-1 text-[13px]">
+            <label class="flex min-w-28 flex-1 flex-col gap-1 text-body">
               <span class="text-muted">{{ t("paper.create.symbol") }}</span>
               <input
                 v-model="_symbolId"
                 type="text"
                 maxlength="20"
-                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] uppercase outline-none focus:border-accent"
+                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body uppercase outline-none focus:border-accent"
                 data-testid="paper-symbol"
                 placeholder="BTCUSDT"
               />
             </label>
-            <label class="flex min-w-28 flex-1 flex-col gap-1 text-[13px]">
+            <label class="flex min-w-28 flex-1 flex-col gap-1 text-body">
               <span class="text-muted">{{ t("paper.create.source") }}</span>
               <select
                 v-model="_source"
-                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] outline-none focus:border-accent"
+                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body outline-none focus:border-accent"
                 data-testid="paper-source"
               >
                 <option v-for="source in FUNDING_SOURCES" :key="source" :value="source">
@@ -339,11 +339,11 @@ function startInstance(instance: PaperInstanceView): void {
                 </option>
               </select>
             </label>
-            <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
+            <label class="flex min-w-24 flex-1 flex-col gap-1 text-body">
               <span class="text-muted">{{ t("paper.create.timeframe") }}</span>
               <select
                 v-model="_timeframe"
-                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] outline-none focus:border-accent"
+                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body outline-none focus:border-accent"
                 data-testid="paper-timeframe"
               >
                 <option v-for="timeframe in PAPER_TIMEFRAMES" :key="timeframe" :value="timeframe">
@@ -351,35 +351,35 @@ function startInstance(instance: PaperInstanceView): void {
                 </option>
               </select>
             </label>
-            <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
+            <label class="flex min-w-24 flex-1 flex-col gap-1 text-body">
               <span class="text-muted">{{ t("paper.create.capital") }}</span>
               <input
                 v-model="_capital"
                 type="number"
                 min="1"
-                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] outline-none focus:border-accent"
+                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body outline-none focus:border-accent"
                 data-testid="paper-capital"
               />
             </label>
-            <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
+            <label class="flex min-w-24 flex-1 flex-col gap-1 text-body">
               <span class="text-muted">{{ t("paper.create.commission") }}</span>
               <input
                 v-model="_commission"
                 type="number"
                 min="0"
                 step="0.01"
-                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] outline-none focus:border-accent"
+                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body outline-none focus:border-accent"
                 data-testid="paper-commission"
               />
             </label>
-            <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
+            <label class="flex min-w-24 flex-1 flex-col gap-1 text-body">
               <span class="text-muted">{{ t("paper.create.slippage") }}</span>
               <input
                 v-model="_slippage"
                 type="number"
                 min="0"
                 step="1"
-                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] outline-none focus:border-accent"
+                class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body outline-none focus:border-accent"
                 data-testid="paper-slippage"
               />
             </label>
@@ -400,8 +400,8 @@ function startInstance(instance: PaperInstanceView): void {
           class="flex w-full max-w-xl flex-col gap-1 rounded-md border border-border bg-surface p-3"
           data-testid="paper-empty"
         >
-          <h3 class="text-[13px] font-semibold">{{ t("paper.empty.heading") }}</h3>
-          <p class="text-[13px] text-muted">{{ t("paper.empty.body") }}</p>
+          <h3 class="text-body font-semibold">{{ t("paper.empty.heading") }}</h3>
+          <p class="text-body text-muted">{{ t("paper.empty.body") }}</p>
         </section>
 
         <ul class="flex w-full max-w-xl flex-col gap-2" data-testid="paper-instance-list">
@@ -412,25 +412,25 @@ function startInstance(instance: PaperInstanceView): void {
             :data-testid="`paper-instance-${instance.id}`"
           >
             <div class="flex flex-wrap items-baseline gap-x-2">
-              <span class="text-[13px] font-semibold">{{ instance.name }}</span>
+              <span class="text-body font-semibold">{{ instance.name }}</span>
               <span
-                class="rounded-sm border border-border px-1 text-[11px]"
+                class="rounded-sm border border-border px-1 text-caption"
                 :class="instance.status === 'error' ? 'text-danger' : 'text-muted'"
               >
                 {{ statusLabel(instance) }}
               </span>
-              <span class="text-[11px] text-muted">
+              <span class="text-caption text-muted">
                 {{ instance.symbolId }} · {{ instance.source }} · {{ instance.timeframe }}
               </span>
               <span class="flex-1" />
-              <span class="text-[13px] font-semibold">
+              <span class="text-body font-semibold">
                 {{ money(instance.equity, instance.currency) }}
               </span>
-              <span :class="pnlClass(instance.netPnl)" class="text-[13px]">
+              <span :class="pnlClass(instance.netPnl)" class="text-body">
                 {{ signedMoney(instance.netPnl, instance.currency) }}
               </span>
             </div>
-            <div class="flex flex-wrap items-center gap-x-3 text-[12px] text-muted">
+            <div class="flex flex-wrap items-center gap-x-3 text-label text-muted">
               <span v-if="instance.position">
                 {{
                   instance.position.direction === "long"
@@ -448,12 +448,12 @@ function startInstance(instance: PaperInstanceView): void {
             </div>
             <p
               v-if="instance.fundingIncomplete"
-              class="flex items-center gap-1 text-[11px] text-danger"
+              class="flex items-center gap-1 text-caption text-danger"
             >
               <PhWarning :size="13" aria-hidden="true" />
               {{ t("paper.card.fundingUncovered") }}
             </p>
-            <p v-if="instance.lastError" class="text-[11px] text-danger" role="alert">
+            <p v-if="instance.lastError" class="text-caption text-danger" role="alert">
               {{ instance.lastError }}
             </p>
             <svg
@@ -512,7 +512,7 @@ function startInstance(instance: PaperInstanceView): void {
           </li>
         </ul>
 
-        <footer class="flex w-full max-w-xl flex-col gap-1 text-[11px] text-muted">
+        <footer class="flex w-full max-w-xl flex-col gap-1 text-caption text-muted">
           <p>{{ t("paper.disclosure.fills") }}</p>
           <p>{{ t("paper.disclosure.funding") }}</p>
           <p>{{ t("paper.disclosure.nature") }}</p>

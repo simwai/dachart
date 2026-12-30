@@ -26,6 +26,8 @@ export default {
   defaultStrategyName: "Strategy",
   strategyMenuLabel: "Strategies on this chart",
   strategyCloseMenu: "Close strategy menu",
+  allHidden:
+    "All strategies are hidden. Show one again with the eye in its chart legend to see it here.",
   ratioBasisAnnualised: "Annualised from per-bar equity returns, at 365.25 days of bars per year.",
   ratioBasisPerBar:
     "Per-bar, from equity returns. The chart timeframe is unknown here, so no annualisation was applied.",
@@ -226,6 +228,7 @@ export default {
     funding: "Funding",
     showingLast: "Showing the last {max} of {total} trades.",
     noTrades: "No closed trades on these bars.",
+    showOnChart: "Show this trade on the chart",
   },
   chart: {
     entry: "Entry",

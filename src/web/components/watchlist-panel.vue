@@ -49,7 +49,7 @@ function onRemove(itemId: string): void {
     :aria-label="props.overlay ? t('watchlist.overlay') : undefined"
   >
     <header class="flex items-center gap-1.5 max-[1100px]:min-h-11">
-      <h2 class="text-[13px] font-semibold tracking-wide">{{ t("watchlist.title") }}</h2>
+      <h2 class="text-body font-semibold tracking-label">{{ t("watchlist.title") }}</h2>
       <span class="flex-1" />
       <div class="relative">
         <AppButton
@@ -70,10 +70,10 @@ function onRemove(itemId: string): void {
         @click="emit('close')"
       />
     </header>
-    <p v-if="watchlist.error" class="text-xs text-danger" role="alert">
+    <p v-if="watchlist.error" class="text-label text-danger" role="alert">
       {{ watchlist.error }}
     </p>
-    <p v-if="watchlist.items.length === 0" class="py-2 text-xs text-muted">
+    <p v-if="watchlist.items.length === 0" class="py-2 text-label text-muted">
       {{ t("watchlist.empty") }}
     </p>
     <ul v-else class="flex flex-col">
@@ -84,7 +84,7 @@ function onRemove(itemId: string): void {
       >
         <button
           type="button"
-          class="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-sm hover:bg-surface-muted max-[1100px]:min-h-11"
+          class="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left text-body hover:bg-surface-muted max-[1100px]:min-h-11"
           :data-testid="`watchlist-load-${item.symbolId}`"
           :title="t('watchlist.loadTitle', { symbol: item.symbolId })"
           @click="emit('load', { symbolId: item.symbolId, source: item.source })"
@@ -96,7 +96,7 @@ function onRemove(itemId: string): void {
             aria-hidden="true"
           />
           <span class="truncate font-medium text-fg">{{ item.symbolId }}</span>
-          <span class="ml-auto shrink-0 text-[11px] uppercase tracking-wide text-muted">
+          <span class="ml-auto shrink-0 text-caption uppercase tracking-label text-muted">
             {{ sourceDisplayName(item.source) }}
           </span>
         </button>

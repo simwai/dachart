@@ -43,11 +43,12 @@ describe("buildTesterStrategyMenu", () => {
     expect(model.active?.key).toBe("0:ema")
   })
 
-  it("shows no menu for a lone strategy, so its name stays a plain heading", () => {
+  it("shows the menu for a lone strategy too, so the name is always the dropdown", () => {
     const model = buildTesterStrategyMenu([OPTIONS[0] as TesterStrategyOption], "0:ema")
-    expect(model.showMenu).toBe(false)
+    expect(model.showMenu).toBe(true)
     expect(model.active?.key).toBe("0:ema")
     expect(model.items).toHaveLength(1)
+    expect(model.items[0]?.isActive).toBe(true)
   })
 
   it("has no active strategy and no menu when the chart carries none", () => {

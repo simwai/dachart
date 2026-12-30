@@ -159,6 +159,24 @@ describe("study instances", () => {
     }
   })
 
+  it("round-trips the per-instance eye state, absent stays absent (visible)", () => {
+    const parsed = parsePaneState({
+      ...BASE_PANE,
+      studies: [
+        { id: "a", name: "Strat", source: "s", hidden: true },
+        { id: "b", name: "RSI", source: "s", hidden: false },
+        { id: "c", name: "EMA", source: "s" },
+      ],
+    })
+    expect(parsed).toBeDefined()
+    if (parsed) {
+      const studies = studiesOfPane(parsed)
+      expect(studies[0]?.hidden).toBe(true)
+      expect(studies[1]?.hidden).toBe(false)
+      expect(studies[2]?.hidden).toBeUndefined()
+    }
+  })
+
   it("counts only panel studies toward the cap", () => {
     const pane: PaneState = {
       ...BASE_PANE,

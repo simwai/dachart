@@ -1,11 +1,19 @@
 <script setup lang="ts">
-import { PhArrowDown, PhArrowUp, PhSlidersHorizontal, PhWarning, PhX } from "@phosphor-icons/vue"
+import {
+  PhArrowDown,
+  PhArrowUp,
+  PhEye,
+  PhEyeSlash,
+  PhSlidersHorizontal,
+  PhWarning,
+  PhX,
+} from "@phosphor-icons/vue"
 import { createChart, type IChartApi, type ISeriesApi } from "lightweight-charts"
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { PineCandle, PineSeriesView } from "../../shared/pine.js"
-import { CHART_THEME } from "../chart-theme"
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
 import { LegendGestureTracker } from "../legend-gesture"
 import { AxisChipsPrimitive, type AxisChipsStore } from "../pine/axis-chips"
 import { PlotSeriesManager } from "../pine/chart-series"
@@ -49,6 +57,10 @@ interface Props {
   legendValues?: readonly StudyLegendValue[] | undefined
   /** The run's first hard error, shown as the legend's error badge. */
   error?: string | undefined
+  /** The study's eye state from its layout entry; the pane filters
+   * hidden studies out of the stack, so this reads visible in
+   * practice — the button below is what flips it. */
+  hidden?: boolean | undefined
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 150 })
@@ -57,11 +69,11 @@ const { t } = useI18n()
 
 const emit = defineEmits<{
   rangeChange: [range: VisibleTimeRange | null]
-  axisWidth: [width: number]
   moveUp: []
   moveDown: []
   remove: []
   settings: []
+  toggleHidden: []
 }>()
 
 // The legend gesture model: a double tap or a long press on the
@@ -168,20 +180,13 @@ function applyAll(): void {
 }
 
 // The move arrows park at the plot's top-right corner, so they need
-// the price axis width to stay clear of the axis labels. The parent
-// also needs the bottom pane's width (the fullscreen button parks
-// clear of the axis strip), so changes are reported upward.
-let _lastEmittedAxisWidth = -1
+// the price axis width to stay clear of the axis labels.
 function syncAxisWidth(): void {
   if (!_chart) {
     return
   }
   _axisWidth.value = _chart.priceScale("right").width()
   _leftAxisWidth.value = _chart.priceScale("left").width()
-  if (_axisWidth.value !== _lastEmittedAxisWidth) {
-    _lastEmittedAxisWidth = _axisWidth.value
-    emit("axisWidth", _axisWidth.value)
-  }
 }
 
 function applyRange(range: VisibleTimeRange | null): void {
@@ -210,7 +215,8 @@ onMounted(() => {
     layout: {
       background: { color: CHART_THEME.background },
       textColor: CHART_THEME.text,
-      fontFamily: "Consolas, 'Cascadia Code', monospace",
+      fontFamily: CHART_FONT_FAMILY,
+      fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
@@ -287,7 +293,8 @@ onUnmounted(() => {
     <div ref="container" class="sub-pane-chart" />
     <div
       v-if="props.title !== undefined"
-      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-[11px] text-muted select-none"
+      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
+      :class="{ 'opacity-60': props.hidden }"
       :style="{
         right: `${legendRightOffsetPx(_axisWidth, _arrowsVisible)}px`,
         left: `${4 + _leftAxisWidth}px`,
@@ -315,6 +322,18 @@ onUnmounted(() => {
         <PhWarning :size="14" aria-hidden="true" />
         {{ t("chart.pane.studyError") }}
       </span>
+      <button
+        type="button"
+        class="legend-btn pointer-events-auto"
+        :data-testid="`study-visibility-sub-${props.instanceId ?? 'sub'}`"
+        :aria-label="props.hidden ? t('chart.pane.showStudy') : t('chart.pane.hideStudy')"
+        :aria-pressed="props.hidden === true"
+        :title="props.hidden ? t('chart.pane.showStudy') : t('chart.pane.hideStudy')"
+        @click="emit('toggleHidden')"
+      >
+        <PhEyeSlash v-if="props.hidden" :size="14" aria-hidden="true" />
+        <PhEye v-else :size="14" aria-hidden="true" />
+      </button>
       <button
         type="button"
         class="legend-btn pointer-events-auto"

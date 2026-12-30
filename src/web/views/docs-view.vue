@@ -31,7 +31,7 @@ const _guideHtml = computed(() => renderGuideMarkdown(locale.value === "de" ? gu
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-3">
       <header class="flex min-h-11 items-center gap-2">
         <PhBookOpen :size="20" aria-hidden="true" class="text-accent" />
-        <h2 class="text-base font-semibold">{{ t("chart.header.documentation") }}</h2>
+        <h2 class="text-title font-semibold">{{ t("chart.header.documentation") }}</h2>
         <span class="flex-1" />
         <AppButton
           :icon="PhX"
@@ -51,26 +51,26 @@ const _guideHtml = computed(() => renderGuideMarkdown(locale.value === "de" ? gu
 /* The renderer emits bare elements, so the guide's typography lives
    here: one readable column, headings as the only structure. */
 .docs-body {
-  font-size: 14px;
+  font-size: var(--text-body);
   line-height: 1.65;
   color: var(--color-fg, inherit);
   padding-bottom: 3rem;
 }
 
 .docs-body :deep(h1) {
-  font-size: 22px;
+  font-size: var(--text-display);
   font-weight: 600;
   margin: 0.5rem 0 0.75rem;
 }
 
 .docs-body :deep(h2) {
-  font-size: 16px;
+  font-size: var(--text-title);
   font-weight: 600;
   margin: 1.75rem 0 0.5rem;
 }
 
 .docs-body :deep(h3) {
-  font-size: 14px;
+  font-size: var(--text-body);
   font-weight: 600;
   margin: 1.25rem 0 0.4rem;
 }
@@ -98,8 +98,8 @@ const _guideHtml = computed(() => renderGuideMarkdown(locale.value === "de" ? gu
 }
 
 .docs-body :deep(code) {
-  font-family: ui-monospace, monospace;
-  font-size: 12.5px;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
   background: var(--color-surface-muted, rgba(127, 127, 127, 0.15));
   border-radius: 4px;
   padding: 0.05rem 0.3rem;
