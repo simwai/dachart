@@ -12,13 +12,13 @@ import { describe, expect, it } from "vitest"
 // Momentum → UT Bot, Support Resistance Channels → High Volume
 // Boxes, and the strategy entries).
 
-const pineEditor = readFileSync(
-  new URL("../src/web/components/pine-editor.vue", import.meta.url),
+const scriptPicker = readFileSync(
+  new URL("../src/web/components/script-picker.vue", import.meta.url),
   "utf8",
 )
 
 function cssBlock(selector: string): string {
-  const match = new RegExp(`${selector.replace(".", "\\.")} \\{([^}]*)\\}`).exec(pineEditor)
+  const match = new RegExp(`${selector.replace(".", "\\.")} \\{([^}]*)\\}`).exec(scriptPicker)
   return match?.[1] ?? ""
 }
 

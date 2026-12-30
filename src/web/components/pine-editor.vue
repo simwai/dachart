@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import {
   PhBug,
-  PhCaretDown,
-  PhChartLine,
-  PhCheck,
   PhCopy,
-  PhCrosshair,
   PhDotsThreeVertical,
   PhFilePlus,
   PhFloppyDisk,
@@ -46,8 +42,6 @@ import { MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
 import { PINE_FILE_ACCEPT, readPineFile } from "../pine/open-file"
 import { buildConsoleModel, type PineConsoleModel } from "../pine/pine-console"
 import { closedRunCandles } from "../pine/replay"
-import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS, type FreePackScript } from "../pine/sample-scripts"
-import { scriptKindOf, type ScriptKind } from "../pine/script-kind"
 import { useAuthStore } from "../stores/auth-store"
 import { useLayoutStore } from "../stores/layout-store"
 import { useMarketStore } from "../stores/market-store"
@@ -59,6 +53,7 @@ import CodeEditor from "./code-editor.vue"
 import PineConsole from "./pine-console.vue"
 import PineDebugger from "./pine-debugger.vue"
 import ScriptInputs from "./script-inputs.vue"
+import ScriptPicker from "./script-picker.vue"
 
 interface Props {
   overlay?: boolean
@@ -272,76 +267,6 @@ const _runLabel = computed(() => {
   const pane = _targetPaneState.value
   return pane ? `${pane.symbolId} · ${pane.timeframe}` : t("pine.editor.noPane")
 })
-
-const _pickerOpen = ref(false)
-
-// The trigger names the script that is open in the editor. Without a
-// saved script in the buffer (new draft, sample, file opened from
-// disk) it falls back to the placeholder, exactly as the native
-// select did, and no list entry is marked: a draft has no saved
-// entry, so marking one would claim a state the editor is not in.
-const _pickerLabel = computed(() =>
-  pine.activeId !== undefined ? pine.name : t("pine.editor.openScriptPlaceholder"),
-)
-
-function onPickSaved(id: string): void {
-  _pickerOpen.value = false
-  pine.selectScript(id)
-}
-
-function onPickSample(id: string): void {
-  _pickerOpen.value = false
-  const sample = [...SAMPLE_SCRIPTS, ...FREE_PACK_SCRIPTS].find((entry) => entry.id === id)
-  if (sample) {
-    pine.newDraft(sample.source, sample.name)
-  }
-}
-
-function onPickNew(): void {
-  _pickerOpen.value = false
-  pine.newDraft()
-}
-
-// Kind marks come from each script's own declaration (script-kind).
-// The built-in lists resolve once because their sources never
-// change at runtime; saved scripts resolve per list state.
-const _sampleKinds = new Map(
-  SAMPLE_SCRIPTS.map((entry) => [entry.id, scriptKindOf(entry.source)] as const),
-)
-const _packKinds = new Map(
-  FREE_PACK_SCRIPTS.map((entry) => [entry.id, scriptKindOf(entry.source)] as const),
-)
-const _savedKinds = computed(
-  () => new Map(pine.scripts.map((entry) => [entry.id, scriptKindOf(entry.source)] as const)),
-)
-
-function kindLabel(kind: ScriptKind | undefined): string {
-  if (kind === "strategy") {
-    return t("pine.editor.kindStrategy")
-  }
-  if (kind === "indicator") {
-    return t("pine.editor.kindIndicator")
-  }
-  return ""
-}
-
-// The detail line under a pack entry: only the fields the entry's
-// metadata actually carries, each with its label. An entry with no
-// documented field says so instead of showing an empty line.
-function packDetail(entry: FreePackScript): string {
-  const rec = entry.recommendation
-  const parts: string[] = []
-  if (rec.symbols) {
-    parts.push(`${t("pine.editor.recSymbols")}: ${rec.symbols}`)
-  }
-  if (rec.timeframes) {
-    parts.push(`${t("pine.editor.recTimeframes")}: ${rec.timeframes}`)
-  }
-  if (rec.parameters) {
-    parts.push(`${t("pine.editor.recParameters")}: ${rec.parameters}`)
-  }
-  return parts.length > 0 ? parts.join(" · ") : t("pine.editor.noRecommendation")
-}
 
 function onName(event: Event): void {
   pine.setName((event.target as HTMLInputElement).value)
@@ -705,150 +630,7 @@ onUnmounted(() => {
       <span class="editor-dock-grip" aria-hidden="true" />
     </div>
     <header v-if="_compactHeader" class="editor-compact-header relative flex items-center gap-1">
-      <div class="relative min-w-0 flex-1">
-        <button
-          type="button"
-          class="flex h-8 w-full items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg"
-          :aria-label="t('pine.editor.openScript')"
-          aria-haspopup="menu"
-          :aria-expanded="_pickerOpen"
-          data-testid="script-picker"
-          @click="_pickerOpen = !_pickerOpen"
-        >
-          <span class="min-w-0 flex-1 truncate text-left">{{ _pickerLabel }}</span>
-          <PhCaretDown :size="14" class="shrink-0" aria-hidden="true" />
-        </button>
-        <template v-if="_pickerOpen">
-          <button
-            type="button"
-            class="fixed inset-0 z-40 h-full w-full cursor-default"
-            :aria-label="t('pine.editor.closeScriptList')"
-            data-testid="script-picker-backdrop"
-            @click="_pickerOpen = false"
-          />
-          <div
-            class="absolute top-full left-0 z-50 mt-1 flex max-h-[60dvh] w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
-            data-testid="script-picker-menu"
-            role="menu"
-            :aria-label="t('pine.editor.openScript')"
-          >
-            <button
-              type="button"
-              class="script-picker-row"
-              data-testid="script-picker-new"
-              role="menuitem"
-              @click="onPickNew"
-            >
-              <span class="min-w-0 flex-1 truncate">{{ t("pine.editor.newScript") }}</span>
-            </button>
-            <template v-if="pine.scripts.length > 0">
-              <p
-                class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
-              >
-                {{ t("pine.editor.savedGroup") }}
-              </p>
-              <button
-                v-for="script in pine.scripts"
-                :key="script.id"
-                type="button"
-                class="script-picker-row"
-                :data-testid="`script-picker-item-${script.id}`"
-                role="menuitem"
-                @click="onPickSaved(script.id)"
-              >
-                <PhCrosshair
-                  v-if="_savedKinds.get(script.id) === 'strategy'"
-                  :size="15"
-                  class="shrink-0 text-muted"
-                  :title="kindLabel('strategy')"
-                  aria-hidden="true"
-                />
-                <PhChartLine
-                  v-else-if="_savedKinds.get(script.id) === 'indicator'"
-                  :size="15"
-                  class="shrink-0 text-muted"
-                  :title="kindLabel('indicator')"
-                  aria-hidden="true"
-                />
-                <span class="min-w-0 flex-1 truncate">{{ script.name }}</span>
-                <span v-if="_savedKinds.get(script.id)" class="sr-only">
-                  {{ kindLabel(_savedKinds.get(script.id)) }}
-                </span>
-                <PhCheck v-if="script.id === pine.activeId" :size="16" aria-hidden="true" />
-              </button>
-            </template>
-            <p
-              class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
-            >
-              {{ t("pine.editor.samplesGroup") }}
-            </p>
-            <button
-              v-for="sample in SAMPLE_SCRIPTS"
-              :key="sample.id"
-              type="button"
-              class="script-picker-row"
-              :data-testid="`script-picker-sample-${sample.id}`"
-              role="menuitem"
-              @click="onPickSample(sample.id)"
-            >
-              <PhCrosshair
-                v-if="_sampleKinds.get(sample.id) === 'strategy'"
-                :size="15"
-                class="shrink-0 text-muted"
-                :title="kindLabel('strategy')"
-                aria-hidden="true"
-              />
-              <PhChartLine
-                v-else-if="_sampleKinds.get(sample.id) === 'indicator'"
-                :size="15"
-                class="shrink-0 text-muted"
-                :title="kindLabel('indicator')"
-                aria-hidden="true"
-              />
-              <span class="min-w-0 flex-1 truncate">{{ sample.name }}</span>
-              <span v-if="_sampleKinds.get(sample.id)" class="sr-only">
-                {{ kindLabel(_sampleKinds.get(sample.id)) }}
-              </span>
-            </button>
-            <p
-              class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
-            >
-              {{ t("pine.editor.freePackGroup") }}
-            </p>
-            <button
-              v-for="packScript in FREE_PACK_SCRIPTS"
-              :key="packScript.id"
-              type="button"
-              class="script-picker-row script-picker-row--stacked"
-              :data-testid="`script-picker-sample-${packScript.id}`"
-              role="menuitem"
-              @click="onPickSample(packScript.id)"
-            >
-              <span class="flex w-full min-w-0 items-center gap-2">
-                <PhCrosshair
-                  v-if="_packKinds.get(packScript.id) === 'strategy'"
-                  :size="15"
-                  class="shrink-0 text-muted"
-                  :title="kindLabel('strategy')"
-                  aria-hidden="true"
-                />
-                <PhChartLine
-                  v-else-if="_packKinds.get(packScript.id) === 'indicator'"
-                  :size="15"
-                  class="shrink-0 text-muted"
-                  :title="kindLabel('indicator')"
-                  aria-hidden="true"
-                />
-                <span class="min-w-0 flex-1 truncate">{{ packScript.name }}</span>
-                <span v-if="_packKinds.get(packScript.id)" class="sr-only">
-                  {{ kindLabel(_packKinds.get(packScript.id)) }}
-                </span>
-              </span>
-              <span class="script-picker-detail">{{ packDetail(packScript) }}</span>
-            </button>
-          </div>
-        </template>
-      </div>
+      <ScriptPicker variant="compact" />
       <input
         ref="_fileInput"
         type="file"
@@ -972,150 +754,7 @@ onUnmounted(() => {
       </template>
     </header>
     <header v-else class="flex flex-wrap items-center gap-1.5">
-      <div class="relative min-w-0">
-        <button
-          type="button"
-          class="flex min-h-9 max-w-64 items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
-          :aria-label="t('pine.editor.openScript')"
-          aria-haspopup="menu"
-          :aria-expanded="_pickerOpen"
-          data-testid="script-picker"
-          @click="_pickerOpen = !_pickerOpen"
-        >
-          <span class="min-w-0 flex-1 truncate text-left">{{ _pickerLabel }}</span>
-          <PhCaretDown :size="14" class="shrink-0" aria-hidden="true" />
-        </button>
-        <template v-if="_pickerOpen">
-          <button
-            type="button"
-            class="fixed inset-0 z-40 h-full w-full cursor-default"
-            :aria-label="t('pine.editor.closeScriptList')"
-            data-testid="script-picker-backdrop"
-            @click="_pickerOpen = false"
-          />
-          <div
-            class="absolute top-full left-0 z-50 mt-1 flex max-h-[60dvh] w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-lg"
-            data-testid="script-picker-menu"
-            role="menu"
-            :aria-label="t('pine.editor.openScript')"
-          >
-            <button
-              type="button"
-              class="script-picker-row"
-              data-testid="script-picker-new"
-              role="menuitem"
-              @click="onPickNew"
-            >
-              <span class="min-w-0 flex-1 truncate">{{ t("pine.editor.newScript") }}</span>
-            </button>
-            <template v-if="pine.scripts.length > 0">
-              <p
-                class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
-              >
-                {{ t("pine.editor.savedGroup") }}
-              </p>
-              <button
-                v-for="script in pine.scripts"
-                :key="script.id"
-                type="button"
-                class="script-picker-row"
-                :data-testid="`script-picker-item-${script.id}`"
-                role="menuitem"
-                @click="onPickSaved(script.id)"
-              >
-                <PhCrosshair
-                  v-if="_savedKinds.get(script.id) === 'strategy'"
-                  :size="15"
-                  class="shrink-0 text-muted"
-                  :title="kindLabel('strategy')"
-                  aria-hidden="true"
-                />
-                <PhChartLine
-                  v-else-if="_savedKinds.get(script.id) === 'indicator'"
-                  :size="15"
-                  class="shrink-0 text-muted"
-                  :title="kindLabel('indicator')"
-                  aria-hidden="true"
-                />
-                <span class="min-w-0 flex-1 truncate">{{ script.name }}</span>
-                <span v-if="_savedKinds.get(script.id)" class="sr-only">
-                  {{ kindLabel(_savedKinds.get(script.id)) }}
-                </span>
-                <PhCheck v-if="script.id === pine.activeId" :size="16" aria-hidden="true" />
-              </button>
-            </template>
-            <p
-              class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
-            >
-              {{ t("pine.editor.samplesGroup") }}
-            </p>
-            <button
-              v-for="sample in SAMPLE_SCRIPTS"
-              :key="sample.id"
-              type="button"
-              class="script-picker-row"
-              :data-testid="`script-picker-sample-${sample.id}`"
-              role="menuitem"
-              @click="onPickSample(sample.id)"
-            >
-              <PhCrosshair
-                v-if="_sampleKinds.get(sample.id) === 'strategy'"
-                :size="15"
-                class="shrink-0 text-muted"
-                :title="kindLabel('strategy')"
-                aria-hidden="true"
-              />
-              <PhChartLine
-                v-else-if="_sampleKinds.get(sample.id) === 'indicator'"
-                :size="15"
-                class="shrink-0 text-muted"
-                :title="kindLabel('indicator')"
-                aria-hidden="true"
-              />
-              <span class="min-w-0 flex-1 truncate">{{ sample.name }}</span>
-              <span v-if="_sampleKinds.get(sample.id)" class="sr-only">
-                {{ kindLabel(_sampleKinds.get(sample.id)) }}
-              </span>
-            </button>
-            <p
-              class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase"
-            >
-              {{ t("pine.editor.freePackGroup") }}
-            </p>
-            <button
-              v-for="packScript in FREE_PACK_SCRIPTS"
-              :key="packScript.id"
-              type="button"
-              class="script-picker-row script-picker-row--stacked"
-              :data-testid="`script-picker-sample-${packScript.id}`"
-              role="menuitem"
-              @click="onPickSample(packScript.id)"
-            >
-              <span class="flex w-full min-w-0 items-center gap-2">
-                <PhCrosshair
-                  v-if="_packKinds.get(packScript.id) === 'strategy'"
-                  :size="15"
-                  class="shrink-0 text-muted"
-                  :title="kindLabel('strategy')"
-                  aria-hidden="true"
-                />
-                <PhChartLine
-                  v-else-if="_packKinds.get(packScript.id) === 'indicator'"
-                  :size="15"
-                  class="shrink-0 text-muted"
-                  :title="kindLabel('indicator')"
-                  aria-hidden="true"
-                />
-                <span class="min-w-0 flex-1 truncate">{{ packScript.name }}</span>
-                <span v-if="_packKinds.get(packScript.id)" class="sr-only">
-                  {{ kindLabel(_packKinds.get(packScript.id)) }}
-                </span>
-              </span>
-              <span class="script-picker-detail">{{ packDetail(packScript) }}</span>
-            </button>
-          </div>
-        </template>
-      </div>
+      <ScriptPicker variant="full" />
       <input
         type="text"
         class="w-52 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
@@ -1418,54 +1057,6 @@ onUnmounted(() => {
   padding-bottom: 0;
   padding-left: 0.375rem;
   padding-right: 0.375rem;
-}
-
-/* Same row geometry as the layout picker's rows, so every "pick the
-   active entry" list in the app reads and taps the same way. flex:
-   none is load-bearing: the menu is a height-capped scroll column,
-   and a shrinkable row whose detail line wraps gets compressed to
-   fewer lines than its content — the wrapped line then paints over
-   the next row instead of pushing it down. Rows size to their
-   content and the menu scrolls. */
-.script-picker-row {
-  display: flex;
-  flex: none;
-  width: 100%;
-  min-height: 36px;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: 0.375rem;
-  padding: 0 0.5rem;
-  text-align: left;
-  font-size: var(--text-body);
-  color: var(--color-text);
-}
-
-.script-picker-row:hover {
-  background: var(--color-surface-muted);
-}
-
-/* Pack rows stack the metadata line under the name instead of
-   squeezing it into the name's line, where it would truncate. */
-.script-picker-row--stacked {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.125rem;
-  padding-top: 0.375rem;
-  padding-bottom: 0.375rem;
-}
-
-.script-picker-detail {
-  font-size: var(--text-caption);
-  line-height: 1.4;
-  color: var(--color-muted);
-  white-space: normal;
-}
-
-@media (max-width: 1100px) {
-  .script-picker-row {
-    min-height: 44px;
-  }
 }
 
 /* The dock handle follows the bottom panel's handle shape: a slim
