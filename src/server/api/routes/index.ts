@@ -5,6 +5,9 @@ import alertDeleteRoute from "./alert.delete.js"
 import alertPatchRoute from "./alert.patch.js"
 import alertsGetRoute from "./alerts.get.js"
 import alertsPostRoute from "./alerts.post.js"
+import apiTokenDeleteRoute from "./api-token.delete.js"
+import apiTokensGetRoute from "./api-tokens.get.js"
+import apiTokensPostRoute from "./api-tokens.post.js"
 import authLoginPostRoute from "./auth-login.post.js"
 import authLogoutPostRoute from "./auth-logout.post.js"
 import authMeGetRoute from "./auth-me.get.js"
@@ -15,6 +18,7 @@ import authRegisterPostRoute from "./auth-register.post.js"
 import candlesCryptoGetRoute from "./candles-crypto.get.js"
 import candlesStockGetRoute from "./candles-stock.get.js"
 import feedbackListGetRoute from "./feedback-list.get.js"
+import feedbackPostRoute from "./feedback.post.js"
 import fundingCryptoGetRoute from "./funding-crypto.get.js"
 import healthGetRoute from "./health.get.js"
 import layoutDrawingsGetRoute from "./layout-drawings.get.js"
@@ -27,6 +31,25 @@ import layoutDeleteRoute from "./layout.delete.js"
 import layoutPutRoute from "./layout.put.js"
 import layoutsGetRoute from "./layouts.get.js"
 import layoutsPostRoute from "./layouts.post.js"
+import mcpDrawingsPostRoute from "./mcp-drawings.post.js"
+import mcpLayoutPaneSymbolPostRoute from "./mcp-layout-pane-symbol.post.js"
+import mcpLayoutStudiesRemovePostRoute from "./mcp-layout-studies-remove.post.js"
+import mcpLayoutStudiesPostRoute from "./mcp-layout-studies.post.js"
+import mcpLayoutGetRoute from "./mcp-layout.get.js"
+import mcpLayoutsGetRoute from "./mcp-layouts.get.js"
+import mcpLayoutsPostRoute from "./mcp-layouts.post.js"
+import mcpOpenChartPostRoute from "./mcp-open-chart.post.js"
+import mcpScriptDeleteRoute from "./mcp-script.delete.js"
+import mcpScriptsPostRoute from "./mcp-scripts.post.js"
+import mcpWatchlistPostRoute from "./mcp-watchlist.post.js"
+import pendingViewConsumePostRoute from "./pending-view-consume.post.js"
+import pendingViewGetRoute from "./pending-view.get.js"
+import resultDeleteRoute from "./result.delete.js"
+import resultGetRoute from "./result.get.js"
+import resultsGetRoute from "./results.get.js"
+import resultsPostRoute from "./results.post.js"
+import roadmapVotesPostRoute from "./roadmap-votes.post.js"
+import roadmapGetRoute from "./roadmap.get.js"
 import scriptAccessGetRoute from "./script-access.get.js"
 import scriptAlertConditionsGetRoute from "./script-alert-conditions.get.js"
 import scriptAlertTriggersGetRoute from "./script-alert-triggers.get.js"
@@ -41,6 +64,9 @@ import scriptDeleteRoute from "./script.delete.js"
 import scriptPutRoute from "./script.put.js"
 import scriptsGetRoute from "./scripts.get.js"
 import scriptsPostRoute from "./scripts.post.js"
+import seriesPlotGetRoute from "./series-plot.get.js"
+import seriesPlotsGetRoute from "./series-plots.get.js"
+import seriesPlotsPostRoute from "./series-plots.post.js"
 import shareCandlesGetRoute from "./share-candles.get.js"
 import shareGetRoute from "./share.get.js"
 import symbolsSearchGetRoute from "./symbols-search.get.js"
@@ -50,52 +76,4 @@ import watchlistPostRoute from "./watchlist.post.js"
 
 import type { RouteDefinition } from "../route-context.js"
 
-export const routes: readonly RouteDefinition[] = [
-  alertTriggersGetRoute,
-  alertDeleteRoute,
-  alertPatchRoute,
-  alertsGetRoute,
-  alertsPostRoute,
-  authLoginPostRoute,
-  authLogoutPostRoute,
-  authMeGetRoute,
-  authPasswordResetConfirmPostRoute,
-  authPasswordResetRequestPostRoute,
-  authRefreshPostRoute,
-  authRegisterPostRoute,
-  candlesCryptoGetRoute,
-  candlesStockGetRoute,
-  feedbackListGetRoute,
-  fundingCryptoGetRoute,
-  healthGetRoute,
-  layoutDrawingsGetRoute,
-  layoutDrawingsPutRoute,
-  layoutShareSnapshotPutRoute,
-  layoutShareDeleteRoute,
-  layoutSharesGetRoute,
-  layoutSharesPostRoute,
-  layoutDeleteRoute,
-  layoutPutRoute,
-  layoutsGetRoute,
-  layoutsPostRoute,
-  scriptAccessGetRoute,
-  scriptAlertConditionsGetRoute,
-  scriptAlertTriggersGetRoute,
-  scriptAlertDeleteRoute,
-  scriptAlertPatchRoute,
-  scriptAlertsGetRoute,
-  scriptAlertsPostRoute,
-  scriptGrantDeleteRoute,
-  scriptGrantsGetRoute,
-  scriptGrantsPostRoute,
-  scriptDeleteRoute,
-  scriptPutRoute,
-  scriptsGetRoute,
-  scriptsPostRoute,
-  shareCandlesGetRoute,
-  shareGetRoute,
-  symbolsSearchGetRoute,
-  watchlistDeleteRoute,
-  watchlistGetRoute,
-  watchlistPostRoute,
-]
+export const routes: readonly RouteDefinition[] = [alertTriggersGetRoute, alertDeleteRoute, alertPatchRoute, alertsGetRoute, alertsPostRoute, apiTokenDeleteRoute, apiTokensGetRoute, apiTokensPostRoute, authLoginPostRoute, authLogoutPostRoute, authMeGetRoute, authPasswordResetConfirmPostRoute, authPasswordResetRequestPostRoute, authRefreshPostRoute, authRegisterPostRoute, candlesCryptoGetRoute, candlesStockGetRoute, feedbackListGetRoute, feedbackPostRoute, fundingCryptoGetRoute, healthGetRoute, layoutDrawingsGetRoute, layoutDrawingsPutRoute, layoutShareSnapshotPutRoute, layoutShareDeleteRoute, layoutSharesGetRoute, layoutSharesPostRoute, layoutDeleteRoute, layoutPutRoute, layoutsGetRoute, layoutsPostRoute, mcpDrawingsPostRoute, mcpLayoutPaneSymbolPostRoute, mcpLayoutStudiesRemovePostRoute, mcpLayoutStudiesPostRoute, mcpLayoutGetRoute, mcpLayoutsGetRoute, mcpLayoutsPostRoute, mcpOpenChartPostRoute, mcpScriptDeleteRoute, mcpScriptsPostRoute, mcpWatchlistPostRoute, pendingViewConsumePostRoute, pendingViewGetRoute, resultDeleteRoute, resultGetRoute, resultsGetRoute, resultsPostRoute, roadmapVotesPostRoute, roadmapGetRoute, scriptAccessGetRoute, scriptAlertConditionsGetRoute, scriptAlertTriggersGetRoute, scriptAlertDeleteRoute, scriptAlertPatchRoute, scriptAlertsGetRoute, scriptAlertsPostRoute, scriptGrantDeleteRoute, scriptGrantsGetRoute, scriptGrantsPostRoute, scriptDeleteRoute, scriptPutRoute, scriptsGetRoute, scriptsPostRoute, seriesPlotGetRoute, seriesPlotsGetRoute, seriesPlotsPostRoute, shareCandlesGetRoute, shareGetRoute, symbolsSearchGetRoute, watchlistDeleteRoute, watchlistGetRoute, watchlistPostRoute]
