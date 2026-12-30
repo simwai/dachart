@@ -21,7 +21,6 @@ export interface PaneMenus {
   readonly overflowMenuAnchor: Ref<{ x: number; y: number }>
   readonly onOverflowToggle: (event: MouseEvent) => void
   readonly onOverflowChartType: (type: ChartType) => void
-  readonly onOverflowReplay: () => void
   readonly onOverflowFullscreen: () => void
   readonly onOverflowScreenshot: () => void
 }

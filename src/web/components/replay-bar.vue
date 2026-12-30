@@ -10,15 +10,6 @@ import { useMarketStore } from "../stores/market-store"
 import { useReplayStore } from "../stores/replay-store"
 import AppButton from "./app-button.vue"
 
-interface Props {
-  /** Width of the anchor pane's price axis. The bar centres on the
-   * plot area left of the axis instead of the whole stage, so it
-   * never sits on the axis labels. */
-  plotRightPx?: number
-}
-
-const props = withDefaults(defineProps<Props>(), { plotRightPx: 0 })
-
 const { t } = useI18n()
 
 const layout = useLayoutStore()
@@ -70,30 +61,18 @@ function onSpeed(event: Event): void {
 </script>
 
 <template>
-  <!-- The bar floats over the anchor pane's chart stage (the pane
-       renders it there): it reserves no layout space, so the tester
-       and the page geometry are the same with the replay on or off.
-       Centred on the stage's top edge, clear of the pane header
-       above the stage and of the legend, which the pane slides
-       below the bar while it is up. -->
+  <!-- The pane renders this surface as its own row below the chart
+       stack while the replay is armed or active: it reserves layout
+       space instead of floating over the stage, so the controls never
+       cover candles or legends and the panels below the pane keep
+       their place. -->
   <section
     v-if="replay.mode !== 'off'"
-    class="replay-bar absolute top-1 left-1/2 z-30 flex max-w-[calc(100%-0.5rem)] -translate-x-1/2 items-center"
-    :style="
-      props.plotRightPx > 0
-        ? {
-            left: `calc((100% - ${props.plotRightPx}px) / 2)`,
-            maxWidth: `calc(100% - ${props.plotRightPx}px - 0.5rem)`,
-          }
-        : undefined
-    "
+    class="replay-bar flex w-full items-center justify-center border-t border-border bg-surface px-2 py-1"
     data-testid="replay-bar"
     :aria-label="t('tools.replay.aria')"
   >
-    <div
-      v-if="replay.picking"
-      class="flex items-center gap-1 rounded-full border border-border bg-surface/95 py-0.5 pr-0.5 pl-2.5 shadow-lg"
-    >
+    <div v-if="replay.picking" class="flex items-center gap-1 py-0.5 pr-0.5 pl-2.5">
       <span
         class="truncate text-label whitespace-nowrap text-muted"
         data-testid="replay-pick-hint"
@@ -110,10 +89,7 @@ function onSpeed(event: Event): void {
         <PhX :size="12" aria-hidden="true" />
       </button>
     </div>
-    <div
-      v-else
-      class="flex min-w-0 items-center gap-0.5 rounded-md border border-border bg-surface/95 px-1 py-0.5 shadow-lg"
-    >
+    <div v-else class="flex min-w-0 items-center gap-0.5 px-1 py-0.5">
       <AppButton
         :icon="PhSkipBack"
         :tooltip="t('tools.replay.previousBar')"
@@ -167,11 +143,11 @@ function onSpeed(event: Event): void {
 </template>
 
 <style scoped>
-/* The bar shares the chart's top edge with the legend, so its
-   controls sit at the compact step of the button scale: AppButton's
-   44px phone floor would make the strip taller than the space the
-   legend vacates for it. Same scoped-override mechanism as the
-   pane header and the compact editor header. */
+/* The surface is one slim row under the chart, so its controls sit
+   at the compact step of the button scale: AppButton's 44px phone
+   floor would make the row tall enough to eat visible chart height.
+   Same scoped-override mechanism as the pane header and the compact
+   editor header. */
 .replay-bar :deep(.app-button) {
   height: 28px;
   min-height: 28px;
