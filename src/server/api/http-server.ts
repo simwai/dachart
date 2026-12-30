@@ -7,20 +7,10 @@ import { WebSocketServer } from "ws"
 
 import {
   addWatchlistItemRequestSchema,
-  createAlertRequestSchema,
-  createScriptAlertRequestSchema,
   parseStreamClientMessage,
   submitFeedbackRequestSchema,
-  updateAlertRequestSchema,
-  type AlertListResponse,
-  type AlertTriggerListResponse,
   type DrawingsResponse,
-  type ScriptAlertConditionsResponse,
-  type ScriptAlertListResponse,
-  type ScriptAlertTriggerListResponse,
-  type WatchlistResponse,
 } from "../../shared/api-types.js"
-import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "../../shared/candle.js"
 import { MAX_DRAWINGS_PER_LAYOUT } from "../../shared/drawing.js"
 import {
   addDrawingRequestSchema,
@@ -67,13 +57,9 @@ import { registerRoutes } from "./register-routes.js"
 import type { ApiDependencies } from "./route-context.js"
 import { routes } from "./routes/index.js"
 import {
-  alertToWire,
-  alertTriggerToWire,
   drawingsToWire,
   feedbackToWire,
   pageToWire,
-  scriptAlertToWire,
-  scriptAlertTriggerToWire,
   scriptToWire,
   watchlistItemToWire,
 } from "./wire-mappers.js"
@@ -155,232 +141,6 @@ function createApp(deps: ApiDependencies): Hono {
     }
     const body: RoadmapVoteResponse = result.value
     return jsonResponse(body.counted ? 201 : 200, body)
-  })
-
-  app.get("/api/v1/watchlist", async (c) => {
-    const { userId } = await requireCaller(deps, c)
-    const page = await deps.watchlistService.list(userId, readPageRequest(c))
-    const body: WatchlistResponse = pageToWire(page, watchlistItemToWire)
-    return jsonResponse(200, body)
-  })
-
-  app.post("/api/v1/watchlist", async (c) => {
-    const userId = await requireUserId(deps, c)
-    const ref = addWatchlistItemRequestSchema.safeParse(await readJsonBody(c))
-    if (!ref.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with a valid symbolId and source.",
-      )
-    }
-    const result = await deps.watchlistService.add(userId, ref.data)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(201, watchlistItemToWire(result.value))
-  })
-
-  app.delete("/api/v1/watchlist/:id", async (c) => {
-    const watchlistId = readPathId(c.req.param("id"))
-    if (watchlistId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const result = await deps.watchlistService.remove(userId, watchlistId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return new Response(null, { status: 204 })
-  })
-
-  app.get("/api/v1/alerts", async (c) => {
-    const { userId } = await requireCaller(deps, c)
-    const page = await deps.alertService.list(userId, readPageRequest(c))
-    const body: AlertListResponse = pageToWire(page, alertToWire)
-    return jsonResponse(200, body)
-  })
-
-  app.post("/api/v1/alerts", async (c) => {
-    const userId = await requireUserId(deps, c)
-    const parsed = createAlertRequestSchema.safeParse(await readJsonBody(c))
-    if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with a valid symbolId, timeframe, condition and level.",
-      )
-    }
-    if (!CRYPTO_TIMEFRAMES.includes(parsed.data.timeframe)) {
-      throw new HttpProblem(
-        400,
-        "Invalid Timeframe",
-        `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
-      )
-    }
-    const result = await deps.alertService.create(userId, parsed.data)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(201, alertToWire(result.value))
-  })
-
-  app.patch("/api/v1/alerts/:id", async (c) => {
-    const alertId = readPathId(c.req.param("id"))
-    if (alertId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const parsed = updateAlertRequestSchema.safeParse(await readJsonBody(c))
-    if (!parsed.success) {
-      throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with an active flag.")
-    }
-    const result = await deps.alertService.setActive(userId, alertId, parsed.data.active)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(200, alertToWire(result.value))
-  })
-
-  app.delete("/api/v1/alerts/:id", async (c) => {
-    const alertId = readPathId(c.req.param("id"))
-    if (alertId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const result = await deps.alertService.remove(userId, alertId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return new Response(null, { status: 204 })
-  })
-
-  app.get("/api/v1/alerts/:id/triggers", async (c) => {
-    const alertId = readPathId(c.req.param("id"))
-    if (alertId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const { userId } = await requireCaller(deps, c)
-    const result = await deps.alertService.listTriggers(userId, alertId, readPageRequest(c))
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    const body: AlertTriggerListResponse = pageToWire(result.value, alertTriggerToWire)
-    return jsonResponse(200, body)
-  })
-
-  // Registered before /api/v1/script-alerts/:id so the literal segment
-  // is not captured as an alert id.
-  app.get("/api/v1/script-alerts/conditions", async (c) => {
-    const userId = await requireUserId(deps, c)
-    const scriptId = readPathId(c.req.query("scriptId"))
-    const symbolId = c.req.query("symbolId") ?? ""
-    const timeframe = c.req.query("timeframe") ?? ""
-    if (scriptId === undefined || !SYMBOL_ID_PATTERN.test(symbolId)) {
-      throw new HttpProblem(
-        400,
-        "Invalid Query",
-        "Expected a numeric scriptId and a valid symbolId query parameter.",
-      )
-    }
-    if (!CRYPTO_TIMEFRAMES.includes(timeframe)) {
-      throw new HttpProblem(
-        400,
-        "Invalid Timeframe",
-        `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
-      )
-    }
-    const result = await deps.scriptAlertService.enumerateConditions(
-      userId,
-      scriptId,
-      symbolId,
-      timeframe,
-    )
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    const body: ScriptAlertConditionsResponse = { conditions: result.value }
-    return jsonResponse(200, body)
-  })
-
-  app.get("/api/v1/script-alerts", async (c) => {
-    const { userId } = await requireCaller(deps, c)
-    const page = await deps.scriptAlertService.list(userId, readPageRequest(c))
-    const body: ScriptAlertListResponse = pageToWire(page, scriptAlertToWire)
-    return jsonResponse(200, body)
-  })
-
-  app.post("/api/v1/script-alerts", async (c) => {
-    const userId = await requireUserId(deps, c)
-    const parsed = createScriptAlertRequestSchema.safeParse(await readJsonBody(c))
-    if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Body",
-        "Expected a JSON object with a valid scriptId, symbolId, timeframe and conditionTitle.",
-      )
-    }
-    if (!CRYPTO_TIMEFRAMES.includes(parsed.data.timeframe)) {
-      throw new HttpProblem(
-        400,
-        "Invalid Timeframe",
-        `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
-      )
-    }
-    const result = await deps.scriptAlertService.create(userId, {
-      scriptId: Number(parsed.data.scriptId),
-      symbolId: parsed.data.symbolId,
-      timeframe: parsed.data.timeframe,
-      conditionTitle: parsed.data.conditionTitle,
-    })
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(201, scriptAlertToWire(result.value))
-  })
-
-  app.patch("/api/v1/script-alerts/:id", async (c) => {
-    const alertId = readPathId(c.req.param("id"))
-    if (alertId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const parsed = updateAlertRequestSchema.safeParse(await readJsonBody(c))
-    if (!parsed.success) {
-      throw new HttpProblem(400, "Invalid Body", "Expected a JSON object with an active flag.")
-    }
-    const result = await deps.scriptAlertService.setActive(userId, alertId, parsed.data.active)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(200, scriptAlertToWire(result.value))
-  })
-
-  app.delete("/api/v1/script-alerts/:id", async (c) => {
-    const alertId = readPathId(c.req.param("id"))
-    if (alertId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const result = await deps.scriptAlertService.remove(userId, alertId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return new Response(null, { status: 204 })
-  })
-
-  app.get("/api/v1/script-alerts/:id/triggers", async (c) => {
-    const alertId = readPathId(c.req.param("id"))
-    if (alertId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const { userId } = await requireCaller(deps, c)
-    const result = await deps.scriptAlertService.listTriggers(userId, alertId, readPageRequest(c))
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    const body: ScriptAlertTriggerListResponse = pageToWire(result.value, scriptAlertTriggerToWire)
-    return jsonResponse(200, body)
   })
 
   // Token management is session-only: an API token can use the routes
