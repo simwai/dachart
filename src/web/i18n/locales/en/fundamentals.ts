@@ -14,4 +14,16 @@ export default {
   sourceNote: "Source: Yahoo Finance · {time}",
   back: "Back to watchlist",
   scoreTeaser: "Score {index}",
+  insiderTitle: "Insider transactions",
+  insiderBuy: "Buy",
+  insiderSell: "Sale",
+  insiderOther: "Other",
+  insiderNet: "Last 6 months: {buys} buys · {sells} sales · net {shares} shares",
+  insiderNone: "No insider data reported.",
+  holdersTitle: "Institutional holders",
+  holdersNote:
+    "Quarterly filing data (13F), as of {date}. Positions are reported with a lag, not tracked live; changes are against each holder's previous filing.",
+  holdersSummary: "{pct} held by {count} institutions",
+  holdersNone: "No institutional data reported.",
+  sharesUnit: "shares",
 }

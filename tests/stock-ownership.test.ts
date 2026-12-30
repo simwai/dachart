@@ -325,6 +325,33 @@ describe("StockOwnershipService", () => {
   })
 })
 
+describe("ownership view model", () => {
+  it("signs the net share balance and leaves zero unsigned", async () => {
+    const { formatNetShares } = await import("../src/web/stock-ownership.js")
+    expect(formatNetShares(1480)).toBe("+1,480")
+    expect(formatNetShares(-1480)).toBe("−1,480")
+    expect(formatNetShares(0)).toBe("0")
+  })
+
+  it("formats stakes as percents and position changes as signed percents", async () => {
+    const { formatPositionChange, formatStake } = await import("../src/web/stock-ownership.js")
+    expect(formatStake(0.0796)).toBe("7.96%")
+    expect(formatStake(null)).toBeUndefined()
+    expect(formatPositionChange(0.1372)).toBe("+13.72%")
+    expect(formatPositionChange(-0.0051)).toBe("-0.51%")
+    expect(formatPositionChange(null)).toBeUndefined()
+  })
+
+  it("dashes the fields the source did not carry", async () => {
+    const { formatFullShareCount, formatMoneyAmount, formatShareCount } =
+      await import("../src/web/stock-ownership.js")
+    expect(formatFullShareCount(null)).toBeUndefined()
+    expect(formatMoneyAmount(null)).toBeUndefined()
+    expect(formatShareCount(null)).toBeUndefined()
+    expect(formatFullShareCount(2480)).toBe("2,480")
+  })
+})
+
 class FakeAdapter implements MarketDataAdapter {
   readonly source: "bybit" | "yahoo"
 

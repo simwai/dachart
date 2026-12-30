@@ -8,6 +8,7 @@ import { useI18n } from "vue-i18n"
 
 import type { CandleSource } from "../../shared/candle.js"
 import { buildFundamentalsRows, fundamentalsApplies, rangePosition } from "../fundamentals"
+import OwnershipSections from "./ownership-sections.vue"
 import StockScoreBlock from "./stock-score-block.vue"
 import { formatIsoMinute } from "../time-format"
 import { useAuthStore } from "../stores/auth-store"
@@ -110,6 +111,7 @@ watch(
       </div>
     </dl>
     <StockScoreBlock :symbol-id="props.symbolId" :source="props.source" />
+    <OwnershipSections :symbol-id="props.symbolId" :source="props.source" />
     <p v-if="_fetchedLabel" class="pt-0.5 text-caption text-muted">{{ _fetchedLabel }}</p>
   </section>
 </template>

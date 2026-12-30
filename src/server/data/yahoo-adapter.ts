@@ -497,7 +497,9 @@ function parseOwnership(summaryRaw: unknown, quoteRaw: unknown): StockOwnershipD
     currency: quoteParsed.data.currency ?? null,
     insiderTransactions: transactions.slice(0, MAX_INSIDER_TRANSACTIONS),
     institutionalHolders: holders.slice(0, MAX_INSTITUTIONAL_HOLDERS),
-    institutionsPercentHeld: finiteOrNull(summary.data.majorHoldersBreakdown?.institutionsPercentHeld),
+    institutionsPercentHeld: finiteOrNull(
+      summary.data.majorHoldersBreakdown?.institutionsPercentHeld,
+    ),
     institutionsCount: finiteOrNull(summary.data.majorHoldersBreakdown?.institutionsCount),
   }
 }
