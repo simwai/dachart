@@ -18,18 +18,15 @@ import {
   type AlertTriggerListResponse,
   type CandleSeriesResponse,
   type DrawingsResponse,
-  type FundingHistoryResponse,
   type LayoutListResponse,
   type ScriptAlertConditionsResponse,
   type ScriptAlertListResponse,
   type ScriptAlertTriggerListResponse,
   type ScriptListResponse,
-  type SymbolSearchResponse,
   type WatchlistResponse,
 } from "../../shared/api-types.js"
 import {
   CRYPTO_TIMEFRAMES,
-  STOCK_TIMEFRAMES,
   SYMBOL_ID_PATTERN,
   parseCandleSource,
 } from "../../shared/candle.js"
@@ -91,8 +88,6 @@ import {
   MAX_SERIES_BODY_BYTES,
   MAX_SNAPSHOT_BODY_BYTES,
   readAuthRequest,
-  readCryptoSource,
-  readFundingRange,
   readJsonBody,
   readPageRequest,
   readPathId,
@@ -287,108 +282,6 @@ function createApp(deps: ApiDependencies): Hono {
     }
     const body: RoadmapVoteResponse = result.value
     return jsonResponse(body.counted ? 201 : 200, body)
-  })
-
-  // Market data is public upstream data (exchange and Yahoo feeds)
-  // and carries nothing user-bound, so these routes answer guests as
-  // well: a present token must verify, an absent one just means the
-  // caller charts without an account.
-  app.get("/api/v1/candles/crypto", async (c) => {
-    await optionalUserId(deps, c)
-    const symbolId = readSymbolId(c)
-    const timeframe = c.req.query("timeframe") ?? "1h"
-    if (!CRYPTO_TIMEFRAMES.includes(timeframe)) {
-      throw new HttpProblem(
-        400,
-        "Invalid Timeframe",
-        `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
-      )
-    }
-    const limitRaw = Number(c.req.query("limit") ?? "500")
-    const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 1000 ? limitRaw : 500
-    const source = readCryptoSource(c)
-    const endRaw = c.req.query("end")
-    let endMs: number | undefined
-    if (endRaw !== undefined) {
-      const parsedEnd = Number(endRaw)
-      if (!Number.isInteger(parsedEnd) || parsedEnd <= 0) {
-        throw new HttpProblem(400, "Invalid End", "Query parameter end must be epoch milliseconds.")
-      }
-      endMs = parsedEnd
-    }
-    const result =
-      endMs === undefined
-        ? await deps.candleStore.cryptoHistory(symbolId, timeframe, limit, source)
-        : await deps.candleStore.cryptoHistoryBefore(symbolId, timeframe, limit, endMs, source)
-    if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "The crypto data source did not answer.")
-    }
-    const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
-    return jsonResponse(200, body)
-  })
-
-  app.get("/api/v1/funding/crypto", async (c) => {
-    await optionalUserId(deps, c)
-    const symbolId = readSymbolId(c)
-    const { sinceMs, untilMs } = readFundingRange(c)
-    const source = readCryptoSource(c)
-    const result = await deps.fundingStore.history(symbolId, sinceMs, untilMs, source)
-    if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "The funding data source did not answer.")
-    }
-    const body: FundingHistoryResponse = { symbolId, points: result.value }
-    return jsonResponse(200, body)
-  })
-
-  app.get("/api/v1/candles/stock", async (c) => {
-    await optionalUserId(deps, c)
-    const symbolId = readSymbolId(c)
-    const timeframe = c.req.query("timeframe") ?? "1d"
-    if (!STOCK_TIMEFRAMES.includes(timeframe)) {
-      throw new HttpProblem(
-        400,
-        "Invalid Timeframe",
-        `timeframe must be one of ${STOCK_TIMEFRAMES.join(", ")} for stock symbols.`,
-      )
-    }
-    const limitRaw = Number(c.req.query("limit") ?? "500")
-    const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 1000 ? limitRaw : 500
-    const endRaw = c.req.query("end")
-    let endMs: number | undefined
-    if (endRaw !== undefined) {
-      const parsedEnd = Number(endRaw)
-      if (!Number.isInteger(parsedEnd) || parsedEnd <= 0) {
-        throw new HttpProblem(400, "Invalid End", "Query parameter end must be epoch milliseconds.")
-      }
-      endMs = parsedEnd
-    }
-    const result =
-      endMs === undefined
-        ? await deps.candleStore.stockHistory(symbolId, timeframe, limit)
-        : await deps.candleStore.stockHistoryBefore(symbolId, timeframe, limit, endMs)
-    if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer.")
-    }
-    const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
-    return jsonResponse(200, body)
-  })
-
-  app.get("/api/v1/symbols/search", async (c) => {
-    await optionalUserId(deps, c)
-    const query = (c.req.query("q") ?? "").trim()
-    if (query.length < 1 || query.length > 32) {
-      throw new HttpProblem(400, "Invalid Query", "Query parameter q must be 1 to 32 characters.")
-    }
-    // The caller's current source is a ranking hint only (its hits lead
-    // their match tier), so an unparseable value is ignored rather
-    // than failing a search that would otherwise work.
-    const preferred = parseCandleSource(c.req.query("source"))
-    const result = await deps.symbolSearchService.search(query, preferred)
-    if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "No symbol source answered.")
-    }
-    const body: SymbolSearchResponse = { results: result.value }
-    return jsonResponse(200, body)
   })
 
   app.get("/api/v1/layouts", async (c) => {
