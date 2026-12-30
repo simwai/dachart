@@ -24,7 +24,16 @@ import {
 } from "@phosphor-icons/vue"
 
 import { from } from "super-result"
-import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watch, type Component } from "vue"
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  onUpdated,
+  ref,
+  watch,
+  type Component,
+} from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { SymbolHit } from "../../shared/api-types.js"
@@ -345,6 +354,21 @@ const _displayLive = computed<Candle | undefined>(() => {
   // The HA live bar is the HA transform of the raw series plus the live bar.
   const combined = toHeikinAshi([..._raw.value, live])
   return combined[combined.length - 1]
+})
+
+// The load state of the series this pane displays: a Renko pane on a
+// coarser timeframe waits on its 1m base series, every other pane on
+// its own. Until that fetch settles, the stage shows a loading state,
+// never an empty market.
+const _seriesLoadState = computed(() => {
+  if (
+    props.pane.chartType === "renko" &&
+    props.pane.timeframe !== "1m" &&
+    props.pane.source !== "yahoo"
+  ) {
+    return market.loadStateFor({ ...props.pane, timeframe: "1m" })
+  }
+  return market.loadStateFor(props.pane)
 })
 
 const _windowBar = computed<HoverBar | undefined>(() => {
@@ -1536,6 +1560,19 @@ watch(
   { immediate: true },
 )
 
+// The brick series is far shorter than the candle series it replaces,
+// so the preserved visible range would sit past the bricks' end and
+// show only the last one or two: entering Renko (or pinning a new
+// box, which rescales every brick) refits the whole brick series.
+watch(
+  () => [props.pane.chartType, props.pane.renkoBoxSize] as const,
+  ([type]) => {
+    if (type === "renko") {
+      void nextTick(() => _mainChart.value?.resetView())
+    }
+  },
+)
+
 onMounted(_load)
 
 // Applied results are computed from one symbol and timeframe: when
@@ -1814,6 +1851,7 @@ function onIndicatorsOpenEditor(): void {
               <DataWindow
                 class="max-w-full overflow-hidden rounded bg-surface/85 px-1 py-0.5"
                 :bar="_windowBar"
+                :load-state="_seriesLoadState"
               />
               <div
                 v-for="inst in _mainLegendInstances"
@@ -1979,6 +2017,52 @@ function onIndicatorsOpenEditor(): void {
               @drawing-erase-end="drawing.endDrawingBatch"
               @drawing-tool-change="drawing.setTool"
             />
+            <!-- An unsettled first load is a loading state, not an
+                 empty market: the skeleton stands until the fetch
+                 settles, and only a settled empty or failed fetch
+                 earns the "No data" wording. -->
+            <div
+              v-if="
+                _display.length === 0 &&
+                (_seriesLoadState === 'idle' || _seriesLoadState === 'loading')
+              "
+              class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-3"
+              role="status"
+              data-testid="chart-loading-state"
+            >
+              <div class="flex items-end gap-1.5" aria-hidden="true">
+                <span
+                  class="w-2 animate-pulse rounded-sm bg-surface-muted"
+                  style="height: 2.25rem"
+                />
+                <span
+                  class="w-2 animate-pulse rounded-sm bg-surface-muted"
+                  style="height: 3.5rem"
+                />
+                <span
+                  class="w-2 animate-pulse rounded-sm bg-surface-muted"
+                  style="height: 2.75rem"
+                />
+                <span
+                  class="w-2 animate-pulse rounded-sm bg-surface-muted"
+                  style="height: 4.25rem"
+                />
+                <span class="w-2 animate-pulse rounded-sm bg-surface-muted" style="height: 3rem" />
+              </div>
+              <p class="text-body text-muted">{{ t("common.loading") }}</p>
+            </div>
+            <div
+              v-else-if="
+                _display.length === 0 &&
+                (_seriesLoadState === 'empty' || _seriesLoadState === 'failed')
+              "
+              class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2"
+              role="status"
+              data-testid="chart-empty-state"
+            >
+              <PhWarning :size="20" class="text-muted" aria-hidden="true" />
+              <p class="text-body text-muted">{{ t("chart.dataWindow.noData") }}</p>
+            </div>
           </div>
         </div>
         <SubPaneChart
