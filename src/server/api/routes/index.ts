@@ -12,6 +12,18 @@ import candlesStockGetRoute from "./candles-stock.get.js"
 import feedbackListGetRoute from "./feedback-list.get.js"
 import fundingCryptoGetRoute from "./funding-crypto.get.js"
 import healthGetRoute from "./health.get.js"
+import layoutDrawingsGetRoute from "./layout-drawings.get.js"
+import layoutDrawingsPutRoute from "./layout-drawings.put.js"
+import layoutShareSnapshotPutRoute from "./layout-share-snapshot.put.js"
+import layoutShareDeleteRoute from "./layout-share.delete.js"
+import layoutSharesGetRoute from "./layout-shares.get.js"
+import layoutSharesPostRoute from "./layout-shares.post.js"
+import layoutDeleteRoute from "./layout.delete.js"
+import layoutPutRoute from "./layout.put.js"
+import layoutsGetRoute from "./layouts.get.js"
+import layoutsPostRoute from "./layouts.post.js"
+import shareCandlesGetRoute from "./share-candles.get.js"
+import shareGetRoute from "./share.get.js"
 import symbolsSearchGetRoute from "./symbols-search.get.js"
 
 import type { RouteDefinition } from "../route-context.js"
@@ -29,5 +41,17 @@ export const routes: readonly RouteDefinition[] = [
   feedbackListGetRoute,
   fundingCryptoGetRoute,
   healthGetRoute,
+  layoutDrawingsGetRoute,
+  layoutDrawingsPutRoute,
+  layoutShareSnapshotPutRoute,
+  layoutShareDeleteRoute,
+  layoutSharesGetRoute,
+  layoutSharesPostRoute,
+  layoutDeleteRoute,
+  layoutPutRoute,
+  layoutsGetRoute,
+  layoutsPostRoute,
+  shareCandlesGetRoute,
+  shareGetRoute,
   symbolsSearchGetRoute,
 ]

@@ -14,16 +14,14 @@ import {
   updateAlertRequestSchema,
   type AlertListResponse,
   type AlertTriggerListResponse,
-  type CandleSeriesResponse,
   type DrawingsResponse,
-  type LayoutListResponse,
   type ScriptAlertConditionsResponse,
   type ScriptAlertListResponse,
   type ScriptAlertTriggerListResponse,
   type ScriptListResponse,
   type WatchlistResponse,
 } from "../../shared/api-types.js"
-import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN, parseCandleSource } from "../../shared/candle.js"
+import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "../../shared/candle.js"
 import { MAX_DRAWINGS_PER_LAYOUT } from "../../shared/drawing.js"
 import {
   addDrawingRequestSchema,
@@ -48,12 +46,8 @@ import {
 } from "../../shared/results.js"
 import {
   createScriptGrantRequestSchema,
-  publishShareSnapshotRequestSchema,
-  shareTokenSchema,
   type ScriptAccessResponse,
   type ScriptGrantView,
-  type ShareLinkView,
-  type ShareView,
 } from "../../shared/share.js"
 import { verifyAccessToken } from "../auth/token.js"
 import { HttpProblem, problemFromUnknown } from "../errors.js"
@@ -63,27 +57,17 @@ import {
   type RoadmapResponse,
   type RoadmapVoteResponse,
 } from "../../shared/roadmap.js"
-import {
-  clientKey,
-  optionalUserId,
-  requireCaller,
-  requireUserId,
-} from "./auth-guards.js"
+import { clientKey, optionalUserId, requireCaller, requireUserId } from "./auth-guards.js"
 import { jsonResponse, notFoundProblem, problemResponse } from "./http-problem.js"
 import {
   MAX_DRAWINGS_BODY_BYTES,
-  MAX_LAYOUT_BODY_BYTES,
   MAX_RESULT_BODY_BYTES,
   MAX_SCRIPT_BODY_BYTES,
   MAX_SERIES_BODY_BYTES,
-  MAX_SNAPSHOT_BODY_BYTES,
   readJsonBody,
   readPageRequest,
   readPathId,
-  readSaveDrawingsRequest,
-  readSaveLayoutRequest,
   readSaveScriptRequest,
-  readSymbolId,
 } from "./request-readers.js"
 import { registerRoutes } from "./register-routes.js"
 import type { ApiDependencies } from "./route-context.js"
@@ -93,13 +77,10 @@ import {
   alertTriggerToWire,
   drawingsToWire,
   feedbackToWire,
-  layoutToWire,
   pageToWire,
   scriptAlertToWire,
   scriptAlertTriggerToWire,
   scriptToWire,
-  shareLinkToWire,
-  shareNotFound,
   watchlistItemToWire,
 } from "./wire-mappers.js"
 
@@ -180,213 +161,6 @@ function createApp(deps: ApiDependencies): Hono {
     }
     const body: RoadmapVoteResponse = result.value
     return jsonResponse(body.counted ? 201 : 200, body)
-  })
-
-  app.get("/api/v1/layouts", async (c) => {
-    const { userId } = await requireCaller(deps, c)
-    const page = await deps.layoutService.list(userId, readPageRequest(c))
-    const body: LayoutListResponse = pageToWire(page, layoutToWire)
-    return jsonResponse(200, body)
-  })
-
-  app.post("/api/v1/layouts", async (c) => {
-    const userId = await requireUserId(deps, c)
-    const request = readSaveLayoutRequest(await readJsonBody(c, MAX_LAYOUT_BODY_BYTES))
-    const result = await deps.layoutService.create(userId, request.name, request.state)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(201, layoutToWire(result.value))
-  })
-
-  app.get("/api/v1/layouts/:id/drawings", async (c) => {
-    const layoutId = readPathId(c.req.param("id"))
-    if (layoutId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const { userId } = await requireCaller(deps, c)
-    const result = await deps.drawingService.get(userId, layoutId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    const body: DrawingsResponse = drawingsToWire(result.value)
-    return jsonResponse(200, body)
-  })
-
-  app.put("/api/v1/layouts/:id/drawings", async (c) => {
-    const layoutId = readPathId(c.req.param("id"))
-    if (layoutId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const request = readSaveDrawingsRequest(await readJsonBody(c, MAX_DRAWINGS_BODY_BYTES))
-    const result = await deps.drawingService.replace(userId, layoutId, {
-      drawings: request.drawings,
-    })
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    const body: DrawingsResponse = drawingsToWire(result.value)
-    return jsonResponse(200, body)
-  })
-
-  app.put("/api/v1/layouts/:id", async (c) => {
-    const layoutId = readPathId(c.req.param("id"))
-    if (layoutId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const request = readSaveLayoutRequest(await readJsonBody(c, MAX_LAYOUT_BODY_BYTES))
-    const result = await deps.layoutService.update(userId, layoutId, request.name, request.state)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(200, layoutToWire(result.value))
-  })
-
-  app.delete("/api/v1/layouts/:id", async (c) => {
-    const layoutId = readPathId(c.req.param("id"))
-    if (layoutId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const result = await deps.layoutService.remove(userId, layoutId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return new Response(null, { status: 204 })
-  })
-
-  // Share management is session-only, like layout deletion: an API
-  // token that can read a layout must not be able to publish it to the
-  // open web.
-  app.post("/api/v1/layouts/:id/shares", async (c) => {
-    const layoutId = readPathId(c.req.param("id"))
-    if (layoutId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const result = await deps.shareService.create(userId, layoutId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    const body: ShareLinkView = shareLinkToWire(deps, c, result.value.record, result.value.token)
-    return jsonResponse(201, body)
-  })
-
-  app.get("/api/v1/layouts/:id/shares", async (c) => {
-    const layoutId = readPathId(c.req.param("id"))
-    if (layoutId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const result = await deps.shareService.list(userId, layoutId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(200, {
-      data: result.value.map((record) => shareLinkToWire(deps, c, record)),
-    })
-  })
-
-  app.delete("/api/v1/layouts/:id/shares/:shareId", async (c) => {
-    const layoutId = readPathId(c.req.param("id"))
-    const shareId = readPathId(c.req.param("shareId"))
-    if (layoutId === undefined || shareId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const result = await deps.shareService.revoke(userId, layoutId, shareId)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    const body: ShareLinkView = shareLinkToWire(deps, c, result.value)
-    return jsonResponse(200, body)
-  })
-
-  app.put("/api/v1/layouts/:id/share-snapshot", async (c) => {
-    const layoutId = readPathId(c.req.param("id"))
-    if (layoutId === undefined) {
-      throw notFoundProblem(c)
-    }
-    const userId = await requireUserId(deps, c)
-    const parsed = publishShareSnapshotRequestSchema.safeParse(
-      await readJsonBody(c, MAX_SNAPSHOT_BODY_BYTES),
-    )
-    if (!parsed.success) {
-      throw new HttpProblem(
-        400,
-        "Invalid Snapshot",
-        "The snapshot does not match the share snapshot contract.",
-      )
-    }
-    const result = await deps.shareService.publish(userId, layoutId, parsed.data)
-    if (!result.ok) {
-      return problemResponse(c, result.error.toProblem(c.req.path))
-    }
-    return jsonResponse(200, { publishedAt: result.value.publishedAt })
-  })
-
-  // The public share surface: the token is the whole credential, and
-  // the responses are built from the published snapshot only, so no
-  // layout state (and with it no script source) can appear here.
-  app.get("/api/v1/shares/:token", async (c) => {
-    const token = shareTokenSchema.safeParse(c.req.param("token"))
-    if (!token.success) {
-      throw shareNotFound()
-    }
-    const resolved = await deps.shareService.resolve(token.data)
-    if (resolved === undefined) {
-      throw shareNotFound()
-    }
-    const body: ShareView = resolved
-    return jsonResponse(200, body)
-  })
-
-  app.get("/api/v1/shares/:token/candles", async (c) => {
-    const token = shareTokenSchema.safeParse(c.req.param("token"))
-    if (!token.success) {
-      throw shareNotFound()
-    }
-    const panes = await deps.shareService.resolvePanes(token.data)
-    if (panes === undefined) {
-      throw shareNotFound()
-    }
-    const symbolId = readSymbolId(c)
-    const sourceRaw = c.req.query("source")
-    const timeframe = c.req.query("timeframe") ?? ""
-    // A share token reads candles for its own layout's panes only:
-    // the public route must not become an unauthenticated candle API
-    // for arbitrary symbols.
-    const pane = panes.find(
-      (entry) =>
-        entry.symbolId === symbolId &&
-        entry.timeframe === timeframe &&
-        (sourceRaw === undefined || entry.source === sourceRaw),
-    )
-    if (pane === undefined) {
-      throw shareNotFound()
-    }
-    const limitRaw = Number(c.req.query("limit") ?? "500")
-    const limit = Number.isInteger(limitRaw) && limitRaw >= 1 && limitRaw <= 1000 ? limitRaw : 500
-    if (pane.source === "yahoo") {
-      const result = await deps.candleStore.stockHistory(symbolId, timeframe, limit)
-      if (!result.ok) {
-        throw new HttpProblem(502, "Upstream Unavailable", "The stock data source did not answer.")
-      }
-      const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
-      return jsonResponse(200, body)
-    }
-    const source = parseCandleSource(pane.source)
-    if (source === undefined || source === "yahoo") {
-      throw shareNotFound()
-    }
-    const result = await deps.candleStore.cryptoHistory(symbolId, timeframe, limit, source)
-    if (!result.ok) {
-      throw new HttpProblem(502, "Upstream Unavailable", "The crypto data source did not answer.")
-    }
-    const body: CandleSeriesResponse = { symbolId, timeframe, candles: result.value }
-    return jsonResponse(200, body)
   })
 
   app.get("/api/v1/scripts", async (c) => {
