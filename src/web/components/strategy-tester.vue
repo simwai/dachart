@@ -142,6 +142,7 @@ const emit = defineEmits<{
   tradeSelect: [trade: PineTradeView]
   wfoConfigChange: [config: WfoConfig]
   wfoResultSummaryChange: [summary: WfoResultSummary]
+  wfoOpenChange: [open: boolean]
 }>()
 
 const MAX_TRADE_ROWS = 200
@@ -191,6 +192,7 @@ const _wfoCandles = computed<readonly PineCandle[]>(() => {
 // chart's container; coming back must rebuild the chart on the fresh
 // node instead of leaving it bound to the detached one.
 watch(_wfoOpen, (open) => {
+  emit("wfoOpenChange", open)
   if (!open) {
     destroyEquityChart()
     void nextTick(syncEquityChart)

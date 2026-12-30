@@ -51,6 +51,7 @@ import {
 import { ManualDrawingsPrimitive, type ManualDrawingStore } from "../drawings/manual-drawings"
 import { i18n, intlLocale } from "../i18n"
 import { PlotSeriesManager } from "../pine/chart-series"
+import { readableTextOn } from "../pine/label-contrast"
 import {
   applyVisibleTimeRange,
   readVisibleTimeRange,
@@ -1158,7 +1159,7 @@ function applyTradeMarkers(): void {
       shape: marker.shape,
       color: marker.color,
       text: marker.text,
-      textColor: "#ffffff",
+      textColor: readableTextOn(marker.color),
       sizePx: pineTextSizePx("normal"),
       ...(focused !== undefined &&
       (marker.timeMs === focused.entryTimeMs || marker.timeMs === focused.exitTimeMs)

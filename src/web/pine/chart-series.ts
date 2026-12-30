@@ -20,6 +20,7 @@ import {
 
 import type { PineCandle, PinePoint, PineSeriesView } from "../../shared/pine.js"
 import type { AxisChipDatum } from "./axis-chips.js"
+import { readableTextOn } from "./label-contrast.js"
 import { pineTextSizePx, type GraphicsItem } from "./script-graphics.js"
 import type { SeriesScaleAssignment } from "./series-scale.js"
 
@@ -116,7 +117,7 @@ function markerLabelFor(
     time,
     text,
     color,
-    textColor: view.textColor ?? "#ffffff",
+    textColor: view.textColor ?? readableTextOn(color),
     sizePx: pineTextSizePx(view.size),
   } as const
   switch (view.location) {
@@ -340,7 +341,7 @@ export class PlotSeriesManager {
                   placement: point.value > 0 ? "below" : "above",
                   text: view.text,
                   color,
-                  textColor: view.textColor ?? "#ffffff",
+                  textColor: view.textColor ?? readableTextOn(color),
                   sizePx: pineTextSizePx(view.size),
                 })
               }

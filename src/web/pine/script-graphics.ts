@@ -18,6 +18,7 @@ import type {
   PineSeriesView,
 } from "../../shared/pine.js"
 import { FONT_FAMILY_BODY } from "../chart-theme"
+import { readableTextOn } from "./label-contrast.js"
 import { placeMarkerParts, placeTags, type MarkerParts, type TagBox } from "./tag-collision.js"
 
 const polylinePointsSchema = z.array(z.unknown())
@@ -256,13 +257,14 @@ export function buildGraphicsItems(
       const y = asNumber(props["y"])
       const time = x !== undefined ? xToSeconds(x, xloc, candles) : undefined
       if (time !== undefined && y !== undefined) {
+        const color = asString(props["color"]) ?? DEFAULT_COLOR
         items.push({
           kind: "label",
           time,
           price: y,
           text: (asString(props["text"]) ?? "").slice(0, 48),
-          color: asString(props["color"]) ?? DEFAULT_COLOR,
-          textColor: asString(props["textcolor"]) ?? "#ffffff",
+          color,
+          textColor: asString(props["textcolor"]) ?? readableTextOn(color),
           style: asString(props["style"]) ?? "label_down",
           sizePx: pineTextSizePx(asString(props["size"])),
         })

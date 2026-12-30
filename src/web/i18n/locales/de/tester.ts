@@ -295,6 +295,7 @@ export default {
     elapsed: "Verstrichen {time}",
     remaining: "noch etwa {time}",
     cancelButton: "Abbrechen",
+    closeCancelsRun: "Diese Ansicht zu schließen bricht den Lauf ab.",
     headlineNote:
       "Schlagzeile: nur die zusammengesetzte Out-of-Sample-Bilanz. Trainings-Scores wählen die Parameter; sie sind nicht das Ergebnis.",
     stitchedTitle: "Walk-Forward (zusammengesetzt, Out-of-Sample)",

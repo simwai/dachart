@@ -351,6 +351,13 @@ function coarsenLargest(): void {
 type PanelView = "setup" | "running" | "results"
 const _view = ref<PanelView>("setup")
 const _progress = ref<WfoProgress | undefined>(undefined)
+const _progressPercent = computed(() => {
+  const progress = _progress.value
+  if (progress === undefined || progress.foldsTotal <= 0) {
+    return 0
+  }
+  return Math.min(100, Math.round((progress.foldsCompleted / progress.foldsTotal) * 100))
+})
 const _record = ref<WfoRunRecord | undefined>(undefined)
 const _runError = ref<string | undefined>(undefined)
 const _stored = ref<readonly WfoRunRecord[]>([])
@@ -622,6 +629,14 @@ function winnerLabel(fold: WfoRunRecord["folds"][number]): string {
     .join(", ")
 }
 
+function gateLabel(fold: WfoRunRecord["folds"][number]): string {
+  return fold.gate === "passed"
+    ? t("tester.wfo.gatePassed")
+    : fold.gate === "off"
+      ? t("tester.wfo.off")
+      : fold.gate
+}
+
 function foldFlags(fold: WfoRunRecord["folds"][number]): string {
   const flags: string[] = []
   if (fold.partial) {
@@ -645,7 +660,14 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
 
 <template>
   <section class="flex min-w-0 flex-col gap-3" data-testid="wfo-panel">
-    <header class="flex items-center gap-2">
+    <!-- The panel lives in the bottom sheet's single scroll region,
+         whose compact snap shows only a slice of this long panel:
+         the header sticks to the sheet's top so Back (and with it
+         the way out of a running job's view) stays reachable at
+         any scroll depth, instead of scrolling away with the form. -->
+    <header
+      class="sticky top-0 z-10 -mx-3 flex items-center gap-2 border-b border-border bg-surface px-3 py-1.5"
+    >
       <button
         type="button"
         class="flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
@@ -852,7 +874,31 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         </p>
         <p v-if="_softWarning" class="text-short">{{ _softWarning }}</p>
         <p v-for="error in _draftErrors" :key="error" class="text-short">{{ error }}</p>
-        <div class="flex flex-wrap gap-2 pt-1">
+      </div>
+
+      <!-- The primary action rides a bar stuck to the sheet's
+           bottom edge: the space form above it is long, and a start
+           button that only exists at the form's end is a button
+           the phone user has to go hunting for. The bar carries
+           the one status line that decides whether Start can run
+           (the first blocking error, else the budget), so a
+           disabled Start always has its reason on screen. -->
+      <div
+        class="sticky bottom-0 z-10 -mx-3 flex flex-col gap-1 border-t border-border bg-surface px-3 py-2"
+      >
+        <p v-if="_draftErrors.length > 0" class="text-[11px] text-short">
+          {{ _draftErrors[0] }}
+        </p>
+        <p v-else-if="_audit" class="text-[11px] text-muted">
+          {{
+            t("tester.wfo.budgetLine", {
+              combinations: _audit.combinations,
+              folds: _foldCount,
+              evaluations: _audit.totalEvaluations,
+            })
+          }}
+        </p>
+        <div class="flex flex-wrap gap-2">
           <button
             type="button"
             class="flex min-h-8 items-center gap-1 rounded border border-accent px-3 py-1 text-[12px] text-fg outline-none focus:border-accent disabled:opacity-40"
@@ -942,6 +988,19 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           })
         }}
       </p>
+      <!-- A bar, not only the sentence: job state has to read at a
+           glance on the phone, including right after the sheet was
+           re-opened mid-run. -->
+      <div
+        class="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
+        role="progressbar"
+        :aria-valuemin="0"
+        :aria-valuemax="100"
+        :aria-valuenow="_progressPercent"
+        data-testid="wfo-progress-bar"
+      >
+        <div class="h-full rounded-full bg-accent" :style="{ width: `${_progressPercent}%` }" />
+      </div>
       <p class="text-[12px] text-muted">
         {{ t("tester.wfo.elapsed", { time: formatDuration(_progress?.elapsedMs ?? 0) }) }}
         <template v-if="_progress?.estimatedTotalMs !== undefined">
@@ -971,6 +1030,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           <span>{{ t("tester.wfo.cancelButton") }}</span>
         </button>
       </div>
+      <p class="text-[11px] text-muted">{{ t("tester.wfo.closeCancelsRun") }}</p>
     </template>
 
     <template v-else-if="_view === 'results' && _record">
@@ -1071,7 +1131,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
 
       <div class="flex flex-col gap-1">
         <h4 class="text-[12px] font-semibold">{{ t("tester.wfo.foldTableTitle") }}</h4>
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto max-[768px]:hidden">
           <table class="min-w-full text-[11px]" data-testid="wfo-fold-table">
             <thead>
               <tr class="text-left text-muted">
@@ -1105,15 +1165,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
                 </td>
                 <td class="px-1 py-0.5">{{ winnerLabel(fold) }}</td>
                 <td class="px-1 py-0.5 text-muted">{{ formatNullable(fold.trainScore, 1) }}</td>
-                <td class="px-1 py-0.5">
-                  {{
-                    fold.gate === "passed"
-                      ? t("tester.wfo.gatePassed")
-                      : fold.gate === "off"
-                        ? t("tester.wfo.off")
-                        : fold.gate
-                  }}
-                </td>
+                <td class="px-1 py-0.5">{{ gateLabel(fold) }}</td>
                 <td class="px-1 py-0.5">{{ fold.oos ? format(fold.oos.netProfit) : "—" }}</td>
                 <td class="px-1 py-0.5">{{ fold.oos ? fold.oos.closedTrades : "—" }}</td>
                 <td class="px-1 py-0.5">
@@ -1126,6 +1178,63 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               </tr>
             </tbody>
           </table>
+        </div>
+        <!-- The fold table's thirteen columns cannot fit a phone
+             without sideways scrolling, so the phone reads the same
+             record as one card per fold: window, winner and the
+             out-of-sample numbers stacked. The table above stays
+             the wider layouts' rendering of the same data. -->
+        <div class="flex flex-col gap-2 min-[769px]:hidden" data-testid="wfo-fold-cards">
+          <article
+            v-for="fold in _record.folds"
+            :key="fold.index"
+            class="flex flex-col gap-1 rounded-md border border-border bg-surface-muted p-2 text-[12px]"
+          >
+            <p class="flex items-baseline justify-between gap-2">
+              <span class="font-semibold">
+                {{ t("tester.wfo.colFold") }} {{ fold.index + 1 }}
+              </span>
+              <span class="text-muted">{{ gateLabel(fold) }}</span>
+            </p>
+            <p class="text-muted">
+              {{ t("tester.wfo.colOosWindow") }}: {{ formatIsoMinute(fold.oosStartMs) }} –
+              {{ formatIsoMinute(fold.oosEndMs) }}
+            </p>
+            <p>
+              <span class="text-muted">{{ t("tester.wfo.colWinner") }}:</span>
+              {{ winnerLabel(fold) }}
+            </p>
+            <dl class="grid grid-cols-2 gap-x-3 gap-y-0.5">
+              <div class="flex justify-between gap-2">
+                <dt class="text-muted">{{ t("tester.wfo.colOosNet") }}</dt>
+                <dd>{{ fold.oos ? format(fold.oos.netProfit) : "—" }}</dd>
+              </div>
+              <div class="flex justify-between gap-2">
+                <dt class="text-muted">{{ t("tester.wfo.colOosTrades") }}</dt>
+                <dd>{{ fold.oos ? fold.oos.closedTrades : "—" }}</dd>
+              </div>
+              <div class="flex justify-between gap-2">
+                <dt class="text-muted">{{ t("tester.wfo.colOosDrawdown") }}</dt>
+                <dd>{{ fold.oos ? formatNullable(fold.oos.maxDrawdown) : "—" }}</dd>
+              </div>
+              <div class="flex justify-between gap-2">
+                <dt class="text-muted">{{ t("tester.wfo.colOosStern") }}</dt>
+                <dd>{{ fold.oos ? format(fold.oos.stern, 1) : "—" }}</dd>
+              </div>
+              <div class="flex justify-between gap-2">
+                <dt class="text-muted">{{ t("tester.wfo.colOosCalmar") }}</dt>
+                <dd>{{ fold.oos ? formatNullable(fold.oos.calmar) : "—" }}</dd>
+              </div>
+              <div class="flex justify-between gap-2">
+                <dt class="text-muted">{{ t("tester.wfo.colFunding") }}</dt>
+                <dd>{{ formatNullable(fold.funding) }}</dd>
+              </div>
+            </dl>
+            <p class="text-muted">
+              {{ t("tester.wfo.colTrainScore") }}: {{ formatNullable(fold.trainScore, 1) }}
+              <template v-if="foldFlags(fold)"> · {{ foldFlags(fold) }}</template>
+            </p>
+          </article>
         </div>
       </div>
 

@@ -30,26 +30,25 @@ export interface TradeMarker {
   readonly text: string
 }
 
-// The engine names an unnamed close "Close entry(s) order Long/Short",
-// which is far too long to sit beside a glyph on a phone-width chart.
-// The compact tag keeps the side and drops the filler; a script that
-// names its own exit keeps its name untouched.
-const ENGINE_CLOSE_LABEL = /^Close entry\(s\) order (Long|Short)\b.*$/i
+// The engine names its own closes with order-type prose, not with
+// the script's words: a whole-position close is "Close position
+// order" and an entry close is "Close entry(s) order <entry id>".
+// Both are far too long to sit beside a glyph on a phone-width
+// chart, so they compact to the trade's own side tag; a script that
+// names its own exit ("Stop Loss", "TP1") keeps its name untouched.
+const ENGINE_CLOSE_LABELS: readonly RegExp[] = [
+  /^Close entry\(s\) order\b.*$/i,
+  /^Close position order$/i,
+]
 
 export function compactExitLabel(exitId: string | undefined, direction: "long" | "short"): string {
-  if (exitId === undefined) {
-    return i18n.global.t(
-      direction === "long" ? "results.markers.closeLong" : "results.markers.closeShort",
-    )
-  }
-  const match = ENGINE_CLOSE_LABEL.exec(exitId.trim())
-  const side = match?.[1]
-  if (side === undefined) {
-    return exitId
-  }
-  return i18n.global.t(
-    side.toLowerCase() === "long" ? "results.markers.closeLong" : "results.markers.closeShort",
+  const sideTag = i18n.global.t(
+    direction === "long" ? "results.markers.closeLong" : "results.markers.closeShort",
   )
+  if (exitId === undefined) {
+    return sideTag
+  }
+  return ENGINE_CLOSE_LABELS.some((pattern) => pattern.test(exitId.trim())) ? sideTag : exitId
 }
 
 function formatPnl(pnl: number): string {

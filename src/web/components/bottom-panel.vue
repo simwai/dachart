@@ -398,6 +398,18 @@ function selectStrategy(key: string): void {
   persistSelection({ ..._selection.value, strategyKey: key })
 }
 
+// The WFO workspace is a long form with its own run state; at the
+// sheet's compact snap (40dvh) only a slice of it shows and its
+// actions sit far below the fold, which reads as "the job cannot
+// be managed here". Opening WFO therefore raises the sheet to its
+// expanded stop, where the form and its sticky action bar have
+// room to work. The wider layouts have no snaps and ignore this.
+function onTesterWfoOpenChange(open: boolean): void {
+  if (open && isPhone.value) {
+    _snap.value = "expanded"
+  }
+}
+
 // The tables tabs are captioned with the view name alone, so the
 // accessible name carries the script whose tables the tab opens.
 function tablesTabName(key: string): string {
@@ -520,6 +532,7 @@ function onTabKeydown(event: KeyboardEvent): void {
         @strategy-change="selectStrategy"
         @wfo-config-change="emit('testerWfoConfigChange', _activeTester.key, $event)"
         @wfo-result-summary-change="emit('testerWfoResultSummaryChange', _activeTester.key, $event)"
+        @wfo-open-change="onTesterWfoOpenChange"
       />
       <!-- Every strategy on the chart is eye-hidden: the tester
            shows this empty state instead of a stale run of a

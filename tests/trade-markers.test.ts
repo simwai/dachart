@@ -284,6 +284,15 @@ describe("compactExitLabel", () => {
     expect(compactExitLabel("Close entry(s) order Short", "short")).toBe("Close Short")
   })
 
+  it("shortens the engine's whole-position close name to the trade's side", () => {
+    expect(compactExitLabel("Close position order", "long")).toBe("Close Long")
+    expect(compactExitLabel("Close position order", "short")).toBe("Close Short")
+  })
+
+  it("shortens an entry close named by a custom entry id", () => {
+    expect(compactExitLabel("Close entry(s) order Buy", "long")).toBe("Close Long")
+  })
+
   it("keeps a script's own exit name untouched", () => {
     expect(compactExitLabel("Stop Loss", "long")).toBe("Stop Loss")
     expect(compactExitLabel("TP1", "short")).toBe("TP1")
