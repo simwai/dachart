@@ -114,11 +114,7 @@ async function fetchOne(
     if (!outcome.ok || outcome.value.candles.length === 0) {
       continue
     }
-    const completed = completedBarsOnly(
-      outcome.value.candles.map(toPineCandle),
-      step,
-      horizonEndMs,
-    )
+    const completed = completedBarsOnly(outcome.value.candles.map(toPineCandle), step, horizonEndMs)
     if (completed.length > 0) {
       return completed
     }

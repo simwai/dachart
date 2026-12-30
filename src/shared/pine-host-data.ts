@@ -131,8 +131,7 @@ export function hostSeriesLimit(chartSpanMs: number, stepMs: number): number {
 export const REQUEST_DATA_LIMITATION =
   "DaChart does not serve fundamental request data yet (pine parity Gap 1, non-price data)"
 
-const REQUEST_DATA_PATTERN =
-  /^request\.([a-z_]+): no data was supplied for '([^']+)'/
+const REQUEST_DATA_PATTERN = /^request\.([a-z_]+): no data was supplied for '([^']+)'/
 
 export function requestDataLimitation(error: PineErrorView): PineErrorView | undefined {
   const match = REQUEST_DATA_PATTERN.exec(error.message)

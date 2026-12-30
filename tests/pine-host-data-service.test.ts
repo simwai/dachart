@@ -7,7 +7,7 @@
 import { err, ok, type Result } from "super-result"
 import { describe, expect, it } from "vitest"
 
-import type { Candle, CandleSource } from "../src/shared/candle.js"
+import type { Candle } from "../src/shared/candle.js"
 import {
   PineHostDataService,
   type PineHostCandleSource,
@@ -43,7 +43,10 @@ class FakeCandles implements PineHostCandleSource {
   private readonly _stock: ReadonlyMap<string, readonly Candle[]>
   private readonly _crypto: ReadonlyMap<string, readonly Candle[]>
 
-  constructor(stock: ReadonlyMap<string, readonly Candle[]>, crypto: ReadonlyMap<string, readonly Candle[]>) {
+  constructor(
+    stock: ReadonlyMap<string, readonly Candle[]>,
+    crypto: ReadonlyMap<string, readonly Candle[]>,
+  ) {
     this._stock = stock
     this._crypto = crypto
   }
@@ -51,8 +54,6 @@ class FakeCandles implements PineHostCandleSource {
   async cryptoHistory(
     symbolId: string,
     timeframe: string,
-    _limit: number,
-    _source?: CandleSource,
   ): Promise<Result<readonly Candle[], Error>> {
     this.calls.push({ market: "crypto", symbolId, timeframe })
     const found = this._crypto.get(`${symbolId}@${timeframe}`)
@@ -62,7 +63,6 @@ class FakeCandles implements PineHostCandleSource {
   async stockHistory(
     symbolId: string,
     timeframe: string,
-    _limit?: number,
   ): Promise<Result<readonly Candle[], Error>> {
     this.calls.push({ market: "stock", symbolId, timeframe })
     const found = this._stock.get(`${symbolId}@${timeframe}`)
@@ -129,9 +129,9 @@ describe("PineHostDataService", () => {
       CHART,
     )
     expect(hostData.securities).toHaveLength(1)
-    expect(fake.calls.filter((call) => call.symbolId === "ZZZZ").map((call) => call.market)).toEqual(
-      ["stock", "crypto"],
-    )
+    expect(
+      fake.calls.filter((call) => call.symbolId === "ZZZZ").map((call) => call.market),
+    ).toEqual(["stock", "crypto"])
   })
 
   it("keeps the chart's own symbol in the chart's market", async () => {

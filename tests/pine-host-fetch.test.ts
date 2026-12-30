@@ -8,11 +8,7 @@ import { describe, expect, it } from "vitest"
 
 import type { CandleSeriesResponse } from "../src/shared/api-types.js"
 import type { Candle } from "../src/shared/candle.js"
-import {
-  PINE_PROTOCOL_VERSION,
-  type PineCandle,
-  type PineRunRequest,
-} from "../src/shared/pine.js"
+import { PINE_PROTOCOL_VERSION, type PineCandle, type PineRunRequest } from "../src/shared/pine.js"
 import { fetchPineHostData, hostSeriesPath } from "../src/web/pine/pine-host-fetch"
 
 const HOUR_MS = 3_600_000

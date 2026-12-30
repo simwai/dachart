@@ -515,7 +515,11 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
     )
   }
   for (const rate of request.hostData?.currencyRates ?? []) {
-    session.provideCurrencyRate(rate.from, rate.to, rate.samples.map((sample) => ({ ...sample })))
+    session.provideCurrencyRate(
+      rate.from,
+      rate.to,
+      rate.samples.map((sample) => ({ ...sample })),
+    )
   }
 
   const compiledAttempt = from(() =>

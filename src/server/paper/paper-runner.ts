@@ -13,10 +13,7 @@ import {
 } from "../../shared/pine.js"
 import { parseMissingSecurities } from "../../shared/pine-host-data.js"
 import { runPineScript, toInputView, toPropertyView } from "../../shared/pine-runner.js"
-import type {
-  PineHostChartContext,
-  PineHostDataService,
-} from "../data/pine-host-data.js"
+import type { PineHostChartContext, PineHostDataService } from "../data/pine-host-data.js"
 import type { TesterProperties } from "../../shared/tester-properties.js"
 import { toPropertyOverrideRecord } from "../../shared/tester-properties.js"
 

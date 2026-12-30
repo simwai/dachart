@@ -53,7 +53,11 @@ function daily(count: number): PineCandle[] {
   }))
 }
 
-function run(source: string, candles: readonly PineCandle[], hostData?: PineHostData): PineRunResult {
+function run(
+  source: string,
+  candles: readonly PineCandle[],
+  hostData?: PineHostData,
+): PineRunResult {
   return runPineScript({
     protocolVersion: PINE_PROTOCOL_VERSION,
     source,
@@ -151,9 +155,7 @@ describe("host-data supply through the runner", () => {
     const poisoned = daily(2)
     const forming: PineCandle = { ...poisoned[1]!, close: 9999, high: 10000 }
     const result = run(OTHER_SYMBOL_DAILY, hourly(30), {
-      securities: [
-        { symbol: "NASDAQ:AAPL", timeframe: "D", candles: [poisoned[0]!, forming] },
-      ],
+      securities: [{ symbol: "NASDAQ:AAPL", timeframe: "D", candles: [poisoned[0]!, forming] }],
     })
     const delivered = values(result, "sec")
     // The chart ends inside day 1, so day 1's close — poisoned or
@@ -235,7 +237,9 @@ if bar_index == 2
     expect(unsupplied.summary?.netProfit).toBe(20)
 
     const supplied = run(source, hourly(6), {
-      currencyRates: [{ from: "USD", to: "EUR", samples: [{ time: START_MS - DAY_MS, value: 0.5 }] }],
+      currencyRates: [
+        { from: "USD", to: "EUR", samples: [{ time: START_MS - DAY_MS, value: 0.5 }] },
+      ],
     })
     expect(supplied.warnings).toEqual([])
     // Entry fills at bar 1's open (101), exit at bar 3's open (103):
@@ -250,7 +254,7 @@ describe("the request-data limitation", () => {
       phase: "runtime",
       severity: "error",
       message:
-        "request.financial: no data was supplied for 'BTCUSDT|TOTAL_REVENUE|FQ'. This engine cannot fetch it from TradingView — provide it with ctx.provideRequestData(\"financial\", \"BTCUSDT|TOTAL_REVENUE|FQ\", samples).",
+        'request.financial: no data was supplied for \'BTCUSDT|TOTAL_REVENUE|FQ\'. This engine cannot fetch it from TradingView — provide it with ctx.provideRequestData("financial", "BTCUSDT|TOTAL_REVENUE|FQ", samples).',
     })
     expect(rewritten?.message).toContain(REQUEST_DATA_LIMITATION)
     expect(rewritten?.message).toContain("TOTAL_REVENUE")

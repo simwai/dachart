@@ -46,17 +46,25 @@ export class ScriptAlertRunner {
     const session = new Session()
     session.setChart({ symbol: symbolId, timeframe: pineTimeframe })
     for (const security of hostData?.securities ?? []) {
-      session.provideData(security.symbol, security.timeframe, security.candles.map((candle) => ({
-        time: candle.time,
-        open: candle.open,
-        high: candle.high,
-        low: candle.low,
-        close: candle.close,
-        volume: candle.volume,
-      })))
+      session.provideData(
+        security.symbol,
+        security.timeframe,
+        security.candles.map((candle) => ({
+          time: candle.time,
+          open: candle.open,
+          high: candle.high,
+          low: candle.low,
+          close: candle.close,
+          volume: candle.volume,
+        })),
+      )
     }
     for (const rate of hostData?.currencyRates ?? []) {
-      session.provideCurrencyRate(rate.from, rate.to, rate.samples.map((sample) => ({ ...sample })))
+      session.provideCurrencyRate(
+        rate.from,
+        rate.to,
+        rate.samples.map((sample) => ({ ...sample })),
+      )
     }
 
     const compiledAttempt = from(() => session.compile(source, { libraries: {} }))

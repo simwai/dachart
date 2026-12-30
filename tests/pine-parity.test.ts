@@ -16,11 +16,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import {
-  PINE_PROTOCOL_VERSION,
-  type PineCandle,
-  type PineRunResult,
-} from "../src/shared/pine.js"
+import { PINE_PROTOCOL_VERSION, type PineCandle, type PineRunResult } from "../src/shared/pine.js"
 import { runPineScript } from "../src/shared/pine-runner.js"
 
 const HOUR_MS = 3_600_000
@@ -149,9 +145,9 @@ for i = 1 to 2
 plot(s, "s")`,
     bars: rampBars(3),
     check: (result) => {
-      expect(
-        result.errors.some((error) => error.message.toLowerCase().includes("dynamic")),
-      ).toBe(true)
+      expect(result.errors.some((error) => error.message.toLowerCase().includes("dynamic"))).toBe(
+        true,
+      )
     },
   },
   {
