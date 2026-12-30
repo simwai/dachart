@@ -3,10 +3,13 @@ import type { Candle } from "./candle.js"
 /**
  * Traditional Renko bricks from closes (the pilot's source; TV's
  * default is Close too). Brick prices are synthetic: a brick says the
- * close travelled one box, not that price traded at a precise time,
- * and brick times are spread inside their source bar so the chart's
- * strictly-increasing-time rule holds. Display only (D3): nothing
- * here ever feeds the engine, the tester or alerts.
+ * close travelled one box, not that price traded at a precise time.
+ * Brick times are synthetic too — sequential slots at the source
+ * series' step from its first bar — because the chart's range
+ * fitting assumes a uniform time step; stamping bricks with their
+ * (sparse, irregular) source-bar times would leave the fitted
+ * window nearly empty. Display only (D3): nothing here ever feeds
+ * the engine, the tester or alerts.
  *
  * Reversal rule (classic Renko): after an up brick, the first down
  * brick needs the close to fall two boxes from the last brick's
@@ -29,11 +32,10 @@ export function buildRenkoBricks(candles: readonly Candle[], boxSize: number): C
   let level = Math.floor(first.close / boxSize) * boxSize
   let direction: 1 | -1 | 0 = 0
 
-  const emit = (bar: Candle, open: number, close: number, slot: number, slots: number): void => {
-    const timeMs = bar.timeMs + Math.floor((slot * stepMs) / Math.max(1, slots))
+  const emit = (bar: Candle, open: number, close: number, slots: number): void => {
     bricks.push({
       ...bar,
-      timeMs,
+      timeMs: first.timeMs + bricks.length * stepMs,
       open,
       high: Math.max(open, close),
       low: Math.min(open, close),
@@ -72,7 +74,7 @@ export function buildRenkoBricks(candles: readonly Candle[], boxSize: number): C
         break
       }
     }
-    planned.forEach(([open, next], index) => emit(bar, open, next, index, planned.length))
+    planned.forEach(([open, next]) => emit(bar, open, next, planned.length))
     level = simLevel
     direction = simDirection
   }

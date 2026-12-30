@@ -44,16 +44,12 @@ describe("buildRenkoBricks", () => {
     ])
   })
 
-  it("spreads several bricks from one bar inside that bar's interval", () => {
+  it("gives bricks sequential synthetic times at the source step", () => {
     const bricks = buildRenkoBricks([bar(0, 100), bar(1, 103)], 1)
     expect(bricks).toHaveLength(3)
-    const times = bricks.map((brick) => brick.timeMs)
-    expect(times[0]).toBe(60_000)
-    expect(times[1]).toBe(80_000)
-    expect(times[2]).toBe(100_000)
-    // Strictly increasing and inside the source bar's own minute.
-    expect(times.every((time, i) => i === 0 || time > (times[i - 1] ?? 0))).toBe(true)
-    expect(times.every((time) => time >= 60_000 && time < 120_000)).toBe(true)
+    // Uniform slots from the first bar: the chart's range fitting
+    // assumes a uniform step, which sparse real brick times break.
+    expect(bricks.map((brick) => brick.timeMs)).toEqual([0, 60_000, 120_000])
   })
 
   it("returns nothing for an empty series or a non-positive box", () => {
