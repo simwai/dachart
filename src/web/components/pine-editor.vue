@@ -27,6 +27,7 @@ import {
 } from "../../shared/pine.js"
 import { type PineDebugRequest } from "../../shared/pine-debug-request.js"
 import { type PineRunRequest } from "../../shared/pine-run-request.js"
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
 import { useLayoutMode } from "../composables/use-layout-mode"
 import { useScriptFileOps } from "../composables/use-script-file-ops"
 import {
@@ -353,6 +354,12 @@ async function runNow(switchToChart = false): Promise<void> {
   if (pine.status !== "done") {
     return
   }
+  // A finished editor run counts even when the panel cap below refuses
+  // the study: the visitor did execute a script, which is the usage
+  // being measured; the declared kind is the only property sent.
+  trackAnalyticsEvent(ANALYTICS_EVENT.scriptRun, {
+    kind: pine.result?.meta?.kind === "strategy" ? "strategy" : "indicator",
+  })
   const overlay = pine.result?.meta?.overlay === true
   const existing = studiesOfPane(pane)
   if (!overlay && panelStudyCount(existing) >= MAX_INDICATOR_PANES) {

@@ -52,6 +52,7 @@ import {
   type TesterRangePreset,
   type TesterRangeSelection,
 } from "../../shared/tester-range.js"
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
 import { getJson } from "../api/http-client"
 import { formatNumber } from "../i18n"
 import { testerRangeLabelText, testerRangeMessages } from "../i18n/tester-range-label"
@@ -194,6 +195,12 @@ const _wfoCandles = computed<readonly PineCandle[]>(() => {
 // node instead of leaving it bound to the detached one.
 watch(_wfoOpen, (open) => {
   emit("wfoOpenChange", open)
+  if (open) {
+    // Counted at the toggle, not inside the panel, so the count
+    // survives panel restructures: opening walk-forward at all is
+    // the usage signal, independent of what the panel shows.
+    trackAnalyticsEvent(ANALYTICS_EVENT.wfoOpened)
+  }
   if (!open) {
     destroyEquityChart()
     void nextTick(syncEquityChart)

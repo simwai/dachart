@@ -11,6 +11,7 @@
 import { MAX_INDICATOR_PANES, panelStudyCount, studiesOfPane } from "../../shared/layout.js"
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "../../shared/pine.js"
 import { timeframeMs } from "../../shared/candle.js"
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
 import { useAuthStore } from "../stores/auth-store"
 import { useLayoutStore } from "../stores/layout-store"
 import { useMarketStore } from "../stores/market-store"
@@ -82,6 +83,11 @@ export async function applyScriptToPane(
     pine.noteCapRefusal(paneIndex)
     return { kind: "cap-refused" }
   }
+  // Counted here, past the cap check, so the event means a study was
+  // actually added to the pane and computed, not merely attempted.
+  trackAnalyticsEvent(ANALYTICS_EVENT.scriptRun, {
+    kind: pine.result?.meta?.kind === "strategy" ? "strategy" : "indicator",
+  })
   layout.updatePane(paneIndex, {
     studies: [
       ...existing,

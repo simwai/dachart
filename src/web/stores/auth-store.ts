@@ -12,6 +12,7 @@ import {
 } from "../../shared/api-types.js"
 import { type AuthResponse } from "../../shared/auth-response.js"
 import { type UserView } from "../../shared/user-view.js"
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
 import { postJson, postNoContent, setUnauthorizedHandler } from "../api/http-client"
 
 export const useAuthStore = defineStore("auth", () => {
@@ -34,6 +35,12 @@ export const useAuthStore = defineStore("auth", () => {
   const authScreenMode = computed(() => _authScreenMode.value)
 
   function requestAuthScreen(mode: "sign-in" | "register"): void {
+    // Every path into the auth screen funnels through here, so this is
+    // the one place a register click can be counted: the count says
+    // how many guests reached for an account, before any form outcome.
+    if (mode === "register" && !isAuthenticated.value) {
+      trackAnalyticsEvent(ANALYTICS_EVENT.registerClicked)
+    }
     _authScreenMode.value = mode
     _authScreenRequested.value = true
     _error.value = undefined

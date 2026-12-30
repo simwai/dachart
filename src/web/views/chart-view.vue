@@ -47,6 +47,7 @@ import {
   type PaneState,
   type PaneStudyInstance,
 } from "../../shared/layout.js"
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
 import brandMarkUrl from "../assets/dachart-mark.svg"
 import AppButton from "../components/app-button.vue"
 import BottomPanel, {
@@ -343,6 +344,25 @@ async function ensureTesterFullRun(target: TesterTarget): Promise<void> {
   const next = new Map(_testerFullRuns.value)
   next.set(key, { signature, result: outcome.value, candles, history })
   _testerFullRuns.value = next
+  // The tester run has finished and its result is stored: count it
+  // with the trade count bucketed, so the event shows backtests are
+  // producing trades without recording anything about the strategy.
+  trackAnalyticsEvent(ANALYTICS_EVENT.backtestCompleted, {
+    trades: backtestTradesBucket(outcome.value.trades.length),
+  })
+}
+
+function backtestTradesBucket(trades: number): string {
+  if (trades === 0) {
+    return "0"
+  }
+  if (trades <= 10) {
+    return "1-10"
+  }
+  if (trades <= 50) {
+    return "11-50"
+  }
+  return "50+"
 }
 
 // A target's identity for the watcher: its key, its study signature

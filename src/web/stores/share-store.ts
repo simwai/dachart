@@ -8,6 +8,7 @@ import {
   type PublishShareSnapshotRequest,
 } from "../../shared/share.js"
 import { type ShareLinkView } from "../../shared/share-link-view.js"
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
 import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
 import { buildShareSnapshot } from "../pine/share-snapshot"
 import { useLayoutStore } from "./layout-store"
@@ -75,6 +76,9 @@ export const useShareStore = defineStore("share", () => {
       return undefined
     }
     _createdUrl.value = created.value.url ?? undefined
+    // Counted only once the link exists server-side: a failed publish
+    // mints nothing a visitor could share, so it is not a share.
+    trackAnalyticsEvent(ANALYTICS_EVENT.shareCreated)
     await loadLinks(token, layoutId)
     return _createdUrl.value
   }
