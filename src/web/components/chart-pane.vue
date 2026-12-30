@@ -183,8 +183,9 @@ function onTimeframeToggle(event: MouseEvent): void {
 const _overflowMenuOpen = ref(false)
 const _overflowMenuAnchor = ref<{ x: number; y: number }>({ x: 0, y: 0 })
 
-// The phone header's overflow: the chart-type pair, bar replay and
-// fullscreen live here so the strip itself stays one row (Variant B).
+// The phone header's overflow: the chart-type pair, bar replay,
+// fullscreen and the chart-image save live here so the strip itself
+// stays one row (Variant B) with as few controls as possible.
 // Anchored like the timeframe menu, but to the button's right edge --
 // the menu opens leftwards from the strip's last control.
 const OVERFLOW_MENU_WIDTH_PX = 208
@@ -215,6 +216,11 @@ function onOverflowReplay(): void {
 function onOverflowFullscreen(): void {
   _overflowMenuOpen.value = false
   emit("toggleFullscreen")
+}
+
+function onOverflowScreenshot(): void {
+  _overflowMenuOpen.value = false
+  void onScreenshot()
 }
 const _priceAxisWidth = ref(0)
 const _hover = ref<HoverBar | undefined>(undefined)
@@ -1667,6 +1673,7 @@ function onBarPick(timeMs: number): void {
         @click="_drawRowOpen = !_drawRowOpen"
       />
       <AppButton
+        class="max-[768px]:hidden"
         :icon="PhCamera"
         :tooltip="t('chart.pane.saveChartImage')"
         variant="ghost"
@@ -2089,6 +2096,15 @@ function onBarPick(timeMs: number): void {
           <span class="flex-1">{{
             t(props.isFullscreen ? "chart.fullscreen.exit" : "chart.fullscreen.enter")
           }}</span>
+        </button>
+        <button
+          type="button"
+          class="timeframe-menu-row"
+          data-testid="overflow-screenshot"
+          @click="onOverflowScreenshot"
+        >
+          <PhCamera :size="14" aria-hidden="true" />
+          <span class="flex-1">{{ t("chart.pane.saveChartImage") }}</span>
         </button>
       </div>
     </div>
