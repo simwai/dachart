@@ -1,3 +1,5 @@
+import { type StrategySideMetrics } from './strategy-side-metrics.js'
+
 export interface StrategyMetrics {
   readonly netProfit: number
   readonly netProfitPct: number | undefined
@@ -14,9 +16,16 @@ export interface StrategyMetrics {
   readonly avgTrade: number | undefined
   readonly avgWinningTrade: number | undefined
   readonly avgLosingTrade: number | undefined
+  /** Average win over average loss (both as positive magnitudes). */
+  readonly avgWinLossRatio: number | undefined
   readonly largestWinningTrade: number | undefined
   readonly largestLosingTrade: number | undefined
   readonly avgBarsInTrade: number | undefined
+  readonly avgBarsInWinningTrades: number | undefined
+  readonly avgBarsInLosingTrades: number | undefined
+  /** The trade-based figures above, split by side. */
+  readonly long: StrategySideMetrics
+  readonly short: StrategySideMetrics
   readonly sharpeRatio: number | undefined
   readonly sortinoRatio: number | undefined
   /** False when the timeframe is unknown and the ratios are per-bar. */
@@ -28,5 +37,14 @@ export interface StrategyMetrics {
    * 20 trades carry their score scaled by the trade-count factor.
    */
   readonly sternScore: number
+  /** Compound annual growth of the equity curve over its own span. */
+  readonly cagrPct: number | undefined
   readonly buyAndHoldReturnPct: number | undefined
+  /** Buy & Hold expressed in money: the starting equity grown by the
+   * bars' first-to-last close move. */
+  readonly buyAndHoldProfit: number | undefined
+  /** Net profit % minus Buy & Hold return %, in percentage points. */
+  readonly outperformancePct: number | undefined
+  /** Net profit minus the Buy & Hold profit, in money. */
+  readonly outperformanceProfit: number | undefined
 }
