@@ -3,6 +3,7 @@ import {
   BYBIT_ADAPTER,
   CANDLE_ADAPTER_RESOLVER,
   CCXT_ADAPTERS,
+  DATA_SOURCE_PLUGINS,
   DATABASE,
   YAHOO_ADAPTER,
 } from '../composition-tokens.js'
@@ -18,7 +19,10 @@ import { epochSecondsNow, type Database } from '../db/client.js'
 
 import { CandleEntity } from '../db/candle-entity.js'
 
+import { DataSourceRegistry } from './data-source-registry.js'
+import type { DataSourcePlugin } from './data-source-plugin.js'
 import type { MarketDataAdapter } from './market-data-adapter.js'
+import { bybitPlugin, ccxtPlugin, yahooPlugin } from './wired-data-source-plugins.js'
 
 const STOCK_FRESH_MS = 24 * 60 * 60 * 1000
 
@@ -69,16 +73,33 @@ export class CandleStore {
     // exchange registry's on-demand adapters for the CCXT long tail.
     @inject(CANDLE_ADAPTER_RESOLVER)
     adapterResolver?: (source: CandleSource) => MarketDataAdapter | undefined,
+    // The datasource plugin list is the registry this store routes
+    // through: the wired adapters above are registered into it as
+    // their plugins, and any further plugin with an adapter joins the
+    // candle map without a wiring change here.
+    @inject(DATA_SOURCE_PLUGINS) plugins: readonly DataSourcePlugin[] = [],
   ) {
     this._db = db
-    this._crypto = new Map<CandleSource, MarketDataAdapter>([
-      ['bybit', bybit],
-      ...ccxtAdapters.map((adapter): [CandleSource, MarketDataAdapter] => [
-        adapter.source,
-        adapter,
-      ]),
-    ])
-    this._yahoo = yahoo
+    const registry = new DataSourceRegistry()
+    registry.register(bybitPlugin(bybit))
+    for (const adapter of ccxtAdapters) {
+      registry.register(ccxtPlugin(adapter))
+    }
+    registry.register(yahooPlugin(yahoo))
+    for (const plugin of plugins) {
+      registry.register(plugin)
+    }
+    this._crypto = new Map<CandleSource, MarketDataAdapter>(
+      registry
+        .plugins()
+        .filter((plugin) => plugin.serves === 'candles' && plugin.adapter !== undefined)
+        .map((plugin): [CandleSource, MarketDataAdapter] => [
+          plugin.source,
+          plugin.adapter as MarketDataAdapter,
+        ]),
+    )
+    const stocks = registry.plugins().find((plugin) => plugin.serves === 'stocks')
+    this._yahoo = stocks?.adapter ?? yahoo
     this._adapterResolver = adapterResolver
   }
 

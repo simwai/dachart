@@ -43,6 +43,7 @@ export const FUNDING_SOURCES: readonly CandleSource[] = [
 const SOURCE_DISPLAY_NAMES: Readonly<Partial<Record<CandleSource, string>>> = {
   bybit: 'Bybit',
   yahoo: 'Yahoo',
+  oanda: 'OANDA',
   binance: 'Binance',
   bitget: 'Bitget',
   gate: 'Gate.io',

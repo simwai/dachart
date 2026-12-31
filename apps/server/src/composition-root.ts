@@ -13,6 +13,8 @@ import {
   CANDLE_ADAPTER_RESOLVER,
   CCXT_ADAPTERS,
   CCXT_REGISTRY,
+  DATA_SOURCE_PLUGINS,
+  DATA_SOURCE_REGISTRY,
   DATABASE,
   FUNDING_SOURCES,
   JWT_SECRET,
@@ -29,7 +31,11 @@ import { CcxtExchangeRegistry } from './data/ccxt-exchange-registry.js'
 import type { FundingDataSource } from './data/funding-data-source.js'
 import { FundingStore } from './data/funding-store.js'
 import { LiveStream } from './data/live-stream.js'
+import { DataSourceRegistry } from './data/data-source-registry.js'
+import type { DataSourcePlugin } from './data/data-source-plugin.js'
+import { createOandaPlugin } from './data/oanda-plugin.js'
 import { ScriptAlertRunner } from './data/script-alert-runner.js'
+import { bybitPlugin, ccxtPlugin, yahooPlugin } from './data/wired-data-source-plugins.js'
 import { StockFundamentalsService } from './data/stock-fundamentals-service.js'
 import { StockOwnershipService } from './data/stock-ownership-service.js'
 import { StockScoreService } from './data/stock-score-service.js'
@@ -43,6 +49,7 @@ import { ResultService } from './mcp/result-service.js'
 import { SeriesPlotService } from './mcp/series-plot-service.js'
 import type { ServerConfig } from './server-config.js'
 import { AlertService } from './workspace/alert-service.js'
+import { DataSourceConnectionService } from './workspace/data-source-connection-service.js'
 import { DrawingService } from './workspace/drawing-service.js'
 import { FeedbackService } from './workspace/feedback-service.js'
 import { LayoutService } from './workspace/layout-service.js'
@@ -104,6 +111,25 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
   // unreachable from this location, so neither has funding to supply.
   // Kraken Futures is a separate source and registers below like the
   // other perpetual venues.
+  // The datasource plugin list: the one enumeration of market-data
+  // sources. The wired adapters register as their plugins, and a new
+  // source is one more entry here plus its adapter file -- consumers
+  // read the registry built from this list, never a hand-kept list of
+  // their own. OANDA registers without an adapter (bring-your-own
+  // token; its client decision is Simon's, see oanda-plugin.ts), so
+  // it reaches the settings surface but stays silent in search and
+  // candles.
+  const dataSourcePlugins: readonly DataSourcePlugin[] = [
+    bybitPlugin(bybit),
+    ...ccxtAdapters.map((adapter) => ccxtPlugin(adapter)),
+    createOandaPlugin(),
+    yahooPlugin(yahoo),
+  ]
+  const dataSourceRegistry = new DataSourceRegistry()
+  for (const plugin of dataSourcePlugins) {
+    dataSourceRegistry.register(plugin)
+  }
+
   const fundingSources: Partial<Record<CandleSource, FundingDataSource>> = { bybit }
   for (const exchangeId of ['bitget', 'gate', 'bitfinex', 'krakenfutures', 'okx'] as const) {
     const adapter = registry.adapterFor(exchangeId)
@@ -127,6 +153,8 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
     registry.streamingAdapterFor(source),
   )
   child.registerInstance(FUNDING_SOURCES, fundingSources)
+  child.registerInstance(DATA_SOURCE_PLUGINS, dataSourcePlugins)
+  child.registerInstance(DATA_SOURCE_REGISTRY, dataSourceRegistry)
   child.registerInstance(NOW_MS, Date.now)
   child.registerInstance(ScriptAlertRunner, new ScriptAlertRunner())
 
@@ -154,6 +182,7 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
   child.registerSingleton(ScriptService)
   child.registerSingleton(ShareService)
   child.registerSingleton(WatchlistService)
+  child.registerSingleton(DataSourceConnectionService)
 
   return child
 }
@@ -192,6 +221,7 @@ export function resolveApiDependencies(
     scriptService: child.resolve(ScriptService),
     shareService: child.resolve(ShareService),
     watchlistService: child.resolve(WatchlistService),
+    dataSourceConnectionService: child.resolve(DataSourceConnectionService),
     passwordResetService: child.resolve(PasswordResetService),
     publicBaseUrl: config.publicBaseUrl,
     jwtSecret: child.resolve(JWT_SECRET),

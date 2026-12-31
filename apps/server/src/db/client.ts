@@ -16,6 +16,7 @@ import { PriceAlertEntity } from './price-alert-entity.js'
 import { RefreshSessionEntity } from './refresh-session-entity.js'
 import { ResultPackageEntity } from './result-package-entity.js'
 import { RoadmapVoteEntity } from './roadmap-vote-entity.js'
+import { DataSourceCredentialEntity } from './data-source-credential-entity.js'
 import { ScriptEntity } from './script-entity.js'
 import { ScriptAlertEntity } from './script-alert-entity.js'
 import { ScriptAlertTriggerEntity } from './script-alert-trigger-entity.js'
@@ -34,6 +35,7 @@ import { LayoutShares1798502400000 } from './migrations/1798502400000-LayoutShar
 import { AuthFeedback1798588800000 } from './migrations/1798588800000-AuthFeedback.js'
 import { ScriptAlerts1798675200000 } from './migrations/1798675200000-ScriptAlerts.js'
 import { RoadmapVotes1798761600000 } from './migrations/1798761600000-RoadmapVotes.js'
+import { DataSourceCredentials1798934400000 } from './migrations/1798934400000-DataSourceCredentials.js'
 
 export type Database = DataSource
 
@@ -63,6 +65,7 @@ const ENTITIES = [
   PasswordResetTokenEntity,
   FeedbackEntity,
   RoadmapVoteEntity,
+  DataSourceCredentialEntity,
 ]
 
 const MIGRATIONS = [
@@ -76,6 +79,7 @@ const MIGRATIONS = [
   AuthFeedback1798588800000,
   ScriptAlerts1798675200000,
   RoadmapVotes1798761600000,
+  DataSourceCredentials1798934400000,
 ]
 
 export function createDatabase(dbUrl: string): Database {

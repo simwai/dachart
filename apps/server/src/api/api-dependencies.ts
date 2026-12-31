@@ -22,6 +22,7 @@ import { type ScriptGrantService } from '../workspace/script-grant-service.js'
 import { type ScriptService } from '../workspace/script-service.js'
 import { type ShareService } from '../workspace/share-service.js'
 import { type WatchlistService } from '../workspace/watchlist-service.js'
+import { type DataSourceConnectionService } from '../workspace/data-source-connection-service.js'
 
 export interface ApiDependencies {
   readonly authService: AuthService
@@ -48,6 +49,7 @@ export interface ApiDependencies {
   readonly passwordResetService: PasswordResetService
   readonly feedbackService: FeedbackService
   readonly roadmapService: RoadmapService
+  readonly dataSourceConnectionService: DataSourceConnectionService
   readonly publicBaseUrl: string | undefined
   readonly jwtSecret: string
 }

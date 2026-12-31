@@ -39,6 +39,8 @@ import { ScriptAlertService } from '../apps/server/src/workspace/script-alert-se
 import { DrawingService } from '../apps/server/src/workspace/drawing-service.js'
 import { FeedbackService } from '../apps/server/src/workspace/feedback-service.js'
 import { RoadmapService } from '../apps/server/src/workspace/roadmap-service.js'
+import { DataSourceRegistry } from '../apps/server/src/data/data-source-registry.js'
+import { DataSourceConnectionService } from '../apps/server/src/workspace/data-source-connection-service.js'
 import { LayoutService } from '../apps/server/src/workspace/layout-service.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'
 import { ScriptGrantService } from '../apps/server/src/workspace/script-grant-service.js'
@@ -105,6 +107,11 @@ beforeAll(async () => {
     passwordResetService: new PasswordResetService(db, authService, new LogMailer()),
     feedbackService: new FeedbackService(db),
     roadmapService: new RoadmapService(db),
+    dataSourceConnectionService: new DataSourceConnectionService(
+      db,
+      new DataSourceRegistry(),
+      'test-secret',
+    ),
     stockFundamentalsService: new StockFundamentalsService(new YahooAdapter()),
     stockScoreService: new StockScoreService(new YahooAdapter()),
     stockOwnershipService: new StockOwnershipService(new YahooAdapter()),
