@@ -22,6 +22,7 @@ import {
   defaultInputsRecord,
   hasCustomInputValues,
   hasCustomOverrides,
+  liveBestUpdate,
 } from '../apps/web/src/pine/wfo-apply'
 
 // The optimiser live-apply contract (Simon, 2026-12-31): a
@@ -200,8 +201,9 @@ describe('best-so-far tracking (apply on cancel)', () => {
     let runs = 0
     // The pool's behaviour on cancel: runs in flight fail. The
     // flag flips after the second candidate run, so the third
-    // proposal's run (and the winner re-run) fail like a
-    // terminated worker's would.
+    // proposal's run fails like a terminated worker's would —
+    // and the runner settles as cancelled without ever issuing
+    // its winner re-run into the stopped pool.
     const executor: WfoExecutor = {
       async run(request: PineRunRequest): Promise<Result<PineRunResult, Error>> {
         runs += 1
@@ -228,10 +230,11 @@ describe('best-so-far tracking (apply on cancel)', () => {
       },
     }
     const outcome = await runSingleWindow(fixtureContext(config), executor, () => {}, flag, hooks)
-    // The run itself cannot produce a record (its winner re-run
-    // died with the pool) — the panel's apply-on-cancel reads the
-    // tracked best instead, and it must exist and be a candidate
-    // that was actually scored before the cancel.
+    // The run itself cannot produce a record (it settled as
+    // cancelled before its winner re-run) — what the instance
+    // keeps is the tracked best the live stream applied, and it
+    // must exist and be a candidate that was actually scored
+    // before the cancel.
     expect(outcome.ok).toBe(false)
     expect(best).toBeDefined()
     expect(best?.score).toBeDefined()
@@ -241,11 +244,12 @@ describe('best-so-far tracking (apply on cancel)', () => {
   it('a cancel landing as the final candidate scores settles with the search best tracked', async () => {
     // The finish boundary: every candidate has been evaluated and
     // the cancel lands in the same window — the runner's next step
-    // is the winner re-run, and the pool it would go to is already
-    // terminated. The run must still settle (as an error the
-    // panel's cancel path reads), and the tracked best-so-far must
-    // be exactly the winner a finished run would have applied, so
-    // the cancel applies the search's real best, not a subset's.
+    // would be the winner re-run, into a pool the cancel already
+    // terminated. The run must still settle (as a cancelled
+    // outcome the panel's settle reads), the best-so-far the live
+    // stream applied at that moment must be exactly the winner a
+    // finished run would have applied, and it must have been
+    // applied exactly once — the settle adds no second apply.
     const config: WfoConfig = { ...baseConfig, validation: 'single-window', search: 'grid' }
     const plain = await runSingleWindow(
       fixtureContext(config),
@@ -269,9 +273,19 @@ describe('best-so-far tracking (apply on cancel)', () => {
     }
     let best: WfoScoredCandidate | undefined
     let scoredCount = 0
+    // The panel's live-apply consumer, simulated the way the
+    // panel runs it: a new best is written to the instance's
+    // persisted inputs at the moment it is scored.
+    let persisted: WfoScoredCandidate['candidate']['inputs'] | undefined
+    const applyLog: WfoScoredCandidate['candidate']['inputs'][] = []
     const hooks: WfoRunHooks = {
       onCandidateScored: (_foldIndex, entry) => {
-        best = betterScoredCandidate(best, entry)
+        const update = liveBestUpdate(best, entry)
+        best = update.best
+        if (update.isNewBest) {
+          persisted = entry.candidate.inputs
+          applyLog.push(entry.candidate.inputs)
+        }
         scoredCount += 1
         // The grid space holds exactly three candidates (the
         // exclusion drops the fourth); the cancel lands as the
@@ -283,10 +297,20 @@ describe('best-so-far tracking (apply on cancel)', () => {
     }
     const outcome = await runSingleWindow(fixtureContext(config), executor, () => {}, flag, hooks)
     expect(outcome.ok).toBe(false)
+    if (!outcome.ok) {
+      expect(outcome.error.kind).toBe('cancelled')
+    }
     expect(scoredCount).toBe(3)
     expect(best?.score).toBeDefined()
     if (plain.ok) {
-      expect(best?.candidate.inputs).toEqual(plain.value.folds[0]?.winnerInputs)
+      const winner = plain.value.folds[0]?.winnerInputs
+      expect(best?.candidate.inputs).toEqual(winner)
+      // The boundary cancel leaves the winner applied exactly
+      // once: applied live when the final candidate scored, and
+      // the settle re-applies nothing.
+      expect(persisted).toEqual(winner)
+      expect(applyLog.filter((inputs) => inputs === best?.candidate.inputs)).toHaveLength(1)
+      expect(applyLog[applyLog.length - 1]).toEqual(winner)
     }
   }, 120_000)
 
@@ -323,6 +347,144 @@ describe('best-so-far tracking (apply on cancel)', () => {
     if (plain.ok && hooked.ok) {
       expect(hooked.value.folds[0]?.winnerInputs).toEqual(plain.value.folds[0]?.winnerInputs)
     }
+  }, 120_000)
+})
+
+describe('live apply during the run (Simon, 2026-12-31)', () => {
+  it('liveBestUpdate flags a new best only on a strict improvement', () => {
+    let best: WfoScoredCandidate | undefined
+    const step = (entry: WfoScoredCandidate): boolean => {
+      const update = liveBestUpdate(best, entry)
+      best = update.best
+      return update.isNewBest
+    }
+    expect(step(scored(9, 1.5))).toBe(true)
+    expect(step(scored(21, -0.5))).toBe(false)
+    expect(step(scored(34, undefined))).toBe(false)
+    // An equal score keeps the earlier set — no second apply.
+    expect(step(scored(55, 1.5))).toBe(false)
+    expect(best?.candidate.inputs.fastLen).toBe(9)
+    expect(step(scored(55, 2.5))).toBe(true)
+    expect(best?.candidate.inputs.fastLen).toBe(55)
+  })
+
+  it('a single-window run carries the best-so-far in the persisted inputs at every mid-run moment', async () => {
+    // The panel's live-apply consumer, simulated the way the
+    // panel runs it: a new best is written to the instance's
+    // persisted inputs in the scored hook itself. Snapshots are
+    // taken as each next trial STARTS — mid-run moments, before
+    // the run can settle — and each must already hold the
+    // best-so-far of the candidates scored before it, not the
+    // defaults and not a later result.
+    const config: WfoConfig = {
+      ...baseConfig,
+      validation: 'single-window',
+      search: 'bayesian',
+      budget: 3,
+      seed: 42,
+      preset: 'quick',
+    }
+    let best: WfoScoredCandidate | undefined
+    let persisted: WfoScoredCandidate['candidate']['inputs'] | undefined
+    const scoredSoFar: WfoScoredCandidate[] = []
+    const snapshotsAtTrialStart: (typeof persisted)[] = []
+    const hooks: WfoRunHooks = {
+      onTrialStart: () => {
+        snapshotsAtTrialStart.push(persisted)
+      },
+      onCandidateScored: (_foldIndex, entry) => {
+        scoredSoFar.push(entry)
+        const update = liveBestUpdate(best, entry)
+        best = update.best
+        if (update.isNewBest) {
+          persisted = entry.candidate.inputs
+        }
+      },
+    }
+    const outcome = await runSingleWindow(
+      fixtureContext(config),
+      new InProcessExecutor(),
+      () => {},
+      neverCancelled,
+      hooks,
+    )
+    expect(outcome.ok).toBe(true)
+    // One snapshot per trial (the probe is not a trial): before
+    // trial k+1 starts, exactly k candidates have been scored,
+    // and the persisted inputs must equal the best of those k.
+    expect(snapshotsAtTrialStart.length).toBeGreaterThanOrEqual(2)
+    for (let k = 0; k < snapshotsAtTrialStart.length; k += 1) {
+      let expected: WfoScoredCandidate | undefined
+      for (const entry of scoredSoFar.slice(0, k)) {
+        expected = betterScoredCandidate(expected, entry)
+      }
+      expect(snapshotsAtTrialStart[k]).toEqual(expected?.candidate.inputs)
+    }
+    // And the end state is the run's overall best.
+    expect(persisted).toEqual(best?.candidate.inputs)
+    if (outcome.ok) {
+      expect(persisted).toEqual(outcome.value.folds[0]?.winnerInputs)
+    }
+  }, 120_000)
+
+  it("a walk-forward run applies each fold's winner as that fold completes, before the next fold starts", async () => {
+    const events: { kind: 'trial' | 'winner'; foldIndex: number }[] = []
+    const winnerInputs = new Map<number, WfoScoredCandidate['candidate']['inputs']>()
+    const hooks: WfoRunHooks = {
+      onTrialStart: (foldIndex) => {
+        events.push({ kind: 'trial', foldIndex })
+      },
+      onFoldWinner: (foldIndex, inputs) => {
+        events.push({ kind: 'winner', foldIndex })
+        winnerInputs.set(foldIndex, inputs)
+      },
+    }
+    const outcome = await runWalkForward(
+      fixtureContext(baseConfig),
+      new InProcessExecutor(),
+      () => {},
+      neverCancelled,
+      hooks,
+    )
+    expect(outcome.ok).toBe(true)
+    if (!outcome.ok) {
+      return
+    }
+    const record = outcome.value
+    // Every fold whose record carries winner inputs fired
+    // exactly one winner event with those inputs, and folds
+    // without any fired none: the record's winnerInputs are the
+    // fold's apply target (a gate-blocked fold still names its
+    // best candidate there — the gate governs the OOS
+    // measurement, not the apply, exactly as the record's
+    // apply target has always read it).
+    for (const fold of record.folds) {
+      if (fold.winnerInputs === null) {
+        expect(winnerInputs.has(fold.index)).toBe(false)
+      } else {
+        expect(winnerInputs.get(fold.index)).toEqual(fold.winnerInputs)
+      }
+    }
+    expect(winnerInputs.size).toBeGreaterThanOrEqual(1)
+    // Order: a fold's winner lands before the next fold's first
+    // trial — the apply happens at fold completion, mid-run.
+    for (const [foldIndex] of winnerInputs) {
+      const winnerAt = events.findIndex(
+        (event) => event.kind === 'winner' && event.foldIndex === foldIndex,
+      )
+      const nextTrialAt = events.findIndex(
+        (event) => event.kind === 'trial' && event.foldIndex === foldIndex + 1,
+      )
+      if (nextTrialAt >= 0) {
+        expect(winnerAt).toBeGreaterThanOrEqual(0)
+        expect(winnerAt).toBeLessThan(nextTrialAt)
+      }
+    }
+    // The end state is the final fold's winner, as before.
+    const target = applyTargetForRecord(record)
+    const lastWinnerFold = record.folds[record.folds.length - 1]
+    expect(target?.inputs).toEqual(lastWinnerFold?.winnerInputs)
+    expect(winnerInputs.get(lastWinnerFold?.index ?? -1)).toEqual(target?.inputs)
   }, 120_000)
 })
 

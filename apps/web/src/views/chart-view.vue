@@ -499,8 +499,9 @@ function parseTesterKey(key: string): { paneIndex: number; instanceId: string } 
 }
 
 /**
- * An optimisation finished or was cancelled: its best
- * configuration becomes the instance's actual settings — written
+ * An optimisation applied a configuration — a new best during
+ * a single-window search, a fold's winner during a walk-forward
+ * run: it becomes the instance's actual settings — written
  * into the layout entry like any manual settings change (so it
  * persists and survives reload the same way) and re-run, which
  * also re-measures the tester entry from the applied values.

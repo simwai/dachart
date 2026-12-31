@@ -352,9 +352,9 @@ export default {
     cancelButton: 'Abbrechen',
     closeCancelsRun: 'Diese Ansicht zu schließen bricht den Lauf ab.',
     applyNote:
-      'Wenn dieser Lauf endet oder abgebrochen wird, wird die beste gefundene Konfiguration in die Einstellungen dieses Skripts übernommen.',
+      'Während dieses Laufs wird jede neue beste Konfiguration in dem Moment in die Einstellungen dieses Skripts übernommen, in dem sie gefunden wird — die Einstellungen tragen immer die beste bis dahin gefundene Konfiguration, auch bei einem Abbruch.',
     applyOverwriteWarning:
-      'Die Einstellungen dieses Skripts weichen von seinen Standardwerten ab. Wenn dieser Lauf endet oder abgebrochen wird, wird seine beste Konfiguration übernommen und überschreibt deine aktuellen Werte — „Auf Standardwerte zurücksetzen“ in den Einstellungen stellt die deklarierten Werte des Skripts wieder her.',
+      'Die Einstellungen dieses Skripts weichen von seinen Standardwerten ab. Während dieses Laufs überschreibt jede neue beste Konfiguration deine aktuellen Werte in dem Moment, in dem sie gefunden wird — „Auf Standardwerte zurücksetzen“ in den Einstellungen stellt die deklarierten Werte des Skripts wieder her.',
     jobBlockedNote:
       'Für dieses Skript läuft bereits ein Optimierungs-Job: {job}. Ein Job pro Skript — du findest ihn unter dem Tab „Läufe“ und kannst ihn dort abbrechen.',
     jobLabel: '{title} · {validation} · {search}',
@@ -366,6 +366,8 @@ export default {
       'In die Einstellungen dieses Skripts übernommen: die Gewinn-Konfiguration des letzten Folds (Fold {fold}), der Gewinner des aktuellen Regimes.',
     appliedFinalFoldCancelled:
       'Abgebrochen — in die Einstellungen dieses Skripts übernommen: die Gewinn-Konfiguration des letzten abgeschlossenen Folds (Fold {fold}).',
+    appliedEarlierFold:
+      'In die Einstellungen dieses Skripts übernommen: die Gewinn-Konfiguration von Fold {fold} — der letzte Fold hat keinen Gewinner ergeben, also bleibt diese Konfiguration bestehen.',
     appliedNone:
       'Keine Konfiguration übernommen: Der letzte Fold hat keinen Gewinner ergeben, die Einstellungen bleiben unverändert.',
     cancelledNoBest:

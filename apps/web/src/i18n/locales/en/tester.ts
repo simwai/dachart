@@ -347,9 +347,9 @@ export default {
     cancelButton: 'Cancel',
     closeCancelsRun: 'Closing this view cancels the run.',
     applyNote:
-      'When this run finishes or is cancelled, the best configuration it found is applied to this script’s settings.',
+      'During this run, every new best configuration is applied to this script’s settings the moment it is found — the settings always carry the best found so far, including if the run is cancelled.',
     applyOverwriteWarning:
-      'This script’s settings differ from its defaults. When this run finishes or is cancelled, its best configuration is applied and overwrites your current values — the settings sheet’s “Reset to defaults” restores the script’s declared values.',
+      'This script’s settings differ from its defaults. During this run, every new best configuration overwrites your current values the moment it is found — the settings sheet’s “Reset to defaults” restores the script’s declared values.',
     jobBlockedNote:
       'An optimisation job is already running for this script: {job}. One job per script — find or cancel it under the Runs tab.',
     jobLabel: '{title} · {validation} · {search}',
@@ -360,6 +360,8 @@ export default {
       'Applied to this script’s settings: the winning configuration of the final fold (fold {fold}), the current regime’s winner.',
     appliedFinalFoldCancelled:
       'Cancelled — applied to this script’s settings: the winning configuration of the last completed fold (fold {fold}).',
+    appliedEarlierFold:
+      'Applied to this script’s settings: the winning configuration of fold {fold} — the final fold produced no winner, so that configuration stays.',
     appliedNone:
       'No configuration applied: the final fold produced no winner, so the settings stay as they were.',
     cancelledNoBest:

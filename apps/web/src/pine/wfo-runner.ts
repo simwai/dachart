@@ -439,6 +439,14 @@ export async function runWalkForward(
         funding: null,
         trades: [],
       })
+      // The record's winnerInputs are the fold's apply target
+      // even when the gate kept the fold unmeasured (that is
+      // what the finish applied before live-apply, and the end
+      // state must not change): a fold that produced a best
+      // candidate hears the live-apply hook with it.
+      if (best !== undefined) {
+        hooks?.onFoldWinner?.(fold.index, best.candidate.inputs)
+      }
       segments.push({ kind: 'flat', barTimes: oosBars.map((candle) => candle.time) })
       report('fold', foldRecords.length, evaluationsDone, probeMs)
       continue
@@ -464,6 +472,9 @@ export async function runWalkForward(
         funding: null,
         trades: [],
       })
+      // The fold still selected its winner; the live-apply hook
+      // hears it even though the winner's OOS run failed.
+      hooks?.onFoldWinner?.(fold.index, best.candidate.inputs)
       segments.push({ kind: 'flat', barTimes: oosBars.map((candle) => candle.time) })
       report('fold', foldRecords.length, evaluationsDone, probeMs)
       continue
@@ -491,6 +502,11 @@ export async function runWalkForward(
       funding: null,
       trades: windowed.trades,
     })
+    // The fold is complete and its winner is known: the
+    // live-apply hook hears it now, before the next fold starts,
+    // so the instance's settings carry this fold's winner while
+    // the remaining folds still search from the same base.
+    hooks?.onFoldWinner?.(fold.index, best.candidate.inputs)
     segments.push({
       kind: 'measured',
       equity: oosRun.value.equity,

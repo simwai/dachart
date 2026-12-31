@@ -68,9 +68,9 @@ import { WfoPool, wfoPoolSize } from '../pine/wfo-pool'
 import { acquireWfoJob, releaseWfoJob, type WfoActiveJob } from '../pine/wfo-active-jobs'
 import {
   applyTargetForRecord,
-  betterScoredCandidate,
   hasCustomInputValues,
   hasCustomOverrides,
+  liveBestUpdate,
   type WfoApplyRequest,
 } from '../pine/wfo-apply'
 import { type WfoRunHooks } from '../pine/wfo-run-hooks.js'
@@ -543,14 +543,17 @@ const _jobBlockedNote = ref<string | undefined>(undefined)
  * the results view in the run's own terms. */
 const _appliedNote = ref<string | undefined>(undefined)
 /** The best scored candidate of the running search, tracked from
- * the runner's hooks: an apply-on-cancel reads it when the run
- * was cut before it could produce a record. */
+ * the runner's hooks: every new best is applied to the instance's
+ * settings the moment it is scored (live-apply), so this is also
+ * what a cancel leaves behind when the run was cut before it
+ * could produce a record. */
 const _bestSoFar = ref<WfoScoredCandidate | undefined>(undefined)
 let _activeJob: WfoActiveJob | undefined
-/** Whether the current run's apply has already been emitted:
- * the settle is shared by the finish and cancel paths, and
- * whichever of them completes second must not apply twice. */
-let _applySettled = false
+/** The last fold whose winner the live-apply stream wrote to
+ * the instance's settings during this walk-forward run: the
+ * settle's note names it when the final fold produced no
+ * winner of its own. */
+const _appliedFoldIndex = ref<number | undefined>(undefined)
 const _stored = ref<readonly WfoRunRecord[]>([])
 let _pool: WfoPool | undefined
 let _cancelFlag: { cancelled: boolean } | undefined
@@ -616,13 +619,12 @@ async function testBooleanPair(draft: BoolDraft): Promise<void> {
  * Hand a configuration to the chart: the emit is the whole
  * contract (the chart view writes it into the instance's layout
  * entry and re-runs that instance), and the usage event rides
- * with it so an apply is never an uncounted action.
+ * with it so an apply is never an uncounted action. Applies are
+ * emitted only from the live stream (a new best, a fold's
+ * winner) — the settle below never emits one, so no path can
+ * apply twice or roll an applied configuration back.
  */
 function emitApply(request: WfoApplyRequest): void {
-  if (_applySettled) {
-    return
-  }
-  _applySettled = true
   emit('applyInputs', request)
   trackAnalyticsEvent(ANALYTICS_EVENT.optimiserApply, {
     validation: request.validation,
@@ -630,53 +632,68 @@ function emitApply(request: WfoApplyRequest): void {
   })
 }
 
-/** Apply a finished (or fold-boundary-cancelled) record's set:
- * the search's best for a single window, the final fold's winner
- * for a walk-forward run. States the outcome on the results view
- * either way — applied, or why nothing was. */
-function applyFromRecord(record: WfoRunRecord, trigger: 'finished' | 'cancelled'): void {
+/** State a finished (or fold-boundary-cancelled) record's
+ * outcome on the results view. Nothing is applied here: the
+ * live stream already wrote the winning configurations as they
+ * were found — the search's best for a single window, each
+ * fold's winner for a walk-forward run — so the note only names
+ * what the settings already carry, or why nothing was ever
+ * applied. */
+function noteFromRecord(record: WfoRunRecord, trigger: 'finished' | 'cancelled'): void {
   if (props.instanceKey === undefined) {
     return
   }
-  const target = applyTargetForRecord(record)
   const validation = resolveWfoAxes(record.config).validation
-  if (target === undefined) {
+  if (validation === 'single-window') {
     _appliedNote.value =
-      validation === 'walk-forward' ? t('tester.wfo.appliedNone') : t('tester.wfo.cancelledNoBest')
-    return
-  }
-  emitApply({
-    inputs: target.inputs,
-    validation,
-    trigger,
-    ...(target.foldIndex !== undefined ? { foldIndex: target.foldIndex } : {}),
-  })
-  _appliedNote.value =
-    validation === 'single-window'
-      ? trigger === 'cancelled'
+      trigger === 'cancelled'
         ? t('tester.wfo.appliedSearchBestCancelled')
         : t('tester.wfo.appliedSearchBest')
-      : trigger === 'cancelled'
+    return
+  }
+  const target = applyTargetForRecord(record)
+  if (target !== undefined) {
+    _appliedNote.value =
+      trigger === 'cancelled'
         ? t('tester.wfo.appliedFinalFoldCancelled', { fold: (target.foldIndex ?? 0) + 1 })
         : t('tester.wfo.appliedFinalFold', { fold: (target.foldIndex ?? 0) + 1 })
+    return
+  }
+  // The final fold produced no winner: the last fold whose
+  // winner the live stream applied stays in the settings, and
+  // the note says so rather than claiming nothing was applied.
+  if (_appliedFoldIndex.value !== undefined) {
+    _appliedNote.value =
+      trigger === 'cancelled'
+        ? t('tester.wfo.appliedFinalFoldCancelled', { fold: _appliedFoldIndex.value + 1 })
+        : t('tester.wfo.appliedEarlierFold', { fold: _appliedFoldIndex.value + 1 })
+    return
+  }
+  _appliedNote.value = t('tester.wfo.appliedNone')
 }
 
-/** Apply the tracked best-so-far when a cancelled run produced
- * no record at all (its pool died mid-search): the promise of
- * the cancel path is that the user keeps the best configuration
- * the search actually found. */
-function applyBestSoFar(config: WfoConfig): boolean {
-  const best = _bestSoFar.value
-  if (props.instanceKey === undefined || best === undefined) {
-    return false
+/** State the outcome when a cancelled run produced no record
+ * at all (its pool died mid-search): whatever the live stream
+ * had already applied stays applied — the best-so-far of a
+ * single-window search, the last completed fold's winner of a
+ * walk-forward run — and the note names it, or says plainly
+ * that nothing was ever scored. */
+function noteCancelledWithoutRecord(config: WfoConfig): void {
+  if (props.instanceKey === undefined) {
+    return
   }
-  emitApply({
-    inputs: best.candidate.inputs,
-    validation: resolveWfoAxes(config).validation,
-    trigger: 'cancelled',
-  })
-  _runInfo.value = t('tester.wfo.appliedSearchBestCancelled')
-  return true
+  const validation = resolveWfoAxes(config).validation
+  if (validation === 'walk-forward') {
+    _runInfo.value =
+      _appliedFoldIndex.value !== undefined
+        ? t('tester.wfo.appliedFinalFoldCancelled', { fold: _appliedFoldIndex.value + 1 })
+        : t('tester.wfo.cancelledNoBest')
+    return
+  }
+  _runInfo.value =
+    _bestSoFar.value !== undefined
+      ? t('tester.wfo.appliedSearchBestCancelled')
+      : t('tester.wfo.cancelledNoBest')
 }
 
 async function startRun(): Promise<void> {
@@ -712,7 +729,7 @@ async function startRun(): Promise<void> {
     _runInfo.value = undefined
     _appliedNote.value = undefined
     _bestSoFar.value = undefined
-    _applySettled = false
+    _appliedFoldIndex.value = undefined
     _view.value = 'running'
     _progress.value = undefined
     const poolSize = wfoPoolSize()
@@ -723,8 +740,13 @@ async function startRun(): Promise<void> {
     // on the chart as it is evaluated (the chart view coalesces
     // to the latest trial, so a fast search never queues stale
     // previews). A walk-forward run gets NO preview — it takes
-    // too long to watch combinations (Simon, 2026-12-31); it
-    // applies its final fold's winner when it completes.
+    // too long to watch combinations (Simon, 2026-12-31).
+    // The live-apply stream rides the same hooks (Simon's rule,
+    // 2026-12-31): a single-window search applies every new best
+    // the moment it is scored, a walk-forward run applies each
+    // fold's winner the moment that fold completes — so at any
+    // moment, including at the settle, the instance's settings
+    // already carry the best configuration found so far.
     const hooks: WfoRunHooks = {
       onTrialStart: (_foldIndex, candidate) => {
         if (axes.validation === 'single-window' && props.instanceKey !== undefined) {
@@ -732,7 +754,26 @@ async function startRun(): Promise<void> {
         }
       },
       onCandidateScored: (_foldIndex, entry) => {
-        _bestSoFar.value = betterScoredCandidate(_bestSoFar.value, entry)
+        const update = liveBestUpdate(_bestSoFar.value, entry)
+        _bestSoFar.value = update.best
+        if (
+          update.isNewBest &&
+          axes.validation === 'single-window' &&
+          props.instanceKey !== undefined
+        ) {
+          emitApply({
+            inputs: entry.candidate.inputs,
+            validation: 'single-window',
+            trigger: 'new_best',
+          })
+        }
+      },
+      onFoldWinner: (foldIndex, inputs) => {
+        if (props.instanceKey === undefined) {
+          return
+        }
+        _appliedFoldIndex.value = foldIndex
+        emitApply({ inputs, validation: 'walk-forward', trigger: 'new_best', foldIndex })
       },
     }
     const result = await runner(
@@ -765,8 +806,8 @@ async function startRun(): Promise<void> {
             : result.error.kind === 'probe-failed'
               ? t('tester.wfo.probeFailed', { message: result.error.message })
               : t('tester.wfo.auditNoDimensions')
-      } else if (!applyBestSoFar(config)) {
-        _runInfo.value = t('tester.wfo.cancelledNoBest')
+      } else {
+        noteCancelledWithoutRecord(config)
       }
       return
     }
@@ -785,7 +826,7 @@ async function startRun(): Promise<void> {
       stitchedStern: record.stitched.stern,
       stitchedCalmar: record.stitched.calmar,
     })
-    applyFromRecord(record, wasCancelled ? 'cancelled' : 'finished')
+    noteFromRecord(record, wasCancelled ? 'cancelled' : 'finished')
     _view.value = 'results'
   } finally {
     releaseActiveJob()
