@@ -61,6 +61,16 @@ describe('wfo panel unmount durability', () => {
     expect(deletions.length).toBe(2)
   })
 
+  it('startRun holds the session claim before its first layout write', () => {
+    const start = section('async function startRun(): Promise<void> {', 'function cancelRun()')
+    const claim = start.indexOf('claimForJob(job)')
+    const write = start.indexOf("emit('configChange', config)")
+    expect(claim, 'startRun does not take the claim').toBeGreaterThanOrEqual(0)
+    expect(write, 'startRun does not write its config').toBeGreaterThan(claim)
+    // …and executeJob runs on that claim instead of a second one.
+    expect(start).toContain('claim: preClaim.ok ? preClaim.value : undefined')
+  })
+
   it('an explicit cancel persists its own mark, independent of the settle', () => {
     const cancel = section('function cancelRun(): void {', 'function pauseRun()')
     // The cancelled status is written by cancelRun itself, so a

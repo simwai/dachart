@@ -7,6 +7,7 @@ import {
   type ISeriesApi,
   type UTCTimestamp,
 } from 'lightweight-charts'
+import { ok, type Result } from 'super-result'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -685,20 +686,12 @@ async function testBooleanPair(draft: BoolDraft): Promise<void> {
  * it, so a run is a job while it is in flight and a result once
  * it is done, never both.
  */
-async function executeJob(
-  job: WfoJobRecord,
-  progress: WfoJobProgress | undefined,
-  options: { readonly cancelPreset: boolean; readonly fresh: boolean },
-): Promise<void> {
-  // The session claim and the durable store are two halves of
-  // the one-active-job rule, composed here: the claim (the
-  // optimiser train's registry) guards this session — it also
-  // covers a run whose durable write failed — and the store
-  // enforces the same instanceKey across sessions. A job whose
-  // instance is already claimed in this session never starts
-  // twice.
+/** The session claim for a job, built in one place: executeJob
+ * acquires it on entry, and startRun acquires it earlier still —
+ * before its first layout write (see there). */
+function claimForJob(job: WfoJobRecord): Result<WfoActiveJob, WfoActiveJob> {
   const axes = resolveWfoAxes(job.context.config)
-  const claim = acquireWfoJob({
+  return acquireWfoJob({
     instanceKey: job.context.instanceKey,
     jobId: `${job.context.instanceKey}#${Date.now()}`,
     label: t('tester.wfo.jobLabel', {
@@ -708,6 +701,26 @@ async function executeJob(
     }),
     startedAtMs: Date.now(),
   })
+}
+
+async function executeJob(
+  job: WfoJobRecord,
+  progress: WfoJobProgress | undefined,
+  options: {
+    readonly cancelPreset: boolean
+    readonly fresh: boolean
+    readonly claim?: WfoActiveJob | undefined
+  },
+): Promise<void> {
+  // The session claim and the durable store are two halves of
+  // the one-active-job rule, composed here: the claim (the
+  // optimiser train's registry) guards this session — it also
+  // covers a run whose durable write failed — and the store
+  // enforces the same instanceKey across sessions. A job whose
+  // instance is already claimed in this session never starts
+  // twice.
+  const axes = resolveWfoAxes(job.context.config)
+  const claim = options.claim !== undefined ? ok(options.claim) : claimForJob(job)
   if (!claim.ok) {
     _jobBlockedNote.value = t('tester.wfo.jobBlockedNote', { job: claim.error.label })
     return
@@ -998,7 +1011,6 @@ function plainData<T>(value: T): T {
 
 async function startRun(): Promise<void> {
   const config = assembleConfig()
-  emit('configChange', config)
   const first = props.candles[0]
   const last = props.candles[props.candles.length - 1]
   const configHash = await wfoConfigHash(config, {
@@ -1040,8 +1052,23 @@ async function startRun(): Promise<void> {
     },
     candles: props.candles.map((candle) => ({ ...candle })),
   }
+  // The session claim is taken BEFORE the config write below
+  // lands in the layout: that write's autosave is a guest save
+  // like any other, and the save prompt defers to an active job.
+  // With the claim already held, the prompt waits for this run
+  // instead of firing on the run's first save and remounting the
+  // tester subtree under the panel (production, 2026-12-31).
+  // executeJob receives the claim instead of acquiring a second
+  // one; a claim that failed (another job holds the instance)
+  // changes nothing — the store check below and executeJob's own
+  // guard report it exactly as before.
+  const preClaim = claimForJob(job)
+  emit('configChange', config)
   const saved = await saveWfoJob(job)
   if (!saved.ok && saved.error.kind === 'instance-busy') {
+    if (preClaim.ok) {
+      releaseWfoJob(preClaim.value.jobId)
+    }
     // One active job per instance: the store refused because a
     // job for this strategy is already active. It is listed under
     // Runs — that job is the one the user means.
@@ -1054,7 +1081,11 @@ async function startRun(): Promise<void> {
   // A storage failure (saved.error.kind === 'storage-failed')
   // degrades this run to the old behaviour — it runs, it is just
   // not durable — instead of refusing a run the user asked for.
-  await executeJob(job, undefined, { cancelPreset: false, fresh: true })
+  await executeJob(job, undefined, {
+    cancelPreset: false,
+    fresh: true,
+    claim: preClaim.ok ? preClaim.value : undefined,
+  })
 }
 
 function cancelRun(): void {
