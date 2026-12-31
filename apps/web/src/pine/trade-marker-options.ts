@@ -11,4 +11,12 @@ export interface TradeMarkerOptions {
    * entry carries one name, not two.
    */
   readonly drawings?: readonly PineDrawingView[]
+  /**
+   * Whether long exits carry their "Close Long (…)" tag. Off when
+   * absent: the long-exit tags are the chart's busiest text, so a
+   * run shows them only when the instance's layout entry opts in.
+   * The exit glyph renders either way, as do the entry tags and the
+   * short-exit tags.
+   */
+  readonly showLongExitLabels?: boolean
 }
