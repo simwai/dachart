@@ -42,6 +42,7 @@ export default {
     showPane: 'Pane {index} anzeigen: {symbol}, {timeframe}',
     paneTitle: 'Pane {index}: {symbol} · {timeframe}',
     changeSymbol: 'Symbol wechseln ({source})',
+    delayedBadge: '~10 Min. verzögert',
     timeframe: 'Timeframe',
     chartType: 'Charttyp',
     candles: 'Kerzen',
