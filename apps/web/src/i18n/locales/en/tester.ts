@@ -20,6 +20,11 @@ export default {
   long: 'Long',
   short: 'Short',
   exportLabel: 'Export tester result',
+  density: {
+    label: 'Table density',
+    comfortable: 'Comfortable',
+    compact: 'Compact',
+  },
   exportClose: 'Close export menu',
   exportCsvLabel: 'Export tester result as CSV',
   exportPdfLabel: 'Export tester result as PDF',

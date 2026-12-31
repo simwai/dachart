@@ -78,6 +78,8 @@ import { buildTesterStrategyMenu } from '../pine/tester-strategy-menu'
 import { type TesterStrategyOption } from '../pine/tester-strategy-option.js'
 import { buildTesterReportPdf } from '../pine/tester-report-pdf'
 import { useAuthStore } from '../stores/auth-store'
+import { useSettingsStore } from '../stores/settings-store'
+import DensityToggle from './density-toggle.vue'
 import SternFormula from './stern-formula.vue'
 import WfoPanel from './wfo-panel.vue'
 
@@ -419,6 +421,7 @@ function onPresetFromMenu(preset: TesterRangePreset): void {
 }
 
 const auth = useAuthStore()
+const settings = useSettingsStore()
 
 type FundingState =
   | { readonly status: 'idle' }
@@ -1281,6 +1284,7 @@ onUnmounted(destroyEquityChart)
   <section
     class="strategy-tester flex min-w-0 flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-surface p-3"
     data-testid="strategy-tester"
+    :data-density="settings.tableDensity"
   >
     <header class="flex flex-col gap-2">
       <div class="flex items-start gap-2">
@@ -1698,10 +1702,13 @@ onUnmounted(destroyEquityChart)
           </div>
         </div>
         <div class="flex flex-col gap-1">
-          <h4 class="flex items-center gap-1 text-label font-semibold">
-            <PhListBullets :size="14" aria-hidden="true" />
-            {{ t('tester.tradesTab') }}
-          </h4>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="flex items-center gap-1 text-label font-semibold">
+              <PhListBullets :size="14" aria-hidden="true" />
+              {{ t('tester.tradesTab') }}
+            </h4>
+            <DensityToggle />
+          </div>
           <div class="min-w-0 overflow-x-auto">
             <table class="w-full min-w-[900px] text-left text-label">
               <thead>

@@ -22,6 +22,7 @@ export const ANALYTICS_EVENT = {
   jobPause: 'job_pause',
   jobResume: 'job_resume',
   optimiserApply: 'optimiser_apply',
+  densityChanged: 'density_changed',
   settingsResetDefaults: 'settings_reset_defaults',
   registerClicked: 'register_clicked',
   shareCreated: 'share_created',

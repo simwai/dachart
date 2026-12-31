@@ -21,6 +21,11 @@ export default {
   long: 'Long',
   short: 'Short',
   exportLabel: 'Tester-Ergebnis exportieren',
+  density: {
+    label: 'Tabellendichte',
+    comfortable: 'Bequem',
+    compact: 'Kompakt',
+  },
   exportClose: 'Exportmenü schließen',
   exportCsvLabel: 'Tester-Ergebnis als CSV exportieren',
   exportPdfLabel: 'Tester-Ergebnis als PDF exportieren',

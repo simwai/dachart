@@ -230,3 +230,22 @@ input {
     min-height: 32px;
   }
 }
+
+/* Table density. The panels that carry a data-density attribute
+   (the strategy tester, the walk-forward panel) let the reader pick
+   how much air their tables get: those tables are scanned and
+   compared, not read line by line, so compact rows are the default
+   there while first-run surfaces keep their spacing. Comfortable
+   needs no rules -- it is the padding the cells already carry.
+   Compact zeroes the vertical cell padding and halves the
+   horizontal, which is where a table's height actually goes. The
+   selector names the attribute, the table and the cell together so
+   it outranks the per-cell padding utilities the templates use. */
+[data-density='compact'] table th,
+[data-density='compact'] table td {
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+  line-height: 1.25;
+}

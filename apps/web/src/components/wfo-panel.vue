@@ -102,6 +102,8 @@ import {
   saveWfoResult,
 } from '../pine/wfo-store'
 import { useAuthStore } from '../stores/auth-store'
+import { useSettingsStore } from '../stores/settings-store'
+import DensityToggle from './density-toggle.vue'
 
 interface Props {
   /** The strategy's script source; every candidate run executes it. */
@@ -148,6 +150,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const auth = useAuthStore()
+const settings = useSettingsStore()
 
 function format(value: number, digits = 2): string {
   return formatNumber(value, {
@@ -1458,7 +1461,11 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-3" data-testid="wfo-panel">
+  <section
+    class="flex min-w-0 flex-col gap-3"
+    data-testid="wfo-panel"
+    :data-density="settings.tableDensity"
+  >
     <!-- The panel lives in the bottom sheet's single scroll region,
          whose compact snap shows only a slice of this long panel:
          the header sticks to the sheet's top so Back (and with it
@@ -2260,9 +2267,12 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
       </div>
 
       <div class="flex flex-col gap-1">
-        <h4 class="text-[12px] font-semibold">
-          {{ _isCandidate ? t('tester.wfo.searchRecordTitle') : t('tester.wfo.foldTableTitle') }}
-        </h4>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="text-[12px] font-semibold">
+            {{ _isCandidate ? t('tester.wfo.searchRecordTitle') : t('tester.wfo.foldTableTitle') }}
+          </h4>
+          <DensityToggle />
+        </div>
         <div class="overflow-x-auto max-[768px]:hidden">
           <table class="min-w-full text-[11px]" data-testid="wfo-fold-table">
             <thead>
