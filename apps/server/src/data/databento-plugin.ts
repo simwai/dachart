@@ -1,22 +1,10 @@
 import { err, ok, type Result } from 'super-result'
 
-import type { CandleSource } from '@dachart/shared/candle-schemas.js'
-
 import { DatabentoAdapter } from './databento-adapter.js'
 import type { DatabentoAdapterConfig } from './databento-adapter-config.js'
-import type { DatabentoCredentialField } from './databento-credential-field.js'
+import type { DataSourcePlugin } from './data-source-plugin.js'
 import { DATABENTO_DATASET } from './databento-instruments.js'
-import type { MarketDataAdapter } from './market-data-adapter.js'
 
-// The Databento plugin descriptor, field-for-field the DataSourcePlugin
-// contract of the datasource-plugin branch (data-source-plugin.ts
-// there). The interface is restated here because that branch has not
-// landed on this one's base yet; when it does, this local type is
-// deleted, the factory returns the shared interface unchanged, and
-// `createDatabentoPlugin(...)` joins the composition root's plugin
-// list as one line -- the registration point marked in
-// composition-root.ts.
-//
 // Databento is a bring-your-own-key source with a licensing edge the
 // copy must never blur: historical CME data is billed per record on
 // the user's own Databento account, and live CME data carries
@@ -24,22 +12,7 @@ import type { MarketDataAdapter } from './market-data-adapter.js'
 // user's key encrypted, serves that user's data to that user, and
 // redistributes nothing. v1 is historical candles only; there is no
 // live streaming here, and the plugin claims none.
-export interface DatabentoPluginDescriptor {
-  readonly source: CandleSource
-  readonly displayName: string
-  readonly serves: 'candles' | 'stocks'
-  readonly searchOrder: number
-  readonly searchLimit: number
-  readonly credential?: {
-    readonly fields: readonly DatabentoCredentialField[]
-  }
-  readonly testConnection?: (
-    values: Readonly<Record<string, string>>,
-  ) => Promise<Result<string, Error>>
-  readonly adapter?: MarketDataAdapter
-}
-
-export function createDatabentoPlugin(config: DatabentoAdapterConfig): DatabentoPluginDescriptor {
+export function createDatabentoPlugin(config: DatabentoAdapterConfig): DataSourcePlugin {
   return {
     source: 'databento',
     displayName: 'Databento',
