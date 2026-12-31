@@ -222,7 +222,7 @@ export const usePineStore = defineStore("pine", () => {
       _reconcileEditorSession()
       return
     }
-    const result = await getJson("/api/v1/scripts", scriptListResponseSchema, token)
+    const result = await getJson("/scripts", scriptListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -342,8 +342,8 @@ export const usePineStore = defineStore("pine", () => {
     const body: SaveScriptRequest = { name: _name.value, source: _source.value }
     const result =
       _activeId.value === undefined
-        ? await postJson("/api/v1/scripts", body, scriptViewSchema, token)
-        : await putJson(`/api/v1/scripts/${_activeId.value}`, body, scriptViewSchema, token)
+        ? await postJson("/scripts", body, scriptViewSchema, token)
+        : await putJson(`/scripts/${_activeId.value}`, body, scriptViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -390,7 +390,7 @@ export const usePineStore = defineStore("pine", () => {
       ),
       source: _source.value,
     }
-    const result = await postJson("/api/v1/scripts", body, scriptViewSchema, token)
+    const result = await postJson("/scripts", body, scriptViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -419,7 +419,7 @@ export const usePineStore = defineStore("pine", () => {
     if (token === undefined) {
       return
     }
-    const result = await deleteJson(`/api/v1/scripts/${_activeId.value}`, token)
+    const result = await deleteJson(`/scripts/${_activeId.value}`, token)
     if (!result.ok) {
       _error.value = result.error.message
       return

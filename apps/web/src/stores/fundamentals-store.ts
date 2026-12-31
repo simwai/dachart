@@ -32,7 +32,7 @@ export const useFundamentalsStore = defineStore("fundamentals", () => {
     _inFlight.add(symbolId)
     try {
       const result = await getJson(
-        `/api/v1/fundamentals/stock?symbolId=${encodeURIComponent(symbolId)}`,
+        `/fundamentals/stock?symbolId=${encodeURIComponent(symbolId)}`,
         stockFundamentalsResponseSchema,
         token,
       )

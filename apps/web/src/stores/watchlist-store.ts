@@ -32,7 +32,7 @@ export const useWatchlistStore = defineStore("watchlist", () => {
       _items.value = loadGuestWorkspace().watchlist
       return
     }
-    const result = await getJson("/api/v1/watchlist", watchlistResponseSchema, token)
+    const result = await getJson("/watchlist", watchlistResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -56,7 +56,7 @@ export const useWatchlistStore = defineStore("watchlist", () => {
     if (token === undefined) {
       return
     }
-    const result = await postJson("/api/v1/watchlist", ref, watchlistItemViewSchema, token)
+    const result = await postJson("/watchlist", ref, watchlistItemViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -74,7 +74,7 @@ export const useWatchlistStore = defineStore("watchlist", () => {
     if (token === undefined) {
       return
     }
-    const result = await deleteJson(`/api/v1/watchlist/${itemId}`, token)
+    const result = await deleteJson(`/watchlist/${itemId}`, token)
     if (!result.ok) {
       _error.value = result.error.message
       return

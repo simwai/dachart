@@ -41,7 +41,7 @@ export const useResultsStore = defineStore("results", () => {
       return
     }
     _busy.value = true
-    const result = await getJson("/api/v1/results?limit=100", resultListSchema, token)
+    const result = await getJson("/results?limit=100", resultListSchema, token)
     _busy.value = false
     if (!result.ok) {
       _error.value = result.error.message
@@ -56,7 +56,7 @@ export const useResultsStore = defineStore("results", () => {
     _detail.value = undefined
     _plots.value = []
     _candles.value = []
-    const detailResult = await getJson(`/api/v1/results/${resultId}`, resultDetailViewSchema, token)
+    const detailResult = await getJson(`/results/${resultId}`, resultDetailViewSchema, token)
     if (!detailResult.ok) {
       _busy.value = false
       _error.value = detailResult.error.message
@@ -65,7 +65,7 @@ export const useResultsStore = defineStore("results", () => {
     _detail.value = detailResult.value
     const run = detailResult.value
     const plotsResult = await getJson(
-      `/api/v1/series-plots?resultId=${run.id}&limit=100`,
+      `/series-plots?resultId=${run.id}&limit=100`,
       plotListSchema,
       token,
     )
@@ -76,8 +76,8 @@ export const useResultsStore = defineStore("results", () => {
     // the run's symbol and timeframe, fetched like any other pane.
     const path =
       run.source !== "yahoo"
-        ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000&source=${run.source}`
-        : `/api/v1/candles/stock?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000`
+        ? `/candles/crypto?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000&source=${run.source}`
+        : `/candles/stock?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000`
     const candlesResult = await getJson(path, candleSeriesResponseSchema, token)
     _busy.value = false
     if (candlesResult.ok) {
@@ -89,7 +89,7 @@ export const useResultsStore = defineStore("results", () => {
   }
 
   async function removeResult(token: string, resultId: string): Promise<void> {
-    const result = await deleteJson(`/api/v1/results/${resultId}`, token)
+    const result = await deleteJson(`/results/${resultId}`, token)
     if (!result.ok) {
       _error.value = result.error.message
       return

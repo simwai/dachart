@@ -11,7 +11,7 @@ import {
   type CandleSource,
 } from "@dachart/shared/candle.js"
 import type { PaneState } from "@dachart/shared/layout.js"
-import { getJson } from "../api/http-client"
+import { apiUrl, getJson } from "../api/http-client"
 import { fetchFullHistory } from "../pine/tester-full-history"
 import { type FullHistoryResult } from "../pine/full-history-result.js"
 import { recordTickAt } from "../stream-freshness"
@@ -144,8 +144,8 @@ export const useMarketStore = defineStore("market", () => {
       setLoadState(key, "loading")
       const path =
         pane.source !== "yahoo"
-          ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
-          : `/api/v1/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
+          ? `/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
+          : `/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
       const result = await getJson(path, candleSeriesResponseSchema, token)
       if (!result.ok) {
         _error.value = result.error.message
@@ -194,10 +194,10 @@ export const useMarketStore = defineStore("market", () => {
     try {
       const path =
         pane.source !== "yahoo"
-          ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}` +
+          ? `/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}` +
             `&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}` +
             `&end=${oldest.timeMs + step}`
-          : `/api/v1/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}` +
+          : `/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}` +
             `&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}` +
             `&end=${oldest.timeMs + step}`
       const result = await getJson(path, candleSeriesResponseSchema, token)
@@ -258,8 +258,8 @@ export const useMarketStore = defineStore("market", () => {
     const fetchPage = async (endMs: number | undefined): Promise<readonly Candle[]> => {
       const base =
         pane.source !== "yahoo"
-          ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
-          : `/api/v1/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
+          ? `/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
+          : `/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
       const result = await getJson(
         endMs === undefined ? base : `${base}&end=${endMs}`,
         candleSeriesResponseSchema,
@@ -294,7 +294,14 @@ export const useMarketStore = defineStore("market", () => {
     // public market data only, and the server accepts the upgrade
     // without a token for exactly that reason.
     const query = token !== undefined ? `?token=${encodeURIComponent(token)}` : ""
-    const socket = new WebSocket(`${protocol}//${window.location.host}/api/v1/stream${query}`)
+    // The socket needs an absolute ws(s) URL: a same-origin API base
+    // takes this page's host, an absolute base just swaps its scheme.
+    const streamUrl = apiUrl(`/stream${query}`)
+    const socket = new WebSocket(
+      streamUrl.startsWith("/")
+        ? `${protocol}//${window.location.host}${streamUrl}`
+        : streamUrl.replace(/^http/, "ws"),
+    )
     _socket = socket
     socket.addEventListener("open", () => {
       for (const key of _wantedStreams) {

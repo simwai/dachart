@@ -30,7 +30,7 @@ export function useSymbolSearch(
     const preferred = preferredSource?.()
     const sourceParam = preferred === undefined ? "" : `&source=${encodeURIComponent(preferred)}`
     const result = await getJson(
-      `/api/v1/symbols/search?q=${encodeURIComponent(currentQuery)}${sourceParam}`,
+      `/symbols/search?q=${encodeURIComponent(currentQuery)}${sourceParam}`,
       symbolSearchResponseSchema,
       accessToken,
     )

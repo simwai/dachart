@@ -57,10 +57,10 @@ const MISSING_AAPL =
 describe("hostSeriesPath", () => {
   it("builds the candles endpoint paths the market store uses", () => {
     expect(hostSeriesPath("stock", "AAPL", "1d", 250)).toBe(
-      "/api/v1/candles/stock?symbolId=AAPL&timeframe=1d&limit=250",
+      "/candles/stock?symbolId=AAPL&timeframe=1d&limit=250",
     )
     expect(hostSeriesPath("crypto", "BTCUSDT", "4h", 100)).toBe(
-      "/api/v1/candles/crypto?symbolId=BTCUSDT&timeframe=4h&limit=100",
+      "/candles/crypto?symbolId=BTCUSDT&timeframe=4h&limit=100",
     )
   })
 })
@@ -78,7 +78,7 @@ describe("fetchPineHostData", () => {
     }
     const hostData = await fetchPineHostData(REQUEST, [MISSING_AAPL], undefined, fetchSeries)
     expect(paths).toHaveLength(1)
-    expect(paths[0]).toContain("/api/v1/candles/stock?symbolId=AAPL&timeframe=1d")
+    expect(paths[0]).toContain("/candles/stock?symbolId=AAPL&timeframe=1d")
     expect(hostData.securities?.[0]?.symbol).toBe("NASDAQ:AAPL")
     // Two chart days: days 2 and 3 end past the horizon and are cut.
     expect(hostData.securities?.[0]?.candles.map((bar) => bar.close)).toEqual([1000, 1001])

@@ -41,7 +41,7 @@ export const useFeedbackStore = defineStore("feedback", () => {
     const auth = useAuthStore()
     const token = auth.accessToken
     const result = await postJson(
-      "/api/v1/feedback",
+      "/feedback",
       token === undefined ? { category, message, email } : { category, message },
       feedbackViewSchema,
       token,
@@ -64,7 +64,7 @@ export const useFeedbackStore = defineStore("feedback", () => {
     _inboxBusy.value = true
     _inboxError.value = undefined
     const query = cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`
-    const result = await getJson(`/api/v1/feedback${query}`, feedbackListResponseSchema, token)
+    const result = await getJson(`/feedback${query}`, feedbackListResponseSchema, token)
     _inboxBusy.value = false
     if (!result.ok) {
       _inboxError.value = result.error.message

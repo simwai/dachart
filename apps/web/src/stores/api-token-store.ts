@@ -21,7 +21,7 @@ export const useApiTokenStore = defineStore("apiTokens", () => {
   const error = computed(() => _error.value)
 
   async function load(token: string): Promise<void> {
-    const result = await getJson("/api/v1/api-tokens", tokenListSchema, token)
+    const result = await getJson("/api-tokens", tokenListSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -32,7 +32,7 @@ export const useApiTokenStore = defineStore("apiTokens", () => {
 
   async function create(token: string, name: string): Promise<void> {
     const result = await postJson(
-      "/api/v1/api-tokens",
+      "/api-tokens",
       { name },
       createApiTokenResponseSchema,
       token,
@@ -55,7 +55,7 @@ export const useApiTokenStore = defineStore("apiTokens", () => {
   }
 
   async function revoke(token: string, tokenId: string): Promise<void> {
-    const result = await deleteJson(`/api/v1/api-tokens/${tokenId}`, token)
+    const result = await deleteJson(`/api-tokens/${tokenId}`, token)
     if (!result.ok) {
       _error.value = result.error.message
       return

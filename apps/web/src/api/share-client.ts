@@ -4,6 +4,7 @@ import { candleSeriesResponseSchema } from "@dachart/shared/api-types.js"
 import { type CandleSeriesResponse } from "@dachart/shared/candle-series-response.js"
 import { shareViewSchema } from "@dachart/shared/share.js"
 import { type ShareView } from "@dachart/shared/share-view.js"
+import { apiUrl } from "./http-client"
 
 // The share surface is the one part of the API a browser calls with
 // no credential at all: the token in the path is the whole
@@ -17,7 +18,7 @@ export function shareTokenFromPath(pathname: string): string | undefined {
 }
 
 async function fetchJson(path: string): Promise<Result<unknown, Error>> {
-  const fetched = await from(fetch(path))
+  const fetched = await from(fetch(apiUrl(path)))
   if (!fetched.ok) {
     return err(fetched.error)
   }
@@ -32,7 +33,7 @@ async function fetchJson(path: string): Promise<Result<unknown, Error>> {
 }
 
 export async function fetchShareView(token: string): Promise<Result<ShareView, Error>> {
-  const body = await fetchJson(`/api/v1/shares/${encodeURIComponent(token)}`)
+  const body = await fetchJson(`/shares/${encodeURIComponent(token)}`)
   if (!body.ok) {
     return body
   }
@@ -54,7 +55,7 @@ export async function fetchShareCandles(
     limit: "500",
   })
   const body = await fetchJson(
-    `/api/v1/shares/${encodeURIComponent(token)}/candles?${params.toString()}`,
+    `/shares/${encodeURIComponent(token)}/candles?${params.toString()}`,
   )
   if (!body.ok) {
     return body

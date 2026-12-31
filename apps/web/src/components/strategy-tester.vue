@@ -388,7 +388,7 @@ async function loadFunding(
   const token = auth.accessToken
   _fundingState.value = { status: "loading" }
   const path =
-    `/api/v1/funding/crypto?symbolId=${encodeURIComponent(symbolId)}` +
+    `/funding/crypto?symbolId=${encodeURIComponent(symbolId)}` +
     `&sinceMs=${range.sinceMs}&untilMs=${range.untilMs}` +
     (source === undefined ? "" : `&source=${source}`)
   const result = await getJson(path, fundingHistoryResponseSchema, token)

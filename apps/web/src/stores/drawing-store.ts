@@ -99,7 +99,7 @@ export const useDrawingStore = defineStore("drawing", () => {
       return
     }
     const result = await getJson(
-      `/api/v1/layouts/${nextLayoutId}/drawings`,
+      `/layouts/${nextLayoutId}/drawings`,
       drawingsResponseSchema,
       token,
     )
@@ -141,7 +141,7 @@ export const useDrawingStore = defineStore("drawing", () => {
       return
     }
     const result = await getJson(
-      `/api/v1/layouts/${nextLayoutId}/drawings`,
+      `/layouts/${nextLayoutId}/drawings`,
       drawingsResponseSchema,
       token,
     )
@@ -293,7 +293,7 @@ export const useDrawingStore = defineStore("drawing", () => {
     }
     const body: SaveDrawingsRequest = { drawings: _drawings.value }
     const result = await putJson(
-      `/api/v1/layouts/${targetId}/drawings`,
+      `/layouts/${targetId}/drawings`,
       body,
       drawingsResponseSchema,
       token,

@@ -48,7 +48,7 @@ export function hostSeriesPath(
   const query =
     `symbolId=${encodeURIComponent(appSymbol)}` +
     `&timeframe=${encodeURIComponent(appTimeframe)}&limit=${limit}`
-  return market === "crypto" ? `/api/v1/candles/crypto?${query}` : `/api/v1/candles/stock?${query}`
+  return market === "crypto" ? `/candles/crypto?${query}` : `/candles/stock?${query}`
 }
 
 /**

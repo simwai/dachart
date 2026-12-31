@@ -25,7 +25,7 @@ export function usePendingView(
     }
     _checking = true
     const result = await getJson(
-      "/api/v1/pending-view",
+      "/pending-view",
       pendingViewViewSchema.nullable(),
       accessToken,
     )
@@ -36,7 +36,7 @@ export function usePendingView(
     const view = result.value
     onOpen(view)
     await postJson(
-      "/api/v1/pending-view/consume",
+      "/pending-view/consume",
       { id: view.id },
       consumeResponseSchema,
       accessToken,

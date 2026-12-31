@@ -617,7 +617,7 @@ async function attachFunding(record: WfoRunRecord): Promise<WfoRunRecord> {
   }
   const range: FundingRange = { sinceMs, untilMs }
   const path =
-    `/api/v1/funding/crypto?symbolId=${encodeURIComponent(props.symbolId)}` +
+    `/funding/crypto?symbolId=${encodeURIComponent(props.symbolId)}` +
     `&sinceMs=${range.sinceMs}&untilMs=${range.untilMs}` +
     (props.candleSource === undefined ? "" : `&source=${props.candleSource}`)
   const result = await getJson(path, fundingHistoryResponseSchema, auth.accessToken)

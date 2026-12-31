@@ -77,7 +77,7 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   function login(email: string, password: string): Promise<boolean> {
-    return _submit("/api/v1/auth/login", email, password)
+    return _submit("/auth/login", email, password)
   }
 
   /**
@@ -89,7 +89,7 @@ export const useAuthStore = defineStore("auth", () => {
     _busy.value = true
     _error.value = undefined
     const result = await postJson(
-      "/api/v1/auth/password-reset/request",
+      "/auth/password-reset/request",
       { email },
       passwordResetAcceptedSchema,
     )
@@ -105,7 +105,7 @@ export const useAuthStore = defineStore("auth", () => {
     _busy.value = true
     _error.value = undefined
     const result = await postJson(
-      "/api/v1/auth/password-reset/confirm",
+      "/auth/password-reset/confirm",
       { token, password },
       passwordResetConfirmedSchema,
     )
@@ -118,7 +118,7 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   function register(email: string, password: string): Promise<boolean> {
-    return _submit("/api/v1/auth/register", email, password)
+    return _submit("/auth/register", email, password)
   }
 
   let _refreshInFlight: Promise<boolean> | undefined
@@ -131,7 +131,7 @@ export const useAuthStore = defineStore("auth", () => {
       return _refreshInFlight
     }
     const run = (async (): Promise<boolean> => {
-      const result = await postJson("/api/v1/auth/refresh", {}, authResponseSchema)
+      const result = await postJson("/auth/refresh", {}, authResponseSchema)
       if (!result.ok) {
         _clearSession()
         return false
@@ -158,7 +158,7 @@ export const useAuthStore = defineStore("auth", () => {
     // The server call revokes the session and clears the cookie; local
     // state is dropped either way, since a half-logged-in client whose
     // logout request failed would otherwise keep a dead token.
-    await postNoContent("/api/v1/auth/logout")
+    await postNoContent("/auth/logout")
     _clearSession()
   }
 

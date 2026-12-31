@@ -169,7 +169,7 @@ export const useLayoutStore = defineStore("layout", () => {
       }
       return
     }
-    const result = await getJson("/api/v1/layouts", layoutListResponseSchema, token)
+    const result = await getJson("/layouts", layoutListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       _seedDefault()
@@ -245,7 +245,7 @@ export const useLayoutStore = defineStore("layout", () => {
     if (token === undefined) {
       return
     }
-    const result = await deleteJson(`/api/v1/layouts/${id}`, token)
+    const result = await deleteJson(`/layouts/${id}`, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -377,8 +377,8 @@ export const useLayoutStore = defineStore("layout", () => {
     const body: SaveLayoutRequest = { name: _name.value, state }
     const result =
       _activeId.value === undefined
-        ? await postJson("/api/v1/layouts", body, layoutViewSchema, token)
-        : await putJson(`/api/v1/layouts/${_activeId.value}`, body, layoutViewSchema, token)
+        ? await postJson("/layouts", body, layoutViewSchema, token)
+        : await putJson(`/layouts/${_activeId.value}`, body, layoutViewSchema, token)
     if (!result.ok) {
       _saveState.value = "error"
       _error.value = result.error.message

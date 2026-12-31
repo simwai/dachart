@@ -30,7 +30,7 @@ export const useStockOwnershipStore = defineStore("stock-ownership", () => {
     _inFlight.add(symbolId)
     try {
       const result = await getJson(
-        `/api/v1/fundamentals/stock-ownership?symbolId=${encodeURIComponent(symbolId)}`,
+        `/fundamentals/stock-ownership?symbolId=${encodeURIComponent(symbolId)}`,
         stockOwnershipResponseSchema,
         token,
       )

@@ -3,6 +3,21 @@ import type { z } from "zod"
 
 import { problemBodySchema } from "@dachart/shared/api-types.js"
 
+// The one place the API base is decided: the same-origin path the
+// server mounts, unless a build serves the web app apart from the
+// API and points it at an absolute base via VITE_API_BASE (e.g.
+// "https://api.example.com/api/v1"). Callers pass resource paths
+// only ("/alerts"); every helper below composes the full URL.
+const configuredBase: string | undefined = import.meta.env.VITE_API_BASE
+const API_BASE = (
+  configuredBase === undefined || configuredBase === "" ? "/api/v1" : configuredBase
+).replace(/\/+$/, "")
+
+/** Compose a resource path ("/alerts") with the configured API base. */
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`
+}
+
 async function parseProblem(response: Response): Promise<Error> {
   const body = await from(response.json())
   if (body.ok) {
@@ -54,7 +69,7 @@ async function request<S extends z.ZodType>(
   if (token !== undefined) {
     headers.set("authorization", `Bearer ${token}`)
   }
-  const fetched = await from(fetch(path, { ...init, headers }))
+  const fetched = await from(fetch(apiUrl(path), { ...init, headers }))
   if (!fetched.ok) {
     return err(fetched.error)
   }
@@ -122,7 +137,7 @@ async function deleteRequest(
   retried: boolean,
 ): Promise<Result<void, Error>> {
   const headers: Record<string, string> = { authorization: `Bearer ${token}` }
-  const fetched = await from(fetch(path, { method: "DELETE", headers }))
+  const fetched = await from(fetch(apiUrl(path), { method: "DELETE", headers }))
   if (!fetched.ok) {
     return err(fetched.error)
   }
@@ -149,7 +164,7 @@ async function textRequest(
   retried: boolean,
 ): Promise<Result<{ text: string; filename: string | undefined }, Error>> {
   const headers: Record<string, string> = { authorization: `Bearer ${token}` }
-  const fetched = await from(fetch(path, { method: "GET", headers }))
+  const fetched = await from(fetch(apiUrl(path), { method: "GET", headers }))
   if (!fetched.ok) {
     return err(fetched.error)
   }
@@ -182,7 +197,7 @@ export function getText(
 
 /** POST whose success body is empty (204), e.g. logout. */
 export async function postNoContent(path: string): Promise<Result<void, Error>> {
-  const fetched = await from(fetch(path, { method: "POST" }))
+  const fetched = await from(fetch(apiUrl(path), { method: "POST" }))
   if (!fetched.ok) {
     return err(fetched.error)
   }

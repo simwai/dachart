@@ -29,7 +29,7 @@ export const useStockScoreStore = defineStore("stock-score", () => {
     _inFlight.add(symbolId)
     try {
       const result = await getJson(
-        `/api/v1/fundamentals/stock-score?symbolId=${encodeURIComponent(symbolId)}`,
+        `/fundamentals/stock-score?symbolId=${encodeURIComponent(symbolId)}`,
         stockScoreResponseSchema,
         token,
       )

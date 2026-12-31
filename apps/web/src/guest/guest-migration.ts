@@ -119,7 +119,7 @@ export async function importGuestWorkspace(token: string): Promise<boolean> {
       continue
     }
     const body: SaveScriptRequest = { name: script.name, source: script.source }
-    const result = await postJson("/api/v1/scripts", body, scriptViewSchema, token)
+    const result = await postJson("/scripts", body, scriptViewSchema, token)
     if (!result.ok) {
       return false
     }
@@ -137,7 +137,7 @@ export async function importGuestWorkspace(token: string): Promise<boolean> {
         name: layout.name,
         state: remapLayoutScriptIds(layout.state, scriptIds),
       }
-      const result = await postJson("/api/v1/layouts", body, layoutViewSchema, token)
+      const result = await postJson("/layouts", body, layoutViewSchema, token)
       if (!result.ok) {
         return false
       }
@@ -150,7 +150,7 @@ export async function importGuestWorkspace(token: string): Promise<boolean> {
     if (drawings.length > 0 && !drawingsDone.has(layout.id)) {
       const body: SaveDrawingsRequest = { drawings }
       const result = await putJson(
-        `/api/v1/layouts/${serverId}/drawings`,
+        `/layouts/${serverId}/drawings`,
         body,
         drawingsResponseSchema,
         token,
@@ -165,7 +165,7 @@ export async function importGuestWorkspace(token: string): Promise<boolean> {
   }
 
   if (!progress.watchlistImported) {
-    const existing = await getJson("/api/v1/watchlist", watchlistResponseSchema, token)
+    const existing = await getJson("/watchlist", watchlistResponseSchema, token)
     if (!existing.ok) {
       return false
     }
@@ -175,7 +175,7 @@ export async function importGuestWorkspace(token: string): Promise<boolean> {
         continue
       }
       const result = await postJson(
-        "/api/v1/watchlist",
+        "/watchlist",
         { symbolId: item.symbolId, source: item.source },
         watchlistItemViewSchema,
         token,
