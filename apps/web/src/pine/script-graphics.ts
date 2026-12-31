@@ -2,19 +2,19 @@
 // time scales move under the drawings. buildGraphicsItems stays pure so
 // it is testable without a chart.
 
-import { z } from "zod"
+import { z } from 'zod'
 
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
 
-import { type PineDrawingView } from "@dachart/shared/pine-drawing-view.js"
+import { type PineDrawingView } from '@dachart/shared/pine-drawing-view.js'
 
-import { type PineFillView } from "@dachart/shared/pine-fill-view.js"
+import { type PineFillView } from '@dachart/shared/pine-fill-view.js'
 
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
 
-import { readableTextOn } from "./label-contrast.js"
+import { readableTextOn } from './label-contrast.js'
 
-import { type GraphicsBuild } from "./graphics-build.js"
+import { type GraphicsBuild } from './graphics-build.js'
 
 const polylinePointsSchema = z.array(z.unknown())
 
@@ -22,7 +22,7 @@ const polylinePointSchema = z.record(z.string(), z.unknown())
 
 export type GraphicsItem =
   | {
-      readonly kind: "line"
+      readonly kind: 'line'
       readonly time1: number
       readonly price1: number
       readonly time2: number
@@ -33,7 +33,7 @@ export type GraphicsItem =
       readonly extendRight: boolean
     }
   | {
-      readonly kind: "label"
+      readonly kind: 'label'
       readonly time: number
       readonly price: number
       readonly text: string
@@ -43,7 +43,7 @@ export type GraphicsItem =
       readonly sizePx: number
     }
   | {
-      readonly kind: "box"
+      readonly kind: 'box'
       readonly time1: number
       readonly price1: number
       readonly time2: number
@@ -53,9 +53,9 @@ export type GraphicsItem =
       readonly extendLeft: boolean
       readonly extendRight: boolean
     }
-  | { readonly kind: "band"; readonly time: number; readonly color: string }
+  | { readonly kind: 'band'; readonly time: number; readonly color: string }
   | {
-      readonly kind: "fill"
+      readonly kind: 'fill'
       readonly time: number
       readonly price1: number
       readonly price2: number
@@ -68,11 +68,11 @@ export type GraphicsItem =
       // no box, so a strategy's Buy/Sell/Open texts scattered across
       // the pane at full size. The tag is the Pine size the script
       // asked for, in the marker's own colours.
-      readonly kind: "markerLabel"
+      readonly kind: 'markerLabel'
       readonly time: number
       /** Anchor price; absent for the pane-edge placements. */
       readonly price?: number
-      readonly placement: "above" | "below" | "at" | "top" | "bottom"
+      readonly placement: 'above' | 'below' | 'at' | 'top' | 'bottom'
       /** Distance from the anchor to the tag's near edge; 4px when absent. */
       readonly gapPx?: number
       readonly text: string
@@ -86,11 +86,11 @@ export type GraphicsItem =
       // library's marker layer can only sit above or below a whole
       // bar, so trade glyphs ride this primitive, where the anchor
       // is exact.
-      readonly kind: "tradeGlyph"
+      readonly kind: 'tradeGlyph'
       readonly time: number
       readonly price: number
-      readonly placement: "above" | "below"
-      readonly shape: "arrowUp" | "arrowDown" | "circle"
+      readonly placement: 'above' | 'below'
+      readonly shape: 'arrowUp' | 'arrowDown' | 'circle'
       readonly color: string
     }
   | {
@@ -104,12 +104,12 @@ export type GraphicsItem =
       // beside the glyph until it finds a free slot, so a fill never
       // loses its name to density; the tag's box never reaches into
       // the price axis: its left edge is clamped to the plot area.
-      readonly kind: "tradeMarker"
+      readonly kind: 'tradeMarker'
       readonly time: number
       /** The fill bar's extreme the glyph anchors to. */
       readonly price: number
-      readonly placement: "above" | "below"
-      readonly shape: "arrowUp" | "arrowDown" | "circle"
+      readonly placement: 'above' | 'below'
+      readonly shape: 'arrowUp' | 'arrowDown' | 'circle'
       readonly color: string
       /** The tag text; empty draws the glyph alone. */
       readonly text: string
@@ -123,7 +123,7 @@ export type GraphicsItem =
       readonly priority?: boolean
     }
 
-const DEFAULT_COLOR = "#787b86"
+const DEFAULT_COLOR = '#787b86'
 
 const LABEL_SIZE_PX: Readonly<Record<string, number>> = {
   tiny: 8,
@@ -135,7 +135,7 @@ const LABEL_SIZE_PX: Readonly<Record<string, number>> = {
 
 /** The px a Pine size name stands for, for labels and marker tags alike. */
 export function pineTextSizePx(size: string | undefined): number {
-  return LABEL_SIZE_PX[size ?? "normal"] ?? 10
+  return LABEL_SIZE_PX[size ?? 'normal'] ?? 10
 }
 
 /**
@@ -182,11 +182,11 @@ export const TAG_GAP_PX = 2
 export const TRADE_GLYPH_CLEARANCE_PX = GLYPH_GAP_PX + GLYPH_HEIGHT_PX + 2
 
 function asNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
 function asString(value: unknown): string | undefined {
-  return typeof value === "string" && value.length > 0 ? value : undefined
+  return typeof value === 'string' && value.length > 0 ? value : undefined
 }
 
 /** Resolve a drawing x coordinate (bar index or epoch ms) to epoch seconds. */
@@ -195,7 +195,7 @@ function xToSeconds(
   xloc: string | undefined,
   candles: readonly PineCandle[],
 ): number | undefined {
-  if (xloc === "bar_time") {
+  if (xloc === 'bar_time') {
     return x / 1000
   }
   const candle = candles[x]
@@ -204,7 +204,7 @@ function xToSeconds(
 
 function seriesValueAt(series: PineSeriesView, index: number): number | undefined {
   const point = series.data[index]
-  if (point && "value" in point && typeof point.value === "number") {
+  if (point && 'value' in point && typeof point.value === 'number') {
     return point.value
   }
   return undefined
@@ -225,54 +225,54 @@ export function buildGraphicsItems(
 
   for (const drawing of drawings) {
     const props = drawing.props
-    const xloc = asString(props["xloc"])
-    if (drawing.kind === "line") {
-      const x1 = asNumber(props["x1"])
-      const y1 = asNumber(props["y1"])
-      const x2 = asNumber(props["x2"])
-      const y2 = asNumber(props["y2"])
+    const xloc = asString(props['xloc'])
+    if (drawing.kind === 'line') {
+      const x1 = asNumber(props['x1'])
+      const y1 = asNumber(props['y1'])
+      const x2 = asNumber(props['x2'])
+      const y2 = asNumber(props['y2'])
       const t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined
       const t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined
       if (t1 !== undefined && t2 !== undefined && y1 !== undefined && y2 !== undefined) {
-        const style = asString(props["style"]) ?? "solid"
-        const extend = asString(props["extend"]) ?? "none"
+        const style = asString(props['style']) ?? 'solid'
+        const extend = asString(props['extend']) ?? 'none'
         items.push({
-          kind: "line",
+          kind: 'line',
           time1: t1,
           price1: y1,
           time2: t2,
           price2: y2,
-          color: asString(props["color"]) ?? DEFAULT_COLOR,
-          width: asNumber(props["width"]) ?? 1,
-          dashed: style.includes("dashed") || style.includes("dotted"),
-          extendRight: extend === "right" || extend === "both",
+          color: asString(props['color']) ?? DEFAULT_COLOR,
+          width: asNumber(props['width']) ?? 1,
+          dashed: style.includes('dashed') || style.includes('dotted'),
+          extendRight: extend === 'right' || extend === 'both',
         })
       }
-    } else if (drawing.kind === "label") {
-      const x = asNumber(props["x"])
-      const y = asNumber(props["y"])
+    } else if (drawing.kind === 'label') {
+      const x = asNumber(props['x'])
+      const y = asNumber(props['y'])
       const time = x !== undefined ? xToSeconds(x, xloc, candles) : undefined
       if (time !== undefined && y !== undefined) {
-        const color = asString(props["color"]) ?? DEFAULT_COLOR
+        const color = asString(props['color']) ?? DEFAULT_COLOR
         items.push({
-          kind: "label",
+          kind: 'label',
           time,
           price: y,
-          text: (asString(props["text"]) ?? "").slice(0, 48),
+          text: (asString(props['text']) ?? '').slice(0, 48),
           color,
-          textColor: asString(props["textcolor"]) ?? readableTextOn(color),
-          style: asString(props["style"]) ?? "label_down",
-          sizePx: pineTextSizePx(asString(props["size"])),
+          textColor: asString(props['textcolor']) ?? readableTextOn(color),
+          style: asString(props['style']) ?? 'label_down',
+          sizePx: pineTextSizePx(asString(props['size'])),
         })
       }
-    } else if (drawing.kind === "box") {
-      const x1 = asNumber(props["x1"]) ?? asNumber(props["left"])
-      const y1 = asNumber(props["y1"]) ?? asNumber(props["top"])
-      const x2 = asNumber(props["x2"]) ?? asNumber(props["right"])
-      const y2 = asNumber(props["y2"]) ?? asNumber(props["bottom"])
-      const extend = asString(props["extend"]) ?? "none"
-      const extendLeft = extend === "left" || extend === "both"
-      const extendRight = extend === "right" || extend === "both"
+    } else if (drawing.kind === 'box') {
+      const x1 = asNumber(props['x1']) ?? asNumber(props['left'])
+      const y1 = asNumber(props['y1']) ?? asNumber(props['top'])
+      const x2 = asNumber(props['x2']) ?? asNumber(props['right'])
+      const y2 = asNumber(props['y2']) ?? asNumber(props['bottom'])
+      const extend = asString(props['extend']) ?? 'none'
+      const extendLeft = extend === 'left' || extend === 'both'
+      const extendRight = extend === 'right' || extend === 'both'
       let t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined
       let t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined
       // An extended side's anchor may sit outside the loaded bars —
@@ -287,22 +287,22 @@ export function buildGraphicsItems(
       }
       if (t1 !== undefined && t2 !== undefined && y1 !== undefined && y2 !== undefined) {
         items.push({
-          kind: "box",
+          kind: 'box',
           time1: t1,
           price1: y1,
           time2: t2,
           price2: y2,
-          background: asString(props["bgcolor"]) ?? asString(props["color"]) ?? DEFAULT_COLOR,
-          border: asString(props["border_color"]) ?? DEFAULT_COLOR,
+          background: asString(props['bgcolor']) ?? asString(props['color']) ?? DEFAULT_COLOR,
+          border: asString(props['border_color']) ?? DEFAULT_COLOR,
           extendLeft,
           extendRight,
         })
       }
-    } else if (drawing.kind === "polyline") {
-      const parsedPoints = polylinePointsSchema.safeParse(props["points"])
+    } else if (drawing.kind === 'polyline') {
+      const parsedPoints = polylinePointsSchema.safeParse(props['points'])
       const points = parsedPoints.success ? parsedPoints.data : []
-      const color = asString(props["color"]) ?? DEFAULT_COLOR
-      const width = asNumber(props["width"]) ?? 1
+      const color = asString(props['color']) ?? DEFAULT_COLOR
+      const width = asNumber(props['width']) ?? 1
       let prev: { time: number; price: number } | undefined
       for (const raw of points) {
         const parsedPoint = polylinePointSchema.safeParse(raw)
@@ -310,16 +310,16 @@ export function buildGraphicsItems(
           continue
         }
         const point = parsedPoint.data
-        const x = asNumber(point["x"])
-        const y = asNumber(point["y"])
+        const x = asNumber(point['x'])
+        const y = asNumber(point['y'])
         const time =
-          x !== undefined ? xToSeconds(x, asString(point["xloc"]) ?? xloc, candles) : undefined
+          x !== undefined ? xToSeconds(x, asString(point['xloc']) ?? xloc, candles) : undefined
         if (time === undefined || y === undefined) {
           continue
         }
         if (prev) {
           items.push({
-            kind: "line",
+            kind: 'line',
             time1: prev.time,
             price1: prev.price,
             time2: time,
@@ -358,20 +358,20 @@ export function buildGraphicsItems(
       }
       const color = fill.colors?.[index] ?? fill.color
       if (color) {
-        items.push({ kind: "fill", time: candle.time / 1000, price1, price2, color })
+        items.push({ kind: 'fill', time: candle.time / 1000, price1, price2, color })
       }
     }
   }
 
   for (const entry of series) {
-    if (entry.type !== "bgcolor") {
+    if (entry.type !== 'bgcolor') {
       continue
     }
     for (let index = 0; index < entry.data.length; index += 1) {
       const point = entry.data[index]
       const candle = candles[index]
-      if (point && "color" in point && candle) {
-        items.push({ kind: "band", time: candle.time / 1000, color: point.color })
+      if (point && 'color' in point && candle) {
+        items.push({ kind: 'band', time: candle.time / 1000, color: point.color })
       }
     }
   }

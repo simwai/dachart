@@ -1,33 +1,33 @@
-import type { Context } from "hono"
+import type { Context } from 'hono'
 
-import { type AlertTriggerView } from "@dachart/shared/alert-trigger-view.js"
-import { type AlertView } from "@dachart/shared/alert-view.js"
-import { type AuthResponse } from "@dachart/shared/auth-response.js"
-import { type DrawingsResponse } from "@dachart/shared/drawings-response.js"
-import { type FeedbackView } from "@dachart/shared/feedback-view.js"
-import { type LayoutView } from "@dachart/shared/layout-view.js"
-import { type ScriptAlertTriggerView } from "@dachart/shared/script-alert-trigger-view.js"
-import { type ScriptAlertView } from "@dachart/shared/script-alert-view.js"
-import { type ScriptView } from "@dachart/shared/script-view.js"
-import { type UserView } from "@dachart/shared/user-view.js"
-import { type WatchlistItemView } from "@dachart/shared/watchlist-item-view.js"
-import { resolveShareBaseUrl, shareUrlFor } from "@dachart/shared/share.js"
-import { type ShareLinkView } from "@dachart/shared/share-link-view.js"
-import { type AuthRecord } from "../auth/auth-record.js"
-import { type UserRecord } from "../auth/user-record.js"
-import { HttpProblem } from "../http-problem.js"
-import { type AlertTriggerRecord } from "../workspace/alert-trigger-record.js"
-import { type PriceAlertRecord } from "../workspace/price-alert-record.js"
-import { type DrawingsRecord } from "../workspace/drawings-record.js"
-import { type FeedbackRecord } from "../workspace/feedback-record.js"
-import { type LayoutRecord } from "../workspace/layout-record.js"
-import { type Page } from "../workspace/page.js"
-import { type ScriptAlertRecord } from "../workspace/script-alert-record.js"
-import { type ScriptAlertTriggerRecord } from "../workspace/script-alert-trigger-record.js"
-import { type ScriptRecord } from "../workspace/script-record.js"
-import { type ShareLinkRecord } from "../workspace/share-link-record.js"
-import { type WatchlistItemRecord } from "../workspace/watchlist-item-record.js"
-import { type ApiDependencies } from "./api-dependencies.js"
+import { type AlertTriggerView } from '@dachart/shared/alert-trigger-view.js'
+import { type AlertView } from '@dachart/shared/alert-view.js'
+import { type AuthResponse } from '@dachart/shared/auth-response.js'
+import { type DrawingsResponse } from '@dachart/shared/drawings-response.js'
+import { type FeedbackView } from '@dachart/shared/feedback-view.js'
+import { type LayoutView } from '@dachart/shared/layout-view.js'
+import { type ScriptAlertTriggerView } from '@dachart/shared/script-alert-trigger-view.js'
+import { type ScriptAlertView } from '@dachart/shared/script-alert-view.js'
+import { type ScriptView } from '@dachart/shared/script-view.js'
+import { type UserView } from '@dachart/shared/user-view.js'
+import { type WatchlistItemView } from '@dachart/shared/watchlist-item-view.js'
+import { resolveShareBaseUrl, shareUrlFor } from '@dachart/shared/share.js'
+import { type ShareLinkView } from '@dachart/shared/share-link-view.js'
+import { type AuthRecord } from '../auth/auth-record.js'
+import { type UserRecord } from '../auth/user-record.js'
+import { HttpProblem } from '../http-problem.js'
+import { type AlertTriggerRecord } from '../workspace/alert-trigger-record.js'
+import { type PriceAlertRecord } from '../workspace/price-alert-record.js'
+import { type DrawingsRecord } from '../workspace/drawings-record.js'
+import { type FeedbackRecord } from '../workspace/feedback-record.js'
+import { type LayoutRecord } from '../workspace/layout-record.js'
+import { type Page } from '../workspace/page.js'
+import { type ScriptAlertRecord } from '../workspace/script-alert-record.js'
+import { type ScriptAlertTriggerRecord } from '../workspace/script-alert-trigger-record.js'
+import { type ScriptRecord } from '../workspace/script-record.js'
+import { type ShareLinkRecord } from '../workspace/share-link-record.js'
+import { type WatchlistItemRecord } from '../workspace/watchlist-item-record.js'
+import { type ApiDependencies } from './api-dependencies.js'
 
 export function userToWire(record: UserRecord): UserView {
   return { id: String(record.id), email: record.email, isAdmin: record.isAdmin }
@@ -97,9 +97,9 @@ export function scriptAlertTriggerToWire(record: ScriptAlertTriggerRecord): Scri
 export function shareBaseUrl(deps: ApiDependencies, c: Context): string | undefined {
   return resolveShareBaseUrl({
     publicBaseUrl: deps.publicBaseUrl,
-    origin: c.req.header("origin"),
-    forwardedProto: c.req.header("x-forwarded-proto"),
-    host: c.req.header("host"),
+    origin: c.req.header('origin'),
+    forwardedProto: c.req.header('x-forwarded-proto'),
+    host: c.req.header('host'),
   })
 }
 
@@ -124,11 +124,11 @@ export function shareLinkToWire(
 }
 
 export function shareNotFound(): HttpProblem {
-  return new HttpProblem(404, "Share Not Found", "This share link is not active.")
+  return new HttpProblem(404, 'Share Not Found', 'This share link is not active.')
 }
 
 export function encodeCursor(id: number): string {
-  return Buffer.from(String(id), "utf8").toString("base64url")
+  return Buffer.from(String(id), 'utf8').toString('base64url')
 }
 
 export function pageToWire<T, W>(

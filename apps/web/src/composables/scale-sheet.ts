@@ -1,14 +1,14 @@
-import { type ComputedRef, type Ref } from "vue"
+import { type ComputedRef, type Ref } from 'vue'
 import {
   type DateFormatId,
   type HighLowMode,
   type LastValueMode,
   type TimeFormatId,
-} from "../chart-scale.js"
-import type { ScaleSettings } from "../components/candle-chart.vue"
+} from '../chart-scale.js'
+import type { ScaleSettings } from '../components/candle-chart.vue'
 
 export interface ScaleSheet {
-  readonly scaleModes: ComputedRef<readonly { id: ScaleSettings["mode"]; label: string }[]>
+  readonly scaleModes: ComputedRef<readonly { id: ScaleSettings['mode']; label: string }[]>
   readonly scaleSettings: ComputedRef<ScaleSettings>
   readonly updateScale: (patch: Partial<ScaleSettings>) => void
   readonly scaleSheetOpen: Ref<boolean>

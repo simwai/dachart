@@ -1,4 +1,4 @@
-import { type AnalystConsensusLabel } from "./api-types.js"
+import { type AnalystConsensusLabel } from './api-types.js'
 
 export interface AnalystConsensusResult {
   readonly opinions: number | null

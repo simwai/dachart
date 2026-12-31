@@ -1,4 +1,4 @@
-import { type ScriptGrantLevel } from "./share.js"
+import { type ScriptGrantLevel } from './share.js'
 
 export interface ScriptGrantView {
   readonly id: string

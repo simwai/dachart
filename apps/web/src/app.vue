@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { shareTokenFromPath } from "./api/share-client"
-import { useAuthStore } from "./stores/auth-store"
-import ChartView from "./views/chart-view.vue"
-import LoginView from "./views/login-view.vue"
-import ResetPasswordView from "./views/reset-password-view.vue"
-import ShareView from "./views/share-view.vue"
+import { shareTokenFromPath } from './api/share-client'
+import { useAuthStore } from './stores/auth-store'
+import ChartView from './views/chart-view.vue'
+import LoginView from './views/login-view.vue'
+import ResetPasswordView from './views/reset-password-view.vue'
+import ShareView from './views/share-view.vue'
 
 const auth = useAuthStore()
 
@@ -15,7 +15,7 @@ const shareToken = shareTokenFromPath(window.location.pathname)
 
 // The reset link lands here from the mail: like a share path it is a
 // standalone surface, reached with a token instead of a session.
-const isResetPath = window.location.pathname === "/reset-password"
+const isResetPath = window.location.pathname === '/reset-password'
 </script>
 
 <template>

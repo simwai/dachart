@@ -1,4 +1,4 @@
-import { type CandleSource } from "./candle-schemas.js"
+import { type CandleSource } from './candle-schemas.js'
 
 export interface Candle {
   /** Bar open time, epoch milliseconds. */

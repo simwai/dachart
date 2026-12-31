@@ -1,32 +1,32 @@
-import { inject, injectable } from "tsyringe"
-import { DATABASE, MAILER } from "../composition-tokens.js"
-import { err, ok, type Result } from "super-result"
-import { IsNull, type Repository } from "typeorm"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE, MAILER } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
+import { IsNull, type Repository } from 'typeorm'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
-import { PasswordResetTokenEntity } from "../db/password-reset-token-entity.js"
-import { UserEntity } from "../db/user-entity.js"
-import { HttpProblem } from "../http-problem.js"
-import type { Mailer } from "../mail/mailer.js"
-import { generateSecretToken, hashSecretToken } from "../secret-token.js"
-import { FixedWindowRateLimiter } from "../rate-limit.js"
-import { AuthService, validatePassword } from "./auth-service.js"
-import { hashPassword } from "./password.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
+import { PasswordResetTokenEntity } from '../db/password-reset-token-entity.js'
+import { UserEntity } from '../db/user-entity.js'
+import { HttpProblem } from '../http-problem.js'
+import type { Mailer } from '../mail/mailer.js'
+import { generateSecretToken, hashSecretToken } from '../secret-token.js'
+import { FixedWindowRateLimiter } from '../rate-limit.js'
+import { AuthService, validatePassword } from './auth-service.js'
+import { hashPassword } from './password.js'
 
 // One hour is long enough to notice the mail and short enough that a
 // link rotting in an inbox is not a standing credential.
 export const PASSWORD_RESET_TTL_SECONDS = 60 * 60
 
 const MAX_REQUESTS_PER_EMAIL_PER_HOUR = 3
-const RESET_TOKEN_PREFIX = "dcr_"
+const RESET_TOKEN_PREFIX = 'dcr_'
 
 function invalidResetProblem(): HttpProblem {
   // One message for unknown, used and expired tokens alike: the confirm
   // endpoint must not become an oracle for which links ever existed.
   return new HttpProblem(
     400,
-    "Invalid Reset Link",
-    "This reset link is invalid or has expired. Request a new one.",
+    'Invalid Reset Link',
+    'This reset link is invalid or has expired. Request a new one.',
   )
 }
 
@@ -83,10 +83,10 @@ export class PasswordResetService {
       usedAt: null,
       createdAt: now,
     })
-    const link = `${baseUrl ?? ""}/reset-password?token=${token}`
+    const link = `${baseUrl ?? ''}/reset-password?token=${token}`
     const sent = await this._mailer.send({
       to: user.email,
-      subject: "Reset your DaChart password",
+      subject: 'Reset your DaChart password',
       text:
         `Someone asked to reset the password for this DaChart account.\n\n` +
         `Open this link within one hour to choose a new password:\n${link}\n\n` +

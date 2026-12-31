@@ -1,14 +1,14 @@
-import type { Candle } from "@dachart/shared/candle.js"
+import type { Candle } from '@dachart/shared/candle.js'
 
-import { resolveTesterWindow, type TesterRangeSelection } from "@dachart/shared/tester-range.js"
+import { resolveTesterWindow, type TesterRangeSelection } from '@dachart/shared/tester-range.js'
 
-import { type TesterRangeWindow } from "@dachart/shared/tester-range-window.js"
+import { type TesterRangeWindow } from '@dachart/shared/tester-range-window.js'
 
-import { type FullHistoryOptions } from "./full-history-options.js"
+import { type FullHistoryOptions } from './full-history-options.js'
 
-import { type FullHistoryResult } from "./full-history-result.js"
+import { type FullHistoryResult } from './full-history-result.js'
 
-import { type TesterCoverage } from "./tester-coverage.js"
+import { type TesterCoverage } from './tester-coverage.js'
 
 /**
  * The Strategy Tester's own history loading. A tester run must not
@@ -83,7 +83,7 @@ export function testerLoadTargetMs(
   latestMs: number,
 ): number | undefined {
   const resolution = resolveTesterWindow(selection, { startMs: 0, endMs: latestMs })
-  if (resolution.status !== "ok") {
+  if (resolution.status !== 'ok') {
     return undefined
   }
   return resolution.window.startMs

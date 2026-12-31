@@ -1,25 +1,25 @@
-import { defineStore } from "pinia"
-import { from } from "super-result"
-import { computed, ref } from "vue"
+import { defineStore } from 'pinia'
+import { from } from 'super-result'
+import { computed, ref } from 'vue'
 
-import { candleSeriesResponseSchema, parseStreamServerMessage } from "@dachart/shared/api-types.js"
-import { parseCandleSource, streamKey, timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { type Candle } from "@dachart/shared/candle.js"
-import { type CandleSource } from "@dachart/shared/candle-schemas.js"
-import type { PaneState } from "@dachart/shared/layout.js"
-import { apiUrl, getJson } from "../api/http-client"
-import { fetchFullHistory } from "../pine/tester-full-history"
-import { type FullHistoryResult } from "../pine/full-history-result.js"
-import { recordTickAt } from "../stream-freshness"
+import { candleSeriesResponseSchema, parseStreamServerMessage } from '@dachart/shared/api-types.js'
+import { parseCandleSource, streamKey, timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type Candle } from '@dachart/shared/candle.js'
+import { type CandleSource } from '@dachart/shared/candle-schemas.js'
+import type { PaneState } from '@dachart/shared/layout.js'
+import { apiUrl, getJson } from '../api/http-client'
+import { fetchFullHistory } from '../pine/tester-full-history'
+import { type FullHistoryResult } from '../pine/full-history-result.js'
+import { recordTickAt } from '../stream-freshness'
 
-export type StreamState = "idle" | "connecting" | "live" | "closed"
+export type StreamState = 'idle' | 'connecting' | 'live' | 'closed'
 
 // A series' first-load state, tracked per series key: the chart must
 // be able to tell "still fetching" apart from "the fetch settled and
 // there is nothing" -- an unset series is not an empty market, and
 // only a settled fetch (an empty answer, or a failure) may be shown
 // to the visitor as "No data".
-export type SeriesLoadState = "idle" | "loading" | "loaded" | "empty" | "failed"
+export type SeriesLoadState = 'idle' | 'loading' | 'loaded' | 'empty' | 'failed'
 
 // The candles endpoint's own cap. A pane loads this much history so
 // slow strategies (a 200-length EMA needs its warmup plus room for
@@ -64,7 +64,7 @@ function seriesKey(pane: PaneState): string {
 function parseStreamKey(
   key: string,
 ): { source: CandleSource; symbolId: string; timeframe: string } | undefined {
-  const [rawSource, symbolId, timeframe] = key.split("|")
+  const [rawSource, symbolId, timeframe] = key.split('|')
   const source = parseCandleSource(rawSource)
   if (source === undefined || symbolId === undefined || timeframe === undefined) {
     return undefined
@@ -72,13 +72,13 @@ function parseStreamKey(
   return { source, symbolId, timeframe }
 }
 
-export const useMarketStore = defineStore("market", () => {
+export const useMarketStore = defineStore('market', () => {
   const _series = ref<ReadonlyMap<string, readonly Candle[]>>(new Map())
   const _loadStates = ref<ReadonlyMap<string, SeriesLoadState>>(new Map())
   const _fullSeries = ref<ReadonlyMap<string, FullHistoryResult>>(new Map())
   const _live = ref<ReadonlyMap<string, Candle>>(new Map())
   const _lastTickAt = ref<ReadonlyMap<string, number>>(new Map())
-  const _streamState = ref<StreamState>("idle")
+  const _streamState = ref<StreamState>('idle')
   const _error = ref<string | undefined>(undefined)
 
   let _socket: WebSocket | undefined
@@ -100,7 +100,7 @@ export const useMarketStore = defineStore("market", () => {
     if (state !== undefined) {
       return state
     }
-    return _series.value.has(key) ? "loaded" : "idle"
+    return _series.value.has(key) ? 'loaded' : 'idle'
   }
 
   function setLoadState(key: string, state: SeriesLoadState): void {
@@ -110,14 +110,14 @@ export const useMarketStore = defineStore("market", () => {
   }
 
   function liveFor(pane: PaneState): Candle | undefined {
-    if (pane.source === "yahoo") {
+    if (pane.source === 'yahoo') {
       return undefined
     }
     return _live.value.get(streamKey(pane.source, pane.symbolId, pane.timeframe))
   }
 
   function lastTickAtFor(pane: PaneState): number | undefined {
-    if (pane.source === "yahoo") {
+    if (pane.source === 'yahoo') {
       return undefined
     }
     return _lastTickAt.value.get(streamKey(pane.source, pane.symbolId, pane.timeframe))
@@ -126,7 +126,7 @@ export const useMarketStore = defineStore("market", () => {
   async function loadSeries(token: string | undefined, pane: PaneState): Promise<void> {
     const key = seriesKey(pane)
     if (_series.value.has(key)) {
-      setLoadState(key, _series.value.get(key)?.length === 0 ? "empty" : "loaded")
+      setLoadState(key, _series.value.get(key)?.length === 0 ? 'empty' : 'loaded')
       return
     }
     // Two panes (or a pane and a study restore) can ask for the same
@@ -137,21 +137,21 @@ export const useMarketStore = defineStore("market", () => {
       return inFlight
     }
     const task = (async (): Promise<void> => {
-      setLoadState(key, "loading")
+      setLoadState(key, 'loading')
       const path =
-        pane.source !== "yahoo"
+        pane.source !== 'yahoo'
           ? `/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
           : `/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
       const result = await getJson(path, candleSeriesResponseSchema, token)
       if (!result.ok) {
         _error.value = result.error.message
-        setLoadState(key, "failed")
+        setLoadState(key, 'failed')
         return
       }
       const next = new Map(_series.value)
       next.set(key, result.value.candles)
       _series.value = next
-      setLoadState(key, result.value.candles.length === 0 ? "empty" : "loaded")
+      setLoadState(key, result.value.candles.length === 0 ? 'empty' : 'loaded')
     })()
     _seriesLoading.set(key, task)
     try {
@@ -189,7 +189,7 @@ export const useMarketStore = defineStore("market", () => {
     _olderLoading.add(key)
     try {
       const path =
-        pane.source !== "yahoo"
+        pane.source !== 'yahoo'
           ? `/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}` +
             `&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}` +
             `&end=${oldest.timeMs + step}`
@@ -253,7 +253,7 @@ export const useMarketStore = defineStore("market", () => {
     }
     const fetchPage = async (endMs: number | undefined): Promise<readonly Candle[]> => {
       const base =
-        pane.source !== "yahoo"
+        pane.source !== 'yahoo'
           ? `/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
           : `/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
       const result = await getJson(
@@ -284,27 +284,27 @@ export const useMarketStore = defineStore("market", () => {
 
   function connectStream(token: string | undefined): void {
     disconnectStream()
-    _streamState.value = "connecting"
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
+    _streamState.value = 'connecting'
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     // A guest connects without a credential: the stream carries
     // public market data only, and the server accepts the upgrade
     // without a token for exactly that reason.
-    const query = token !== undefined ? `?token=${encodeURIComponent(token)}` : ""
+    const query = token !== undefined ? `?token=${encodeURIComponent(token)}` : ''
     // The socket needs an absolute ws(s) URL: a same-origin API base
     // takes this page's host, an absolute base just swaps its scheme.
     const streamUrl = apiUrl(`/stream${query}`)
     const socket = new WebSocket(
-      streamUrl.startsWith("/")
+      streamUrl.startsWith('/')
         ? `${protocol}//${window.location.host}${streamUrl}`
-        : streamUrl.replace(/^http/, "ws"),
+        : streamUrl.replace(/^http/, 'ws'),
     )
     _socket = socket
-    socket.addEventListener("open", () => {
+    socket.addEventListener('open', () => {
       for (const key of _wantedStreams) {
         _sendSubscribe(socket, key)
       }
     })
-    socket.addEventListener("message", (event: MessageEvent<string>) => {
+    socket.addEventListener('message', (event: MessageEvent<string>) => {
       // A malformed frame is ignored; the stream stays up.
       const raw = from((): unknown => JSON.parse(event.data))
       if (!raw.ok) {
@@ -314,7 +314,7 @@ export const useMarketStore = defineStore("market", () => {
       if (!message) {
         return
       }
-      if (message.type === "candle") {
+      if (message.type === 'candle') {
         const key = streamKey(
           message.candle.source,
           message.candle.symbolId,
@@ -324,14 +324,14 @@ export const useMarketStore = defineStore("market", () => {
         next.set(key, message.candle)
         _live.value = next
         _lastTickAt.value = recordTickAt(_lastTickAt.value, key, Date.now())
-        _streamState.value = "live"
+        _streamState.value = 'live'
       } else {
         _error.value = message.detail
       }
     })
-    socket.addEventListener("close", () => {
+    socket.addEventListener('close', () => {
       if (_socket === socket) {
-        _streamState.value = "closed"
+        _streamState.value = 'closed'
       }
     })
   }
@@ -341,20 +341,20 @@ export const useMarketStore = defineStore("market", () => {
       _socket.close()
       _socket = undefined
     }
-    if (_streamState.value !== "idle") {
-      _streamState.value = "idle"
+    if (_streamState.value !== 'idle') {
+      _streamState.value = 'idle'
     }
   }
 
   function syncStreams(panes: readonly PaneState[]): void {
     const wanted = new Set<string>()
     for (const pane of panes) {
-      if (pane.source !== "yahoo") {
+      if (pane.source !== 'yahoo') {
         wanted.add(streamKey(pane.source, pane.symbolId, pane.timeframe))
         // A Renko pane displays bricks built from the 1m series, so
         // that stream is wanted even on a coarser pane timeframe.
-        if (pane.chartType === "renko" && pane.timeframe !== "1m") {
-          wanted.add(streamKey(pane.source, pane.symbolId, "1m"))
+        if (pane.chartType === 'renko' && pane.timeframe !== '1m') {
+          wanted.add(streamKey(pane.source, pane.symbolId, '1m'))
         }
       }
     }
@@ -367,7 +367,7 @@ export const useMarketStore = defineStore("market", () => {
       if (!wanted.has(key) && _socket?.readyState === WebSocket.OPEN) {
         const parsed = parseStreamKey(key)
         if (parsed) {
-          _socket.send(JSON.stringify({ type: "unsubscribe", ...parsed }))
+          _socket.send(JSON.stringify({ type: 'unsubscribe', ...parsed }))
         }
       }
     }
@@ -380,7 +380,7 @@ export const useMarketStore = defineStore("market", () => {
   function _sendSubscribe(socket: WebSocket, key: string): void {
     const parsed = parseStreamKey(key)
     if (parsed) {
-      socket.send(JSON.stringify({ type: "subscribe", ...parsed }))
+      socket.send(JSON.stringify({ type: 'subscribe', ...parsed }))
     }
   }
 

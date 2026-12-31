@@ -1,4 +1,4 @@
-import { type PineCandle } from "./pine-candle.js"
+import { type PineCandle } from './pine-candle.js'
 
 /** One security series the host fetched for a run, keyed exactly as the script asked for it. */
 export interface PineHostSecurity {

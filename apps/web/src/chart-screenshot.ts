@@ -1,16 +1,16 @@
-import { err, from, ok, type Result } from "super-result"
+import { err, from, ok, type Result } from 'super-result'
 
-import { FONT_FAMILY_BODY } from "./chart-theme"
+import { FONT_FAMILY_BODY } from './chart-theme'
 
-import { pad2 } from "./time-format"
+import { pad2 } from './time-format'
 
-import { type CanvasSize } from "./canvas-size.js"
+import { type CanvasSize } from './canvas-size.js'
 
-import { type StackGeometry } from "./stack-geometry.js"
+import { type StackGeometry } from './stack-geometry.js'
 
-import { type BrandMarkOptions } from "./brand-mark-options.js"
+import { type BrandMarkOptions } from './brand-mark-options.js'
 
-import { type BrandMarkLayout } from "./brand-mark-layout.js"
+import { type BrandMarkLayout } from './brand-mark-layout.js'
 
 // Every chart in a pane shares the window's pixel ratio, so the
 // canvases Lightweight Charts hands back already agree on scale and
@@ -29,7 +29,7 @@ export function stackScreenshotGeometry(sizes: readonly CanvasSize[]): StackGeom
   return { width, height, offsets }
 }
 
-const BRAND_TEXT = "DaChart"
+const BRAND_TEXT = 'DaChart'
 
 const BRAND_LEFT_CSS_PX = 10
 
@@ -52,7 +52,7 @@ const BRAND_GAP_CSS_PX = 5
 export function brandMarkLayout(
   geometry: StackGeometry,
   sizes: readonly CanvasSize[],
-  brand: Pick<BrandMarkOptions, "mainIndex" | "pixelRatio">,
+  brand: Pick<BrandMarkOptions, 'mainIndex' | 'pixelRatio'>,
 ): BrandMarkLayout | undefined {
   const offset = geometry.offsets[brand.mainIndex]
   const main = sizes[brand.mainIndex]
@@ -88,8 +88,8 @@ function drawBrandMark(
     layout.markHeightPx,
   )
   context.font = `600 ${layout.fontPx}px ${FONT_FAMILY_BODY}`
-  context.textAlign = "left"
-  context.textBaseline = "alphabetic"
+  context.textAlign = 'left'
+  context.textBaseline = 'alphabetic'
   context.fillStyle = brand.textColor
   context.fillText(BRAND_TEXT, layout.x + layout.markWidthPx + layout.gapPx, layout.baselineY)
   context.restore()
@@ -118,10 +118,10 @@ export function compositePaneCanvases(
   if (geometry.width === 0 || geometry.height === 0) {
     return undefined
   }
-  const composite = document.createElement("canvas")
+  const composite = document.createElement('canvas')
   composite.width = geometry.width
   composite.height = geometry.height
-  const context = composite.getContext("2d")
+  const context = composite.getContext('2d')
   if (!context) {
     return undefined
   }
@@ -152,17 +152,17 @@ export async function downloadCanvasPng(
 ): Promise<Result<void, Error>> {
   const blob = await from(
     new Promise<Blob | null>((resolve) => {
-      canvas.toBlob(resolve, "image/png")
+      canvas.toBlob(resolve, 'image/png')
     }),
   )
   if (!blob.ok) {
     return err(blob.error)
   }
   if (blob.value === null) {
-    return err(new Error("The browser could not encode the chart image as PNG."))
+    return err(new Error('The browser could not encode the chart image as PNG.'))
   }
   const url = URL.createObjectURL(blob.value)
-  const anchor = document.createElement("a")
+  const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename
   anchor.click()

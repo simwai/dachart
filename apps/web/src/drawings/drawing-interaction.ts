@@ -1,6 +1,6 @@
-import { ManualDrawingsPrimitive } from "./manual-drawings-primitive.js"
+import { ManualDrawingsPrimitive } from './manual-drawings-primitive.js'
 
-import { type ManualDrawingStore } from "./manual-drawing-store.js"
+import { type ManualDrawingStore } from './manual-drawing-store.js'
 
 export interface DrawingInteraction {
   /** The render-item store the paint primitive reads. */

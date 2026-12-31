@@ -1,4 +1,4 @@
-import type { PaperFundingView, PaperInstanceView, PaperTradeView } from "@dachart/shared/paper.js"
+import type { PaperFundingView, PaperInstanceView, PaperTradeView } from '@dachart/shared/paper.js'
 
 /**
  * The per-instance CSV export (spec §7.3): the same builder shape as

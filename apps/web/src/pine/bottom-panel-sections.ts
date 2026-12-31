@@ -1,12 +1,12 @@
-import { from } from "super-result"
+import { from } from 'super-result'
 
-import { z } from "zod"
+import { z } from 'zod'
 
-import { i18n } from "../i18n"
+import { i18n } from '../i18n'
 
-import { type PanelSection } from "./panel-section.js"
+import { type PanelSection } from './panel-section.js'
 
-import { type PanelSelection } from "./panel-selection.js"
+import { type PanelSelection } from './panel-selection.js'
 
 /**
  * The one section every strategy tester on the layout shares.
@@ -14,11 +14,11 @@ import { type PanelSelection } from "./panel-selection.js"
  * picked inside it; a tab per strategy made the phone panel grow a
  * wide button for every strategy on the layout.
  */
-export const TESTER_SECTION_KEY = "tester"
+export const TESTER_SECTION_KEY = 'tester'
 
 // The English caption as a stable constant for callers that only need
 // the fallback text; the sections built below translate at call time.
-export const TESTER_SECTION_LABEL = "Strategy Tester"
+export const TESTER_SECTION_LABEL = 'Strategy Tester'
 
 /**
  * The tables tab caption: the fixed view name, numbered only when
@@ -26,8 +26,8 @@ export const TESTER_SECTION_LABEL = "Strategy Tester"
  */
 export function tablesSectionLabel(index: number, total: number): string {
   return total > 1
-    ? i18n.global.t("results.sections.tablesNumbered", { index: index + 1 })
-    : i18n.global.t("results.sections.tables")
+    ? i18n.global.t('results.sections.tablesNumbered', { index: index + 1 })
+    : i18n.global.t('results.sections.tables')
 }
 
 /**
@@ -43,14 +43,14 @@ export function buildPanelSections(
   if (hasTesters) {
     sections.push({
       key: TESTER_SECTION_KEY,
-      kind: "tester",
-      label: i18n.global.t("results.sections.tester"),
+      kind: 'tester',
+      label: i18n.global.t('results.sections.tester'),
     })
   }
   for (const [index, entry] of tables.entries()) {
     sections.push({
       key: entry.key,
-      kind: "tables",
+      kind: 'tables',
       label: tablesSectionLabel(index, tables.length),
     })
   }

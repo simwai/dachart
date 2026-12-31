@@ -1,14 +1,14 @@
-import { inject, injectable } from "tsyringe"
-import { DATABASE } from "../composition-tokens.js"
-import { err, ok, type Result } from "super-result"
-import type { Repository } from "typeorm"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
+import type { Repository } from 'typeorm'
 
-import { type ApiTokenView } from "@dachart/shared/api-token-view.js"
-import { type CreateApiTokenResponse } from "@dachart/shared/create-api-token-response.js"
-import { epochSecondsNow, type Database } from "../db/client.js"
-import { ApiTokenEntity } from "../db/api-token-entity.js"
-import { HttpProblem } from "../http-problem.js"
-import { generateApiToken, hashApiToken } from "./api-token.js"
+import { type ApiTokenView } from '@dachart/shared/api-token-view.js'
+import { type CreateApiTokenResponse } from '@dachart/shared/create-api-token-response.js'
+import { epochSecondsNow, type Database } from '../db/client.js'
+import { ApiTokenEntity } from '../db/api-token-entity.js'
+import { HttpProblem } from '../http-problem.js'
+import { generateApiToken, hashApiToken } from './api-token.js'
 
 // A token used seconds ago does not need a fresh timestamp: writing on
 // every request would serialise MCP traffic on the database for a field
@@ -44,20 +44,20 @@ export class ApiTokenService {
       revokedAt: null,
     })
     if (!row) {
-      return err(new HttpProblem(500, "Token Not Saved", "The API token could not be created."))
+      return err(new HttpProblem(500, 'Token Not Saved', 'The API token could not be created.'))
     }
     return ok({ ...toView(row), token })
   }
 
   async list(userId: number): Promise<readonly ApiTokenView[]> {
-    const rows = await this._tokens().find({ where: { userId }, order: { id: "DESC" } })
+    const rows = await this._tokens().find({ where: { userId }, order: { id: 'DESC' } })
     return rows.map(toView)
   }
 
   async revoke(userId: number, tokenId: number): Promise<Result<void, HttpProblem>> {
     const row = await this._tokens().findOne({ where: { id: tokenId, userId } })
     if (!row) {
-      return err(new HttpProblem(404, "Token Not Found", "No API token with this id exists."))
+      return err(new HttpProblem(404, 'Token Not Found', 'No API token with this id exists.'))
     }
     if (row.revokedAt === null) {
       row.revokedAt = epochSecondsNow()

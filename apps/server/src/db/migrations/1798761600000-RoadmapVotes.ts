@@ -1,9 +1,9 @@
 // Forward-only: never edit this migration after it has been applied --
 // deployed databases have already run it.
-import type { MigrationInterface, QueryRunner } from "typeorm"
+import type { MigrationInterface, QueryRunner } from 'typeorm'
 
 export class RoadmapVotes1798761600000 implements MigrationInterface {
-  name = "RoadmapVotes1798761600000"
+  name = 'RoadmapVotes1798761600000'
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

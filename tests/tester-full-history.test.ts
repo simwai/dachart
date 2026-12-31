@@ -1,16 +1,16 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import type { Candle } from "../packages/shared/src/candle.js"
-import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { runPineScript } from "../packages/shared/src/pine-runner.js"
-import { computeStrategyMetrics } from "../packages/shared/src/strategy-metrics-helpers.js"
+import type { Candle } from '../packages/shared/src/candle.js'
+import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { runPineScript } from '../packages/shared/src/pine-runner.js'
+import { computeStrategyMetrics } from '../packages/shared/src/strategy-metrics-helpers.js'
 import {
   fetchFullHistory,
   testerCoverage,
   testerLoadTargetMs,
   type FetchHistoryPage,
-} from "../apps/web/src/pine/tester-full-history.js"
+} from '../apps/web/src/pine/tester-full-history.js'
 
 const STEP_MS = 3_600_000 // 1h bars
 const PAGE = 1_000
@@ -31,9 +31,9 @@ function makeSeries(count: number): Candle[] {
       low: Math.min(open, close) - 0.5,
       close,
       volume: 10,
-      symbolId: "BTCUSDT",
-      timeframe: "1h",
-      source: "bybit",
+      symbolId: 'BTCUSDT',
+      timeframe: '1h',
+      source: 'bybit',
     })
   }
   return candles
@@ -52,7 +52,7 @@ function endpointFixture(series: readonly Candle[]): FetchHistoryPage {
 
 const OPTIONS = { pageSize: PAGE, stepMs: STEP_MS, maxBars: 20_000 }
 
-describe("fetchFullHistory (Item I)", () => {
+describe('fetchFullHistory (Item I)', () => {
   it("covers a range far beyond the chart's 1,000-bar preload", async () => {
     const series = makeSeries(6_500)
     const targetStartMs = END_MS - 5_500 * STEP_MS
@@ -74,7 +74,7 @@ describe("fetchFullHistory (Item I)", () => {
     }
   })
 
-  it("stops at the listing start and reports exhaustion", async () => {
+  it('stops at the listing start and reports exhaustion', async () => {
     const series = makeSeries(2_000)
     const full = await fetchFullHistory(endpointFixture(series), {
       ...OPTIONS,
@@ -85,7 +85,7 @@ describe("fetchFullHistory (Item I)", () => {
     expect(full.candles[0]?.timeMs).toBe(series[0]?.timeMs)
   })
 
-  it("loads everything for an open target and stops at the cap", async () => {
+  it('loads everything for an open target and stops at the cap', async () => {
     const series = makeSeries(6_500)
     const capped = await fetchFullHistory(endpointFixture(series), {
       ...OPTIONS,
@@ -97,22 +97,22 @@ describe("fetchFullHistory (Item I)", () => {
   })
 })
 
-describe("testerLoadTargetMs", () => {
+describe('testerLoadTargetMs', () => {
   it("anchors presets to the newest bar and leaves 'all' open", () => {
     const latest = Date.UTC(2026, 11, 29)
-    expect(testerLoadTargetMs({ preset: "all" }, latest)).toBeUndefined()
-    expect(testerLoadTargetMs({ preset: "1y" }, latest)).toBe(Date.UTC(2025, 11, 29))
-    expect(testerLoadTargetMs({ preset: "3m" }, latest)).toBe(Date.UTC(2026, 8, 29))
+    expect(testerLoadTargetMs({ preset: 'all' }, latest)).toBeUndefined()
+    expect(testerLoadTargetMs({ preset: '1y' }, latest)).toBe(Date.UTC(2025, 11, 29))
+    expect(testerLoadTargetMs({ preset: '3m' }, latest)).toBe(Date.UTC(2026, 8, 29))
     expect(
-      testerLoadTargetMs({ preset: "custom", from: "2024-02-03", to: "2025-01-01" }, latest),
+      testerLoadTargetMs({ preset: 'custom', from: '2024-02-03', to: '2025-01-01' }, latest),
     ).toBe(Date.UTC(2024, 1, 3))
     // An unreadable custom range loads everything rather than guessing.
-    expect(testerLoadTargetMs({ preset: "custom" }, latest)).toBeUndefined()
+    expect(testerLoadTargetMs({ preset: 'custom' }, latest)).toBeUndefined()
   })
 })
 
-describe("testerCoverage", () => {
-  it("flags a shortfall when the source starts after the requested start", async () => {
+describe('testerCoverage', () => {
+  it('flags a shortfall when the source starts after the requested start', async () => {
     const series = makeSeries(2_000)
     const full = await fetchFullHistory(endpointFixture(series), {
       ...OPTIONS,
@@ -128,7 +128,7 @@ describe("testerCoverage", () => {
     expect(coverage?.barCount).toBe(2_000)
   })
 
-  it("reports no shortfall when the range is covered", async () => {
+  it('reports no shortfall when the range is covered', async () => {
     const series = makeSeries(6_500)
     const targetStartMs = END_MS - 5_500 * STEP_MS
     const full = await fetchFullHistory(endpointFixture(series), {
@@ -166,8 +166,8 @@ function toPineCandles(candles: readonly Candle[]): PineCandle[] {
   }))
 }
 
-describe("tester determinism across preload depths (Item I)", () => {
-  it("produces identical trades and metrics no matter how much the chart preloaded", async () => {
+describe('tester determinism across preload depths (Item I)', () => {
+  it('produces identical trades and metrics no matter how much the chart preloaded', async () => {
     const series = makeSeries(6_500)
     const targetStartMs = END_MS - 5_500 * STEP_MS
 
@@ -184,8 +184,8 @@ describe("tester determinism across preload depths (Item I)", () => {
       const result = runPineScript({
         protocolVersion: PINE_PROTOCOL_VERSION,
         source: STRATEGY_SOURCE,
-        symbol: "BTCUSDT",
-        timeframe: "60",
+        symbol: 'BTCUSDT',
+        timeframe: '60',
         candles: toPineCandles(full.candles),
         inputs: {},
       })
@@ -195,8 +195,8 @@ describe("tester determinism across preload depths (Item I)", () => {
     expect(a?.full.candles).toEqual(b?.full.candles)
     expect(a?.result.trades.length).toBeGreaterThan(0)
     expect(b?.result.trades).toEqual(a?.result.trades)
-    const metricsA = computeStrategyMetrics(a!.result, { timeframe: "1h" })
-    const metricsB = computeStrategyMetrics(b!.result, { timeframe: "1h" })
+    const metricsA = computeStrategyMetrics(a!.result, { timeframe: '1h' })
+    const metricsB = computeStrategyMetrics(b!.result, { timeframe: '1h' })
     expect(metricsB).toEqual(metricsA)
 
     // And the preload-only run the old tester effectively measured
@@ -204,8 +204,8 @@ describe("tester determinism across preload depths (Item I)", () => {
     const preloadOnly = runPineScript({
       protocolVersion: PINE_PROTOCOL_VERSION,
       source: STRATEGY_SOURCE,
-      symbol: "BTCUSDT",
-      timeframe: "60",
+      symbol: 'BTCUSDT',
+      timeframe: '60',
       candles: toPineCandles(series.slice(series.length - 1_000)),
       inputs: {},
     })

@@ -10,50 +10,50 @@
 // re-registers a `var` series through new_var once per bar with its
 // carried value. Those carry writes are not assignments and must not fire
 // assignment breakpoints.
-import { compile, compileScript, Context, letToVar, Session } from "openpinescript"
-import type { CompileResult, Compiled } from "openpinescript"
-import { from } from "super-result"
+import { compile, compileScript, Context, letToVar, Session } from 'openpinescript'
+import type { CompileResult, Compiled } from 'openpinescript'
+import { from } from 'super-result'
 
-import { PINE_PROTOCOL_VERSION, type PineInputValue } from "@dachart/shared/pine.js"
-import { type PineDebugHaltView } from "@dachart/shared/pine-debug-halt-view.js"
-import { type PineDebugRequest } from "@dachart/shared/pine-debug-request.js"
-import { type PineDebugResult } from "@dachart/shared/pine-debug-result.js"
-import { type PineDebugVariableView } from "@dachart/shared/pine-debug-variable-view.js"
-import { type PineErrorView } from "@dachart/shared/pine-error-view.js"
-import { type PinePropertyView } from "@dachart/shared/pine-property-view.js"
+import { PINE_PROTOCOL_VERSION, type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.js'
+import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.js'
+import { type PineDebugResult } from '@dachart/shared/pine-debug-result.js'
+import { type PineDebugVariableView } from '@dachart/shared/pine-debug-variable-view.js'
+import { type PineErrorView } from '@dachart/shared/pine-error-view.js'
+import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
 import {
   appliedProperties,
   exceptionError,
   toErrorView,
   toInputView,
-} from "@dachart/shared/pine-runner.js"
+} from '@dachart/shared/pine-runner.js'
 
-const GEN_PREFIX = "opsv2_"
+const GEN_PREFIX = 'opsv2_'
 
 /** Built-in series the engine seeds itself; never script variables. */
 const BUILTIN_NAMES: ReadonlySet<string> = new Set([
-  "open",
-  "high",
-  "low",
-  "close",
-  "volume",
-  "time",
-  "time_close",
-  "bar_index",
-  "hl2",
-  "hlc3",
-  "ohlc4",
-  "dayofweek",
-  "dayofmonth",
-  "weekofyear",
-  "month",
-  "year",
-  "hour",
-  "minute",
-  "second",
+  'open',
+  'high',
+  'low',
+  'close',
+  'volume',
+  'time',
+  'time_close',
+  'bar_index',
+  'hl2',
+  'hlc3',
+  'ohlc4',
+  'dayofweek',
+  'dayofmonth',
+  'weekofyear',
+  'month',
+  'year',
+  'hour',
+  'minute',
+  'second',
 ])
 
-export type BreakpointLineKind = "call" | "assign" | "none"
+export type BreakpointLineKind = 'call' | 'assign' | 'none'
 
 const ANCHOR_PATTERN = /@L(\d+):C(\d+)/g
 
@@ -65,7 +65,7 @@ export function anchoredLines(js: string): ReadonlySet<number> {
   return lines
 }
 
-const TYPE_WORDS = "varip|var|float|int|bool|string|color|line|label|box|table|linefill|polyline"
+const TYPE_WORDS = 'varip|var|float|int|bool|string|color|line|label|box|table|linefill|polyline'
 const ASSIGN_PATTERN = new RegExp(
   `^(?:(?:${TYPE_WORDS})\\s+)?([A-Za-z_][A-Za-z0-9_]*)\\s*(:=|\\+=|-=|\\*=|\\/=|%=|=(?![=>]))`,
 )
@@ -78,20 +78,20 @@ const TUPLE_PATTERN = /^\[([^\]]+)\]\s*=/
  */
 export function assignedVariablesByLine(source: string): ReadonlyMap<number, readonly string[]> {
   const byLine = new Map<number, readonly string[]>()
-  const lines = source.split("\n")
+  const lines = source.split('\n')
   for (let index = 0; index < lines.length; index += 1) {
-    const raw = lines[index] ?? ""
+    const raw = lines[index] ?? ''
     // Strip a trailing comment (naive about `//` inside strings; the
     // worst case is a missed assignment on that one line).
-    const commentAt = raw.indexOf("//")
+    const commentAt = raw.indexOf('//')
     const text = (commentAt >= 0 ? raw.slice(0, commentAt) : raw).trim()
     if (text.length === 0) {
       continue
     }
     const tuple = TUPLE_PATTERN.exec(text)
     if (tuple) {
-      const names = (tuple[1] ?? "")
-        .split(",")
+      const names = (tuple[1] ?? '')
+        .split(',')
         .map((part) => part.trim())
         .filter((part) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(part))
       if (names.length > 0) {
@@ -123,11 +123,11 @@ export function breakpointLineKinds(
   const kinds = new Map<number, BreakpointLineKind>()
   for (const line of breakpoints) {
     if (anchored.has(line)) {
-      kinds.set(line, "call")
+      kinds.set(line, 'call')
     } else if (assignments.has(line)) {
-      kinds.set(line, "assign")
+      kinds.set(line, 'assign')
     } else {
-      kinds.set(line, "none")
+      kinds.set(line, 'none')
     }
   }
   return kinds
@@ -141,9 +141,9 @@ interface CallFrame {
 }
 
 type ParsedGeneratedName =
-  | { readonly kind: "global"; readonly name: string }
+  | { readonly kind: 'global'; readonly name: string }
   | {
-      readonly kind: "local"
+      readonly kind: 'local'
       readonly frames: readonly CallFrame[]
       /** The function that owns the local (the leaf segment's function). */
       readonly fn: string
@@ -169,11 +169,11 @@ const IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/
  */
 function parseGeneratedName(generatedName: string): ParsedGeneratedName | null {
   const segments = generatedName
-    .split("|")
+    .split('|')
     .map((segment) => (segment.startsWith(GEN_PREFIX) ? segment.slice(GEN_PREFIX.length) : segment))
-  const leafSegment = segments[segments.length - 1] ?? ""
+  const leafSegment = segments[segments.length - 1] ?? ''
   if (segments.length === 1 && IDENTIFIER_PATTERN.test(leafSegment)) {
-    return { kind: "global", name: leafSegment }
+    return { kind: 'global', name: leafSegment }
   }
   const leaf = LEAF_PATTERN.exec(leafSegment)
   // The local must be a real Pine identifier; a generated holder like
@@ -189,7 +189,7 @@ function parseGeneratedName(generatedName: string): ParsedGeneratedName | null {
     }
     frames.push({ fn: frame[1], line: Number(frame[2]), col: Number(frame[3]) })
   }
-  return { kind: "local", frames, fn: leaf[1], local: leaf[2] }
+  return { kind: 'local', frames, fn: leaf[1], local: leaf[2] }
 }
 
 export function displayVariableName(generatedName: string): string {
@@ -199,7 +199,7 @@ export function displayVariableName(generatedName: string): string {
     // Keep the raw name rather than inventing a mapping.
     return generatedName
   }
-  if (parsed.kind === "global") {
+  if (parsed.kind === 'global') {
     return parsed.name
   }
   // The call chain is the identity of this instantiation: the same
@@ -213,7 +213,7 @@ export function displayVariableName(generatedName: string): string {
     parts.push(parsed.fn)
   }
   parts.push(parsed.local)
-  return parts.join(" → ")
+  return parts.join(' → ')
 }
 
 function isInspectable(generatedName: string): boolean {
@@ -221,20 +221,20 @@ function isInspectable(generatedName: string): boolean {
   if (!parsed) {
     return false
   }
-  return parsed.kind !== "global" || !BUILTIN_NAMES.has(parsed.name)
+  return parsed.kind !== 'global' || !BUILTIN_NAMES.has(parsed.name)
 }
 
 function serializeValue(value: unknown): number | string | boolean | null {
   if (value === null || value === undefined) {
     return null
   }
-  if (typeof value === "number") {
+  if (typeof value === 'number') {
     return Number.isFinite(value) ? value : null
   }
-  if (typeof value === "boolean" || typeof value === "string") {
+  if (typeof value === 'boolean' || typeof value === 'string') {
     return value
   }
-  if (typeof value === "object") {
+  if (typeof value === 'object') {
     const primitive = (value as { valueOf(): unknown }).valueOf()
     if (primitive !== value) {
       return serializeValue(primitive)
@@ -247,7 +247,7 @@ class HaltSignal extends Error {
   readonly halt: PineDebugHaltView
 
   constructor(halt: PineDebugHaltView) {
-    super("debug halt")
+    super('debug halt')
     this.halt = halt
   }
 }
@@ -296,7 +296,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
       meta: undefined,
       inputs: [],
       properties: [],
-      errors: [exceptionError("parse", compiledAttempt.error)],
+      errors: [exceptionError('parse', compiledAttempt.error)],
       warnings: [],
       halt: null,
       completedBar: -1,
@@ -312,7 +312,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     compiled,
     request.properties,
   )
-  if (compiled.errors.some((error) => error.severity === "error")) {
+  if (compiled.errors.some((error) => error.severity === 'error')) {
     return emptyDebugResult(compiled, startedAt, compiled.errors.map(toErrorView), propertyViews)
   }
   if (candles.length === 0) {
@@ -338,12 +338,12 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     return emptyDebugResult(
       compiled,
       startedAt,
-      [exceptionError("transpile", lowAttempt.error)],
+      [exceptionError('transpile', lowAttempt.error)],
       propertyViews,
     )
   }
   const js: string = lowAttempt.value.js
-  const profile: CompileResult["profile"] = lowAttempt.value.profile
+  const profile: CompileResult['profile'] = lowAttempt.value.profile
 
   const kinds = breakpointLineKinds(request.source, js, debugRequest.breakpoints)
   const callLines = new Set<number>()
@@ -351,9 +351,9 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
   const assignments = assignedVariablesByLine(request.source)
   for (const line of debugRequest.breakpoints) {
     const kind = kinds.get(line)
-    if (kind === "call") {
+    if (kind === 'call') {
       callLines.add(line)
-    } else if (kind === "assign") {
+    } else if (kind === 'assign') {
       for (const name of assignments.get(line) ?? []) {
         const genName = `${GEN_PREFIX}${name}`
         if (!assignLineByGenName.has(genName)) {
@@ -366,11 +366,11 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
   const fromBar = debugRequest.fromBar ?? 0
   const lastBar = candles.length - 1
   const limit =
-    debugRequest.mode === "bar"
+    debugRequest.mode === 'bar'
       ? Math.max(0, Math.min(debugRequest.targetBar ?? lastBar, lastBar))
       : lastBar
   /** In "bar" mode breakpoints arm on this bar only; -1 = every bar. */
-  const armBar = debugRequest.mode === "bar" ? limit : -1
+  const armBar = debugRequest.mode === 'bar' ? limit : -1
 
   // The low-level context, set up the way Session.runHistoryOnce sets
   // up its own (chart info, overrides, dataset extent, chart-ahead).
@@ -522,7 +522,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
     return emptyDebugResult(
       compiled,
       startedAt,
-      [exceptionError("transpile", execAttempt.error)],
+      [exceptionError('transpile', execAttempt.error)],
       propertyViews,
     )
   }
@@ -552,7 +552,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
         exec()
       }
       completedBar = bar
-      if (debugRequest.mode === "bar" && bar === limit) {
+      if (debugRequest.mode === 'bar' && bar === limit) {
         // End-of-bar halt: the bar executed fully; inspect before the
         // bar is finalised, while `get(0)` still reads this bar.
         halt = snapshot(null, false)
@@ -565,7 +565,7 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
       halt = error.halt
     } else {
       errors.push({
-        ...exceptionError("runtime", error),
+        ...exceptionError('runtime', error),
         bar: ctx.currentBarIndex,
       })
     }

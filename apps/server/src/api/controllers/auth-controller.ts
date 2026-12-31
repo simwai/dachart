@@ -1,22 +1,22 @@
-import { err, ok } from "super-result"
-import { type Result } from "super-result"
+import { err, ok } from 'super-result'
+import { type Result } from 'super-result'
 import {
   passwordResetConfirmSchema,
   passwordResetRequestSchema,
-} from "@dachart/shared/api-types.js"
-import { validateEmail } from "../../auth/auth-service.js"
-import { HttpProblem } from "../../http-problem.js"
-import { readRefreshCookie, withClearedRefreshCookie, withRefreshCookie } from "../auth-guards.js"
-import { jsonResponse, problemResponse } from "../http-problem.js"
-import { readAuthRequest } from "../request-readers.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
-import { Get } from "../routing/get.js"
-import { Post } from "../routing/post.js"
-import { authToWire, shareBaseUrl, userToWire } from "../wire-mappers.js"
+} from '@dachart/shared/api-types.js'
+import { validateEmail } from '../../auth/auth-service.js'
+import { HttpProblem } from '../../http-problem.js'
+import { readRefreshCookie, withClearedRefreshCookie, withRefreshCookie } from '../auth-guards.js'
+import { jsonResponse, problemResponse } from '../http-problem.js'
+import { readAuthRequest } from '../request-readers.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
+import { Get } from '../routing/get.js'
+import { Post } from '../routing/post.js'
+import { authToWire, shareBaseUrl, userToWire } from '../wire-mappers.js'
 
 export class AuthController {
-  @Post("/api/v1/auth/login", { auth: "public" })
+  @Post('/api/v1/auth/login', { auth: 'public' })
   async loginPost(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const bodyResult = await route.jsonBody()
     if (!bodyResult.ok) {
@@ -40,7 +40,7 @@ export class AuthController {
     )
   }
 
-  @Post("/api/v1/auth/logout", { auth: "public" })
+  @Post('/api/v1/auth/logout', { auth: 'public' })
   async logoutPost(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const refreshToken = readRefreshCookie(route.context)
     if (refreshToken !== undefined) {
@@ -49,7 +49,7 @@ export class AuthController {
     return ok(withClearedRefreshCookie(new Response(null, { status: 204 })))
   }
 
-  @Get("/api/v1/auth/me", { auth: "user" })
+  @Get('/api/v1/auth/me', { auth: 'user' })
   async meGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const userIdResult = await route.userId()
     if (!userIdResult.ok) {
@@ -63,7 +63,7 @@ export class AuthController {
     return ok(jsonResponse(200, userToWire(result.value)))
   }
 
-  @Post("/api/v1/auth/password-reset/confirm", { auth: "public" })
+  @Post('/api/v1/auth/password-reset/confirm', { auth: 'public' })
   async passwordResetConfirmPost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -76,7 +76,7 @@ export class AuthController {
     const parsed = passwordResetConfirmSchema.safeParse(body)
     if (!parsed.success) {
       return err(
-        new HttpProblem(400, "Invalid Body", "Expected a JSON object with a token and a password."),
+        new HttpProblem(400, 'Invalid Body', 'Expected a JSON object with a token and a password.'),
       )
     }
     const result = await ctx.deps.passwordResetService.confirmReset(
@@ -93,7 +93,7 @@ export class AuthController {
   // address is malformed, or the rate limit has quietly stopped the
   // work: anything else would turn this endpoint into an account
   // oracle. Only a body that is not even the right shape is a 400.
-  @Post("/api/v1/auth/password-reset/request", { auth: "public" })
+  @Post('/api/v1/auth/password-reset/request', { auth: 'public' })
   async passwordResetRequestPost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -106,7 +106,7 @@ export class AuthController {
     const body = bodyResult.value
     const parsed = passwordResetRequestSchema.safeParse(body)
     if (!parsed.success) {
-      return err(new HttpProblem(400, "Invalid Body", "Expected a JSON object with an email."))
+      return err(new HttpProblem(400, 'Invalid Body', 'Expected a JSON object with an email.'))
     }
     const nowSeconds = Math.floor(Date.now() / 1000)
     if (
@@ -118,7 +118,7 @@ export class AuthController {
     return ok(jsonResponse(202, { accepted: true }))
   }
 
-  @Post("/api/v1/auth/refresh", { auth: "public" })
+  @Post('/api/v1/auth/refresh', { auth: 'public' })
   async refreshPost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -132,8 +132,8 @@ export class AuthController {
             c,
             new HttpProblem(
               401,
-              "Invalid Refresh Token",
-              "The refresh session is not valid.",
+              'Invalid Refresh Token',
+              'The refresh session is not valid.',
             ).toProblem(c.req.path),
           ),
         ),
@@ -153,7 +153,7 @@ export class AuthController {
     )
   }
 
-  @Post("/api/v1/auth/register", { auth: "public" })
+  @Post('/api/v1/auth/register', { auth: 'public' })
   async registerPost(
     ctx: RouteContext,
     route: RouteRequest,

@@ -1,15 +1,15 @@
-import { defineStore } from "pinia"
-import { ref } from "vue"
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
 
-import { stockScoreResponseSchema } from "@dachart/shared/api-types.js"
-import { type StockScoreResponse } from "@dachart/shared/stock-score-response.js"
-import { getJson } from "../api/http-client"
+import { stockScoreResponseSchema } from '@dachart/shared/api-types.js'
+import { type StockScoreResponse } from '@dachart/shared/stock-score-response.js'
+import { getJson } from '../api/http-client'
 
 // The fundamentals store's pattern, kept separate because the score
 // is a second server retrieval with its own cache and failure state:
 // a symbol whose score failed must not mark its fundamentals failed,
 // and the panel shows the two blocks' states independently.
-export const useStockScoreStore = defineStore("stock-score", () => {
+export const useStockScoreStore = defineStore('stock-score', () => {
   const _bySymbol = ref<ReadonlyMap<string, StockScoreResponse>>(new Map())
   const _failed = ref<ReadonlySet<string>>(new Set())
   const _inFlight = new Set<string>()

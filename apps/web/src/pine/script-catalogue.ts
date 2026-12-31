@@ -7,24 +7,24 @@
 // group with no entries is not returned at all, so the modal never
 // renders an empty category.
 
-import { type ScriptView } from "@dachart/shared/script-view.js"
+import { type ScriptView } from '@dachart/shared/script-view.js'
 
-import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from "./sample-scripts"
+import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from './sample-scripts'
 
-import { scriptKindOf, type ScriptKind } from "./script-kind"
+import { scriptKindOf, type ScriptKind } from './script-kind'
 
-import { type ScriptCatalogueEntry } from "./script-catalogue-entry.js"
+import { type ScriptCatalogueEntry } from './script-catalogue-entry.js'
 
-import { type ScriptCatalogueGroup } from "./script-catalogue-group.js"
+import { type ScriptCatalogueGroup } from './script-catalogue-group.js'
 
-export type ScriptCatalogueCategory = "mine" | "builtin" | "free-pack"
+export type ScriptCatalogueCategory = 'mine' | 'builtin' | 'free-pack'
 
-const CATEGORY_ORDER: readonly ScriptCatalogueCategory[] = ["mine", "builtin", "free-pack"]
+const CATEGORY_ORDER: readonly ScriptCatalogueCategory[] = ['mine', 'builtin', 'free-pack']
 
 /** Scripts DaChart itself ships (the built-in examples and the free
  * pack's programme readings) are DaChart's own work; the pack's author
  * ports name their author in the shipped title instead. */
-const OWN_AUTHOR = "DaChart"
+const OWN_AUTHOR = 'DaChart'
 
 const TRAILING_AUTHOR = /^(.*?)\s*\[([^\[\]]+)\]\s*$/
 
@@ -47,7 +47,7 @@ export function buildScriptCatalogue(
 ): readonly ScriptCatalogueEntry[] {
   const mine: ScriptCatalogueEntry[] = savedScripts.map((script) => ({
     key: `mine:${script.id}`,
-    category: "mine",
+    category: 'mine',
     name: script.name,
     title: script.name,
     kind: scriptKindOf(script.source),
@@ -56,7 +56,7 @@ export function buildScriptCatalogue(
   }))
   const builtin: ScriptCatalogueEntry[] = SAMPLE_SCRIPTS.map((script) => ({
     key: `builtin:${script.id}`,
-    category: "builtin",
+    category: 'builtin',
     name: script.name,
     title: script.name,
     author: OWN_AUTHOR,
@@ -67,7 +67,7 @@ export function buildScriptCatalogue(
     const split = splitAuthorBracket(script.name)
     return {
       key: `free-pack:${script.id}`,
-      category: "free-pack",
+      category: 'free-pack',
       name: script.name,
       title: split.title,
       // A pack entry without an author bracket is one of the
@@ -103,7 +103,7 @@ export function filterScriptCatalogue(
   query: string,
 ): readonly ScriptCatalogueEntry[] {
   const needle = query.trim().toLowerCase()
-  if (needle === "") {
+  if (needle === '') {
     return entries
   }
   return entries.filter(

@@ -3,116 +3,116 @@
 // and the textarea glyph-aligned. Classification is deliberately
 // conservative: an unknown identifier is a variable, never a guess.
 
-import type { TokenKind } from "./editor-themes"
+import type { TokenKind } from './editor-themes'
 
-import { type TokenSegment } from "./token-segment"
+import { type TokenSegment } from './token-segment'
 
 const KEYWORDS: ReadonlySet<string> = new Set([
-  "and",
-  "or",
-  "not",
-  "if",
-  "else",
-  "for",
-  "while",
-  "switch",
-  "break",
-  "continue",
-  "var",
-  "varip",
-  "import",
-  "export",
-  "as",
-  "method",
-  "type",
-  "enum",
-  "strategy",
-  "indicator",
-  "study",
-  "library",
+  'and',
+  'or',
+  'not',
+  'if',
+  'else',
+  'for',
+  'while',
+  'switch',
+  'break',
+  'continue',
+  'var',
+  'varip',
+  'import',
+  'export',
+  'as',
+  'method',
+  'type',
+  'enum',
+  'strategy',
+  'indicator',
+  'study',
+  'library',
 ])
 
 const TYPES: ReadonlySet<string> = new Set([
-  "int",
-  "float",
-  "bool",
-  "string",
-  "color",
-  "line",
-  "label",
-  "box",
-  "table",
-  "polyline",
-  "linefill",
-  "array",
-  "matrix",
-  "map",
-  "series",
-  "simple",
-  "const",
+  'int',
+  'float',
+  'bool',
+  'string',
+  'color',
+  'line',
+  'label',
+  'box',
+  'table',
+  'polyline',
+  'linefill',
+  'array',
+  'matrix',
+  'map',
+  'series',
+  'simple',
+  'const',
 ])
 
-const CONSTANTS: ReadonlySet<string> = new Set(["true", "false", "na"])
+const CONSTANTS: ReadonlySet<string> = new Set(['true', 'false', 'na'])
 
 /** Namespaces whose members are engine builtins (ta.ema, math.abs, ...). */
 const NAMESPACES: ReadonlySet<string> = new Set([
-  "ta",
-  "math",
-  "str",
-  "array",
-  "matrix",
-  "map",
-  "strategy",
-  "request",
-  "input",
-  "color",
-  "dayofweek",
-  "dayofmonth",
-  "barstate",
-  "syminfo",
-  "timeframe",
-  "chart",
-  "extend",
-  "xloc",
-  "yloc",
-  "size",
-  "text",
-  "font",
-  "shape",
-  "location",
-  "display",
-  "format",
-  "order",
-  "currency",
-  "adjustment",
-  "backadjustment",
-  "settlement_as_close",
-  "dividends",
-  "splits",
-  "earnings",
+  'ta',
+  'math',
+  'str',
+  'array',
+  'matrix',
+  'map',
+  'strategy',
+  'request',
+  'input',
+  'color',
+  'dayofweek',
+  'dayofmonth',
+  'barstate',
+  'syminfo',
+  'timeframe',
+  'chart',
+  'extend',
+  'xloc',
+  'yloc',
+  'size',
+  'text',
+  'font',
+  'shape',
+  'location',
+  'display',
+  'format',
+  'order',
+  'currency',
+  'adjustment',
+  'backadjustment',
+  'settlement_as_close',
+  'dividends',
+  'splits',
+  'earnings',
 ])
 
 const OPERATORS: readonly string[] = [
-  "==",
-  "!=",
-  "<=",
-  ">=",
-  "=>",
-  "+=",
-  "-=",
-  "*=",
-  "/=",
-  "%=",
-  "+",
-  "-",
-  "*",
-  "/",
-  "%",
-  "=",
-  "<",
-  ">",
-  "?",
-  ":",
+  '==',
+  '!=',
+  '<=',
+  '>=',
+  '=>',
+  '+=',
+  '-=',
+  '*=',
+  '/=',
+  '%=',
+  '+',
+  '-',
+  '*',
+  '/',
+  '%',
+  '=',
+  '<',
+  '>',
+  '?',
+  ':',
 ]
 
 function isWordChar(ch: string): boolean {
@@ -140,22 +140,22 @@ export function tokenizePine(source: string): TokenSegment[] {
   let i = 0
   const n = source.length
   while (i < n) {
-    const ch = source[i] ?? ""
-    const next = source[i + 1] ?? ""
+    const ch = source[i] ?? ''
+    const next = source[i + 1] ?? ''
 
-    if (ch === "/" && next === "/") {
+    if (ch === '/' && next === '/') {
       let j = i
-      while (j < n && source[j] !== "\n") {
+      while (j < n && source[j] !== '\n') {
         j += 1
       }
-      push(source.slice(i, j), "comment")
+      push(source.slice(i, j), 'comment')
       i = j
       continue
     }
-    if (ch === "/" && next === "*") {
-      const end = source.indexOf("*/", i + 2)
+    if (ch === '/' && next === '*') {
+      const end = source.indexOf('*/', i + 2)
       const j = end === -1 ? n : end + 2
-      push(source.slice(i, j), "comment")
+      push(source.slice(i, j), 'comment')
       i = j
       continue
     }
@@ -163,106 +163,106 @@ export function tokenizePine(source: string): TokenSegment[] {
     if (ch === '"') {
       let j = i + 1
       while (j < n) {
-        const c = source[j] ?? ""
-        if (c === "\\") {
+        const c = source[j] ?? ''
+        if (c === '\\') {
           j += 2
           continue
         }
-        if (c === '"' || c === "\n") {
+        if (c === '"' || c === '\n') {
           j += c === '"' ? 1 : 0
           break
         }
         j += 1
       }
-      push(source.slice(i, j), "string")
+      push(source.slice(i, j), 'string')
       i = j
       continue
     }
 
-    if (ch === "#" && /[0-9A-Fa-f]/.test(next)) {
+    if (ch === '#' && /[0-9A-Fa-f]/.test(next)) {
       let j = i + 1
-      while (j < n && /[0-9A-Fa-f]/.test(source[j] ?? "")) {
+      while (j < n && /[0-9A-Fa-f]/.test(source[j] ?? '')) {
         j += 1
       }
-      push(source.slice(i, j), "constant")
+      push(source.slice(i, j), 'constant')
       i = j
       continue
     }
 
     if (isDigit(ch)) {
       let j = i
-      while (j < n && /[0-9_]/.test(source[j] ?? "")) {
+      while (j < n && /[0-9_]/.test(source[j] ?? '')) {
         j += 1
       }
-      if (source[j] === "." && isDigit(source[j + 1] ?? "")) {
+      if (source[j] === '.' && isDigit(source[j + 1] ?? '')) {
         j += 1
-        while (j < n && /[0-9_]/.test(source[j] ?? "")) {
+        while (j < n && /[0-9_]/.test(source[j] ?? '')) {
           j += 1
         }
       }
-      if (source[j] === "e" || source[j] === "E") {
+      if (source[j] === 'e' || source[j] === 'E') {
         let k = j + 1
-        if (source[k] === "+" || source[k] === "-") {
+        if (source[k] === '+' || source[k] === '-') {
           k += 1
         }
-        if (isDigit(source[k] ?? "")) {
-          while (k < n && /[0-9_]/.test(source[k] ?? "")) {
+        if (isDigit(source[k] ?? '')) {
+          while (k < n && /[0-9_]/.test(source[k] ?? '')) {
             k += 1
           }
           j = k
         }
       }
-      push(source.slice(i, j), "number")
+      push(source.slice(i, j), 'number')
       i = j
       continue
     }
 
     if (/[A-Za-z_]/.test(ch)) {
       let j = i
-      while (j < n && isWordChar(source[j] ?? "")) {
+      while (j < n && isWordChar(source[j] ?? '')) {
         j += 1
       }
       const word = source.slice(i, j)
       if (KEYWORDS.has(word)) {
-        push(word, "keyword")
+        push(word, 'keyword')
         i = j
         continue
       }
       if (CONSTANTS.has(word)) {
-        push(word, "constant")
+        push(word, 'constant')
         i = j
         continue
       }
-      if (source[j] === "." && /[A-Za-z_]/.test(source[j + 1] ?? "")) {
+      if (source[j] === '.' && /[A-Za-z_]/.test(source[j + 1] ?? '')) {
         let k = j + 1
-        while (k < n && isWordChar(source[k] ?? "")) {
+        while (k < n && isWordChar(source[k] ?? '')) {
           k += 1
         }
         const member = source.slice(j + 1, k)
         const isNamespace = NAMESPACES.has(word) || TYPES.has(word)
-        push(word, isNamespace ? "builtin" : "variable")
-        push(".", "punctuation")
-        if (source[k] === "(") {
-          push(member, "function")
-        } else if (word === "color") {
-          push(member, "constant")
+        push(word, isNamespace ? 'builtin' : 'variable')
+        push('.', 'punctuation')
+        if (source[k] === '(') {
+          push(member, 'function')
+        } else if (word === 'color') {
+          push(member, 'constant')
         } else {
-          push(member, "builtin")
+          push(member, 'builtin')
         }
         i = k
         continue
       }
       if (TYPES.has(word)) {
-        push(word, "type")
+        push(word, 'type')
         i = j
         continue
       }
-      if (source[j] === "(") {
-        push(word, "function")
+      if (source[j] === '(') {
+        push(word, 'function')
         i = j
         continue
       }
-      push(word, "variable")
+      push(word, 'variable')
       i = j
       continue
     }
@@ -270,18 +270,18 @@ export function tokenizePine(source: string): TokenSegment[] {
     // OPERATORS is ordered longest-first, so find prefers `==` over `=`.
     const operator = OPERATORS.find((op) => source.startsWith(op, i))
     if (operator) {
-      push(operator, "operator")
+      push(operator, 'operator')
       i += operator.length
       continue
     }
 
-    if ("()[],;.".includes(ch)) {
-      push(ch, "punctuation")
+    if ('()[],;.'.includes(ch)) {
+      push(ch, 'punctuation')
       i += 1
       continue
     }
 
-    push(ch, "plain")
+    push(ch, 'plain')
     i += 1
   }
   return segments

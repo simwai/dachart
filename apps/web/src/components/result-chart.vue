@@ -16,14 +16,14 @@ import {
   type Time,
   type UTCTimestamp,
   type WhitespaceData,
-} from "lightweight-charts"
-import { onMounted, onUnmounted, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from 'lightweight-charts'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { Candle } from "@dachart/shared/candle.js"
-import type { ResultTrade } from "@dachart/shared/results.js"
-import { type SeriesPlotView } from "@dachart/shared/series-plot-view.js"
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
+import type { Candle } from '@dachart/shared/candle.js'
+import type { ResultTrade } from '@dachart/shared/results.js'
+import { type SeriesPlotView } from '@dachart/shared/series-plot-view.js'
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../chart-theme'
 
 interface Props {
   candles: readonly Candle[]
@@ -37,12 +37,12 @@ const props = withDefaults(defineProps<Props>(), { height: 320 })
 
 const { t } = useI18n()
 
-const FALLBACK_COLORS: readonly string[] = ["#9a8ac6", "#7d9fc4", "#c4a97d", "#5ca89d"]
+const FALLBACK_COLORS: readonly string[] = ['#9a8ac6', '#7d9fc4', '#c4a97d', '#5ca89d']
 
 const container = ref<HTMLDivElement | undefined>(undefined)
 let _chart: IChartApi | undefined
-let _series: ISeriesApi<"Candlestick"> | undefined
-let _lineApis: ISeriesApi<"Line">[] = []
+let _series: ISeriesApi<'Candlestick'> | undefined
+let _lineApis: ISeriesApi<'Line'>[] = []
 let _markersPlugin: ISeriesMarkersPluginApi<Time> | undefined
 let _resizeObserver: ResizeObserver | undefined
 
@@ -78,7 +78,7 @@ function applyAll(): void {
   for (const plot of props.plots) {
     for (const line of plot.lines) {
       const api = _chart.addSeries(LineSeries, {
-        color: line.color ?? FALLBACK_COLORS[colorIndex % FALLBACK_COLORS.length] ?? "#9a8ac6",
+        color: line.color ?? FALLBACK_COLORS[colorIndex % FALLBACK_COLORS.length] ?? '#9a8ac6',
         lineWidth: 1,
         priceLineVisible: false,
         lastValueVisible: false,
@@ -93,7 +93,7 @@ function applyAll(): void {
     for (const band of plot.bands) {
       for (const edge of [band.upper, band.lower]) {
         const api = _chart.addSeries(LineSeries, {
-          color: band.color ?? FALLBACK_COLORS[colorIndex % FALLBACK_COLORS.length] ?? "#9a8ac6",
+          color: band.color ?? FALLBACK_COLORS[colorIndex % FALLBACK_COLORS.length] ?? '#9a8ac6',
           lineWidth: 1,
           lineStyle: 2,
           priceLineVisible: false,
@@ -112,23 +112,23 @@ function applyAll(): void {
   }
   const markers: SeriesMarker<Time>[] = []
   for (const trade of props.trades) {
-    const long = trade.direction === "long"
+    const long = trade.direction === 'long'
     markers.push({
       time: Math.floor(trade.entryTimeMs / 1000) as UTCTimestamp,
-      position: long ? "belowBar" : "aboveBar",
-      shape: long ? "arrowUp" : "arrowDown",
+      position: long ? 'belowBar' : 'aboveBar',
+      shape: long ? 'arrowUp' : 'arrowDown',
       color: long ? CHART_THEME.up : CHART_THEME.down,
       text:
         trade.rMultiple === undefined
-          ? t("tester.chart.entry")
-          : t("tester.chart.entryWithR", { r: trade.rMultiple.toFixed(2) }),
+          ? t('tester.chart.entry')
+          : t('tester.chart.entryWithR', { r: trade.rMultiple.toFixed(2) }),
     })
     markers.push({
       time: Math.floor(trade.exitTimeMs / 1000) as UTCTimestamp,
-      position: long ? "aboveBar" : "belowBar",
-      shape: long ? "arrowDown" : "arrowUp",
+      position: long ? 'aboveBar' : 'belowBar',
+      shape: long ? 'arrowDown' : 'arrowUp',
       color: long ? CHART_THEME.up : CHART_THEME.down,
-      text: trade.exitReason ?? t("tester.chart.exit"),
+      text: trade.exitReason ?? t('tester.chart.exit'),
     })
   }
   for (const plot of props.plots) {
@@ -136,14 +136,14 @@ function applyAll(): void {
       markers.push({
         time: Math.floor(marker.timeMs / 1000) as UTCTimestamp,
         position:
-          marker.position === "below"
-            ? "belowBar"
-            : marker.position === "in"
-              ? "inBar"
-              : "aboveBar",
-        shape: "circle",
-        color: marker.color ?? "#9a8ac6",
-        text: marker.text ?? "",
+          marker.position === 'below'
+            ? 'belowBar'
+            : marker.position === 'in'
+              ? 'inBar'
+              : 'aboveBar',
+        shape: 'circle',
+        color: marker.color ?? '#9a8ac6',
+        text: marker.text ?? '',
       })
     }
   }

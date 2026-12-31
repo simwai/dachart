@@ -1,19 +1,19 @@
-import { timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { type Candle } from "@dachart/shared/candle.js"
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type Candle } from '@dachart/shared/candle.js'
 import {
   appTimeframeForPine,
   appSymbolForRequest,
   hostSeriesLimit,
   completedBarsOnly,
-} from "@dachart/shared/pine-host-data.js"
-import { type MissingSecurityRequest } from "@dachart/shared/missing-security-request.js"
-import { type PineHostData } from "@dachart/shared/pine-host-data-interface.js"
-import { type PineHostSecurity } from "@dachart/shared/pine-host-security.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { CRYPTO_PAIR_SUFFIXES } from "./pine-host-data.js"
-import { type PineHostCandleSource } from "./pine-host-candle-source.js"
-import { type PineHostChartContext } from "./pine-host-chart-context.js"
-import { from } from "super-result"
+} from '@dachart/shared/pine-host-data.js'
+import { type MissingSecurityRequest } from '@dachart/shared/missing-security-request.js'
+import { type PineHostData } from '@dachart/shared/pine-host-data-interface.js'
+import { type PineHostSecurity } from '@dachart/shared/pine-host-security.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { CRYPTO_PAIR_SUFFIXES } from './pine-host-data.js'
+import { type PineHostCandleSource } from './pine-host-candle-source.js'
+import { type PineHostChartContext } from './pine-host-chart-context.js'
+import { from } from 'super-result'
 
 function looksLikeCryptoPair(appSymbol: string): boolean {
   return CRYPTO_PAIR_SUFFIXES.some((suffix) => appSymbol.endsWith(suffix))
@@ -84,18 +84,18 @@ export class PineHostDataService {
     const limit = hostSeriesLimit(chartSpanMs, step)
     const horizonEndMs = chart.lastTimeMs + (timeframeMs(chart.timeframe) ?? 0)
 
-    const chartIsStock = chart.source === undefined || chart.source === "yahoo"
+    const chartIsStock = chart.source === undefined || chart.source === 'yahoo'
     const isChartSymbol = appSymbol === chart.symbolId
-    const attempts: readonly ("crypto" | "stock")[] = isChartSymbol
-      ? [chartIsStock ? "stock" : "crypto"]
+    const attempts: readonly ('crypto' | 'stock')[] = isChartSymbol
+      ? [chartIsStock ? 'stock' : 'crypto']
       : looksLikeCryptoPair(appSymbol)
-        ? ["crypto", "stock"]
-        : ["stock", "crypto"]
+        ? ['crypto', 'stock']
+        : ['stock', 'crypto']
 
     for (const market of attempts) {
       // The store speaks Result already; from() would nest it.
       const outcome =
-        market === "crypto"
+        market === 'crypto'
           ? await this._candles.cryptoHistory(
               appSymbol,
               appTimeframe,

@@ -1,7 +1,7 @@
-import { from } from "super-result"
+import { from } from 'super-result'
 
-import { wfoRunRecordSchema } from "@dachart/shared/wfo.js"
-import { type WfoRunRecord } from "@dachart/shared/wfo-run-record.js"
+import { wfoRunRecordSchema } from '@dachart/shared/wfo.js'
+import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
 
 /**
  * Walk-forward results live in IndexedDB on this device, keyed by
@@ -10,25 +10,25 @@ import { type WfoRunRecord } from "@dachart/shared/wfo-run-record.js"
  * computed. The newest 20 results are kept; anything older is
  * evicted, and an unreadable record is dropped rather than served.
  */
-const DB_NAME = "dachart-wfo"
-const STORE_NAME = "results"
+const DB_NAME = 'dachart-wfo'
+const STORE_NAME = 'results'
 const MAX_STORED_RESULTS = 20
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, 1)
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(STORE_NAME, { keyPath: "configHash" })
+      request.result.createObjectStore(STORE_NAME, { keyPath: 'configHash' })
     }
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error("IndexedDB open failed."))
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed.'))
   })
 }
 
 function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error("IndexedDB request failed."))
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed.'))
   })
 }
 
@@ -36,7 +36,7 @@ export async function saveWfoResult(record: WfoRunRecord): Promise<void> {
   const attempt = await from(async () => {
     const db = await openDb()
     try {
-      const tx = db.transaction(STORE_NAME, "readwrite")
+      const tx = db.transaction(STORE_NAME, 'readwrite')
       const store = tx.objectStore(STORE_NAME)
       await requestToPromise(store.put(record))
       const all = await requestToPromise(store.getAll())
@@ -108,7 +108,7 @@ export async function deleteWfoResult(configHash: string): Promise<void> {
     const db = await openDb()
     try {
       await requestToPromise(
-        db.transaction(STORE_NAME, "readwrite").objectStore(STORE_NAME).delete(configHash),
+        db.transaction(STORE_NAME, 'readwrite').objectStore(STORE_NAME).delete(configHash),
       )
     } finally {
       db.close()

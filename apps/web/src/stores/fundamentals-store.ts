@@ -1,9 +1,9 @@
-import { defineStore } from "pinia"
-import { ref } from "vue"
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
 
-import { stockFundamentalsResponseSchema } from "@dachart/shared/api-types.js"
-import { type StockFundamentalsResponse } from "@dachart/shared/stock-fundamentals-response.js"
-import { getJson } from "../api/http-client"
+import { stockFundamentalsResponseSchema } from '@dachart/shared/api-types.js'
+import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.js'
+import { getJson } from '../api/http-client'
 
 // One entry per symbol for the session: the server already caches a
 // retrieval for a quarter hour, and fundamentals move slowly enough
@@ -12,7 +12,7 @@ import { getJson } from "../api/http-client"
 // down source is not re-asked on every pane switch -- but they are
 // kept apart from the data, so the panel can say "unavailable"
 // instead of rendering an empty block.
-export const useFundamentalsStore = defineStore("fundamentals", () => {
+export const useFundamentalsStore = defineStore('fundamentals', () => {
   const _bySymbol = ref<ReadonlyMap<string, StockFundamentalsResponse>>(new Map())
   const _failed = ref<ReadonlySet<string>>(new Set())
   const _inFlight = new Set<string>()

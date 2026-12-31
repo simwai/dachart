@@ -1,10 +1,10 @@
-import { type AnalystConsensusResult } from "./analyst-consensus-result.js"
-import { type ModelValueResult } from "./model-value-result.js"
-import { type StockScoreResult } from "./stock-score-result.js"
+import { type AnalystConsensusResult } from './analyst-consensus-result.js'
+import { type ModelValueResult } from './model-value-result.js'
+import { type StockScoreResult } from './stock-score-result.js'
 
 export interface StockScoreResponse {
   readonly symbolId: string
-  readonly source: "yahoo"
+  readonly source: 'yahoo'
   readonly fetchedAt: string
   readonly currency: string | null
   readonly price: number | null

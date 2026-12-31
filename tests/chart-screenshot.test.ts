@@ -1,13 +1,13 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
 import {
   brandMarkLayout,
   screenshotFilename,
   stackScreenshotGeometry,
-} from "../apps/web/src/chart-screenshot.js"
+} from '../apps/web/src/chart-screenshot.js'
 
-describe("stackScreenshotGeometry", () => {
-  it("stacks canvases top to bottom in input order", () => {
+describe('stackScreenshotGeometry', () => {
+  it('stacks canvases top to bottom in input order', () => {
     const geometry = stackScreenshotGeometry([
       { width: 800, height: 340 },
       { width: 820, height: 150 },
@@ -22,7 +22,7 @@ describe("stackScreenshotGeometry", () => {
     ])
   })
 
-  it("takes the width from the widest canvas, never the first", () => {
+  it('takes the width from the widest canvas, never the first', () => {
     const geometry = stackScreenshotGeometry([
       { width: 760, height: 300 },
       { width: 800, height: 120 },
@@ -31,11 +31,11 @@ describe("stackScreenshotGeometry", () => {
     expect(geometry.height).toBe(420)
   })
 
-  it("is empty for no canvases", () => {
+  it('is empty for no canvases', () => {
     expect(stackScreenshotGeometry([])).toEqual({ width: 0, height: 0, offsets: [] })
   })
 
-  it("keeps a single canvas at the origin at its own size", () => {
+  it('keeps a single canvas at the origin at its own size', () => {
     expect(stackScreenshotGeometry([{ width: 640, height: 480 }])).toEqual({
       width: 640,
       height: 480,
@@ -44,7 +44,7 @@ describe("stackScreenshotGeometry", () => {
   })
 })
 
-describe("brandMarkLayout", () => {
+describe('brandMarkLayout', () => {
   const brand = { pixelRatio: 2 }
 
   it("anchors the brand at the main canvas's bottom-left, above the time axis", () => {
@@ -64,7 +64,7 @@ describe("brandMarkLayout", () => {
     })
   })
 
-  it("follows the main canvas when a sub-pane stacks above it", () => {
+  it('follows the main canvas when a sub-pane stacks above it', () => {
     const sizes = [
       { width: 820, height: 150 },
       { width: 800, height: 340 },
@@ -75,21 +75,21 @@ describe("brandMarkLayout", () => {
     expect(layout?.x).toBe(20)
   })
 
-  it("is undefined when the main canvas is not in the stack", () => {
+  it('is undefined when the main canvas is not in the stack', () => {
     const sizes = [{ width: 800, height: 340 }]
     const geometry = stackScreenshotGeometry(sizes)
     expect(brandMarkLayout(geometry, sizes, { ...brand, mainIndex: 3 })).toBeUndefined()
   })
 })
 
-describe("screenshotFilename", () => {
-  it("names the file symbol, timeframe and a zero-padded local stamp", () => {
+describe('screenshotFilename', () => {
+  it('names the file symbol, timeframe and a zero-padded local stamp', () => {
     const now = new Date(2026, 11, 28, 7, 5, 30)
-    expect(screenshotFilename("BTCUSDT", "4h", now)).toBe("BTCUSDT-4h-20261228-0705.png")
+    expect(screenshotFilename('BTCUSDT', '4h', now)).toBe('BTCUSDT-4h-20261228-0705.png')
   })
 
-  it("pads single-digit months and days", () => {
+  it('pads single-digit months and days', () => {
     const now = new Date(2027, 0, 3, 19, 45, 0)
-    expect(screenshotFilename("ETHUSDT", "1d", now)).toBe("ETHUSDT-1d-20270103-1945.png")
+    expect(screenshotFilename('ETHUSDT', '1d', now)).toBe('ETHUSDT-1d-20270103-1945.png')
   })
 })

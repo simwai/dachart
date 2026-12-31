@@ -1,23 +1,23 @@
-import { err, ok } from "super-result"
-import { type Result } from "super-result"
-import { type ApiTokenView } from "@dachart/shared/api-token-view.js"
-import { type CreateApiTokenResponse } from "@dachart/shared/create-api-token-response.js"
-import { createApiTokenRequestSchema } from "@dachart/shared/results.js"
-import { HttpProblem } from "../../http-problem.js"
-import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
-import { Delete } from "../routing/delete.js"
-import { Get } from "../routing/get.js"
-import { Post } from "../routing/post.js"
+import { err, ok } from 'super-result'
+import { type Result } from 'super-result'
+import { type ApiTokenView } from '@dachart/shared/api-token-view.js'
+import { type CreateApiTokenResponse } from '@dachart/shared/create-api-token-response.js'
+import { createApiTokenRequestSchema } from '@dachart/shared/results.js'
+import { HttpProblem } from '../../http-problem.js'
+import { jsonResponse, notFoundProblem } from '../http-problem.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
+import { Delete } from '../routing/delete.js'
+import { Get } from '../routing/get.js'
+import { Post } from '../routing/post.js'
 
 export class ApiTokensController {
-  @Delete("/api/v1/api-tokens/:id", { auth: "user" })
+  @Delete('/api/v1/api-tokens/:id', { auth: 'user' })
   async apiTokenDelete(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const tokenId = route.pathId("id")
+    const tokenId = route.pathId('id')
     if (tokenId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -33,7 +33,7 @@ export class ApiTokensController {
     return ok(new Response(null, { status: 204 }))
   }
 
-  @Get("/api/v1/api-tokens", { auth: "user" })
+  @Get('/api/v1/api-tokens', { auth: 'user' })
   async apiTokensGet(
     ctx: RouteContext,
     route: RouteRequest,
@@ -49,7 +49,7 @@ export class ApiTokensController {
 
   // Token management is session-only: an API token can use the routes
   // below, but it can never mint or revoke credentials.
-  @Post("/api/v1/api-tokens", { auth: "user" })
+  @Post('/api/v1/api-tokens', { auth: 'user' })
   async apiTokensPost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -65,7 +65,7 @@ export class ApiTokensController {
     }
     const parsed = createApiTokenRequestSchema.safeParse(bodyResult.value)
     if (!parsed.success) {
-      return err(new HttpProblem(400, "Invalid Body", "Expected a JSON object with a token name."))
+      return err(new HttpProblem(400, 'Invalid Body', 'Expected a JSON object with a token name.'))
     }
     const result = await ctx.deps.apiTokenService.create(userId, parsed.data.name)
     if (!result.ok) {

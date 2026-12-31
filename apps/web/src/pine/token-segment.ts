@@ -1,4 +1,4 @@
-import type { TokenKind } from "./editor-themes"
+import type { TokenKind } from './editor-themes'
 
 export interface TokenSegment {
   readonly text: string

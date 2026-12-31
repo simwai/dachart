@@ -23,26 +23,26 @@ import {
   PhTray,
   PhUserPlus,
   PhX,
-} from "@phosphor-icons/vue"
-import { computed, onMounted, onUnmounted, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { FUNDING_SOURCES, timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { type SymbolRef } from "@dachart/shared/candle-schemas.js"
-import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "@dachart/shared/pine.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
-import { type PineTradeView } from "@dachart/shared/pine-trade-view.js"
+import { FUNDING_SOURCES, timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type SymbolRef } from '@dachart/shared/candle-schemas.js'
+import { PINE_PROTOCOL_VERSION, toPineTimeframe } from '@dachart/shared/pine.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
 import {
   resolveTesterWindow,
   testerDataBounds,
   type TesterRangeSelection,
-} from "@dachart/shared/tester-range.js"
+} from '@dachart/shared/tester-range.js'
 import {
   toPropertyOverrideRecord,
   type TesterProperties,
-} from "@dachart/shared/tester-properties.js"
-import type { WfoConfig, WfoResultSummary } from "@dachart/shared/wfo.js"
+} from '@dachart/shared/tester-properties.js'
+import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
 import {
   gridColumns,
   LEGACY_STUDY_ID,
@@ -50,45 +50,45 @@ import {
   studiesOfPane,
   type PaneState,
   type PaneStudyInstance,
-} from "@dachart/shared/layout.js"
-import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
-import brandMarkUrl from "../assets/dachart-mark.svg"
-import AppButton from "../components/app-button.vue"
+} from '@dachart/shared/layout.js'
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+import brandMarkUrl from '../assets/dachart-mark.svg'
+import AppButton from '../components/app-button.vue'
 import BottomPanel, {
   type BottomPanelEntry,
   type TablesPanelEntry,
   type TesterPanelEntry,
-} from "../components/bottom-panel.vue"
-import ChartPane from "../components/chart-pane.vue"
-import FeedbackDialog from "../components/feedback-dialog.vue"
-import LayoutBar from "../components/layout-bar.vue"
-import PineEditor from "../components/pine-editor.vue"
-import TickerRow from "../components/ticker-row.vue"
-import WatchlistPanel from "../components/watchlist-panel.vue"
-import { useFullscreen } from "../composables/use-fullscreen"
-import { useLayoutMode } from "../composables/use-layout-mode"
-import { usePendingView } from "../composables/use-pending-view"
-import { importGuestWorkspace } from "../guest/guest-migration"
-import AlertsView from "./alerts-view.vue"
-import PaperView from "./paper-view.vue"
-import DocsView from "./docs-view.vue"
-import FeedbackInboxView from "./feedback-inbox-view.vue"
-import McpView from "./mcp-view.vue"
-import ResultsView from "./results-view.vue"
-import { closedRunCandles } from "../pine/replay"
-import { runPaneStudies } from "../pine/run-pane-studies"
-import { collectTableTabs } from "../pine/table-grid"
-import { testerCoverage, testerLoadTargetMs } from "../pine/tester-full-history"
-import { type FullHistoryResult } from "../pine/full-history-result.js"
-import { type TesterCoverage } from "../pine/tester-coverage.js"
-import { useAuthStore } from "../stores/auth-store"
-import { useDrawingStore } from "../stores/drawing-store"
-import { useLayoutStore } from "../stores/layout-store"
-import { useMarketStore } from "../stores/market-store"
-import { usePineStore } from "../stores/pine-store"
-import { useReplayStore } from "../stores/replay-store"
-import { useSettingsStore } from "../stores/settings-store"
-import { useWatchlistStore } from "../stores/watchlist-store"
+} from '../components/bottom-panel.vue'
+import ChartPane from '../components/chart-pane.vue'
+import FeedbackDialog from '../components/feedback-dialog.vue'
+import LayoutBar from '../components/layout-bar.vue'
+import PineEditor from '../components/pine-editor.vue'
+import TickerRow from '../components/ticker-row.vue'
+import WatchlistPanel from '../components/watchlist-panel.vue'
+import { useFullscreen } from '../composables/use-fullscreen'
+import { useLayoutMode } from '../composables/use-layout-mode'
+import { usePendingView } from '../composables/use-pending-view'
+import { importGuestWorkspace } from '../guest/guest-migration'
+import AlertsView from './alerts-view.vue'
+import PaperView from './paper-view.vue'
+import DocsView from './docs-view.vue'
+import FeedbackInboxView from './feedback-inbox-view.vue'
+import McpView from './mcp-view.vue'
+import ResultsView from './results-view.vue'
+import { closedRunCandles } from '../pine/replay'
+import { runPaneStudies } from '../pine/run-pane-studies'
+import { collectTableTabs } from '../pine/table-grid'
+import { testerCoverage, testerLoadTargetMs } from '../pine/tester-full-history'
+import { type FullHistoryResult } from '../pine/full-history-result.js'
+import { type TesterCoverage } from '../pine/tester-coverage.js'
+import { useAuthStore } from '../stores/auth-store'
+import { useDrawingStore } from '../stores/drawing-store'
+import { useLayoutStore } from '../stores/layout-store'
+import { useMarketStore } from '../stores/market-store'
+import { usePineStore } from '../stores/pine-store'
+import { useReplayStore } from '../stores/replay-store'
+import { useSettingsStore } from '../stores/settings-store'
+import { useWatchlistStore } from '../stores/watchlist-store'
 
 const { t } = useI18n()
 
@@ -129,10 +129,10 @@ const _paneActions = new Map<number, PaneStudyActions>()
 function bindPaneActions(index: number, el: unknown): void {
   if (
     el !== null &&
-    typeof el === "object" &&
-    "removeStudy" in el &&
-    "openStudySettings" in el &&
-    "jumpToTrade" in el
+    typeof el === 'object' &&
+    'removeStudy' in el &&
+    'openStudySettings' in el &&
+    'jumpToTrade' in el
   ) {
     _paneActions.set(index, el as PaneStudyActions)
   } else {
@@ -175,7 +175,7 @@ function testerStudySignature(pane: PaneState, study: PaneStudyInstance): string
     study.source,
     JSON.stringify(study.inputs ?? {}),
     JSON.stringify(study.testerProperties ?? null),
-  ].join("|")
+  ].join('|')
 }
 
 function testerHistoryCovers(
@@ -195,7 +195,7 @@ function testerCoverageOf(
   study: PaneStudyInstance,
 ): TesterCoverage | undefined {
   const resolution = resolveTesterWindow(study.testerRange, testerDataBounds(full.candles))
-  if (resolution.status !== "ok") {
+  if (resolution.status !== 'ok') {
     return undefined
   }
   return testerCoverage(full.history.candles, resolution.window)
@@ -223,12 +223,12 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
       }
       const key = `${index}:${studyInstanceId(study)}`
       applied.push({ key, name: entry.result.meta?.title ?? study.name, result: entry.result })
-      if (entry.result.meta?.kind === "strategy") {
+      if (entry.result.meta?.kind === 'strategy') {
         const full = _testerFullRuns.value.get(key)
         const fullMatches =
           full !== undefined && full.signature === testerStudySignature(pane, study)
         testers.push({
-          kind: "tester",
+          kind: 'tester',
           key,
           name: entry.result.meta.title,
           // The entry stays listed when the eye hides the strategy:
@@ -253,7 +253,7 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
     }
   }
   const tables: TablesPanelEntry[] = collectTableTabs(applied).map((tab) => ({
-    kind: "tables",
+    kind: 'tables',
     // A strategy with tables earns both entries; the prefix keeps
     // its two tab keys apart.
     key: `tables:${tab.key}`,
@@ -286,7 +286,7 @@ const _testerTargets = computed<readonly TesterTarget[]>(() => {
     }
     for (const study of studiesOfPane(pane)) {
       const entry = pine.appliedInstance(index, studyInstanceId(study))
-      if (!entry || entry.result.meta?.kind !== "strategy" || study.hidden === true) {
+      if (!entry || entry.result.meta?.kind !== 'strategy' || study.hidden === true) {
         continue
       }
       const latest = entry.candles[entry.candles.length - 1]
@@ -358,15 +358,15 @@ async function ensureTesterFullRun(target: TesterTarget): Promise<void> {
 
 function backtestTradesBucket(trades: number): string {
   if (trades === 0) {
-    return "0"
+    return '0'
   }
   if (trades <= 10) {
-    return "1-10"
+    return '1-10'
   }
   if (trades <= 50) {
-    return "11-50"
+    return '11-50'
   }
-  return "50+"
+  return '50+'
 }
 
 // A target's identity for the watcher: its key, its study signature
@@ -380,7 +380,7 @@ watch(
         (target) =>
           `${target.key}#${testerStudySignature(target.pane, target.study)}#${JSON.stringify(target.study.testerRange ?? null)}`,
       )
-      .join(";"),
+      .join(';'),
   () => {
     for (const target of _testerTargets.value) {
       void ensureTesterFullRun(target)
@@ -400,7 +400,7 @@ function studyInstanceId(study: PaneStudyInstance): string {
  * name a pane instance own no entry and are ignored.
  */
 function onTesterRangeChange(key: string, range: TesterRangeSelection): void {
-  const separator = key.indexOf(":")
+  const separator = key.indexOf(':')
   if (separator < 0) {
     return
   }
@@ -430,7 +430,7 @@ function updateTesterInstance(
   key: string,
   patch: (study: PaneStudyInstance) => PaneStudyInstance,
 ): void {
-  const separator = key.indexOf(":")
+  const separator = key.indexOf(':')
   if (separator < 0) {
     return
   }
@@ -463,7 +463,7 @@ function onTesterWfoResultSummaryChange(key: string, summary: WfoResultSummary):
  * to script values" returns the entry to its pre-properties shape.
  */
 function onTesterPropertiesChange(key: string, properties: TesterProperties): void {
-  const separator = key.indexOf(":")
+  const separator = key.indexOf(':')
   if (separator < 0) {
     return
   }
@@ -504,7 +504,7 @@ function onTesterPropertiesChange(key: string, properties: TesterProperties): vo
  * focuses the pane the tester measures).
  */
 function onTesterTradeSelect(key: string, trade: PineTradeView): void {
-  const separator = key.indexOf(":")
+  const separator = key.indexOf(':')
   if (separator < 0) {
     return
   }
@@ -515,7 +515,7 @@ function onTesterTradeSelect(key: string, trade: PineTradeView): void {
   }
   const entry = _panelEntries.value.find(
     (candidate): candidate is TesterPanelEntry =>
-      candidate.kind === "tester" && candidate.key === key,
+      candidate.kind === 'tester' && candidate.key === key,
   )
   if (
     entry === undefined ||
@@ -534,7 +534,7 @@ const _resultsOpen = ref(false)
 const _mcpOpen = ref(false)
 // The landing page's documentation link lands on /app/#docs: the hash
 // opens the guide directly instead of leaving the visitor in the chart.
-const _docsOpen = ref(typeof window !== "undefined" && window.location.hash === "#docs")
+const _docsOpen = ref(typeof window !== 'undefined' && window.location.hash === '#docs')
 const _alertsOpen = ref(false)
 const _paperOpen = ref(false)
 const _feedbackOpen = ref(false)
@@ -544,7 +544,7 @@ const _sheetOpen = ref(false)
 const _loadListOpen = ref(false)
 const _sheetNameDraft = ref(layout.name)
 
-const _isCompact = computed(() => _layoutMode.value !== "desktop")
+const _isCompact = computed(() => _layoutMode.value !== 'desktop')
 const _overlayOpen = computed(
   () =>
     _resultsOpen.value ||
@@ -574,14 +574,14 @@ usePendingView(
 
 const _sheetSaveText = computed(() => {
   switch (layout.saveState) {
-    case "saving":
-      return t("layout.saving")
-    case "saved":
-      return t("layout.saved")
-    case "error":
-      return t("layout.saveFailed")
+    case 'saving':
+      return t('layout.saving')
+    case 'saved':
+      return t('layout.saved')
+    case 'error':
+      return t('layout.saveFailed')
     default:
-      return ""
+      return ''
   }
 })
 
@@ -700,7 +700,7 @@ watch(_isDesktop, (desktop) => {
 watch(
   _overlayOpen,
   (open) => {
-    document.body.style.overflow = open ? "hidden" : ""
+    document.body.style.overflow = open ? 'hidden' : ''
   },
   { immediate: true },
 )
@@ -721,7 +721,7 @@ watch(
 watch(
   () => layout.panes.length,
   (length) => {
-    if (replay.mode !== "off" && replay.paneIndex >= length) {
+    if (replay.mode !== 'off' && replay.paneIndex >= length) {
       replay.exit()
     }
   },
@@ -776,7 +776,7 @@ watch(
 )
 
 function onReplayKeydown(event: KeyboardEvent): void {
-  if (replay.mode === "off") {
+  if (replay.mode === 'off') {
     return
   }
   const target = event.target instanceof HTMLElement ? event.target : undefined
@@ -788,10 +788,10 @@ function onReplayKeydown(event: KeyboardEvent): void {
   if (_overlayOpen.value) {
     return
   }
-  if (event.key === "Escape") {
+  if (event.key === 'Escape') {
     // While a drawing tool is armed its own Escape handling owns the
     // key (cancel the draft, leave the tool); replay yields.
-    if (drawing.tool !== "cursor") {
+    if (drawing.tool !== 'cursor') {
       return
     }
     event.preventDefault()
@@ -805,18 +805,18 @@ function onReplayKeydown(event: KeyboardEvent): void {
   if (!replay.active) {
     return
   }
-  if (event.key === " ") {
+  if (event.key === ' ') {
     // A focused button already toggles itself on Space; handling it
     // here too would toggle play twice and land back where it was.
-    if (target?.closest("button")) {
+    if (target?.closest('button')) {
       return
     }
     event.preventDefault()
     replay.togglePlay()
-  } else if (event.key === "ArrowRight") {
+  } else if (event.key === 'ArrowRight') {
     event.preventDefault()
     replay.stepForward()
-  } else if (event.key === "ArrowLeft") {
+  } else if (event.key === 'ArrowLeft') {
     event.preventDefault()
     replay.stepBack()
   }
@@ -836,17 +836,17 @@ function onDrawingHistoryKeydown(event: KeyboardEvent): void {
     return
   }
   const key = event.key.toLowerCase()
-  if (key === "z" && event.shiftKey) {
+  if (key === 'z' && event.shiftKey) {
     if (drawing.canRedo) {
       event.preventDefault()
       drawing.redo()
     }
-  } else if (key === "z") {
+  } else if (key === 'z') {
     if (drawing.canUndo) {
       event.preventDefault()
       drawing.undo()
     }
-  } else if (key === "y") {
+  } else if (key === 'y') {
     if (drawing.canRedo) {
       event.preventDefault()
       drawing.redo()
@@ -855,17 +855,17 @@ function onDrawingHistoryKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => {
-  window.addEventListener("keydown", onReplayKeydown)
-  window.addEventListener("keydown", onDrawingHistoryKeydown)
+  window.addEventListener('keydown', onReplayKeydown)
+  window.addEventListener('keydown', onDrawingHistoryKeydown)
 })
 
 onUnmounted(() => {
-  window.removeEventListener("keydown", onReplayKeydown)
-  window.removeEventListener("keydown", onDrawingHistoryKeydown)
+  window.removeEventListener('keydown', onReplayKeydown)
+  window.removeEventListener('keydown', onDrawingHistoryKeydown)
   if (_replayRerunTimer) {
     clearTimeout(_replayRerunTimer)
   }
-  document.body.style.overflow = ""
+  document.body.style.overflow = ''
   market.disconnectStream()
 })
 
@@ -1050,7 +1050,7 @@ function signOut(): void {
 
 // The guest's way into an account: the auth screen mounts over the
 // app entry, and dismissing it lands right back in this workspace.
-function openAuth(mode: "sign-in" | "register"): void {
+function openAuth(mode: 'sign-in' | 'register'): void {
   _actionsOpen.value = false
   _sheetOpen.value = false
   _alertsOpen.value = false
@@ -1132,7 +1132,7 @@ function openAuth(mode: "sign-in" | "register"): void {
                editor's own picker. -->
           <label class="flex min-h-11 items-center gap-2 rounded-md px-2 text-body text-fg">
             <PhGlobe :size="18" aria-hidden="true" class="shrink-0 text-muted" />
-            <span class="min-w-0 flex-1">{{ t("common.language") }}</span>
+            <span class="min-w-0 flex-1">{{ t('common.language') }}</span>
             <select
               class="rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg"
               :value="settings.language"
@@ -1388,7 +1388,7 @@ function openAuth(mode: "sign-in" | "register"): void {
         :aria-label="t('chart.sheet.menu')"
       >
         <div class="mb-1 flex min-h-11 items-center gap-2 px-1">
-          <h2 class="text-body font-semibold">{{ t("chart.sheet.menu") }}</h2>
+          <h2 class="text-body font-semibold">{{ t('chart.sheet.menu') }}</h2>
           <span class="flex-1" />
           <AppButton
             :icon="PhX"
@@ -1398,7 +1398,7 @@ function openAuth(mode: "sign-in" | "register"): void {
             @click="_sheetOpen = false"
           />
         </div>
-        <p class="sheet-group-label">{{ t("chart.sheet.chartGroup") }}</p>
+        <p class="sheet-group-label">{{ t('chart.sheet.chartGroup') }}</p>
         <button
           type="button"
           class="sheet-row"
@@ -1407,7 +1407,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           @click="onSheetAddPane"
         >
           <PhPlus :size="18" aria-hidden="true" />
-          {{ t("chart.sheet.addPane") }}
+          {{ t('chart.sheet.addPane') }}
         </button>
         <button
           v-if="layout.panes.length > 1"
@@ -1417,10 +1417,10 @@ function openAuth(mode: "sign-in" | "register"): void {
           @click="onSheetRemovePane"
         >
           <PhX :size="18" aria-hidden="true" />
-          {{ t("chart.sheet.removeCurrentPane") }}
+          {{ t('chart.sheet.removeCurrentPane') }}
         </button>
         <template v-if="_activeStudies.length > 0">
-          <p class="sheet-group-label">{{ t("chart.sheet.studiesGroup") }}</p>
+          <p class="sheet-group-label">{{ t('chart.sheet.studiesGroup') }}</p>
           <div
             v-for="study in _activeStudies"
             :key="studyInstanceId(study)"
@@ -1444,7 +1444,7 @@ function openAuth(mode: "sign-in" | "register"): void {
             />
           </div>
         </template>
-        <p class="sheet-group-label">{{ t("chart.sheet.layoutGroup") }}</p>
+        <p class="sheet-group-label">{{ t('chart.sheet.layoutGroup') }}</p>
         <button
           type="button"
           class="sheet-row"
@@ -1453,14 +1453,14 @@ function openAuth(mode: "sign-in" | "register"): void {
           @click="_loadListOpen = !_loadListOpen"
         >
           <PhFolderOpen :size="18" aria-hidden="true" />
-          {{ t("layout.loadLayout") }}
+          {{ t('layout.loadLayout') }}
           <span class="min-w-0 flex-1 truncate text-right text-body text-muted">
             {{ layout.name }}
           </span>
         </button>
         <template v-if="_loadListOpen">
           <p v-if="layout.layouts.length === 0" class="px-2 py-1 text-body text-muted">
-            {{ t("layout.noSavedLayouts") }}
+            {{ t('layout.noSavedLayouts') }}
           </p>
           <button
             v-for="entry in layout.layouts"
@@ -1475,7 +1475,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           </button>
         </template>
         <label class="flex flex-col gap-1 px-2 py-1 text-body text-muted">
-          {{ t("layout.layoutName") }}
+          {{ t('layout.layoutName') }}
           <input
             v-model="_sheetNameDraft"
             type="text"
@@ -1494,7 +1494,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           @click="onSheetNewLayout"
         >
           <PhFilePlus :size="18" aria-hidden="true" />
-          {{ t("layout.newLayout") }}
+          {{ t('layout.newLayout') }}
         </button>
         <button
           type="button"
@@ -1504,34 +1504,34 @@ function openAuth(mode: "sign-in" | "register"): void {
           @click="onSheetDeleteLayout"
         >
           <PhTrash :size="18" aria-hidden="true" />
-          {{ t("layout.deleteLayout") }}
+          {{ t('layout.deleteLayout') }}
         </button>
-        <p class="sheet-group-label">{{ t("chart.sheet.appGroup") }}</p>
+        <p class="sheet-group-label">{{ t('chart.sheet.appGroup') }}</p>
         <button type="button" class="sheet-row" data-testid="sheet-results" @click="openResults">
           <PhChartLineUp :size="18" aria-hidden="true" />
-          {{ t("chart.header.results") }}
+          {{ t('chart.header.results') }}
         </button>
         <button type="button" class="sheet-row" data-testid="sheet-alerts" @click="openAlerts">
           <PhBell :size="18" aria-hidden="true" />
-          {{ t("chart.header.priceAlerts") }}
+          {{ t('chart.header.priceAlerts') }}
         </button>
         <button type="button" class="sheet-row" data-testid="sheet-paper" @click="openPaper">
           <PhArrowsLeftRight :size="18" aria-hidden="true" />
-          {{ t("paper.title") }}
+          {{ t('paper.title') }}
         </button>
         <button type="button" class="sheet-row" data-testid="sheet-mcp" @click="openMcp">
           <PhPlugsConnected :size="18" aria-hidden="true" />
-          {{ t("chart.header.mcpAccess") }}
+          {{ t('chart.header.mcpAccess') }}
         </button>
         <button type="button" class="sheet-row" data-testid="sheet-docs" @click="openDocs">
           <PhBookOpen :size="18" aria-hidden="true" />
-          {{ t("chart.header.documentation") }}
+          {{ t('chart.header.documentation') }}
         </button>
         <!-- The language is picked right here in the menu; there
              is no settings screen behind it any more. -->
         <div class="sheet-row" data-testid="sheet-language-row">
           <PhGlobe :size="18" aria-hidden="true" />
-          <span class="min-w-0 flex-1">{{ t("common.language") }}</span>
+          <span class="min-w-0 flex-1">{{ t('common.language') }}</span>
           <select
             class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg"
             :value="settings.language"
@@ -1545,7 +1545,7 @@ function openAuth(mode: "sign-in" | "register"): void {
         </div>
         <button type="button" class="sheet-row" data-testid="sheet-feedback" @click="openFeedback">
           <PhChatText :size="18" aria-hidden="true" />
-          {{ t("chart.header.feedback") }}
+          {{ t('chart.header.feedback') }}
         </button>
         <button
           v-if="auth.user?.isAdmin"
@@ -1555,7 +1555,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           @click="openFeedbackInbox"
         >
           <PhTray :size="18" aria-hidden="true" />
-          {{ t("chart.header.feedbackInbox") }}
+          {{ t('chart.header.feedbackInbox') }}
         </button>
         <button
           v-if="auth.isAuthenticated"
@@ -1565,7 +1565,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           @click="signOut"
         >
           <PhSignOut :size="18" aria-hidden="true" />
-          {{ t("account.signOut") }}
+          {{ t('account.signOut') }}
         </button>
         <button
           v-if="!auth.isAuthenticated"
@@ -1575,7 +1575,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           @click="openAuth('register')"
         >
           <PhUserPlus :size="18" aria-hidden="true" />
-          {{ t("account.signUpToSave") }}
+          {{ t('account.signUpToSave') }}
         </button>
         <button
           v-if="!auth.isAuthenticated"
@@ -1585,14 +1585,14 @@ function openAuth(mode: "sign-in" | "register"): void {
           @click="openAuth('sign-in')"
         >
           <PhSignIn :size="18" aria-hidden="true" />
-          {{ t("account.logIn") }}
+          {{ t('account.logIn') }}
         </button>
         <p class="px-2 pt-2 pb-1 text-label text-muted" data-testid="sheet-info">
           <template v-if="auth.isAuthenticated">
             {{ auth.user?.email }}<span v-if="_sheetSaveText"> · {{ _sheetSaveText }}</span>
           </template>
           <template v-else>
-            {{ t("account.guestNote") }}<span v-if="_sheetSaveText"> · {{ _sheetSaveText }}</span>
+            {{ t('account.guestNote') }}<span v-if="_sheetSaveText"> · {{ _sheetSaveText }}</span>
           </template>
         </p>
       </section>
@@ -1611,7 +1611,7 @@ function openAuth(mode: "sign-in" | "register"): void {
         @click="onTabChart"
       >
         <PhChartLine :size="22" aria-hidden="true" />
-        <span>{{ t("chart.tabs.chart") }}</span>
+        <span>{{ t('chart.tabs.chart') }}</span>
       </button>
       <button
         type="button"
@@ -1621,7 +1621,7 @@ function openAuth(mode: "sign-in" | "register"): void {
         @click="onTabWatchlist"
       >
         <PhListBullets :size="22" aria-hidden="true" />
-        <span>{{ t("watchlist.title") }}</span>
+        <span>{{ t('watchlist.title') }}</span>
       </button>
       <button
         type="button"
@@ -1631,7 +1631,7 @@ function openAuth(mode: "sign-in" | "register"): void {
         @click="onTabPine"
       >
         <PhCode :size="22" aria-hidden="true" />
-        <span>{{ t("chart.tabs.pine") }}</span>
+        <span>{{ t('chart.tabs.pine') }}</span>
       </button>
       <button
         type="button"
@@ -1641,7 +1641,7 @@ function openAuth(mode: "sign-in" | "register"): void {
         @click="_sheetOpen = !_sheetOpen"
       >
         <PhDotsThreeVertical :size="22" aria-hidden="true" />
-        <span>{{ t("chart.tabs.menu") }}</span>
+        <span>{{ t('chart.tabs.menu') }}</span>
       </button>
     </nav>
   </main>
@@ -1744,7 +1744,7 @@ function openAuth(mode: "sign-in" | "register"): void {
   color: var(--color-muted);
 }
 
-.tab-button[data-active="true"] {
+.tab-button[data-active='true'] {
   color: var(--color-accent);
   font-weight: 600;
   box-shadow: inset 0 2px 0 var(--color-accent);

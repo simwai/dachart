@@ -1,5 +1,5 @@
-import { type PineInputView } from "@dachart/shared/pine-input-view.js"
-import { type PinePropertyView } from "@dachart/shared/pine-property-view.js"
+import { type PineInputView } from '@dachart/shared/pine-input-view.js'
+import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
 
 export interface ScriptInspection {
   readonly kind: string | undefined

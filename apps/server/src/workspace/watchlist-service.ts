@@ -1,28 +1,28 @@
-import { inject, injectable } from "tsyringe"
-import { DATABASE } from "../composition-tokens.js"
-import { err, ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
 
-import { MoreThan, type FindOptionsWhere, type Repository } from "typeorm"
+import { MoreThan, type FindOptionsWhere, type Repository } from 'typeorm'
 
-import type { SymbolRef } from "@dachart/shared/candle-schemas.js"
+import type { SymbolRef } from '@dachart/shared/candle-schemas.js'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
 
-import { WatchlistItemEntity } from "../db/watchlist-item-entity.js"
+import { WatchlistItemEntity } from '../db/watchlist-item-entity.js'
 
-import { HttpProblem } from "../http-problem.js"
+import { HttpProblem } from '../http-problem.js'
 
-import { cutPage } from "./pagination.js"
-import { type Page } from "./page.js"
-import { type PageRequest } from "./page-request.js"
+import { cutPage } from './pagination.js'
+import { type Page } from './page.js'
+import { type PageRequest } from './page-request.js'
 
-import { type WatchlistItemRecord } from "./watchlist-item-record.js"
+import { type WatchlistItemRecord } from './watchlist-item-record.js'
 
 function toRecord(row: WatchlistItemEntity): WatchlistItemRecord {
   return {
     id: row.id,
     symbolId: row.symbolId,
-    source: row.source === "bybit" ? "bybit" : "yahoo",
+    source: row.source === 'bybit' ? 'bybit' : 'yahoo',
     createdAt: row.createdAt,
   }
 }
@@ -42,7 +42,7 @@ export class WatchlistService {
     }
     const rows = await this._items().find({
       where,
-      order: { id: "ASC" },
+      order: { id: 'ASC' },
       take: page.limit + 1,
     })
     const cut = cutPage(rows, page.limit)
@@ -57,7 +57,7 @@ export class WatchlistService {
     })
     if (existing) {
       return err(
-        new HttpProblem(409, "Already Watched", "This symbol is already on the watchlist."),
+        new HttpProblem(409, 'Already Watched', 'This symbol is already on the watchlist.'),
       )
     }
     const row = await items.save({
@@ -67,7 +67,7 @@ export class WatchlistService {
       createdAt: epochSecondsNow(),
     })
     if (!row) {
-      return err(new HttpProblem(500, "Watchlist Not Saved", "The entry could not be added."))
+      return err(new HttpProblem(500, 'Watchlist Not Saved', 'The entry could not be added.'))
     }
     return ok(toRecord(row))
   }
@@ -78,8 +78,8 @@ export class WatchlistService {
       return err(
         new HttpProblem(
           404,
-          "Watchlist Entry Not Found",
-          "No watchlist entry with this id exists.",
+          'Watchlist Entry Not Found',
+          'No watchlist entry with this id exists.',
         ),
       )
     }

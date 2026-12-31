@@ -1,5 +1,5 @@
-import { type HttpProblem } from "../http-problem.js"
-import { type Result } from "super-result"
+import { type HttpProblem } from '../http-problem.js'
+import { type Result } from 'super-result'
 
 export interface PaperScriptSource {
   getScript(

@@ -1,34 +1,34 @@
-import { type PinePropertyView } from "@dachart/shared/pine-property-view.js"
+import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
 
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 
-import { propertyByKey } from "@dachart/shared/tester-properties.js"
+import { propertyByKey } from '@dachart/shared/tester-properties.js'
 
 import {
   computeCostFragility,
   computeOutlierStats,
   computeRunSpan,
   resolveGateVariants,
-} from "@dachart/shared/result-blocks.js"
+} from '@dachart/shared/result-blocks.js'
 
-import type { ResultTrade } from "@dachart/shared/results.js"
+import type { ResultTrade } from '@dachart/shared/results.js'
 
-import type { StrategyMetrics } from "@dachart/shared/strategy-metrics.js"
+import type { StrategyMetrics } from '@dachart/shared/strategy-metrics.js'
 
-import { formatNumber as formatLocaleNumber, i18n } from "../i18n"
+import { formatNumber as formatLocaleNumber, i18n } from '../i18n'
 
-import { formatIsoMinute, pad2 } from "../time-format"
+import { formatIsoMinute, pad2 } from '../time-format'
 
-import { type TesterExportContext } from "./tester-export-context.js"
+import { type TesterExportContext } from './tester-export-context.js'
 
-import { type TesterExportRow } from "./tester-export-row.js"
+import { type TesterExportRow } from './tester-export-row.js'
 
-import { type TesterDisclosureRow } from "./tester-disclosure-row.js"
+import { type TesterDisclosureRow } from './tester-disclosure-row.js'
 
 // Resolved at call time, never cached: an export follows the locale
 // active when it is generated, not the one at module load.
 function notSupplied(): string {
-  return i18n.global.t("results.export.notSupplied")
+  return i18n.global.t('results.export.notSupplied')
 }
 
 function formatNumber(value: number, digits = 2): string {
@@ -49,7 +49,7 @@ function blockValue(value: number | undefined): string {
 function asResultTrades(result: PineRunResult, symbolId: string | undefined): ResultTrade[] {
   return result.trades.map((trade) => ({
     id: trade.id,
-    symbolId: symbolId ?? "",
+    symbolId: symbolId ?? '',
     direction: trade.direction,
     entryTimeMs: trade.entryTimeMs,
     exitTimeMs: trade.exitTimeMs,
@@ -71,7 +71,7 @@ export function testerSummaryRows(
     value === undefined ? notSupplied() : `${formatNumber(value, digits)}%`
   const rows: TesterExportRow[] = [
     {
-      label: t("results.export.summaryLabels.netProfit"),
+      label: t('results.export.summaryLabels.netProfit'),
       value:
         metrics.netProfitPct === undefined
           ? formatNumber(metrics.netProfit)
@@ -80,24 +80,24 @@ export function testerSummaryRows(
   ]
   if (context.symbolId !== undefined) {
     const total = context.fundingTotal ?? undefined
-    const notAvailable = t("results.export.notAvailable")
+    const notAvailable = t('results.export.notAvailable')
     rows.push(
       {
-        label: t("results.export.summaryLabels.funding"),
+        label: t('results.export.summaryLabels.funding'),
         value: total === undefined ? notAvailable : formatNumber(total),
       },
       {
-        label: t("results.export.summaryLabels.netProfitInclFunding"),
+        label: t('results.export.summaryLabels.netProfitInclFunding'),
         value: total === undefined ? notAvailable : formatNumber(metrics.netProfit + total),
       },
     )
   }
   rows.push(
-    { label: t("results.export.summaryLabels.grossProfit"), value: money(metrics.grossProfit) },
-    { label: t("results.export.summaryLabels.grossLoss"), value: money(metrics.grossLoss) },
-    { label: t("results.export.summaryLabels.profitFactor"), value: money(metrics.profitFactor) },
+    { label: t('results.export.summaryLabels.grossProfit'), value: money(metrics.grossProfit) },
+    { label: t('results.export.summaryLabels.grossLoss'), value: money(metrics.grossLoss) },
+    { label: t('results.export.summaryLabels.profitFactor'), value: money(metrics.profitFactor) },
     {
-      label: t("results.export.summaryLabels.maxDrawdown"),
+      label: t('results.export.summaryLabels.maxDrawdown'),
       value:
         metrics.maxDrawdown === undefined
           ? notSupplied()
@@ -106,54 +106,54 @@ export function testerSummaryRows(
             : `${formatNumber(-Math.abs(metrics.maxDrawdown))} (${pct(-Math.abs(metrics.maxDrawdownPct))})`,
     },
     {
-      label: t("results.export.summaryLabels.buyAndHoldReturn"),
+      label: t('results.export.summaryLabels.buyAndHoldReturn'),
       value: pct(metrics.buyAndHoldReturnPct),
     },
     {
-      label: t("results.export.summaryLabels.totalClosedTrades"),
+      label: t('results.export.summaryLabels.totalClosedTrades'),
       value: String(metrics.totalTrades),
     },
     {
-      label: t("results.export.summaryLabels.percentProfitable"),
+      label: t('results.export.summaryLabels.percentProfitable'),
       value: pct(metrics.percentProfitable, 1),
     },
     {
-      label: t("results.export.summaryLabels.winningTrades"),
+      label: t('results.export.summaryLabels.winningTrades'),
       value: String(metrics.winningTrades),
     },
     {
-      label: t("results.export.summaryLabels.losingTrades"),
+      label: t('results.export.summaryLabels.losingTrades'),
       value: String(metrics.losingTrades),
     },
-    { label: t("results.export.summaryLabels.avgTrade"), value: money(metrics.avgTrade) },
+    { label: t('results.export.summaryLabels.avgTrade'), value: money(metrics.avgTrade) },
     {
-      label: t("results.export.summaryLabels.avgWinningTrade"),
+      label: t('results.export.summaryLabels.avgWinningTrade'),
       value: money(metrics.avgWinningTrade),
     },
     {
-      label: t("results.export.summaryLabels.avgLosingTrade"),
+      label: t('results.export.summaryLabels.avgLosingTrade'),
       value: money(metrics.avgLosingTrade),
     },
     {
-      label: t("results.export.summaryLabels.largestWinningTrade"),
+      label: t('results.export.summaryLabels.largestWinningTrade'),
       value: money(metrics.largestWinningTrade),
     },
     {
-      label: t("results.export.summaryLabels.largestLosingTrade"),
+      label: t('results.export.summaryLabels.largestLosingTrade'),
       value: money(metrics.largestLosingTrade),
     },
     {
-      label: t("results.export.summaryLabels.avgBarsInTrade"),
+      label: t('results.export.summaryLabels.avgBarsInTrade'),
       value:
         metrics.avgBarsInTrade === undefined
           ? notSupplied()
           : formatNumber(metrics.avgBarsInTrade, 1),
     },
-    { label: t("results.export.summaryLabels.sharpeRatio"), value: money(metrics.sharpeRatio) },
-    { label: t("results.export.summaryLabels.sortinoRatio"), value: money(metrics.sortinoRatio) },
-    { label: t("results.export.summaryLabels.calmarRatio"), value: money(metrics.calmarRatio) },
+    { label: t('results.export.summaryLabels.sharpeRatio'), value: money(metrics.sharpeRatio) },
+    { label: t('results.export.summaryLabels.sortinoRatio'), value: money(metrics.sortinoRatio) },
+    { label: t('results.export.summaryLabels.calmarRatio'), value: money(metrics.calmarRatio) },
     {
-      label: t("results.export.summaryLabels.sternScore"),
+      label: t('results.export.summaryLabels.sternScore'),
       value: formatNumber(metrics.sternScore, 1),
     },
   )
@@ -165,41 +165,41 @@ export function testerSummaryRows(
 // slippage carries the tester's old defect in portable form.
 function propertyDisclosureRows(context: TesterExportContext): TesterDisclosureRow[] {
   const views = context.properties ?? []
-  const capital = propertyByKey(views, "initial_capital")
+  const capital = propertyByKey(views, 'initial_capital')
   if (capital === undefined) {
     return []
   }
   const t = (key: string): string => i18n.global.t(key)
-  const origin = t("results.blocks.origin")
+  const origin = t('results.blocks.origin')
   const num = (value: number): string =>
     formatLocaleNumber(value, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
   const valueText = (view: PinePropertyView | undefined): string =>
     view === undefined
       ? notSupplied()
-      : typeof view.current === "number"
+      : typeof view.current === 'number'
         ? num(view.current)
         : String(view.current)
-  const qtyType = propertyByKey(views, "default_qty_type")
-  const qtyValue = propertyByKey(views, "default_qty_value")
-  const commissionType = propertyByKey(views, "commission_type")
-  const commissionValue = propertyByKey(views, "commission_value")
-  const slippage = propertyByKey(views, "slippage")
+  const qtyType = propertyByKey(views, 'default_qty_type')
+  const qtyValue = propertyByKey(views, 'default_qty_value')
+  const commissionType = propertyByKey(views, 'commission_type')
+  const commissionValue = propertyByKey(views, 'commission_value')
+  const slippage = propertyByKey(views, 'slippage')
   return [
-    { block: origin, item: t("results.origin.initialCapital"), value: valueText(capital) },
+    { block: origin, item: t('results.origin.initialCapital'), value: valueText(capital) },
     {
       block: origin,
-      item: t("results.origin.orderSize"),
+      item: t('results.origin.orderSize'),
       value: `${valueText(qtyValue)} (${valueText(qtyType)})`,
     },
     {
       block: origin,
-      item: t("results.origin.commission"),
+      item: t('results.origin.commission'),
       value: `${valueText(commissionValue)} (${valueText(commissionType)})`,
     },
     {
       block: origin,
-      item: t("results.origin.slippage"),
-      value: `${valueText(slippage)} ${t("results.origin.ticks")}`,
+      item: t('results.origin.slippage'),
+      value: `${valueText(slippage)} ${t('results.origin.ticks')}`,
     },
   ]
 }
@@ -215,25 +215,25 @@ export function testerDisclosureRows(
     result.equity.map((point) => ({ timeMs: point.timeMs, value: point.equity })),
   )
   const outliers = computeOutlierStats(metrics, trades)
-  const costs = computeCostFragility(metrics, trades, context.timeframe ?? "")
+  const costs = computeCostFragility(metrics, trades, context.timeframe ?? '')
   const gates = resolveGateVariants(metrics)
   const t = (key: string, named?: Record<string, unknown>): string =>
     named === undefined ? i18n.global.t(key) : i18n.global.t(key, named)
-  const origin = t("results.blocks.origin")
-  const outlierBlock = t("results.blocks.outliers")
-  const costBlock = t("results.blocks.costFragility")
-  const gateBlock = t("results.blocks.gateVariants")
+  const origin = t('results.blocks.origin')
+  const outlierBlock = t('results.blocks.outliers')
+  const costBlock = t('results.blocks.costFragility')
+  const gateBlock = t('results.blocks.gateVariants')
   const rows: TesterDisclosureRow[] = [
     {
       block: origin,
-      item: t("results.origin.fidelity"),
-      value: t("results.export.fidelityValue"),
+      item: t('results.origin.fidelity'),
+      value: t('results.export.fidelityValue'),
     },
-    { block: origin, item: t("results.origin.fillModel"), value: notSupplied() },
-    { block: origin, item: t("results.origin.universe"), value: notSupplied() },
+    { block: origin, item: t('results.origin.fillModel'), value: notSupplied() },
+    { block: origin, item: t('results.origin.universe'), value: notSupplied() },
     {
       block: origin,
-      item: t("results.export.symbolSource"),
+      item: t('results.export.symbolSource'),
       value:
         context.symbolId === undefined
           ? notSupplied()
@@ -241,100 +241,100 @@ export function testerDisclosureRows(
     },
     {
       block: origin,
-      item: t("results.origin.timeframe"),
+      item: t('results.origin.timeframe'),
       value: context.timeframe ?? notSupplied(),
     },
     ...propertyDisclosureRows(context),
     {
       block: origin,
-      item: t("results.origin.tradesPerMonth"),
+      item: t('results.origin.tradesPerMonth'),
       value: blockValue(span.tradesPerMonth),
     },
     {
       block: origin,
-      item: t("results.origin.period"),
+      item: t('results.origin.period'),
       value:
         span.startMs === undefined || span.endMs === undefined
           ? notSupplied()
           : `${formatIsoMinute(span.startMs)} - ${formatIsoMinute(span.endMs)}`,
     },
-    { block: outlierBlock, item: t("results.export.avgR"), value: blockValue(outliers.avgR) },
+    { block: outlierBlock, item: t('results.export.avgR'), value: blockValue(outliers.avgR) },
     {
       block: outlierBlock,
-      item: t("results.outliers.avgRExTop5"),
+      item: t('results.outliers.avgRExTop5'),
       value: blockValue(outliers.avgRExTop5),
     },
     {
       block: outlierBlock,
-      item: t("results.outliers.avgRExBest"),
+      item: t('results.outliers.avgRExBest'),
       value: blockValue(outliers.avgRExBest),
     },
     {
       block: outlierBlock,
-      item: t("results.outliers.medianR"),
+      item: t('results.outliers.medianR'),
       value: blockValue(outliers.medianR),
     },
     {
       block: outlierBlock,
-      item: t("results.outliers.top5Share"),
+      item: t('results.outliers.top5Share'),
       value: blockValue(outliers.top5SharePct),
     },
   ]
   if (outliers.outlierCarried) {
     rows.push({
       block: outlierBlock,
-      item: t("results.export.label"),
-      value: t("results.export.outlierCarried"),
+      item: t('results.export.label'),
+      value: t('results.export.outlierCarried'),
     })
   }
   rows.push(
     {
       block: costBlock,
-      item: t("results.cost.medianHoldBars"),
+      item: t('results.cost.medianHoldBars'),
       value: blockValue(costs.medianHoldBars),
     },
     {
       block: costBlock,
-      item: t("results.cost.totalCostShare"),
+      item: t('results.cost.totalCostShare'),
       value: blockValue(costs.totalCostSharePct),
     },
     {
       block: costBlock,
-      item: t("results.cost.netAvgRAt2x"),
+      item: t('results.cost.netAvgRAt2x'),
       value: blockValue(costs.netAvgRAt2xCosts),
     },
   )
   if (costs.costFragile) {
     rows.push({
       block: costBlock,
-      item: t("results.export.label"),
-      value: t("results.export.costFragile"),
+      item: t('results.export.label'),
+      value: t('results.export.costFragile'),
     })
   }
   if (gates === undefined) {
     rows.push({
       block: gateBlock,
-      item: t("results.export.note"),
-      value: t("results.blocks.gatesNone"),
+      item: t('results.export.note'),
+      value: t('results.blocks.gatesNone'),
     })
   }
   for (const [item, variant] of [
-    [t("results.gates.ungated"), gates?.ungated],
-    [t("results.gates.foldGated"), gates?.foldGated],
-    [t("results.gates.pairGated"), gates?.pairGated],
-    [t("results.gates.bothGated"), gates?.bothGated],
+    [t('results.gates.ungated'), gates?.ungated],
+    [t('results.gates.foldGated'), gates?.foldGated],
+    [t('results.gates.pairGated'), gates?.pairGated],
+    [t('results.gates.bothGated'), gates?.bothGated],
   ] as const) {
     const parts: string[] = []
     if (variant?.avgR !== undefined) {
-      parts.push(t("results.gates.avgR", { value: formatNumber(variant.avgR) }))
+      parts.push(t('results.gates.avgR', { value: formatNumber(variant.avgR) }))
     }
     if (variant?.totalR !== undefined) {
-      parts.push(t("results.gates.totalR", { value: formatNumber(variant.totalR) }))
+      parts.push(t('results.gates.totalR', { value: formatNumber(variant.totalR) }))
     }
     if (variant?.trades !== undefined) {
       parts.push(
         i18n.global.t(
-          "results.list.trades",
+          'results.list.trades',
           { count: formatNumber(variant.trades, 0) },
           variant.trades,
         ),
@@ -343,7 +343,7 @@ export function testerDisclosureRows(
     rows.push({
       block: gateBlock,
       item,
-      value: parts.length > 0 ? parts.join(" / ") : notSupplied(),
+      value: parts.length > 0 ? parts.join(' / ') : notSupplied(),
     })
   }
   return rows
@@ -354,7 +354,7 @@ function csvCell(value: string): string {
 }
 
 function csvRow(cells: readonly string[]): string {
-  return cells.map(csvCell).join(",")
+  return cells.map(csvCell).join(',')
 }
 
 // The trade table's headings, built per call: they are display text
@@ -363,14 +363,14 @@ function csvRow(cells: readonly string[]): string {
 export function testerTradeColumns(): readonly string[] {
   const t = (key: string): string => i18n.global.t(key)
   return [
-    t("results.export.columns.entryTime"),
-    t("results.export.columns.exitTime"),
-    t("results.export.columns.side"),
-    t("results.export.columns.entryPrice"),
-    t("results.export.columns.exitPrice"),
-    t("results.export.columns.qty"),
-    t("results.export.columns.r"),
-    t("results.export.columns.pnl"),
+    t('results.export.columns.entryTime'),
+    t('results.export.columns.exitTime'),
+    t('results.export.columns.side'),
+    t('results.export.columns.entryPrice'),
+    t('results.export.columns.exitPrice'),
+    t('results.export.columns.qty'),
+    t('results.export.columns.r'),
+    t('results.export.columns.pnl'),
   ]
 }
 
@@ -381,49 +381,49 @@ export function buildTesterCsv(
 ): string {
   const t = (key: string): string => i18n.global.t(key)
   const lines: string[] = []
-  lines.push(csvRow([t("results.export.title")]))
-  lines.push(csvRow([t("results.export.strategy"), context.strategyName]))
-  lines.push(csvRow([t("results.export.symbol"), context.symbolId ?? notSupplied()]))
-  lines.push(csvRow([t("results.export.source"), context.source ?? notSupplied()]))
-  lines.push(csvRow([t("results.export.timeframe"), context.timeframe ?? notSupplied()]))
-  lines.push(csvRow([t("results.export.exportedUtc"), context.exportedAt.toISOString()]))
-  lines.push("")
-  lines.push(csvRow([t("results.export.summary")]))
-  lines.push(csvRow([t("results.export.metric"), t("results.export.value")]))
+  lines.push(csvRow([t('results.export.title')]))
+  lines.push(csvRow([t('results.export.strategy'), context.strategyName]))
+  lines.push(csvRow([t('results.export.symbol'), context.symbolId ?? notSupplied()]))
+  lines.push(csvRow([t('results.export.source'), context.source ?? notSupplied()]))
+  lines.push(csvRow([t('results.export.timeframe'), context.timeframe ?? notSupplied()]))
+  lines.push(csvRow([t('results.export.exportedUtc'), context.exportedAt.toISOString()]))
+  lines.push('')
+  lines.push(csvRow([t('results.export.summary')]))
+  lines.push(csvRow([t('results.export.metric'), t('results.export.value')]))
   for (const row of testerSummaryRows(metrics, context)) {
     lines.push(csvRow([row.label, row.value]))
   }
-  lines.push("")
-  lines.push(csvRow([t("results.export.disclosure")]))
+  lines.push('')
+  lines.push(csvRow([t('results.export.disclosure')]))
   lines.push(
-    csvRow([t("results.export.block"), t("results.export.item"), t("results.export.value")]),
+    csvRow([t('results.export.block'), t('results.export.item'), t('results.export.value')]),
   )
   for (const row of testerDisclosureRows(result, context)) {
     lines.push(csvRow([row.block, row.item, row.value]))
   }
-  lines.push("")
-  lines.push(csvRow([t("results.export.trades")]))
+  lines.push('')
+  lines.push(csvRow([t('results.export.trades')]))
   const hasFunding = context.fundingByTrade !== undefined
   const columns = testerTradeColumns()
-  lines.push(csvRow(hasFunding ? [...columns, t("results.export.columns.funding")] : columns))
+  lines.push(csvRow(hasFunding ? [...columns, t('results.export.columns.funding')] : columns))
   for (const [index, trade] of result.trades.entries()) {
     const cells = [
       formatIsoMinute(trade.entryTimeMs),
       formatIsoMinute(trade.exitTimeMs),
-      trade.direction === "long" ? "Long" : "Short",
+      trade.direction === 'long' ? 'Long' : 'Short',
       formatNumber(trade.entryPrice),
       formatNumber(trade.exitPrice),
       formatNumber(trade.qty, 4),
-      "",
+      '',
       formatNumber(trade.pnl),
     ]
     if (hasFunding) {
       const funding = context.fundingByTrade?.[index]
-      cells.push(funding === undefined || funding === null ? "" : formatNumber(funding))
+      cells.push(funding === undefined || funding === null ? '' : formatNumber(funding))
     }
     lines.push(csvRow(cells))
   }
-  return `${lines.join("\n")}\n`
+  return `${lines.join('\n')}\n`
 }
 
 export function buildTesterReportLines(
@@ -434,22 +434,22 @@ export function buildTesterReportLines(
   const t = (key: string, named?: Record<string, unknown>): string =>
     named === undefined ? i18n.global.t(key) : i18n.global.t(key, named)
   const lines: string[] = []
-  lines.push(t("results.export.reportTitle", { name: context.strategyName }))
+  lines.push(t('results.export.reportTitle', { name: context.strategyName }))
   lines.push(
-    t("results.export.reportMeta", {
+    t('results.export.reportMeta', {
       symbol: context.symbolId ?? notSupplied(),
       source: context.source ?? notSupplied(),
       timeframe: context.timeframe ?? notSupplied(),
     }),
   )
-  lines.push(t("results.export.exportedLine", { stamp: context.exportedAt.toISOString() }))
-  lines.push("")
-  lines.push(t("results.export.summary"))
+  lines.push(t('results.export.exportedLine', { stamp: context.exportedAt.toISOString() }))
+  lines.push('')
+  lines.push(t('results.export.summary'))
   for (const row of testerSummaryRows(metrics, context)) {
     lines.push(`${row.label}: ${row.value}`)
   }
-  lines.push("")
-  lines.push(t("results.export.disclosure"))
+  lines.push('')
+  lines.push(t('results.export.disclosure'))
   let block: string | undefined
   for (const row of testerDisclosureRows(result, context)) {
     if (row.block !== block) {
@@ -458,29 +458,29 @@ export function buildTesterReportLines(
     }
     lines.push(`  ${row.item}: ${row.value}`)
   }
-  lines.push("")
-  lines.push(t("results.export.trades"))
+  lines.push('')
+  lines.push(t('results.export.trades'))
   if (result.trades.length === 0) {
-    lines.push(t("results.export.noClosedTrades"))
+    lines.push(t('results.export.noClosedTrades'))
   }
   for (const [index, trade] of result.trades.entries()) {
     const funding = context.fundingByTrade?.[index]
     const fundingText =
       context.fundingByTrade === undefined
-        ? ""
-        : `  ${t("results.export.funding")} ${funding === undefined || funding === null ? t("results.export.na") : formatNumber(funding)}`
+        ? ''
+        : `  ${t('results.export.funding')} ${funding === undefined || funding === null ? t('results.export.na') : formatNumber(funding)}`
     lines.push(
       `${formatIsoMinute(trade.entryTimeMs)} -> ${formatIsoMinute(trade.exitTimeMs)}  ` +
-        `${trade.direction === "long" ? "Long" : "Short"}  ` +
+        `${trade.direction === 'long' ? 'Long' : 'Short'}  ` +
         `${formatNumber(trade.entryPrice)} -> ${formatNumber(trade.exitPrice)}  ` +
-        `${t("results.export.qty")} ${formatNumber(trade.qty, 4)}  ${t("results.export.pnl")} ${formatNumber(trade.pnl)}${fundingText}`,
+        `${t('results.export.qty')} ${formatNumber(trade.qty, 4)}  ${t('results.export.pnl')} ${formatNumber(trade.pnl)}${fundingText}`,
     )
   }
   return lines
 }
 
 function sanitizeSegment(value: string): string {
-  return value.replace(/[^A-Za-z0-9-_]+/g, "-").replace(/^-+|-+$/g, "")
+  return value.replace(/[^A-Za-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '')
 }
 
 export function testerExportFilename(
@@ -488,21 +488,21 @@ export function testerExportFilename(
   symbolId: string | undefined,
   timeframe: string | undefined,
   now: Date,
-  extension: "csv" | "pdf",
+  extension: 'csv' | 'pdf',
 ): string {
   const stamp =
     `${now.getFullYear()}${pad2(now.getMonth() + 1)}${pad2(now.getDate())}` +
     `-${pad2(now.getHours())}${pad2(now.getMinutes())}`
   const segments = [strategyName, symbolId, timeframe]
-    .filter((segment): segment is string => segment !== undefined && segment !== "")
+    .filter((segment): segment is string => segment !== undefined && segment !== '')
     .map(sanitizeSegment)
-    .filter((segment) => segment !== "")
-  return `${segments.join("-")}-${stamp}.${extension}`
+    .filter((segment) => segment !== '')
+  return `${segments.join('-')}-${stamp}.${extension}`
 }
 
 export function downloadTesterExport(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
-  const anchor = document.createElement("a")
+  const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename
   anchor.click()

@@ -5,16 +5,16 @@
 // and failures never cached. The scoring itself is the pure engine
 // in shared/stock-score; this service only fetches, computes and
 // stamps.
-import { inject, injectable } from "tsyringe"
-import { NOW_MS, YAHOO_ADAPTER } from "../composition-tokens.js"
-import { ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { NOW_MS, YAHOO_ADAPTER } from '../composition-tokens.js'
+import { ok, type Result } from 'super-result'
 
-import { type StockScoreInputs } from "@dachart/shared/stock-score-inputs.js"
-import { type StockScoreResponse } from "@dachart/shared/stock-score-response.js"
+import { type StockScoreInputs } from '@dachart/shared/stock-score-inputs.js'
+import { type StockScoreResponse } from '@dachart/shared/stock-score-response.js'
 
-import { computeStockScore } from "@dachart/shared/stock-score.js"
+import { computeStockScore } from '@dachart/shared/stock-score.js'
 
-import { type StockScoreSource } from "./stock-score-source.js"
+import { type StockScoreSource } from './stock-score-source.js'
 
 const CACHE_TTL_MS = 15 * 60 * 1000
 
@@ -59,7 +59,7 @@ export class StockScoreService {
     const computed = computeStockScore(result.value)
     const response: StockScoreResponse = {
       symbolId,
-      source: "yahoo",
+      source: 'yahoo',
       fetchedAt: new Date(this._nowMs()).toISOString(),
       currency: result.value.currency,
       price: result.value.price,

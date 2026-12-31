@@ -6,9 +6,9 @@
 // emit callbacks, so this module never touches Vue or the DOM tree
 // beyond the pointer events it is handed.
 
-import type { Logical, UTCTimestamp } from "lightweight-charts"
+import type { Logical, UTCTimestamp } from 'lightweight-charts'
 
-import { from } from "super-result"
+import { from } from 'super-result'
 
 import {
   buildDrawingRenderItems,
@@ -23,21 +23,21 @@ import {
   type DrawingAnchor,
   type DrawingPart,
   type DrawingRenderItem,
-} from "@dachart/shared/drawing.js"
+} from '@dachart/shared/drawing.js'
 
-import { type DrawingView } from "@dachart/shared/drawing-view.js"
+import { type DrawingView } from '@dachart/shared/drawing-view.js'
 
-import { i18n } from "../i18n"
+import { i18n } from '../i18n'
 
-import type { DrawingTool } from "../stores/drawing-store"
+import type { DrawingTool } from '../stores/drawing-store'
 
-import { ManualDrawingsPrimitive } from "./manual-drawings-primitive.js"
+import { ManualDrawingsPrimitive } from './manual-drawings-primitive.js'
 
-import { type ManualDrawingStore } from "./manual-drawing-store.js"
+import { type ManualDrawingStore } from './manual-drawing-store.js'
 
-import { type DrawingInteractionHost } from "./drawing-interaction-host.js"
+import { type DrawingInteractionHost } from './drawing-interaction-host.js'
 
-import { type DrawingInteraction } from "./drawing-interaction.js"
+import { type DrawingInteraction } from './drawing-interaction.js'
 
 // CSS has no eraser cursor; a small outline glyph stands in for one.
 const ERASER_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M5 16 L14 7 L20 13 L15 19 L10 19 L5 16 Z' fill='none' stroke='%23e8e6f0' stroke-width='1.5'/%3E%3C/svg%3E") 5 19, crosshair`
@@ -85,7 +85,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
   let brushLastPixel: { x: number; y: number } | undefined
 
   let eraseLast: { x: number; y: number } | undefined
-  let erasePointerType = "mouse"
+  let erasePointerType = 'mouse'
   /** Render items lag one prop round-trip behind an erase emit, so the
    * ids already wiped in this drag are remembered locally and skipped. */
   const erasedThisDrag = new Set<string>()
@@ -96,10 +96,10 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
 
   function cursor(): string {
     const tool = activeTool()
-    if (tool === "eraser") {
+    if (tool === 'eraser') {
       return ERASER_CURSOR
     }
-    return tool === "cursor" ? "default" : "crosshair"
+    return tool === 'cursor' ? 'default' : 'crosshair'
   }
 
   function brushPreview(): Drawing | undefined {
@@ -112,7 +112,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     return {
       id: stroke.id,
       paneIndex: host.paneIndex(),
-      kind: "brush",
+      kind: 'brush',
       anchors: [head, tail],
       points: stroke.points,
       color: DEFAULT_DRAWING_COLOR,
@@ -207,7 +207,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     if (!chart) {
       return
     }
-    const locked = activeTool() !== "cursor" || drag !== undefined || draft !== undefined
+    const locked = activeTool() !== 'cursor' || drag !== undefined || draft !== undefined
     chart.applyOptions({ handleScroll: !locked, handleScale: !locked })
   }
 
@@ -253,7 +253,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     }
     const timeScale = chart.timeScale()
     const direct = timeScale.coordinateToTime(x)
-    if (direct !== null && typeof direct === "number") {
+    if (direct !== null && typeof direct === 'number') {
       return direct
     }
     const logical = timeScale.coordinateToLogical(x)
@@ -321,11 +321,11 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
   }
 
   function positionDefaults(
-    kind: "position-long" | "position-short",
+    kind: 'position-long' | 'position-short',
     entry: number,
   ): { targetPrice: number; stopPrice: number } {
     const distance = positionDefaultDistance()
-    const direction = kind === "position-long" ? 1 : -1
+    const direction = kind === 'position-long' ? 1 : -1
     return {
       targetPrice: entry + direction * distance,
       stopPrice: entry - direction * distance,
@@ -353,7 +353,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     }
     const first = draft.anchors[0]
     let finished: Drawing
-    if (draft.kind === "parallel-channel") {
+    if (draft.kind === 'parallel-channel') {
       // The third click never becomes an anchor: it only sets the
       // offset, so the finished channel is base line + offset.
       const second = draft.anchors[1]
@@ -366,7 +366,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       // A position's second anchor only sets the box width; its price
       // stays on the entry line wherever the second click lands.
       const second: DrawingAnchor =
-        draft.kind === "position-long" || draft.kind === "position-short"
+        draft.kind === 'position-long' || draft.kind === 'position-short'
           ? { timeMs: anchor.timeMs, price: first.price }
           : anchor
       finished = { ...draft, anchors: [first, second] }
@@ -387,7 +387,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     if (!draft) {
       return
     }
-    if (draft.kind === "parallel-channel" && draftStage === 1) {
+    if (draft.kind === 'parallel-channel' && draftStage === 1) {
       draft = { ...draft, anchors: [draft.anchors[0], anchor], channelOffset: 0 }
       draftStage = 2
       draftAwaitingSecondClick = true
@@ -402,12 +402,12 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
    * click; there is no second anchor to wait for. */
   function isSingleClickTool(
     tool: DrawingTool,
-  ): tool is "horizontal-line" | "horizontal-ray" | "vertical-line" | "text" {
+  ): tool is 'horizontal-line' | 'horizontal-ray' | 'vertical-line' | 'text' {
     return (
-      tool === "horizontal-line" ||
-      tool === "horizontal-ray" ||
-      tool === "vertical-line" ||
-      tool === "text"
+      tool === 'horizontal-line' ||
+      tool === 'horizontal-ray' ||
+      tool === 'vertical-line' ||
+      tool === 'text'
     )
   }
 
@@ -421,7 +421,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       kind: tool,
       anchors: [anchor, anchor],
       color: DEFAULT_DRAWING_COLOR,
-      ...(tool === "text" ? { text: i18n.global.t("tools.drawing.newText") } : {}),
+      ...(tool === 'text' ? { text: i18n.global.t('tools.drawing.newText') } : {}),
     })
     refreshItems()
   }
@@ -440,7 +440,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
   function eraseAlong(x1: number, y1: number, x2: number, y2: number): void {
     // Same coarse-pointer widening as selection: a finger wiping across
     // the chart gets the same forgiving slop as a finger tapping one.
-    const tolerance = erasePointerType === "touch" || erasePointerType === "pen" ? 3 : 1
+    const tolerance = erasePointerType === 'touch' || erasePointerType === 'pen' ? 3 : 1
     const hits = hitTestDrawingItemsAlongSegment(hitItems, x1, y1, x2, y2, tolerance)
     for (const id of hits) {
       if (erasedThisDrag.has(id)) {
@@ -486,7 +486,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     }
     const { x, y } = containerPixel(event)
     const tool = activeTool()
-    if (tool === "eraser") {
+    if (tool === 'eraser') {
       // Erasing works on pixels and render items alone; no anchor is
       // needed, so it also works in the whitespace outside the bars.
       erasePointerType = event.pointerType
@@ -498,11 +498,11 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     }
     // A freehand stroke follows the pointer exactly: the magnet must
     // not quantise it onto candle values.
-    const anchor = pixelToAnchor(x, y, tool === "brush")
+    const anchor = pixelToAnchor(x, y, tool === 'brush')
     if (!anchor) {
       return
     }
-    if (tool === "brush") {
+    if (tool === 'brush') {
       brushStroke = { id: crypto.randomUUID(), points: [anchor] }
       brushLastPixel = { x, y }
       ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -510,7 +510,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       refreshItems()
       return
     }
-    if (tool !== "cursor") {
+    if (tool !== 'cursor') {
       if (isSingleClickTool(tool)) {
         placeSingleClick(tool, anchor)
         return
@@ -528,12 +528,12 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
           color: DEFAULT_DRAWING_COLOR,
           // A position shows its zones from the first click on, so the
           // target/stop defaults are set at creation, not at completion.
-          ...(tool === "position-long" || tool === "position-short"
+          ...(tool === 'position-long' || tool === 'position-short'
             ? positionDefaults(tool, anchor.price)
             : {}),
           // The schema requires the offset from the start; stage 2
           // replaces this placeholder with the real one.
-          ...(tool === "parallel-channel" ? { channelOffset: 0 } : {}),
+          ...(tool === 'parallel-channel' ? { channelOffset: 0 } : {}),
         }
         draftStartPixel = { x, y }
         ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -544,7 +544,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     }
     // A finger needs a wider hit slop than a mouse or drawings cannot
     // be selected on the phone at all; the visuals stay the same size.
-    const tolerance = event.pointerType === "touch" || event.pointerType === "pen" ? 3 : 1
+    const tolerance = event.pointerType === 'touch' || event.pointerType === 'pen' ? 3 : 1
     const hit = hitTestDrawingItems(hitItems, x, y, tolerance)
     if (!hit) {
       host.emitSelect(undefined)
@@ -572,25 +572,25 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
     }
     const original = drag.original
     const [first, second] = original.anchors
-    const isPosition = original.kind === "position-long" || original.kind === "position-short"
-    if (isPosition && drag.part === "target") {
+    const isPosition = original.kind === 'position-long' || original.kind === 'position-short'
+    if (isPosition && drag.part === 'target') {
       return { ...original, targetPrice: current.price }
     }
-    if (isPosition && drag.part === "stop") {
+    if (isPosition && drag.part === 'stop') {
       return { ...original, stopPrice: current.price }
     }
-    if (drag.part === "offset" && original.kind === "parallel-channel") {
+    if (drag.part === 'offset' && original.kind === 'parallel-channel') {
       // The offset handle re-derives the offset from the pointer,
       // exactly like the channel's third placement click.
       return { ...original, channelOffset: channelOffsetForPoint(first, second, current) }
     }
-    if (drag.part === "body") {
+    if (drag.part === 'body') {
       const deltaTime = current.timeMs - drag.start.timeMs
       const deltaPrice = current.price - drag.start.price
       // Bar-quantised movement is the magnet's doing, like placement.
       const shiftTime = (timeMs: number): number =>
         host.magnet() ? snapTimeNear(timeMs + deltaTime) : timeMs + deltaTime
-      if (original.kind === "brush" && original.points) {
+      if (original.kind === 'brush' && original.points) {
         // Every point rides the same delta, so the stroke keeps its shape.
         const points = original.points.map((point) => ({
           timeMs: shiftTime(point.timeMs),
@@ -614,7 +614,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
           : {}),
       }
     }
-    if (isPosition && drag.part === "anchor-0") {
+    if (isPosition && drag.part === 'anchor-0') {
       // The entry point moves; the far corner keeps its time and
       // follows the entry price so the box stays rectangular.
       return {
@@ -622,23 +622,23 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
         anchors: [current, { timeMs: second.timeMs, price: current.price }],
       }
     }
-    if (isPosition && drag.part === "anchor-1") {
+    if (isPosition && drag.part === 'anchor-1') {
       // The far corner only widens or narrows the box.
       return { ...original, anchors: [first, { timeMs: current.timeMs, price: first.price }] }
     }
-    if (original.kind === "brush" && original.points) {
+    if (original.kind === 'brush' && original.points) {
       // A handle moves only its own end of the stroke.
       const points = [...original.points]
-      if (drag.part === "anchor-0") {
+      if (drag.part === 'anchor-0') {
         points[0] = current
-      } else if (drag.part === "anchor-1") {
+      } else if (drag.part === 'anchor-1') {
         points[points.length - 1] = current
       }
       const head = points[0]
       const tail = points[points.length - 1]
       return head && tail ? { ...original, points, anchors: [head, tail] } : original
     }
-    const index = drag.part === "anchor-0" ? 0 : 1
+    const index = drag.part === 'anchor-0' ? 0 : 1
     const anchors: [DrawingAnchor, DrawingAnchor] =
       index === 0 ? [current, second] : [first, current]
     return { ...original, anchors }
@@ -669,7 +669,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       const anchor = pixelToAnchor(x, y)
       if (anchor) {
         lastDraftAnchor = anchor
-        if (draft.kind === "parallel-channel" && draftStage === 2) {
+        if (draft.kind === 'parallel-channel' && draftStage === 2) {
           // Stage 2 moves no anchor: the pointer only widens or
           // narrows the channel against its fixed base line.
           draft = {
@@ -684,7 +684,7 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
       return
     }
     if (drag) {
-      const anchor = pixelToAnchor(x, y, drag.part === "body")
+      const anchor = pixelToAnchor(x, y, drag.part === 'body')
       if (!anchor) {
         return
       }
@@ -748,27 +748,27 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
   }
 
   function onKeyDown(event: KeyboardEvent): void {
-    if (event.key === "Enter" && draft && draftAwaitingSecondClick && lastDraftAnchor) {
+    if (event.key === 'Enter' && draft && draftAwaitingSecondClick && lastDraftAnchor) {
       // Enter finishes the drawing where the preview currently ends,
       // the keyboard twin of the second click.
       event.preventDefault()
       advanceDraft(lastDraftAnchor)
       return
     }
-    if (event.key === "Escape") {
+    if (event.key === 'Escape') {
       if (brushStroke) {
         cancelBrushStroke()
       } else if (draft) {
         cancelDraft()
-      } else if (activeTool() === "eraser") {
+      } else if (activeTool() === 'eraser') {
         // Esc leaves eraser mode, the keyboard twin of switching tools.
-        host.emitToolChange("cursor")
+        host.emitToolChange('cursor')
       } else if (host.selectedId() !== undefined) {
         host.emitSelect(undefined)
       }
       return
     }
-    if (event.key === "Delete" || event.key === "Backspace") {
+    if (event.key === 'Delete' || event.key === 'Backspace') {
       const selected = host.drawings().some((drawing) => drawing.id === host.selectedId())
       if (selected) {
         event.preventDefault()
@@ -778,10 +778,10 @@ export function createDrawingInteraction(host: DrawingInteractionHost): DrawingI
   }
 
   function onToolChanged(): void {
-    if (activeTool() === "cursor" && draft) {
+    if (activeTool() === 'cursor' && draft) {
       cancelDraft()
     }
-    if (activeTool() !== "brush" && brushStroke) {
+    if (activeTool() !== 'brush' && brushStroke) {
       cancelBrushStroke()
     }
     endErase()

@@ -1,8 +1,8 @@
-import { inject, injectable } from "tsyringe"
-import { DATABASE } from "../composition-tokens.js"
-import { err, ok, type Result } from "super-result"
-import { LessThan, type FindOptionsWhere, type Repository } from "typeorm"
-import { z } from "zod"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
+import { LessThan, type FindOptionsWhere, type Repository } from 'typeorm'
+import { z } from 'zod'
 
 import {
   equityPointSchema,
@@ -12,16 +12,16 @@ import {
   resultTradeSchema,
   runKindSchema,
   type PushResultRequest,
-} from "@dachart/shared/results.js"
-import { type ResultDetailView } from "@dachart/shared/result-detail-view.js"
-import { type ResultSummaryView } from "@dachart/shared/result-summary-view.js"
-import { epochSecondsNow, type Database } from "../db/client.js"
-import { ResultPackageEntity } from "../db/result-package-entity.js"
-import { SeriesPlotEntity } from "../db/series-plot-entity.js"
-import { HttpProblem } from "../http-problem.js"
-import { cutPage } from "../workspace/pagination.js"
-import { type Page } from "../workspace/page.js"
-import { type PageRequest } from "../workspace/page-request.js"
+} from '@dachart/shared/results.js'
+import { type ResultDetailView } from '@dachart/shared/result-detail-view.js'
+import { type ResultSummaryView } from '@dachart/shared/result-summary-view.js'
+import { epochSecondsNow, type Database } from '../db/client.js'
+import { ResultPackageEntity } from '../db/result-package-entity.js'
+import { SeriesPlotEntity } from '../db/series-plot-entity.js'
+import { HttpProblem } from '../http-problem.js'
+import { cutPage } from '../workspace/pagination.js'
+import { type Page } from '../workspace/page.js'
+import { type PageRequest } from '../workspace/page-request.js'
 
 // The JSON columns are written only from schema-validated requests, so a
 // decode failure means the row was damaged outside the API; the parse
@@ -43,12 +43,12 @@ function toSummary(row: ResultPackageEntity): ResultSummaryView {
     title: row.title,
     strategyName: row.strategyName,
     symbolId: row.symbolId,
-    source: row.source === "yahoo" ? "yahoo" : "bybit",
+    source: row.source === 'yahoo' ? 'yahoo' : 'bybit',
     timeframe: row.timeframe,
     fidelityLabel: row.fidelityLabel,
     fillModel: row.fillModel,
     universe: row.universe ?? null,
-    runKind: runKind.success ? runKind.data : "backtest",
+    runKind: runKind.success ? runKind.data : 'backtest',
     metrics: metrics.success ? metrics.data : {},
     tradeCount: trades.success ? trades.data.length : 0,
     createdAt: row.createdAt,
@@ -66,7 +66,7 @@ function toDetail(row: ResultPackageEntity): ResultDetailView {
   return {
     ...summary,
     parameters: parameters.success ? parameters.data : {},
-    equityUnit: equityUnit.success ? equityUnit.data : "R",
+    equityUnit: equityUnit.success ? equityUnit.data : 'R',
     equityCurve: equityCurve.success ? equityCurve.data : [],
     trades: trades.success ? trades.data : [],
   }
@@ -87,7 +87,7 @@ export class ResultService {
     }
     const rows = await this._results().find({
       where,
-      order: { id: "DESC" },
+      order: { id: 'DESC' },
       take: page.limit + 1,
     })
     const cut = cutPage(rows, page.limit)
@@ -118,7 +118,7 @@ export class ResultService {
     })
     if (!row) {
       return err(
-        new HttpProblem(500, "Result Not Saved", "The result package could not be stored."),
+        new HttpProblem(500, 'Result Not Saved', 'The result package could not be stored.'),
       )
     }
     return ok(toDetail(row))
@@ -127,7 +127,7 @@ export class ResultService {
   async get(userId: number, resultId: number): Promise<Result<ResultDetailView, HttpProblem>> {
     const row = await this._results().findOne({ where: { id: resultId, userId } })
     if (!row) {
-      return err(new HttpProblem(404, "Result Not Found", "No result package with this id exists."))
+      return err(new HttpProblem(404, 'Result Not Found', 'No result package with this id exists.'))
     }
     return ok(toDetail(row))
   }
@@ -138,7 +138,7 @@ export class ResultService {
       select: { id: true },
     })
     if (!owned) {
-      return err(new HttpProblem(404, "Result Not Found", "No result package with this id exists."))
+      return err(new HttpProblem(404, 'Result Not Found', 'No result package with this id exists.'))
     }
     // Plots outlive their run as standalone series: detach them first,
     // because the foreign key would otherwise refuse the delete.

@@ -1,23 +1,23 @@
-import { err, ok } from "super-result"
-import { type Result } from "super-result"
-import { pushSeriesRequestSchema } from "@dachart/shared/results.js"
-import { type SeriesPlotView } from "@dachart/shared/series-plot-view.js"
-import { HttpProblem } from "../../http-problem.js"
-import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import { MAX_SERIES_BODY_BYTES } from "../request-readers.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
-import { Get } from "../routing/get.js"
-import { Post } from "../routing/post.js"
-import { pageToWire } from "../wire-mappers.js"
+import { err, ok } from 'super-result'
+import { type Result } from 'super-result'
+import { pushSeriesRequestSchema } from '@dachart/shared/results.js'
+import { type SeriesPlotView } from '@dachart/shared/series-plot-view.js'
+import { HttpProblem } from '../../http-problem.js'
+import { jsonResponse, notFoundProblem } from '../http-problem.js'
+import { MAX_SERIES_BODY_BYTES } from '../request-readers.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
+import { Get } from '../routing/get.js'
+import { Post } from '../routing/post.js'
+import { pageToWire } from '../wire-mappers.js'
 
 export class SeriesPlotsController {
-  @Get("/api/v1/series-plots/:id", { auth: "caller" })
+  @Get('/api/v1/series-plots/:id', { auth: 'caller' })
   async seriesPlotGet(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const plotId = route.pathId("id")
+    const plotId = route.pathId('id')
     if (plotId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -35,7 +35,7 @@ export class SeriesPlotsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Get("/api/v1/series-plots", { auth: "caller" })
+  @Get('/api/v1/series-plots', { auth: 'caller' })
   async seriesPlotsGet(
     ctx: RouteContext,
     route: RouteRequest,
@@ -47,13 +47,13 @@ export class SeriesPlotsController {
     }
     const caller = callerResult.value
     const { userId } = caller
-    const resultIdRaw = c.req.query("resultId")
+    const resultIdRaw = c.req.query('resultId')
     let resultId: number | undefined
-    if (resultIdRaw !== undefined && resultIdRaw !== "") {
+    if (resultIdRaw !== undefined && resultIdRaw !== '') {
       const parsedId = Number(resultIdRaw)
       if (!Number.isInteger(parsedId) || parsedId < 1) {
         return err(
-          new HttpProblem(400, "Invalid Result Id", "Query parameter resultId is invalid."),
+          new HttpProblem(400, 'Invalid Result Id', 'Query parameter resultId is invalid.'),
         )
       }
       resultId = parsedId
@@ -72,7 +72,7 @@ export class SeriesPlotsController {
     )
   }
 
-  @Post("/api/v1/series-plots", { auth: "caller", bodyLimit: MAX_SERIES_BODY_BYTES })
+  @Post('/api/v1/series-plots', { auth: 'caller', bodyLimit: MAX_SERIES_BODY_BYTES })
   async seriesPlotsPost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -91,7 +91,7 @@ export class SeriesPlotsController {
     const parsed = pushSeriesRequestSchema.safeParse(body)
     if (!parsed.success) {
       return err(
-        new HttpProblem(400, "Invalid Series Plot", "The plot does not match the series contract."),
+        new HttpProblem(400, 'Invalid Series Plot', 'The plot does not match the series contract.'),
       )
     }
     const result = await ctx.deps.seriesPlotService.create(userId, parsed.data)

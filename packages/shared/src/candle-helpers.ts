@@ -3,37 +3,37 @@ import {
   symbolRefSchema,
   type CandleSource,
   type SymbolRef,
-} from "./candle-schemas.js"
+} from './candle-schemas.js'
 
-import { type Candle } from "./candle.js"
+import { type Candle } from './candle.js'
 
-import { type SanityReport } from "./sanity-report.js"
+import { type SanityReport } from './sanity-report.js'
 
-import { type TimeframeMenuEntry } from "./timeframe-menu-entry.js"
+import { type TimeframeMenuEntry } from './timeframe-menu-entry.js'
 
 // Yahoo is the only non-crypto source: every other source serves the
 // crypto timeframes and routes through the crypto candle endpoint.
 export const CRYPTO_SOURCES: readonly CandleSource[] = [
-  "bybit",
-  "binance",
-  "bitget",
-  "gate",
-  "bitfinex",
-  "kraken",
-  "krakenfutures",
-  "okx",
+  'bybit',
+  'binance',
+  'bitget',
+  'gate',
+  'bitfinex',
+  'kraken',
+  'krakenfutures',
+  'okx',
 ]
 
 // Funding figures may only be shown for sources whose funding history
 // the server actually supplies; a source missing here keeps the tester
 // funding hidden instead of displaying another exchange's rates.
 export const FUNDING_SOURCES: readonly CandleSource[] = [
-  "bybit",
-  "bitget",
-  "gate",
-  "bitfinex",
-  "krakenfutures",
-  "okx",
+  'bybit',
+  'bitget',
+  'gate',
+  'bitfinex',
+  'krakenfutures',
+  'okx',
 ]
 
 // Display names for the sources a user is most likely to meet. The
@@ -41,49 +41,49 @@ export const FUNDING_SOURCES: readonly CandleSource[] = [
 // exchange's own name from CCXT (SymbolHit.sourceName), and anything
 // else falls back to the bare id rather than a wrong name.
 const SOURCE_DISPLAY_NAMES: Readonly<Partial<Record<CandleSource, string>>> = {
-  bybit: "Bybit",
-  yahoo: "Yahoo",
-  binance: "Binance",
-  bitget: "Bitget",
-  gate: "Gate.io",
-  bitfinex: "Bitfinex",
-  kraken: "Kraken",
-  krakenfutures: "Kraken Futures",
-  okx: "OKX",
-  kucoin: "KuCoin",
-  kucoinfutures: "KuCoin Futures",
-  coinbase: "Coinbase",
-  bitstamp: "Bitstamp",
-  mexc: "MEXC",
-  htx: "HTX",
-  deribit: "Deribit",
-  bingx: "BingX",
-  cryptocom: "Crypto.com",
-  upbit: "Upbit",
-  gemini: "Gemini",
-  phemex: "Phemex",
-  lbank: "LBank",
-  whitebit: "WhiteBIT",
-  xt: "XT.COM",
-  bitrue: "Bitrue",
-  bitvavo: "Bitvavo",
-  coinone: "Coinone",
-  bithumb: "Bithumb",
-  hitbtc: "HitBTC",
-  poloniex: "Poloniex",
-  woo: "WOO X",
-  hyperliquid: "Hyperliquid",
-  delta: "Delta Exchange",
-  bitflyer: "bitFlyer",
-  coincheck: "Coincheck",
-  zaif: "Zaif",
-  bitbank: "bitbank",
-  btcturk: "BTCTurk",
-  bitso: "Bitso",
-  luno: "Luno",
-  mercado: "Mercado Bitcoin",
-  cex: "CEX.IO",
-  bitbns: "Bitbns",
+  bybit: 'Bybit',
+  yahoo: 'Yahoo',
+  binance: 'Binance',
+  bitget: 'Bitget',
+  gate: 'Gate.io',
+  bitfinex: 'Bitfinex',
+  kraken: 'Kraken',
+  krakenfutures: 'Kraken Futures',
+  okx: 'OKX',
+  kucoin: 'KuCoin',
+  kucoinfutures: 'KuCoin Futures',
+  coinbase: 'Coinbase',
+  bitstamp: 'Bitstamp',
+  mexc: 'MEXC',
+  htx: 'HTX',
+  deribit: 'Deribit',
+  bingx: 'BingX',
+  cryptocom: 'Crypto.com',
+  upbit: 'Upbit',
+  gemini: 'Gemini',
+  phemex: 'Phemex',
+  lbank: 'LBank',
+  whitebit: 'WhiteBIT',
+  xt: 'XT.COM',
+  bitrue: 'Bitrue',
+  bitvavo: 'Bitvavo',
+  coinone: 'Coinone',
+  bithumb: 'Bithumb',
+  hitbtc: 'HitBTC',
+  poloniex: 'Poloniex',
+  woo: 'WOO X',
+  hyperliquid: 'Hyperliquid',
+  delta: 'Delta Exchange',
+  bitflyer: 'bitFlyer',
+  coincheck: 'Coincheck',
+  zaif: 'Zaif',
+  bitbank: 'bitbank',
+  btcturk: 'BTCTurk',
+  bitso: 'Bitso',
+  luno: 'Luno',
+  mercado: 'Mercado Bitcoin',
+  cex: 'CEX.IO',
+  bitbns: 'Bitbns',
 }
 
 export function sourceDisplayName(source: CandleSource): string {
@@ -105,7 +105,7 @@ export function checkSanity(candles: readonly Candle[], nowMs: number): SanityRe
       lastClose: 0,
       newestAgeMinutes: Number.POSITIVE_INFINITY,
       allSane: false,
-      problems: ["empty series"],
+      problems: ['empty series'],
     }
   }
   let prevTime = -1
@@ -142,7 +142,7 @@ export function checkSanity(candles: readonly Candle[], nowMs: number): SanityRe
       lastClose: 0,
       newestAgeMinutes: Number.POSITIVE_INFINITY,
       allSane: false,
-      problems: ["series vanished during check"],
+      problems: ['series vanished during check'],
     }
   }
   return {
@@ -158,33 +158,33 @@ export function checkSanity(candles: readonly Candle[], nowMs: number): SanityRe
 
 export function timeframeMs(timeframe: string): number | undefined {
   switch (timeframe) {
-    case "1m":
+    case '1m':
       return 60_000
-    case "3m":
+    case '3m':
       return 180_000
-    case "5m":
+    case '5m':
       return 300_000
-    case "15m":
+    case '15m':
       return 900_000
-    case "30m":
+    case '30m':
       return 1_800_000
-    case "1h":
+    case '1h':
       return 3_600_000
-    case "2h":
+    case '2h':
       return 7_200_000
-    case "3h":
+    case '3h':
       return 10_800_000
-    case "4h":
+    case '4h':
       return 14_400_000
-    case "6h":
+    case '6h':
       return 21_600_000
-    case "12h":
+    case '12h':
       return 43_200_000
-    case "1d":
+    case '1d':
       return 86_400_000
-    case "1w":
+    case '1w':
       return 604_800_000
-    case "1M":
+    case '1M':
       // A calendar month has no fixed length; 30 days is the nominal
       // step the paging anchors and the closed-bar check use. Both
       // err on the late side (a month bar counts as closed only once
@@ -205,20 +205,20 @@ export function timeframeMs(timeframe: string): number | undefined {
  * is the same ladder.
  */
 export const CRYPTO_TIMEFRAMES: readonly string[] = [
-  "1m",
-  "3m",
-  "5m",
-  "15m",
-  "30m",
-  "1h",
-  "2h",
-  "3h",
-  "4h",
-  "6h",
-  "12h",
-  "1d",
-  "1w",
-  "1M",
+  '1m',
+  '3m',
+  '5m',
+  '15m',
+  '30m',
+  '1h',
+  '2h',
+  '3h',
+  '4h',
+  '6h',
+  '12h',
+  '1d',
+  '1w',
+  '1M',
 ]
 
 // The timeframes Yahoo serves for stocks: natively 1m (last ~7
@@ -242,7 +242,7 @@ export function resampleCandles(
   targetTimeframe: string,
 ): readonly Candle[] {
   const targetMs = timeframeMs(targetTimeframe)
-  if (targetMs === undefined || targetTimeframe === "1w" || targetTimeframe === "1M") {
+  if (targetMs === undefined || targetTimeframe === '1w' || targetTimeframe === '1M') {
     return candles
   }
   const out: Candle[] = []
@@ -266,10 +266,10 @@ export function resampleCandles(
 
 // The timeframe a stock pane starts on and falls back to when it
 // arrives carrying one Yahoo does not serve.
-export const STOCK_TIMEFRAME = "1d"
+export const STOCK_TIMEFRAME = '1d'
 
 export function timeframesForSource(source: CandleSource): readonly string[] {
-  return source === "yahoo" ? STOCK_TIMEFRAMES : CRYPTO_TIMEFRAMES
+  return source === 'yahoo' ? STOCK_TIMEFRAMES : CRYPTO_TIMEFRAMES
 }
 
 export function isTimeframeServed(source: CandleSource, timeframe: string): boolean {

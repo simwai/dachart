@@ -1,28 +1,28 @@
-import type { PinePoint } from "@dachart/shared/pine.js"
-import { type PineFillView } from "@dachart/shared/pine-fill-view.js"
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
-import { type PineTableView } from "@dachart/shared/pine-table-view.js"
-import { type PineTradeView } from "@dachart/shared/pine-trade-view.js"
-import type { PublishedStudy } from "@dachart/shared/share.js"
-import { type RenderStudy } from "./render-study"
+import type { PinePoint } from '@dachart/shared/pine.js'
+import { type PineFillView } from '@dachart/shared/pine-fill-view.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineTableView } from '@dachart/shared/pine-table-view.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import type { PublishedStudy } from '@dachart/shared/share.js'
+import { type RenderStudy } from './render-study'
 
-type WirePoint = PublishedStudy["series"][number]["data"][number]
-type WireSeries = PublishedStudy["series"][number]
-type WireFill = PublishedStudy["fills"][number]
-type WireTable = PublishedStudy["tables"][number]
-type WireTrade = PublishedStudy["trades"][number]
+type WirePoint = PublishedStudy['series'][number]['data'][number]
+type WireSeries = PublishedStudy['series'][number]
+type WireFill = PublishedStudy['fills'][number]
+type WireTable = PublishedStudy['tables'][number]
+type WireTrade = PublishedStudy['trades'][number]
 
 function toPoint(point: WirePoint): PinePoint {
   if (point === null) {
     return null
   }
-  if ("value" in point) {
+  if ('value' in point) {
     return {
       value: point.value,
       ...(point.color !== undefined ? { color: point.color } : {}),
     }
   }
-  if ("open" in point) {
+  if ('open' in point) {
     return {
       open: point.open,
       high: point.high,

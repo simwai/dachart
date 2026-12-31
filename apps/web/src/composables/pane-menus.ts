@@ -1,9 +1,9 @@
-import { timeframeMenuEntries } from "@dachart/shared/candle-helpers.js"
-import { type ChartType } from "@dachart/shared/layout.js"
-import { type TimeframeMenuEntry } from "@dachart/shared/timeframe-menu-entry.js"
-import { type ChartTypeOption } from "./chart-type-option.js"
-import { type ChartTypePresentation } from "./chart-type-presentation.js"
-import { type Ref, type ComputedRef } from "vue"
+import { timeframeMenuEntries } from '@dachart/shared/candle-helpers.js'
+import { type ChartType } from '@dachart/shared/layout.js'
+import { type TimeframeMenuEntry } from '@dachart/shared/timeframe-menu-entry.js'
+import { type ChartTypeOption } from './chart-type-option.js'
+import { type ChartTypePresentation } from './chart-type-presentation.js'
+import { type Ref, type ComputedRef } from 'vue'
 
 export interface PaneMenus {
   readonly timeframeMenuOpen: Ref<boolean>

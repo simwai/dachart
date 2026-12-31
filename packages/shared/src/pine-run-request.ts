@@ -1,6 +1,6 @@
-import { type PineCandle } from "./pine-candle.js"
-import { type PineHostData } from "./pine-host-data-interface.js"
-import { type PineInputValue } from "./pine.js"
+import { type PineCandle } from './pine-candle.js'
+import { type PineHostData } from './pine-host-data-interface.js'
+import { type PineInputValue } from './pine.js'
 
 export interface PineRunRequest {
   readonly protocolVersion: number

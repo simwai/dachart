@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { PhChartLine, PhCurrencyBtc, PhMagnifyingGlass, PhX } from "@phosphor-icons/vue"
-import { nextTick, onMounted, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhChartLine, PhCurrencyBtc, PhMagnifyingGlass, PhX } from '@phosphor-icons/vue'
+import { nextTick, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import { sourceDisplayName } from "@dachart/shared/candle-helpers.js"
-import { useSymbolSearch } from "../composables/use-symbol-search"
-import { useAuthStore } from "../stores/auth-store"
-import AppButton from "./app-button.vue"
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { sourceDisplayName } from '@dachart/shared/candle-helpers.js'
+import { useSymbolSearch } from '../composables/use-symbol-search'
+import { useAuthStore } from '../stores/auth-store'
+import AppButton from './app-button.vue'
 
 const emit = defineEmits<{ select: [hit: SymbolHit]; close: [] }>()
 const props = defineProps<{ preferredSource?: string }>()
@@ -34,19 +34,19 @@ watch(query, () => {
 })
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "ArrowDown") {
+  if (event.key === 'ArrowDown') {
     event.preventDefault()
     _highlight.value = Math.min(_highlight.value + 1, results.value.length - 1)
-  } else if (event.key === "ArrowUp") {
+  } else if (event.key === 'ArrowUp') {
     event.preventDefault()
     _highlight.value = Math.max(_highlight.value - 1, 0)
-  } else if (event.key === "Enter") {
+  } else if (event.key === 'Enter') {
     const hit = results.value[_highlight.value]
     if (hit) {
-      emit("select", hit)
+      emit('select', hit)
     }
-  } else if (event.key === "Escape") {
-    emit("close")
+  } else if (event.key === 'Escape') {
+    emit('close')
   }
 }
 </script>
@@ -79,7 +79,7 @@ function onKeydown(event: KeyboardEvent): void {
     </div>
     <p v-if="error" class="px-3 py-2 text-label text-danger">{{ error }}</p>
     <p v-else-if="loading" class="px-3 py-2 text-label text-muted">
-      {{ t("chart.symbolSearch.searching") }}
+      {{ t('chart.symbolSearch.searching') }}
     </p>
     <ul
       v-else-if="results.length > 0"
@@ -109,7 +109,7 @@ function onKeydown(event: KeyboardEvent): void {
       </li>
     </ul>
     <p v-else-if="query.trim().length > 0" class="px-3 py-2 text-label text-muted">
-      {{ t("chart.symbolSearch.noMatches") }}
+      {{ t('chart.symbolSearch.noMatches') }}
     </p>
   </div>
 </template>

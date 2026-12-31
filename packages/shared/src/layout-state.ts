@@ -1,4 +1,4 @@
-import { type PaneState } from "./layout.js"
+import { type PaneState } from './layout.js'
 
 // The public type keeps its readonly array (the web stores hold layout
 // states as readonly data); the schema output is assignable to it, and the

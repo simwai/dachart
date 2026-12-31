@@ -1,24 +1,24 @@
-import { mkdtempSync, rmSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { err, ok, type Result } from "super-result"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { err, ok, type Result } from 'super-result'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import type { FundingRatePoint } from "../packages/shared/src/api-types.js"
-import type { Candle } from "../packages/shared/src/candle.js"
-import { computeFundingReport } from "../packages/shared/src/funding.js"
-import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "../packages/shared/src/pine.js"
-import { runPineScript } from "../packages/shared/src/pine-runner.js"
-import { HttpProblem } from "../apps/server/src/http-problem.js"
-import { nextCloseDelayMs, PaperEvaluator } from "../apps/server/src/paper/paper-evaluator.js"
-import { PaperInstanceEntity } from "../apps/server/src/paper/paper-instance-entity.js"
+import type { FundingRatePoint } from '../packages/shared/src/api-types.js'
+import type { Candle } from '../packages/shared/src/candle.js'
+import { computeFundingReport } from '../packages/shared/src/funding.js'
+import { PINE_PROTOCOL_VERSION, toPineTimeframe } from '../packages/shared/src/pine.js'
+import { runPineScript } from '../packages/shared/src/pine-runner.js'
+import { HttpProblem } from '../apps/server/src/http-problem.js'
+import { nextCloseDelayMs, PaperEvaluator } from '../apps/server/src/paper/paper-evaluator.js'
+import { PaperInstanceEntity } from '../apps/server/src/paper/paper-instance-entity.js'
 import {
   createPaperDatabase,
   migratePaperDatabase,
   type PaperDatabase,
-} from "../apps/server/src/paper/paper-db.js"
-import { PaperService } from "../apps/server/src/paper/paper-service.js"
+} from '../apps/server/src/paper/paper-db.js'
+import { PaperService } from '../apps/server/src/paper/paper-service.js'
 
 const STEP_MS = 900_000 // 15m
 const BAR_COUNT = 240
@@ -46,9 +46,9 @@ function fixtureCandles(): Candle[] {
       low: Math.min(open, close) - 0.4,
       close,
       volume: 1000 + i,
-      symbolId: "BTCUSDT",
-      timeframe: "15m",
-      source: "bybit",
+      symbolId: 'BTCUSDT',
+      timeframe: '15m',
+      source: 'bybit',
     })
   }
   return candles
@@ -89,22 +89,22 @@ class FixtureFunding {
     untilMs: number,
   ): Promise<Result<readonly FundingRatePoint[], Error>> {
     if (this._fail) {
-      return err(new Error("funding feed unavailable"))
+      return err(new Error('funding feed unavailable'))
     }
     return ok(this._points.filter((point) => point.timeMs >= sinceMs && point.timeMs <= untilMs))
   }
 }
 
 const scripts = new Map<number, { name: string; source: string }>([
-  [1, { name: "Paper Fixture EMA Cross", source: STRATEGY_SOURCE }],
-  [2, { name: "Paper Fixture EMA Cross (editable)", source: STRATEGY_SOURCE }],
+  [1, { name: 'Paper Fixture EMA Cross', source: STRATEGY_SOURCE }],
+  [2, { name: 'Paper Fixture EMA Cross (editable)', source: STRATEGY_SOURCE }],
 ])
 
 const scriptSource = {
   async getScript(_userId: number, scriptId: number) {
     const script = scripts.get(scriptId)
     if (script === undefined) {
-      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+      return err(new HttpProblem(404, 'Script Not Found', 'No script with this id exists.'))
     }
     return ok(script)
   },
@@ -124,10 +124,10 @@ function makeEvaluator(funding: FixtureFunding): PaperEvaluator {
 
 async function startInstanceAtFirstBar(userId = 7): Promise<string> {
   const created = await service.create(userId, {
-    scriptId: "1",
-    symbolId: "BTCUSDT",
-    source: "bybit",
-    timeframe: "15m",
+    scriptId: '1',
+    symbolId: 'BTCUSDT',
+    source: 'bybit',
+    timeframe: '15m',
     properties: { initial_capital: 10_000 },
   })
   if (!created.ok) {
@@ -157,8 +157,8 @@ function testerRun() {
   return runPineScript({
     protocolVersion: PINE_PROTOCOL_VERSION,
     source: STRATEGY_SOURCE,
-    symbol: "BTCUSDT",
-    timeframe: toPineTimeframe("15m") as string,
+    symbol: 'BTCUSDT',
+    timeframe: toPineTimeframe('15m') as string,
     candles: fixtureCandles().map((candle) => ({
       time: candle.timeMs,
       open: candle.open,
@@ -173,8 +173,8 @@ function testerRun() {
 }
 
 beforeAll(async () => {
-  dir = mkdtempSync(join(tmpdir(), "dachart-paper-test-"))
-  db = createPaperDatabase(`file:${join(dir, "paper.db")}`)
+  dir = mkdtempSync(join(tmpdir(), 'dachart-paper-test-'))
+  db = createPaperDatabase(`file:${join(dir, 'paper.db')}`)
   await migratePaperDatabase(db)
   service = new PaperService(db, scriptSource, {
     maxRunningPerUser: 5,
@@ -189,7 +189,7 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
-describe("paper engine vs the tester (spec §8.1)", () => {
+describe('paper engine vs the tester (spec §8.1)', () => {
   it("books exactly the tester's trades and equity, bar by bar", async () => {
     const evaluator = makeEvaluator(new FixtureFunding([]))
     const instanceId = await startInstanceAtFirstBar()
@@ -199,7 +199,7 @@ describe("paper engine vs the tester (spec §8.1)", () => {
     expect(tester.trades.length).toBeGreaterThan(2)
     const detail = await service.detail(7, instanceId)
     if (!detail.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
     expect(detail.value.trades.length).toBe(tester.trades.length)
     for (const [index, trade] of detail.value.trades.entries()) {
@@ -222,13 +222,13 @@ describe("paper engine vs the tester (spec §8.1)", () => {
     expect(lastPoint.equity).toBeCloseTo(detail.value.instance.equity, 8)
   }, 180_000)
 
-  it("is idempotent: a re-delivered evaluation books nothing twice (spec §8.3)", async () => {
+  it('is idempotent: a re-delivered evaluation books nothing twice (spec §8.3)', async () => {
     const evaluator = makeEvaluator(new FixtureFunding([]))
     const instanceId = await startInstanceAtFirstBar()
     await driveTo(evaluator, BAR_COUNT - 1)
     const before = await service.detail(7, instanceId)
     if (!before.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
     // Rewind the watermark and re-deliver the same bars.
     await db
@@ -237,14 +237,14 @@ describe("paper engine vs the tester (spec §8.1)", () => {
     await evaluator.evaluateOnce(FIRST_BAR_MS + BAR_COUNT * STEP_MS)
     const after = await service.detail(7, instanceId)
     if (!after.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
     expect(after.value.trades.length).toBe(before.value.trades.length)
     expect(after.value.instance.cash).toBeCloseTo(before.value.instance.cash, 8)
     expect(after.value.funding.length).toBe(before.value.funding.length)
   }, 180_000)
 
-  it("produces no intent from a forming bar (spec §8.4)", async () => {
+  it('produces no intent from a forming bar (spec §8.4)', async () => {
     const evaluator = makeEvaluator(new FixtureFunding([]))
     const instanceId = await startInstanceAtFirstBar()
     const tester = testerRun()
@@ -255,7 +255,7 @@ describe("paper engine vs the tester (spec §8.1)", () => {
     await evaluator.evaluateOnce(firstTrade.entryTimeMs + STEP_MS - 1)
     const beforeClose = await service.detail(7, instanceId)
     if (!beforeClose.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
     expect(beforeClose.value.trades.length).toBe(0)
     expect(beforeClose.value.instance.position).toBeNull()
@@ -264,7 +264,7 @@ describe("paper engine vs the tester (spec §8.1)", () => {
     await evaluator.evaluateOnce(firstTrade.entryTimeMs + STEP_MS)
     const afterClose = await service.detail(7, instanceId)
     if (!afterClose.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
     const position =
       afterClose.value.instance.position ?? afterClose.value.instance.strategyPosition
@@ -273,8 +273,8 @@ describe("paper engine vs the tester (spec §8.1)", () => {
   }, 180_000)
 })
 
-describe("wind-down stop (spec §12.2)", () => {
-  it("trades the open position to its end, books no new entries, and accrues funding until the exit", async () => {
+describe('wind-down stop (spec §12.2)', () => {
+  it('trades the open position to its end, books no new entries, and accrues funding until the exit', async () => {
     const evaluator = makeEvaluator(new FixtureFunding(FUNDING_POINTS))
     const instanceId = await startInstanceAtFirstBar()
     const tester = testerRun()
@@ -283,29 +283,29 @@ describe("wind-down stop (spec §12.2)", () => {
     await evaluator.evaluateOnce(firstTrade.entryTimeMs + STEP_MS)
     const atStop = await service.detail(7, instanceId)
     if (!atStop.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
     expect(atStop.value.instance.position?.entryTimeMs).toBe(firstTrade.entryTimeMs)
     expect(atStop.value.funding.length).toBe(0)
 
     const stopping = await service.stop(7, instanceId)
     if (!stopping.ok) {
-      throw new Error("stop failed")
+      throw new Error('stop failed')
     }
-    expect(stopping.value.status).toBe("stopping")
+    expect(stopping.value.status).toBe('stopping')
     expect(stopping.value.position).not.toBeNull()
 
     await driveTo(evaluator, BAR_COUNT - 1)
     const detail = await service.detail(7, instanceId)
     if (!detail.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
     // Terminally stopped, flat, with the wind-down in the log.
-    expect(detail.value.instance.status).toBe("stopped")
+    expect(detail.value.instance.status).toBe('stopped')
     expect(detail.value.instance.stoppedAt).not.toBeNull()
     expect(detail.value.instance.position).toBeNull()
-    expect(detail.value.events.some((event) => event.type === "stopping")).toBe(true)
-    expect(detail.value.events.some((event) => event.type === "stopped")).toBe(true)
+    expect(detail.value.events.some((event) => event.type === 'stopping')).toBe(true)
+    expect(detail.value.events.some((event) => event.type === 'stopped')).toBe(true)
     // Exactly one booked trade: the position that was open at the
     // stop, closed by the strategy's own exit at the engine's price.
     expect(detail.value.trades.length).toBe(1)
@@ -329,16 +329,16 @@ describe("wind-down stop (spec §12.2)", () => {
     // The export carries the wound-down trade.
     const exported = await service.exportCsv(7, instanceId)
     if (!exported.ok) {
-      throw new Error("export failed")
+      throw new Error('export failed')
     }
-    expect(exported.value.content).toContain("DaChart Paper Trading export")
+    expect(exported.value.content).toContain('DaChart Paper Trading export')
     const tradeRows = exported.value.content
-      .split("\n")
+      .split('\n')
       .filter((line) => line.includes(booked.entryPrice.toFixed(2)))
     expect(tradeRows.length).toBe(1)
   }, 180_000)
 
-  it("survives a service restart mid-series with the uninterrupted result (spec §8.2)", async () => {
+  it('survives a service restart mid-series with the uninterrupted result (spec §8.2)', async () => {
     const evaluator = makeEvaluator(new FixtureFunding([]))
     const instanceId = await startInstanceAtFirstBar(8)
     await driveTo(evaluator, 120)
@@ -364,24 +364,24 @@ describe("wind-down stop (spec §12.2)", () => {
     const tester = testerRun()
     const detail = await restarted.detail(8, instanceId)
     if (!detail.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
     expect(detail.value.trades.length).toBe(tester.trades.length)
     const tradeSum = tester.trades.reduce((sum, trade) => sum + trade.pnl, 0)
     expect(detail.value.instance.cash).toBeCloseTo(10_000 + tradeSum, 6)
   }, 180_000)
 
-  it("keeps trading its snapshot when the saved script is edited and deleted (spec §7.1)", async () => {
+  it('keeps trading its snapshot when the saved script is edited and deleted (spec §7.1)', async () => {
     const evaluator = makeEvaluator(new FixtureFunding([]))
     const created = await service.create(9, {
-      scriptId: "2",
-      symbolId: "BTCUSDT",
-      source: "bybit",
-      timeframe: "15m",
+      scriptId: '2',
+      symbolId: 'BTCUSDT',
+      source: 'bybit',
+      timeframe: '15m',
       properties: { initial_capital: 10_000 },
     })
     if (!created.ok) {
-      throw new Error("create failed")
+      throw new Error('create failed')
     }
     const instanceId = created.value.id
     expect((await service.start(9, instanceId)).ok).toBe(true)
@@ -391,7 +391,7 @@ describe("wind-down stop (spec §12.2)", () => {
     // The saved script is replaced by something else entirely, then
     // deleted: the instance's snapshot must be unaffected either way.
     scripts.set(2, {
-      name: "Something Else",
+      name: 'Something Else',
       source: '//@version=5\nindicator("Nope")\nplot(close)',
     })
     await driveTo(evaluator, 120)
@@ -400,34 +400,34 @@ describe("wind-down stop (spec §12.2)", () => {
     const tester = testerRun()
     const detail = await service.detail(9, instanceId)
     if (!detail.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
-    expect(detail.value.instance.name).toBe("Paper Fixture EMA Cross (editable)")
+    expect(detail.value.instance.name).toBe('Paper Fixture EMA Cross (editable)')
     expect(detail.value.trades.length).toBe(tester.trades.length)
   }, 180_000)
 })
 
-describe("next-close scheduling", () => {
-  it("wakes just past the soonest close among the active timeframes", () => {
+describe('next-close scheduling', () => {
+  it('wakes just past the soonest close among the active timeframes', () => {
     const now = FIRST_BAR_MS + 5 * 60_000
     // 10 minutes remain in the current 15m bar; the buffer rides on top.
-    expect(nextCloseDelayMs(["15m"], now, 3_600_000)).toBe(10 * 60_000 + 2_000)
+    expect(nextCloseDelayMs(['15m'], now, 3_600_000)).toBe(10 * 60_000 + 2_000)
     // A daily group alone does not shorten the 15m wake-up, and the
     // fallback caps everything.
-    expect(nextCloseDelayMs(["15m", "1d"], now, 30_000)).toBe(30_000)
+    expect(nextCloseDelayMs(['15m', '1d'], now, 30_000)).toBe(30_000)
     expect(nextCloseDelayMs([], now, 30_000)).toBe(30_000)
-    expect(nextCloseDelayMs(["bogus"], now, 30_000)).toBe(30_000)
+    expect(nextCloseDelayMs(['bogus'], now, 30_000)).toBe(30_000)
   })
 })
 
-describe("funding (spec §8.1(ii) and §8.5)", () => {
-  it("books per-settlement lines whose per-trade totals match the tester report", async () => {
+describe('funding (spec §8.1(ii) and §8.5)', () => {
+  it('books per-settlement lines whose per-trade totals match the tester report', async () => {
     const evaluator = makeEvaluator(new FixtureFunding(FUNDING_POINTS))
     const instanceId = await startInstanceAtFirstBar()
     await driveTo(evaluator, BAR_COUNT - 1)
     const detail = await service.detail(7, instanceId)
     if (!detail.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
     expect(detail.value.funding.length).toBeGreaterThan(0)
     const tester = testerRun()
@@ -453,19 +453,19 @@ describe("funding (spec §8.1(ii) and §8.5)", () => {
     expect(detail.value.instance.fundingIncomplete).toBe(false)
   }, 180_000)
 
-  it("flags an uncovered funding window instead of zero-filling it (spec §8.5)", async () => {
+  it('flags an uncovered funding window instead of zero-filling it (spec §8.5)', async () => {
     const evaluator = makeEvaluator(new FixtureFunding([], true))
     const instanceId = await startInstanceAtFirstBar()
     await driveTo(evaluator, BAR_COUNT - 1)
     const detail = await service.detail(7, instanceId)
     if (!detail.ok) {
-      throw new Error("detail failed")
+      throw new Error('detail failed')
     }
     expect(detail.value.trades.length).toBeGreaterThan(0)
     expect(detail.value.instance.fundingIncomplete).toBe(true)
     expect(detail.value.instance.fundingTotal).toBeNull()
     expect(detail.value.funding.length).toBe(0)
-    expect(detail.value.events.some((event) => event.type === "funding-uncovered")).toBe(true)
+    expect(detail.value.events.some((event) => event.type === 'funding-uncovered')).toBe(true)
     const tradeSum = detail.value.trades.reduce((sum, trade) => sum + trade.pnl, 0)
     expect(detail.value.instance.cash).toBeCloseTo(10_000 + tradeSum, 6)
   }, 180_000)

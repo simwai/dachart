@@ -1,10 +1,10 @@
-import { type ComputedRef, type Ref } from "vue"
+import { type ComputedRef, type Ref } from 'vue'
 
-import type { Candle } from "@dachart/shared/candle.js"
+import type { Candle } from '@dachart/shared/candle.js'
 
-import { type SeriesLoadState } from "../stores/market-store.js"
+import { type SeriesLoadState } from '../stores/market-store.js'
 
-import type { HoverBar } from "../components/candle-chart.vue"
+import type { HoverBar } from '../components/candle-chart.vue'
 
 export interface DisplaySeries {
   readonly raw: ComputedRef<readonly Candle[]>

@@ -1,14 +1,14 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import type { StrategyMetrics } from "../packages/shared/src/strategy-metrics.js"
-import { stitchFolds, toMetricsSummary } from "../packages/shared/src/wfo.js"
+import type { StrategyMetrics } from '../packages/shared/src/strategy-metrics.js'
+import { stitchFolds, toMetricsSummary } from '../packages/shared/src/wfo.js'
 
-describe("stitchFolds", () => {
-  it("chains fold returns onto the initial capital", () => {
+describe('stitchFolds', () => {
+  it('chains fold returns onto the initial capital', () => {
     const stitched = stitchFolds(
       [
         {
-          kind: "measured",
+          kind: 'measured',
           equity: [
             { timeMs: 0, equity: 10_000 },
             { timeMs: 1, equity: 11_000 },
@@ -18,7 +18,7 @@ describe("stitchFolds", () => {
           barTimes: [0, 1],
         },
         {
-          kind: "measured",
+          kind: 'measured',
           equity: [
             { timeMs: 1, equity: 11_000 },
             { timeMs: 2, equity: 12_100 },
@@ -43,7 +43,7 @@ describe("stitchFolds", () => {
     const stitched = stitchFolds(
       [
         {
-          kind: "measured",
+          kind: 'measured',
           equity: [
             { timeMs: 0, equity: 9_000 },
             { timeMs: 1, equity: 9_900 },
@@ -58,17 +58,17 @@ describe("stitchFolds", () => {
     expect(stitched).toEqual([{ timeMs: 1, equity: 11_000 }])
   })
 
-  it("holds the level across flat segments (gate-blocked folds)", () => {
+  it('holds the level across flat segments (gate-blocked folds)', () => {
     const stitched = stitchFolds(
       [
         {
-          kind: "measured",
+          kind: 'measured',
           equity: [{ timeMs: 0, equity: 10_500 }],
           startMs: 0,
           endExclusiveMs: 1,
           barTimes: [0],
         },
-        { kind: "flat", barTimes: [1, 2] },
+        { kind: 'flat', barTimes: [1, 2] },
       ],
       10_000,
     )
@@ -79,11 +79,11 @@ describe("stitchFolds", () => {
     ])
   })
 
-  it("falls back to bar times when a measured slice is empty", () => {
+  it('falls back to bar times when a measured slice is empty', () => {
     const stitched = stitchFolds(
       [
         {
-          kind: "measured",
+          kind: 'measured',
           equity: [{ timeMs: 0, equity: 10_000 }],
           startMs: 5,
           endExclusiveMs: 9,
@@ -99,8 +99,8 @@ describe("stitchFolds", () => {
   })
 })
 
-describe("toMetricsSummary", () => {
-  it("maps undefined metrics to null (records are JSON)", () => {
+describe('toMetricsSummary', () => {
+  it('maps undefined metrics to null (records are JSON)', () => {
     const metrics: StrategyMetrics = {
       netProfit: 12.5,
       netProfitPct: undefined,

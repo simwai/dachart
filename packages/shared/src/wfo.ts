@@ -1,32 +1,32 @@
-import { z } from "zod"
+import { z } from 'zod'
 
-import { pineTradeViewSchema, type PineInputValue } from "./pine.js"
+import { pineTradeViewSchema, type PineInputValue } from './pine.js'
 
-import { type PineCandle } from "./pine-candle.js"
+import { type PineCandle } from './pine-candle.js'
 
-import { type PineEquityPoint } from "./pine-equity-point.js"
+import { type PineEquityPoint } from './pine-equity-point.js'
 
-import { type PineInputView } from "./pine-input-view.js"
+import { type PineInputView } from './pine-input-view.js'
 
-import type { StrategyMetrics } from "./strategy-metrics.js"
+import type { StrategyMetrics } from './strategy-metrics.js'
 
-import { type WfoFold } from "./wfo-fold.js"
+import { type WfoFold } from './wfo-fold.js'
 
-import { type LinearValues } from "./linear-values.js"
+import { type LinearValues } from './linear-values.js'
 
-import { type WfoSpaceAudit } from "./wfo-space-audit.js"
+import { type WfoSpaceAudit } from './wfo-space-audit.js'
 
-import { type WfoCandidate } from "./wfo-candidate.js"
+import { type WfoCandidate } from './wfo-candidate.js'
 
-import { type WfoScoredCandidate } from "./wfo-scored-candidate.js"
+import { type WfoScoredCandidate } from './wfo-scored-candidate.js'
 
-import { type WfoSelection } from "./wfo-selection.js"
+import { type WfoSelection } from './wfo-selection.js'
 
-import { type WfoMetricsSummary } from "./wfo-metrics-summary.js"
+import { type WfoMetricsSummary } from './wfo-metrics-summary.js'
 
-import { type WfoFoldRecord } from "./wfo-fold-record.js"
+import { type WfoFoldRecord } from './wfo-fold-record.js'
 
-import { type WfoRunIdentity } from "./wfo-run-identity.js"
+import { type WfoRunIdentity } from './wfo-run-identity.js'
 
 // Walk-forward optimisation, Phase 1 (expanding only). This module is
 // the methodology core: fold construction, space audit, deterministic
@@ -38,7 +38,7 @@ import { type WfoRunIdentity } from "./wfo-run-identity.js"
 // filtering a full run, which would leak OOS exits into train), and
 // static and walk-forward numbers are separate classes everywhere.
 
-export const WFO_ENGINE_VERSION = "openpinescript@0.2.2"
+export const WFO_ENGINE_VERSION = 'openpinescript@0.2.2'
 
 export const WFO_TIE_BREAK_VERSION = 1
 
@@ -56,11 +56,11 @@ export const WFO_HARD_EVALUATION_LIMIT = 25_000
  * above this share of the on-run's score magnitude counts as a pulse. */
 export const WFO_BOOLEAN_PULSE_SHARE = 0.05
 
-export const wfoCadenceSchema = z.enum(["week", "month", "quarter"])
+export const wfoCadenceSchema = z.enum(['week', 'month', 'quarter'])
 
 export type WfoCadence = z.infer<typeof wfoCadenceSchema>
 
-export const wfoScoreSchema = z.enum(["stern", "calmar"])
+export const wfoScoreSchema = z.enum(['stern', 'calmar'])
 
 export type WfoScoreKind = z.infer<typeof wfoScoreSchema>
 
@@ -72,11 +72,11 @@ export type WfoScoreKind = z.infer<typeof wfoScoreSchema>
  * single-window run is a search result (a candidate), not a
  * validation, whatever search produced it.
  */
-export const wfoValidationSchema = z.enum(["walk-forward", "single-window"])
+export const wfoValidationSchema = z.enum(['walk-forward', 'single-window'])
 
 export type WfoValidation = z.infer<typeof wfoValidationSchema>
 
-export const wfoSearchSchema = z.enum(["bayesian", "grid", "random"])
+export const wfoSearchSchema = z.enum(['bayesian', 'grid', 'random'])
 
 export type WfoSearch = z.infer<typeof wfoSearchSchema>
 
@@ -84,7 +84,7 @@ export type WfoSearch = z.infer<typeof wfoSearchSchema>
  * and "custom" names every other pairing. It is stored with the
  * run so the runs list can show the pairing the user picked
  * without re-deriving it. */
-export const wfoPresetSchema = z.enum(["quick", "walk-forward-validation", "custom"])
+export const wfoPresetSchema = z.enum(['quick', 'walk-forward-validation', 'custom'])
 
 export type WfoPreset = z.infer<typeof wfoPresetSchema>
 
@@ -99,11 +99,11 @@ const pineInputValueSchema = z.union([z.number(), z.string(), z.boolean()])
 
 export const wfoDimensionSchema = z.object({
   inputId: z.string().min(1),
-  kind: z.enum(["int", "float", "categorical"]),
+  kind: z.enum(['int', 'float', 'categorical']),
   /** The exact list that will run; a stored config means these
    * candidates forever, never a range that could be re-read. */
   values: z.array(pineInputValueSchema).min(1),
-  stepMode: z.enum(["linear", "fibonacci"]).optional(),
+  stepMode: z.enum(['linear', 'fibonacci']).optional(),
 })
 
 export type WfoDimension = z.infer<typeof wfoDimensionSchema>
@@ -111,7 +111,7 @@ export type WfoDimension = z.infer<typeof wfoDimensionSchema>
 export const wfoFixedInputSchema = z.object({
   id: z.string().min(1),
   value: pineInputValueSchema,
-  reason: z.enum(["categorical-fixed", "not-optimisable", "boolean-default"]),
+  reason: z.enum(['categorical-fixed', 'not-optimisable', 'boolean-default']),
 })
 
 export type WfoFixedInput = z.infer<typeof wfoFixedInputSchema>
@@ -124,7 +124,7 @@ export type WfoFixedInput = z.infer<typeof wfoFixedInputSchema>
  */
 export const wfoExclusionSchema = z.object({
   inputId: z.string().min(1),
-  op: z.enum(["lt", "lte", "gt", "gte", "eq", "neq"]),
+  op: z.enum(['lt', 'lte', 'gt', 'gte', 'eq', 'neq']),
   otherInputId: z.string().min(1),
 })
 
@@ -142,23 +142,23 @@ export function exclusionMatches(
   if (left === undefined || right === undefined) {
     return false
   }
-  if (rule.op === "eq") {
+  if (rule.op === 'eq') {
     return left === right
   }
-  if (rule.op === "neq") {
+  if (rule.op === 'neq') {
     return left !== right
   }
-  if (typeof left !== "number" || typeof right !== "number") {
+  if (typeof left !== 'number' || typeof right !== 'number') {
     return false
   }
   switch (rule.op) {
-    case "lt":
+    case 'lt':
       return left < right
-    case "lte":
+    case 'lte':
       return left <= right
-    case "gt":
+    case 'gt':
       return left > right
-    case "gte":
+    case 'gte':
       return left >= right
   }
 }
@@ -181,7 +181,7 @@ export type WfoBooleanPrePass = z.infer<typeof wfoBooleanPrePassSchema>
 
 export const wfoConfigSchema = z.object({
   /** Phase 1 is expanding only; rolling is a later phase's reading. */
-  mode: z.literal("expanding"),
+  mode: z.literal('expanding'),
   cadence: wfoCadenceSchema,
   minTrainMonths: z.number().min(1).max(60),
   score: wfoScoreSchema,
@@ -219,7 +219,7 @@ export const wfoResultSummarySchema = z.object({
   createdAtMs: z.number(),
   foldsMeasured: z.number().int().nonnegative(),
   foldsTotal: z.number().int().nonnegative(),
-  coverage: z.enum(["complete", "cancelled"]),
+  coverage: z.enum(['complete', 'cancelled']),
   stitchedNetProfitPct: z.number().nullable(),
   stitchedStern: z.number(),
   stitchedCalmar: z.number().nullable(),
@@ -229,12 +229,12 @@ export type WfoResultSummary = z.infer<typeof wfoResultSummarySchema>
 
 export function defaultWfoConfig(
   propertiesRef: Record<string, PineInputValue>,
-): Omit<WfoConfig, "dimensions" | "exclusions" | "fixedInputs" | "booleanPrePass"> {
+): Omit<WfoConfig, 'dimensions' | 'exclusions' | 'fixedInputs' | 'booleanPrePass'> {
   return {
-    mode: "expanding",
-    cadence: "month",
+    mode: 'expanding',
+    cadence: 'month',
     minTrainMonths: 6,
-    score: "stern",
+    score: 'stern',
     gate: true,
     minTrainBars: WFO_DEFAULT_MIN_TRAIN_BARS,
     propertiesRef,
@@ -256,14 +256,14 @@ function addMonthsMs(ms: number, months: number): number {
 /** The first cadence boundary at or after `ms`. */
 export function cadenceBoundaryAtOrAfter(ms: number, cadence: WfoCadence): number {
   const date = new Date(ms)
-  if (cadence === "week") {
+  if (cadence === 'week') {
     // Weeks start Monday 00:00 UTC.
     const dayStart = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
     const dow = new Date(dayStart).getUTCDay()
     const monday = dayStart - ((dow + 6) % 7) * DAY_MS
     return monday >= ms ? monday : monday + 7 * DAY_MS
   }
-  if (cadence === "month") {
+  if (cadence === 'month') {
     const first = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)
     return first >= ms ? first : addMonthsMs(first, 1)
   }
@@ -274,21 +274,21 @@ export function cadenceBoundaryAtOrAfter(ms: number, cadence: WfoCadence): numbe
 
 /** The cadence boundary strictly after `ms` (ms is on a boundary). */
 export function nextCadenceBoundary(ms: number, cadence: WfoCadence): number {
-  if (cadence === "week") {
+  if (cadence === 'week') {
     return ms + 7 * DAY_MS
   }
-  return addMonthsMs(ms, cadence === "month" ? 1 : 3)
+  return addMonthsMs(ms, cadence === 'month' ? 1 : 3)
 }
 
 export type WfoFoldBuild =
   | {
-      readonly status: "ok"
+      readonly status: 'ok'
       readonly folds: readonly WfoFold[]
       /** Where measurement actually ends, after a dropped tail. */
       readonly effectiveEndMs: number
       readonly droppedTail: boolean
     }
-  | { readonly status: "too-short"; readonly spanMonths: number; readonly neededMonths: number }
+  | { readonly status: 'too-short'; readonly spanMonths: number; readonly neededMonths: number }
 
 /**
  * Build the expanding fold structure inside the data window. The
@@ -304,7 +304,7 @@ export function buildFolds(
   const first = candles[0]
   const last = candles[candles.length - 1]
   if (first === undefined || last === undefined) {
-    return { status: "too-short", spanMonths: 0, neededMonths: minTrainMonths }
+    return { status: 'too-short', spanMonths: 0, neededMonths: minTrainMonths }
   }
   const w0 = first.time
   const w1 = last.time
@@ -316,9 +316,9 @@ export function buildFolds(
   if (nextCadenceBoundary(firstBoundary, cadence) > w1 + barMs) {
     const spanMonths = (w1 - w0) / (30.4375 * DAY_MS)
     return {
-      status: "too-short",
+      status: 'too-short',
       spanMonths: Math.round(spanMonths * 10) / 10,
-      neededMonths: minTrainMonths + (cadence === "week" ? 0.25 : cadence === "month" ? 1 : 3),
+      neededMonths: minTrainMonths + (cadence === 'week' ? 0.25 : cadence === 'month' ? 1 : 3),
     }
   }
   const boundaries: number[] = []
@@ -361,12 +361,12 @@ export function buildFolds(
   if (folds.length === 0) {
     const spanMonths = (w1 - w0) / (30.4375 * DAY_MS)
     return {
-      status: "too-short",
+      status: 'too-short',
       spanMonths: Math.round(spanMonths * 10) / 10,
-      neededMonths: minTrainMonths + (cadence === "week" ? 0.25 : cadence === "month" ? 1 : 3),
+      neededMonths: minTrainMonths + (cadence === 'week' ? 0.25 : cadence === 'month' ? 1 : 3),
     }
   }
-  return { status: "ok", folds, effectiveEndMs, droppedTail }
+  return { status: 'ok', folds, effectiveEndMs, droppedTail }
 }
 
 // ---------------------------------------------------------------------------
@@ -433,22 +433,22 @@ export function linearValues(
   return { values: deduped, defaultInserted }
 }
 
-export type WfoInputKind = "int" | "float" | "categorical" | "bool" | "fixed"
+export type WfoInputKind = 'int' | 'float' | 'categorical' | 'bool' | 'fixed'
 
 export function classifyInput(type: string, hasOptions: boolean): WfoInputKind {
-  if (type === "integer") {
-    return "int"
+  if (type === 'integer') {
+    return 'int'
   }
-  if (type === "float") {
-    return "float"
+  if (type === 'float') {
+    return 'float'
   }
-  if (type === "bool") {
-    return "bool"
+  if (type === 'bool') {
+    return 'bool'
   }
-  if (type === "string" && hasOptions) {
-    return "categorical"
+  if (type === 'string' && hasOptions) {
+    return 'categorical'
   }
-  return "fixed"
+  return 'fixed'
 }
 
 /**
@@ -463,14 +463,14 @@ export function classifyInput(type: string, hasOptions: boolean): WfoInputKind {
  * the list, whatever its value type.
  */
 export function classifyInputView(input: PineInputView): WfoInputKind {
-  if (typeof input.defaultValue === "boolean") {
-    return "bool"
+  if (typeof input.defaultValue === 'boolean') {
+    return 'bool'
   }
   if (input.options !== undefined && input.options.length > 0) {
-    return "categorical"
+    return 'categorical'
   }
-  if (typeof input.defaultValue === "string") {
-    return "fixed"
+  if (typeof input.defaultValue === 'string') {
+    return 'fixed'
   }
   return classifyInput(input.type, false)
 }
@@ -514,7 +514,7 @@ export function auditSpace(dimensions: readonly WfoDimension[], foldCount: numbe
     combinations *= Math.max(1, dimension.values.length)
   }
   if (dimensions.length === 0) {
-    errors.push("no-dimensions")
+    errors.push('no-dimensions')
   }
   const totalEvaluations = combinations * foldCount + foldCount + 1
   if (totalEvaluations > WFO_HARD_EVALUATION_LIMIT) {
@@ -574,7 +574,7 @@ export function enumerateCandidates(
   return candidates
 }
 
-export type WfoSelectionOutcome = "selected" | "gate-blocked" | "score-undefined" | "failed"
+export type WfoSelectionOutcome = 'selected' | 'gate-blocked' | 'score-undefined' | 'failed'
 
 function compareTuples(a: readonly number[], b: readonly number[]): number {
   for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
@@ -621,19 +621,19 @@ export function selectWinner(
 ): WfoSelection {
   const viable = scored.filter((entry) => !entry.errored)
   if (viable.length === 0) {
-    return { outcome: "failed", best: undefined }
+    return { outcome: 'failed', best: undefined }
   }
   const best = rankCandidates(viable)[0] as WfoScoredCandidate
-  if (scoreKind === "calmar" && best.score === undefined) {
+  if (scoreKind === 'calmar' && best.score === undefined) {
     // Every candidate's score is undefined (an undefined score ranks
     // below every defined one, so the best being undefined means all
     // are): there is nothing defensible to select, gate or no gate.
-    return { outcome: "score-undefined", best }
+    return { outcome: 'score-undefined', best }
   }
   if (gate && !(best.score !== undefined && best.score > 0)) {
-    return { outcome: "gate-blocked", best }
+    return { outcome: 'gate-blocked', best }
   }
-  return { outcome: "selected", best }
+  return { outcome: 'selected', best }
 }
 
 // ---------------------------------------------------------------------------
@@ -641,7 +641,7 @@ export function selectWinner(
 
 export type WfoStitchSegment =
   | {
-      readonly kind: "measured"
+      readonly kind: 'measured'
       /** The fold run's full equity curve (the slice is taken here). */
       readonly equity: readonly PineEquityPoint[]
       readonly startMs: number
@@ -649,7 +649,7 @@ export type WfoStitchSegment =
       /** Bar times inside the window, for folds whose slice is empty. */
       readonly barTimes: readonly number[]
     }
-  | { readonly kind: "flat"; readonly barTimes: readonly number[] }
+  | { readonly kind: 'flat'; readonly barTimes: readonly number[] }
 
 /**
  * Chain fold returns bar by bar: each window point multiplies the
@@ -664,7 +664,7 @@ export function stitchFolds(
   const stitched: PineEquityPoint[] = []
   let level = initialCapital
   for (const segment of segments) {
-    if (segment.kind === "flat" || segment.equity.length === 0) {
+    if (segment.kind === 'flat' || segment.equity.length === 0) {
       for (const timeMs of segment.barTimes) {
         stitched.push({ timeMs, equity: level })
       }
@@ -716,7 +716,7 @@ export function toMetricsSummary(metrics: StrategyMetrics): WfoMetricsSummary {
 }
 
 export type WfoFoldGate =
-  "passed" | "off" | "blocked" | "score-undefined" | "failed" | "train-too-short"
+  'passed' | 'off' | 'blocked' | 'score-undefined' | 'failed' | 'train-too-short'
 
 const wfoMetricsSummarySchema = z.object({
   netProfit: z.number(),
@@ -747,7 +747,7 @@ const wfoFoldRecordSchema = z.object({
   winnerInputs: z.record(z.string(), pineInputValueSchema).nullable(),
   winnerVaried: z.record(z.string(), pineInputValueSchema),
   trainScore: z.number().nullable(),
-  gate: z.enum(["passed", "off", "blocked", "score-undefined", "failed", "train-too-short"]),
+  gate: z.enum(['passed', 'off', 'blocked', 'score-undefined', 'failed', 'train-too-short']),
   oos: wfoMetricsSummarySchema.nullable(),
   funding: z.number().nullable(),
   trades: z.array(pineTradeViewSchema),
@@ -770,7 +770,7 @@ export const wfoRunRecordSchema = z.object({
   dataEndMs: z.number(),
   barCount: z.number(),
   config: wfoConfigSchema,
-  coverage: z.enum(["complete", "cancelled"]),
+  coverage: z.enum(['complete', 'cancelled']),
   foldsTotal: z.number(),
   folds: z.array(wfoFoldRecordSchema),
   stitchedEquity: z.array(pineEquityPointSchema),
@@ -855,21 +855,21 @@ export function winnerChanges(folds: readonly WfoFoldRecord[]): {
 /** Canonical JSON: object keys sorted recursively, so two configs
  * that mean the same thing hash the same. */
 export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") {
-    return JSON.stringify(value) ?? "null"
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null'
   }
   if (Array.isArray(value)) {
-    return `[${value.map((entry) => canonicalJson(entry)).join(",")}]`
+    return `[${value.map((entry) => canonicalJson(entry)).join(',')}]`
   }
   const entries = Object.entries(value as Record<string, unknown>)
     .filter(([, entry]) => entry !== undefined)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-  return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonicalJson(entry)}`).join(",")}}`
+  return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonicalJson(entry)}`).join(',')}}`
 }
 
 export async function sha256Hex(text: string): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
 export async function wfoConfigHash(config: WfoConfig, identity: WfoRunIdentity): Promise<string> {
@@ -912,5 +912,5 @@ export async function wfoConfigHash(config: WfoConfig, identity: WfoRunIdentity)
 /** A script using unseeded randomness cannot honour the
  * reproducibility contract; the scan is a heuristic and says so. */
 export function sourceUsesRandomness(source: string): boolean {
-  return source.includes("math.random(")
+  return source.includes('math.random(')
 }

@@ -1,11 +1,11 @@
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
-import { layoutListResponseSchema, layoutViewSchema } from "@dachart/shared/api-types.js"
-import { type LayoutView } from "@dachart/shared/layout-view.js"
-import { type SaveLayoutRequest } from "@dachart/shared/save-layout-request.js"
-import { STOCK_TIMEFRAME, STOCK_TIMEFRAMES } from "@dachart/shared/candle-helpers.js"
-import { type SymbolRef } from "@dachart/shared/candle-schemas.js"
+import { layoutListResponseSchema, layoutViewSchema } from '@dachart/shared/api-types.js'
+import { type LayoutView } from '@dachart/shared/layout-view.js'
+import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.js'
+import { STOCK_TIMEFRAME, STOCK_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
+import { type SymbolRef } from '@dachart/shared/candle-schemas.js'
 import {
   defaultLayoutState,
   defaultPaneState,
@@ -13,37 +13,37 @@ import {
   studiesOfPane,
   type PaneScale,
   type PaneState,
-} from "@dachart/shared/layout.js"
-import { type LayoutState } from "@dachart/shared/layout-state.js"
-import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
-import { resolveScaleSettings } from "../chart-scale"
-import { type ResolvedScaleSettings } from "../resolved-scale-settings.js"
-import { i18n } from "../i18n"
-import type { ExampleLayout } from "../example-layout"
+} from '@dachart/shared/layout.js'
+import { type LayoutState } from '@dachart/shared/layout-state.js'
+import { deleteJson, getJson, postJson, putJson } from '../api/http-client'
+import { resolveScaleSettings } from '../chart-scale'
+import { type ResolvedScaleSettings } from '../resolved-scale-settings.js'
+import { i18n } from '../i18n'
+import type { ExampleLayout } from '../example-layout'
 import {
   deleteGuestLayout,
   guestTimestamp,
   loadGuestWorkspace,
   newGuestId,
   upsertGuestLayout,
-} from "../guest/guest-workspace-helpers"
+} from '../guest/guest-workspace-helpers'
 
-export type SaveState = "idle" | "saving" | "saved" | "error"
+export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
 export const SAVE_DEBOUNCE_MS = 700
 
 const RESOLVED_SCALE_KEYS: readonly (keyof ResolvedScaleSettings)[] = [
-  "mode",
-  "auto",
-  "inverted",
-  "side",
-  "timeZone",
-  "countdown",
-  "lastValue",
-  "highLow",
-  "weekday",
-  "dateFormat",
-  "timeFormat",
+  'mode',
+  'auto',
+  'inverted',
+  'side',
+  'timeZone',
+  'countdown',
+  'lastValue',
+  'highLow',
+  'weekday',
+  'dateFormat',
+  'timeFormat',
 ]
 
 // Scale states compare by what they resolve to, not by which fields
@@ -108,12 +108,12 @@ function _paneEquals(a: PaneState, b: PaneState): boolean {
   )
 }
 
-export const useLayoutStore = defineStore("layout", () => {
+export const useLayoutStore = defineStore('layout', () => {
   const _layouts = ref<readonly LayoutView[]>([])
   const _activeId = ref<string | undefined>(undefined)
-  const _name = ref(i18n.global.t("layout.defaultName"))
+  const _name = ref(i18n.global.t('layout.defaultName'))
   const _panes = ref<readonly PaneState[]>(defaultLayoutState().panes)
-  const _saveState = ref<SaveState>("idle")
+  const _saveState = ref<SaveState>('idle')
   const _error = ref<string | undefined>(undefined)
 
   let _token: string | undefined
@@ -152,7 +152,7 @@ export const useLayoutStore = defineStore("layout", () => {
 
   function _seedDefault(): void {
     _activeId.value = undefined
-    _name.value = i18n.global.t("layout.defaultName")
+    _name.value = i18n.global.t('layout.defaultName')
     _panes.value = defaultLayoutState().panes
   }
 
@@ -170,7 +170,7 @@ export const useLayoutStore = defineStore("layout", () => {
       }
       return
     }
-    const result = await getJson("/layouts", layoutListResponseSchema, token)
+    const result = await getJson('/layouts', layoutListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       _seedDefault()
@@ -195,7 +195,7 @@ export const useLayoutStore = defineStore("layout", () => {
     const view = _layouts.value.find((entry) => entry.id === id)
     if (view) {
       _activate(view)
-      _saveState.value = "idle"
+      _saveState.value = 'idle'
     }
   }
 
@@ -209,15 +209,15 @@ export const useLayoutStore = defineStore("layout", () => {
     _activeId.value = undefined
     _name.value = example.name
     _panes.value = example.state.panes.map(_normalizePane)
-    _saveState.value = "idle"
+    _saveState.value = 'idle'
   }
 
   function startNew(): void {
     const taken = new Set(_layouts.value.map((entry) => entry.name))
-    let candidate = i18n.global.t("layout.newLayout")
+    let candidate = i18n.global.t('layout.newLayout')
     let counter = 2
     while (taken.has(candidate)) {
-      candidate = i18n.global.t("layout.newLayoutNumbered", { count: counter })
+      candidate = i18n.global.t('layout.newLayoutNumbered', { count: counter })
       counter += 1
     }
     _activeId.value = undefined
@@ -276,7 +276,7 @@ export const useLayoutStore = defineStore("layout", () => {
     // daily instead of stranding the pane on a series that can never
     // load.
     const consistent: PaneState =
-      merged.source === "yahoo" && !STOCK_TIMEFRAMES.includes(merged.timeframe)
+      merged.source === 'yahoo' && !STOCK_TIMEFRAMES.includes(merged.timeframe)
         ? { ...merged, timeframe: STOCK_TIMEFRAME }
         : merged
     if (_paneEquals(current, consistent)) {
@@ -324,7 +324,7 @@ export const useLayoutStore = defineStore("layout", () => {
       symbolId: ref.symbolId,
       source: ref.source,
       timeframe:
-        ref.source === "yahoo"
+        ref.source === 'yahoo'
           ? timeframe !== undefined && STOCK_TIMEFRAMES.includes(timeframe)
             ? timeframe
             : STOCK_TIMEFRAME
@@ -344,7 +344,7 @@ export const useLayoutStore = defineStore("layout", () => {
   }
 
   function _scheduleSave(): void {
-    _saveState.value = "saving"
+    _saveState.value = 'saving'
     if (_saveTimer) {
       clearTimeout(_saveTimer)
     }
@@ -367,7 +367,7 @@ export const useLayoutStore = defineStore("layout", () => {
       upsertGuestLayout(view)
       _activeId.value = view.id
       _layouts.value = [view, ..._layouts.value.filter((entry) => entry.id !== view.id)]
-      _saveState.value = "saved"
+      _saveState.value = 'saved'
       return
     }
     const token = _token
@@ -378,10 +378,10 @@ export const useLayoutStore = defineStore("layout", () => {
     const body: SaveLayoutRequest = { name: _name.value, state }
     const result =
       _activeId.value === undefined
-        ? await postJson("/layouts", body, layoutViewSchema, token)
+        ? await postJson('/layouts', body, layoutViewSchema, token)
         : await putJson(`/layouts/${_activeId.value}`, body, layoutViewSchema, token)
     if (!result.ok) {
-      _saveState.value = "error"
+      _saveState.value = 'error'
       _error.value = result.error.message
       return
     }
@@ -390,7 +390,7 @@ export const useLayoutStore = defineStore("layout", () => {
       result.value,
       ..._layouts.value.filter((entry) => entry.id !== result.value.id),
     ]
-    _saveState.value = "saved"
+    _saveState.value = 'saved'
   }
 
   return {

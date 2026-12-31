@@ -1,4 +1,4 @@
-import { type ServerConfig } from "../server-config.js"
+import { type ServerConfig } from '../server-config.js'
 
 export interface PaperConfig {
   readonly server: ServerConfig

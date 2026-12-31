@@ -3,19 +3,19 @@ import {
   toDateInputValue,
   type TesterRangeResolution,
   type TesterRangeSelection,
-} from "@dachart/shared/tester-range.js"
-import { type TesterDataBounds } from "@dachart/shared/tester-data-bounds.js"
-import { type TesterRangeMessages } from "@dachart/shared/tester-range-messages.js"
-import { type TesterRangeDraft } from "./tester-range-draft"
+} from '@dachart/shared/tester-range.js'
+import { type TesterDataBounds } from '@dachart/shared/tester-data-bounds.js'
+import { type TesterRangeMessages } from '@dachart/shared/tester-range-messages.js'
+import { type TesterRangeDraft } from './tester-range-draft'
 
-export const EMPTY_TESTER_RANGE_DRAFT: TesterRangeDraft = { open: false, from: "", to: "" }
+export const EMPTY_TESTER_RANGE_DRAFT: TesterRangeDraft = { open: false, from: '', to: '' }
 
 /** A persisted custom selection reopens the draft with its dates. */
 export function syncTesterRangeDraft(
   draft: TesterRangeDraft,
   selection: TesterRangeSelection,
 ): TesterRangeDraft {
-  if (selection.preset !== "custom") {
+  if (selection.preset !== 'custom') {
     return draft
   }
   return { open: true, from: selection.from ?? draft.from, to: selection.to ?? draft.to }
@@ -28,8 +28,8 @@ export function openTesterRangeDraft(
 ): TesterRangeDraft {
   return {
     open: true,
-    from: draft.from === "" && bounds !== undefined ? toDateInputValue(bounds.startMs) : draft.from,
-    to: draft.to === "" && bounds !== undefined ? toDateInputValue(bounds.endMs) : draft.to,
+    from: draft.from === '' && bounds !== undefined ? toDateInputValue(bounds.startMs) : draft.from,
+    to: draft.to === '' && bounds !== undefined ? toDateInputValue(bounds.endMs) : draft.to,
   }
 }
 
@@ -38,7 +38,7 @@ export function closeTesterRangeDraft(draft: TesterRangeDraft): TesterRangeDraft
 }
 
 export function testerRangeDraftSelection(draft: TesterRangeDraft): TesterRangeSelection {
-  return { preset: "custom", from: draft.from, to: draft.to }
+  return { preset: 'custom', from: draft.from, to: draft.to }
 }
 
 export function resolveTesterRangeDraft(
@@ -54,7 +54,7 @@ export function testerRangeDraftError(
   draft: TesterRangeDraft,
   resolution: TesterRangeResolution,
 ): string | undefined {
-  return draft.open && resolution.status === "invalid" ? resolution.message : undefined
+  return draft.open && resolution.status === 'invalid' ? resolution.message : undefined
 }
 
 /** The selection a commit applies, or undefined while the draft is invalid. */
@@ -62,5 +62,5 @@ export function testerRangeDraftCommit(
   draft: TesterRangeDraft,
   resolution: TesterRangeResolution,
 ): TesterRangeSelection | undefined {
-  return resolution.status === "ok" ? testerRangeDraftSelection(draft) : undefined
+  return resolution.status === 'ok' ? testerRangeDraftSelection(draft) : undefined
 }

@@ -17,15 +17,15 @@ import {
   type Time,
   type TimeFormatterFn,
   type UTCTimestamp,
-} from "lightweight-charts"
-import { computed, onMounted, onUnmounted, ref, watch } from "vue"
+} from 'lightweight-charts'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
-import type { Candle } from "@dachart/shared/candle.js"
-import type { Drawing } from "@dachart/shared/drawing.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
-import brandMarkUrl from "../assets/dachart-mark.svg"
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
+import type { Candle } from '@dachart/shared/candle.js'
+import type { Drawing } from '@dachart/shared/drawing.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import brandMarkUrl from '../assets/dachart-mark.svg'
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../chart-theme'
 import {
   formatCountdown,
   formatDayTick,
@@ -33,27 +33,27 @@ import {
   formatTimeLabel,
   lastValueVisibility,
   visibleExtremes,
-} from "../chart-scale"
-import { type ResolvedScaleSettings } from "../resolved-scale-settings.js"
-import { createDrawingInteraction } from "../drawings/create-drawing-interaction"
-import { i18n, intlLocale } from "../i18n"
-import { PlotSeriesManager } from "../pine/plot-series-manager.js"
-import { readableTextOn } from "../pine/label-contrast"
-import { applyVisibleTimeRange, readVisibleTimeRange } from "../pine/pane-range"
-import { type VisibleTimeRange } from "../pine/visible-time-range.js"
-import { pineTextSizePx, type GraphicsItem } from "../pine/script-graphics"
-import { type GraphicsStore } from "../pine/graphics-store.js"
-import { ScriptGraphicsPrimitive } from "../pine/script-graphics-primitive"
-import type { SeriesScaleAssignment } from "../pine/series-scale-assignment"
-import { type TradeMarker } from "../pine/trade-marker.js"
-import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from "../pine/watermark-insets-helpers"
-import type { DrawingTool } from "../stores/drawing-store"
+} from '../chart-scale'
+import { type ResolvedScaleSettings } from '../resolved-scale-settings.js'
+import { createDrawingInteraction } from '../drawings/create-drawing-interaction'
+import { i18n, intlLocale } from '../i18n'
+import { PlotSeriesManager } from '../pine/plot-series-manager.js'
+import { readableTextOn } from '../pine/label-contrast'
+import { applyVisibleTimeRange, readVisibleTimeRange } from '../pine/pane-range'
+import { type VisibleTimeRange } from '../pine/visible-time-range.js'
+import { pineTextSizePx, type GraphicsItem } from '../pine/script-graphics'
+import { type GraphicsStore } from '../pine/graphics-store.js'
+import { ScriptGraphicsPrimitive } from '../pine/script-graphics-primitive'
+import type { SeriesScaleAssignment } from '../pine/series-scale-assignment'
+import { type TradeMarker } from '../pine/trade-marker.js'
+import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from '../pine/watermark-insets-helpers'
+import type { DrawingTool } from '../stores/drawing-store'
 
-export type { TradeMarker } from "../pine/trade-marker"
-export type { HoverBar } from "./hover-bar"
-export type { AxisMenuRequest } from "./axis-menu-request"
-import type { AxisMenuRequest } from "./axis-menu-request.js"
-import type { HoverBar } from "./hover-bar.js"
+export type { TradeMarker } from '../pine/trade-marker'
+export type { HoverBar } from './hover-bar'
+export type { AxisMenuRequest } from './axis-menu-request'
+import type { AxisMenuRequest } from './axis-menu-request.js'
+import type { HoverBar } from './hover-bar.js'
 
 /** Resolved axis settings for one pane (defaults applied by the parent). */
 export type ScaleSettings = ResolvedScaleSettings
@@ -139,7 +139,7 @@ const emit = defineEmits<{
 
 const container = ref<HTMLDivElement | undefined>(undefined)
 let _chart: IChartApi | undefined
-let _series: ISeriesApi<"Candlestick"> | undefined
+let _series: ISeriesApi<'Candlestick'> | undefined
 let _resizeObserver: ResizeObserver | undefined
 /** The size the chart widget was last told to paint at; the size
  * sync compares the container against it, because the widget's
@@ -158,7 +158,7 @@ let _highLine: IPriceLine | undefined
 let _lowLine: IPriceLine | undefined
 let _countdownTimer: ReturnType<typeof setInterval> | undefined
 
-const _countdownText = ref("")
+const _countdownText = ref('')
 const _countdownTop = ref(0)
 const _countdownWidth = ref(0)
 // The watermark's left inset is a fixed number (see
@@ -174,7 +174,7 @@ const _countdownWidth = ref(0)
 const _axisHeightPx = ref(WATERMARK_TIME_AXIS_PX)
 const _watermarkInsets = computed(() => watermarkInsets(activeScaleSide(), _axisHeightPx.value))
 
-const DEBUG_ACCENT = "#9a8ac6"
+const DEBUG_ACCENT = '#9a8ac6'
 let _barColors: ReadonlyMap<number, string> = new Map()
 const _graphicsStore: GraphicsStore = { items: [], barTimesSec: [] }
 let _bottomPrimitive: ScriptGraphicsPrimitive | undefined
@@ -192,23 +192,23 @@ const _drawings = createDrawingInteraction({
   series: () => _series,
   container: () => container.value,
   candles: () => props.candles,
-  tool: () => props.drawingTool ?? "cursor",
+  tool: () => props.drawingTool ?? 'cursor',
   magnet: () => props.magnet ?? false,
   drawings: () => props.drawings ?? [],
   selectedId: () => props.selectedDrawingId,
   paneIndex: () => props.paneIndex ?? 0,
-  emitAdd: (drawing) => emit("drawingAdd", drawing),
-  emitUpdate: (drawing) => emit("drawingUpdate", drawing),
-  emitSelect: (id) => emit("drawingSelect", id),
-  emitDeleteSelected: () => emit("drawingDeleteSelected"),
-  emitRemove: (id) => emit("drawingRemove", id),
-  emitEraseStart: () => emit("drawingEraseStart"),
-  emitEraseEnd: () => emit("drawingEraseEnd"),
-  emitToolChange: (tool) => emit("drawingToolChange", tool),
+  emitAdd: (drawing) => emit('drawingAdd', drawing),
+  emitUpdate: (drawing) => emit('drawingUpdate', drawing),
+  emitSelect: (id) => emit('drawingSelect', id),
+  emitDeleteSelected: () => emit('drawingDeleteSelected'),
+  emitRemove: (id) => emit('drawingRemove', id),
+  emitEraseStart: () => emit('drawingEraseStart'),
+  emitEraseEnd: () => emit('drawingEraseEnd'),
+  emitToolChange: (tool) => emit('drawingToolChange', tool),
 })
 
 function chartCursor(): string {
-  return props.pickMode ? "crosshair" : _drawings.cursor()
+  return props.pickMode ? 'crosshair' : _drawings.cursor()
 }
 
 function containerPixel(event: PointerEvent): { x: number; y: number } {
@@ -218,22 +218,22 @@ function containerPixel(event: PointerEvent): { x: number; y: number } {
 
 let _pressTimer: ReturnType<typeof setTimeout> | undefined
 let _pressStart: { x: number; y: number } | undefined
-let _pressKind: "price" | "time" | undefined
+let _pressKind: 'price' | 'time' | undefined
 
 /** Which axis strip a container point falls on, if any. */
-function axisZoneAt(x: number, y: number): "price" | "time" | undefined {
+function axisZoneAt(x: number, y: number): 'price' | 'time' | undefined {
   if (!container.value || !_chart) {
     return undefined
   }
   const axisWidth = _chart.priceScale(activeScaleSide()).width()
   if (
-    activeScaleSide() === "right" ? x >= container.value.clientWidth - axisWidth : x <= axisWidth
+    activeScaleSide() === 'right' ? x >= container.value.clientWidth - axisWidth : x <= axisWidth
   ) {
-    return "price"
+    return 'price'
   }
   const paneHeight = _chart.panes()[0]?.getHeight() ?? container.value.clientHeight
   if (y >= paneHeight) {
-    return "time"
+    return 'time'
   }
   return undefined
 }
@@ -254,7 +254,7 @@ function onContextMenu(event: MouseEvent): void {
     return
   }
   event.preventDefault()
-  emit("axisMenu", { kind: zone, x: event.clientX, y: event.clientY })
+  emit('axisMenu', { kind: zone, x: event.clientX, y: event.clientY })
 }
 
 function onDoubleClick(event: MouseEvent): void {
@@ -276,7 +276,7 @@ function onPointerDown(event: PointerEvent): void {
     _pressTimer = setTimeout(() => {
       if (_pressKind && container.value) {
         const rect = container.value.getBoundingClientRect()
-        emit("axisMenu", { kind: _pressKind, x: rect.left + x, y: rect.top + y })
+        emit('axisMenu', { kind: _pressKind, x: rect.left + x, y: rect.top + y })
       }
       cancelPress()
     }, 500)
@@ -287,7 +287,7 @@ function onPointerDown(event: PointerEvent): void {
     // and leaves every drawing and the selection untouched.
     const seconds = _drawings.timeAtX(x)
     if (seconds !== undefined) {
-      emit("barPick", _drawings.snapTimeToCandle(seconds * 1000))
+      emit('barPick', _drawings.snapTimeToCandle(seconds * 1000))
     }
     return
   }
@@ -414,17 +414,17 @@ function updateCountdown(): void {
   const settings = props.scaleSettings
   const bar = currentBar()
   if (!settings?.countdown || !props.barDurationMs || !bar || !_series || !_chart) {
-    _countdownText.value = ""
+    _countdownText.value = ''
     return
   }
   const remaining = bar.timeMs + props.barDurationMs - Date.now()
   if (remaining <= 0) {
-    _countdownText.value = ""
+    _countdownText.value = ''
     return
   }
   const y = _series.priceToCoordinate(bar.close)
   if (y === null) {
-    _countdownText.value = ""
+    _countdownText.value = ''
     return
   }
   const paneHeight = _chart.panes()[0]?.getHeight() ?? 0
@@ -465,8 +465,8 @@ function applyExtremeLines(): void {
   if (!_series || !_chart) {
     return
   }
-  const mode = props.scaleSettings?.highLow ?? "hidden"
-  if (mode === "hidden") {
+  const mode = props.scaleSettings?.highLow ?? 'hidden'
+  if (mode === 'hidden') {
     removeExtremeLines()
     return
   }
@@ -481,8 +481,8 @@ function applyExtremeLines(): void {
     lineWidth: EXTREME_LINE_WIDTH,
     lineStyle: LineStyle.Dashed,
     lineVisible: true,
-    axisLabelVisible: mode === "value-line",
-    title: "",
+    axisLabelVisible: mode === 'value-line',
+    title: '',
   }
   if (_highLine) {
     _highLine.applyOptions({ ...options, price: extremes.high })
@@ -543,7 +543,7 @@ function applyTradeMarkers(): void {
   const focused = props.focusedTrade
   _tradeMarkers = markers.map((marker): GraphicsItem => {
     return {
-      kind: "tradeMarker",
+      kind: 'tradeMarker',
       time: Math.floor(marker.timeMs / 1000),
       price: marker.anchorPrice,
       placement: marker.placement,
@@ -551,7 +551,7 @@ function applyTradeMarkers(): void {
       color: marker.color,
       text: marker.text,
       textColor: readableTextOn(marker.color),
-      sizePx: pineTextSizePx("normal"),
+      sizePx: pineTextSizePx('normal'),
       ...(focused !== undefined &&
       (marker.timeMs === focused.entryTimeMs || marker.timeMs === focused.exitTimeMs)
         ? { priority: true }
@@ -577,10 +577,10 @@ function applyDebugMarker(): void {
   _debugMarkersPlugin = createSeriesMarkers(_series, [
     {
       time: timeSec,
-      position: "inBar",
-      shape: "circle",
+      position: 'inBar',
+      shape: 'circle',
       color: DEBUG_ACCENT,
-      text: i18n.global.t("chart.pane.debugHalt"),
+      text: i18n.global.t('chart.pane.debugHalt'),
     },
   ])
   const candle = props.candles.find((entry) => entry.timeMs === props.debugBarTimeMs)
@@ -589,15 +589,15 @@ function applyDebugMarker(): void {
   }
 }
 
-function activeScaleSide(): "right" | "left" {
-  return props.scaleSettings?.side ?? "right"
+function activeScaleSide(): 'right' | 'left' {
+  return props.scaleSettings?.side ?? 'right'
 }
 
 // The painted height of the widget's time-axis strip (its table's
 // last row). Read from the DOM rather than assumed, because the
 // strip's height follows the rendering device's font metrics.
 function measureAxisHeight(): void {
-  const table = container.value?.querySelector("table")
+  const table = container.value?.querySelector('table')
   const lastRow = table?.rows[table.rows.length - 1]
   const height = lastRow?.clientHeight ?? 0
   if (height > 0 && height !== _axisHeightPx.value) {
@@ -677,7 +677,7 @@ function syncAxisWidth(): void {
   const width = _chart.priceScale(activeScaleSide()).width()
   if (width !== _lastAxisWidth) {
     _lastAxisWidth = width
-    emit("axisWidth", width)
+    emit('axisWidth', width)
   }
 }
 
@@ -690,11 +690,11 @@ const PRICE_SCALE_MODES = {
 
 function formatAxisTime(
   timeSec: number,
-  timeZone: "utc" | "local",
+  timeZone: 'utc' | 'local',
   options: Intl.DateTimeFormatOptions,
 ): string {
   return new Intl.DateTimeFormat(intlLocale(), {
-    timeZone: timeZone === "utc" ? "UTC" : undefined,
+    timeZone: timeZone === 'utc' ? 'UTC' : undefined,
     ...options,
   }).format(new Date(timeSec * 1000))
 }
@@ -705,9 +705,9 @@ function tickMarkFormatterFor(settings: ScaleSettings): TickMarkFormatter {
     const date = new Date(sec * 1000)
     switch (tickMarkType) {
       case TickMarkType.Year:
-        return formatAxisTime(sec, settings.timeZone, { year: "numeric" })
+        return formatAxisTime(sec, settings.timeZone, { year: 'numeric' })
       case TickMarkType.Month:
-        return formatAxisTime(sec, settings.timeZone, { month: "short", year: "numeric" })
+        return formatAxisTime(sec, settings.timeZone, { month: 'short', year: 'numeric' })
       case TickMarkType.DayOfMonth:
         return formatDayTick(date, settings.dateFormat, settings.weekday, settings.timeZone)
       case TickMarkType.TimeWithSeconds:
@@ -744,8 +744,8 @@ function applyScaleSettings(): void {
   }
   _manager?.setPriceSide(settings.side)
   _chart.applyOptions({
-    leftPriceScale: { visible: settings.side === "left" },
-    rightPriceScale: { visible: settings.side === "right" },
+    leftPriceScale: { visible: settings.side === 'left' },
+    rightPriceScale: { visible: settings.side === 'right' },
   })
   const scale = _chart.priceScale(settings.side)
   scale.applyOptions({
@@ -840,24 +840,24 @@ onMounted(() => {
     borderVisible: false,
   })
   _manager = new PlotSeriesManager(_chart, () => _series)
-  _bottomPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "bottom")
-  _topPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "top")
-  _markerLabelPrimitive = new ScriptGraphicsPrimitive(_markerLabelStore, "top")
+  _bottomPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, 'bottom')
+  _topPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, 'top')
+  _markerLabelPrimitive = new ScriptGraphicsPrimitive(_markerLabelStore, 'top')
   _series.attachPrimitive(_bottomPrimitive)
   _series.attachPrimitive(_topPrimitive)
   _series.attachPrimitive(_markerLabelPrimitive)
   _series.attachPrimitive(_drawings.primitive)
   _chart.subscribeCrosshairMove((param) => {
     if (!_series) {
-      emit("crosshair", undefined)
+      emit('crosshair', undefined)
       return
     }
     const data = param.seriesData.get(_series)
-    if (!data || !("open" in data)) {
-      emit("crosshair", undefined)
+    if (!data || !('open' in data)) {
+      emit('crosshair', undefined)
       return
     }
-    emit("crosshair", {
+    emit('crosshair', {
       timeMs: (data.time as number) * 1000,
       open: data.open,
       high: data.high,
@@ -869,7 +869,7 @@ onMounted(() => {
     // The pane stack syncs in time, not bar indices: a sub-pane's
     // series is a run snapshot whose index base backfill has already
     // shifted away from this chart's (see pane-range.ts).
-    emit("rangeChange", _chart ? readVisibleTimeRange(_chart.timeScale()) : null)
+    emit('rangeChange', _chart ? readVisibleTimeRange(_chart.timeScale()) : null)
     _drawings.refreshItems()
     applyExtremeLines()
   })

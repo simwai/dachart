@@ -1,14 +1,14 @@
-import "reflect-metadata"
+import 'reflect-metadata'
 
-import { type Result } from "super-result"
+import { type Result } from 'super-result'
 
-import { type HttpProblem } from "../../http-problem.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
+import { type HttpProblem } from '../../http-problem.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
 
-export type RouteAuth = "public" | "user" | "caller"
+export type RouteAuth = 'public' | 'user' | 'caller'
 
-export type RouteMethod = "get" | "post" | "put" | "patch" | "delete"
+export type RouteMethod = 'get' | 'post' | 'put' | 'patch' | 'delete'
 
 export type RouteHandler = (
   ctx: RouteContext,
@@ -26,7 +26,7 @@ export interface RouteMetadata {
   readonly handlerName: string
 }
 
-const ROUTE_METADATA_KEY = "dachart:route-metadata"
+const ROUTE_METADATA_KEY = 'dachart:route-metadata'
 
 // Decorators run while the controller module loads, before any request
 // exists: they only record the route table on the prototype, so the

@@ -1,8 +1,8 @@
-import type { Result } from "super-result"
+import type { Result } from 'super-result'
 
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import type { Candle } from "@dachart/shared/candle.js"
-import type { CandleSource } from "@dachart/shared/candle-schemas.js"
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import type { Candle } from '@dachart/shared/candle.js'
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
 // Consumers route by source and depend on this contract alone, so a new
 // source is a new implementation, never a new branch in a consumer. An

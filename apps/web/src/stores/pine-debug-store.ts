@@ -1,15 +1,15 @@
-import { defineStore } from "pinia"
-import { from } from "super-result"
-import { computed, ref } from "vue"
-import { z } from "zod"
+import { defineStore } from 'pinia'
+import { from } from 'super-result'
+import { computed, ref } from 'vue'
+import { z } from 'zod'
 
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineDebugHaltView } from "@dachart/shared/pine-debug-halt-view.js"
-import { type PineDebugResult } from "@dachart/shared/pine-debug-result.js"
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.js'
+import { type PineDebugResult } from '@dachart/shared/pine-debug-result.js'
 
-export type PineDebugStatus = "idle" | "running" | "halted" | "done" | "failed"
+export type PineDebugStatus = 'idle' | 'running' | 'halted' | 'done' | 'failed'
 
-const BREAKPOINTS_STORAGE_KEY = "dachart.debug.breakpoints.v1"
+const BREAKPOINTS_STORAGE_KEY = 'dachart.debug.breakpoints.v1'
 
 // A corrupt entry degrades to an empty list for that key instead of
 // discarding every script's breakpoints with it.
@@ -39,10 +39,10 @@ function loadBreakpointMap(): Record<string, number[]> {
  * `draft:<name>`); the pine store passes its current key at call
  * time, so this store never reaches into the editor's state.
  */
-export const usePineDebugStore = defineStore("pine-debug", () => {
+export const usePineDebugStore = defineStore('pine-debug', () => {
   /** Breakpoint lines (1-based) of the current script, sorted ascending. */
   const _breakpoints = ref<readonly number[]>([])
-  const _debugStatus = ref<PineDebugStatus>("idle")
+  const _debugStatus = ref<PineDebugStatus>('idle')
   const _debugResult = ref<PineDebugResult | undefined>(undefined)
   const _debugPane = ref(-1)
   const _debugCandles = ref<readonly PineCandle[]>([])
@@ -82,22 +82,22 @@ export const usePineDebugStore = defineStore("pine-debug", () => {
   }
 
   function beginDebug(paneIndex: number, candles: readonly PineCandle[]): void {
-    _debugStatus.value = "running"
+    _debugStatus.value = 'running'
     _debugPane.value = paneIndex
     _debugCandles.value = candles
   }
 
   function completeDebug(result: PineDebugResult): void {
     _debugResult.value = result
-    _debugStatus.value = result.halt ? "halted" : "done"
+    _debugStatus.value = result.halt ? 'halted' : 'done'
   }
 
   function failDebug(): void {
-    _debugStatus.value = "failed"
+    _debugStatus.value = 'failed'
   }
 
   function stopDebug(): void {
-    _debugStatus.value = "idle"
+    _debugStatus.value = 'idle'
     _debugResult.value = undefined
     _debugPane.value = -1
     _debugCandles.value = []

@@ -6,12 +6,12 @@
 // openpinescript on 2026-12-30 (SPEC appendix); the probes' numbers
 // are the expectations below.
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineHostData } from "../packages/shared/src/pine-host-data-interface.js"
-import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
+import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineHostData } from '../packages/shared/src/pine-host-data-interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
 import {
   appSymbolForRequest,
   appTimeframeForPine,
@@ -20,8 +20,8 @@ import {
   parseMissingSecurities,
   requestDataLimitation,
   REQUEST_DATA_LIMITATION,
-} from "../packages/shared/src/pine-host-data.js"
-import { runPineScript } from "../packages/shared/src/pine-runner.js"
+} from '../packages/shared/src/pine-host-data.js'
+import { runPineScript } from '../packages/shared/src/pine-runner.js'
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS
@@ -59,8 +59,8 @@ function run(
   return runPineScript({
     protocolVersion: PINE_PROTOCOL_VERSION,
     source,
-    symbol: "BTCUSDT",
-    timeframe: "60",
+    symbol: 'BTCUSDT',
+    timeframe: '60',
     candles,
     inputs: {},
     ...(hostData !== undefined ? { hostData } : {}),
@@ -78,58 +78,58 @@ indicator("other symbol")
 v = request.security("NASDAQ:AAPL", "D", close)
 plot(v, "sec")`
 
-describe("parseMissingSecurities", () => {
+describe('parseMissingSecurities', () => {
   it("reads the engine's unsupplied-security warnings, deduped, ignoring the rest", () => {
     const warnings = [
       'no data was supplied for NASDAQ:AAPL at timeframe D: what the script requested from it is na (empty for request.security_lower_tf) — call Session.provideData("NASDAQ:AAPL", "D", candles)',
-      "some unrelated warning",
+      'some unrelated warning',
       'no data was supplied for NASDAQ:AAPL at timeframe D: what the script requested from it is na (empty for request.security_lower_tf) — call Session.provideData("NASDAQ:AAPL", "D", candles)',
       'no data was supplied for BTCUSDT at timeframe 15: what the script requested from it is na (empty for request.security_lower_tf) — call Session.provideData("BTCUSDT", "15", candles)',
     ]
     expect(parseMissingSecurities(warnings)).toEqual([
-      { symbol: "NASDAQ:AAPL", timeframe: "D" },
-      { symbol: "BTCUSDT", timeframe: "15" },
+      { symbol: 'NASDAQ:AAPL', timeframe: 'D' },
+      { symbol: 'BTCUSDT', timeframe: '15' },
     ])
   })
 })
 
-describe("symbol and timeframe mapping", () => {
-  it("strips the exchange prefix from TradingView spellings", () => {
-    expect(appSymbolForRequest("NASDAQ:AAPL")).toBe("AAPL")
-    expect(appSymbolForRequest("BINANCE:BTCUSDT")).toBe("BTCUSDT")
-    expect(appSymbolForRequest("AAPL")).toBe("AAPL")
+describe('symbol and timeframe mapping', () => {
+  it('strips the exchange prefix from TradingView spellings', () => {
+    expect(appSymbolForRequest('NASDAQ:AAPL')).toBe('AAPL')
+    expect(appSymbolForRequest('BINANCE:BTCUSDT')).toBe('BTCUSDT')
+    expect(appSymbolForRequest('AAPL')).toBe('AAPL')
   })
 
-  it("maps Pine timeframe spellings onto the app ladder", () => {
-    expect(appTimeframeForPine("D")).toBe("1d")
-    expect(appTimeframeForPine("1D")).toBe("1d")
-    expect(appTimeframeForPine("W")).toBe("1w")
-    expect(appTimeframeForPine("M")).toBe("1M")
-    expect(appTimeframeForPine("60")).toBe("1h")
-    expect(appTimeframeForPine("240")).toBe("4h")
-    expect(appTimeframeForPine("15")).toBe("15m")
-    expect(appTimeframeForPine("1")).toBe("1m")
-    expect(appTimeframeForPine("45")).toBeUndefined()
-    expect(appTimeframeForPine("1S")).toBeUndefined()
+  it('maps Pine timeframe spellings onto the app ladder', () => {
+    expect(appTimeframeForPine('D')).toBe('1d')
+    expect(appTimeframeForPine('1D')).toBe('1d')
+    expect(appTimeframeForPine('W')).toBe('1w')
+    expect(appTimeframeForPine('M')).toBe('1M')
+    expect(appTimeframeForPine('60')).toBe('1h')
+    expect(appTimeframeForPine('240')).toBe('4h')
+    expect(appTimeframeForPine('15')).toBe('15m')
+    expect(appTimeframeForPine('1')).toBe('1m')
+    expect(appTimeframeForPine('45')).toBeUndefined()
+    expect(appTimeframeForPine('1S')).toBeUndefined()
   })
 })
 
-describe("completedBarsOnly", () => {
-  it("keeps only bars whose period ended by the horizon", () => {
+describe('completedBarsOnly', () => {
+  it('keeps only bars whose period ended by the horizon', () => {
     const bars = daily(3)
     // Horizon at the end of day 1: day 2's bar has not completed.
     expect(completedBarsOnly(bars, DAY_MS, START_MS + 2 * DAY_MS)).toEqual([bars[0], bars[1]])
   })
 })
 
-describe("host-data supply through the runner", () => {
+describe('host-data supply through the runner', () => {
   it("serves another symbol's daily series, causally aligned", () => {
     const result = run(OTHER_SYMBOL_DAILY, hourly(48), {
-      securities: [{ symbol: "NASDAQ:AAPL", timeframe: "D", candles: daily(4) }],
+      securities: [{ symbol: 'NASDAQ:AAPL', timeframe: 'D', candles: daily(4) }],
     })
     expect(result.errors).toEqual([])
     expect(result.warnings).toEqual([])
-    const delivered = values(result, "sec")
+    const delivered = values(result, 'sec')
     // Na until day 0 completes; its close (1000) lands on day 0's
     // last hourly bar (index 23) and holds until day 1 completes at
     // index 47 — the same causal rule the derived-HTF pin documents.
@@ -139,23 +139,23 @@ describe("host-data supply through the runner", () => {
     expect(delivered[47]).toBe(1001)
   })
 
-  it("keys supply by the requested spelling: a bare-symbol supply does not answer an exchange-prefixed request", () => {
+  it('keys supply by the requested spelling: a bare-symbol supply does not answer an exchange-prefixed request', () => {
     const result = run(OTHER_SYMBOL_DAILY, hourly(48), {
-      securities: [{ symbol: "AAPL", timeframe: "D", candles: daily(4) }],
+      securities: [{ symbol: 'AAPL', timeframe: 'D', candles: daily(4) }],
     })
-    expect(values(result, "sec")).toEqual(Array(48).fill(null))
+    expect(values(result, 'sec')).toEqual(Array(48).fill(null))
     expect(parseMissingSecurities(result.warnings)).toEqual([
-      { symbol: "NASDAQ:AAPL", timeframe: "D" },
+      { symbol: 'NASDAQ:AAPL', timeframe: 'D' },
     ])
   })
 
-  it("never lets a supplied forming bar leak into earlier chart bars", () => {
+  it('never lets a supplied forming bar leak into earlier chart bars', () => {
     const poisoned = daily(2)
     const forming: PineCandle = { ...poisoned[1]!, close: 9999, high: 10000 }
     const result = run(OTHER_SYMBOL_DAILY, hourly(30), {
-      securities: [{ symbol: "NASDAQ:AAPL", timeframe: "D", candles: [poisoned[0]!, forming] }],
+      securities: [{ symbol: 'NASDAQ:AAPL', timeframe: 'D', candles: [poisoned[0]!, forming] }],
     })
-    const delivered = values(result, "sec")
+    const delivered = values(result, 'sec')
     // The chart ends inside day 1, so day 1's close — poisoned or
     // not — is never visible; day 0's close lands at index 23.
     expect(delivered).not.toContain(9999)
@@ -163,7 +163,7 @@ describe("host-data supply through the runner", () => {
     expect(delivered[29]).toBe(1000)
   })
 
-  it("serves intrabar detail to request.security_lower_tf", () => {
+  it('serves intrabar detail to request.security_lower_tf', () => {
     const fifteen: PineCandle[] = Array.from({ length: 48 * 4 }, (_, i) => ({
       time: START_MS + i * 900_000,
       open: 200 + i,
@@ -179,16 +179,16 @@ arr = request.security_lower_tf(syminfo.tickerid, "15", close)
 plot(array.size(arr), "n")
 plot(array.size(arr) > 0 ? array.get(arr, 0) : na, "first")`,
       hourly(48),
-      { securities: [{ symbol: "BTCUSDT", timeframe: "15", candles: fifteen }] },
+      { securities: [{ symbol: 'BTCUSDT', timeframe: '15', candles: fifteen }] },
     )
     expect(result.errors).toEqual([])
     // Four 15m bars inside every hourly bar; the first intrabar of
     // hour i is 15m bar 4i, closing at 200 + 4i.
-    expect(values(result, "n")).toEqual(Array(48).fill(4))
-    expect(values(result, "first")).toEqual(Array.from({ length: 48 }, (_, i) => 200 + 4 * i))
+    expect(values(result, 'n')).toEqual(Array(48).fill(4))
+    expect(values(result, 'first')).toEqual(Array.from({ length: 48 }, (_, i) => 200 + 4 * i))
   })
 
-  it("serves a lower timeframe to plain request.security as its last intrabar", () => {
+  it('serves a lower timeframe to plain request.security as its last intrabar', () => {
     const fifteen: PineCandle[] = Array.from({ length: 48 * 4 }, (_, i) => ({
       time: START_MS + i * 900_000,
       open: 200 + i,
@@ -203,10 +203,10 @@ indicator("ltf plain")
 v = request.security(syminfo.tickerid, "15", close)
 plot(v, "sec")`,
       hourly(48),
-      { securities: [{ symbol: "BTCUSDT", timeframe: "15", candles: fifteen }] },
+      { securities: [{ symbol: 'BTCUSDT', timeframe: '15', candles: fifteen }] },
     )
     // Hour i reads its final 15m bar: index 4i + 3, close 203 + 4i.
-    expect(values(result, "sec")).toEqual(Array.from({ length: 48 }, (_, i) => 203 + 4 * i))
+    expect(values(result, 'sec')).toEqual(Array.from({ length: 48 }, (_, i) => 203 + 4 * i))
   })
 
   it("serves another symbol at the chart's own timeframe", () => {
@@ -216,12 +216,12 @@ indicator("same tf")
 v = request.security("NASDAQ:AAPL", "60", close)
 plot(v, "sec")`,
       hourly(4),
-      { securities: [{ symbol: "NASDAQ:AAPL", timeframe: "60", candles: hourly(4, 500) }] },
+      { securities: [{ symbol: 'NASDAQ:AAPL', timeframe: '60', candles: hourly(4, 500) }] },
     )
-    expect(values(result, "sec")).toEqual([500, 501, 502, 503])
+    expect(values(result, 'sec')).toEqual([500, 501, 502, 503])
   })
 
-  it("books a foreign-currency strategy at the supplied rate and drops the warning", () => {
+  it('books a foreign-currency strategy at the supplied rate and drops the warning', () => {
     const source = `//@version=5
 strategy("fx", currency = currency.EUR, initial_capital = 10000, default_qty_type = strategy.fixed, default_qty_value = 10)
 if bar_index == 0
@@ -229,14 +229,14 @@ if bar_index == 0
 if bar_index == 2
     strategy.close("L")`
     const unsupplied = run(source, hourly(6))
-    expect(unsupplied.warnings.some((warning) => warning.includes("no rate was supplied"))).toBe(
+    expect(unsupplied.warnings.some((warning) => warning.includes('no rate was supplied'))).toBe(
       true,
     )
     expect(unsupplied.summary?.netProfit).toBe(20)
 
     const supplied = run(source, hourly(6), {
       currencyRates: [
-        { from: "USD", to: "EUR", samples: [{ time: START_MS - DAY_MS, value: 0.5 }] },
+        { from: 'USD', to: 'EUR', samples: [{ time: START_MS - DAY_MS, value: 0.5 }] },
       ],
     })
     expect(supplied.warnings).toEqual([])
@@ -246,22 +246,22 @@ if bar_index == 2
   })
 })
 
-describe("the request-data limitation", () => {
+describe('the request-data limitation', () => {
   it("rewrites the engine's financial failure into the named limitation", () => {
     const rewritten = requestDataLimitation({
-      phase: "runtime",
-      severity: "error",
+      phase: 'runtime',
+      severity: 'error',
       message:
         'request.financial: no data was supplied for \'BTCUSDT|TOTAL_REVENUE|FQ\'. This engine cannot fetch it from TradingView — provide it with ctx.provideRequestData("financial", "BTCUSDT|TOTAL_REVENUE|FQ", samples).',
     })
     expect(rewritten?.message).toContain(REQUEST_DATA_LIMITATION)
-    expect(rewritten?.message).toContain("TOTAL_REVENUE")
-    expect(rewritten?.message).not.toContain("provide it with")
+    expect(rewritten?.message).toContain('TOTAL_REVENUE')
+    expect(rewritten?.message).not.toContain('provide it with')
   })
 
-  it("leaves unrelated errors untouched", () => {
+  it('leaves unrelated errors untouched', () => {
     expect(
-      requestDataLimitation({ phase: "runtime", severity: "error", message: "some other failure" }),
+      requestDataLimitation({ phase: 'runtime', severity: 'error', message: 'some other failure' }),
     ).toBeUndefined()
   })
 
@@ -274,28 +274,28 @@ plot(rev, "rev")`,
       hourly(4),
     )
     expect(result.series).toEqual([])
-    const messages = result.errors.map((error) => error.message).join("\n")
+    const messages = result.errors.map((error) => error.message).join('\n')
     expect(messages).toContain(REQUEST_DATA_LIMITATION)
-    expect(messages).not.toContain("provide it with ctx.provideRequestData")
+    expect(messages).not.toContain('provide it with ctx.provideRequestData')
   })
 })
 
-describe("maxBarsBackViolation (the Gap 3 static floor)", () => {
-  it("flags a constant read past a declared buffer", () => {
+describe('maxBarsBackViolation (the Gap 3 static floor)', () => {
+  it('flags a constant read past a declared buffer', () => {
     const source = `//@version=5
 indicator("x")
 float v = close
 max_bars_back(v, 500)
 plot(v[550])`
     expect(maxBarsBackViolation(source)).toEqual({
-      series: "v",
+      series: 'v',
       offset: 550,
       buffer: 500,
       line: 5,
     })
   })
 
-  it("accepts reads inside the declared buffer", () => {
+  it('accepts reads inside the declared buffer', () => {
     const source = `//@version=5
 indicator("x")
 float v = close
@@ -304,14 +304,14 @@ plot(v[500])`
     expect(maxBarsBackViolation(source)).toBeUndefined()
   })
 
-  it("applies the declaration parameter to every series", () => {
+  it('applies the declaration parameter to every series', () => {
     const source = `//@version=5
 indicator("x", max_bars_back = 100)
 plot(close[101])`
     expect(maxBarsBackViolation(source)?.offset).toBe(101)
   })
 
-  it("ignores dynamic offsets, strings and comments", () => {
+  it('ignores dynamic offsets, strings and comments', () => {
     const source = `//@version=5
 indicator("x")
 float v = close
@@ -323,14 +323,14 @@ plot(v[n])`
     expect(maxBarsBackViolation(source)).toBeUndefined()
   })
 
-  it("says nothing when no buffer is declared", () => {
+  it('says nothing when no buffer is declared', () => {
     const source = `//@version=5
 indicator("x")
 plot(close[5500])`
     expect(maxBarsBackViolation(source)).toBeUndefined()
   })
 
-  it("refuses the run through the runner with an RE10143 error", () => {
+  it('refuses the run through the runner with an RE10143 error', () => {
     const result = run(
       `//@version=5
 indicator("x")
@@ -342,7 +342,7 @@ plot(v[550], "deep")`,
     expect(result.series).toEqual([])
     expect(
       result.errors.some(
-        (error) => error.message.includes("RE10143") && error.severity === "error",
+        (error) => error.message.includes('RE10143') && error.severity === 'error',
       ),
     ).toBe(true)
   })

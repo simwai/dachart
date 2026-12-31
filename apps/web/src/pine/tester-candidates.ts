@@ -1,5 +1,5 @@
-import { resolveSelectedKey } from "./bottom-panel-sections.js"
-import { type TesterCandidateEntry } from "./tester-candidate-entry.js"
+import { resolveSelectedKey } from './bottom-panel-sections.js'
+import { type TesterCandidateEntry } from './tester-candidate-entry.js'
 
 /** The candidate keys, in chart order: every entry the eye left visible. */
 export function testerCandidateKeys(entries: readonly TesterCandidateEntry[]): readonly string[] {

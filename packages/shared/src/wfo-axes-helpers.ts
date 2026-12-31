@@ -5,16 +5,16 @@ import {
   type WfoPreset,
   type WfoSearch,
   type WfoValidation,
-} from "./wfo.js"
-import { type WfoAxes } from "./wfo-axes.js"
+} from './wfo.js'
+import { type WfoAxes } from './wfo-axes.js'
 
 /** The preset an axis pairing carries: the two named pairings are
  * the common cases, every other pairing is custom by definition. */
 export function presetForAxes(validation: WfoValidation, search: WfoSearch): WfoPreset {
-  if (search !== "bayesian") {
-    return "custom"
+  if (search !== 'bayesian') {
+    return 'custom'
   }
-  return validation === "single-window" ? "quick" : "walk-forward-validation"
+  return validation === 'single-window' ? 'quick' : 'walk-forward-validation'
 }
 
 /** The axes a preset selects. Custom selects nothing — it is the
@@ -22,11 +22,11 @@ export function presetForAxes(validation: WfoValidation, search: WfoSearch): Wfo
 export function axesForPreset(
   preset: WfoPreset,
 ): { validation: WfoValidation; search: WfoSearch } | undefined {
-  if (preset === "quick") {
-    return { validation: "single-window", search: "bayesian" }
+  if (preset === 'quick') {
+    return { validation: 'single-window', search: 'bayesian' }
   }
-  if (preset === "walk-forward-validation") {
-    return { validation: "walk-forward", search: "bayesian" }
+  if (preset === 'walk-forward-validation') {
+    return { validation: 'walk-forward', search: 'bayesian' }
   }
   return undefined
 }
@@ -39,8 +39,8 @@ export function axesForPreset(
  * reading is stated once, in one place.
  */
 export function resolveWfoAxes(config: WfoConfig): WfoAxes {
-  const validation = config.validation ?? "walk-forward"
-  const search = config.search ?? "grid"
+  const validation = config.validation ?? 'walk-forward'
+  const search = config.search ?? 'grid'
   return {
     validation,
     search,

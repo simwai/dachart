@@ -12,48 +12,48 @@
 //
 // One exchange failing (geo-block, dead API, keys required) marks only
 // that exchange absent; it never blocks or breaks the others.
-import ccxt from "ccxt"
+import ccxt from 'ccxt'
 
-import type { Result } from "super-result"
+import type { Result } from 'super-result'
 
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
 
-import type { CandleSource } from "@dachart/shared/candle-schemas.js"
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import { CcxtAdapter, ccxtProConstructor, loadCcxtCatalogue } from "./ccxt-adapter.js"
-import { type CcxtCatalogue } from "./ccxt-catalogue.js"
+import { CcxtAdapter, ccxtProConstructor, loadCcxtCatalogue } from './ccxt-adapter.js'
+import { type CcxtCatalogue } from './ccxt-catalogue.js'
 
-import { rankSymbolHits } from "./symbol-matching.js"
+import { rankSymbolHits } from './symbol-matching.js'
 
-import { type CcxtExchangeRegistryConfig } from "./ccxt-exchange-registry-config.js"
+import { type CcxtExchangeRegistryConfig } from './ccxt-exchange-registry-config.js'
 
-import { type ExchangeCatalogueGroup } from "./exchange-catalogue-group.js"
+import { type ExchangeCatalogueGroup } from './exchange-catalogue-group.js'
 
-import { type ExchangeCatalogueStats } from "./exchange-catalogue-stats.js"
+import { type ExchangeCatalogueStats } from './exchange-catalogue-stats.js'
 
 // Warm-up and search order for the venues users ask for first; every
 // other exchange follows in CCXT's own enumeration order.
 const PRIORITY_EXCHANGE_IDS: readonly string[] = [
-  "kucoin",
-  "coinbase",
-  "bitstamp",
-  "mexc",
-  "htx",
-  "deribit",
-  "bingx",
-  "cryptocom",
-  "phemex",
-  "upbit",
-  "gemini",
-  "bitvavo",
-  "whitebit",
-  "lbank",
-  "xt",
-  "bitrue",
-  "poloniex",
-  "hitbtc",
-  "coinone",
-  "bithumb",
+  'kucoin',
+  'coinbase',
+  'bitstamp',
+  'mexc',
+  'htx',
+  'deribit',
+  'bingx',
+  'cryptocom',
+  'phemex',
+  'upbit',
+  'gemini',
+  'bitvavo',
+  'whitebit',
+  'lbank',
+  'xt',
+  'bitrue',
+  'poloniex',
+  'hitbtc',
+  'coinone',
+  'bithumb',
 ]
 
 const WARMUP_CONCURRENCY = 3
@@ -93,7 +93,7 @@ export class CcxtExchangeRegistry {
     // The native Bybit adapter owns the "bybit" source id, so CCXT's
     // own bybit class is excluded alongside the pinned venues: two
     // sources with one id would collide in every consumer's routing.
-    const excluded = new Set<string>([...this._pinned.keys(), "bybit"])
+    const excluded = new Set<string>([...this._pinned.keys(), 'bybit'])
     this._exchangeIds = ccxt.exchanges.filter((exchangeId) => !excluded.has(exchangeId))
   }
 

@@ -5,30 +5,30 @@
 // mapping for its compile-only subset, and the two must agree on what
 // an input is called and what value it carries.
 
-import { Session, type InputView } from "openpinescript"
+import { Session, type InputView } from 'openpinescript'
 
-import { from } from "super-result"
+import { from } from 'super-result'
 
-import { z } from "zod"
+import { z } from 'zod'
 
-import type { InputOverrideValue } from "@dachart/shared/results.js"
+import type { InputOverrideValue } from '@dachart/shared/results.js'
 
-import { type DeclaredInputView } from "@dachart/shared/declared-input-view.js"
+import { type DeclaredInputView } from '@dachart/shared/declared-input-view.js'
 
-import { type ScriptAnalysis } from "./script-analysis.js"
+import { type ScriptAnalysis } from './script-analysis.js'
 
 const inputValueSchema = z.union([z.number(), z.string(), z.boolean()])
 
 function toInputValue(value: unknown): InputOverrideValue {
   const parsed = inputValueSchema.safeParse(value)
-  return parsed.success ? parsed.data : ""
+  return parsed.success ? parsed.data : ''
 }
 
 function toDeclaredInput(
   input: InputView,
   overrides: Readonly<Record<string, InputOverrideValue>>,
 ): DeclaredInputView {
-  const options = (input.options ?? []).map(toInputValue).filter((value) => value !== "")
+  const options = (input.options ?? []).map(toInputValue).filter((value) => value !== '')
   const defaultValue = toInputValue(input.default)
   return {
     id: input.id,
@@ -56,7 +56,7 @@ export function analyzeScript(
   overrides: Readonly<Record<string, InputOverrideValue>> = {},
 ): ScriptAnalysis {
   const session = new Session()
-  session.setChart({ symbol: "BTCUSDT", timeframe: "60" })
+  session.setChart({ symbol: 'BTCUSDT', timeframe: '60' })
   const compiledAttempt = from(() => session.compile(source, { libraries: {} }))
   if (!compiledAttempt.ok) {
     const error = compiledAttempt.error
@@ -67,7 +67,7 @@ export function analyzeScript(
       inputs: [],
       errors: [
         {
-          message: error instanceof Error ? error.message : "The Pine engine failed unexpectedly.",
+          message: error instanceof Error ? error.message : 'The Pine engine failed unexpectedly.',
         },
       ],
     }
@@ -79,7 +79,7 @@ export function analyzeScript(
     overlay: compiled.meta?.overlay,
     inputs: compiled.inputs.map((input) => toDeclaredInput(input, overrides)),
     errors: compiled.errors
-      .filter((error) => error.severity === "error")
+      .filter((error) => error.severity === 'error')
       .map((error) => ({
         message: error.message,
         ...(error.line !== undefined ? { line: error.line } : {}),

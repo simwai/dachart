@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto"
+import { createHash } from 'node:crypto'
 
-import { err, ok, type Result } from "super-result"
+import { err, ok, type Result } from 'super-result'
 
-import { In, IsNull, type EntityManager, type Repository } from "typeorm"
+import { In, IsNull, type EntityManager, type Repository } from 'typeorm'
 
-import { FUNDING_SOURCES, timeframeMs } from "@dachart/shared/candle-helpers.js"
+import { FUNDING_SOURCES, timeframeMs } from '@dachart/shared/candle-helpers.js'
 
 import {
   PAPER_TIMEFRAMES,
@@ -18,39 +18,39 @@ import {
   type PaperPosition,
   type PaperTradeView,
   type UpdatePaperInstanceRequest,
-} from "@dachart/shared/paper.js"
+} from '@dachart/shared/paper.js'
 
-import { effectivePropertyViews, type TesterProperties } from "@dachart/shared/tester-properties.js"
+import { effectivePropertyViews, type TesterProperties } from '@dachart/shared/tester-properties.js'
 
-import { epochSecondsNow } from "../db/client.js"
+import { epochSecondsNow } from '../db/client.js'
 
-import { HttpProblem } from "../http-problem.js"
+import { HttpProblem } from '../http-problem.js'
 
-import type { PaperDatabase } from "./paper-db.js"
+import type { PaperDatabase } from './paper-db.js'
 
-import { buildPaperCsv, paperExportFilename } from "./paper-export.js"
+import { buildPaperCsv, paperExportFilename } from './paper-export.js'
 
-import { PaperEquityEntity } from "./paper-equity-entity.js"
+import { PaperEquityEntity } from './paper-equity-entity.js'
 
-import { PaperEventEntity } from "./paper-event-entity.js"
+import { PaperEventEntity } from './paper-event-entity.js'
 
-import { PaperFundingEntity } from "./paper-funding-entity.js"
+import { PaperFundingEntity } from './paper-funding-entity.js'
 
-import { PaperInstanceEntity } from "./paper-instance-entity.js"
+import { PaperInstanceEntity } from './paper-instance-entity.js'
 
-import { PaperTradeEntity } from "./paper-trade-entity.js"
+import { PaperTradeEntity } from './paper-trade-entity.js'
 
-import { inspectScript } from "./paper-runner.js"
+import { inspectScript } from './paper-runner.js'
 
-import { type PaperScriptSource } from "./paper-script-source.js"
+import { type PaperScriptSource } from './paper-script-source.js'
 
-import { type PaperLimits } from "./paper-limits.js"
+import { type PaperLimits } from './paper-limits.js'
 
-import { type PaperStartMarkProvider } from "./paper-start-mark-provider.js"
+import { type PaperStartMarkProvider } from './paper-start-mark-provider.js'
 
-import { type BookedPosition } from "./booked-position.js"
+import { type BookedPosition } from './booked-position.js'
 
-import { type EvaluationBooking } from "./evaluation-booking.js"
+import { type EvaluationBooking } from './evaluation-booking.js'
 
 const EVENT_RING_LIMIT = 500
 
@@ -63,15 +63,15 @@ const DETAIL_CURVE_POINTS = 1000
 function capacityProblem(): HttpProblem {
   return new HttpProblem(
     409,
-    "Paper Trading At Capacity",
-    "Paper trading is at capacity right now. You can create the instance and start it when a slot frees up.",
+    'Paper Trading At Capacity',
+    'Paper trading is at capacity right now. You can create the instance and start it when a slot frees up.',
   )
 }
 
 function runningLimitProblem(limit: number): HttpProblem {
   return new HttpProblem(
     409,
-    "Running Instance Limit Reached",
+    'Running Instance Limit Reached',
     `At most ${limit} paper instances can run at once. Pause or stop a running instance to free a slot.`,
   )
 }
@@ -85,7 +85,7 @@ function parseJson<T>(raw: string, fallback: T): T {
 }
 
 export function groupKeyOf(instance: PaperInstanceEntity): string {
-  const hash = createHash("sha256").update(instance.sourceSnapshot).digest("hex")
+  const hash = createHash('sha256').update(instance.sourceSnapshot).digest('hex')
   return [
     hash,
     instance.source,
@@ -93,16 +93,16 @@ export function groupKeyOf(instance: PaperInstanceEntity): string {
     instance.timeframe,
     instance.inputs,
     instance.properties,
-  ].join("|")
+  ].join('|')
 }
 
 function quoteCurrencyOf(symbolId: string): string | undefined {
-  const slash = symbolId.indexOf("/")
+  const slash = symbolId.indexOf('/')
   if (slash < 0) {
     return undefined
   }
   const rest = symbolId.slice(slash + 1)
-  const colon = rest.indexOf(":")
+  const colon = rest.indexOf(':')
   return colon < 0 ? rest : rest.slice(0, colon)
 }
 
@@ -110,7 +110,7 @@ function toTradeView(row: PaperTradeEntity): PaperTradeView {
   return {
     id: String(row.id),
     engineTradeId: row.engineTradeId,
-    direction: row.direction as "long" | "short",
+    direction: row.direction as 'long' | 'short',
     entryTimeMs: row.entryTimeMs,
     exitTimeMs: row.exitTimeMs,
     entryPrice: row.entryPrice,
@@ -135,7 +135,7 @@ function toFundingView(row: PaperFundingEntity): PaperFundingView {
 function toEventView(row: PaperEventEntity): PaperEventView {
   return {
     id: String(row.id),
-    type: row.type as PaperEventView["type"],
+    type: row.type as PaperEventView['type'],
     detail: parseJson<Record<string, unknown>>(row.detail, {}),
     createdAt: row.createdAt,
   }
@@ -167,8 +167,8 @@ export class PaperService {
       return err(
         new HttpProblem(
           400,
-          "Invalid Timeframe",
-          `Paper instances run on ${PAPER_TIMEFRAMES.join(", ")} at launch.`,
+          'Invalid Timeframe',
+          `Paper instances run on ${PAPER_TIMEFRAMES.join(', ')} at launch.`,
         ),
       )
     }
@@ -176,7 +176,7 @@ export class PaperService {
       return err(
         new HttpProblem(
           422,
-          "Source Without Funding",
+          'Source Without Funding',
           `Paper trading needs real funding history, and ${input.source} does not supply it.`,
         ),
       )
@@ -188,7 +188,7 @@ export class PaperService {
     const inspection = inspectScript(script.value.source)
     if (!inspection.ok) {
       return err(
-        new HttpProblem(500, "Script Inspection Failed", "The script could not be compiled."),
+        new HttpProblem(500, 'Script Inspection Failed', 'The script could not be compiled.'),
       )
     }
     const firstError = inspection.value.errors[0]
@@ -196,17 +196,17 @@ export class PaperService {
       return err(
         new HttpProblem(
           422,
-          "Script Did Not Compile",
+          'Script Did Not Compile',
           `The script fails to compile: ${firstError}`,
         ),
       )
     }
-    if (inspection.value.kind !== "strategy") {
+    if (inspection.value.kind !== 'strategy') {
       return err(
         new HttpProblem(
           422,
-          "Not A Strategy",
-          "Paper instances run strategies. Studies are refused, the same rule as the strategy tester.",
+          'Not A Strategy',
+          'Paper instances run strategies. Studies are refused, the same rule as the strategy tester.',
         ),
       )
     }
@@ -215,18 +215,18 @@ export class PaperService {
       return err(
         new HttpProblem(
           409,
-          "Instance Limit Reached",
+          'Instance Limit Reached',
           `At most ${this._limits.maxInstancesPerUser} paper instances per account. Delete a stopped instance to free a slot.`,
         ),
       )
     }
     const properties: TesterProperties = input.properties ?? {}
     const declaredCapital = inspection.value.properties.find(
-      (view) => view.key === "initial_capital",
+      (view) => view.key === 'initial_capital',
     )?.current
     const capital =
-      properties.initial_capital ?? (typeof declaredCapital === "number" ? declaredCapital : 10_000)
-    const currency = inspection.value.currency ?? quoteCurrencyOf(input.symbolId) ?? "USD"
+      properties.initial_capital ?? (typeof declaredCapital === 'number' ? declaredCapital : 10_000)
+    const currency = inspection.value.currency ?? quoteCurrencyOf(input.symbolId) ?? 'USD'
     const now = epochSecondsNow()
     const row = await this._instances().save({
       userId,
@@ -238,8 +238,8 @@ export class PaperService {
       timeframe: input.timeframe,
       inputs: JSON.stringify(input.inputs ?? {}),
       properties: JSON.stringify(properties),
-      adapterKind: "paper",
-      status: "stopped",
+      adapterKind: 'paper',
+      status: 'stopped',
       capital,
       currency,
       cash: capital,
@@ -258,10 +258,10 @@ export class PaperService {
     })
     if (!row) {
       return err(
-        new HttpProblem(500, "Instance Not Saved", "The paper instance could not be created."),
+        new HttpProblem(500, 'Instance Not Saved', 'The paper instance could not be created.'),
       )
     }
-    await this._appendEvent(row.id, "created", {})
+    await this._appendEvent(row.id, 'created', {})
     const view = await this._toView(row)
     return ok(view)
   }
@@ -271,7 +271,7 @@ export class PaperService {
   ): Promise<{ instances: PaperInstanceView[]; aggregates: PaperAggregates }> {
     const rows = await this._instances().find({
       where: { userId },
-      order: { createdAt: "ASC" },
+      order: { createdAt: 'ASC' },
     })
     const instances: PaperInstanceView[] = []
     for (const row of rows) {
@@ -291,20 +291,20 @@ export class PaperService {
     const instance = row.value
     const trades = await this._trades().find({
       where: { instanceId },
-      order: { entryTimeMs: "ASC" },
+      order: { entryTimeMs: 'ASC' },
     })
     const funding = await this._funding().find({
       where: { instanceId },
-      order: { settledAtMs: "ASC" },
+      order: { settledAtMs: 'ASC' },
     })
     const events = await this._events().find({
       where: { instanceId },
-      order: { id: "DESC" },
+      order: { id: 'DESC' },
       take: 100,
     })
     const equityRows = await this._equity().find({
       where: { instanceId },
-      order: { barTimeMs: "DESC" },
+      order: { barTimeMs: 'DESC' },
       take: DETAIL_CURVE_POINTS,
     })
     const inspection = inspectScript(instance.sourceSnapshot)
@@ -374,8 +374,8 @@ export class PaperService {
       return err(
         new HttpProblem(
           409,
-          "Instance Already Started",
-          "Inputs and properties are fixed once an instance has started. Create a new instance to run with different settings.",
+          'Instance Already Started',
+          'Inputs and properties are fixed once an instance has started. Create a new instance to run with different settings.',
         ),
       )
     }
@@ -384,7 +384,7 @@ export class PaperService {
     }
     if (input.properties !== undefined) {
       row.properties = JSON.stringify(input.properties)
-      if (typeof input.properties.initial_capital === "number") {
+      if (typeof input.properties.initial_capital === 'number') {
         // Nothing is booked yet, so the cash basis follows the
         // capital edit exactly.
         row.capital = input.properties.initial_capital
@@ -402,15 +402,15 @@ export class PaperService {
       return owned
     }
     const row = owned.value
-    if (row.status === "running") {
+    if (row.status === 'running') {
       return ok(await this._toView(row))
     }
-    if (row.status === "stopping") {
+    if (row.status === 'stopping') {
       return err(
         new HttpProblem(
           409,
-          "Instance Stopping",
-          "This instance is winding down: its open position is being traded to its end, and then it stops for good.",
+          'Instance Stopping',
+          'This instance is winding down: its open position is being traded to its end, and then it stops for good.',
         ),
       )
     }
@@ -418,8 +418,8 @@ export class PaperService {
       return err(
         new HttpProblem(
           409,
-          "Instance Stopped",
-          "A stopped instance is terminal. Create a new instance to run this strategy again.",
+          'Instance Stopped',
+          'A stopped instance is terminal. Create a new instance to run this strategy again.',
         ),
       )
     }
@@ -427,7 +427,7 @@ export class PaperService {
     if (slot !== undefined) {
       return err(slot)
     }
-    const wasPaused = row.status === "paused"
+    const wasPaused = row.status === 'paused'
     const now = epochSecondsNow()
     if (row.startedBarMs === null && this._startMark !== undefined) {
       // First start only: a resume keeps the watermark where the
@@ -445,12 +445,12 @@ export class PaperService {
         row.lastEvaluatedBarMs = mark
       }
     }
-    row.status = "running"
+    row.status = 'running'
     row.startedAt = row.startedAt ?? now
     row.lastError = null
     row.updatedAt = now
     await this._instances().save(row)
-    await this._appendEvent(row.id, wasPaused ? "resumed" : "started", {})
+    await this._appendEvent(row.id, wasPaused ? 'resumed' : 'started', {})
     return ok(await this._toView(row))
   }
 
@@ -460,13 +460,13 @@ export class PaperService {
       return owned
     }
     const row = owned.value
-    if (row.status !== "running") {
+    if (row.status !== 'running') {
       return ok(await this._toView(row))
     }
-    row.status = "paused"
+    row.status = 'paused'
     row.updatedAt = epochSecondsNow()
     await this._instances().save(row)
-    await this._appendEvent(row.id, "paused", {})
+    await this._appendEvent(row.id, 'paused', {})
     return ok(await this._toView(row))
   }
 
@@ -485,20 +485,20 @@ export class PaperService {
       return owned
     }
     const row = owned.value
-    if (row.status === "stopped" || row.status === "stopping") {
+    if (row.status === 'stopped' || row.status === 'stopping') {
       return ok(await this._toView(row))
     }
     const now = epochSecondsNow()
     const flat = row.positionJson === null
-    row.status = flat ? "stopped" : "stopping"
+    row.status = flat ? 'stopped' : 'stopping'
     if (flat) {
       row.stoppedAt = now
     }
     row.updatedAt = now
     await this._instances().save(row)
-    await this._appendEvent(row.id, "stopping", { positionOpen: !flat })
+    await this._appendEvent(row.id, 'stopping', { positionOpen: !flat })
     if (flat) {
-      await this._appendEvent(row.id, "stopped", {})
+      await this._appendEvent(row.id, 'stopped', {})
     }
     return ok(await this._toView(row))
   }
@@ -523,8 +523,8 @@ export class PaperService {
    * has been evaluated and booked. */
   async listRunning(): Promise<PaperInstanceEntity[]> {
     return this._instances().find({
-      where: { status: In(["running", "stopping"]) },
-      order: { createdAt: "ASC" },
+      where: { status: In(['running', 'stopping']) },
+      order: { createdAt: 'ASC' },
     })
   }
 
@@ -532,14 +532,14 @@ export class PaperService {
    * the evaluator's scheduler derives its next wake-up from these. */
   async listActiveTimeframes(): Promise<string[]> {
     const rows = await this._instances().find({
-      where: { status: In(["running", "stopping"]) },
+      where: { status: In(['running', 'stopping']) },
       select: { timeframe: true },
     })
     return [...new Set(rows.map((row) => row.timeframe))]
   }
 
   async countRunningGlobal(): Promise<number> {
-    return this._instances().count({ where: { status: "running" } })
+    return this._instances().count({ where: { status: 'running' } })
   }
 
   /** The booked truth the evaluator diffs a fresh run against. */
@@ -627,7 +627,7 @@ export class PaperService {
           ? 0
           : (booking.markPrice - booking.position.avgPrice) *
             booking.position.qty *
-            (booking.position.direction === "long" ? 1 : -1)
+            (booking.position.direction === 'long' ? 1 : -1)
       const instances = manager.getRepository(PaperInstanceEntity)
       const current = await instances.findOne({ where: { id: instanceId } })
       if (current === null) {
@@ -645,7 +645,7 @@ export class PaperService {
           cash,
           openPnl,
         })
-        .orUpdate(["equity", "cash", "open_pnl"], ["fk_paper_instance_id", "bar_time_ms"])
+        .orUpdate(['equity', 'cash', 'open_pnl'], ['fk_paper_instance_id', 'bar_time_ms'])
         .execute()
       current.cash = cash
       current.positionJson = booking.position === null ? null : JSON.stringify(booking.position)
@@ -662,9 +662,9 @@ export class PaperService {
       // A wind-down completes in the same transaction that books the
       // position's closing trade: flat after this evaluation means
       // the strategy has traded the position to its end.
-      const woundDown = current.status === "stopping" && booking.position === null
+      const woundDown = current.status === 'stopping' && booking.position === null
       if (woundDown) {
-        current.status = "stopped"
+        current.status = 'stopped'
         current.stoppedAt = now
       }
       await instances.save(current)
@@ -672,7 +672,7 @@ export class PaperService {
         await this._appendEventWith(manager, instanceId, event.type, event.detail)
       }
       if (woundDown) {
-        await this._appendEventWith(manager, instanceId, "stopped", {})
+        await this._appendEventWith(manager, instanceId, 'stopped', {})
       }
     })
   }
@@ -692,13 +692,13 @@ export class PaperService {
     row.lastEvaluatedAt = epochSecondsNow()
     row.updatedAt = epochSecondsNow()
     await this._instances().save(row)
-    await this._appendEvent(instanceId, "error", { message })
+    await this._appendEvent(instanceId, 'error', { message })
   }
 
   private async _settleFundingLinks(manager: EntityManager, instanceId: string): Promise<void> {
     const trades = await manager
       .getRepository(PaperTradeEntity)
-      .find({ where: { instanceId }, order: { entryTimeMs: "ASC" } })
+      .find({ where: { instanceId }, order: { entryTimeMs: 'ASC' } })
     const funding = manager.getRepository(PaperFundingEntity)
     for (const trade of trades) {
       const lines = await funding.find({ where: { instanceId, tradeId: IsNull() } })
@@ -751,7 +751,7 @@ export class PaperService {
     // Only "running" counts against the caps: a stopping instance
     // takes no new entries, so its slot frees at the stop request,
     // not when its last position finishes trading out.
-    const mine = await this._instances().count({ where: { userId, status: "running" } })
+    const mine = await this._instances().count({ where: { userId, status: 'running' } })
     if (mine >= this._limits.maxRunningPerUser) {
       return runningLimitProblem(this._limits.maxRunningPerUser)
     }
@@ -769,7 +769,7 @@ export class PaperService {
     const row = await this._instances().findOne({ where: { id: instanceId, userId } })
     if (row === null) {
       return err(
-        new HttpProblem(404, "Paper Instance Not Found", "No paper instance with this id exists."),
+        new HttpProblem(404, 'Paper Instance Not Found', 'No paper instance with this id exists.'),
       )
     }
     return ok(row)
@@ -778,7 +778,7 @@ export class PaperService {
   private async _toView(row: PaperInstanceEntity): Promise<PaperInstanceView> {
     const curve = await this._equity().find({
       where: { instanceId: row.id },
-      order: { barTimeMs: "DESC" },
+      order: { barTimeMs: 'DESC' },
       take: LIST_CURVE_POINTS,
     })
     const latest = curve[0]
@@ -795,7 +795,7 @@ export class PaperService {
     const now = Date.now()
     const expectedLatest = step > 0 ? Math.floor(now / step) * step - step : 0
     const behind =
-      (row.status === "running" || row.status === "stopping") &&
+      (row.status === 'running' || row.status === 'stopping') &&
       row.lastEvaluatedBarMs !== null &&
       expectedLatest - row.lastEvaluatedBarMs > step
     const position =
@@ -815,8 +815,8 @@ export class PaperService {
       // the wind-down is the state that matters, and the error text
       // is shown beside it.
       status:
-        row.status === "running" && row.lastError !== null
-          ? "error"
+        row.status === 'running' && row.lastError !== null
+          ? 'error'
           : (row.status as PaperInstanceStatus),
       capital: row.capital,
       currency: row.currency,
@@ -860,12 +860,12 @@ export class PaperService {
     const seriesByInstance: { capital: number; points: { timeMs: number; equity: number }[] }[] = []
     for (const row of rows) {
       totalCapital += row.capital
-      if (row.status === "running" || row.status === "stopping") {
+      if (row.status === 'running' || row.status === 'stopping') {
         runningCount += 1
       }
       const points = await this._equity().find({
         where: { instanceId: row.id },
-        order: { barTimeMs: "DESC" },
+        order: { barTimeMs: 'DESC' },
         take: AGGREGATE_CURVE_POINTS,
       })
       const ordered = points
@@ -909,7 +909,7 @@ export class PaperService {
 
   private async _appendEvent(
     instanceId: string,
-    type: PaperEventView["type"],
+    type: PaperEventView['type'],
     detail: Readonly<Record<string, unknown>>,
   ): Promise<void> {
     await this._db.transaction(async (manager) => {
@@ -920,7 +920,7 @@ export class PaperService {
   private async _appendEventWith(
     manager: EntityManager,
     instanceId: string,
-    type: PaperEventView["type"],
+    type: PaperEventView['type'],
     detail: Readonly<Record<string, unknown>>,
   ): Promise<void> {
     const events = manager.getRepository(PaperEventEntity)
@@ -934,7 +934,7 @@ export class PaperService {
     if (count > EVENT_RING_LIMIT) {
       const stale = await events.find({
         where: { instanceId },
-        order: { id: "ASC" },
+        order: { id: 'ASC' },
         take: count - EVENT_RING_LIMIT,
         select: { id: true },
       })

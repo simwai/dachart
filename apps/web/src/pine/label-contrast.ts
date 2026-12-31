@@ -1,4 +1,4 @@
-import { CHART_THEME } from "../chart-theme"
+import { CHART_THEME } from '../chart-theme'
 
 // The two candidate inks for text on a coloured tag: the theme's
 // accent ink (the dark tone styles.css sets on its own light accent
@@ -10,8 +10,8 @@ import { CHART_THEME } from "../chart-theme"
 // this size, where the ink reaches 7:1 and above. A colour the
 // parser cannot read keeps the old white default rather than
 // guessing at a script's intent.
-const INK_TEXT = "#17141f"
-const PAPER_TEXT = "#ffffff"
+const INK_TEXT = '#17141f'
+const PAPER_TEXT = '#ffffff'
 
 interface Rgb {
   readonly r: number
@@ -25,7 +25,7 @@ function parseHex(text: string): Rgb | undefined {
   if (digits === undefined) {
     return undefined
   }
-  const full = digits.length <= 4 ? [...digits].map((digit) => digit + digit).join("") : digits
+  const full = digits.length <= 4 ? [...digits].map((digit) => digit + digit).join('') : digits
   const channel = (at: number): number => Number.parseInt(full.slice(at, at + 2), 16)
   const rgb = { r: channel(0), g: channel(2), b: channel(4) }
   if (full.length === 8) {
@@ -51,7 +51,7 @@ function parseRgbFunction(text: string): Rgb | undefined {
   if (alphaRaw === undefined) {
     return rgb
   }
-  const alpha = alphaRaw.endsWith("%") ? Number(alphaRaw.slice(0, -1)) / 100 : Number(alphaRaw)
+  const alpha = alphaRaw.endsWith('%') ? Number(alphaRaw.slice(0, -1)) / 100 : Number(alphaRaw)
   return overBackground(rgb, alpha)
 }
 

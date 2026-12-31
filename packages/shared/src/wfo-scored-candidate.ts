@@ -1,4 +1,4 @@
-import { type WfoCandidate } from "./wfo-candidate.js"
+import { type WfoCandidate } from './wfo-candidate.js'
 
 export interface WfoScoredCandidate {
   readonly candidate: WfoCandidate

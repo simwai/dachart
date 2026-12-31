@@ -1,12 +1,12 @@
-import { createPinia } from "pinia"
-import { createApp } from "vue"
+import { createPinia } from 'pinia'
+import { createApp } from 'vue'
 
-import { ANALYTICS_EVENT, trackAnalyticsEvent } from "./analytics"
-import App from "./app.vue"
-import { i18n } from "./i18n"
-import { registerServiceWorker } from "./register-service-worker"
-import { useAuthStore } from "./stores/auth-store"
-import "./styles.css"
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from './analytics'
+import App from './app.vue'
+import { i18n } from './i18n'
+import { registerServiceWorker } from './register-service-worker'
+import { useAuthStore } from './stores/auth-store'
+import './styles.css'
 
 const pinia = createPinia()
 const app = createApp(App).use(pinia).use(i18n)
@@ -20,9 +20,9 @@ await auth.restoreSession()
 // guest workspace or a signed-in account: the split is what tells a
 // launch wave's guests apart from returning users.
 trackAnalyticsEvent(ANALYTICS_EVENT.appOpened, {
-  mode: auth.isAuthenticated ? "account" : "guest",
+  mode: auth.isAuthenticated ? 'account' : 'guest',
 })
 
-app.mount("#app")
+app.mount('#app')
 
 void registerServiceWorker()

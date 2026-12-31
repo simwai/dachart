@@ -1,24 +1,24 @@
-import { inject, injectable } from "tsyringe"
+import { inject, injectable } from 'tsyringe'
 import {
   BYBIT_ADAPTER,
   CANDLE_ADAPTER_RESOLVER,
   CCXT_ADAPTERS,
   DATABASE,
   YAHOO_ADAPTER,
-} from "../composition-tokens.js"
-import { err, ok, type Result } from "super-result"
+} from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
 
-import { LessThanOrEqual, type Repository } from "typeorm"
+import { LessThanOrEqual, type Repository } from 'typeorm'
 
-import { parseCandleSource, STOCK_TIMEFRAMES, timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { type Candle } from "@dachart/shared/candle.js"
-import { type CandleSource } from "@dachart/shared/candle-schemas.js"
+import { parseCandleSource, STOCK_TIMEFRAMES, timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type Candle } from '@dachart/shared/candle.js'
+import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
 
-import { CandleEntity } from "../db/candle-entity.js"
+import { CandleEntity } from '../db/candle-entity.js'
 
-import type { MarketDataAdapter } from "./market-data-adapter.js"
+import type { MarketDataAdapter } from './market-data-adapter.js'
 
 const STOCK_FRESH_MS = 24 * 60 * 60 * 1000
 
@@ -48,7 +48,7 @@ function rowToCandle(row: CandleEntity): Candle {
     // Stored sources are written only from validated adapter output, so
     // an unparseable value cannot occur; the fallback exists solely to
     // keep the row readable if the column is ever edited by hand.
-    source: parseCandleSource(row.source) ?? "bybit",
+    source: parseCandleSource(row.source) ?? 'bybit',
   }
 }
 
@@ -72,7 +72,7 @@ export class CandleStore {
   ) {
     this._db = db
     this._crypto = new Map<CandleSource, MarketDataAdapter>([
-      ["bybit", bybit],
+      ['bybit', bybit],
       ...ccxtAdapters.map((adapter): [CandleSource, MarketDataAdapter] => [
         adapter.source,
         adapter,
@@ -86,7 +86,7 @@ export class CandleStore {
     symbolId: string,
     timeframe: string,
     limit: number,
-    source: CandleSource = "bybit",
+    source: CandleSource = 'bybit',
   ): Promise<Result<readonly Candle[], Error>> {
     const adapter = this._crypto.get(source) ?? this._adapterResolver?.(source)
     if (adapter === undefined) {
@@ -122,7 +122,7 @@ export class CandleStore {
     timeframe: string,
     limit: number,
     endMs: number,
-    source: CandleSource = "bybit",
+    source: CandleSource = 'bybit',
   ): Promise<Result<readonly Candle[], Error>> {
     const adapter = this._crypto.get(source) ?? this._adapterResolver?.(source)
     if (adapter === undefined) {
@@ -158,14 +158,14 @@ export class CandleStore {
     if (!STOCK_TIMEFRAMES.includes(timeframe)) {
       return err(
         new Error(
-          `yahoo serves no ${timeframe} stock candles (serves ${STOCK_TIMEFRAMES.join(", ")})`,
+          `yahoo serves no ${timeframe} stock candles (serves ${STOCK_TIMEFRAMES.join(', ')})`,
         ),
       )
     }
-    if (timeframe === "1d") {
+    if (timeframe === '1d') {
       return this._stockDailyHistory(symbolId, limit)
     }
-    const key: SeriesKey = { symbolId, timeframe, source: "yahoo" }
+    const key: SeriesKey = { symbolId, timeframe, source: 'yahoo' }
     const cached = await this._readSeries(key, limit)
     const step = timeframeMs(timeframe) ?? 0
     const newest = cached[cached.length - 1]
@@ -193,15 +193,15 @@ export class CandleStore {
     if (!STOCK_TIMEFRAMES.includes(timeframe)) {
       return err(
         new Error(
-          `yahoo serves no ${timeframe} stock candles (serves ${STOCK_TIMEFRAMES.join(", ")})`,
+          `yahoo serves no ${timeframe} stock candles (serves ${STOCK_TIMEFRAMES.join(', ')})`,
         ),
       )
     }
     if (this._yahoo.fetchCandlesBefore === undefined) {
-      return err(new Error("the yahoo adapter cannot serve older candle pages"))
+      return err(new Error('the yahoo adapter cannot serve older candle pages'))
     }
     const step = timeframeMs(timeframe) ?? 0
-    const key: SeriesKey = { symbolId, timeframe, source: "yahoo" }
+    const key: SeriesKey = { symbolId, timeframe, source: 'yahoo' }
     const cached = await this._readSeriesBefore(key, limit, endMs, step)
     if (cached.length >= limit) {
       return ok(cached)
@@ -222,7 +222,7 @@ export class CandleStore {
     symbolId: string,
     limit: number,
   ): Promise<Result<readonly Candle[], Error>> {
-    const key: SeriesKey = { symbolId, timeframe: "1d", source: "yahoo" }
+    const key: SeriesKey = { symbolId, timeframe: '1d', source: 'yahoo' }
     const cached = await this._readSeries(key, STOCK_HISTORY_LIMIT)
     const newest = cached[cached.length - 1]
     // Freshness alone does not prove depth: a cache written by a
@@ -234,13 +234,13 @@ export class CandleStore {
     if (newest && deepEnough && Date.now() - newest.timeMs < STOCK_FRESH_MS) {
       return ok(cached.slice(Math.max(0, cached.length - limit)))
     }
-    const fetched = await this._yahoo.fetchCandles(symbolId, "1d")
+    const fetched = await this._yahoo.fetchCandles(symbolId, '1d')
     if (!fetched.ok) {
       return cached.length > 0 ? ok(cached.slice(Math.max(0, cached.length - limit))) : fetched
     }
     await this._upsertSeries(key, fetched.value)
     const stored = await this._readSeries(key, limit)
-    return stored.length > 0 ? ok(stored) : err(new Error("stock series stored no candles"))
+    return stored.length > 0 ? ok(stored) : err(new Error('stock series stored no candles'))
   }
 
   private async _readSeriesBefore(
@@ -256,7 +256,7 @@ export class CandleStore {
         source: key.source,
         timeMs: LessThanOrEqual(endMs - step),
       },
-      order: { timeMs: "DESC" },
+      order: { timeMs: 'DESC' },
       take: limit,
     })
     return rows.reverse().map(rowToCandle)
@@ -265,7 +265,7 @@ export class CandleStore {
   private async _readSeries(key: SeriesKey, limit: number): Promise<Candle[]> {
     const rows = await this._candles().find({
       where: { symbolId: key.symbolId, timeframe: key.timeframe, source: key.source },
-      order: { timeMs: "DESC" },
+      order: { timeMs: 'DESC' },
       take: limit,
     })
     return rows.reverse().map(rowToCandle)
@@ -296,8 +296,8 @@ export class CandleStore {
       .into(CandleEntity)
       .values(values)
       .orUpdate(
-        ["open", "high", "low", "close", "volume"],
-        ["symbol_id", "timeframe", "source", "time_ms"],
+        ['open', 'high', 'low', 'close', 'volume'],
+        ['symbol_id', 'timeframe', 'source', 'time_ms'],
       )
       .execute()
   }

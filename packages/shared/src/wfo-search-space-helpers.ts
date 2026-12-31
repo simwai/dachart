@@ -1,18 +1,18 @@
-import { type PineInputValue } from "./pine.js"
+import { type PineInputValue } from './pine.js'
 
-import { type WfoCandidate } from "./wfo-candidate.js"
+import { type WfoCandidate } from './wfo-candidate.js'
 
-import { candidateExcluded, enumerateCandidates } from "./wfo.js"
+import { candidateExcluded, enumerateCandidates } from './wfo.js'
 
-import { type WfoRng } from "./wfo-rng.js"
+import { type WfoRng } from './wfo-rng.js'
 
-import { type WfoSearchSpace } from "./wfo-search-space.js"
+import { type WfoSearchSpace } from './wfo-search-space.js'
 
 /** The identity of a candidate inside one space: its value indices.
  * Two proposals with the same key are the same measurement, so the
  * samplers dedupe on it instead of spending budget twice. */
 export function searchCandidateKey(candidate: WfoCandidate): string {
-  return candidate.tuple.join(",")
+  return candidate.tuple.join(',')
 }
 
 /**
@@ -52,21 +52,21 @@ export function encodeSearchCandidate(
   const point: number[] = []
   for (const [index, dimension] of space.dimensions.entries()) {
     const valueIndex = candidate.tuple[index] ?? 0
-    if (dimension.kind === "categorical") {
+    if (dimension.kind === 'categorical') {
       for (const [optionIndex] of dimension.values.entries()) {
         point.push(optionIndex === valueIndex ? 1 : 0)
       }
       continue
     }
-    const values = dimension.values.filter((value): value is number => typeof value === "number")
+    const values = dimension.values.filter((value): value is number => typeof value === 'number')
     const value = dimension.values[valueIndex]
-    if (values.length <= 1 || typeof value !== "number") {
+    if (values.length <= 1 || typeof value !== 'number') {
       point.push(0)
       continue
     }
     const min = Math.min(...values)
     const max = Math.max(...values)
-    if (dimension.stepMode === "fibonacci" && min > 0) {
+    if (dimension.stepMode === 'fibonacci' && min > 0) {
       const span = Math.log(max) - Math.log(min)
       point.push(span > 0 ? (Math.log(value) - Math.log(min)) / span : 0)
       continue

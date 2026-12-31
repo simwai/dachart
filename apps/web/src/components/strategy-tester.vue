@@ -11,29 +11,29 @@ import {
   PhListBullets,
   PhSteps,
   PhX,
-} from "@phosphor-icons/vue"
+} from '@phosphor-icons/vue'
 import {
   AreaSeries,
   createChart,
   type IChartApi,
   type ISeriesApi,
   type UTCTimestamp,
-} from "lightweight-charts"
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from 'lightweight-charts'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { fundingHistoryResponseSchema, type FundingRatePoint } from "@dachart/shared/api-types.js"
-import { computeFundingReport } from "@dachart/shared/funding.js"
-import { type FundingRange } from "@dachart/shared/funding-range.js"
-import { type FundingReport } from "@dachart/shared/funding-report.js"
-import type { CandleSource } from "@dachart/shared/candle-schemas.js"
-import { toPineTimeframe, type PineInputValue } from "@dachart/shared/pine.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PinePropertyView } from "@dachart/shared/pine-property-view.js"
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
-import { type PineTradeView } from "@dachart/shared/pine-trade-view.js"
-import type { WfoConfig, WfoResultSummary } from "@dachart/shared/wfo.js"
-import { computeStrategyMetrics } from "@dachart/shared/strategy-metrics-helpers.js"
+import { fundingHistoryResponseSchema, type FundingRatePoint } from '@dachart/shared/api-types.js'
+import { computeFundingReport } from '@dachart/shared/funding.js'
+import { type FundingRange } from '@dachart/shared/funding-range.js'
+import { type FundingReport } from '@dachart/shared/funding-report.js'
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+import { toPineTimeframe, type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
+import { computeStrategyMetrics } from '@dachart/shared/strategy-metrics-helpers.js'
 import {
   isTesterPropertyKey,
   propertyByKey,
@@ -41,7 +41,7 @@ import {
   validatePropertyValue,
   type TesterProperties,
   type TesterPropertyError,
-} from "@dachart/shared/tester-properties.js"
+} from '@dachart/shared/tester-properties.js'
 import {
   candlesInWindow,
   filterResultToWindow,
@@ -51,16 +51,16 @@ import {
   TESTER_RANGE_PRESETS,
   type TesterRangePreset,
   type TesterRangeSelection,
-} from "@dachart/shared/tester-range.js"
-import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
-import { getJson } from "../api/http-client"
-import { formatNumber } from "../i18n"
-import { testerRangeLabelText, testerRangeMessages } from "../i18n/tester-range-label"
-import { formatIsoMinute } from "../time-format"
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
-import { buildTesterCsv, downloadTesterExport, testerExportFilename } from "../pine/tester-export"
-import { type TesterExportContext } from "../pine/tester-export-context.js"
-import { type TesterCoverage } from "../pine/tester-coverage.js"
+} from '@dachart/shared/tester-range.js'
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+import { getJson } from '../api/http-client'
+import { formatNumber } from '../i18n'
+import { testerRangeLabelText, testerRangeMessages } from '../i18n/tester-range-label'
+import { formatIsoMinute } from '../time-format'
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../chart-theme'
+import { buildTesterCsv, downloadTesterExport, testerExportFilename } from '../pine/tester-export'
+import { type TesterExportContext } from '../pine/tester-export-context.js'
+import { type TesterCoverage } from '../pine/tester-coverage.js'
 import {
   closeTesterRangeDraft,
   EMPTY_TESTER_RANGE_DRAFT,
@@ -69,14 +69,14 @@ import {
   syncTesterRangeDraft,
   testerRangeDraftCommit,
   testerRangeDraftError,
-} from "../pine/tester-range-draft-helpers"
-import { type TesterRangeDraft } from "../pine/tester-range-draft"
-import { buildTesterStrategyMenu } from "../pine/tester-strategy-menu"
-import { type TesterStrategyOption } from "../pine/tester-strategy-option.js"
-import { buildTesterReportPdf } from "../pine/tester-report-pdf"
-import { useAuthStore } from "../stores/auth-store"
-import SternFormula from "./stern-formula.vue"
-import WfoPanel from "./wfo-panel.vue"
+} from '../pine/tester-range-draft-helpers'
+import { type TesterRangeDraft } from '../pine/tester-range-draft'
+import { buildTesterStrategyMenu } from '../pine/tester-strategy-menu'
+import { type TesterStrategyOption } from '../pine/tester-strategy-option.js'
+import { buildTesterReportPdf } from '../pine/tester-report-pdf'
+import { useAuthStore } from '../stores/auth-store'
+import SternFormula from './stern-formula.vue'
+import WfoPanel from './wfo-panel.vue'
 
 interface Props {
   result: PineRunResult
@@ -149,12 +149,12 @@ const emit = defineEmits<{
 
 const MAX_TRADE_ROWS = 200
 
-const _localRange = ref<TesterRangeSelection>({ preset: "all" })
+const _localRange = ref<TesterRangeSelection>({ preset: 'all' })
 const _selection = computed<TesterRangeSelection>(() => props.testerRange ?? _localRange.value)
 
 function applyRange(range: TesterRangeSelection): void {
   if (props.testerRange !== undefined) {
-    emit("rangeChange", range)
+    emit('rangeChange', range)
   } else {
     _localRange.value = range
   }
@@ -165,7 +165,7 @@ function applyRange(range: TesterRangeSelection): void {
 // run used back from the result's property rows, never from a local
 // copy of the overrides.
 function applyProperties(properties: TesterProperties): void {
-  emit("propertiesChange", properties)
+  emit('propertiesChange', properties)
 }
 
 const _bounds = computed(() => testerDataBounds(props.candles))
@@ -173,7 +173,7 @@ const _resolution = computed(() =>
   resolveTesterWindow(_selection.value, _bounds.value, testerRangeMessages()),
 )
 const _window = computed(() =>
-  _resolution.value.status === "ok" ? _resolution.value.window : undefined,
+  _resolution.value.status === 'ok' ? _resolution.value.window : undefined,
 )
 
 // Walk-forward is a mode beside the normal tester view: the same
@@ -194,7 +194,7 @@ const _wfoCandles = computed<readonly PineCandle[]>(() => {
 // chart's container; coming back must rebuild the chart on the fresh
 // node instead of leaving it bound to the detached one.
 watch(_wfoOpen, (open) => {
-  emit("wfoOpenChange", open)
+  emit('wfoOpenChange', open)
   if (open) {
     // Counted at the toggle, not inside the panel, so the count
     // survives panel restructures: opening walk-forward at all is
@@ -236,13 +236,13 @@ function tradeRowKey(trade: PineTradeView): string {
 
 function onTradeSelect(trade: PineTradeView): void {
   _selectedTradeKey.value = tradeRowKey(trade)
-  emit("tradeSelect", trade)
+  emit('tradeSelect', trade)
 }
 const _open = computed(() => _rangedResult.value.openPosition)
 
 const _rangeLabel = computed(() =>
   _window.value === undefined
-    ? ""
+    ? ''
     : formatTesterRangeLabel(
         _window.value,
         _trades.value.length,
@@ -281,7 +281,7 @@ const _customError = computed(() =>
 )
 
 function onPreset(preset: TesterRangePreset): void {
-  if (preset === "custom") {
+  if (preset === 'custom') {
     _customDraftState.value = openTesterRangeDraft(_customDraftState.value, _bounds.value)
     commitCustom()
     return
@@ -314,7 +314,7 @@ const _strategyMenu = computed(() =>
   buildTesterStrategyMenu(props.strategies ?? [], props.activeStrategyKey),
 )
 const _displayName = computed(
-  () => _strategyMenu.value.active?.name ?? props.heading ?? t("tester.title"),
+  () => _strategyMenu.value.active?.name ?? props.heading ?? t('tester.title'),
 )
 
 function toggleStrategyMenu(): void {
@@ -325,11 +325,11 @@ function toggleStrategyMenu(): void {
 
 function onStrategyFromMenu(key: string): void {
   _strategyMenuOpen.value = false
-  emit("strategyChange", key)
+  emit('strategyChange', key)
 }
 
 const _activePreset = computed<TesterRangePreset>(() =>
-  _customOpen.value ? "custom" : _selection.value.preset,
+  _customOpen.value ? 'custom' : _selection.value.preset,
 )
 
 function toggleRangeMenu(): void {
@@ -352,16 +352,16 @@ function onPresetFromMenu(preset: TesterRangePreset): void {
 const auth = useAuthStore()
 
 type FundingState =
-  | { readonly status: "idle" }
-  | { readonly status: "loading" }
+  | { readonly status: 'idle' }
+  | { readonly status: 'loading' }
   | {
-      readonly status: "ready"
+      readonly status: 'ready'
       readonly points: readonly FundingRatePoint[]
       readonly range: FundingRange
     }
-  | { readonly status: "unavailable" }
+  | { readonly status: 'unavailable' }
 
-const _fundingState = ref<FundingState>({ status: "idle" })
+const _fundingState = ref<FundingState>({ status: 'idle' })
 let _fundingRequest = 0
 
 const _fundingRange = computed<FundingRange | undefined>(() => {
@@ -386,11 +386,11 @@ async function loadFunding(
   // Funding history is public market data like the candles, so a
   // guest's tester computes the same funding report as an account's.
   const token = auth.accessToken
-  _fundingState.value = { status: "loading" }
+  _fundingState.value = { status: 'loading' }
   const path =
     `/funding/crypto?symbolId=${encodeURIComponent(symbolId)}` +
     `&sinceMs=${range.sinceMs}&untilMs=${range.untilMs}` +
-    (source === undefined ? "" : `&source=${source}`)
+    (source === undefined ? '' : `&source=${source}`)
   const result = await getJson(path, fundingHistoryResponseSchema, token)
   // A slower earlier answer must not overwrite the range the tester
   // has since moved on to.
@@ -398,8 +398,8 @@ async function loadFunding(
     return
   }
   _fundingState.value = result.ok
-    ? { status: "ready", points: result.value.points, range }
-    : { status: "unavailable" }
+    ? { status: 'ready', points: result.value.points, range }
+    : { status: 'unavailable' }
 }
 
 watch(
@@ -408,14 +408,14 @@ watch(
     if (range === undefined || props.symbolId === undefined) {
       return undefined
     }
-    const hasToken = auth.accessToken === undefined ? "0" : "1"
-    return `${props.source ?? ""}|${props.symbolId}|${range.sinceMs}|${range.untilMs}|${hasToken}`
+    const hasToken = auth.accessToken === undefined ? '0' : '1'
+    return `${props.source ?? ''}|${props.symbolId}|${range.sinceMs}|${range.untilMs}|${hasToken}`
   },
   (key) => {
     const range = _fundingRange.value
     if (key === undefined || props.symbolId === undefined || range === undefined) {
       _fundingRequest += 1
-      _fundingState.value = { status: "idle" }
+      _fundingState.value = { status: 'idle' }
       return
     }
     void loadFunding(props.symbolId, props.source, range)
@@ -425,7 +425,7 @@ watch(
 
 const _fundingReport = computed<FundingReport | undefined>(() => {
   const state = _fundingState.value
-  if (state.status !== "ready" || props.candles === undefined) {
+  if (state.status !== 'ready' || props.candles === undefined) {
     return undefined
   }
   return computeFundingReport(_rangedResult.value.trades, state.points, props.candles, state.range)
@@ -444,29 +444,29 @@ const _fundingByTrade = computed<ReadonlyMap<PineTradeView, number | null>>(() =
 
 function fundingTotalDisplay(): string {
   const state = _fundingState.value
-  if (state.status === "idle" || state.status === "loading") {
-    return "—"
+  if (state.status === 'idle' || state.status === 'loading') {
+    return '—'
   }
   const total = _fundingReport.value?.total
-  return state.status === "unavailable" || total === null || total === undefined
-    ? t("tester.notAvailable")
+  return state.status === 'unavailable' || total === null || total === undefined
+    ? t('tester.notAvailable')
     : format(total)
 }
 
 function tradeFundingDisplay(trade: PineTradeView): string {
   const value = _fundingByTrade.value.get(trade)
-  return value === undefined || value === null ? "—" : format(value)
+  return value === undefined || value === null ? '—' : format(value)
 }
 
 function tradeFundingClass(trade: PineTradeView): string | undefined {
   const tone = toneOf(_fundingByTrade.value.get(trade) ?? undefined)
-  return tone === "long" ? "text-long" : tone === "short" ? "text-short" : undefined
+  return tone === 'long' ? 'text-long' : tone === 'short' ? 'text-short' : undefined
 }
 
 function exportContext(): TesterExportContext {
-  const fundingReady = _fundingState.value.status === "ready"
+  const fundingReady = _fundingState.value.status === 'ready'
   return {
-    strategyName: props.heading ?? props.result.meta?.title ?? t("tester.defaultStrategyName"),
+    strategyName: props.heading ?? props.result.meta?.title ?? t('tester.defaultStrategyName'),
     symbolId: props.symbolId,
     source: props.source,
     timeframe: props.timeframe,
@@ -484,13 +484,13 @@ function onExportCsv(): void {
   const context = exportContext()
   const csv = buildTesterCsv(_rangedResult.value, _metrics.value, context)
   downloadTesterExport(
-    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    new Blob([csv], { type: 'text/csv;charset=utf-8' }),
     testerExportFilename(
       context.strategyName,
       context.symbolId,
       context.timeframe,
       context.exportedAt,
-      "csv",
+      'csv',
     ),
   )
 }
@@ -499,13 +499,13 @@ function onExportPdf(): void {
   const context = exportContext()
   const pdf = buildTesterReportPdf(_rangedResult.value, _metrics.value, context)
   downloadTesterExport(
-    new Blob([pdf], { type: "application/pdf" }),
+    new Blob([pdf], { type: 'application/pdf' }),
     testerExportFilename(
       context.strategyName,
       context.symbolId,
       context.timeframe,
       context.exportedAt,
-      "pdf",
+      'pdf',
     ),
   )
 }
@@ -553,13 +553,13 @@ const _propDraft = ref<Readonly<Record<string, string>>>({})
 
 const _propertyViews = computed<readonly PinePropertyView[]>(() => props.result.properties)
 const _hasProperties = computed(
-  () => props.result.meta?.kind === "strategy" && _propertyViews.value.length > 0,
+  () => props.result.meta?.kind === 'strategy' && _propertyViews.value.length > 0,
 )
 
 const _propGroups = computed<readonly { id: string; views: readonly PinePropertyView[] }[]>(() => {
   const groups: { id: string; views: PinePropertyView[] }[] = []
   for (const view of _propertyViews.value) {
-    const id = view.group ?? ""
+    const id = view.group ?? ''
     const group = groups.find((candidate) => candidate.id === id)
     if (group) {
       group.views.push(view)
@@ -597,8 +597,8 @@ function setPropDraft(key: string, raw: string): void {
 const _propTypedDraft = computed<Readonly<Record<string, PineInputValue>>>(() => {
   const typed: Record<string, PineInputValue> = {}
   for (const view of _propertyViews.value) {
-    const raw = _propDraft.value[view.key] ?? ""
-    typed[view.key] = view.type === "string" ? raw : Number(raw)
+    const raw = _propDraft.value[view.key] ?? ''
+    typed[view.key] = view.type === 'string' ? raw : Number(raw)
   }
   return typed
 })
@@ -610,7 +610,7 @@ const _propErrors = computed<Readonly<Record<string, TesterPropertyError>>>(() =
     if (!isTesterPropertyKey(view.key)) {
       continue
     }
-    const error = validatePropertyValue(view.key, _propTypedDraft.value[view.key] ?? "", draft)
+    const error = validatePropertyValue(view.key, _propTypedDraft.value[view.key] ?? '', draft)
     if (error !== undefined) {
       errors[view.key] = error
     }
@@ -648,14 +648,14 @@ function applyPropDialog(): void {
 }
 
 const PROPERTY_LABEL_KEYS: Readonly<Record<string, string>> = {
-  initial_capital: "tester.properties.initialCapital",
-  default_qty_type: "tester.properties.orderSize",
-  default_qty_value: "tester.properties.orderSizeValue",
-  pyramiding: "tester.properties.pyramiding",
-  commission_type: "tester.properties.commissionType",
-  commission_value: "tester.properties.commission",
-  slippage: "tester.properties.slippage",
-  risk_free_rate: "tester.properties.riskFreeRate",
+  initial_capital: 'tester.properties.initialCapital',
+  default_qty_type: 'tester.properties.orderSize',
+  default_qty_value: 'tester.properties.orderSizeValue',
+  pyramiding: 'tester.properties.pyramiding',
+  commission_type: 'tester.properties.commissionType',
+  commission_value: 'tester.properties.commission',
+  slippage: 'tester.properties.slippage',
+  risk_free_rate: 'tester.properties.riskFreeRate',
 }
 
 function propLabel(view: PinePropertyView): string {
@@ -664,12 +664,12 @@ function propLabel(view: PinePropertyView): string {
 }
 
 const PROPERTY_OPTION_KEYS: Readonly<Record<string, string>> = {
-  "strategy.fixed": "tester.properties.qtyFixed",
-  "strategy.cash": "tester.properties.qtyCash",
-  "strategy.percent_of_equity": "tester.properties.qtyPercent",
-  "commission.percent": "tester.properties.commissionPercent",
-  "commission.cash_per_contract": "tester.properties.commissionPerContract",
-  "commission.cash_per_order": "tester.properties.commissionPerOrder",
+  'strategy.fixed': 'tester.properties.qtyFixed',
+  'strategy.cash': 'tester.properties.qtyCash',
+  'strategy.percent_of_equity': 'tester.properties.qtyPercent',
+  'commission.percent': 'tester.properties.commissionPercent',
+  'commission.cash_per_contract': 'tester.properties.commissionPerContract',
+  'commission.cash_per_order': 'tester.properties.commissionPerOrder',
 }
 
 function propOptionLabel(option: string): string {
@@ -678,58 +678,58 @@ function propOptionLabel(option: string): string {
 }
 
 function propGroupLabel(group: string): string {
-  if (group === "Trading") {
-    return t("tester.properties.groupTrading")
+  if (group === 'Trading') {
+    return t('tester.properties.groupTrading')
   }
-  if (group === "Costs") {
-    return t("tester.properties.groupCosts")
+  if (group === 'Costs') {
+    return t('tester.properties.groupCosts')
   }
   return group
 }
 
 function propStep(view: PinePropertyView): string {
-  if (view.key === "initial_capital") {
-    return "100"
+  if (view.key === 'initial_capital') {
+    return '100'
   }
-  if (view.key === "commission_value" || view.key === "risk_free_rate") {
-    return "0.01"
+  if (view.key === 'commission_value' || view.key === 'risk_free_rate') {
+    return '0.01'
   }
-  if (view.key === "default_qty_value") {
-    return _propTypedDraft.value["default_qty_type"] === "strategy.cash" ? "10" : "1"
+  if (view.key === 'default_qty_value') {
+    return _propTypedDraft.value['default_qty_type'] === 'strategy.cash' ? '10' : '1'
   }
-  return view.type === "integer" ? "1" : "any"
+  return view.type === 'integer' ? '1' : 'any'
 }
 
 // The unit a value is read in follows its sibling type field for the
 // two value rows; the other rows carry the engine's own unit.
 function propUnit(view: PinePropertyView): string | undefined {
-  if (view.key === "default_qty_value") {
-    const type = _propTypedDraft.value["default_qty_type"]
-    if (type === "strategy.percent_of_equity") {
-      return "%"
+  if (view.key === 'default_qty_value') {
+    const type = _propTypedDraft.value['default_qty_type']
+    if (type === 'strategy.percent_of_equity') {
+      return '%'
     }
-    if (type === "strategy.cash") {
-      return t("tester.properties.qtyCash")
+    if (type === 'strategy.cash') {
+      return t('tester.properties.qtyCash')
     }
-    return t("tester.properties.qtyFixed")
+    return t('tester.properties.qtyFixed')
   }
-  if (view.key === "commission_value") {
-    const type = _propTypedDraft.value["commission_type"]
-    if (type === "commission.percent") {
-      return "%"
+  if (view.key === 'commission_value') {
+    const type = _propTypedDraft.value['commission_type']
+    if (type === 'commission.percent') {
+      return '%'
     }
-    if (type === "commission.cash_per_contract") {
-      return t("tester.properties.perContract")
+    if (type === 'commission.cash_per_contract') {
+      return t('tester.properties.perContract')
     }
-    if (type === "commission.cash_per_order") {
-      return t("tester.properties.perOrder")
+    if (type === 'commission.cash_per_order') {
+      return t('tester.properties.perOrder')
     }
     return undefined
   }
-  if (view.key === "slippage") {
-    return t("tester.properties.ticks")
+  if (view.key === 'slippage') {
+    return t('tester.properties.ticks')
   }
-  return view.unit !== undefined && view.unit !== "" ? view.unit : undefined
+  return view.unit !== undefined && view.unit !== '' ? view.unit : undefined
 }
 
 function propErrorText(key: string): string | undefined {
@@ -742,7 +742,7 @@ function formatPropertyNumber(value: number): string {
 }
 
 function propertyValueText(value: PineInputValue): string {
-  return typeof value === "number" ? formatPropertyNumber(value) : propOptionLabel(String(value))
+  return typeof value === 'number' ? formatPropertyNumber(value) : propOptionLabel(String(value))
 }
 
 // The one-line basis every result carries: the capital, size,
@@ -754,12 +754,12 @@ const _propertiesLine = computed<string | undefined>(() => {
     return undefined
   }
   const views = _propertyViews.value
-  const capital = propertyByKey(views, "initial_capital")
-  const qtyType = propertyByKey(views, "default_qty_type")
-  const qtyValue = propertyByKey(views, "default_qty_value")
-  const commissionType = propertyByKey(views, "commission_type")
-  const commissionValue = propertyByKey(views, "commission_value")
-  const slippage = propertyByKey(views, "slippage")
+  const capital = propertyByKey(views, 'initial_capital')
+  const qtyType = propertyByKey(views, 'default_qty_type')
+  const qtyValue = propertyByKey(views, 'default_qty_value')
+  const commissionType = propertyByKey(views, 'commission_type')
+  const commissionValue = propertyByKey(views, 'commission_value')
+  const slippage = propertyByKey(views, 'slippage')
   if (
     capital === undefined ||
     qtyType === undefined ||
@@ -772,28 +772,28 @@ const _propertiesLine = computed<string | undefined>(() => {
   }
   const qtyAmount = propertyValueText(qtyValue.current)
   const size =
-    qtyType.current === "strategy.percent_of_equity"
-      ? `${qtyAmount}${t("tester.properties.qtyPercent")}`
-      : qtyType.current === "strategy.cash"
-        ? `${qtyAmount} ${t("tester.properties.qtyCash")}`
-        : `${qtyAmount} ${t("tester.properties.qtyFixed")}`
+    qtyType.current === 'strategy.percent_of_equity'
+      ? `${qtyAmount}${t('tester.properties.qtyPercent')}`
+      : qtyType.current === 'strategy.cash'
+        ? `${qtyAmount} ${t('tester.properties.qtyCash')}`
+        : `${qtyAmount} ${t('tester.properties.qtyFixed')}`
   const commissionAmount = propertyValueText(commissionValue.current)
   const commission =
-    commissionType.current === "commission.percent"
+    commissionType.current === 'commission.percent'
       ? `${commissionAmount}%`
-      : commissionType.current === "commission.cash_per_contract"
-        ? `${commissionAmount} ${t("tester.properties.perContract")}`
-        : `${commissionAmount} ${t("tester.properties.perOrder")}`
-  return t("tester.properties.disclosureLine", {
+      : commissionType.current === 'commission.cash_per_contract'
+        ? `${commissionAmount} ${t('tester.properties.perContract')}`
+        : `${commissionAmount} ${t('tester.properties.perOrder')}`
+  return t('tester.properties.disclosureLine', {
     capital: propertyValueText(capital.current),
     size,
     commission,
-    slippage: `${propertyValueText(slippage.current)} ${t("tester.properties.ticks")}`,
+    slippage: `${propertyValueText(slippage.current)} ${t('tester.properties.ticks')}`,
   })
 })
 
 const _ratioBasis = computed(() =>
-  _metrics.value.ratiosAnnualised ? t("tester.ratioBasisAnnualised") : t("tester.ratioBasisPerBar"),
+  _metrics.value.ratiosAnnualised ? t('tester.ratioBasisAnnualised') : t('tester.ratioBasisPerBar'),
 )
 
 interface MetricCell {
@@ -801,7 +801,7 @@ interface MetricCell {
   readonly display: string
   /** Plain-language explanation behind the cell's info icon. */
   readonly info: string
-  readonly tone?: "long" | "short" | undefined
+  readonly tone?: 'long' | 'short' | undefined
   readonly testid?: string | undefined
   readonly title?: string | undefined
   /** The parenthesised percent companion of `display`, when the
@@ -813,7 +813,7 @@ interface MetricCell {
   readonly subDisplay?: string | undefined
   /** Set on the STERN cell only: its dialog also carries the full
    * formula, because the score is defined nowhere else. */
-  readonly formula?: "stern" | undefined
+  readonly formula?: 'stern' | undefined
 }
 
 // The score whose explanation is open, if any. The opener is kept so
@@ -845,24 +845,24 @@ function format(value: number, digits = 2): string {
 }
 
 function money(value: number | undefined): string {
-  return value === undefined ? "—" : format(value)
+  return value === undefined ? '—' : format(value)
 }
 
 function pct(value: number | undefined, digits = 2): string {
-  return value === undefined ? "—" : `${format(value, digits)}%`
+  return value === undefined ? '—' : `${format(value, digits)}%`
 }
 
-function toneOf(value: number | undefined): "long" | "short" | undefined {
+function toneOf(value: number | undefined): 'long' | 'short' | undefined {
   if (value === undefined || value === 0) {
     return undefined
   }
-  return value > 0 ? "long" : "short"
+  return value > 0 ? 'long' : 'short'
 }
 
 const _cells = computed<readonly MetricCell[]>(() => {
   const m = _metrics.value
   const netSubDisplay = m.netProfitPct === undefined ? undefined : `(${pct(m.netProfitPct)})`
-  const drawdownDisplay = m.maxDrawdown === undefined ? "—" : format(-Math.abs(m.maxDrawdown))
+  const drawdownDisplay = m.maxDrawdown === undefined ? '—' : format(-Math.abs(m.maxDrawdown))
   const drawdownSubDisplay =
     m.maxDrawdown === undefined || m.maxDrawdownPct === undefined
       ? undefined
@@ -870,153 +870,153 @@ const _cells = computed<readonly MetricCell[]>(() => {
   const fundingCells: MetricCell[] = []
   if (props.symbolId !== undefined) {
     const total = _fundingReport.value?.total ?? undefined
-    const settled = _fundingState.value.status === "ready" && total !== undefined
+    const settled = _fundingState.value.status === 'ready' && total !== undefined
     fundingCells.push(
       {
-        label: t("tester.metrics.funding"),
+        label: t('tester.metrics.funding'),
         display: fundingTotalDisplay(),
-        info: t("tester.metricInfo.funding"),
+        info: t('tester.metricInfo.funding'),
         tone: toneOf(total),
-        testid: "tester-funding",
-        title: settled ? t("tester.metrics.fundingIncludedTitle") : undefined,
+        testid: 'tester-funding',
+        title: settled ? t('tester.metrics.fundingIncludedTitle') : undefined,
       },
       {
-        label: t("tester.metrics.netProfitInclFunding"),
+        label: t('tester.metrics.netProfitInclFunding'),
         display: settled ? format(m.netProfit + (total ?? 0)) : fundingTotalDisplay(),
-        info: t("tester.metricInfo.netProfitInclFunding"),
+        info: t('tester.metricInfo.netProfitInclFunding'),
         tone: settled ? toneOf(m.netProfit + (total ?? 0)) : undefined,
-        testid: "tester-net-profit-incl-funding",
+        testid: 'tester-net-profit-incl-funding',
       },
     )
   }
   return [
     {
-      label: t("tester.metrics.netProfit"),
+      label: t('tester.metrics.netProfit'),
       display: format(m.netProfit),
       subDisplay: netSubDisplay,
-      info: t("tester.metricInfo.netProfit"),
+      info: t('tester.metricInfo.netProfit'),
       tone: toneOf(m.netProfit),
-      testid: "tester-net-profit",
+      testid: 'tester-net-profit',
     },
     ...fundingCells,
     {
-      label: t("tester.metrics.grossProfit"),
+      label: t('tester.metrics.grossProfit'),
       display: money(m.grossProfit),
-      info: t("tester.metricInfo.grossProfit"),
+      info: t('tester.metricInfo.grossProfit'),
       tone: toneOf(m.grossProfit),
     },
     {
-      label: t("tester.metrics.grossLoss"),
+      label: t('tester.metrics.grossLoss'),
       display: money(m.grossLoss),
-      info: t("tester.metricInfo.grossLoss"),
+      info: t('tester.metricInfo.grossLoss'),
       tone: toneOf(m.grossLoss),
     },
     {
-      label: t("tester.metrics.profitFactor"),
-      display: m.profitFactor === undefined ? "—" : format(m.profitFactor),
-      info: t("tester.metricInfo.profitFactor"),
+      label: t('tester.metrics.profitFactor'),
+      display: m.profitFactor === undefined ? '—' : format(m.profitFactor),
+      info: t('tester.metricInfo.profitFactor'),
     },
     {
-      label: t("tester.metrics.maxDrawdown"),
+      label: t('tester.metrics.maxDrawdown'),
       display: drawdownDisplay,
       subDisplay: drawdownSubDisplay,
-      info: t("tester.metricInfo.maxDrawdown"),
+      info: t('tester.metricInfo.maxDrawdown'),
       tone: toneOf(-(m.maxDrawdown ?? 0)),
     },
     {
-      label: t("tester.metrics.buyAndHoldReturn"),
+      label: t('tester.metrics.buyAndHoldReturn'),
       display: pct(m.buyAndHoldReturnPct),
-      info: t("tester.metricInfo.buyAndHoldReturn"),
+      info: t('tester.metricInfo.buyAndHoldReturn'),
       tone: toneOf(m.buyAndHoldReturnPct),
     },
     {
-      label: t("tester.metrics.totalClosedTrades"),
+      label: t('tester.metrics.totalClosedTrades'),
       display: String(m.totalTrades),
-      info: t("tester.metricInfo.totalClosedTrades"),
-      testid: "tester-closed-trades",
+      info: t('tester.metricInfo.totalClosedTrades'),
+      testid: 'tester-closed-trades',
     },
     {
-      label: t("tester.metrics.percentProfitable"),
+      label: t('tester.metrics.percentProfitable'),
       display: pct(m.percentProfitable, 1),
-      info: t("tester.metricInfo.percentProfitable"),
+      info: t('tester.metricInfo.percentProfitable'),
     },
     {
-      label: t("tester.metrics.winningTrades"),
+      label: t('tester.metrics.winningTrades'),
       display: String(m.winningTrades),
-      info: t("tester.metricInfo.winningTrades"),
+      info: t('tester.metricInfo.winningTrades'),
     },
     {
-      label: t("tester.metrics.losingTrades"),
+      label: t('tester.metrics.losingTrades'),
       display: String(m.losingTrades),
-      info: t("tester.metricInfo.losingTrades"),
+      info: t('tester.metricInfo.losingTrades'),
     },
     {
-      label: t("tester.metrics.avgTrade"),
+      label: t('tester.metrics.avgTrade'),
       display: money(m.avgTrade),
-      info: t("tester.metricInfo.avgTrade"),
+      info: t('tester.metricInfo.avgTrade'),
       tone: toneOf(m.avgTrade),
     },
     {
-      label: t("tester.metrics.avgWinningTrade"),
+      label: t('tester.metrics.avgWinningTrade'),
       display: money(m.avgWinningTrade),
-      info: t("tester.metricInfo.avgWinningTrade"),
+      info: t('tester.metricInfo.avgWinningTrade'),
       tone: toneOf(m.avgWinningTrade),
     },
     {
-      label: t("tester.metrics.avgLosingTrade"),
+      label: t('tester.metrics.avgLosingTrade'),
       display: money(m.avgLosingTrade),
-      info: t("tester.metricInfo.avgLosingTrade"),
+      info: t('tester.metricInfo.avgLosingTrade'),
       tone: toneOf(m.avgLosingTrade),
     },
     {
-      label: t("tester.metrics.largestWinningTrade"),
+      label: t('tester.metrics.largestWinningTrade'),
       display: money(m.largestWinningTrade),
-      info: t("tester.metricInfo.largestWinningTrade"),
+      info: t('tester.metricInfo.largestWinningTrade'),
       tone: toneOf(m.largestWinningTrade),
     },
     {
-      label: t("tester.metrics.largestLosingTrade"),
+      label: t('tester.metrics.largestLosingTrade'),
       display: money(m.largestLosingTrade),
-      info: t("tester.metricInfo.largestLosingTrade"),
+      info: t('tester.metricInfo.largestLosingTrade'),
       tone: toneOf(m.largestLosingTrade),
     },
     {
-      label: t("tester.metrics.avgBarsInTrade"),
-      display: m.avgBarsInTrade === undefined ? "—" : format(m.avgBarsInTrade, 1),
-      info: t("tester.metricInfo.avgBarsInTrade"),
+      label: t('tester.metrics.avgBarsInTrade'),
+      display: m.avgBarsInTrade === undefined ? '—' : format(m.avgBarsInTrade, 1),
+      info: t('tester.metricInfo.avgBarsInTrade'),
     },
     {
-      label: t("tester.metrics.sharpeRatio"),
-      display: m.sharpeRatio === undefined ? "—" : format(m.sharpeRatio),
-      info: `${t("tester.metricInfo.sharpeRatio")} ${_ratioBasis.value}`,
+      label: t('tester.metrics.sharpeRatio'),
+      display: m.sharpeRatio === undefined ? '—' : format(m.sharpeRatio),
+      info: `${t('tester.metricInfo.sharpeRatio')} ${_ratioBasis.value}`,
       title: _ratioBasis.value,
     },
     {
-      label: t("tester.metrics.sortinoRatio"),
-      display: m.sortinoRatio === undefined ? "—" : format(m.sortinoRatio),
-      info: `${t("tester.metricInfo.sortinoRatio")} ${_ratioBasis.value}`,
+      label: t('tester.metrics.sortinoRatio'),
+      display: m.sortinoRatio === undefined ? '—' : format(m.sortinoRatio),
+      info: `${t('tester.metricInfo.sortinoRatio')} ${_ratioBasis.value}`,
       title: _ratioBasis.value,
     },
     {
-      label: t("tester.metrics.calmarRatio"),
-      display: m.calmarRatio === undefined ? "—" : format(m.calmarRatio),
-      info: t("tester.metricInfo.calmarRatio"),
+      label: t('tester.metrics.calmarRatio'),
+      display: m.calmarRatio === undefined ? '—' : format(m.calmarRatio),
+      info: t('tester.metricInfo.calmarRatio'),
       tone: toneOf(m.calmarRatio),
-      testid: "tester-calmar",
+      testid: 'tester-calmar',
     },
     {
-      label: t("tester.metrics.sternScore"),
+      label: t('tester.metrics.sternScore'),
       display: format(m.sternScore, 1),
-      info: t("tester.metricInfo.sternScore"),
-      testid: "tester-stern",
-      formula: "stern",
+      info: t('tester.metricInfo.sternScore'),
+      testid: 'tester-stern',
+      formula: 'stern',
     },
   ]
 })
 
 const container = ref<HTMLDivElement | undefined>(undefined)
 let _chart: IChartApi | undefined
-let _equitySeries: ISeriesApi<"Area"> | undefined
+let _equitySeries: ISeriesApi<'Area'> | undefined
 let _resizeObserver: ResizeObserver | undefined
 
 function applyEquity(): void {
@@ -1031,8 +1031,8 @@ function applyEquity(): void {
   // the filled area treatment the eye reads as a chart, not a trace.
   const line = _chart.addSeries(AreaSeries, {
     lineColor: CHART_THEME.crosshair,
-    topColor: "rgba(154, 138, 198, 0.28)",
-    bottomColor: "rgba(154, 138, 198, 0.02)",
+    topColor: 'rgba(154, 138, 198, 0.28)',
+    bottomColor: 'rgba(154, 138, 198, 0.02)',
     lineWidth: 1,
     priceLineVisible: false,
     lastValueVisible: true,
@@ -1217,7 +1217,7 @@ onUnmounted(destroyEquityChart)
             @click="_wfoOpen = !_wfoOpen"
           >
             <PhSteps :size="14" aria-hidden="true" />
-            <span class="max-[480px]:hidden">{{ t("tester.wfo.openButton") }}</span>
+            <span class="max-[480px]:hidden">{{ t('tester.wfo.openButton') }}</span>
           </button>
           <button
             v-if="_hasProperties"
@@ -1371,7 +1371,7 @@ onUnmounted(destroyEquityChart)
       <div v-if="props.coverage" class="flex flex-col gap-0.5">
         <p class="text-caption text-muted" data-testid="tester-coverage">
           {{
-            t("tester.coverage.line", {
+            t('tester.coverage.line', {
               from: formatIsoMinute(props.coverage.fromMs),
               to: formatIsoMinute(props.coverage.toMs),
               bars: props.coverage.barCount,
@@ -1384,7 +1384,7 @@ onUnmounted(destroyEquityChart)
           data-testid="tester-coverage-shortfall"
           role="note"
         >
-          {{ t("tester.coverage.shortfall", { from: formatIsoMinute(props.coverage.fromMs) }) }}
+          {{ t('tester.coverage.shortfall', { from: formatIsoMinute(props.coverage.fromMs) }) }}
         </p>
       </div>
     </header>
@@ -1426,9 +1426,9 @@ onUnmounted(destroyEquityChart)
           <span
             class="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-caption text-muted"
           >
-            {{ t("tester.openPosition") }}
+            {{ t('tester.openPosition') }}
             <strong class="numeric text-fg">
-              {{ _open.size > 0 ? t("tester.long") : t("tester.short") }}
+              {{ _open.size > 0 ? t('tester.long') : t('tester.short') }}
               {{ format(Math.abs(_open.size), 4) }} @
               {{ format(_open.avgPrice) }}
             </strong>
@@ -1479,21 +1479,21 @@ onUnmounted(destroyEquityChart)
         <div class="flex flex-col gap-1">
           <h4 class="flex items-center gap-1 text-label font-semibold">
             <PhListBullets :size="14" aria-hidden="true" />
-            {{ t("tester.tradesTab") }}
+            {{ t('tester.tradesTab') }}
           </h4>
           <div class="min-w-0 overflow-x-auto">
             <table class="w-full min-w-[560px] text-left text-label">
               <thead>
                 <tr class="text-muted">
-                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.entry") }}</th>
-                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.side") }}</th>
-                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.entryPrice") }}</th>
-                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.exit") }}</th>
-                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.exitPrice") }}</th>
-                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.qty") }}</th>
-                  <th class="py-0.5 pr-2 font-medium">{{ t("tester.trades.pnl") }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.entry') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.side') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.entryPrice') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.exit') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.exitPrice') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.qty') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.pnl') }}</th>
                   <th v-if="props.symbolId !== undefined" class="py-0.5 font-medium">
-                    {{ t("tester.trades.funding") }}
+                    {{ t('tester.trades.funding') }}
                   </th>
                 </tr>
               </thead>
@@ -1516,7 +1516,7 @@ onUnmounted(destroyEquityChart)
                     class="py-0.5 pr-2"
                     :class="trade.direction === 'long' ? 'text-long' : 'text-short'"
                   >
-                    {{ trade.direction === "long" ? t("tester.long") : t("tester.short") }}
+                    {{ trade.direction === 'long' ? t('tester.long') : t('tester.short') }}
                     <span v-if="trade.entryId" class="text-muted">({{ trade.entryId }})</span>
                   </td>
                   <td class="numeric py-0.5 pr-2">{{ format(trade.entryPrice) }}</td>
@@ -1544,10 +1544,10 @@ onUnmounted(destroyEquityChart)
             </table>
           </div>
           <p v-if="_trades.length > MAX_TRADE_ROWS" class="pt-1 text-caption text-muted">
-            {{ t("tester.trades.showingLast", { max: MAX_TRADE_ROWS, total: _trades.length }) }}
+            {{ t('tester.trades.showingLast', { max: MAX_TRADE_ROWS, total: _trades.length }) }}
           </p>
           <p v-if="_trades.length === 0" class="text-label text-muted">
-            {{ t("tester.trades.noTrades") }}
+            {{ t('tester.trades.noTrades') }}
           </p>
         </div>
       </div>
@@ -1566,7 +1566,7 @@ onUnmounted(destroyEquityChart)
         <PhInfo :size="12" aria-hidden="true" />
       </button>
       <span class="min-w-0">
-        {{ t("tester.closedCandlesShort")
+        {{ t('tester.closedCandlesShort')
         }}<span v-if="_propertiesLine" data-testid="tester-properties-line">
           · {{ _propertiesLine }}</span
         >
@@ -1630,7 +1630,7 @@ onUnmounted(destroyEquityChart)
         <div class="flex items-center gap-2">
           <PhInfo :size="16" aria-hidden="true" class="shrink-0 text-accent" />
           <h4 class="min-w-0 flex-1 truncate text-body font-semibold">
-            {{ t("tester.closedCandlesTitle") }}
+            {{ t('tester.closedCandlesTitle') }}
           </h4>
           <button
             ref="_disclosureCloseButton"
@@ -1644,20 +1644,20 @@ onUnmounted(destroyEquityChart)
           </button>
         </div>
         <p class="text-body leading-relaxed text-muted">
-          {{ t("tester.closedCandlesNote") }}
+          {{ t('tester.closedCandlesNote') }}
         </p>
         <p class="text-body leading-relaxed text-muted">
-          {{ t("tester.engineNote") }}
+          {{ t('tester.engineNote') }}
         </p>
         <p
           v-if="_propertiesLine"
           class="text-body leading-relaxed text-muted"
           data-testid="tester-properties-note"
         >
-          {{ t("tester.properties.disclosureNote", { line: _propertiesLine }) }}
+          {{ t('tester.properties.disclosureNote', { line: _propertiesLine }) }}
         </p>
         <p v-if="_hasProperties" class="text-body leading-relaxed text-muted">
-          {{ t("tester.properties.fundingNote") }}
+          {{ t('tester.properties.fundingNote') }}
         </p>
       </div>
     </section>
@@ -1677,7 +1677,7 @@ onUnmounted(destroyEquityChart)
         <div class="flex items-center gap-2">
           <PhGearSix :size="16" aria-hidden="true" class="shrink-0 text-accent" />
           <h4 class="min-w-0 flex-1 truncate text-body font-semibold">
-            {{ t("tester.properties.title") }}
+            {{ t('tester.properties.title') }}
           </h4>
           <button
             ref="_propertiesCloseButton"
@@ -1708,7 +1708,7 @@ onUnmounted(destroyEquityChart)
                 :aria-label="t('tester.properties.resetRow', { label: propLabel(view) })"
                 @click="resetPropRow(view.key)"
               >
-                {{ t("tester.properties.resetRowShort") }}
+                {{ t('tester.properties.resetRowShort') }}
               </button>
             </label>
             <span class="flex items-center gap-1.5">
@@ -1748,7 +1748,7 @@ onUnmounted(destroyEquityChart)
               {{ propErrorText(view.key) }}
             </span>
             <span v-else-if="propChanged(view)" class="text-caption text-muted">
-              {{ t("tester.properties.declaredHint", { value: propertyValueText(view.declared) }) }}
+              {{ t('tester.properties.declaredHint', { value: propertyValueText(view.declared) }) }}
             </span>
           </div>
         </div>
@@ -1759,7 +1759,7 @@ onUnmounted(destroyEquityChart)
             data-testid="tester-properties-reset-all"
             @click="resetAllProps"
           >
-            {{ t("tester.properties.resetAll") }}
+            {{ t('tester.properties.resetAll') }}
           </button>
           <span class="flex-1" />
           <button
@@ -1768,7 +1768,7 @@ onUnmounted(destroyEquityChart)
             data-testid="tester-properties-cancel"
             @click="closeProperties"
           >
-            {{ t("tester.properties.cancel") }}
+            {{ t('tester.properties.cancel') }}
           </button>
           <button
             type="button"
@@ -1777,7 +1777,7 @@ onUnmounted(destroyEquityChart)
             :disabled="!_propValid"
             @click="applyPropDialog"
           >
-            {{ t("tester.properties.apply") }}
+            {{ t('tester.properties.apply') }}
           </button>
         </div>
       </div>

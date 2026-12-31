@@ -1,6 +1,6 @@
-import { type DeclaredInputView } from "@dachart/shared/declared-input-view.js"
+import { type DeclaredInputView } from '@dachart/shared/declared-input-view.js'
 
-import { type ScriptAnalysisError } from "./script-analysis-error.js"
+import { type ScriptAnalysisError } from './script-analysis-error.js'
 
 export interface ScriptAnalysis {
   /** Engine kind: "study" | "indicator" | "strategy" | "library"; undefined when unknown. */

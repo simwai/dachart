@@ -1,11 +1,11 @@
-import type { Context, Hono } from "hono"
+import type { Context, Hono } from 'hono'
 
-import { resultResponse } from "../http-problem.js"
-import { type RouteContext } from "../route-context.js"
-import { buildRouteRequest } from "./build-route-request.js"
-import { type RouteHandler } from "./route-metadata.js"
-import { type ControllerClass, type RouteTableEntry } from "./route-table-entry.js"
-import { scanControllers } from "./scan-controllers.js"
+import { resultResponse } from '../http-problem.js'
+import { type RouteContext } from '../route-context.js'
+import { buildRouteRequest } from './build-route-request.js'
+import { type RouteHandler } from './route-metadata.js'
+import { type ControllerClass, type RouteTableEntry } from './route-table-entry.js'
+import { scanControllers } from './scan-controllers.js'
 
 // Mount order decides between a literal segment and a parameter
 // segment at the same position (Hono matches in registration order
@@ -16,9 +16,9 @@ import { scanControllers } from "./scan-controllers.js"
 // order controllers were scanned in.
 function mountOrderKey(path: string): string {
   return path
-    .split("/")
-    .map((segment) => (segment.startsWith(":") ? `1${segment}` : `0${segment}`))
-    .join("/")
+    .split('/')
+    .map((segment) => (segment.startsWith(':') ? `1${segment}` : `0${segment}`))
+    .join('/')
 }
 
 // Mounts every scanned controller route on the app. The guards are NOT
@@ -69,7 +69,7 @@ export function mountRoutes(
     // the request path below can trust the lookup instead of checking
     // on every request.
     const prototypeHandler: unknown = Reflect.get(controllerClass.prototype, metadata.handlerName)
-    if (typeof prototypeHandler !== "function") {
+    if (typeof prototypeHandler !== 'function') {
       throw new Error(
         `Route handler missing on controller: ${controllerClass.name}.${metadata.handlerName}`,
       )
@@ -83,19 +83,19 @@ export function mountRoutes(
       )
     }
     switch (metadata.method) {
-      case "get":
+      case 'get':
         app.get(metadata.path, handler)
         break
-      case "post":
+      case 'post':
         app.post(metadata.path, handler)
         break
-      case "put":
+      case 'put':
         app.put(metadata.path, handler)
         break
-      case "patch":
+      case 'patch':
         app.patch(metadata.path, handler)
         break
-      case "delete":
+      case 'delete':
         app.delete(metadata.path, handler)
         break
     }

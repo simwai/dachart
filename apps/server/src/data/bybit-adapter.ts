@@ -3,24 +3,24 @@
 // mirror has no stream host, so WS URLs stay pinned to stream.bybit.com.
 // Egress proxies must be passed explicitly and their modules loaded, or
 // CCXT silently ignores them.
-import ccxt, { type Exchange } from "ccxt"
+import ccxt, { type Exchange } from 'ccxt'
 
-import { err, from, ok, type Result } from "super-result"
+import { err, from, ok, type Result } from 'super-result'
 
-import type { FundingRatePoint } from "@dachart/shared/api-types.js"
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
+import type { FundingRatePoint } from '@dachart/shared/api-types.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
 
-import { resampleCandles, timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { type Candle } from "@dachart/shared/candle.js"
-import { type CandleSource } from "@dachart/shared/candle-schemas.js"
+import { resampleCandles, timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type Candle } from '@dachart/shared/candle.js'
+import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import { withRetries } from "./async-helpers.js"
+import { withRetries } from './async-helpers.js'
 
-import type { MarketDataAdapter } from "./market-data-adapter.js"
+import type { MarketDataAdapter } from './market-data-adapter.js'
 
-import { rankSymbolHits } from "./symbol-matching.js"
+import { rankSymbolHits } from './symbol-matching.js'
 
-import { type BybitAdapterConfig } from "./bybit-adapter-config.js"
+import { type BybitAdapterConfig } from './bybit-adapter-config.js'
 
 const FUNDING_PAGE_LIMIT = 200
 
@@ -39,7 +39,7 @@ const OHLCV_PAGE_LIMIT = 1000
 // the same for its gaps). Without this, CCXT answers a 3h request
 // with an empty series and the chart reads as a market with no data.
 const AGGREGATED_FROM: Readonly<Record<string, string>> = {
-  "3h": "1h",
+  '3h': '1h',
 }
 
 export function nativeBybitTimeframe(timeframe: string): string {
@@ -56,20 +56,20 @@ export function bybitCandlesForTimeframe(
 }
 
 const WS_PUBLIC_URLS = {
-  spot: "wss://stream.bybit.com/v5/public/spot",
-  inverse: "wss://stream.bybit.com/v5/public/inverse",
-  option: "wss://stream.bybit.com/v5/public/option",
-  linear: "wss://stream.bybit.com/v5/public/linear",
+  spot: 'wss://stream.bybit.com/v5/public/spot',
+  inverse: 'wss://stream.bybit.com/v5/public/inverse',
+  option: 'wss://stream.bybit.com/v5/public/option',
+  linear: 'wss://stream.bybit.com/v5/public/linear',
 }
 
 export function toUnifiedSymbol(symbolId: string): string {
-  if (symbolId.endsWith("USDT")) {
+  if (symbolId.endsWith('USDT')) {
     return `${symbolId.slice(0, -4)}/USDT:USDT`
   }
   // USDC ids name the USDC-margined perpetual (BTCUSDC -> BTC/USDC:USDC);
   // the bare id is not a CCXT market, so the mapping is what makes the
   // pair servable at all.
-  if (symbolId.endsWith("USDC")) {
+  if (symbolId.endsWith('USDC')) {
     return `${symbolId.slice(0, -4)}/USDC:USDC`
   }
   return symbolId
@@ -87,7 +87,7 @@ function toCandle(row: OhlcvRow, symbolId: string, timeframe: string): Candle {
     volume: row[5] ?? 0,
     symbolId,
     timeframe,
-    source: "bybit",
+    source: 'bybit',
   }
 }
 
@@ -104,17 +104,17 @@ export function perpetualHits(markets: Readonly<Record<string, MarketShape>>): S
   const hits: SymbolHit[] = []
   for (const market of Object.values(markets)) {
     if (
-      market.type === "swap" &&
+      market.type === 'swap' &&
       market.linear === true &&
-      market.quote === "USDT" &&
-      market.settle === "USDT" &&
+      market.quote === 'USDT' &&
+      market.settle === 'USDT' &&
       market.active !== false &&
-      typeof market.base === "string" &&
+      typeof market.base === 'string' &&
       market.base.length > 0
     ) {
       hits.push({
         symbolId: `${market.base}USDT`,
-        source: "bybit",
+        source: 'bybit',
         label: `${market.base} / USDT · Perpetual`,
       })
     }
@@ -127,7 +127,7 @@ export function watchedRowToCandle(row: OhlcvRow, symbolId: string, timeframe: s
 }
 
 export class BybitAdapter implements MarketDataAdapter {
-  readonly source: CandleSource = "bybit"
+  readonly source: CandleSource = 'bybit'
 
   private readonly _config: BybitAdapterConfig
   private _perpetuals: readonly SymbolHit[] | undefined
@@ -186,8 +186,8 @@ export class BybitAdapter implements MarketDataAdapter {
         timeoutMs: CALL_TIMEOUT_MS,
         maxAttempts: MAX_ATTEMPTS,
         retryDelayMs: RETRY_DELAY_MS,
-        timeoutLabel: "bybit",
-        errorLabel: "bybit",
+        timeoutLabel: 'bybit',
+        errorLabel: 'bybit',
       },
     )
   }
@@ -351,7 +351,7 @@ export class BybitAdapter implements MarketDataAdapter {
       const rows: FundingRatePoint[] = []
       for (const row of fetched.value) {
         const { timestamp, fundingRate } = row
-        if (typeof timestamp !== "number" || typeof fundingRate !== "number") {
+        if (typeof timestamp !== 'number' || typeof fundingRate !== 'number') {
           continue
         }
         if (timestamp < sinceMs || timestamp > untilMs) {
@@ -415,11 +415,11 @@ export class BybitAdapter implements MarketDataAdapter {
     }
     const markets = created.value.markets
     if (!markets) {
-      return err(new Error("bybit market list was empty after loadMarkets"))
+      return err(new Error('bybit market list was empty after loadMarkets'))
     }
     const hits = perpetualHits(markets)
     if (hits.length === 0) {
-      return err(new Error("bybit market list contained no USDT perpetuals"))
+      return err(new Error('bybit market list contained no USDT perpetuals'))
     }
     this._perpetuals = hits
     return ok(hits)
@@ -432,8 +432,8 @@ export class BybitAdapter implements MarketDataAdapter {
       urls: { api: { ws: { public: WS_PUBLIC_URLS } } },
     }
     if (this._config.httpsProxy !== undefined) {
-      options["httpsProxy"] = this._config.httpsProxy
-      options["wssProxy"] = this._config.httpsProxy
+      options['httpsProxy'] = this._config.httpsProxy
+      options['wssProxy'] = this._config.httpsProxy
     }
     // The cast is deliberate: CCXT's public constructor typing cannot express
     // the WS URL override map.

@@ -1,15 +1,15 @@
-import { err, ok } from "super-result"
-import { type Result } from "super-result"
-import { consumePendingViewRequestSchema } from "@dachart/shared/results.js"
-import { HttpProblem } from "../../http-problem.js"
-import { jsonResponse } from "../http-problem.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
-import { Get } from "../routing/get.js"
-import { Post } from "../routing/post.js"
+import { err, ok } from 'super-result'
+import { type Result } from 'super-result'
+import { consumePendingViewRequestSchema } from '@dachart/shared/results.js'
+import { HttpProblem } from '../../http-problem.js'
+import { jsonResponse } from '../http-problem.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
+import { Get } from '../routing/get.js'
+import { Post } from '../routing/post.js'
 
 export class PendingViewController {
-  @Post("/api/v1/pending-view/consume", { auth: "user" })
+  @Post('/api/v1/pending-view/consume', { auth: 'user' })
   async consumePost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -26,11 +26,11 @@ export class PendingViewController {
     const body = bodyResult.value
     const parsed = consumePendingViewRequestSchema.safeParse(body)
     if (!parsed.success) {
-      return err(new HttpProblem(400, "Invalid Body", "Expected a JSON object with the view id."))
+      return err(new HttpProblem(400, 'Invalid Body', 'Expected a JSON object with the view id.'))
     }
     const viewId = Number(parsed.data.id)
     if (!Number.isInteger(viewId) || viewId < 1) {
-      return err(new HttpProblem(400, "Invalid Body", "The view id is not a valid id."))
+      return err(new HttpProblem(400, 'Invalid Body', 'The view id is not a valid id.'))
     }
     const result = await ctx.deps.pendingViewService.consume(userId, viewId)
     if (!result.ok) {
@@ -39,7 +39,7 @@ export class PendingViewController {
     return ok(jsonResponse(200, { consumed: true }))
   }
 
-  @Get("/api/v1/pending-view", { auth: "user" })
+  @Get('/api/v1/pending-view', { auth: 'user' })
   async pendingViewGet(
     ctx: RouteContext,
     route: RouteRequest,

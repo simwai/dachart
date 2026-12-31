@@ -1,4 +1,4 @@
-import { type WfoGpModel } from "./wfo-gp-model.js"
+import { type WfoGpModel } from './wfo-gp-model.js'
 
 function matern52(left: readonly number[], right: readonly number[], lengthScale: number): number {
   let squared = 0

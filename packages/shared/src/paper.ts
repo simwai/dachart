@@ -1,7 +1,7 @@
-import { z } from "zod"
+import { z } from 'zod'
 
-import { candleSourceSchema, SYMBOL_ID_PATTERN } from "./candle-schemas.js"
-import { testerPropertiesSchema } from "./tester-properties.js"
+import { candleSourceSchema, SYMBOL_ID_PATTERN } from './candle-schemas.js'
+import { testerPropertiesSchema } from './tester-properties.js'
 
 /**
  * Paper trading's wire contract and launch constants, shared by the
@@ -16,7 +16,7 @@ export const MAX_RUNNING_PAPER_INSTANCES_GLOBAL = 200
 
 /** 1m is excluded at launch: its evaluation rate is 15–60x the others
  * and the bar-close burst cost is unproven until the benchmark speaks. */
-export const PAPER_TIMEFRAMES: readonly string[] = ["15m", "1h", "4h", "1d"]
+export const PAPER_TIMEFRAMES: readonly string[] = ['15m', '1h', '4h', '1d']
 
 /** Closed bars loaded per evaluation; the instance's booked history
  * lives in the ledger, so the window only bounds indicator warmup. */
@@ -27,16 +27,16 @@ export const PAPER_WARMUP_BARS = 1000
 export const PAPER_MAX_RUN_MS = 10_000
 
 export const PAPER_INSTANCE_STATUSES = [
-  "running",
-  "paused",
-  "stopping",
-  "stopped",
-  "error",
+  'running',
+  'paused',
+  'stopping',
+  'stopped',
+  'error',
 ] as const
 export type PaperInstanceStatus = (typeof PAPER_INSTANCE_STATUSES)[number]
 
 export const paperPositionSchema = z.object({
-  direction: z.enum(["long", "short"]),
+  direction: z.enum(['long', 'short']),
   qty: z.number(),
   avgPrice: z.number(),
   entryTimeMs: z.number(),
@@ -90,7 +90,7 @@ export const paperListResponseSchema = z.object({
   data: z.array(paperInstanceViewSchema),
   aggregates: paperAggregatesSchema,
   service: z.object({
-    status: z.enum(["running", "interrupted"]),
+    status: z.enum(['running', 'interrupted']),
     sinceMs: z.number().nullable(),
   }),
 })
@@ -99,7 +99,7 @@ export type PaperListResponse = z.infer<typeof paperListResponseSchema>
 export const paperTradeViewSchema = z.object({
   id: z.string(),
   engineTradeId: z.string(),
-  direction: z.enum(["long", "short"]),
+  direction: z.enum(['long', 'short']),
   entryTimeMs: z.number(),
   exitTimeMs: z.number(),
   entryPrice: z.number(),
@@ -123,16 +123,16 @@ export type PaperFundingView = z.infer<typeof paperFundingViewSchema>
 export const paperEventViewSchema = z.object({
   id: z.string(),
   type: z.enum([
-    "created",
-    "started",
-    "paused",
-    "resumed",
-    "stopping",
-    "stopped",
-    "replayed",
-    "gap",
-    "funding-uncovered",
-    "error",
+    'created',
+    'started',
+    'paused',
+    'resumed',
+    'stopping',
+    'stopped',
+    'replayed',
+    'gap',
+    'funding-uncovered',
+    'error',
   ]),
   detail: z.record(z.string(), z.unknown()),
   createdAt: z.string(),

@@ -1,4 +1,4 @@
-import { type Ref } from "vue"
+import { type Ref } from 'vue'
 
 export interface FullscreenToggle {
   readonly isFullscreen: Ref<boolean>

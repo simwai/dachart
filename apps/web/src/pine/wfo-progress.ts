@@ -1,5 +1,5 @@
 export interface WfoProgress {
-  readonly phase: "probe" | "static" | "fold" | "stitched"
+  readonly phase: 'probe' | 'static' | 'fold' | 'stitched'
   readonly foldsCompleted: number
   readonly foldsTotal: number
   readonly candidatesCompleted: number

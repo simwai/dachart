@@ -1,4 +1,4 @@
-import { type Drawing } from "./drawing.js"
+import { type Drawing } from './drawing.js'
 
 // The public type keeps the readonly drawings array (see DrawingSet); the
 // schema output is assignable to it, and the API reader is type-checked

@@ -1,7 +1,7 @@
-import { err, from, ok, type Result } from "super-result"
-import type { z } from "zod"
+import { err, from, ok, type Result } from 'super-result'
+import type { z } from 'zod'
 
-import { problemBodySchema } from "@dachart/shared/api-types.js"
+import { problemBodySchema } from '@dachart/shared/api-types.js'
 
 // The one place the API base is decided: the same-origin path the
 // server mounts, unless a build serves the web app apart from the
@@ -10,12 +10,12 @@ import { problemBodySchema } from "@dachart/shared/api-types.js"
 // only ("/alerts"); every helper below composes the full URL.
 const configuredBase: string | undefined = import.meta.env.VITE_API_BASE
 const API_BASE = (
-  configuredBase === undefined || configuredBase === "" ? "/api/v1" : configuredBase
-).replace(/\/+$/, "")
+  configuredBase === undefined || configuredBase === '' ? '/api/v1' : configuredBase
+).replace(/\/+$/, '')
 
 /** Compose a resource path ("/alerts") with the configured API base. */
 export function apiUrl(path: string): string {
-  return `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`
+  return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`
 }
 
 async function parseProblem(response: Response): Promise<Error> {
@@ -63,11 +63,11 @@ async function request<S extends z.ZodType>(
   retried = false,
 ): Promise<Result<z.infer<S>, Error>> {
   const headers = new Headers(init.headers)
-  if (!headers.has("content-type")) {
-    headers.set("content-type", "application/json")
+  if (!headers.has('content-type')) {
+    headers.set('content-type', 'application/json')
   }
   if (token !== undefined) {
-    headers.set("authorization", `Bearer ${token}`)
+    headers.set('authorization', `Bearer ${token}`)
   }
   const fetched = await from(fetch(apiUrl(path), { ...init, headers }))
   if (!fetched.ok) {
@@ -87,11 +87,11 @@ async function request<S extends z.ZodType>(
   }
   const body = await from(response.json())
   if (!body.ok) {
-    return err(new Error("response was not valid JSON"))
+    return err(new Error('response was not valid JSON'))
   }
   const parsed = schema.safeParse(body.value)
   if (!parsed.success) {
-    return err(new Error("response did not match the expected shape"))
+    return err(new Error('response did not match the expected shape'))
   }
   return ok(parsed.data)
 }
@@ -101,7 +101,7 @@ export function getJson<S extends z.ZodType>(
   schema: S,
   token?: string,
 ): Promise<Result<z.infer<S>, Error>> {
-  return request(path, { method: "GET" }, schema, token)
+  return request(path, { method: 'GET' }, schema, token)
 }
 
 export function postJson<S extends z.ZodType>(
@@ -110,7 +110,7 @@ export function postJson<S extends z.ZodType>(
   schema: S,
   token?: string,
 ): Promise<Result<z.infer<S>, Error>> {
-  return request(path, { method: "POST", body: JSON.stringify(body) }, schema, token)
+  return request(path, { method: 'POST', body: JSON.stringify(body) }, schema, token)
 }
 
 export function putJson<S extends z.ZodType>(
@@ -119,7 +119,7 @@ export function putJson<S extends z.ZodType>(
   schema: S,
   token: string,
 ): Promise<Result<z.infer<S>, Error>> {
-  return request(path, { method: "PUT", body: JSON.stringify(body) }, schema, token)
+  return request(path, { method: 'PUT', body: JSON.stringify(body) }, schema, token)
 }
 
 export function patchJson<S extends z.ZodType>(
@@ -128,7 +128,7 @@ export function patchJson<S extends z.ZodType>(
   schema: S,
   token: string,
 ): Promise<Result<z.infer<S>, Error>> {
-  return request(path, { method: "PATCH", body: JSON.stringify(body) }, schema, token)
+  return request(path, { method: 'PATCH', body: JSON.stringify(body) }, schema, token)
 }
 
 async function deleteRequest(
@@ -137,7 +137,7 @@ async function deleteRequest(
   retried: boolean,
 ): Promise<Result<void, Error>> {
   const headers: Record<string, string> = { authorization: `Bearer ${token}` }
-  const fetched = await from(fetch(apiUrl(path), { method: "DELETE", headers }))
+  const fetched = await from(fetch(apiUrl(path), { method: 'DELETE', headers }))
   if (!fetched.ok) {
     return err(fetched.error)
   }
@@ -164,7 +164,7 @@ async function textRequest(
   retried: boolean,
 ): Promise<Result<{ text: string; filename: string | undefined }, Error>> {
   const headers: Record<string, string> = { authorization: `Bearer ${token}` }
-  const fetched = await from(fetch(apiUrl(path), { method: "GET", headers }))
+  const fetched = await from(fetch(apiUrl(path), { method: 'GET', headers }))
   if (!fetched.ok) {
     return err(fetched.error)
   }
@@ -182,8 +182,8 @@ async function textRequest(
   if (!body.ok) {
     return err(body.error)
   }
-  const disposition = response.headers.get("content-disposition")
-  const filename = /filename="([^"]+)"/.exec(disposition ?? "")?.[1]
+  const disposition = response.headers.get('content-disposition')
+  const filename = /filename="([^"]+)"/.exec(disposition ?? '')?.[1]
   return ok({ text: body.value, filename })
 }
 
@@ -197,7 +197,7 @@ export function getText(
 
 /** POST whose success body is empty (204), e.g. logout. */
 export async function postNoContent(path: string): Promise<Result<void, Error>> {
-  const fetched = await from(fetch(apiUrl(path), { method: "POST" }))
+  const fetched = await from(fetch(apiUrl(path), { method: 'POST' }))
   if (!fetched.ok) {
     return err(fetched.error)
   }

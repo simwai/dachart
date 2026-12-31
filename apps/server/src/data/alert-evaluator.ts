@@ -1,15 +1,15 @@
-import { from, type Result } from "super-result"
+import { from, type Result } from 'super-result'
 
-import { crossedLevel, lastClosedPair } from "@dachart/shared/alert.js"
+import { crossedLevel, lastClosedPair } from '@dachart/shared/alert.js'
 
-import { timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { type Candle } from "@dachart/shared/candle.js"
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type Candle } from '@dachart/shared/candle.js'
 
-import type { AlertService } from "../workspace/alert-service.js"
+import type { AlertService } from '../workspace/alert-service.js'
 
-import { type PriceAlertRecord } from "../workspace/price-alert-record.js"
+import { type PriceAlertRecord } from '../workspace/price-alert-record.js'
 
-import { type AlertCandleSource } from "./alert-candle-source.js"
+import { type AlertCandleSource } from './alert-candle-source.js'
 
 const POLL_INTERVAL_MS = 60_000
 

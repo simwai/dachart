@@ -11,49 +11,49 @@ import {
   PhSlidersHorizontal,
   PhTrash,
   PhX,
-} from "@phosphor-icons/vue"
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { panelStudyCount, studiesOfPane } from "@dachart/shared/layout.js"
-import { toPropertyOverrideRecord } from "@dachart/shared/tester-properties.js"
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { panelStudyCount, studiesOfPane } from '@dachart/shared/layout.js'
+import { toPropertyOverrideRecord } from '@dachart/shared/tester-properties.js'
 import {
   MAX_PINE_LOG_ENTRIES,
   MAX_SCRIPT_DRAWINGS,
   PINE_PROTOCOL_VERSION,
   toPineTimeframe,
   type PineInputValue,
-} from "@dachart/shared/pine.js"
-import { type PineDebugRequest } from "@dachart/shared/pine-debug-request.js"
-import { type PineRunRequest } from "@dachart/shared/pine-run-request.js"
-import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
-import { useLayoutMode } from "../composables/use-layout-mode"
-import { useScriptFileOps } from "../composables/use-script-file-ops"
+} from '@dachart/shared/pine.js'
+import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+import { useLayoutMode } from '../composables/use-layout-mode'
+import { useScriptFileOps } from '../composables/use-script-file-ops'
 import {
   clampEditorDockHeightPx,
   EDITOR_DOCK_DEFAULT_HEIGHT_PX,
   EDITOR_DOCK_KEY_STEP_PX,
   editorDockDragMaxPx,
-} from "../pine/editor-dock-height"
-import { editorTargetSnapshot, shouldRerunForTargetChange } from "../pine/editor-rerun"
-import { MAX_INDICATOR_PANES } from "../pine/build-sub-pane-stack"
-import { PINE_FILE_ACCEPT } from "../pine/open-file"
-import { buildConsoleModel } from "../pine/pine-console"
-import { type PineConsoleModel } from "../pine/pine-console-model.js"
-import { closedRunCandles } from "../pine/replay"
-import { useLayoutStore } from "../stores/layout-store"
-import { useMarketStore } from "../stores/market-store"
-import { usePineStore } from "../stores/pine-store"
-import { useReplayStore } from "../stores/replay-store"
-import { useSettingsStore } from "../stores/settings-store"
-import AppButton from "./app-button.vue"
-import CodeEditor from "./code-editor.vue"
-import EditorThemePicker from "./editor-theme-picker.vue"
-import PineConsole from "./pine-console.vue"
-import PineDebugger from "./pine-debugger.vue"
-import ScriptInputs from "./script-inputs.vue"
-import ScriptPicker from "./script-picker.vue"
+} from '../pine/editor-dock-height'
+import { editorTargetSnapshot, shouldRerunForTargetChange } from '../pine/editor-rerun'
+import { MAX_INDICATOR_PANES } from '../pine/build-sub-pane-stack'
+import { PINE_FILE_ACCEPT } from '../pine/open-file'
+import { buildConsoleModel } from '../pine/pine-console'
+import { type PineConsoleModel } from '../pine/pine-console-model.js'
+import { closedRunCandles } from '../pine/replay'
+import { useLayoutStore } from '../stores/layout-store'
+import { useMarketStore } from '../stores/market-store'
+import { usePineStore } from '../stores/pine-store'
+import { useReplayStore } from '../stores/replay-store'
+import { useSettingsStore } from '../stores/settings-store'
+import AppButton from './app-button.vue'
+import CodeEditor from './code-editor.vue'
+import EditorThemePicker from './editor-theme-picker.vue'
+import PineConsole from './pine-console.vue'
+import PineDebugger from './pine-debugger.vue'
+import ScriptInputs from './script-inputs.vue'
+import ScriptPicker from './script-picker.vue'
 
 interface Props {
   overlay?: boolean
@@ -152,7 +152,7 @@ function dockDragMaxPx(section: HTMLElement, startHeightPx: number): number {
   // The editor grows into the chart area above the dock; measuring
   // that area at drag start is what keeps the chart's minimum
   // height honest at every window size and toolbar wrap.
-  const paneArea = section.closest("main")?.querySelector<HTMLElement>(".pane-area")
+  const paneArea = section.closest('main')?.querySelector<HTMLElement>('.pane-area')
   if (paneArea) {
     return editorDockDragMaxPx(startHeightPx, paneArea.getBoundingClientRect().height)
   }
@@ -194,7 +194,7 @@ function onDockResizeEnd(): void {
 }
 
 function onDockResizeKeydown(event: KeyboardEvent): void {
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
     return
   }
   event.preventDefault()
@@ -202,7 +202,7 @@ function onDockResizeKeydown(event: KeyboardEvent): void {
   if (!section) {
     return
   }
-  const delta = event.key === "ArrowUp" ? EDITOR_DOCK_KEY_STEP_PX : -EDITOR_DOCK_KEY_STEP_PX
+  const delta = event.key === 'ArrowUp' ? EDITOR_DOCK_KEY_STEP_PX : -EDITOR_DOCK_KEY_STEP_PX
   _dockHeightPx.value = clampEditorDockHeightPx(
     _dockHeightPx.value + delta,
     dockDragMaxPx(section, _dockHeightPx.value),
@@ -223,13 +223,13 @@ function onDockResizeDblClick(): void {
 watch(
   () => pine.result,
   (result) => {
-    if (result?.errors.some((error) => error.severity === "error" && error.phase !== "runtime")) {
+    if (result?.errors.some((error) => error.severity === 'error' && error.phase !== 'runtime')) {
       _consoleOpen.value = true
     }
   },
 )
-const _errorCount = computed(() => _errors.value.filter((e) => e.severity === "error").length)
-const _warningCount = computed(() => _errors.value.filter((e) => e.severity === "warning").length)
+const _errorCount = computed(() => _errors.value.filter((e) => e.severity === 'error').length)
+const _warningCount = computed(() => _errors.value.filter((e) => e.severity === 'warning').length)
 
 const _targetPaneIndex = computed(() => (pine.targetPane >= 0 ? pine.targetPane : 0))
 
@@ -242,7 +242,7 @@ const _targetSnapshot = computed(() => {
 
 const _runLabel = computed(() => {
   const pane = _targetPaneState.value
-  return pane ? `${pane.symbolId} · ${pane.timeframe}` : t("pine.editor.noPane")
+  return pane ? `${pane.symbolId} · ${pane.timeframe}` : t('pine.editor.noPane')
 })
 
 function onName(event: Event): void {
@@ -351,14 +351,14 @@ async function runNow(switchToChart = false): Promise<void> {
   pine.setTargetPane(built.paneIndex)
   pine.markRunInstance(built.paneIndex, instanceId)
   await pine.run(built.request)
-  if (pine.status !== "done") {
+  if (pine.status !== 'done') {
     return
   }
   // A finished editor run counts even when the panel cap below refuses
   // the study: the visitor did execute a script, which is the usage
   // being measured; the declared kind is the only property sent.
   trackAnalyticsEvent(ANALYTICS_EVENT.scriptRun, {
-    kind: pine.result?.meta?.kind === "strategy" ? "strategy" : "indicator",
+    kind: pine.result?.meta?.kind === 'strategy' ? 'strategy' : 'indicator',
   })
   const overlay = pine.result?.meta?.overlay === true
   const existing = studiesOfPane(pane)
@@ -389,7 +389,7 @@ async function runNow(switchToChart = false): Promise<void> {
     ],
   })
   if (switchToChart) {
-    emit("applied")
+    emit('applied')
   }
 }
 
@@ -401,7 +401,7 @@ const _debugBarCount = computed(() => buildRequest()?.request.candles.length ?? 
 const _debugErrors = computed(() => pine.debugResult?.errors ?? [])
 
 async function dispatchDebug(
-  partial: Omit<PineDebugRequest, "run" | "breakpoints">,
+  partial: Omit<PineDebugRequest, 'run' | 'breakpoints'>,
   withBreakpoints = true,
 ): Promise<void> {
   const built = buildRequest()
@@ -421,9 +421,9 @@ async function dispatchDebug(
 
 function onDebugStart(): void {
   if (pine.breakpoints.length > 0) {
-    void dispatchDebug({ mode: "breakpoint", skipHits: 0 })
+    void dispatchDebug({ mode: 'breakpoint', skipHits: 0 })
   } else {
-    void dispatchDebug({ mode: "bar", targetBar: 0 })
+    void dispatchDebug({ mode: 'bar', targetBar: 0 })
   }
 }
 
@@ -434,7 +434,7 @@ function onDebugContinue(): void {
   }
   // Continue from the halt's cursor: hits before its bar are ignored,
   // and the hits already consumed on its bar are passed over.
-  void dispatchDebug({ mode: "breakpoint", fromBar: halt.bar, skipHits: halt.hitsOnBar })
+  void dispatchDebug({ mode: 'breakpoint', fromBar: halt.bar, skipHits: halt.hitsOnBar })
 }
 
 function onDebugStep(): void {
@@ -446,11 +446,11 @@ function onDebugStep(): void {
   // breakpoints disarmed: mid-bar halt -> end of the same bar (a
   // breakpoint on that bar would otherwise re-halt at the same point),
   // end-of-bar halt -> end of the next bar.
-  void dispatchDebug({ mode: "bar", targetBar: halt.midBar ? halt.bar : halt.bar + 1 }, false)
+  void dispatchDebug({ mode: 'bar', targetBar: halt.midBar ? halt.bar : halt.bar + 1 }, false)
 }
 
 function onDebugRunToBar(bar: number): void {
-  void dispatchDebug({ mode: "bar", targetBar: bar })
+  void dispatchDebug({ mode: 'bar', targetBar: bar })
 }
 
 watch(
@@ -464,7 +464,7 @@ watch(
 
 function onInputChange(id: string, value: PineInputValue): void {
   pine.setInputValue(id, value)
-  if (pine.status === "done" || pine.status === "failed") {
+  if (pine.status === 'done' || pine.status === 'failed') {
     scheduleRun()
   }
 }
@@ -505,7 +505,7 @@ watch(_targetSnapshot, (next, previous) => {
   if (!shouldRerunForTargetChange(previous, next)) {
     return
   }
-  if (pine.status === "done" || pine.status === "failed") {
+  if (pine.status === 'done' || pine.status === 'failed') {
     scheduleRun()
   }
 })
@@ -602,7 +602,7 @@ onUnmounted(() => {
           data-testid="script-more-menu"
         >
           <label class="flex flex-col gap-1 text-body text-muted">
-            {{ t("pine.editor.scriptName") }}
+            {{ t('pine.editor.scriptName') }}
             <input
               type="text"
               class="w-full rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
@@ -772,7 +772,7 @@ onUnmounted(() => {
     </header>
 
     <div class="flex items-center gap-1 text-label text-muted" data-testid="closed-candles-note">
-      <span>{{ t("pine.editor.closedCandlesShort") }}</span>
+      <span>{{ t('pine.editor.closedCandlesShort') }}</span>
       <button
         type="button"
         class="shrink-0 rounded-full p-0.5 text-muted outline-none hover:text-fg focus-visible:ring-1 focus-visible:ring-accent"
@@ -846,7 +846,7 @@ onUnmounted(() => {
     />
 
     <p v-if="_dragActive" class="text-label text-accent" data-testid="script-drop-hint">
-      {{ t("pine.editor.dropHint") }}
+      {{ t('pine.editor.dropHint') }}
     </p>
     <p
       v-if="_openError"
@@ -863,31 +863,31 @@ onUnmounted(() => {
       role="status"
       data-testid="editor-cap-notice"
     >
-      {{ t("pine.editor.capNotice", { max: MAX_INDICATOR_PANES }) }}
+      {{ t('pine.editor.capNotice', { max: MAX_INDICATOR_PANES }) }}
     </p>
     <p v-if="_result?.drawingsCapped" class="text-label text-muted" data-testid="drawings-capped">
       {{
-        t("pine.editor.drawingsCapped", { max: MAX_SCRIPT_DRAWINGS, total: _result.drawingsTotal })
+        t('pine.editor.drawingsCapped', { max: MAX_SCRIPT_DRAWINGS, total: _result.drawingsTotal })
       }}
     </p>
     <footer
       class="flex items-center gap-x-3 gap-y-1 text-caption text-muted max-[1100px]:flex-wrap"
     >
       <span>
-        {{ t("pine.editor.runsOn") }} <span class="text-fg">{{ _runLabel }}</span>
-        {{ t("pine.editor.runsOnNote") }}
+        {{ t('pine.editor.runsOn') }} <span class="text-fg">{{ _runLabel }}</span>
+        {{ t('pine.editor.runsOnNote') }}
       </span>
       <span v-if="_result" class="numeric">
-        {{ t("pine.editor.bars", _result.barsProcessed) }} ·
-        {{ t("pine.editor.elapsedMs", { ms: _result.elapsedMs }) }}
+        {{ t('pine.editor.bars', _result.barsProcessed) }} ·
+        {{ t('pine.editor.elapsedMs', { ms: _result.elapsedMs }) }}
       </span>
       <span v-if="_errorCount > 0" class="text-danger">{{
-        t("pine.editor.errors", _errorCount)
+        t('pine.editor.errors', _errorCount)
       }}</span>
-      <span v-if="_warningCount > 0">{{ t("pine.editor.warnings", _warningCount) }}</span>
+      <span v-if="_warningCount > 0">{{ t('pine.editor.warnings', _warningCount) }}</span>
       <span class="flex-1" />
       <span class="numeric">{{
-        t("pine.editor.cursorPosition", { line: _cursorLine, col: _cursorCol })
+        t('pine.editor.cursorPosition', { line: _cursorLine, col: _cursorCol })
       }}</span>
       <EditorThemePicker />
     </footer>
@@ -908,7 +908,7 @@ onUnmounted(() => {
         <div class="flex items-center gap-2">
           <PhInfo :size="16" aria-hidden="true" class="shrink-0 text-accent" />
           <h4 class="min-w-0 flex-1 truncate text-body font-semibold">
-            {{ t("pine.editor.closedCandlesTitle") }}
+            {{ t('pine.editor.closedCandlesTitle') }}
           </h4>
           <button
             ref="_executionInfoCloseButton"
@@ -922,7 +922,7 @@ onUnmounted(() => {
           </button>
         </div>
         <p class="text-body leading-relaxed text-muted">
-          {{ t("pine.editor.closedCandlesNote") }}
+          {{ t('pine.editor.closedCandlesNote') }}
         </p>
       </div>
     </section>

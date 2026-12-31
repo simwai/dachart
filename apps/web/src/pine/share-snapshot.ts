@@ -1,14 +1,14 @@
-import { LEGACY_STUDY_ID, studiesOfPane, type PaneState } from "@dachart/shared/layout.js"
-import type { TesterProperties } from "@dachart/shared/tester-properties.js"
-import type { TesterRangeSelection } from "@dachart/shared/tester-range.js"
-import type { WfoConfig, WfoResultSummary } from "@dachart/shared/wfo.js"
+import { LEGACY_STUDY_ID, studiesOfPane, type PaneState } from '@dachart/shared/layout.js'
+import type { TesterProperties } from '@dachart/shared/tester-properties.js'
+import type { TesterRangeSelection } from '@dachart/shared/tester-range.js'
+import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
 import type {
   PublishedPane,
   PublishedStudy,
   PublishShareSnapshotRequest,
-} from "@dachart/shared/share.js"
-import { type AppliedStudy } from "../stores/applied-study.js"
-import { parseDeclaredScale, type DeclaredScale } from "./series-scale.js"
+} from '@dachart/shared/share.js'
+import { type AppliedStudy } from '../stores/applied-study.js'
+import { parseDeclaredScale, type DeclaredScale } from './series-scale.js'
 
 /**
  * What one pane's studies have produced, keyed by study instance id:

@@ -1,34 +1,34 @@
-import { defineStore } from "pinia"
+import { defineStore } from 'pinia'
 
-import { from, type Result } from "super-result"
+import { from, type Result } from 'super-result'
 
-import { computed, ref } from "vue"
+import { computed, ref } from 'vue'
 
 import {
   scriptListResponseSchema,
   scriptViewSchema,
   type SaveScriptRequest,
-} from "@dachart/shared/api-types.js"
+} from '@dachart/shared/api-types.js'
 
-import { type ScriptView } from "@dachart/shared/script-view.js"
+import { type ScriptView } from '@dachart/shared/script-view.js'
 
-import type { PineInputValue } from "@dachart/shared/pine.js"
+import type { PineInputValue } from '@dachart/shared/pine.js'
 
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
 
-import { type PineDebugRequest } from "@dachart/shared/pine-debug-request.js"
+import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.js'
 
-import { type PineInputView } from "@dachart/shared/pine-input-view.js"
+import { type PineInputView } from '@dachart/shared/pine-input-view.js'
 
-import { type PineRunRequest } from "@dachart/shared/pine-run-request.js"
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
 
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 
-import type { TesterProperties } from "@dachart/shared/tester-properties.js"
+import type { TesterProperties } from '@dachart/shared/tester-properties.js'
 
-import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
+import { deleteJson, getJson, postJson, putJson } from '../api/http-client'
 
-import { i18n } from "../i18n"
+import { i18n } from '../i18n'
 
 import {
   deleteGuestScript,
@@ -36,33 +36,33 @@ import {
   loadGuestWorkspace,
   newGuestId,
   upsertGuestScript,
-} from "../guest/guest-workspace-helpers"
+} from '../guest/guest-workspace-helpers'
 
 import {
   EDITOR_SESSION_STORAGE_KEY,
   loadEditorSession,
   serializeEditorSession,
-} from "../pine/editor-session"
+} from '../pine/editor-session'
 
-import { type PineEditorCursor } from "../pine/pine-editor-cursor.js"
+import { type PineEditorCursor } from '../pine/pine-editor-cursor.js'
 
-import { type PineEditorSession } from "../pine/pine-editor-session.js"
+import { type PineEditorSession } from '../pine/pine-editor-session.js'
 
-import { PineClient } from "../pine/pine-client"
+import { PineClient } from '../pine/pine-client'
 
-import { usePineDebugStore } from "./pine-debug-store"
+import { usePineDebugStore } from './pine-debug-store'
 
-import { fetchPineHostData } from "../pine/pine-host-fetch"
+import { fetchPineHostData } from '../pine/pine-host-fetch'
 
-import { EMA_CROSS_EXAMPLE } from "../pine/sample-scripts"
+import { EMA_CROSS_EXAMPLE } from '../pine/sample-scripts'
 
-import { useAuthStore } from "./auth-store"
+import { useAuthStore } from './auth-store'
 
-import { type PineStudyEditorSource } from "./pine-study-editor-source.js"
+import { type PineStudyEditorSource } from './pine-study-editor-source.js'
 
-import { type AppliedStudy } from "./applied-study.js"
+import { type AppliedStudy } from './applied-study.js'
 
-export type PineRunStatus = "idle" | "running" | "done" | "failed"
+export type PineRunStatus = 'idle' | 'running' | 'done' | 'failed'
 
 const MAX_SCRIPT_NAME_LENGTH = 60
 
@@ -76,7 +76,7 @@ const MAX_SCRIPT_NAME_LENGTH = 60
  * never replace a visitor's content.
  */
 export function startingEditorSession(restored: PineEditorSession | undefined): PineEditorSession {
-  const untitled = i18n.global.t("pine.editor.untitledScript")
+  const untitled = i18n.global.t('pine.editor.untitledScript')
   const untouched =
     restored === undefined ||
     (restored.activeId === undefined &&
@@ -93,8 +93,8 @@ export function startingEditorSession(restored: PineEditorSession | undefined): 
 }
 
 export type PineStudyEditorLoad =
-  | { readonly kind: "script"; readonly id: string }
-  | { readonly kind: "draft"; readonly name: string; readonly source: string }
+  | { readonly kind: 'script'; readonly id: string }
+  | { readonly kind: 'draft'; readonly name: string; readonly source: string }
 
 export function editorLoadForStudy(
   study: PineStudyEditorSource,
@@ -102,9 +102,9 @@ export function editorLoadForStudy(
 ): PineStudyEditorLoad {
   const script = study.scriptId ? scripts.find((entry) => entry.id === study.scriptId) : undefined
   if (script && script.name === study.name && script.source === study.source) {
-    return { kind: "script", id: script.id }
+    return { kind: 'script', id: script.id }
   }
-  return { kind: "draft", name: study.name, source: study.source }
+  return { kind: 'draft', name: study.name, source: study.source }
 }
 
 export function nextCopyName(existingNames: readonly string[], baseName: string): string {
@@ -123,7 +123,7 @@ export function nextCopyName(existingNames: readonly string[], baseName: string)
   return first
 }
 
-export const usePineStore = defineStore("pine", () => {
+export const usePineStore = defineStore('pine', () => {
   const _restoredSession = startingEditorSession(loadEditorSession())
   const _scripts = ref<readonly ScriptView[]>([])
   const _activeId = ref<string | undefined>(_restoredSession.activeId)
@@ -133,7 +133,7 @@ export const usePineStore = defineStore("pine", () => {
   const _savedName = ref<string | undefined>(_restoredSession.savedName)
   const _editorCursor = ref<PineEditorCursor>(_restoredSession.cursor)
   const _editorLoadRevision = ref(0)
-  const _status = ref<PineRunStatus>("idle")
+  const _status = ref<PineRunStatus>('idle')
   const _result = ref<PineRunResult | undefined>(undefined)
   const _inputValues = ref<Readonly<Record<string, PineInputValue>>>({})
   // Tester property overrides for the editor's own runs, held for
@@ -222,7 +222,7 @@ export const usePineStore = defineStore("pine", () => {
       _reconcileEditorSession()
       return
     }
-    const result = await getJson("/scripts", scriptListResponseSchema, token)
+    const result = await getJson('/scripts', scriptListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -272,7 +272,7 @@ export const usePineStore = defineStore("pine", () => {
     _beginEditorLoad()
   }
 
-  function newDraft(source = "", name = i18n.global.t("pine.editor.untitledScript")): void {
+  function newDraft(source = '', name = i18n.global.t('pine.editor.untitledScript')): void {
     _activeId.value = undefined
     _name.value = name
     _source.value = source
@@ -285,7 +285,7 @@ export const usePineStore = defineStore("pine", () => {
 
   function openStudyInEditor(study: PineStudyEditorSource): void {
     const load = editorLoadForStudy(study, _scripts.value)
-    if (load.kind === "script") {
+    if (load.kind === 'script') {
       selectScript(load.id)
     } else {
       newDraft(load.source, load.name)
@@ -342,7 +342,7 @@ export const usePineStore = defineStore("pine", () => {
     const body: SaveScriptRequest = { name: _name.value, source: _source.value }
     const result =
       _activeId.value === undefined
-        ? await postJson("/scripts", body, scriptViewSchema, token)
+        ? await postJson('/scripts', body, scriptViewSchema, token)
         : await putJson(`/scripts/${_activeId.value}`, body, scriptViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
@@ -390,7 +390,7 @@ export const usePineStore = defineStore("pine", () => {
       ),
       source: _source.value,
     }
-    const result = await postJson("/scripts", body, scriptViewSchema, token)
+    const result = await postJson('/scripts', body, scriptViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -505,7 +505,7 @@ export const usePineStore = defineStore("pine", () => {
   function overridesFor(resultInputs: readonly PineInputView[]): Record<string, PineInputValue> {
     const overrides: Record<string, PineInputValue> = {}
     for (const input of resultInputs) {
-      if (input.type === "source") {
+      if (input.type === 'source') {
         continue
       }
       const value = _inputValues.value[input.id]
@@ -550,17 +550,17 @@ export const usePineStore = defineStore("pine", () => {
   }
 
   async function run(request: PineRunRequest): Promise<void> {
-    _status.value = "running"
+    _status.value = 'running'
     _error.value = undefined
     _runCandles.value = request.candles
     const outcome = await runWithHostData(request)
     if (!outcome.ok) {
-      _status.value = "failed"
+      _status.value = 'failed'
       _error.value = outcome.error.message
       return
     }
     _result.value = outcome.value
-    _status.value = "done"
+    _status.value = 'done'
     // A successful run applies to the targeted pane as the marked
     // instance (a fresh run without an instance mark lands under a
     // one-off id the layout never references, so it renders nowhere
@@ -628,7 +628,7 @@ export const usePineStore = defineStore("pine", () => {
   }
 
   function _resetRun(): void {
-    _status.value = "idle"
+    _status.value = 'idle'
     _result.value = undefined
     _inputValues.value = {}
     _error.value = undefined

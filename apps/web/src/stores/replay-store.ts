@@ -1,11 +1,11 @@
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
-import { playbackIntervalMs, stepBackCutoff, stepForwardCutoff } from "../pine/replay"
-import { useLayoutStore } from "./layout-store"
-import { useMarketStore } from "./market-store"
+import { playbackIntervalMs, stepBackCutoff, stepForwardCutoff } from '../pine/replay'
+import { useLayoutStore } from './layout-store'
+import { useMarketStore } from './market-store'
 
-export type ReplayMode = "off" | "picking" | "active"
+export type ReplayMode = 'off' | 'picking' | 'active'
 
 /**
  * Bar replay state for the whole layout: one cutoff timestamp shared
@@ -14,11 +14,11 @@ export type ReplayMode = "off" | "picking" | "active"
  * anchors stepping — its bar times are the steps — while every pane
  * truncates its own series at the same cutoff.
  */
-export const useReplayStore = defineStore("replay", () => {
+export const useReplayStore = defineStore('replay', () => {
   const layout = useLayoutStore()
   const market = useMarketStore()
 
-  const _mode = ref<ReplayMode>("off")
+  const _mode = ref<ReplayMode>('off')
   const _paneIndex = ref(-1)
   const _cutoffMs = ref<number | undefined>(undefined)
   const _startCutoffMs = ref<number | undefined>(undefined)
@@ -28,8 +28,8 @@ export const useReplayStore = defineStore("replay", () => {
   let _timer: ReturnType<typeof setInterval> | undefined
 
   const mode = computed(() => _mode.value)
-  const active = computed(() => _mode.value === "active")
-  const picking = computed(() => _mode.value === "picking")
+  const active = computed(() => _mode.value === 'active')
+  const picking = computed(() => _mode.value === 'picking')
   const paneIndex = computed(() => _paneIndex.value)
   const cutoffMs = computed(() => _cutoffMs.value)
   const startCutoffMs = computed(() => _startCutoffMs.value)
@@ -43,14 +43,14 @@ export const useReplayStore = defineStore("replay", () => {
 
   const canStepForward = computed(
     () =>
-      _mode.value === "active" &&
+      _mode.value === 'active' &&
       _cutoffMs.value !== undefined &&
       stepForwardCutoff(_anchorTimes(), _cutoffMs.value) !== undefined,
   )
 
   const canStepBack = computed(
     () =>
-      _mode.value === "active" &&
+      _mode.value === 'active' &&
       _cutoffMs.value !== undefined &&
       _startCutoffMs.value !== undefined &&
       stepBackCutoff(_anchorTimes(), _cutoffMs.value, _startCutoffMs.value) !== undefined,
@@ -74,21 +74,21 @@ export const useReplayStore = defineStore("replay", () => {
 
   function armPick(index: number): void {
     pause()
-    _mode.value = "picking"
+    _mode.value = 'picking'
     _paneIndex.value = index
   }
 
   function cancelPick(): void {
-    if (_mode.value !== "picking") {
+    if (_mode.value !== 'picking') {
       return
     }
-    _mode.value = "off"
+    _mode.value = 'off'
     _paneIndex.value = -1
   }
 
   function startAt(timeMs: number, index: number): void {
     pause()
-    _mode.value = "active"
+    _mode.value = 'active'
     _paneIndex.value = index
     _cutoffMs.value = timeMs
     _startCutoffMs.value = timeMs
@@ -96,7 +96,7 @@ export const useReplayStore = defineStore("replay", () => {
 
   function exit(): void {
     pause()
-    _mode.value = "off"
+    _mode.value = 'off'
     _paneIndex.value = -1
     _cutoffMs.value = undefined
     _startCutoffMs.value = undefined
@@ -105,7 +105,7 @@ export const useReplayStore = defineStore("replay", () => {
   /** Advance the cutoff by one anchor bar; false when the loaded
    * window is spent, so playback can stop itself at the end. */
   function stepForward(): boolean {
-    if (_mode.value !== "active" || _cutoffMs.value === undefined) {
+    if (_mode.value !== 'active' || _cutoffMs.value === undefined) {
       return false
     }
     const next = stepForwardCutoff(_anchorTimes(), _cutoffMs.value)
@@ -118,7 +118,7 @@ export const useReplayStore = defineStore("replay", () => {
 
   function stepBack(): void {
     if (
-      _mode.value !== "active" ||
+      _mode.value !== 'active' ||
       _cutoffMs.value === undefined ||
       _startCutoffMs.value === undefined
     ) {
@@ -131,7 +131,7 @@ export const useReplayStore = defineStore("replay", () => {
   }
 
   function play(): void {
-    if (_mode.value !== "active" || _playing.value || !canStepForward.value) {
+    if (_mode.value !== 'active' || _playing.value || !canStepForward.value) {
       return
     }
     _playing.value = true

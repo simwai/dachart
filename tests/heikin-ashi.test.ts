@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import type { Candle } from "../packages/shared/src/candle.js"
-import { toHeikinAshi } from "../packages/shared/src/heikin-ashi.js"
+import type { Candle } from '../packages/shared/src/candle.js'
+import { toHeikinAshi } from '../packages/shared/src/heikin-ashi.js'
 
 function candle(timeMs: number, open: number, high: number, low: number, close: number): Candle {
   return {
@@ -11,14 +11,14 @@ function candle(timeMs: number, open: number, high: number, low: number, close: 
     low,
     close,
     volume: 10,
-    symbolId: "BTCUSDT",
-    timeframe: "1h",
-    source: "bybit",
+    symbolId: 'BTCUSDT',
+    timeframe: '1h',
+    source: 'bybit',
   }
 }
 
-describe("toHeikinAshi", () => {
-  it("matches the hand-computed series", () => {
+describe('toHeikinAshi', () => {
+  it('matches the hand-computed series', () => {
     const series = [
       candle(1_000, 100, 110, 95, 105),
       candle(2_000, 106, 112, 100, 102),
@@ -35,15 +35,15 @@ describe("toHeikinAshi", () => {
     expect(result[2]).toMatchObject({ open: 103.75, close: 104.25, high: 108, low: 99 })
   })
 
-  it("keeps identity fields and handles the empty series", () => {
+  it('keeps identity fields and handles the empty series', () => {
     expect(toHeikinAshi([])).toEqual([])
     const [only] = toHeikinAshi([candle(5_000, 10, 12, 9, 11)])
     expect(only).toMatchObject({
       timeMs: 5_000,
       volume: 10,
-      symbolId: "BTCUSDT",
-      timeframe: "1h",
-      source: "bybit",
+      symbolId: 'BTCUSDT',
+      timeframe: '1h',
+      source: 'bybit',
     })
   })
 })

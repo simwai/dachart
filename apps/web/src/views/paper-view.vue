@@ -11,18 +11,18 @@ import {
   PhUserPlus,
   PhWarning,
   PhX,
-} from "@phosphor-icons/vue"
-import { computed, onMounted, onUnmounted, ref } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { FUNDING_SOURCES } from "@dachart/shared/candle-helpers.js"
-import { type CandleSource } from "@dachart/shared/candle-schemas.js"
-import { PAPER_TIMEFRAMES, type PaperInstanceView } from "@dachart/shared/paper.js"
-import AppButton from "../components/app-button.vue"
-import { formatDateTime, formatNumber } from "../i18n"
-import { useAuthStore } from "../stores/auth-store"
-import { usePaperStore } from "../stores/paper-store"
-import PaperDetail from "./paper-detail.vue"
+import { FUNDING_SOURCES } from '@dachart/shared/candle-helpers.js'
+import { type CandleSource } from '@dachart/shared/candle-schemas.js'
+import { PAPER_TIMEFRAMES, type PaperInstanceView } from '@dachart/shared/paper.js'
+import AppButton from '../components/app-button.vue'
+import { formatDateTime, formatNumber } from '../i18n'
+import { useAuthStore } from '../stores/auth-store'
+import { usePaperStore } from '../stores/paper-store'
+import PaperDetail from './paper-detail.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -31,24 +31,24 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const paper = usePaperStore()
 
-const _scriptId = ref("")
-const _symbolId = ref("BTCUSDT")
-const _source = ref<CandleSource>("bybit")
-const _timeframe = ref<string>("1h")
-const _capital = ref("10000")
-const _commission = ref("0.05")
-const _slippage = ref("0")
+const _scriptId = ref('')
+const _symbolId = ref('BTCUSDT')
+const _source = ref<CandleSource>('bybit')
+const _timeframe = ref<string>('1h')
+const _capital = ref('10000')
+const _commission = ref('0.05')
+const _slippage = ref('0')
 
 const _runningCount = computed(() => paper.runningCount)
 const _serviceLine = computed(() => {
   if (paper.serviceSinceMs === undefined) {
-    return ""
+    return ''
   }
   const since = formatDateTime(new Date(paper.serviceSinceMs), {
-    dateStyle: "medium",
-    timeStyle: "short",
+    dateStyle: 'medium',
+    timeStyle: 'short',
   })
-  return `${t("paper.service.running")} · ${t("paper.service.since")} ${since} · ${paper.instances.length} ${t("paper.service.instances")} · ${_runningCount.value} ${t("paper.service.active")}`
+  return `${t('paper.service.running')} · ${t('paper.service.since')} ${since} · ${paper.instances.length} ${t('paper.service.instances')} · ${_runningCount.value} ${t('paper.service.active')}`
 })
 
 let _poll: ReturnType<typeof setInterval> | undefined
@@ -59,7 +59,7 @@ onMounted(async () => {
     await paper.load(token)
     await paper.loadSavedScripts(token)
     const first = paper.savedScripts[0]
-    if (first && _scriptId.value === "") {
+    if (first && _scriptId.value === '') {
       _scriptId.value = first.id
     }
     // The list is a live surface: fills land as candles close, and a
@@ -88,23 +88,23 @@ function money(value: number, currency: string): string {
 }
 
 function signedMoney(value: number, currency: string): string {
-  const sign = value > 0 ? "+" : ""
+  const sign = value > 0 ? '+' : ''
   return `${sign}${money(value, currency)}`
 }
 
 function signed(value: number): string {
-  const sign = value > 0 ? "+" : ""
+  const sign = value > 0 ? '+' : ''
   return `${sign}${formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 function pnlClass(value: number): string {
   if (value > 0) {
-    return "text-long"
+    return 'text-long'
   }
   if (value < 0) {
-    return "text-short"
+    return 'text-short'
   }
-  return "text-muted"
+  return 'text-muted'
 }
 
 function statusLabel(instance: PaperInstanceView): string {
@@ -127,7 +127,7 @@ function sparklinePoints(curve: readonly { equity: number }[]): string | undefin
       const y = 26 - ((value - min) / span) * 24
       return `${x.toFixed(1)},${y.toFixed(1)}`
     })
-    .join(" ")
+    .join(' ')
 }
 
 async function createInstance(): Promise<void> {
@@ -137,8 +137,8 @@ async function createInstance(): Promise<void> {
   const slippage = Number(_slippage.value)
   if (
     !token ||
-    _scriptId.value === "" ||
-    _symbolId.value.trim() === "" ||
+    _scriptId.value === '' ||
+    _symbolId.value.trim() === '' ||
     !Number.isFinite(capital) ||
     capital <= 0 ||
     !Number.isFinite(commission) ||
@@ -155,7 +155,7 @@ async function createInstance(): Promise<void> {
     timeframe: _timeframe.value,
     properties: {
       initial_capital: capital,
-      commission_type: "commission.percent",
+      commission_type: 'commission.percent',
       commission_value: commission,
       slippage,
     },
@@ -165,12 +165,12 @@ async function createInstance(): Promise<void> {
   }
 }
 
-function act(action: "pause" | "resume" | "stop" | "remove", instance: PaperInstanceView): void {
+function act(action: 'pause' | 'resume' | 'stop' | 'remove', instance: PaperInstanceView): void {
   const token = auth.accessToken
   if (!token) {
     return
   }
-  if (action === "stop" && !window.confirm(t("paper.card.stopConfirm"))) {
+  if (action === 'stop' && !window.confirm(t('paper.card.stopConfirm'))) {
     return
   }
   void paper[action](token, instance.id)
@@ -200,8 +200,8 @@ function openDetail(instance: PaperInstanceView): void {
     <div class="flex w-full flex-col gap-3">
       <header class="flex min-h-11 items-center gap-2">
         <PhArrowsLeftRight :size="20" aria-hidden="true" class="text-accent" />
-        <h2 class="text-base font-semibold">{{ t("paper.title") }}</h2>
-        <span class="text-xs text-muted">{{ t("paper.subtitle") }}</span>
+        <h2 class="text-base font-semibold">{{ t('paper.title') }}</h2>
+        <span class="text-xs text-muted">{{ t('paper.subtitle') }}</span>
         <span class="flex-1" />
         <AppButton
           :icon="PhX"
@@ -219,7 +219,7 @@ function openDetail(instance: PaperInstanceView): void {
           class="rounded-md border border-accent bg-surface px-3 py-1.5 text-[13px] font-semibold"
           data-testid="paper-mode-paper"
         >
-          {{ t("paper.mode.paper") }}
+          {{ t('paper.mode.paper') }}
         </button>
         <button
           type="button"
@@ -230,9 +230,9 @@ function openDetail(instance: PaperInstanceView): void {
           data-testid="paper-mode-live"
           :title="t('paper.mode.liveNote')"
         >
-          {{ t("paper.mode.live") }}
+          {{ t('paper.mode.live') }}
         </button>
-        <span class="text-[11px] text-muted">{{ t("paper.mode.liveNote") }}</span>
+        <span class="text-[11px] text-muted">{{ t('paper.mode.liveNote') }}</span>
       </div>
 
       <p v-if="paper.error" class="text-sm text-danger" role="alert">{{ paper.error }}</p>
@@ -243,8 +243,8 @@ function openDetail(instance: PaperInstanceView): void {
         data-testid="paper-guest-section"
         :aria-label="t('paper.guest.ariaLabel')"
       >
-        <h3 class="text-[13px] font-semibold">{{ t("paper.guest.heading") }}</h3>
-        <p class="text-[13px] text-muted">{{ t("paper.guest.body") }}</p>
+        <h3 class="text-[13px] font-semibold">{{ t('paper.guest.heading') }}</h3>
+        <p class="text-[13px] text-muted">{{ t('paper.guest.body') }}</p>
         <div class="flex flex-wrap gap-2">
           <AppButton
             :icon="PhUserPlus"
@@ -277,7 +277,7 @@ function openDetail(instance: PaperInstanceView): void {
             data-testid="paper-summary"
             :aria-label="t('paper.summary.ariaLabel')"
           >
-            <h3 class="text-[13px] font-semibold">{{ t("paper.summary.heading") }}</h3>
+            <h3 class="text-[13px] font-semibold">{{ t('paper.summary.heading') }}</h3>
             <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
               <span class="text-lg font-semibold">
                 {{
@@ -314,15 +314,15 @@ function openDetail(instance: PaperInstanceView): void {
             :aria-label="t('paper.create.ariaLabel')"
           >
             <h3 class="flex items-center gap-1.5 text-[13px] font-semibold">
-              <PhPlus :size="16" aria-hidden="true" /> {{ t("paper.create.heading") }}
+              <PhPlus :size="16" aria-hidden="true" /> {{ t('paper.create.heading') }}
             </h3>
-            <p class="text-[11px] text-muted">{{ t("paper.create.note") }}</p>
+            <p class="text-[11px] text-muted">{{ t('paper.create.note') }}</p>
             <p v-if="paper.savedScripts.length === 0" class="text-[13px] text-muted">
-              {{ t("paper.create.noScripts") }}
+              {{ t('paper.create.noScripts') }}
             </p>
             <div v-else class="flex flex-wrap gap-2">
               <label class="flex min-w-40 flex-1 flex-col gap-1 text-[13px]">
-                <span class="text-muted">{{ t("paper.create.script") }}</span>
+                <span class="text-muted">{{ t('paper.create.script') }}</span>
                 <select
                   v-model="_scriptId"
                   class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] outline-none focus:border-accent"
@@ -334,7 +334,7 @@ function openDetail(instance: PaperInstanceView): void {
                 </select>
               </label>
               <label class="flex min-w-28 flex-1 flex-col gap-1 text-[13px]">
-                <span class="text-muted">{{ t("paper.create.symbol") }}</span>
+                <span class="text-muted">{{ t('paper.create.symbol') }}</span>
                 <input
                   v-model="_symbolId"
                   type="text"
@@ -345,7 +345,7 @@ function openDetail(instance: PaperInstanceView): void {
                 />
               </label>
               <label class="flex min-w-28 flex-1 flex-col gap-1 text-[13px]">
-                <span class="text-muted">{{ t("paper.create.source") }}</span>
+                <span class="text-muted">{{ t('paper.create.source') }}</span>
                 <select
                   v-model="_source"
                   class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] outline-none focus:border-accent"
@@ -357,7 +357,7 @@ function openDetail(instance: PaperInstanceView): void {
                 </select>
               </label>
               <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
-                <span class="text-muted">{{ t("paper.create.timeframe") }}</span>
+                <span class="text-muted">{{ t('paper.create.timeframe') }}</span>
                 <select
                   v-model="_timeframe"
                   class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-[13px] outline-none focus:border-accent"
@@ -369,7 +369,7 @@ function openDetail(instance: PaperInstanceView): void {
                 </select>
               </label>
               <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
-                <span class="text-muted">{{ t("paper.create.capital") }}</span>
+                <span class="text-muted">{{ t('paper.create.capital') }}</span>
                 <input
                   v-model="_capital"
                   type="number"
@@ -379,7 +379,7 @@ function openDetail(instance: PaperInstanceView): void {
                 />
               </label>
               <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
-                <span class="text-muted">{{ t("paper.create.commission") }}</span>
+                <span class="text-muted">{{ t('paper.create.commission') }}</span>
                 <input
                   v-model="_commission"
                   type="number"
@@ -390,7 +390,7 @@ function openDetail(instance: PaperInstanceView): void {
                 />
               </label>
               <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
-                <span class="text-muted">{{ t("paper.create.slippage") }}</span>
+                <span class="text-muted">{{ t('paper.create.slippage') }}</span>
                 <input
                   v-model="_slippage"
                   type="number"
@@ -417,8 +417,8 @@ function openDetail(instance: PaperInstanceView): void {
             class="flex w-full max-w-xl flex-col gap-1 rounded-md border border-border bg-surface p-3"
             data-testid="paper-empty"
           >
-            <h3 class="text-[13px] font-semibold">{{ t("paper.empty.heading") }}</h3>
-            <p class="text-[13px] text-muted">{{ t("paper.empty.body") }}</p>
+            <h3 class="text-[13px] font-semibold">{{ t('paper.empty.heading') }}</h3>
+            <p class="text-[13px] text-muted">{{ t('paper.empty.body') }}</p>
           </section>
 
           <ul class="flex w-full max-w-xl flex-col gap-2" data-testid="paper-instance-list">
@@ -450,15 +450,15 @@ function openDetail(instance: PaperInstanceView): void {
               <div class="flex flex-wrap items-center gap-x-3 text-[12px] text-muted">
                 <span v-if="instance.position">
                   {{
-                    instance.position.direction === "long"
-                      ? t("paper.card.long")
-                      : t("paper.card.short")
+                    instance.position.direction === 'long'
+                      ? t('paper.card.long')
+                      : t('paper.card.short')
                   }}
                   {{ formatNumber(instance.position.qty, { maximumFractionDigits: 6 }) }} @
                   {{ formatNumber(instance.position.avgPrice, { maximumFractionDigits: 4 }) }}
                 </span>
-                <span v-else>{{ t("paper.card.noPosition") }}</span>
-                <span>{{ instance.tradeCount }} {{ t("paper.card.trades") }}</span>
+                <span v-else>{{ t('paper.card.noPosition') }}</span>
+                <span>{{ instance.tradeCount }} {{ t('paper.card.trades') }}</span>
                 <span v-if="instance.fundingTotal !== null">
                   Funding {{ signedMoney(instance.fundingTotal, instance.currency) }}
                 </span>
@@ -468,7 +468,7 @@ function openDetail(instance: PaperInstanceView): void {
                 class="flex items-center gap-1 text-[11px] text-danger"
               >
                 <PhWarning :size="13" aria-hidden="true" />
-                {{ t("paper.card.fundingUncovered") }}
+                {{ t('paper.card.fundingUncovered') }}
               </p>
               <p v-if="instance.lastError" class="text-[11px] text-danger" role="alert">
                 {{ instance.lastError }}
@@ -478,7 +478,7 @@ function openDetail(instance: PaperInstanceView): void {
                 class="text-[11px] text-accent"
                 data-testid="paper-stopping-note"
               >
-                {{ t("paper.card.stoppingNote") }}
+                {{ t('paper.card.stoppingNote') }}
               </p>
               <svg
                 v-if="sparklinePoints(instance.equityCurve)"
@@ -548,9 +548,9 @@ function openDetail(instance: PaperInstanceView): void {
         </template>
 
         <footer class="flex w-full max-w-xl flex-col gap-1 text-[11px] text-muted">
-          <p>{{ t("paper.disclosure.fills") }}</p>
-          <p>{{ t("paper.disclosure.funding") }}</p>
-          <p>{{ t("paper.disclosure.nature") }}</p>
+          <p>{{ t('paper.disclosure.fills') }}</p>
+          <p>{{ t('paper.disclosure.funding') }}</p>
+          <p>{{ t('paper.disclosure.nature') }}</p>
         </footer>
       </template>
     </div>

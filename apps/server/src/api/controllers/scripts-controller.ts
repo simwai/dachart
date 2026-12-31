@@ -1,26 +1,26 @@
-import { err, ok } from "super-result"
-import { type Result } from "super-result"
-import { type ScriptListResponse } from "@dachart/shared/api-types.js"
-import { type ScriptAccessResponse } from "@dachart/shared/script-access-response.js"
-import { type ScriptGrantView } from "@dachart/shared/script-grant-view.js"
-import { createScriptGrantRequestSchema } from "@dachart/shared/share.js"
-import { HttpProblem } from "../../http-problem.js"
-import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import { MAX_SCRIPT_BODY_BYTES, readSaveScriptRequest } from "../request-readers.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
-import { Delete } from "../routing/delete.js"
-import { Get } from "../routing/get.js"
-import { Post } from "../routing/post.js"
-import { Put } from "../routing/put.js"
-import { pageToWire, scriptToWire } from "../wire-mappers.js"
+import { err, ok } from 'super-result'
+import { type Result } from 'super-result'
+import { type ScriptListResponse } from '@dachart/shared/api-types.js'
+import { type ScriptAccessResponse } from '@dachart/shared/script-access-response.js'
+import { type ScriptGrantView } from '@dachart/shared/script-grant-view.js'
+import { createScriptGrantRequestSchema } from '@dachart/shared/share.js'
+import { HttpProblem } from '../../http-problem.js'
+import { jsonResponse, notFoundProblem } from '../http-problem.js'
+import { MAX_SCRIPT_BODY_BYTES, readSaveScriptRequest } from '../request-readers.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
+import { Delete } from '../routing/delete.js'
+import { Get } from '../routing/get.js'
+import { Post } from '../routing/post.js'
+import { Put } from '../routing/put.js'
+import { pageToWire, scriptToWire } from '../wire-mappers.js'
 
 export class ScriptsController {
   // The one question every surface that could hand a script to an
   // account asks first; the answer never includes the source itself.
-  @Get("/api/v1/scripts/:id/access", { auth: "caller" })
+  @Get('/api/v1/scripts/:id/access', { auth: 'caller' })
   async accessGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
-    const scriptId = route.pathId("id")
+    const scriptId = route.pathId('id')
     if (scriptId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -35,13 +35,13 @@ export class ScriptsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Delete("/api/v1/scripts/:id/grants/:grantId", { auth: "user" })
+  @Delete('/api/v1/scripts/:id/grants/:grantId', { auth: 'user' })
   async grantDelete(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const scriptId = route.pathId("id")
-    const grantId = route.pathId("grantId")
+    const scriptId = route.pathId('id')
+    const grantId = route.pathId('grantId')
     if (scriptId === undefined || grantId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -58,9 +58,9 @@ export class ScriptsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Get("/api/v1/scripts/:id/grants", { auth: "user" })
+  @Get('/api/v1/scripts/:id/grants', { auth: 'user' })
   async grantsGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
-    const scriptId = route.pathId("id")
+    const scriptId = route.pathId('id')
     if (scriptId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -78,9 +78,9 @@ export class ScriptsController {
 
   // Grant management is the owner's alone, session-only: a grant is a
   // credential decision, so an API token cannot mint one either.
-  @Post("/api/v1/scripts/:id/grants", { auth: "user" })
+  @Post('/api/v1/scripts/:id/grants', { auth: 'user' })
   async grantsPost(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
-    const scriptId = route.pathId("id")
+    const scriptId = route.pathId('id')
     if (scriptId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -99,8 +99,8 @@ export class ScriptsController {
       return err(
         new HttpProblem(
           400,
-          "Invalid Body",
-          "Expected a JSON object with a grantee email and a level of usage or source.",
+          'Invalid Body',
+          'Expected a JSON object with a grantee email and a level of usage or source.',
         ),
       )
     }
@@ -117,12 +117,12 @@ export class ScriptsController {
     return ok(jsonResponse(201, view))
   }
 
-  @Delete("/api/v1/scripts/:id", { auth: "user" })
+  @Delete('/api/v1/scripts/:id', { auth: 'user' })
   async scriptDelete(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const scriptId = route.pathId("id")
+    const scriptId = route.pathId('id')
     if (scriptId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -138,9 +138,9 @@ export class ScriptsController {
     return ok(new Response(null, { status: 204 }))
   }
 
-  @Put("/api/v1/scripts/:id", { auth: "user", bodyLimit: MAX_SCRIPT_BODY_BYTES })
+  @Put('/api/v1/scripts/:id', { auth: 'user', bodyLimit: MAX_SCRIPT_BODY_BYTES })
   async scriptPut(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
-    const scriptId = route.pathId("id")
+    const scriptId = route.pathId('id')
     if (scriptId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -171,7 +171,7 @@ export class ScriptsController {
     return ok(jsonResponse(200, scriptToWire(result.value)))
   }
 
-  @Get("/api/v1/scripts", { auth: "caller" })
+  @Get('/api/v1/scripts', { auth: 'caller' })
   async scriptsGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const callerResult = await route.caller()
     if (!callerResult.ok) {
@@ -189,7 +189,7 @@ export class ScriptsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Post("/api/v1/scripts", { auth: "user", bodyLimit: MAX_SCRIPT_BODY_BYTES })
+  @Post('/api/v1/scripts', { auth: 'user', bodyLimit: MAX_SCRIPT_BODY_BYTES })
   async scriptsPost(
     ctx: RouteContext,
     route: RouteRequest,

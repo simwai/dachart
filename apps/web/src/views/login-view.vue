@@ -1,26 +1,26 @@
 <script setup lang="ts">
-import { PhArrowLeft, PhChatText, PhKey, PhSignIn, PhUserPlus } from "@phosphor-icons/vue"
-import { ref } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhArrowLeft, PhChatText, PhKey, PhSignIn, PhUserPlus } from '@phosphor-icons/vue'
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import brandMarkUrl from "../assets/dachart-mark.svg"
-import AppButton from "../components/app-button.vue"
-import FeedbackDialog from "../components/feedback-dialog.vue"
-import { useAuthStore } from "../stores/auth-store"
+import brandMarkUrl from '../assets/dachart-mark.svg'
+import AppButton from '../components/app-button.vue'
+import FeedbackDialog from '../components/feedback-dialog.vue'
+import { useAuthStore } from '../stores/auth-store'
 
 const { t } = useI18n()
 const auth = useAuthStore()
 
-const _email = ref("")
-const _password = ref("")
-const _mode = ref<"sign-in" | "register" | "forgot">(auth.authScreenMode)
+const _email = ref('')
+const _password = ref('')
+const _mode = ref<'sign-in' | 'register' | 'forgot'>(auth.authScreenMode)
 const _resetRequested = ref(false)
 const _feedbackOpen = ref(false)
 
 async function submit(): Promise<void> {
-  if (_mode.value === "sign-in") {
+  if (_mode.value === 'sign-in') {
     await auth.login(_email.value, _password.value)
-  } else if (_mode.value === "register") {
+  } else if (_mode.value === 'register') {
     await auth.register(_email.value, _password.value)
   } else {
     _resetRequested.value = await auth.requestPasswordReset(_email.value)
@@ -28,17 +28,17 @@ async function submit(): Promise<void> {
 }
 
 function toggleMode(): void {
-  _mode.value = _mode.value === "sign-in" ? "register" : "sign-in"
+  _mode.value = _mode.value === 'sign-in' ? 'register' : 'sign-in'
   _resetRequested.value = false
 }
 
 function openForgot(): void {
-  _mode.value = "forgot"
+  _mode.value = 'forgot'
   _resetRequested.value = false
 }
 
 function backToSignIn(): void {
-  _mode.value = "sign-in"
+  _mode.value = 'sign-in'
   _resetRequested.value = false
 }
 </script>
@@ -51,15 +51,15 @@ function backToSignIn(): void {
     </div>
     <p class="text-body text-muted">
       {{
-        _mode === "sign-in"
-          ? t("auth.login.signInSubtitle")
-          : _mode === "register"
-            ? t("auth.login.registerSubtitle")
-            : t("auth.login.forgotSubtitle")
+        _mode === 'sign-in'
+          ? t('auth.login.signInSubtitle')
+          : _mode === 'register'
+            ? t('auth.login.registerSubtitle')
+            : t('auth.login.forgotSubtitle')
       }}
     </p>
     <p v-if="_mode === 'register' && auth.authScreenRequested" class="text-body text-muted">
-      {{ t("auth.login.guestWorkNote") }}
+      {{ t('auth.login.guestWorkNote') }}
     </p>
     <form
       class="flex flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-surface p-4"
@@ -67,7 +67,7 @@ function backToSignIn(): void {
     >
       <template v-if="_mode === 'forgot' && _resetRequested">
         <p class="text-body text-muted" role="status">
-          {{ t("auth.login.resetRequested") }}
+          {{ t('auth.login.resetRequested') }}
         </p>
         <AppButton
           :icon="PhSignIn"
@@ -79,7 +79,7 @@ function backToSignIn(): void {
       </template>
       <template v-else>
         <label class="flex flex-col gap-1 text-body text-muted">
-          {{ t("auth.login.email") }}
+          {{ t('auth.login.email') }}
           <input
             v-model="_email"
             type="email"
@@ -89,7 +89,7 @@ function backToSignIn(): void {
           />
         </label>
         <label v-if="_mode !== 'forgot'" class="flex flex-col gap-1 text-body text-muted">
-          {{ t("auth.login.password") }}
+          {{ t('auth.login.password') }}
           <input
             v-model="_password"
             type="password"

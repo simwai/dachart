@@ -1,5 +1,5 @@
-import { type WfoScoredCandidate } from "./wfo-scored-candidate.js"
-import { type WfoSelectionOutcome } from "./wfo.js"
+import { type WfoScoredCandidate } from './wfo-scored-candidate.js'
+import { type WfoSelectionOutcome } from './wfo.js'
 
 export interface WfoSelection {
   readonly outcome: WfoSelectionOutcome

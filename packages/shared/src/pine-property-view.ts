@@ -1,4 +1,4 @@
-import { type PineInputValue } from "./pine.js"
+import { type PineInputValue } from './pine.js'
 
 /**
  * One overridable `strategy()` declaration argument, projected from

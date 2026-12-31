@@ -6,8 +6,8 @@
 // duplicates. Only when everything is across are the local copies
 // cleared -- until then the browser stays the source of truth.
 
-import { from } from "super-result"
-import { z } from "zod"
+import { from } from 'super-result'
+import { z } from 'zod'
 import {
   drawingsResponseSchema,
   layoutViewSchema,
@@ -15,19 +15,19 @@ import {
   watchlistItemViewSchema,
   watchlistResponseSchema,
   type SaveScriptRequest,
-} from "@dachart/shared/api-types.js"
-import { type SaveDrawingsRequest } from "@dachart/shared/save-drawings-request.js"
-import { type SaveLayoutRequest } from "@dachart/shared/save-layout-request.js"
-import type { LayoutState } from "@dachart/shared/layout-state.js"
-import { getJson, postJson, putJson } from "../api/http-client"
+} from '@dachart/shared/api-types.js'
+import { type SaveDrawingsRequest } from '@dachart/shared/save-drawings-request.js'
+import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.js'
+import type { LayoutState } from '@dachart/shared/layout-state.js'
+import { getJson, postJson, putJson } from '../api/http-client'
 import {
   clearGuestWorkspace,
   guestWorkspaceHasWork,
   loadGuestWorkspace,
-} from "./guest-workspace-helpers"
-import { type GuestImportProgress } from "./guest-import-progress"
+} from './guest-workspace-helpers'
+import { type GuestImportProgress } from './guest-import-progress'
 
-const PROGRESS_KEY = "dachart.guest.import.v1"
+const PROGRESS_KEY = 'dachart.guest.import.v1'
 
 const progressSchema = z.object({
   scriptIds: z.record(z.string(), z.string()).catch({}),
@@ -117,7 +117,7 @@ export async function importGuestWorkspace(token: string): Promise<boolean> {
       continue
     }
     const body: SaveScriptRequest = { name: script.name, source: script.source }
-    const result = await postJson("/scripts", body, scriptViewSchema, token)
+    const result = await postJson('/scripts', body, scriptViewSchema, token)
     if (!result.ok) {
       return false
     }
@@ -135,7 +135,7 @@ export async function importGuestWorkspace(token: string): Promise<boolean> {
         name: layout.name,
         state: remapLayoutScriptIds(layout.state, scriptIds),
       }
-      const result = await postJson("/layouts", body, layoutViewSchema, token)
+      const result = await postJson('/layouts', body, layoutViewSchema, token)
       if (!result.ok) {
         return false
       }
@@ -163,7 +163,7 @@ export async function importGuestWorkspace(token: string): Promise<boolean> {
   }
 
   if (!progress.watchlistImported) {
-    const existing = await getJson("/watchlist", watchlistResponseSchema, token)
+    const existing = await getJson('/watchlist', watchlistResponseSchema, token)
     if (!existing.ok) {
       return false
     }
@@ -173,7 +173,7 @@ export async function importGuestWorkspace(token: string): Promise<boolean> {
         continue
       }
       const result = await postJson(
-        "/watchlist",
+        '/watchlist',
         { symbolId: item.symbolId, source: item.source },
         watchlistItemViewSchema,
         token,

@@ -1,19 +1,19 @@
-import { type AxisChipsStore } from "./axis-chips-store.js"
-import { type AxisChipDatum } from "./axis-chip-datum.js"
+import { type AxisChipsStore } from './axis-chips-store.js'
+import { type AxisChipDatum } from './axis-chip-datum.js'
 import {
   CHIP_FONT_PX,
   CHIP_HEIGHT_PX,
   CHIP_INSET_PX,
   chipTextColor,
   layoutAxisChips,
-} from "./axis-chips.js"
+} from './axis-chips.js'
 import {
   type IChartApiBase,
   type ISeriesPrimitive,
   type SeriesAttachedParameter,
   type Time,
   type ISeriesApi,
-} from "lightweight-charts"
+} from 'lightweight-charts'
 
 /**
  * One axis-chips primitive for one sub-pane, hosted on the pane's
@@ -31,7 +31,7 @@ export class AxisChipsPrimitive implements ISeriesPrimitive {
 
   attached(param: SeriesAttachedParameter<Time>): void {
     this._owner.chart = param.chart
-    this._owner.series = param.series as ISeriesApi<"Candlestick">
+    this._owner.series = param.series as ISeriesApi<'Candlestick'>
     this._owner.requestUpdate = param.requestUpdate
     this._paneView = new AxisChipsPaneView(this._owner)
   }
@@ -58,7 +58,7 @@ export class AxisChipsPrimitive implements ISeriesPrimitive {
 interface PrimitiveOwner {
   readonly store: AxisChipsStore
   chart: IChartApiBase<Time> | undefined
-  series: ISeriesApi<"Candlestick"> | undefined
+  series: ISeriesApi<'Candlestick'> | undefined
   requestUpdate: (() => void) | undefined
 }
 
@@ -81,7 +81,7 @@ class AxisChipsRenderer {
     if (!chart || !series || store.chips.length === 0) {
       return
     }
-    const axisWidth = chart.priceScale("right").width()
+    const axisWidth = chart.priceScale('right').width()
     if (axisWidth <= 0) {
       return
     }
@@ -105,8 +105,8 @@ class AxisChipsRenderer {
       const formatter = series.priceFormatter()
       ctx.save()
       ctx.font = `${CHIP_FONT_PX}px sans-serif`
-      ctx.textAlign = "center"
-      ctx.textBaseline = "middle"
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
       for (const [index, chip] of drawable.entries()) {
         const placement = placed[index]
         if (!placement?.visible) {
@@ -135,8 +135,8 @@ class AxisChipsPaneView {
     this._renderer = new AxisChipsRenderer(owner)
   }
 
-  zOrder(): "top" {
-    return "top"
+  zOrder(): 'top' {
+    return 'top'
   }
 
   renderer(): AxisChipsRenderer {

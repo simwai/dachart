@@ -1,17 +1,17 @@
 // The plaintext token is held only in this store's one-shot field after
 // creation: it is never persisted, and navigating away drops it, which
 // matches the server contract that it is shown exactly once.
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
-import { z } from "zod"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { z } from 'zod'
 
-import { apiTokenViewSchema, createApiTokenResponseSchema } from "@dachart/shared/results.js"
-import { type ApiTokenView } from "@dachart/shared/api-token-view.js"
-import { deleteJson, getJson, postJson } from "../api/http-client"
+import { apiTokenViewSchema, createApiTokenResponseSchema } from '@dachart/shared/results.js'
+import { type ApiTokenView } from '@dachart/shared/api-token-view.js'
+import { deleteJson, getJson, postJson } from '../api/http-client'
 
 const tokenListSchema = z.array(apiTokenViewSchema)
 
-export const useApiTokenStore = defineStore("apiTokens", () => {
+export const useApiTokenStore = defineStore('apiTokens', () => {
   const _tokens = ref<readonly ApiTokenView[]>([])
   const _freshToken = ref<string | undefined>(undefined)
   const _error = ref<string | undefined>(undefined)
@@ -21,7 +21,7 @@ export const useApiTokenStore = defineStore("apiTokens", () => {
   const error = computed(() => _error.value)
 
   async function load(token: string): Promise<void> {
-    const result = await getJson("/api-tokens", tokenListSchema, token)
+    const result = await getJson('/api-tokens', tokenListSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -31,12 +31,7 @@ export const useApiTokenStore = defineStore("apiTokens", () => {
   }
 
   async function create(token: string, name: string): Promise<void> {
-    const result = await postJson(
-      "/api-tokens",
-      { name },
-      createApiTokenResponseSchema,
-      token,
-    )
+    const result = await postJson('/api-tokens', { name }, createApiTokenResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return

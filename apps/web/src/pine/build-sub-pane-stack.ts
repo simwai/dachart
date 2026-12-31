@@ -5,8 +5,8 @@
  * refused with a notice instead of squeezing the stack.
  */
 
-import { MAX_INDICATOR_PANES } from "@dachart/shared/layout.js"
-import { type SubPaneStack } from "./sub-pane-stack"
+import { MAX_INDICATOR_PANES } from '@dachart/shared/layout.js'
+import { type SubPaneStack } from './sub-pane-stack'
 
 export { MAX_INDICATOR_PANES }
 

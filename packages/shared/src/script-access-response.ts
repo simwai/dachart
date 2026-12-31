@@ -1,4 +1,4 @@
-import { type ScriptAccessLevel } from "./share.js"
+import { type ScriptAccessLevel } from './share.js'
 
 export interface ScriptAccessResponse {
   readonly level: ScriptAccessLevel

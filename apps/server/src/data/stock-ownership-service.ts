@@ -5,16 +5,16 @@
 // cached. The service also owns the two reductions the panel prints:
 // the listed transactions stop at the ten most recent, while the
 // six-month net read counts the full returned set.
-import { inject, injectable } from "tsyringe"
-import { NOW_MS, YAHOO_ADAPTER } from "../composition-tokens.js"
-import { ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { NOW_MS, YAHOO_ADAPTER } from '../composition-tokens.js'
+import { ok, type Result } from 'super-result'
 
-import { type StockOwnershipData } from "@dachart/shared/stock-ownership-data.js"
-import { type StockOwnershipResponse } from "@dachart/shared/stock-ownership-response.js"
+import { type StockOwnershipData } from '@dachart/shared/stock-ownership-data.js'
+import { type StockOwnershipResponse } from '@dachart/shared/stock-ownership-response.js'
 
-import { summariseInsiderNet } from "@dachart/shared/stock-ownership.js"
+import { summariseInsiderNet } from '@dachart/shared/stock-ownership.js'
 
-import { type StockOwnershipSource } from "./stock-ownership-source.js"
+import { type StockOwnershipSource } from './stock-ownership-source.js'
 
 const CACHE_TTL_MS = 15 * 60 * 1000
 
@@ -70,7 +70,7 @@ export class StockOwnershipService {
     )
     const response: StockOwnershipResponse = {
       symbolId,
-      source: "yahoo",
+      source: 'yahoo',
       fetchedAt: new Date(nowMs).toISOString(),
       currency: data.currency,
       insiderTransactions: data.insiderTransactions.slice(0, LISTED_TRANSACTIONS),

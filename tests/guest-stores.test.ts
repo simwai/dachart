@@ -1,9 +1,9 @@
-import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useLayoutStore } from "../apps/web/src/stores/layout-store.js"
-import { usePineStore } from "../apps/web/src/stores/pine-store.js"
-import { useWatchlistStore } from "../apps/web/src/stores/watchlist-store.js"
+import { useLayoutStore } from '../apps/web/src/stores/layout-store.js'
+import { usePineStore } from '../apps/web/src/stores/pine-store.js'
+import { useWatchlistStore } from '../apps/web/src/stores/watchlist-store.js'
 
 class FakeStorage {
   private _map = new Map<string, string>()
@@ -24,11 +24,11 @@ class FakeStorage {
 const storage = new FakeStorage()
 
 beforeEach(() => {
-  storage.removeItem("dachart.guest.workspace.v1")
-  storage.removeItem("dachart.pine.editorSession.v1")
-  storage.removeItem("dachart.debug.breakpoints.v1")
-  vi.stubGlobal("window", { localStorage: storage })
-  vi.stubGlobal("localStorage", storage)
+  storage.removeItem('dachart.guest.workspace.v1')
+  storage.removeItem('dachart.pine.editorSession.v1')
+  storage.removeItem('dachart.debug.breakpoints.v1')
+  vi.stubGlobal('window', { localStorage: storage })
+  vi.stubGlobal('localStorage', storage)
   setActivePinia(createPinia())
   vi.useFakeTimers()
 })
@@ -38,8 +38,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("guest stores", () => {
-  it("boots the layout store without a token and seeds the default layout", async () => {
+describe('guest stores', () => {
+  it('boots the layout store without a token and seeds the default layout', async () => {
     const store = useLayoutStore()
     await store.load(undefined)
     expect(store.activeId).toBeUndefined()
@@ -47,29 +47,29 @@ describe("guest stores", () => {
     expect(store.error).toBeUndefined()
   })
 
-  it("persists a guest layout edit across store instances (a reload)", async () => {
+  it('persists a guest layout edit across store instances (a reload)', async () => {
     const first = useLayoutStore()
     await first.load(undefined)
-    first.updatePane(0, { timeframe: "4h" })
-    expect(first.saveState).toBe("saving")
+    first.updatePane(0, { timeframe: '4h' })
+    expect(first.saveState).toBe('saving')
     await vi.advanceTimersByTimeAsync(1000)
-    expect(first.saveState).toBe("saved")
+    expect(first.saveState).toBe('saved')
     expect(first.activeId).toBeDefined()
 
     setActivePinia(createPinia())
     const second = useLayoutStore()
     await second.load(undefined)
     expect(second.activeId).toBe(first.activeId)
-    expect(second.panes[0]?.timeframe).toBe("4h")
+    expect(second.panes[0]?.timeframe).toBe('4h')
     expect(second.layouts).toHaveLength(1)
   })
 
-  it("persists guest watchlist adds and removes locally", async () => {
+  it('persists guest watchlist adds and removes locally', async () => {
     const first = useWatchlistStore()
     await first.load(undefined)
-    await first.add(undefined, { symbolId: "ETHUSDT", source: "bybit" })
+    await first.add(undefined, { symbolId: 'ETHUSDT', source: 'bybit' })
     expect(first.items).toHaveLength(1)
-    expect(first.has({ symbolId: "ETHUSDT", source: "bybit" })).toBe(true)
+    expect(first.has({ symbolId: 'ETHUSDT', source: 'bybit' })).toBe(true)
 
     setActivePinia(createPinia())
     const second = useWatchlistStore()
@@ -79,17 +79,17 @@ describe("guest stores", () => {
     expect(second.items).toHaveLength(0)
   })
 
-  it("persists a guest script save locally and reloads it", async () => {
+  it('persists a guest script save locally and reloads it', async () => {
     const first = usePineStore()
     await first.load(undefined)
-    first.newDraft("indicator('Guest')", "Guest script")
+    first.newDraft("indicator('Guest')", 'Guest script')
     await first.save(undefined)
     expect(first.activeId).toBeDefined()
-    expect(first.scripts.map((entry) => entry.name)).toEqual(["Guest script"])
+    expect(first.scripts.map((entry) => entry.name)).toEqual(['Guest script'])
 
     setActivePinia(createPinia())
     const second = usePineStore()
     await second.load(undefined)
-    expect(second.scripts.map((entry) => entry.name)).toEqual(["Guest script"])
+    expect(second.scripts.map((entry) => entry.name)).toEqual(['Guest script'])
   })
 })

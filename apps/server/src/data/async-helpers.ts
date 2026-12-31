@@ -1,5 +1,5 @@
-import { err, from, type Result } from "super-result"
-import { type RetryPolicy } from "./retry-policy.js"
+import { err, from, type Result } from 'super-result'
+import { type RetryPolicy } from './retry-policy.js'
 
 export function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {

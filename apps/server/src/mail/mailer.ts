@@ -1,6 +1,6 @@
-import { type Result } from "super-result"
+import { type Result } from 'super-result'
 
-import { type OutgoingMail } from "./outgoing-mail.js"
+import { type OutgoingMail } from './outgoing-mail.js'
 
 /**
  * The one mail capability the server needs. Implementations either

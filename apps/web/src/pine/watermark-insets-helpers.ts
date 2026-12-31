@@ -27,7 +27,7 @@
  * parks the mark visibly off the plot's bottom edge on another.
  */
 
-import { type WatermarkInsets } from "./watermark-insets"
+import { type WatermarkInsets } from './watermark-insets'
 
 /** The gap between the mark and the plot edge it parks against. */
 export const WATERMARK_GAP_PX = 8
@@ -68,10 +68,10 @@ export const WATERMARK_TIME_AXIS_PX = 28
  * whatever height the strip really paints at.
  */
 export function watermarkInsets(
-  scaleSide: "right" | "left",
+  scaleSide: 'right' | 'left',
   timeAxisPx: number = WATERMARK_TIME_AXIS_PX,
 ): WatermarkInsets {
   const leftPx =
-    scaleSide === "left" ? WATERMARK_AXIS_ALLOWANCE_PX + WATERMARK_GAP_PX : WATERMARK_GAP_PX
+    scaleSide === 'left' ? WATERMARK_AXIS_ALLOWANCE_PX + WATERMARK_GAP_PX : WATERMARK_GAP_PX
   return { leftPx, bottomPx: timeAxisPx + WATERMARK_GAP_PX }
 }

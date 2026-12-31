@@ -7,13 +7,13 @@ import {
   watch,
   type ComputedRef,
   type Ref,
-} from "vue"
+} from 'vue'
 
-import { useI18n } from "vue-i18n"
+import { useI18n } from 'vue-i18n'
 
-import { studiesOfPane, type PaneState, type PaneStudyInstance } from "@dachart/shared/layout.js"
+import { studiesOfPane, type PaneState, type PaneStudyInstance } from '@dachart/shared/layout.js'
 
-import { legendRightOffsetPx } from "../pine/legend-layout.js"
+import { legendRightOffsetPx } from '../pine/legend-layout.js'
 
 import {
   clampStackHeights,
@@ -23,17 +23,17 @@ import {
   resetStackSplit,
   scaleStackHeightsToTotal,
   transferStackHeight,
-} from "../pine/stack-heights.js"
-import { type StackHeightDefaults } from "../pine/stack-height-defaults.js"
+} from '../pine/stack-heights.js'
+import { type StackHeightDefaults } from '../pine/stack-height-defaults.js'
 
-import { buildSubPaneStack } from "../pine/build-sub-pane-stack.js"
-import { type SubPaneStack } from "../pine/sub-pane-stack.js"
+import { buildSubPaneStack } from '../pine/build-sub-pane-stack.js'
+import { type SubPaneStack } from '../pine/sub-pane-stack.js'
 
-import { useLayoutStore } from "../stores/layout-store.js"
+import { useLayoutStore } from '../stores/layout-store.js'
 
-import { type StackLayout } from "./stack-layout.js"
+import { type StackLayout } from './stack-layout.js'
 
-import { type StackResizePair } from "./stack-resize-pair.js"
+import { type StackResizePair } from './stack-resize-pair.js'
 
 export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(options: {
   pane: () => PaneState
@@ -80,11 +80,11 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
     // arithmetic stays exactly what the flat layout's was.
     const visit = (el: HTMLElement): void => {
       const position = getComputedStyle(el).position
-      if (position === "fixed" || position === "absolute") {
+      if (position === 'fixed' || position === 'absolute') {
         return
       }
-      if (el.classList.contains("pane-stack-body")) {
-        const column = el.querySelector(".pane-stack-column")
+      if (el.classList.contains('pane-stack-body')) {
+        const column = el.querySelector('.pane-stack-column')
         if (column) {
           for (const child of column.children) {
             visit(child as HTMLElement)
@@ -94,9 +94,9 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
       }
       flowChildren += 1
       if (
-        el.classList.contains("chart-workbench") ||
-        el.classList.contains("pane-subpane") ||
-        el.classList.contains("pane-resize-handle")
+        el.classList.contains('chart-workbench') ||
+        el.classList.contains('pane-subpane') ||
+        el.classList.contains('pane-resize-handle')
       ) {
         return
       }
@@ -161,15 +161,15 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
     let keys: string[]
     const stored = pane().stackOrder
     if (stored !== undefined) {
-      keys = stored.filter((key) => key === "main" || panelIds.includes(key))
+      keys = stored.filter((key) => key === 'main' || panelIds.includes(key))
     } else if (pane().subPaneFirst === true && panelIds.length > 0) {
       const first = panelIds[0] as string
-      keys = [first, "main", ...panelIds.slice(1)]
+      keys = [first, 'main', ...panelIds.slice(1)]
     } else {
-      keys = ["main", ...panelIds]
+      keys = ['main', ...panelIds]
     }
-    if (!keys.includes("main")) {
-      keys.unshift("main")
+    if (!keys.includes('main')) {
+      keys.unshift('main')
     }
     for (const id of panelIds) {
       if (!keys.includes(id)) {
@@ -194,8 +194,8 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
       .filter((study) => study.overlay !== true)
       .map((study) => instanceKey(study))
     const resolved = resolveStackKeys(panelIds)
-    const admitted = new Set(buildSubPaneStack(resolved.filter((key) => key !== "main")).admitted)
-    return resolved.filter((key) => key === "main" || admitted.has(key))
+    const admitted = new Set(buildSubPaneStack(resolved.filter((key) => key !== 'main')).admitted)
+    return resolved.filter((key) => key === 'main' || admitted.has(key))
   })
 
   function stackIndexOf(key: string): number {
@@ -206,7 +206,7 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
     return 10 + stackIndexOf(key)
   }
 
-  const subStack = computed(() => buildSubPaneStack(stackKeys.value.filter((k) => k !== "main")))
+  const subStack = computed(() => buildSubPaneStack(stackKeys.value.filter((k) => k !== 'main')))
   const admittedPanelIds = computed(() => new Set(subStack.value.admitted))
 
   const admittedPanelInstances = computed(() =>
@@ -219,7 +219,7 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
   // chart plus the admitted sub-panes. Heights, resize handles and the
   // phone budget all speak about exactly this set.
   const renderedStackKeys = computed<readonly string[]>(() =>
-    stackKeys.value.filter((key) => key === "main" || admittedPanelIds.value.has(key)),
+    stackKeys.value.filter((key) => key === 'main' || admittedPanelIds.value.has(key)),
   )
 
   const heightDefaults = computed<StackHeightDefaults>(() => ({
@@ -267,10 +267,10 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
   const workbenchStyle = computed(() => {
     const style: { order: number; height?: string; flex?: string } = { order: mainStackOrder.value }
     if (stackBudget.value > 0 && resizePairs.value.length > 0) {
-      const main = heightsPx.value["main"]
+      const main = heightsPx.value['main']
       if (main !== undefined) {
         style.height = `${Math.round(main)}px`
-        style.flex = "0 0 auto"
+        style.flex = '0 0 auto'
       }
     }
     return style
@@ -295,7 +295,7 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
   }
 
   function paneLabel(key: string): string {
-    return key === "main" ? t("chart.pane.mainChart") : t("chart.pane.indicatorPane")
+    return key === 'main' ? t('chart.pane.mainChart') : t('chart.pane.indicatorPane')
   }
 
   function commitHeights(px: Readonly<Record<string, number>>): void {
@@ -389,11 +389,11 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
   const RESIZE_KEY_STEP_PX = 8
 
   function onResizeKeydown(event: KeyboardEvent, pair: StackResizePair): void {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
       return
     }
     event.preventDefault()
-    const delta = event.key === "ArrowDown" ? RESIZE_KEY_STEP_PX : -RESIZE_KEY_STEP_PX
+    const delta = event.key === 'ArrowDown' ? RESIZE_KEY_STEP_PX : -RESIZE_KEY_STEP_PX
     commitHeights(transferStackHeight(heightsPx.value, pair.upper, pair.lower, delta))
   }
 
@@ -430,8 +430,8 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
     instances.value.filter((inst) => !admittedPanelIds.value.has(instanceKey(inst.study))),
   )
 
-  const mainStackOrder = computed(() => stackOrderOf("main"))
-  const mainStackIndex = computed(() => stackIndexOf("main"))
+  const mainStackOrder = computed(() => stackOrderOf('main'))
+  const mainStackIndex = computed(() => stackIndexOf('main'))
 
   // Fixed rows around the stack: the header is the control strip
   // above the stack on every layout (it carries the symbol switcher,
@@ -457,11 +457,11 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
   }
 
   function onMainMoveUp(): void {
-    moveStackKey("main", -1)
+    moveStackKey('main', -1)
   }
 
   function onMainMoveDown(): void {
-    moveStackKey("main", 1)
+    moveStackKey('main', 1)
   }
 
   // On a phone the chart fills the pane's leftover height (fill-height),
@@ -472,7 +472,7 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
     if (isPhone.value) {
       return hasSubPane.value ? 250 : 300
     }
-    return heightOf("main")
+    return heightOf('main')
   })
   return {
     sectionEl,

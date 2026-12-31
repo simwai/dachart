@@ -1,17 +1,17 @@
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
 import {
   feedbackListResponseSchema,
   feedbackViewSchema,
   type FeedbackCategory,
-} from "@dachart/shared/api-types.js"
-import { type FeedbackView } from "@dachart/shared/feedback-view.js"
-import { getJson, postJson } from "../api/http-client"
-import { i18n } from "../i18n"
-import { useAuthStore } from "./auth-store"
+} from '@dachart/shared/api-types.js'
+import { type FeedbackView } from '@dachart/shared/feedback-view.js'
+import { getJson, postJson } from '../api/http-client'
+import { i18n } from '../i18n'
+import { useAuthStore } from './auth-store'
 
-export const useFeedbackStore = defineStore("feedback", () => {
+export const useFeedbackStore = defineStore('feedback', () => {
   const _busy = ref(false)
   const _error = ref<string | undefined>(undefined)
   const _inbox = ref<readonly FeedbackView[]>([])
@@ -41,7 +41,7 @@ export const useFeedbackStore = defineStore("feedback", () => {
     const auth = useAuthStore()
     const token = auth.accessToken
     const result = await postJson(
-      "/feedback",
+      '/feedback',
       token === undefined ? { category, message, email } : { category, message },
       feedbackViewSchema,
       token,
@@ -58,12 +58,12 @@ export const useFeedbackStore = defineStore("feedback", () => {
     const auth = useAuthStore()
     const token = auth.accessToken
     if (token === undefined) {
-      _inboxError.value = i18n.global.t("feedback.inbox.signInRequired")
+      _inboxError.value = i18n.global.t('feedback.inbox.signInRequired')
       return
     }
     _inboxBusy.value = true
     _inboxError.value = undefined
-    const query = cursor === undefined ? "" : `?cursor=${encodeURIComponent(cursor)}`
+    const query = cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`
     const result = await getJson(`/feedback${query}`, feedbackListResponseSchema, token)
     _inboxBusy.value = false
     if (!result.ok) {

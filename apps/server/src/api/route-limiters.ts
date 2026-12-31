@@ -1,4 +1,4 @@
-import { type FixedWindowRateLimiter } from "../rate-limit.js"
+import { type FixedWindowRateLimiter } from '../rate-limit.js'
 
 /** The two per-endpoint rate limiters. They are constructed once by
  * the composition root (their windows are process state) and shared

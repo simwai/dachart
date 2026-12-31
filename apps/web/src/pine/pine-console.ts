@@ -1,12 +1,12 @@
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 
-import { type PineConsoleModel } from "./pine-console-model.js"
+import { type PineConsoleModel } from './pine-console-model.js'
 
-import { type PineConsoleEntry } from "./pine-console-entry.js"
+import { type PineConsoleEntry } from './pine-console-entry.js'
 
-export type PineConsoleKind = "compile" | "runtime" | "log"
+export type PineConsoleKind = 'compile' | 'runtime' | 'log'
 
-export type PineConsoleLevel = "error" | "warning" | "info"
+export type PineConsoleLevel = 'error' | 'warning' | 'info'
 
 /**
  * Entries the console renders at most. The runner already caps a
@@ -21,14 +21,14 @@ export function buildConsoleModel(result: PineRunResult): PineConsoleModel {
   const runLevel: PineConsoleEntry[] = []
   for (const error of result.errors) {
     const entry: PineConsoleEntry = {
-      kind: error.phase === "runtime" ? "runtime" : "compile",
+      kind: error.phase === 'runtime' ? 'runtime' : 'compile',
       level: error.severity,
       message: error.message,
       ...(error.line !== undefined ? { line: error.line } : {}),
       ...(error.col !== undefined ? { col: error.col } : {}),
       ...(error.bar !== undefined ? { bar: error.bar } : {}),
     }
-    if (entry.kind === "compile") {
+    if (entry.kind === 'compile') {
       compile.push(entry)
     } else {
       runLevel.push(entry)
@@ -36,7 +36,7 @@ export function buildConsoleModel(result: PineRunResult): PineConsoleModel {
   }
   for (const entry of result.logs) {
     runLevel.push({
-      kind: "log",
+      kind: 'log',
       level: entry.level,
       message: entry.message,
       bar: entry.bar,
@@ -52,8 +52,8 @@ export function buildConsoleModel(result: PineRunResult): PineConsoleModel {
   // not compiler output, so they sit with the run's entries, ahead of
   // the bar-ordered ones: they describe the run as a whole.
   const hostWarnings: PineConsoleEntry[] = result.warnings.map((message) => ({
-    kind: "runtime",
-    level: "warning",
+    kind: 'runtime',
+    level: 'warning',
     message,
   }))
   const all = [...compile, ...hostWarnings, ...runLevel]
@@ -61,7 +61,7 @@ export function buildConsoleModel(result: PineRunResult): PineConsoleModel {
   return {
     entries,
     truncated: all.length - entries.length,
-    errorCount: entries.filter((entry) => entry.level === "error").length,
-    warningCount: entries.filter((entry) => entry.level === "warning").length,
+    errorCount: entries.filter((entry) => entry.level === 'error').length,
+    warningCount: entries.filter((entry) => entry.level === 'warning').length,
   }
 }

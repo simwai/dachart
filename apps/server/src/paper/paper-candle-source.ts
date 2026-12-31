@@ -1,6 +1,6 @@
-import { type CandleSource } from "@dachart/shared/candle-schemas.js"
-import { type Candle } from "@dachart/shared/candle.js"
-import { type Result } from "super-result"
+import { type CandleSource } from '@dachart/shared/candle-schemas.js'
+import { type Candle } from '@dachart/shared/candle.js'
+import { type Result } from 'super-result'
 
 export interface PaperCandleSource {
   cryptoHistory(

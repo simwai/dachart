@@ -5,20 +5,20 @@
 // so a guest record and a server record are interchangeable -- the
 // migration on sign-in relies on exactly that.
 
-import { from } from "super-result"
-import { z } from "zod"
+import { from } from 'super-result'
+import { z } from 'zod'
 import {
   layoutViewSchema,
   scriptViewSchema,
   watchlistItemViewSchema,
-} from "@dachart/shared/api-types.js"
-import { type LayoutView } from "@dachart/shared/layout-view.js"
-import { type ScriptView } from "@dachart/shared/script-view.js"
-import { type WatchlistItemView } from "@dachart/shared/watchlist-item-view.js"
-import { drawingSchema, type Drawing } from "@dachart/shared/drawing.js"
-import { type GuestWorkspace } from "./guest-workspace"
+} from '@dachart/shared/api-types.js'
+import { type LayoutView } from '@dachart/shared/layout-view.js'
+import { type ScriptView } from '@dachart/shared/script-view.js'
+import { type WatchlistItemView } from '@dachart/shared/watchlist-item-view.js'
+import { drawingSchema, type Drawing } from '@dachart/shared/drawing.js'
+import { type GuestWorkspace } from './guest-workspace'
 
-const STORAGE_KEY = "dachart.guest.workspace.v1"
+const STORAGE_KEY = 'dachart.guest.workspace.v1'
 
 // A corrupt collection degrades to empty instead of discarding the
 // rest of the workspace with it (the breakpoint map's rule).

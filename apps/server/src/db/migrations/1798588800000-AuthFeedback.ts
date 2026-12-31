@@ -1,9 +1,9 @@
 // Forward-only: never edit this migration after it has been applied --
 // deployed databases have already run it.
-import type { MigrationInterface, QueryRunner } from "typeorm"
+import type { MigrationInterface, QueryRunner } from 'typeorm'
 
 export class AuthFeedback1798588800000 implements MigrationInterface {
-  name = "AuthFeedback1798588800000"
+  name = 'AuthFeedback1798588800000'
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

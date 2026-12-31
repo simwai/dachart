@@ -10,10 +10,10 @@ import {
   type LineData,
   type UTCTimestamp,
   type WhitespaceData,
-} from "lightweight-charts"
-import { onMounted, onUnmounted, ref, watch } from "vue"
+} from 'lightweight-charts'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../chart-theme'
 
 export interface LineChartSeries {
   readonly name: string
@@ -28,11 +28,11 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), { height: 180 })
 
-const FALLBACK_COLORS: readonly string[] = ["#9a8ac6", "#5ca89d", "#c58b93", "#7d9fc4", "#c4a97d"]
+const FALLBACK_COLORS: readonly string[] = ['#9a8ac6', '#5ca89d', '#c58b93', '#7d9fc4', '#c4a97d']
 
 const container = ref<HTMLDivElement | undefined>(undefined)
 let _chart: IChartApi | undefined
-let _seriesApis: ISeriesApi<"Line">[] = []
+let _seriesApis: ISeriesApi<'Line'>[] = []
 let _resizeObserver: ResizeObserver | undefined
 
 function applyAll(): void {
@@ -48,7 +48,7 @@ function applyAll(): void {
       continue
     }
     const api = _chart.addSeries(LineSeries, {
-      color: entry.color ?? FALLBACK_COLORS[index % FALLBACK_COLORS.length] ?? "#9a8ac6",
+      color: entry.color ?? FALLBACK_COLORS[index % FALLBACK_COLORS.length] ?? '#9a8ac6',
       lineWidth: 2,
       priceLineVisible: false,
       lastValueVisible: true,

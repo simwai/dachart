@@ -1,4 +1,4 @@
-import { type TagBox } from "./tag-box.js"
+import { type TagBox } from './tag-box.js'
 
 /** One trade marker as its two separately placed parts. */
 export interface MarkerParts {

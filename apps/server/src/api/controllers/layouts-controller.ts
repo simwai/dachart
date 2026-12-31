@@ -1,33 +1,33 @@
-import { err, ok } from "super-result"
-import { type Result } from "super-result"
-import { type LayoutListResponse } from "@dachart/shared/api-types.js"
-import { type DrawingsResponse } from "@dachart/shared/drawings-response.js"
-import { type ShareLinkView } from "@dachart/shared/share-link-view.js"
-import { publishShareSnapshotRequestSchema } from "@dachart/shared/share.js"
-import { HttpProblem } from "../../http-problem.js"
-import { jsonResponse, notFoundProblem } from "../http-problem.js"
+import { err, ok } from 'super-result'
+import { type Result } from 'super-result'
+import { type LayoutListResponse } from '@dachart/shared/api-types.js'
+import { type DrawingsResponse } from '@dachart/shared/drawings-response.js'
+import { type ShareLinkView } from '@dachart/shared/share-link-view.js'
+import { publishShareSnapshotRequestSchema } from '@dachart/shared/share.js'
+import { HttpProblem } from '../../http-problem.js'
+import { jsonResponse, notFoundProblem } from '../http-problem.js'
 import {
   MAX_DRAWINGS_BODY_BYTES,
   MAX_LAYOUT_BODY_BYTES,
   MAX_SNAPSHOT_BODY_BYTES,
   readSaveDrawingsRequest,
   readSaveLayoutRequest,
-} from "../request-readers.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
-import { Delete } from "../routing/delete.js"
-import { Get } from "../routing/get.js"
-import { Post } from "../routing/post.js"
-import { Put } from "../routing/put.js"
-import { drawingsToWire, layoutToWire, pageToWire, shareLinkToWire } from "../wire-mappers.js"
+} from '../request-readers.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
+import { Delete } from '../routing/delete.js'
+import { Get } from '../routing/get.js'
+import { Post } from '../routing/post.js'
+import { Put } from '../routing/put.js'
+import { drawingsToWire, layoutToWire, pageToWire, shareLinkToWire } from '../wire-mappers.js'
 
 export class LayoutsController {
-  @Get("/api/v1/layouts/:id/drawings", { auth: "caller" })
+  @Get('/api/v1/layouts/:id/drawings', { auth: 'caller' })
   async drawingsGet(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const layoutId = route.pathId("id")
+    const layoutId = route.pathId('id')
     if (layoutId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -44,12 +44,12 @@ export class LayoutsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Put("/api/v1/layouts/:id/drawings", { auth: "user", bodyLimit: MAX_DRAWINGS_BODY_BYTES })
+  @Put('/api/v1/layouts/:id/drawings', { auth: 'user', bodyLimit: MAX_DRAWINGS_BODY_BYTES })
   async drawingsPut(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const layoutId = route.pathId("id")
+    const layoutId = route.pathId('id')
     if (layoutId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -77,12 +77,12 @@ export class LayoutsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Delete("/api/v1/layouts/:id", { auth: "user" })
+  @Delete('/api/v1/layouts/:id', { auth: 'user' })
   async layoutDelete(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const layoutId = route.pathId("id")
+    const layoutId = route.pathId('id')
     if (layoutId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -98,9 +98,9 @@ export class LayoutsController {
     return ok(new Response(null, { status: 204 }))
   }
 
-  @Put("/api/v1/layouts/:id", { auth: "user", bodyLimit: MAX_LAYOUT_BODY_BYTES })
+  @Put('/api/v1/layouts/:id', { auth: 'user', bodyLimit: MAX_LAYOUT_BODY_BYTES })
   async layoutPut(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
-    const layoutId = route.pathId("id")
+    const layoutId = route.pathId('id')
     if (layoutId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -131,7 +131,7 @@ export class LayoutsController {
     return ok(jsonResponse(200, layoutToWire(result.value)))
   }
 
-  @Get("/api/v1/layouts", { auth: "caller" })
+  @Get('/api/v1/layouts', { auth: 'caller' })
   async layoutsGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const callerResult = await route.caller()
     if (!callerResult.ok) {
@@ -149,7 +149,7 @@ export class LayoutsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Post("/api/v1/layouts", { auth: "user", bodyLimit: MAX_LAYOUT_BODY_BYTES })
+  @Post('/api/v1/layouts', { auth: 'user', bodyLimit: MAX_LAYOUT_BODY_BYTES })
   async layoutsPost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -176,13 +176,13 @@ export class LayoutsController {
     return ok(jsonResponse(201, layoutToWire(result.value)))
   }
 
-  @Delete("/api/v1/layouts/:id/shares/:shareId", { auth: "user" })
+  @Delete('/api/v1/layouts/:id/shares/:shareId', { auth: 'user' })
   async shareDelete(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const layoutId = route.pathId("id")
-    const shareId = route.pathId("shareId")
+    const layoutId = route.pathId('id')
+    const shareId = route.pathId('shareId')
     if (layoutId === undefined || shareId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -199,9 +199,9 @@ export class LayoutsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Get("/api/v1/layouts/:id/shares", { auth: "user" })
+  @Get('/api/v1/layouts/:id/shares', { auth: 'user' })
   async sharesGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
-    const layoutId = route.pathId("id")
+    const layoutId = route.pathId('id')
     if (layoutId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -221,12 +221,12 @@ export class LayoutsController {
     )
   }
 
-  @Put("/api/v1/layouts/:id/share-snapshot", { auth: "user", bodyLimit: MAX_SNAPSHOT_BODY_BYTES })
+  @Put('/api/v1/layouts/:id/share-snapshot', { auth: 'user', bodyLimit: MAX_SNAPSHOT_BODY_BYTES })
   async shareSnapshotPut(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const layoutId = route.pathId("id")
+    const layoutId = route.pathId('id')
     if (layoutId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -245,8 +245,8 @@ export class LayoutsController {
       return err(
         new HttpProblem(
           400,
-          "Invalid Snapshot",
-          "The snapshot does not match the share snapshot contract.",
+          'Invalid Snapshot',
+          'The snapshot does not match the share snapshot contract.',
         ),
       )
     }
@@ -260,9 +260,9 @@ export class LayoutsController {
   // Share management is session-only, like layout deletion: an API
   // token that can read a layout must not be able to publish it to the
   // open web.
-  @Post("/api/v1/layouts/:id/shares", { auth: "user" })
+  @Post('/api/v1/layouts/:id/shares', { auth: 'user' })
   async sharesPost(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
-    const layoutId = route.pathId("id")
+    const layoutId = route.pathId('id')
     if (layoutId === undefined) {
       return err(notFoundProblem(route.context))
     }

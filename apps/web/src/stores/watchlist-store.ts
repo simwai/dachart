@@ -2,22 +2,22 @@
 // changes what the panel shows (no optimistic updates). A guest's
 // watchlist lives in the local guest workspace instead, with the same
 // view shape, so the panel cannot tell the two apart.
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
-import { watchlistItemViewSchema, watchlistResponseSchema } from "@dachart/shared/api-types.js"
-import { type WatchlistItemView } from "@dachart/shared/watchlist-item-view.js"
-import type { SymbolRef } from "@dachart/shared/candle-schemas.js"
-import { deleteJson, getJson, postJson } from "../api/http-client"
+import { watchlistItemViewSchema, watchlistResponseSchema } from '@dachart/shared/api-types.js'
+import { type WatchlistItemView } from '@dachart/shared/watchlist-item-view.js'
+import type { SymbolRef } from '@dachart/shared/candle-schemas.js'
+import { deleteJson, getJson, postJson } from '../api/http-client'
 import {
   addGuestWatchlistItem,
   guestTimestamp,
   loadGuestWorkspace,
   newGuestId,
   removeGuestWatchlistItem,
-} from "../guest/guest-workspace-helpers"
+} from '../guest/guest-workspace-helpers'
 
-export const useWatchlistStore = defineStore("watchlist", () => {
+export const useWatchlistStore = defineStore('watchlist', () => {
   const _items = ref<readonly WatchlistItemView[]>([])
   const _error = ref<string | undefined>(undefined)
 
@@ -32,7 +32,7 @@ export const useWatchlistStore = defineStore("watchlist", () => {
       _items.value = loadGuestWorkspace().watchlist
       return
     }
-    const result = await getJson("/watchlist", watchlistResponseSchema, token)
+    const result = await getJson('/watchlist', watchlistResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -56,7 +56,7 @@ export const useWatchlistStore = defineStore("watchlist", () => {
     if (token === undefined) {
       return
     }
-    const result = await postJson("/watchlist", ref, watchlistItemViewSchema, token)
+    const result = await postJson('/watchlist', ref, watchlistItemViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return

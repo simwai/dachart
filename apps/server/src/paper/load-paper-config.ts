@@ -1,4 +1,4 @@
-import { z } from "zod"
+import { z } from 'zod'
 
 import {
   MAX_PAPER_INSTANCES_PER_USER,
@@ -6,11 +6,11 @@ import {
   MAX_RUNNING_PAPER_INSTANCES_PER_USER,
   PAPER_MAX_RUN_MS,
   PAPER_WARMUP_BARS,
-} from "@dachart/shared/paper.js"
+} from '@dachart/shared/paper.js'
 
-import { loadConfig } from "../config.js"
+import { loadConfig } from '../config.js'
 
-import { type PaperConfig } from "./paper-config.js"
+import { type PaperConfig } from './paper-config.js'
 
 const DEFAULT_PAPER_PORT = 8791
 const DEFAULT_TICK_MS = 30_000
@@ -43,37 +43,37 @@ export function loadPaperConfig(): PaperConfig {
   const server = loadConfig()
   return {
     server,
-    port: readPort(process.env["DACHART_PAPER_PORT"]),
-    dbUrl: process.env["DACHART_PAPER_DB_URL"] ?? "file:data/paper.db",
+    port: readPort(process.env['DACHART_PAPER_PORT']),
+    dbUrl: process.env['DACHART_PAPER_DB_URL'] ?? 'file:data/paper.db',
     tickMs: readPositiveInt(
-      process.env["DACHART_PAPER_TICK_MS"],
+      process.env['DACHART_PAPER_TICK_MS'],
       DEFAULT_TICK_MS,
-      "DACHART_PAPER_TICK_MS",
+      'DACHART_PAPER_TICK_MS',
     ),
     warmupBars: readPositiveInt(
-      process.env["DACHART_PAPER_WARMUP_BARS"],
+      process.env['DACHART_PAPER_WARMUP_BARS'],
       PAPER_WARMUP_BARS,
-      "DACHART_PAPER_WARMUP_BARS",
+      'DACHART_PAPER_WARMUP_BARS',
     ),
     maxRunMs: readPositiveInt(
-      process.env["DACHART_PAPER_MAX_RUN_MS"],
+      process.env['DACHART_PAPER_MAX_RUN_MS'],
       PAPER_MAX_RUN_MS,
-      "DACHART_PAPER_MAX_RUN_MS",
+      'DACHART_PAPER_MAX_RUN_MS',
     ),
     maxRunningPerUser: readPositiveInt(
-      process.env["DACHART_PAPER_MAX_RUNNING_PER_USER"],
+      process.env['DACHART_PAPER_MAX_RUNNING_PER_USER'],
       MAX_RUNNING_PAPER_INSTANCES_PER_USER,
-      "DACHART_PAPER_MAX_RUNNING_PER_USER",
+      'DACHART_PAPER_MAX_RUNNING_PER_USER',
     ),
     maxInstancesPerUser: readPositiveInt(
-      process.env["DACHART_PAPER_MAX_INSTANCES_PER_USER"],
+      process.env['DACHART_PAPER_MAX_INSTANCES_PER_USER'],
       MAX_PAPER_INSTANCES_PER_USER,
-      "DACHART_PAPER_MAX_INSTANCES_PER_USER",
+      'DACHART_PAPER_MAX_INSTANCES_PER_USER',
     ),
     maxRunningGlobal: readPositiveInt(
-      process.env["DACHART_PAPER_MAX_RUNNING_GLOBAL"],
+      process.env['DACHART_PAPER_MAX_RUNNING_GLOBAL'],
       MAX_RUNNING_PAPER_INSTANCES_GLOBAL,
-      "DACHART_PAPER_MAX_RUNNING_GLOBAL",
+      'DACHART_PAPER_MAX_RUNNING_GLOBAL',
     ),
   }
 }

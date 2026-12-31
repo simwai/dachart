@@ -1,5 +1,5 @@
-import { type InsiderTransaction } from "./insider-transaction.js"
-import { type InstitutionalHolder } from "./institutional-holder.js"
+import { type InsiderTransaction } from './insider-transaction.js'
+import { type InstitutionalHolder } from './institutional-holder.js'
 
 /**
  * The ownership payload as the adapter parsed it: every insider

@@ -1,10 +1,10 @@
-import { type ServerConfig } from "../server-config.js"
+import { type ServerConfig } from '../server-config.js'
 
-import { SmtpMailer } from "./smtp-mailer.js"
+import { SmtpMailer } from './smtp-mailer.js'
 
-import { LogMailer } from "./log-mailer.js"
+import { LogMailer } from './log-mailer.js'
 
-import { type Mailer } from "./mailer.js"
+import { type Mailer } from './mailer.js'
 
 /**
  * SMTP when a host and a sender address are configured, the log mailer
@@ -12,7 +12,7 @@ import { type Mailer } from "./mailer.js"
  * log mailer rather than sending from an invented address.
  */
 export function createMailer(config: ServerConfig): Mailer {
-  if (config.smtp !== undefined && config.mailFrom !== undefined && config.mailFrom !== "") {
+  if (config.smtp !== undefined && config.mailFrom !== undefined && config.mailFrom !== '') {
     return new SmtpMailer(config.smtp, config.mailFrom)
   }
   return new LogMailer()

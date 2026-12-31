@@ -1,27 +1,27 @@
-import { err, ok } from "super-result"
-import { type Result } from "super-result"
-import { type ResultDetailView } from "@dachart/shared/result-detail-view.js"
-import { type ResultSummaryView } from "@dachart/shared/result-summary-view.js"
-import { pushResultRequestSchema } from "@dachart/shared/results.js"
-import { HttpProblem } from "../../http-problem.js"
-import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import { MAX_RESULT_BODY_BYTES } from "../request-readers.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
-import { Delete } from "../routing/delete.js"
-import { Get } from "../routing/get.js"
-import { Post } from "../routing/post.js"
-import { pageToWire } from "../wire-mappers.js"
+import { err, ok } from 'super-result'
+import { type Result } from 'super-result'
+import { type ResultDetailView } from '@dachart/shared/result-detail-view.js'
+import { type ResultSummaryView } from '@dachart/shared/result-summary-view.js'
+import { pushResultRequestSchema } from '@dachart/shared/results.js'
+import { HttpProblem } from '../../http-problem.js'
+import { jsonResponse, notFoundProblem } from '../http-problem.js'
+import { MAX_RESULT_BODY_BYTES } from '../request-readers.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
+import { Delete } from '../routing/delete.js'
+import { Get } from '../routing/get.js'
+import { Post } from '../routing/post.js'
+import { pageToWire } from '../wire-mappers.js'
 
 export class ResultsController {
   // Deleting a result is a UI act: the MCP credential that wrote it
   // cannot remove it, so a compromised token cannot erase evidence.
-  @Delete("/api/v1/results/:id", { auth: "user" })
+  @Delete('/api/v1/results/:id', { auth: 'user' })
   async resultDelete(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const resultId = route.pathId("id")
+    const resultId = route.pathId('id')
     if (resultId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -37,9 +37,9 @@ export class ResultsController {
     return ok(new Response(null, { status: 204 }))
   }
 
-  @Get("/api/v1/results/:id", { auth: "caller" })
+  @Get('/api/v1/results/:id', { auth: 'caller' })
   async resultGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
-    const resultId = route.pathId("id")
+    const resultId = route.pathId('id')
     if (resultId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -57,7 +57,7 @@ export class ResultsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Get("/api/v1/results", { auth: "caller" })
+  @Get('/api/v1/results', { auth: 'caller' })
   async resultsGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const callerResult = await route.caller()
     if (!callerResult.ok) {
@@ -79,7 +79,7 @@ export class ResultsController {
     )
   }
 
-  @Post("/api/v1/results", { auth: "caller", bodyLimit: MAX_RESULT_BODY_BYTES })
+  @Post('/api/v1/results', { auth: 'caller', bodyLimit: MAX_RESULT_BODY_BYTES })
   async resultsPost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -100,8 +100,8 @@ export class ResultsController {
       return err(
         new HttpProblem(
           400,
-          "Invalid Result Package",
-          "The package does not match the result contract (fidelityLabel and fillModel are required).",
+          'Invalid Result Package',
+          'The package does not match the result contract (fidelityLabel and fillModel are required).',
         ),
       )
     }

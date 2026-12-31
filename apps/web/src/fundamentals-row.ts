@@ -1,4 +1,4 @@
-import { type FundamentalsRowKey } from "./fundamentals"
+import { type FundamentalsRowKey } from './fundamentals'
 
 export interface FundamentalsRow {
   readonly key: FundamentalsRowKey

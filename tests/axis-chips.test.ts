@@ -1,14 +1,14 @@
-import { describe, expect, it } from "vitest"
-import type { IChartApi } from "lightweight-charts"
+import { describe, expect, it } from 'vitest'
+import type { IChartApi } from 'lightweight-charts'
 
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineSeriesView } from "../packages/shared/src/pine-series-view.js"
-import { chipTextColor, layoutAxisChips } from "../apps/web/src/pine/axis-chips.js"
-import { PlotSeriesManager } from "../apps/web/src/pine/plot-series-manager.js"
-import type { SeriesScaleAssignment } from "../apps/web/src/pine/series-scale-assignment.js"
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineSeriesView } from '../packages/shared/src/pine-series-view.js'
+import { chipTextColor, layoutAxisChips } from '../apps/web/src/pine/axis-chips.js'
+import { PlotSeriesManager } from '../apps/web/src/pine/plot-series-manager.js'
+import type { SeriesScaleAssignment } from '../apps/web/src/pine/series-scale-assignment.js'
 
-describe("layoutAxisChips", () => {
-  it("fans five clustered last values into non-overlapping chips inside the pane", () => {
+describe('layoutAxisChips', () => {
+  it('fans five clustered last values into non-overlapping chips inside the pane', () => {
     // The CM_MacD failure: five plots whose last values sit within a
     // few px of each other. The native chips painted them over one
     // another; the layout must keep every chip visible, separated
@@ -33,10 +33,10 @@ describe("layoutAxisChips", () => {
   })
 })
 
-describe("chipTextColor", () => {
-  it("puts dark text on light chips and light text on dark chips", () => {
-    expect(chipTextColor("#f5d90a")).toBe("#131722")
-    expect(chipTextColor("#1f4e79")).toBe("#ffffff")
+describe('chipTextColor', () => {
+  it('puts dark text on light chips and light text on dark chips', () => {
+    expect(chipTextColor('#f5d90a')).toBe('#131722')
+    expect(chipTextColor('#1f4e79')).toBe('#ffffff')
   })
 })
 
@@ -75,32 +75,32 @@ function lineView(id: string, lastValue: number): PineSeriesView {
   return {
     id,
     title: id,
-    type: "line",
-    pane: "panel",
+    type: 'line',
+    pane: 'panel',
     data: [{ value: lastValue - 1 }, { value: lastValue - 0.5 }, { value: lastValue }],
   }
 }
 
 const OWNER: SeriesScaleAssignment = {
-  priceScaleId: "right",
+  priceScaleId: 'right',
   followsPaneSide: false,
   lastValueVisible: true,
   excludeFromAutoscale: false,
 }
 
 const FOREIGN: SeriesScaleAssignment = {
-  priceScaleId: "right",
+  priceScaleId: 'right',
   followsPaneSide: false,
   lastValueVisible: false,
   excludeFromAutoscale: true,
 }
 
-describe("PlotSeriesManager custom axis chips", () => {
+describe('PlotSeriesManager custom axis chips', () => {
   // The screenshot's five CM_MacD last values, plus one foreign plot
   // that never earns a chip.
   const lastValues = [884.85, 74.41, 0, -87.7, -162.11]
   const views = lastValues.map((value, index) => lineView(`plot-${index}`, value))
-  const foreign = lineView("foreign", 42)
+  const foreign = lineView('foreign', 42)
   const assignments = new Map<PineSeriesView, SeriesScaleAssignment>([
     ...views.map((view) => [view, OWNER] as const),
     [foreign, FOREIGN] as const,
@@ -112,23 +112,23 @@ describe("PlotSeriesManager custom axis chips", () => {
     const result = manager.setSeries([...views, foreign], CANDLES, assignments)
 
     expect(created).toHaveLength(6)
-    expect(created.every((entry) => entry.options["lastValueVisible"] === false)).toBe(true)
+    expect(created.every((entry) => entry.options['lastValueVisible'] === false)).toBe(true)
     expect(result.axisChips.map((chip) => chip.value)).toEqual(lastValues)
     expect(result.axisChips.map((chip) => chip.color)).toEqual([
-      "#9a8ac6",
-      "#5ca89d",
-      "#c58b93",
-      "#8fa3c7",
-      "#b5a642",
+      '#9a8ac6',
+      '#5ca89d',
+      '#c58b93',
+      '#8fa3c7',
+      '#b5a642',
     ])
   })
 
-  it("keeps the native chips and reports no custom chips outside the sub-pane mode", () => {
+  it('keeps the native chips and reports no custom chips outside the sub-pane mode', () => {
     const { chart, created } = fakeChart()
     const manager = new PlotSeriesManager(chart, () => undefined)
     const result = manager.setSeries(views, CANDLES, assignments)
 
-    expect(created.every((entry) => entry.options["lastValueVisible"] === true)).toBe(true)
+    expect(created.every((entry) => entry.options['lastValueVisible'] === true)).toBe(true)
     expect(result.axisChips).toEqual([])
   })
 })

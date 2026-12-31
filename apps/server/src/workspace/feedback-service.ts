@@ -1,33 +1,33 @@
-import { inject, injectable } from "tsyringe"
-import { DATABASE } from "../composition-tokens.js"
-import { err, ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
 
-import { LessThan, type FindOptionsWhere, type Repository } from "typeorm"
+import { LessThan, type FindOptionsWhere, type Repository } from 'typeorm'
 
-import type { FeedbackCategory } from "@dachart/shared/api-types.js"
+import type { FeedbackCategory } from '@dachart/shared/api-types.js'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
 
-import { FeedbackEntity } from "../db/feedback-entity.js"
+import { FeedbackEntity } from '../db/feedback-entity.js'
 
-import { UserEntity } from "../db/user-entity.js"
+import { UserEntity } from '../db/user-entity.js'
 
-import { HttpProblem } from "../http-problem.js"
+import { HttpProblem } from '../http-problem.js'
 
-import { cutPage } from "./pagination.js"
-import { type Page } from "./page.js"
-import { type PageRequest } from "./page-request.js"
+import { cutPage } from './pagination.js'
+import { type Page } from './page.js'
+import { type PageRequest } from './page-request.js'
 
-import { type SubmitFeedbackInput } from "./submit-feedback-input.js"
+import { type SubmitFeedbackInput } from './submit-feedback-input.js'
 
-import { type FeedbackRecord } from "./feedback-record.js"
+import { type FeedbackRecord } from './feedback-record.js'
 
 export const MAX_FEEDBACK_MESSAGE_LENGTH = 4000
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function toCategory(raw: string): FeedbackCategory {
-  return raw === "bug" || raw === "idea" ? raw : "other"
+  return raw === 'bug' || raw === 'idea' ? raw : 'other'
 }
 
 @injectable()
@@ -44,7 +44,7 @@ export class FeedbackService {
       return err(
         new HttpProblem(
           400,
-          "Invalid Feedback",
+          'Invalid Feedback',
           `The message must be between 1 and ${MAX_FEEDBACK_MESSAGE_LENGTH} characters.`,
         ),
       )
@@ -55,12 +55,12 @@ export class FeedbackService {
         .getRepository(UserEntity)
         .findOne({ where: { id: input.userId }, select: { id: true, email: true } })
       if (!user) {
-        return err(new HttpProblem(401, "Unknown User", "The token's account no longer exists."))
+        return err(new HttpProblem(401, 'Unknown User', "The token's account no longer exists."))
       }
       email = user.email
-    } else if (input.email !== undefined && input.email !== "") {
+    } else if (input.email !== undefined && input.email !== '') {
       if (!EMAIL_PATTERN.test(input.email)) {
-        return err(new HttpProblem(400, "Invalid Email", "The email address is not well-formed."))
+        return err(new HttpProblem(400, 'Invalid Email', 'The email address is not well-formed.'))
       }
       email = input.email
     }
@@ -72,7 +72,7 @@ export class FeedbackService {
       createdAt: epochSecondsNow(),
     })
     if (!row) {
-      return err(new HttpProblem(500, "Feedback Not Saved", "The feedback could not be stored."))
+      return err(new HttpProblem(500, 'Feedback Not Saved', 'The feedback could not be stored.'))
     }
     return ok({
       id: row.id,
@@ -91,7 +91,7 @@ export class FeedbackService {
     }
     const rows = await this._items().find({
       where,
-      order: { id: "DESC" },
+      order: { id: 'DESC' },
       take: page.limit + 1,
     })
     const cut = cutPage(rows, page.limit)

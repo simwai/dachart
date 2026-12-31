@@ -17,7 +17,7 @@ services:
     volumes:
       - dachart-data:/app/data
     expose:
-      - "8787"
+      - '8787'
     healthcheck:
       test:
         - CMD
@@ -35,7 +35,7 @@ services:
       context: .
       target: web
     ports:
-      - "${DACHART_WEB_PORT:-8080}:80"
+      - '${DACHART_WEB_PORT:-8080}:80'
     depends_on:
       app:
         condition: service_healthy
@@ -47,17 +47,17 @@ services:
     build:
       context: .
       target: app
-    command: ["node", "dist-server/server/paper/paper-main.js"]
+    command: ['node', 'dist-server/server/paper/paper-main.js']
     env_file:
       - .env
     environment:
       DACHART_DB_URL: file:/app/data/dachart.db
-      DACHART_PAPER_PORT: "8791"
+      DACHART_PAPER_PORT: '8791'
       DACHART_PAPER_DB_URL: file:/app/data/paper.db
     volumes:
       - dachart-data:/app/data
     expose:
-      - "8791"
+      - '8791'
     healthcheck:
       test:
         - CMD

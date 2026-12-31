@@ -9,7 +9,7 @@
  * from the layout the panel was designed on.
  */
 
-import { type AnchoredPanelPlacement } from "./anchored-panel-placement"
+import { type AnchoredPanelPlacement } from './anchored-panel-placement'
 
 /**
  * The horizontal distance (px) an end-anchored panel must move from

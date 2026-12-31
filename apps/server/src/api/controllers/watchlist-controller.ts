@@ -1,23 +1,23 @@
-import { err, ok } from "super-result"
-import { type Result } from "super-result"
-import { addWatchlistItemRequestSchema } from "@dachart/shared/api-types.js"
-import { type WatchlistResponse } from "@dachart/shared/api-types.js"
-import { HttpProblem } from "../../http-problem.js"
-import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
-import { Delete } from "../routing/delete.js"
-import { Get } from "../routing/get.js"
-import { Post } from "../routing/post.js"
-import { pageToWire, watchlistItemToWire } from "../wire-mappers.js"
+import { err, ok } from 'super-result'
+import { type Result } from 'super-result'
+import { addWatchlistItemRequestSchema } from '@dachart/shared/api-types.js'
+import { type WatchlistResponse } from '@dachart/shared/api-types.js'
+import { HttpProblem } from '../../http-problem.js'
+import { jsonResponse, notFoundProblem } from '../http-problem.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
+import { Delete } from '../routing/delete.js'
+import { Get } from '../routing/get.js'
+import { Post } from '../routing/post.js'
+import { pageToWire, watchlistItemToWire } from '../wire-mappers.js'
 
 export class WatchlistController {
-  @Delete("/api/v1/watchlist/:id", { auth: "user" })
+  @Delete('/api/v1/watchlist/:id', { auth: 'user' })
   async watchlistDelete(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const watchlistId = route.pathId("id")
+    const watchlistId = route.pathId('id')
     if (watchlistId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -33,7 +33,7 @@ export class WatchlistController {
     return ok(new Response(null, { status: 204 }))
   }
 
-  @Get("/api/v1/watchlist", { auth: "caller" })
+  @Get('/api/v1/watchlist', { auth: 'caller' })
   async watchlistGet(
     ctx: RouteContext,
     route: RouteRequest,
@@ -54,7 +54,7 @@ export class WatchlistController {
     return ok(jsonResponse(200, body))
   }
 
-  @Post("/api/v1/watchlist", { auth: "user" })
+  @Post('/api/v1/watchlist', { auth: 'user' })
   async watchlistPost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -74,8 +74,8 @@ export class WatchlistController {
       return err(
         new HttpProblem(
           400,
-          "Invalid Body",
-          "Expected a JSON object with a valid symbolId and source.",
+          'Invalid Body',
+          'Expected a JSON object with a valid symbolId and source.',
         ),
       )
     }

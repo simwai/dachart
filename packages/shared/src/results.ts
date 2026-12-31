@@ -3,13 +3,13 @@
 // equity curve, every trade, parameters) and two honesty fields -- the
 // fidelity label and the fill model -- are required, because a number
 // without them is not comparable to any other number in this workspace.
-import { z } from "zod"
+import { z } from 'zod'
 
-import { candleSourceSchema, SYMBOL_ID_PATTERN } from "./candle-schemas.js"
+import { candleSourceSchema, SYMBOL_ID_PATTERN } from './candle-schemas.js'
 
-import { drawingSchema, type Drawing } from "./drawing.js"
+import { drawingSchema, type Drawing } from './drawing.js'
 
-import { chartTypeSchema, MAX_PANES } from "./layout.js"
+import { chartTypeSchema, MAX_PANES } from './layout.js'
 
 export const MAX_RESULT_TITLE_LENGTH = 120
 
@@ -19,14 +19,14 @@ export const MAX_EQUITY_POINTS = 20_000
 
 export const MAX_SERIES_POINTS = 20_000
 
-export const runKindSchema = z.enum(["backtest", "forward", "test"])
+export const runKindSchema = z.enum(['backtest', 'forward', 'test'])
 
 export type RunKind = z.infer<typeof runKindSchema>
 
 export const resultTradeSchema = z.object({
   id: z.string().max(64).optional(),
   symbolId: z.string().regex(SYMBOL_ID_PATTERN),
-  direction: z.enum(["long", "short"]),
+  direction: z.enum(['long', 'short']),
   entryTimeMs: z.number().int().min(0),
   exitTimeMs: z.number().int().min(0),
   entryPrice: z.number(),
@@ -96,7 +96,7 @@ export const equityPointSchema = z.object({
 
 export type EquityPoint = z.infer<typeof equityPointSchema>
 
-export const equityUnitSchema = z.enum(["R", "cents"])
+export const equityUnitSchema = z.enum(['R', 'cents'])
 
 export type EquityUnit = z.infer<typeof equityUnitSchema>
 
@@ -110,10 +110,10 @@ export const pushResultRequestSchema = z.object({
   fillModel: z.string().min(1).max(60),
   /** The universe the run traded (e.g. "PIT-50"); absent on older packages. */
   universe: z.string().min(1).max(60).optional(),
-  runKind: runKindSchema.default("backtest"),
+  runKind: runKindSchema.default('backtest'),
   parameters: z.record(z.string(), resultParameterValueSchema).default({}),
   metrics: resultMetricsSchema,
-  equityUnit: equityUnitSchema.default("R"),
+  equityUnit: equityUnitSchema.default('R'),
   equityCurve: z.array(equityPointSchema).max(MAX_EQUITY_POINTS).default([]),
   trades: z.array(resultTradeSchema).max(MAX_RESULT_TRADES).default([]),
 })
@@ -175,12 +175,12 @@ export const seriesMarkerSchema = z.object({
   value: z.number().optional(),
   text: z.string().max(40).optional(),
   color: z.string().regex(COLOR_PATTERN).optional(),
-  position: z.enum(["above", "below", "in"]).default("above"),
+  position: z.enum(['above', 'below', 'in']).default('above'),
 })
 
 export type SeriesMarker = z.infer<typeof seriesMarkerSchema>
 
-export const seriesPlacementSchema = z.enum(["overlay", "panel"])
+export const seriesPlacementSchema = z.enum(['overlay', 'panel'])
 
 export type SeriesPlacement = z.infer<typeof seriesPlacementSchema>
 
@@ -190,7 +190,7 @@ export const pushSeriesRequestSchema = z
     symbolId: z.string().regex(SYMBOL_ID_PATTERN),
     source: candleSourceSchema,
     timeframe: z.string().min(1).max(8),
-    placement: seriesPlacementSchema.default("overlay"),
+    placement: seriesPlacementSchema.default('overlay'),
     /** The result run this plot belongs to, when it belongs to one. */
     resultId: z.string().optional(),
     lines: z.array(seriesLineSchema).max(20).default([]),
@@ -200,9 +200,9 @@ export const pushSeriesRequestSchema = z
   .superRefine((plot, ctx) => {
     if (plot.lines.length === 0 && plot.bands.length === 0 && plot.markers.length === 0) {
       ctx.addIssue({
-        code: "custom",
-        message: "A series plot needs at least one line, band or marker.",
-        path: ["lines"],
+        code: 'custom',
+        message: 'A series plot needs at least one line, band or marker.',
+        path: ['lines'],
       })
     }
   })
@@ -278,7 +278,7 @@ export const mcpLayoutPaneSpecSchema = z.object({
   symbolId: z.string().regex(SYMBOL_ID_PATTERN),
   source: candleSourceSchema,
   timeframe: z.string().min(1).max(8),
-  chartType: chartTypeSchema.default("candles"),
+  chartType: chartTypeSchema.default('candles'),
 })
 
 export type McpLayoutPaneSpec = z.infer<typeof mcpLayoutPaneSpecSchema>
@@ -309,9 +309,9 @@ export const addIndicatorRequestSchema = z
   .superRefine((request, ctx) => {
     if ((request.scriptId === undefined) === (request.scriptName === undefined)) {
       ctx.addIssue({
-        code: "custom",
-        message: "Pass exactly one of scriptId or scriptName.",
-        path: ["scriptId"],
+        code: 'custom',
+        message: 'Pass exactly one of scriptId or scriptName.',
+        path: ['scriptId'],
       })
     }
   })
@@ -357,7 +357,7 @@ export const mcpStudyViewSchema = z.object({
   id: z.string(),
   name: z.string(),
   scriptId: z.string().nullable(),
-  placement: z.enum(["overlay", "panel"]).nullable(),
+  placement: z.enum(['overlay', 'panel']).nullable(),
   inputs: z.record(z.string(), inputOverrideValueSchema),
   declaredInputs: z.array(declaredInputViewSchema),
   analysisError: z.string().optional(),

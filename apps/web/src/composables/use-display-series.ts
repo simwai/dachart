@@ -1,22 +1,22 @@
-import { computed, ref, watch, type Ref } from "vue"
+import { computed, ref, watch, type Ref } from 'vue'
 
-import type { Candle } from "@dachart/shared/candle.js"
+import type { Candle } from '@dachart/shared/candle.js'
 
-import type { PaneState } from "@dachart/shared/layout.js"
+import type { PaneState } from '@dachart/shared/layout.js'
 
-import { useMarketStore } from "../stores/market-store.js"
+import { useMarketStore } from '../stores/market-store.js'
 
-import { useReplayStore } from "../stores/replay-store.js"
+import { useReplayStore } from '../stores/replay-store.js'
 
-import type { HoverBar } from "../components/candle-chart.vue"
+import type { HoverBar } from '../components/candle-chart.vue'
 
-import { truncateCandles } from "../pine/replay.js"
+import { truncateCandles } from '../pine/replay.js'
 
-import { toHeikinAshi } from "@dachart/shared/heikin-ashi.js"
+import { toHeikinAshi } from '@dachart/shared/heikin-ashi.js'
 
-import { buildRenkoBricks, defaultRenkoBoxSize } from "@dachart/shared/renko.js"
+import { buildRenkoBricks, defaultRenkoBoxSize } from '@dachart/shared/renko.js'
 
-import { type DisplaySeries } from "./display-series"
+import { type DisplaySeries } from './display-series'
 
 export function useDisplaySeries(options: {
   pane: () => PaneState
@@ -42,25 +42,25 @@ export function useDisplaySeries(options: {
   // they build from their own bars. Display only (D3/D4): studies,
   // tester and alerts keep the raw series regardless.
   const renkoBase = computed<readonly Candle[]>(() => {
-    if (pane().chartType !== "renko") {
+    if (pane().chartType !== 'renko') {
       return []
     }
-    if (pane().source === "yahoo" || pane().timeframe === "1m") {
+    if (pane().source === 'yahoo' || pane().timeframe === '1m') {
       return raw.value
     }
-    const finest = market.seriesFor({ ...pane(), timeframe: "1m" })
+    const finest = market.seriesFor({ ...pane(), timeframe: '1m' })
     const cutoff = replay.cutoffMs
     return replay.active && cutoff !== undefined ? truncateCandles(finest, cutoff) : finest
   })
 
   const renkoLive = computed<Candle | undefined>(() => {
-    if (pane().chartType !== "renko" || replay.active) {
+    if (pane().chartType !== 'renko' || replay.active) {
       return undefined
     }
-    if (pane().source === "yahoo" || pane().timeframe === "1m") {
+    if (pane().source === 'yahoo' || pane().timeframe === '1m') {
       return rawLive.value
     }
-    return market.liveFor({ ...pane(), timeframe: "1m" })
+    return market.liveFor({ ...pane(), timeframe: '1m' })
   })
 
   const renkoBox = computed(() => {
@@ -72,7 +72,7 @@ export function useDisplaySeries(options: {
   // live tick, so binding the input straight to the computed box would
   // clobber the typed value before its change event ever fires. The
   // draft syncs from the computed box only while nobody is editing.
-  const renkoBoxDraft = ref("")
+  const renkoBoxDraft = ref('')
   const renkoBoxFocused = ref(false)
   watch(
     renkoBox,
@@ -85,12 +85,12 @@ export function useDisplaySeries(options: {
   )
 
   const display = computed<readonly Candle[]>(() => {
-    if (pane().chartType === "renko") {
+    if (pane().chartType === 'renko') {
       const live = renkoLive.value
       const source = live ? [...renkoBase.value, live] : renkoBase.value
       return buildRenkoBricks(source, renkoBox.value)
     }
-    return pane().chartType === "heikin-ashi" ? toHeikinAshi(raw.value) : raw.value
+    return pane().chartType === 'heikin-ashi' ? toHeikinAshi(raw.value) : raw.value
   })
 
   const displayLive = computed<Candle | undefined>(() => {
@@ -101,14 +101,14 @@ export function useDisplaySeries(options: {
     }
     // Renko has no separate live bar: the forming brick is the last
     // brick of the recomputed series itself.
-    if (pane().chartType === "renko") {
+    if (pane().chartType === 'renko') {
       return undefined
     }
     const live = rawLive.value
     if (!live) {
       return undefined
     }
-    if (pane().chartType !== "heikin-ashi") {
+    if (pane().chartType !== 'heikin-ashi') {
       return live
     }
     // The HA live bar is the HA transform of the raw series plus the live bar.
@@ -121,8 +121,8 @@ export function useDisplaySeries(options: {
   // its own. Until that fetch settles, the stage shows a loading state,
   // never an empty market.
   const seriesLoadState = computed(() => {
-    if (pane().chartType === "renko" && pane().timeframe !== "1m" && pane().source !== "yahoo") {
-      return market.loadStateFor({ ...pane(), timeframe: "1m" })
+    if (pane().chartType === 'renko' && pane().timeframe !== '1m' && pane().source !== 'yahoo') {
+      return market.loadStateFor({ ...pane(), timeframe: '1m' })
     }
     return market.loadStateFor(pane())
   })

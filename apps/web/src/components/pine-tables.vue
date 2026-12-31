@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { PhCaretDown, PhCaretUp, PhTable } from "@phosphor-icons/vue"
-import { computed, ref, type CSSProperties } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhCaretDown, PhCaretUp, PhTable } from '@phosphor-icons/vue'
+import { computed, ref, type CSSProperties } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type PineTableCellView } from "@dachart/shared/pine-table-cell-view.js"
-import { type PineTableView } from "@dachart/shared/pine-table-view.js"
-import { buildTableGrid } from "../pine/table-grid"
-import { useLayoutMode } from "../composables/use-layout-mode.js"
+import { type PineTableCellView } from '@dachart/shared/pine-table-cell-view.js'
+import { type PineTableView } from '@dachart/shared/pine-table-view.js'
+import { buildTableGrid } from '../pine/table-grid'
+import { useLayoutMode } from '../composables/use-layout-mode.js'
 
 interface Props {
   /** The script's name, shown as the heading. */
@@ -40,7 +40,7 @@ function tableStyle(table: PineTableView): CSSProperties {
     style.backgroundColor = table.backgroundColor
   }
   if (table.borderWidth !== undefined && table.borderWidth > 0) {
-    style.border = `${table.borderWidth}px solid ${table.borderColor ?? "transparent"}`
+    style.border = `${table.borderWidth}px solid ${table.borderColor ?? 'transparent'}`
   }
   return style
 }
@@ -50,7 +50,7 @@ function frameStyle(table: PineTableView): CSSProperties {
     return {}
   }
   return {
-    border: `${table.frameWidth}px solid ${table.frameColor ?? "transparent"}`,
+    border: `${table.frameWidth}px solid ${table.frameColor ?? 'transparent'}`,
     padding: `${table.frameWidth}px`,
   }
 }
@@ -68,14 +68,14 @@ function cellStyle(cell: PineTableCellView | undefined, table: PineTableView): C
   if (textColor !== undefined) {
     style.color = textColor
   }
-  style.fontSize = `${TEXT_SIZE_PX[cell?.textSize ?? table.textSize ?? "normal"] ?? 13}px`
+  style.fontSize = `${TEXT_SIZE_PX[cell?.textSize ?? table.textSize ?? 'normal'] ?? 13}px`
   style.textAlign =
-    cell?.textHAlign === "left" || cell?.textHAlign === "right" ? cell.textHAlign : "center"
+    cell?.textHAlign === 'left' || cell?.textHAlign === 'right' ? cell.textHAlign : 'center'
   // The engine names the middle "center"; CSS calls it "middle".
   style.verticalAlign =
-    cell?.textVAlign === "top" ? "top" : cell?.textVAlign === "bottom" ? "bottom" : "middle"
+    cell?.textVAlign === 'top' ? 'top' : cell?.textVAlign === 'bottom' ? 'bottom' : 'middle'
   if (table.borderWidth !== undefined && table.borderWidth > 0) {
-    style.border = `${table.borderWidth}px solid ${table.borderColor ?? "transparent"}`
+    style.border = `${table.borderWidth}px solid ${table.borderColor ?? 'transparent'}`
   }
   return style
 }
@@ -89,7 +89,7 @@ function cellStyle(cell: PineTableCellView | undefined, table: PineTableView): C
     <header class="flex items-center gap-2">
       <PhTable :size="14" aria-hidden="true" class="shrink-0 text-muted" />
       <h3 class="min-w-0 truncate text-body font-semibold">{{ props.heading }}</h3>
-      <span class="shrink-0 text-caption text-muted">{{ t("pine.tables.title") }}</span>
+      <span class="shrink-0 text-caption text-muted">{{ t('pine.tables.title') }}</span>
       <button
         type="button"
         class="ml-auto flex min-h-8 items-center gap-1 rounded border border-border px-2 py-1 text-label text-muted outline-none focus:border-accent"
@@ -100,7 +100,7 @@ function cellStyle(cell: PineTableCellView | undefined, table: PineTableView): C
       >
         <PhCaretUp v-if="_expanded" :size="14" aria-hidden="true" />
         <PhCaretDown v-else :size="14" aria-hidden="true" />
-        {{ _expanded ? t("pine.tables.hide") : t("pine.tables.show") }}
+        {{ _expanded ? t('pine.tables.hide') : t('pine.tables.show') }}
       </button>
     </header>
     <template v-if="_expanded">
@@ -128,7 +128,7 @@ function cellStyle(cell: PineTableCellView | undefined, table: PineTableView): C
                   :title="slot.cell?.tooltip"
                   :data-testid="`pine-table-${tableIndex}-cell-${slot.column}-${slot.row}`"
                 >
-                  {{ slot.cell?.text ?? "" }}
+                  {{ slot.cell?.text ?? '' }}
                 </td>
               </template>
             </tr>

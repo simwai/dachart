@@ -1,18 +1,18 @@
-import { inject, injectable } from "tsyringe"
-import { DATABASE, FUNDING_SOURCES } from "../composition-tokens.js"
-import { err, ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE, FUNDING_SOURCES } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
 
-import { Between, type Repository } from "typeorm"
+import { Between, type Repository } from 'typeorm'
 
-import type { FundingRatePoint } from "@dachart/shared/api-types.js"
+import type { FundingRatePoint } from '@dachart/shared/api-types.js'
 
-import type { CandleSource } from "@dachart/shared/candle-schemas.js"
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
 
-import { FundingRateEntity } from "../db/funding-rate-entity.js"
+import { FundingRateEntity } from '../db/funding-rate-entity.js'
 
-import { type FundingDataSource } from "./funding-data-source.js"
+import { type FundingDataSource } from './funding-data-source.js'
 
 interface VerifiedSpan {
   sinceMs: number
@@ -41,7 +41,7 @@ export class FundingStore {
     symbolId: string,
     sinceMs: number,
     untilMs: number,
-    source: CandleSource = "bybit",
+    source: CandleSource = 'bybit',
   ): Promise<Result<readonly FundingRatePoint[], Error>> {
     const dataSource = this._sources[source]
     if (dataSource === undefined) {
@@ -79,7 +79,7 @@ export class FundingStore {
   ): Promise<FundingRatePoint[]> {
     const rows = await this._rates().find({
       where: { symbolId, source, timeMs: Between(sinceMs, untilMs) },
-      order: { timeMs: "ASC" },
+      order: { timeMs: 'ASC' },
     })
     return rows.map((row) => ({ timeMs: row.timeMs, rate: row.rate }))
   }
@@ -105,7 +105,7 @@ export class FundingStore {
       .insert()
       .into(FundingRateEntity)
       .values(values)
-      .orUpdate(["rate"], ["symbol_id", "source", "time_ms"])
+      .orUpdate(['rate'], ['symbol_id', 'source', 'time_ms'])
       .execute()
   }
 

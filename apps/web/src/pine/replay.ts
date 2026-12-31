@@ -1,7 +1,7 @@
-import type { Candle } from "@dachart/shared/candle.js"
-import type { Drawing } from "@dachart/shared/drawing.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type ReplaySpeed } from "./replay-speed"
+import type { Candle } from '@dachart/shared/candle.js'
+import type { Drawing } from '@dachart/shared/drawing.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type ReplaySpeed } from './replay-speed'
 
 /**
  * The candle window a Pine run may see: closed bars only, and — while
@@ -99,11 +99,11 @@ export function stepBackCutoff(
 export const REPLAY_BASE_BARS_PER_SECOND = 1
 
 export const REPLAY_SPEEDS: readonly ReplaySpeed[] = [
-  { barsPerSecond: 0.5, label: "0.5×" },
-  { barsPerSecond: 1, label: "1×" },
-  { barsPerSecond: 2, label: "2×" },
-  { barsPerSecond: 5, label: "5×" },
-  { barsPerSecond: 10, label: "10×" },
+  { barsPerSecond: 0.5, label: '0.5×' },
+  { barsPerSecond: 1, label: '1×' },
+  { barsPerSecond: 2, label: '2×' },
+  { barsPerSecond: 5, label: '5×' },
+  { barsPerSecond: 10, label: '10×' },
 ]
 
 /** Timer period for a speed: one anchor bar per tick. */

@@ -1,24 +1,24 @@
 // Mutations go to the server first; only a success changes what the
 // view shows (no optimistic updates), matching the other stores.
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
-import { candleSeriesResponseSchema, listResponseSchema } from "@dachart/shared/api-types.js"
-import type { Candle } from "@dachart/shared/candle.js"
+import { candleSeriesResponseSchema, listResponseSchema } from '@dachart/shared/api-types.js'
+import type { Candle } from '@dachart/shared/candle.js'
 import {
   resultDetailViewSchema,
   resultSummaryViewSchema,
   seriesPlotViewSchema,
-} from "@dachart/shared/results.js"
-import { type ResultDetailView } from "@dachart/shared/result-detail-view.js"
-import { type ResultSummaryView } from "@dachart/shared/result-summary-view.js"
-import { type SeriesPlotView } from "@dachart/shared/series-plot-view.js"
-import { deleteJson, getJson } from "../api/http-client"
+} from '@dachart/shared/results.js'
+import { type ResultDetailView } from '@dachart/shared/result-detail-view.js'
+import { type ResultSummaryView } from '@dachart/shared/result-summary-view.js'
+import { type SeriesPlotView } from '@dachart/shared/series-plot-view.js'
+import { deleteJson, getJson } from '../api/http-client'
 
 const resultListSchema = listResponseSchema(resultSummaryViewSchema)
 const plotListSchema = listResponseSchema(seriesPlotViewSchema)
 
-export const useResultsStore = defineStore("results", () => {
+export const useResultsStore = defineStore('results', () => {
   const _items = ref<readonly ResultSummaryView[]>([])
   const _detail = ref<ResultDetailView | undefined>(undefined)
   const _plots = ref<readonly SeriesPlotView[]>([])
@@ -41,7 +41,7 @@ export const useResultsStore = defineStore("results", () => {
       return
     }
     _busy.value = true
-    const result = await getJson("/results?limit=100", resultListSchema, token)
+    const result = await getJson('/results?limit=100', resultListSchema, token)
     _busy.value = false
     if (!result.ok) {
       _error.value = result.error.message
@@ -75,7 +75,7 @@ export const useResultsStore = defineStore("results", () => {
     // The price chart behind the trades is the market's own history for
     // the run's symbol and timeframe, fetched like any other pane.
     const path =
-      run.source !== "yahoo"
+      run.source !== 'yahoo'
         ? `/candles/crypto?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000&source=${run.source}`
         : `/candles/stock?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000`
     const candlesResult = await getJson(path, candleSeriesResponseSchema, token)

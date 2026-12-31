@@ -1,4 +1,4 @@
-import { type LayoutState } from "@dachart/shared/layout-state.js"
+import { type LayoutState } from '@dachart/shared/layout-state.js'
 
 export interface LayoutRecord {
   readonly id: number

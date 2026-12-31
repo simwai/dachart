@@ -3,12 +3,12 @@
 // font, line height and padding, and the tokenizer is lossless, so the
 // two stay glyph-aligned. The textarea owns editing, the layer colour.
 
-import { computed, ref } from "vue"
-import { useI18n } from "vue-i18n"
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type PineErrorView } from "@dachart/shared/pine-error-view.js"
-import { type EditorTheme } from "../pine/editor-theme.js"
-import { tokenizePine } from "../pine/pine-highlight"
+import { type PineErrorView } from '@dachart/shared/pine-error-view.js'
+import { type EditorTheme } from '../pine/editor-theme.js'
+import { tokenizePine } from '../pine/pine-highlight'
 
 interface Props {
   modelValue: string
@@ -33,12 +33,12 @@ const props = withDefaults(defineProps<Props>(), { height: 300, framed: true })
 const { t } = useI18n()
 
 const emit = defineEmits<{
-  "update:modelValue": [value: string]
+  'update:modelValue': [value: string]
   cursor: [line: number, col: number]
   toggleBreakpoint: [line: number]
 }>()
 
-const ACCENT = "#9a8ac6"
+const ACCENT = '#9a8ac6'
 
 const _breakpointLines = computed(() => new Set(props.breakpoints ?? []))
 
@@ -52,14 +52,14 @@ const _gutterInner = ref<HTMLDivElement | undefined>(undefined)
 const _textarea = ref<HTMLTextAreaElement | undefined>(undefined)
 
 const _segments = computed(() => tokenizePine(props.modelValue))
-const _lineCount = computed(() => props.modelValue.split("\n").length)
+const _lineCount = computed(() => props.modelValue.split('\n').length)
 const _errorLines = computed(() => {
-  const lines = new Map<number, "error" | "warning">()
+  const lines = new Map<number, 'error' | 'warning'>()
   for (const error of props.errors) {
     if (error.line === undefined) {
       continue
     }
-    if (error.severity === "error" || !lines.has(error.line)) {
+    if (error.severity === 'error' || !lines.has(error.line)) {
       lines.set(error.line, error.severity)
     }
   }
@@ -67,15 +67,15 @@ const _errorLines = computed(() => {
 })
 
 const _fontStyle = {
-  fontFamily: "var(--font-mono)",
+  fontFamily: 'var(--font-mono)',
   fontSize: `${FONT_SIZE}px`,
   lineHeight: `${LINE_HEIGHT}px`,
   tabSize: 4,
 } as const
 
 function _tokenStyle(kind: string): Record<string, string> {
-  const style = props.theme.tokens[kind as keyof EditorTheme["tokens"]] ?? props.theme.tokens.plain
-  return style.italic ? { color: style.color, fontStyle: "italic" } : { color: style.color }
+  const style = props.theme.tokens[kind as keyof EditorTheme['tokens']] ?? props.theme.tokens.plain
+  return style.italic ? { color: style.color, fontStyle: 'italic' } : { color: style.color }
 }
 
 function onScroll(): void {
@@ -87,7 +87,7 @@ function onScroll(): void {
 }
 
 function onInput(event: Event): void {
-  emit("update:modelValue", (event.target as HTMLTextAreaElement).value)
+  emit('update:modelValue', (event.target as HTMLTextAreaElement).value)
 }
 
 function reportCursor(): void {
@@ -96,12 +96,12 @@ function reportCursor(): void {
     return
   }
   const upto = props.modelValue.slice(0, area.selectionStart)
-  const lines = upto.split("\n")
-  emit("cursor", lines.length, (lines[lines.length - 1] ?? "").length + 1)
+  const lines = upto.split('\n')
+  emit('cursor', lines.length, (lines[lines.length - 1] ?? '').length + 1)
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== "Tab") {
+  if (event.key !== 'Tab') {
     return
   }
   // Pine indents with four spaces; insert them instead of moving focus.
@@ -112,7 +112,7 @@ function onKeydown(event: KeyboardEvent): void {
   }
   const { selectionStart, selectionEnd, value } = area
   const next = `${value.slice(0, selectionStart)}    ${value.slice(selectionEnd)}`
-  emit("update:modelValue", next)
+  emit('update:modelValue', next)
   requestAnimationFrame(() => {
     area.selectionStart = selectionStart + 4
     area.selectionEnd = selectionStart + 4
@@ -127,10 +127,10 @@ function scrollToLine(line: number): void {
     return
   }
   scroller.scrollTop = Math.max(0, (line - 3) * LINE_HEIGHT)
-  const lines = props.modelValue.split("\n")
+  const lines = props.modelValue.split('\n')
   let offset = 0
   for (let idx = 0; idx < line - 1 && idx < lines.length; idx += 1) {
-    offset += (lines[idx] ?? "").length + 1
+    offset += (lines[idx] ?? '').length + 1
   }
   area.focus()
   area.selectionStart = offset
@@ -144,13 +144,13 @@ function restoreCursor(line: number, col: number): void {
   if (!scroller || !area) {
     return
   }
-  const lines = props.modelValue.split("\n")
+  const lines = props.modelValue.split('\n')
   const targetLine = Math.min(Math.max(1, line), lines.length)
   let offset = 0
   for (let idx = 0; idx < targetLine - 1; idx += 1) {
-    offset += (lines[idx] ?? "").length + 1
+    offset += (lines[idx] ?? '').length + 1
   }
-  offset += Math.min(Math.max(0, col - 1), (lines[targetLine - 1] ?? "").length)
+  offset += Math.min(Math.max(0, col - 1), (lines[targetLine - 1] ?? '').length)
   scroller.scrollTop = Math.max(0, (targetLine - 3) * LINE_HEIGHT)
   area.selectionStart = offset
   area.selectionEnd = offset
@@ -287,7 +287,7 @@ defineExpose({ scrollToLine, restoreCursor })
 
 <style scoped>
 textarea::selection {
-  background: v-bind("props.theme.selection");
+  background: v-bind('props.theme.selection');
   color: transparent;
 }
 </style>

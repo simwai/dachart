@@ -1,8 +1,8 @@
-import { err, from, ok, type Result } from "super-result"
+import { err, from, ok, type Result } from 'super-result'
 
-import type { PineWorkerResponse } from "@dachart/shared/pine.js"
-import { type PineRunRequest } from "@dachart/shared/pine-run-request.js"
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
+import type { PineWorkerResponse } from '@dachart/shared/pine.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 
 /**
  * The request a caller hands over can carry Vue-reactive values: the
@@ -87,19 +87,19 @@ export class WfoPool {
     }
     this._workers.length = 0
     for (const pending of this._pending.values()) {
-      pending.resolve(err(new Error("The walk-forward pool was stopped.")))
+      pending.resolve(err(new Error('The walk-forward pool was stopped.')))
     }
     this._pending.clear()
     for (const queued of this._queue) {
-      queued.resolve(err(new Error("The walk-forward pool was stopped.")))
+      queued.resolve(err(new Error('The walk-forward pool was stopped.')))
     }
     this._queue.length = 0
   }
 
   private _createWorker(): PoolWorker {
-    const worker = new Worker(new URL("./pine-worker.ts", import.meta.url), { type: "module" })
+    const worker = new Worker(new URL('./pine-worker.ts', import.meta.url), { type: 'module' })
     const entry: PoolWorker = { worker, busy: false, pendingId: undefined }
-    worker.addEventListener("message", (event: MessageEvent<PineWorkerResponse>) => {
+    worker.addEventListener('message', (event: MessageEvent<PineWorkerResponse>) => {
       const response = event.data
       const pending = this._pending.get(response.id)
       entry.busy = false
@@ -107,16 +107,16 @@ export class WfoPool {
       if (pending) {
         this._pending.delete(response.id)
         pending.resolve(
-          response.kind === "result"
+          response.kind === 'result'
             ? ok(response.result)
             : err(
-                new Error(response.kind === "failure" ? response.message : "Unexpected response."),
+                new Error(response.kind === 'failure' ? response.message : 'Unexpected response.'),
               ),
         )
       }
       this._pump()
     })
-    worker.addEventListener("error", () => {
+    worker.addEventListener('error', () => {
       // A worker-level failure fails its in-flight run; the pool
       // replaces the worker so the batch can continue on the rest.
       const pendingId = entry.pendingId
@@ -124,7 +124,7 @@ export class WfoPool {
         const pending = this._pending.get(pendingId)
         if (pending) {
           this._pending.delete(pendingId)
-          pending.resolve(err(new Error("A walk-forward worker hit an unexpected error.")))
+          pending.resolve(err(new Error('A walk-forward worker hit an unexpected error.')))
         }
       }
       const index = this._workers.indexOf(entry)
@@ -152,7 +152,7 @@ export class WfoPool {
       // the caller surfaces it like any other failed run instead of
       // dying as an unhandled throw inside the pump.
       const posted = from(() =>
-        entry.worker.postMessage({ kind: "run", id, request: queued.request }),
+        entry.worker.postMessage({ kind: 'run', id, request: queued.request }),
       )
       if (!posted.ok) {
         this._pending.delete(id)

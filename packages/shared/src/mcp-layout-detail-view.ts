@@ -1,4 +1,4 @@
-import { type McpPaneView } from "./mcp-pane-view.js"
+import { type McpPaneView } from './mcp-pane-view.js'
 
 export interface McpLayoutDetailView {
   readonly id: string

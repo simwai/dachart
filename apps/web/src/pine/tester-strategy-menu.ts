@@ -9,9 +9,9 @@
 // panel owns the selection and the runs, so picking a name never
 // re-runs anything.
 
-import { type TesterStrategyOption } from "./tester-strategy-option.js"
+import { type TesterStrategyOption } from './tester-strategy-option.js'
 
-import { type TesterStrategyMenuModel } from "./tester-strategy-menu-model.js"
+import { type TesterStrategyMenuModel } from './tester-strategy-menu-model.js'
 
 export function buildTesterStrategyMenu(
   options: readonly TesterStrategyOption[],

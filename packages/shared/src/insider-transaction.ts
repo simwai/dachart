@@ -10,7 +10,7 @@ export interface InsiderTransaction {
   readonly filerRelation: string | null
   /** ISO calendar date (yyyy-mm-dd) of the transaction. */
   readonly date: string
-  readonly kind: "buy" | "sell" | "other"
+  readonly kind: 'buy' | 'sell' | 'other'
   readonly shares: number | null
   /** Transaction value in the quote currency, when the source names one. */
   readonly value: number | null

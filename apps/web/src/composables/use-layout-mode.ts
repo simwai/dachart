@@ -1,24 +1,24 @@
-import { computed, onMounted, onUnmounted, ref } from "vue"
-import { type LayoutModeState } from "./layout-mode-state"
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { type LayoutModeState } from './layout-mode-state'
 
-export type LayoutMode = "phone" | "compact" | "desktop"
+export type LayoutMode = 'phone' | 'compact' | 'desktop'
 
-const PHONE_QUERY = "(max-width: 768px)"
-const COMPACT_QUERY = "(max-width: 1100px)"
+const PHONE_QUERY = '(max-width: 768px)'
+const COMPACT_QUERY = '(max-width: 1100px)'
 
 export function layoutModeForWidth(width: number): LayoutMode {
   if (width <= 768) {
-    return "phone"
+    return 'phone'
   }
   if (width <= 1100) {
-    return "compact"
+    return 'compact'
   }
-  return "desktop"
+  return 'desktop'
 }
 
 export function useLayoutMode(): LayoutModeState {
   const mode = ref<LayoutMode>(
-    typeof window === "undefined" ? "desktop" : layoutModeForWidth(window.innerWidth),
+    typeof window === 'undefined' ? 'desktop' : layoutModeForWidth(window.innerWidth),
   )
   let phoneQuery: MediaQueryList | undefined
   let compactQuery: MediaQueryList | undefined
@@ -30,22 +30,22 @@ export function useLayoutMode(): LayoutModeState {
   onMounted(() => {
     phoneQuery = window.matchMedia(PHONE_QUERY)
     compactQuery = window.matchMedia(COMPACT_QUERY)
-    phoneQuery.addEventListener("change", update)
-    compactQuery.addEventListener("change", update)
-    window.addEventListener("resize", update)
+    phoneQuery.addEventListener('change', update)
+    compactQuery.addEventListener('change', update)
+    window.addEventListener('resize', update)
     update()
   })
 
   onUnmounted(() => {
-    phoneQuery?.removeEventListener("change", update)
-    compactQuery?.removeEventListener("change", update)
-    window.removeEventListener("resize", update)
+    phoneQuery?.removeEventListener('change', update)
+    compactQuery?.removeEventListener('change', update)
+    window.removeEventListener('resize', update)
   })
 
   return {
     mode,
-    isPhone: computed(() => mode.value === "phone"),
-    isCompact: computed(() => mode.value !== "desktop"),
-    isDesktop: computed(() => mode.value === "desktop"),
+    isPhone: computed(() => mode.value === 'phone'),
+    isCompact: computed(() => mode.value !== 'desktop'),
+    isDesktop: computed(() => mode.value === 'desktop'),
   }
 }

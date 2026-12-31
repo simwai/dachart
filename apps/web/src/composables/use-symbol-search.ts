@@ -1,8 +1,8 @@
-import { ref, watch } from "vue"
+import { ref, watch } from 'vue'
 
-import { symbolSearchResponseSchema } from "@dachart/shared/api-types.js"
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import { getJson } from "../api/http-client"
+import { symbolSearchResponseSchema } from '@dachart/shared/api-types.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { getJson } from '../api/http-client'
 
 const DEBOUNCE_MS = 250
 const MIN_QUERY_LENGTH = 1
@@ -11,7 +11,7 @@ export function useSymbolSearch(
   token: () => string | undefined,
   preferredSource?: () => string | undefined,
 ) {
-  const query = ref("")
+  const query = ref('')
   const results = ref<readonly SymbolHit[]>([])
   const loading = ref(false)
   const error = ref<string | undefined>(undefined)
@@ -28,7 +28,7 @@ export function useSymbolSearch(
     // pair trades on dozens of exchanges, and the one the user is
     // already on should lead the list.
     const preferred = preferredSource?.()
-    const sourceParam = preferred === undefined ? "" : `&source=${encodeURIComponent(preferred)}`
+    const sourceParam = preferred === undefined ? '' : `&source=${encodeURIComponent(preferred)}`
     const result = await getJson(
       `/symbols/search?q=${encodeURIComponent(currentQuery)}${sourceParam}`,
       symbolSearchResponseSchema,

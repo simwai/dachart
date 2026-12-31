@@ -1,28 +1,28 @@
 // The source is stored verbatim: syntax and runtime validation is the Pine
 // engine's job, surfaced in the editor, not this service's.
-import { inject, injectable } from "tsyringe"
-import { DATABASE } from "../composition-tokens.js"
-import { err, ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
 
-import { In, LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
+import { In, LessThan, Not, type FindOptionsWhere, type Repository } from 'typeorm'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
 
-import { ScriptAlertEntity } from "../db/script-alert-entity.js"
+import { ScriptAlertEntity } from '../db/script-alert-entity.js'
 
-import { ScriptAlertTriggerEntity } from "../db/script-alert-trigger-entity.js"
+import { ScriptAlertTriggerEntity } from '../db/script-alert-trigger-entity.js'
 
-import { ScriptEntity } from "../db/script-entity.js"
+import { ScriptEntity } from '../db/script-entity.js'
 
-import { ScriptGrantEntity } from "../db/script-grant-entity.js"
+import { ScriptGrantEntity } from '../db/script-grant-entity.js'
 
-import { HttpProblem } from "../http-problem.js"
+import { HttpProblem } from '../http-problem.js'
 
-import { cutPage } from "./pagination.js"
-import { type Page } from "./page.js"
-import { type PageRequest } from "./page-request.js"
+import { cutPage } from './pagination.js'
+import { type Page } from './page.js'
+import { type PageRequest } from './page-request.js'
 
-import { type ScriptRecord } from "./script-record.js"
+import { type ScriptRecord } from './script-record.js'
 
 const MAX_NAME_LENGTH = 60
 
@@ -43,14 +43,14 @@ function validate(name: string, source: string): HttpProblem | undefined {
   if (name.trim().length === 0 || name.length > MAX_NAME_LENGTH) {
     return new HttpProblem(
       400,
-      "Invalid Script Name",
+      'Invalid Script Name',
       `The script name must be 1 to ${MAX_NAME_LENGTH} characters.`,
     )
   }
   if (source.length === 0 || source.length > MAX_SCRIPT_SOURCE_LENGTH) {
     return new HttpProblem(
       400,
-      "Invalid Script Source",
+      'Invalid Script Source',
       `The script source must be 1 to ${MAX_SCRIPT_SOURCE_LENGTH} characters.`,
     )
   }
@@ -72,7 +72,7 @@ export class ScriptService {
     }
     const rows = await this._scripts().find({
       where,
-      order: { id: "DESC" },
+      order: { id: 'DESC' },
       take: page.limit + 1,
     })
     const cut = cutPage(rows, page.limit)
@@ -82,7 +82,7 @@ export class ScriptService {
   async getById(userId: number, scriptId: number): Promise<Result<ScriptRecord, HttpProblem>> {
     const existing = await this._findOwned(userId, scriptId)
     if (!existing) {
-      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+      return err(new HttpProblem(404, 'Script Not Found', 'No script with this id exists.'))
     }
     return ok(toRecord(existing))
   }
@@ -90,7 +90,7 @@ export class ScriptService {
   async findByName(userId: number, name: string): Promise<Result<ScriptRecord, HttpProblem>> {
     const existing = await this._findByName(userId, name)
     if (!existing) {
-      return err(new HttpProblem(404, "Script Not Found", "No script with this name exists."))
+      return err(new HttpProblem(404, 'Script Not Found', 'No script with this name exists.'))
     }
     return ok(toRecord(existing))
   }
@@ -107,7 +107,7 @@ export class ScriptService {
     const clash = await this._findByName(userId, name)
     if (clash) {
       return err(
-        new HttpProblem(409, "Script Name Taken", "A script with this name already exists."),
+        new HttpProblem(409, 'Script Name Taken', 'A script with this name already exists.'),
       )
     }
     const now = epochSecondsNow()
@@ -119,7 +119,7 @@ export class ScriptService {
       updatedAt: now,
     })
     if (!row) {
-      return err(new HttpProblem(500, "Script Not Saved", "The script could not be created."))
+      return err(new HttpProblem(500, 'Script Not Saved', 'The script could not be created.'))
     }
     return ok(toRecord(row))
   }
@@ -136,7 +136,7 @@ export class ScriptService {
     }
     const existing = await this._findOwned(userId, scriptId)
     if (!existing) {
-      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+      return err(new HttpProblem(404, 'Script Not Found', 'No script with this id exists.'))
     }
     const clash = await this._scripts().findOne({
       where: { userId, name, id: Not(scriptId) },
@@ -144,13 +144,13 @@ export class ScriptService {
     })
     if (clash) {
       return err(
-        new HttpProblem(409, "Script Name Taken", "A script with this name already exists."),
+        new HttpProblem(409, 'Script Name Taken', 'A script with this name already exists.'),
       )
     }
     const now = epochSecondsNow()
     const row = await this._scripts().save({ ...existing, name, source, updatedAt: now })
     if (!row) {
-      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+      return err(new HttpProblem(404, 'Script Not Found', 'No script with this id exists.'))
     }
     return ok(toRecord(row))
   }
@@ -158,7 +158,7 @@ export class ScriptService {
   async remove(userId: number, scriptId: number): Promise<Result<void, HttpProblem>> {
     const owned = await this._findOwned(userId, scriptId)
     if (!owned) {
-      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+      return err(new HttpProblem(404, 'Script Not Found', 'No script with this id exists.'))
     }
     // Grants and script alerts on the script die with it, for the same
     // reason share rows die with a layout: access to a deleted script
@@ -176,7 +176,7 @@ export class ScriptService {
     await this._db.getRepository(ScriptGrantEntity).delete({ scriptId })
     const deleted = await this._scripts().delete({ id: scriptId, userId })
     if (!deleted.affected) {
-      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+      return err(new HttpProblem(404, 'Script Not Found', 'No script with this id exists.'))
     }
     return ok(undefined)
   }

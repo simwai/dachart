@@ -1,4 +1,4 @@
-import { type PineTableCellView } from "@dachart/shared/pine-table-cell-view.js"
+import { type PineTableCellView } from '@dachart/shared/pine-table-cell-view.js'
 
 /** One slot of a rendered table grid. */
 export interface TableGridSlot {

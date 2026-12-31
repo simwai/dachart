@@ -17,7 +17,7 @@
  * impossible; the regression tests pin the floor to the header.
  */
 
-export type PanelSnap = "minimized" | "compact" | "expanded"
+export type PanelSnap = 'minimized' | 'compact' | 'expanded'
 
 /** Snap stops as fractions of the viewport height. */
 export const PANEL_COMPACT_VIEWPORT_RATIO = 0.4
@@ -36,10 +36,10 @@ export function panelSnapHeightPx(
   viewportHeight: number,
   headerHeightPx: number,
 ): number {
-  if (snap === "minimized") {
+  if (snap === 'minimized') {
     return headerHeightPx
   }
-  if (snap === "expanded") {
+  if (snap === 'expanded') {
     return Math.round(viewportHeight * PANEL_EXPANDED_VIEWPORT_RATIO)
   }
   return Math.round(viewportHeight * PANEL_COMPACT_VIEWPORT_RATIO)
@@ -71,8 +71,8 @@ export function resolvePanelSnap(
   viewportHeight: number,
   headerHeightPx: number,
 ): PanelSnap {
-  const stops: readonly PanelSnap[] = ["minimized", "compact", "expanded"]
-  let best: PanelSnap = "minimized"
+  const stops: readonly PanelSnap[] = ['minimized', 'compact', 'expanded']
+  let best: PanelSnap = 'minimized'
   let bestDistance = Number.POSITIVE_INFINITY
   for (const stop of stops) {
     const distance = Math.abs(panelSnapHeightPx(stop, viewportHeight, headerHeightPx) - heightPx)

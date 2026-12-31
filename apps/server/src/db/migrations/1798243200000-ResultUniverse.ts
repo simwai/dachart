@@ -1,9 +1,9 @@
 // Forward-only: never edit this migration after it has been applied --
 // deployed databases have already run it.
-import type { MigrationInterface, QueryRunner } from "typeorm"
+import type { MigrationInterface, QueryRunner } from 'typeorm'
 
 export class ResultUniverse1798243200000 implements MigrationInterface {
-  name = "ResultUniverse1798243200000"
+  name = 'ResultUniverse1798243200000'
 
   async up(queryRunner: QueryRunner): Promise<void> {
     // Nullable on purpose: packages stored before this column existed

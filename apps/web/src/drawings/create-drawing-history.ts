@@ -1,5 +1,5 @@
-import type { Drawing } from "@dachart/shared/drawing.js"
-import { type DrawingHistory } from "./drawing-history"
+import type { Drawing } from '@dachart/shared/drawing.js'
+import { type DrawingHistory } from './drawing-history'
 
 /**
  * How many drawing steps one layout remembers. A step is a whole-set

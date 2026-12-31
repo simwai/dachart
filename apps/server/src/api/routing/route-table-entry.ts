@@ -1,4 +1,4 @@
-import { type RouteMetadata } from "./route-metadata.js"
+import { type RouteMetadata } from './route-metadata.js'
 
 export type ControllerClass = new () => object
 

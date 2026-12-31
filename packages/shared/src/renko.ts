@@ -1,4 +1,4 @@
-import type { Candle } from "./candle.js"
+import type { Candle } from './candle.js'
 
 /**
  * Traditional Renko bricks from closes (the pilot's source; TV's

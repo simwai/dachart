@@ -3,7 +3,7 @@
 // corpus acceptance tests and the server-side paper service all
 // project runs through this one module, so a trade means the same
 // thing on every surface.
-import { Session } from "openpinescript"
+import { Session } from 'openpinescript'
 import type {
   Compiled,
   Drawing,
@@ -13,12 +13,12 @@ import type {
   PropertyView,
   RenderSeries,
   SimResult,
-} from "openpinescript"
-import { from } from "super-result"
-import { z } from "zod"
+} from 'openpinescript'
+import { from } from 'super-result'
+import { z } from 'zod'
 
 /** One render point; the package root does not re-export this type. */
-type RenderPoint = RenderSeries["data"][number]
+type RenderPoint = RenderSeries['data'][number]
 
 import {
   MAX_PINE_LOG_ENTRIES,
@@ -26,29 +26,29 @@ import {
   PINE_PROTOCOL_VERSION,
   type PineInputValue,
   type PinePoint,
-} from "./pine.js"
-import { type PineDrawingView } from "./pine-drawing-view.js"
-import { type PineErrorView } from "./pine-error-view.js"
-import { type PineFillView } from "./pine-fill-view.js"
-import { type PineInputView } from "./pine-input-view.js"
-import { type PineLogView } from "./pine-log-view.js"
-import { type PinePropertyView } from "./pine-property-view.js"
-import { type PineRunRequest } from "./pine-run-request.js"
-import { type PineRunResult } from "./pine-run-result.js"
-import { type PineSeriesView } from "./pine-series-view.js"
-import { type PineTableCellView } from "./pine-table-cell-view.js"
-import { type PineTableView } from "./pine-table-view.js"
-import { type PineTradeView } from "./pine-trade-view.js"
+} from './pine.js'
+import { type PineDrawingView } from './pine-drawing-view.js'
+import { type PineErrorView } from './pine-error-view.js'
+import { type PineFillView } from './pine-fill-view.js'
+import { type PineInputView } from './pine-input-view.js'
+import { type PineLogView } from './pine-log-view.js'
+import { type PinePropertyView } from './pine-property-view.js'
+import { type PineRunRequest } from './pine-run-request.js'
+import { type PineRunResult } from './pine-run-result.js'
+import { type PineSeriesView } from './pine-series-view.js'
+import { type PineTableCellView } from './pine-table-cell-view.js'
+import { type PineTableView } from './pine-table-view.js'
+import { type PineTradeView } from './pine-trade-view.js'
 import {
   maxBarsBackError,
   maxBarsBackViolation,
   withRequestDataLimitations,
-} from "./pine-host-data.js"
+} from './pine-host-data.js'
 import {
   effectivePropertyViews,
   filterPropertyOverrides,
   type TesterProperties,
-} from "./tester-properties.js"
+} from './tester-properties.js'
 
 /** The engine types `SimResult.trades` as any[]; this is its real shape. */
 interface EngineTradeLike {
@@ -70,11 +70,11 @@ const inputValueSchema = z.union([z.number(), z.string(), z.boolean()])
 
 function toInputValue(value: unknown): PineInputValue {
   const parsed = inputValueSchema.safeParse(value)
-  return parsed.success ? parsed.data : ""
+  return parsed.success ? parsed.data : ''
 }
 
 export function toInputView(input: InputView): PineInputView {
-  const options = (input.options ?? []).map(toInputValue).filter((value) => value !== "")
+  const options = (input.options ?? []).map(toInputValue).filter((value) => value !== '')
   return {
     id: input.id,
     title: input.title,
@@ -135,11 +135,11 @@ export function toLogView(entry: LogEntry): PineLogView {
   return { level: entry.level, message: entry.message, bar: entry.bar, timeMs: entry.time }
 }
 
-export function exceptionError(phase: PineErrorView["phase"], error: unknown): PineErrorView {
+export function exceptionError(phase: PineErrorView['phase'], error: unknown): PineErrorView {
   return {
     phase,
-    message: error instanceof Error ? error.message : "The Pine engine failed unexpectedly.",
-    severity: "error",
+    message: error instanceof Error ? error.message : 'The Pine engine failed unexpectedly.',
+    severity: 'error',
   }
 }
 
@@ -147,7 +147,7 @@ function toPoint(point: RenderPoint): PinePoint {
   if (point === null) {
     return null
   }
-  if ("value" in point) {
+  if ('value' in point) {
     if (!Number.isFinite(point.value)) {
       return null
     }
@@ -155,7 +155,7 @@ function toPoint(point: RenderPoint): PinePoint {
       ? { value: point.value, color: point.color }
       : { value: point.value }
   }
-  if ("open" in point) {
+  if ('open' in point) {
     if (
       !Number.isFinite(point.open) ||
       !Number.isFinite(point.high) ||
@@ -195,13 +195,13 @@ function toSeriesView(series: RenderSeries): PineSeriesView {
 }
 
 function toDrawingView(drawing: Drawing): PineDrawingView {
-  if (drawing.kind === "table") {
+  if (drawing.kind === 'table') {
     // A table's cells travel in the run's `tables`, projected into
     // plain values; the drawing entry keeps the table's own fields
     // only, because the engine's cell map is an engine object, not a
     // wire value.
     const props: Record<string, unknown> = { ...drawing.props }
-    delete props["cells"]
+    delete props['cells']
     return { id: drawing.id, kind: drawing.kind, bar: drawing.bar, props }
   }
   return {
@@ -216,7 +216,7 @@ function toDrawingView(drawing: Drawing): PineDrawingView {
 // the fields those calls set, so every field degrades on its own
 // (catch) instead of sinking the cell; the grid position is the core.
 const engineTableCellSchema = z.object({
-  text: z.union([z.string(), z.number()]).catch(""),
+  text: z.union([z.string(), z.number()]).catch(''),
   text_color: z.union([z.string(), z.undefined()]).catch(undefined),
   bgcolor: z.union([z.string(), z.null()]).catch(null),
   text_size: z.union([z.string(), z.undefined()]).catch(undefined),
@@ -229,7 +229,7 @@ const engineTableCellSchema = z.object({
 })
 
 const engineTablePropsSchema = z.object({
-  position: z.string().catch("top_right"),
+  position: z.string().catch('top_right'),
   columns: z.number().catch(0),
   rows: z.number().catch(0),
   bgcolor: z.union([z.string(), z.null()]).catch(null),
@@ -243,7 +243,7 @@ const engineTablePropsSchema = z.object({
 
 /** The engine keys its cell map "column,row"; anything else is not a cell. */
 function parseCellKey(key: string): { column: number; row: number } | undefined {
-  const parts = key.split(",")
+  const parts = key.split(',')
   if (parts.length !== 2) {
     return undefined
   }
@@ -263,11 +263,11 @@ function toTableView(drawing: Drawing): PineTableView | undefined {
   // The engine holds the cells in a Map; after any JSON round trip
   // the same data arrives as a plain object. Both carry "column,row"
   // keys, so the projection reads entries either way.
-  const rawCells: unknown = drawing.props["cells"]
+  const rawCells: unknown = drawing.props['cells']
   const entries: readonly (readonly [string, unknown])[] =
     rawCells instanceof Map
       ? [...rawCells.entries()]
-      : rawCells !== null && typeof rawCells === "object"
+      : rawCells !== null && typeof rawCells === 'object'
         ? Object.entries(rawCells)
         : []
   const cells: PineTableCellView[] = []
@@ -290,7 +290,7 @@ function toTableView(drawing: Drawing): PineTableView | undefined {
       ...(cell.text_size !== undefined ? { textSize: cell.text_size } : {}),
       ...(cell.text_halign !== undefined ? { textHAlign: cell.text_halign } : {}),
       ...(cell.text_valign !== undefined ? { textVAlign: cell.text_valign } : {}),
-      ...(cell.tooltip !== undefined && cell.tooltip !== "" ? { tooltip: cell.tooltip } : {}),
+      ...(cell.tooltip !== undefined && cell.tooltip !== '' ? { tooltip: cell.tooltip } : {}),
       ...(cell.merged !== undefined
         ? { mergedEndColumn: cell.merged.endColumn, mergedEndRow: cell.merged.endRow }
         : {}),
@@ -329,7 +329,7 @@ function toTableView(drawing: Drawing): PineTableView | undefined {
 function toTableViews(drawings: readonly Drawing[]): PineTableView[] {
   const tables: PineTableView[] = []
   for (const drawing of drawings) {
-    if (drawing.kind !== "table") {
+    if (drawing.kind !== 'table') {
       continue
     }
     const view = toTableView(drawing)
@@ -349,8 +349,8 @@ const engineTradeSchema = z.object({
   exitPrice: z.number(),
   qty: z.number(),
   pnl: z.number(),
-  direction: z.enum(["long", "short"]),
-  id: z.string().catch(""),
+  direction: z.enum(['long', 'short']),
+  id: z.string().catch(''),
   entryId: z.union([z.string(), z.undefined()]).catch(undefined),
   exitId: z.union([z.string(), z.undefined()]).catch(undefined),
   entryBarIndex: z.union([z.number(), z.undefined()]).catch(undefined),
@@ -548,7 +548,7 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
       openPosition: undefined,
       summary: undefined,
       equity: [],
-      errors: [exceptionError("parse", compiledAttempt.error)],
+      errors: [exceptionError('parse', compiledAttempt.error)],
       warnings: [],
       logs: [],
       logsTotal: 0,
@@ -561,7 +561,7 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
 
   const { applied, views } = appliedProperties(compiled, request.properties)
 
-  if (compiled.errors.some((error) => error.severity === "error")) {
+  if (compiled.errors.some((error) => error.severity === 'error')) {
     return emptyResult(compiled, startedAt, views)
   }
 
@@ -608,7 +608,7 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
   )
   if (!runAttempt.ok) {
     const base = emptyResult(compiled, startedAt, views)
-    return { ...base, errors: [...base.errors, exceptionError("runtime", runAttempt.error)] }
+    return { ...base, errors: [...base.errors, exceptionError('runtime', runAttempt.error)] }
   }
   return projectResult(compiled, runAttempt.value, startedAt, views, request.lean === true)
 }

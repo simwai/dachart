@@ -1,40 +1,40 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue"
-import { useI18n } from "vue-i18n"
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { Candle } from "@dachart/shared/candle.js"
-import { timeframeMs } from "@dachart/shared/candle-helpers.js"
-import type { Drawing } from "@dachart/shared/drawing.js"
-import { gridColumns } from "@dachart/shared/layout.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
-import type { PublishedPane, PublishedStudy } from "@dachart/shared/share.js"
-import { type ShareView } from "@dachart/shared/share-view.js"
-import { fetchShareCandles, fetchShareView } from "../api/share-client"
-import brandMarkUrl from "../assets/dachart-mark.svg"
-import { resolveScaleSettings } from "../chart-scale"
-import CandleChart from "../components/candle-chart.vue"
-import PineTables from "../components/pine-tables.vue"
-import SubPaneChart from "../components/sub-pane-chart.vue"
-import { formatDateTime } from "../i18n"
-import { testerRangeLabelText } from "../i18n/tester-range-label"
-import { buildGraphicsItems, type GraphicsItem } from "../pine/script-graphics"
-import { assignMainPaneScales, assignSubPaneScales } from "../pine/series-scale"
-import { type SeriesScaleAssignment } from "../pine/series-scale-assignment"
-import { toRenderStudy } from "../pine/share-render"
-import { type RenderStudy } from "../pine/render-study"
-import { buildLegendValues } from "../pine/study-legend"
-import { type StudyLegendValue } from "../pine/study-legend-value"
-import { buildTradeMarkersFromParts } from "../pine/trade-markers"
-import { type TradeMarker } from "../pine/trade-marker.js"
+import type { Candle } from '@dachart/shared/candle.js'
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
+import type { Drawing } from '@dachart/shared/drawing.js'
+import { gridColumns } from '@dachart/shared/layout.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import type { PublishedPane, PublishedStudy } from '@dachart/shared/share.js'
+import { type ShareView } from '@dachart/shared/share-view.js'
+import { fetchShareCandles, fetchShareView } from '../api/share-client'
+import brandMarkUrl from '../assets/dachart-mark.svg'
+import { resolveScaleSettings } from '../chart-scale'
+import CandleChart from '../components/candle-chart.vue'
+import PineTables from '../components/pine-tables.vue'
+import SubPaneChart from '../components/sub-pane-chart.vue'
+import { formatDateTime } from '../i18n'
+import { testerRangeLabelText } from '../i18n/tester-range-label'
+import { buildGraphicsItems, type GraphicsItem } from '../pine/script-graphics'
+import { assignMainPaneScales, assignSubPaneScales } from '../pine/series-scale'
+import { type SeriesScaleAssignment } from '../pine/series-scale-assignment'
+import { toRenderStudy } from '../pine/share-render'
+import { type RenderStudy } from '../pine/render-study'
+import { buildLegendValues } from '../pine/study-legend'
+import { type StudyLegendValue } from '../pine/study-legend-value'
+import { buildTradeMarkersFromParts } from '../pine/trade-markers'
+import { type TradeMarker } from '../pine/trade-marker.js'
 import {
   filterTradesToWindow,
   formatTesterRangeLabel,
   isEntryInWindow,
   resolveTesterWindow,
   testerDataBounds,
-} from "@dachart/shared/tester-range.js"
-import { type TesterRangeWindow } from "@dachart/shared/tester-range-window.js"
+} from '@dachart/shared/tester-range.js'
+import { type TesterRangeWindow } from '@dachart/shared/tester-range-window.js'
 
 interface Props {
   token: string
@@ -55,11 +55,11 @@ let _timer: ReturnType<typeof setInterval> | undefined
 const _publishedLabel = computed(() => {
   const view = _view.value
   if (view === undefined) {
-    return ""
+    return ''
   }
   const seconds = Number(view.publishedAt)
   if (!Number.isFinite(seconds) || seconds <= 0) {
-    return ""
+    return ''
   }
   return formatDateTime(new Date(seconds * 1000))
 })
@@ -89,22 +89,22 @@ interface PaneModel {
     testerRangeLabel?: string
   }[]
   readonly panels: readonly PanelModel[]
-  readonly tableSets: readonly { study: PublishedStudy; tables: RenderStudy["tables"] }[]
+  readonly tableSets: readonly { study: PublishedStudy; tables: RenderStudy['tables'] }[]
 }
 
 function mainSeriesOf(render: RenderStudy): readonly PineSeriesView[] {
-  return render.series.filter((entry) => entry.pane === "main")
+  return render.series.filter((entry) => entry.pane === 'main')
 }
 
 function subSeriesOf(render: RenderStudy): readonly PineSeriesView[] {
-  return render.series.filter((entry) => entry.pane === "sub")
+  return render.series.filter((entry) => entry.pane === 'sub')
 }
 
 // The window the owner measured a study over, resolved against the
 // published bars; an unresolvable selection falls back to no window.
 function studyWindow(study: PublishedStudy, render: RenderStudy): TesterRangeWindow | undefined {
   const resolution = resolveTesterWindow(study.testerRange, testerDataBounds(render.candles))
-  return resolution.status === "ok" ? resolution.window : undefined
+  return resolution.status === 'ok' ? resolution.window : undefined
 }
 
 function buildPaneModel(pane: PublishedPane): PaneModel {
@@ -193,7 +193,7 @@ function buildPaneModel(pane: PublishedPane): PaneModel {
         values: buildLegendValues(
           render.meta?.overlay ? mainSeriesOf(render) : subSeriesOf(render),
         ),
-        ...(render.meta?.kind === "strategy" && window !== undefined
+        ...(render.meta?.kind === 'strategy' && window !== undefined
           ? {
               testerRangeLabel: formatTesterRangeLabel(
                 window,
@@ -277,7 +277,7 @@ onUnmounted(() => {
         class="rounded-full border border-border px-2 py-0.5 text-caption text-muted"
         data-testid="share-readonly-badge"
       >
-        {{ t("share.readOnly") }}
+        {{ t('share.readOnly') }}
       </span>
       <span class="flex-1" />
       <a
@@ -285,15 +285,15 @@ onUnmounted(() => {
         class="rounded-md bg-accent px-2.5 py-1.5 text-body font-medium text-white"
         data-testid="share-open-app"
       >
-        {{ t("share.openApp") }}
+        {{ t('share.openApp') }}
       </a>
     </header>
 
     <main v-if="_failed" class="flex flex-1 items-center justify-center p-6">
       <div class="max-w-sm text-center" data-testid="share-error">
-        <p class="text-title font-medium">{{ t("share.linkInactiveTitle") }}</p>
+        <p class="text-title font-medium">{{ t('share.linkInactiveTitle') }}</p>
         <p class="mt-1 text-body text-muted">
-          {{ t("share.linkInactiveBody") }}
+          {{ t('share.linkInactiveBody') }}
         </p>
       </div>
     </main>
@@ -339,7 +339,7 @@ onUnmounted(() => {
               class="shrink-0"
               :data-testid="`share-tester-range-${legend.study.instanceId}`"
             >
-              {{ t("share.testerRange", { label: legend.testerRangeLabel }) }}
+              {{ t('share.testerRange', { label: legend.testerRangeLabel }) }}
             </span>
           </div>
           <div class="share-chart-stage relative">
@@ -387,12 +387,12 @@ onUnmounted(() => {
       </template>
 
       <footer class="px-1 pt-1 pb-2 text-label text-muted">
-        {{ t("share.footer", { date: _publishedLabel }) }}
+        {{ t('share.footer', { date: _publishedLabel }) }}
       </footer>
     </main>
 
     <main v-else class="flex flex-1 items-center justify-center p-6">
-      <p class="text-body text-muted" role="status">{{ t("share.loading") }}</p>
+      <p class="text-body text-muted" role="status">{{ t('share.loading') }}</p>
     </main>
   </div>
 </template>

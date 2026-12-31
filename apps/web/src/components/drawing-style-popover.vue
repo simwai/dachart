@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { PhEye, PhEyeSlash, PhLock, PhLockOpen, PhTrash, PhX } from "@phosphor-icons/vue"
-import { computed } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhEye, PhEyeSlash, PhLock, PhLockOpen, PhTrash, PhX } from '@phosphor-icons/vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { Drawing, DrawingLineStyle } from "@dachart/shared/drawing.js"
-import { useDrawingStore } from "../stores/drawing-store"
-import AppButton from "./app-button.vue"
+import type { Drawing, DrawingLineStyle } from '@dachart/shared/drawing.js'
+import { useDrawingStore } from '../stores/drawing-store'
+import AppButton from './app-button.vue'
 
 interface Props {
   paneIndex: number
@@ -26,18 +26,18 @@ const _selected = computed(() => {
 })
 
 const PALETTE = [
-  "#9a8ac6",
-  "#e8e6f0",
-  "#f85149",
-  "#3fb950",
-  "#d29922",
-  "#58a6ff",
-  "#f778ba",
+  '#9a8ac6',
+  '#e8e6f0',
+  '#f85149',
+  '#3fb950',
+  '#d29922',
+  '#58a6ff',
+  '#f778ba',
 ] as const
 const WIDTHS = [1, 2, 3, 4] as const
-const LINE_STYLES: readonly DrawingLineStyle[] = ["solid", "dashed", "dotted"]
+const LINE_STYLES: readonly DrawingLineStyle[] = ['solid', 'dashed', 'dotted']
 
-const _isText = computed(() => _selected.value?.kind === "text")
+const _isText = computed(() => _selected.value?.kind === 'text')
 const _locked = computed(() => _selected.value?.locked === true)
 
 function _patch(patch: Partial<Drawing>): void {
@@ -50,7 +50,7 @@ function _patch(patch: Partial<Drawing>): void {
 
 function _onTextChange(event: Event): void {
   const value = (event.target as HTMLInputElement).value
-  _patch({ text: value === "" ? " " : value })
+  _patch({ text: value === '' ? ' ' : value })
 }
 
 function _onCustomColor(event: Event): void {

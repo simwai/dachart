@@ -1,6 +1,6 @@
-import { defineStore } from "pinia"
+import { defineStore } from 'pinia'
 
-import { computed, ref } from "vue"
+import { computed, ref } from 'vue'
 
 import {
   alertListResponseSchema,
@@ -11,27 +11,27 @@ import {
   scriptAlertTriggerListResponseSchema,
   scriptAlertViewSchema,
   scriptListResponseSchema,
-} from "@dachart/shared/api-types.js"
+} from '@dachart/shared/api-types.js'
 
-import { type AlertTriggerView } from "@dachart/shared/alert-trigger-view.js"
+import { type AlertTriggerView } from '@dachart/shared/alert-trigger-view.js'
 
-import { type AlertView } from "@dachart/shared/alert-view.js"
+import { type AlertView } from '@dachart/shared/alert-view.js'
 
-import { type ScriptAlertConditionView } from "@dachart/shared/script-alert-condition-view.js"
+import { type ScriptAlertConditionView } from '@dachart/shared/script-alert-condition-view.js'
 
-import { type ScriptAlertTriggerView } from "@dachart/shared/script-alert-trigger-view.js"
+import { type ScriptAlertTriggerView } from '@dachart/shared/script-alert-trigger-view.js'
 
-import { type ScriptAlertView } from "@dachart/shared/script-alert-view.js"
+import { type ScriptAlertView } from '@dachart/shared/script-alert-view.js'
 
-import { deleteJson, getJson, patchJson, postJson } from "../api/http-client"
+import { deleteJson, getJson, patchJson, postJson } from '../api/http-client'
 
-import { type SavedScriptOption } from "./saved-script-option.js"
+import { type SavedScriptOption } from './saved-script-option.js'
 
-import { type NewAlertInput } from "./new-alert-input.js"
+import { type NewAlertInput } from './new-alert-input.js'
 
-import { type NewScriptAlertInput } from "./new-script-alert-input.js"
+import { type NewScriptAlertInput } from './new-script-alert-input.js'
 
-export const useAlertStore = defineStore("alerts", () => {
+export const useAlertStore = defineStore('alerts', () => {
   const _alerts = ref<readonly AlertView[]>([])
   const _triggers = ref<ReadonlyMap<string, readonly AlertTriggerView[]>>(new Map())
   const _scriptAlerts = ref<readonly ScriptAlertView[]>([])
@@ -49,7 +49,7 @@ export const useAlertStore = defineStore("alerts", () => {
   const error = computed(() => _error.value)
 
   async function load(token: string): Promise<void> {
-    const result = await getJson("/alerts", alertListResponseSchema, token)
+    const result = await getJson('/alerts', alertListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -59,7 +59,7 @@ export const useAlertStore = defineStore("alerts", () => {
   }
 
   async function create(token: string, input: NewAlertInput): Promise<boolean> {
-    const result = await postJson("/alerts", input, alertViewSchema, token)
+    const result = await postJson('/alerts', input, alertViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return false
@@ -106,7 +106,7 @@ export const useAlertStore = defineStore("alerts", () => {
   }
 
   async function loadScriptAlerts(token: string): Promise<void> {
-    const result = await getJson("/script-alerts", scriptAlertListResponseSchema, token)
+    const result = await getJson('/script-alerts', scriptAlertListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -116,7 +116,7 @@ export const useAlertStore = defineStore("alerts", () => {
   }
 
   async function loadSavedScripts(token: string): Promise<void> {
-    const result = await getJson("/scripts", scriptListResponseSchema, token)
+    const result = await getJson('/scripts', scriptListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -147,7 +147,7 @@ export const useAlertStore = defineStore("alerts", () => {
   }
 
   async function createScriptAlert(token: string, input: NewScriptAlertInput): Promise<boolean> {
-    const result = await postJson("/script-alerts", input, scriptAlertViewSchema, token)
+    const result = await postJson('/script-alerts', input, scriptAlertViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return false

@@ -1,4 +1,4 @@
-import { type ProblemDetails } from "./problem-details.js"
+import { type ProblemDetails } from './problem-details.js'
 
 /**
  * An HTTP failure as a value, not an exception: services, guards and
@@ -19,7 +19,7 @@ export class HttpProblem {
 
   toProblem(instance: string): ProblemDetails {
     return {
-      type: "about:blank",
+      type: 'about:blank',
       title: this.title,
       status: this.status,
       detail: this.detail,

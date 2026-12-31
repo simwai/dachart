@@ -9,17 +9,17 @@
 // layout store, so the row can never drift from what is persisted
 // (account layouts on the server, the guest workspace locally).
 
-import { PhPlus, PhX } from "@phosphor-icons/vue"
-import { ref } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhPlus, PhX } from '@phosphor-icons/vue'
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import { sourceDisplayName } from "@dachart/shared/candle-helpers.js"
-import { MAX_PANES } from "@dachart/shared/layout.js"
-import { useLayoutStore } from "../stores/layout-store"
-import { activeIndexAfterRemove } from "../ticker-row"
-import AppButton from "./app-button.vue"
-import SymbolSearch from "./symbol-search.vue"
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { sourceDisplayName } from '@dachart/shared/candle-helpers.js'
+import { MAX_PANES } from '@dachart/shared/layout.js'
+import { useLayoutStore } from '../stores/layout-store'
+import { activeIndexAfterRemove } from '../ticker-row'
+import AppButton from './app-button.vue'
+import SymbolSearch from './symbol-search.vue'
 
 interface Props {
   activeIndex: number
@@ -43,14 +43,14 @@ function onAddTicker(hit: SymbolHit): void {
   const current = layout.panes[props.activeIndex]
   const index = layout.addPane({ symbolId: hit.symbolId, source: hit.source }, current?.timeframe)
   if (index >= 0) {
-    emit("select", index)
+    emit('select', index)
   }
 }
 
 function onRemoveTicker(index: number): void {
   layout.removePane(index)
   // Keep the parent's active pane pointing at the same ticker.
-  emit("select", activeIndexAfterRemove(props.activeIndex, index, layout.panes.length))
+  emit('select', activeIndexAfterRemove(props.activeIndex, index, layout.panes.length))
 }
 </script>
 

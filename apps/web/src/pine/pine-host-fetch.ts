@@ -7,23 +7,23 @@
 // the other market answers only when the first returns nothing. The
 // store cannot know the chart pane's feed, so shape is what it has;
 // the server paths, which know the feed, resolve exactly.
-import { from, type Result } from "super-result"
+import { from, type Result } from 'super-result'
 
-import { candleSeriesResponseSchema } from "@dachart/shared/api-types.js"
-import { type CandleSeriesResponse } from "@dachart/shared/candle-series-response.js"
-import { timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { type Candle } from "@dachart/shared/candle.js"
-import { type PineHostData } from "@dachart/shared/pine-host-data-interface.js"
-import { type PineHostSecurity } from "@dachart/shared/pine-host-security.js"
-import { type PineRunRequest } from "@dachart/shared/pine-run-request.js"
+import { candleSeriesResponseSchema } from '@dachart/shared/api-types.js'
+import { type CandleSeriesResponse } from '@dachart/shared/candle-series-response.js'
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type Candle } from '@dachart/shared/candle.js'
+import { type PineHostData } from '@dachart/shared/pine-host-data-interface.js'
+import { type PineHostSecurity } from '@dachart/shared/pine-host-security.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
 import {
   appSymbolForRequest,
   appTimeframeForPine,
   completedBarsOnly,
   hostSeriesLimit,
   parseMissingSecurities,
-} from "@dachart/shared/pine-host-data.js"
-import { getJson } from "../api/http-client"
+} from '@dachart/shared/pine-host-data.js'
+import { getJson } from '../api/http-client'
 
 /** One candles-endpoint read; injectable so the resolution logic is testable without a network. */
 export type CandleSeriesFetch = (
@@ -34,14 +34,14 @@ export type CandleSeriesFetch = (
 const defaultFetch: CandleSeriesFetch = (path, token) =>
   getJson(path, candleSeriesResponseSchema, token)
 
-const CRYPTO_PAIR_SUFFIXES: readonly string[] = ["USDT", "USDC", "PERP"]
+const CRYPTO_PAIR_SUFFIXES: readonly string[] = ['USDT', 'USDC', 'PERP']
 
 function looksLikeCryptoPair(appSymbol: string): boolean {
   return CRYPTO_PAIR_SUFFIXES.some((suffix) => appSymbol.endsWith(suffix))
 }
 
 export function hostSeriesPath(
-  market: "crypto" | "stock",
+  market: 'crypto' | 'stock',
   appSymbol: string,
   appTimeframe: string,
   limit: number,
@@ -49,7 +49,7 @@ export function hostSeriesPath(
   const query =
     `symbolId=${encodeURIComponent(appSymbol)}` +
     `&timeframe=${encodeURIComponent(appTimeframe)}&limit=${limit}`
-  return market === "crypto" ? `/candles/crypto?${query}` : `/candles/stock?${query}`
+  return market === 'crypto' ? `/candles/crypto?${query}` : `/candles/stock?${query}`
 }
 
 /**
@@ -90,7 +90,7 @@ function timeframeMsFromPine(pineTimeframe: string): number {
   return (app !== undefined ? timeframeMs(app) : undefined) ?? 0
 }
 
-type HostCandles = PineHostSecurity["candles"]
+type HostCandles = PineHostSecurity['candles']
 
 async function fetchOne(
   entry: { readonly symbol: string; readonly timeframe: string },
@@ -109,9 +109,9 @@ async function fetchOne(
   }
   const appSymbol = appSymbolForRequest(entry.symbol)
   const limit = hostSeriesLimit(chartSpanMs, step)
-  const attempts: readonly ("crypto" | "stock")[] = looksLikeCryptoPair(appSymbol)
-    ? ["crypto", "stock"]
-    : ["stock", "crypto"]
+  const attempts: readonly ('crypto' | 'stock')[] = looksLikeCryptoPair(appSymbol)
+    ? ['crypto', 'stock']
+    : ['stock', 'crypto']
   for (const market of attempts) {
     // The fetcher speaks Result already; from() would nest it.
     const outcome = await fetchSeries(hostSeriesPath(market, appSymbol, appTimeframe, limit), token)
@@ -126,7 +126,7 @@ async function fetchOne(
   return undefined
 }
 
-function toPineCandle(candle: Candle): PineHostSecurity["candles"][number] {
+function toPineCandle(candle: Candle): PineHostSecurity['candles'][number] {
   return {
     time: candle.timeMs,
     open: candle.open,

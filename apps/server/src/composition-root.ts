@@ -1,12 +1,12 @@
-import "reflect-metadata"
+import 'reflect-metadata'
 
-import { container, type DependencyContainer } from "tsyringe"
+import { container, type DependencyContainer } from 'tsyringe'
 
-import type { CandleSource } from "@dachart/shared/candle-schemas.js"
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import type { ApiDependencies } from "./api/api-dependencies.js"
-import { AuthService } from "./auth/auth-service.js"
-import { PasswordResetService } from "./auth/password-reset-service.js"
+import type { ApiDependencies } from './api/api-dependencies.js'
+import { AuthService } from './auth/auth-service.js'
+import { PasswordResetService } from './auth/password-reset-service.js'
 import {
   ADMIN_EMAILS,
   BYBIT_ADAPTER,
@@ -20,38 +20,38 @@ import {
   NOW_MS,
   STREAMING_ADAPTER_RESOLVER,
   YAHOO_ADAPTER,
-} from "./composition-tokens.js"
-import type { Database } from "./db/client.js"
-import { BybitAdapter } from "./data/bybit-adapter.js"
-import { CandleStore } from "./data/candle-store.js"
-import { CcxtAdapter } from "./data/ccxt-adapter.js"
-import { CcxtExchangeRegistry } from "./data/ccxt-exchange-registry.js"
-import type { FundingDataSource } from "./data/funding-data-source.js"
-import { FundingStore } from "./data/funding-store.js"
-import { LiveStream } from "./data/live-stream.js"
-import { ScriptAlertRunner } from "./data/script-alert-runner.js"
-import { StockFundamentalsService } from "./data/stock-fundamentals-service.js"
-import { StockOwnershipService } from "./data/stock-ownership-service.js"
-import { StockScoreService } from "./data/stock-score-service.js"
-import { SymbolSearchService } from "./data/symbol-search-service.js"
-import { YahooAdapter } from "./data/yahoo-adapter.js"
-import { createMailer } from "./mail/create-mailer.js"
-import { ApiTokenService } from "./mcp/api-token-service.js"
-import { LayoutManagementService } from "./mcp/layout-management-service.js"
-import { PendingViewService } from "./mcp/pending-view-service.js"
-import { ResultService } from "./mcp/result-service.js"
-import { SeriesPlotService } from "./mcp/series-plot-service.js"
-import type { ServerConfig } from "./server-config.js"
-import { AlertService } from "./workspace/alert-service.js"
-import { DrawingService } from "./workspace/drawing-service.js"
-import { FeedbackService } from "./workspace/feedback-service.js"
-import { LayoutService } from "./workspace/layout-service.js"
-import { RoadmapService } from "./workspace/roadmap-service.js"
-import { ScriptAlertService } from "./workspace/script-alert-service.js"
-import { ScriptGrantService } from "./workspace/script-grant-service.js"
-import { ScriptService } from "./workspace/script-service.js"
-import { ShareService } from "./workspace/share-service.js"
-import { WatchlistService } from "./workspace/watchlist-service.js"
+} from './composition-tokens.js'
+import type { Database } from './db/client.js'
+import { BybitAdapter } from './data/bybit-adapter.js'
+import { CandleStore } from './data/candle-store.js'
+import { CcxtAdapter } from './data/ccxt-adapter.js'
+import { CcxtExchangeRegistry } from './data/ccxt-exchange-registry.js'
+import type { FundingDataSource } from './data/funding-data-source.js'
+import { FundingStore } from './data/funding-store.js'
+import { LiveStream } from './data/live-stream.js'
+import { ScriptAlertRunner } from './data/script-alert-runner.js'
+import { StockFundamentalsService } from './data/stock-fundamentals-service.js'
+import { StockOwnershipService } from './data/stock-ownership-service.js'
+import { StockScoreService } from './data/stock-score-service.js'
+import { SymbolSearchService } from './data/symbol-search-service.js'
+import { YahooAdapter } from './data/yahoo-adapter.js'
+import { createMailer } from './mail/create-mailer.js'
+import { ApiTokenService } from './mcp/api-token-service.js'
+import { LayoutManagementService } from './mcp/layout-management-service.js'
+import { PendingViewService } from './mcp/pending-view-service.js'
+import { ResultService } from './mcp/result-service.js'
+import { SeriesPlotService } from './mcp/series-plot-service.js'
+import type { ServerConfig } from './server-config.js'
+import { AlertService } from './workspace/alert-service.js'
+import { DrawingService } from './workspace/drawing-service.js'
+import { FeedbackService } from './workspace/feedback-service.js'
+import { LayoutService } from './workspace/layout-service.js'
+import { RoadmapService } from './workspace/roadmap-service.js'
+import { ScriptAlertService } from './workspace/script-alert-service.js'
+import { ScriptGrantService } from './workspace/script-grant-service.js'
+import { ScriptService } from './workspace/script-service.js'
+import { ShareService } from './workspace/share-service.js'
+import { WatchlistService } from './workspace/watchlist-service.js'
 
 // The composition root: the one place that knows how the service graph
 // is built. Configuration-derived values and the market-data adapters
@@ -78,13 +78,13 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
   // and chartable through an on-demand adapter (Simon's call,
   // 2026-12-28: everything CCXT has should be supported).
   const pinnedExchangeIds: readonly string[] = [
-    "binance",
-    "bitget",
-    "gate",
-    "bitfinex",
-    "kraken",
-    "krakenfutures",
-    "okx",
+    'binance',
+    'bitget',
+    'gate',
+    'bitfinex',
+    'kraken',
+    'krakenfutures',
+    'okx',
   ]
   const ccxtAdapters = pinnedExchangeIds.map(
     (exchangeId) =>
@@ -92,7 +92,7 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
         exchangeId,
         httpsProxy: config.httpsProxy,
         spotApiUrl:
-          exchangeId === "binance" ? `https://${config.binanceHostname}/api/v3` : undefined,
+          exchangeId === 'binance' ? `https://${config.binanceHostname}/api/v3` : undefined,
       }),
   )
   const registry = new CcxtExchangeRegistry({
@@ -105,7 +105,7 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
   // Kraken Futures is a separate source and registers below like the
   // other perpetual venues.
   const fundingSources: Partial<Record<CandleSource, FundingDataSource>> = { bybit }
-  for (const exchangeId of ["bitget", "gate", "bitfinex", "krakenfutures", "okx"] as const) {
+  for (const exchangeId of ['bitget', 'gate', 'bitfinex', 'krakenfutures', 'okx'] as const) {
     const adapter = registry.adapterFor(exchangeId)
     if (adapter !== undefined) {
       fundingSources[exchangeId] = adapter

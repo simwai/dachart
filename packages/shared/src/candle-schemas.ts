@@ -1,4 +1,4 @@
-import { z } from "zod"
+import { z } from 'zod'
 
 // A source id names a feed: the two native adapters ("bybit", "yahoo")
 // or any CCXT exchange id. Which ids the server actually serves is

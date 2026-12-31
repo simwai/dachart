@@ -1,32 +1,32 @@
-import { err, ok } from "super-result"
-import { type Result } from "super-result"
+import { err, ok } from 'super-result'
+import { type Result } from 'super-result'
 import {
   createScriptAlertRequestSchema,
   updateAlertRequestSchema,
-} from "@dachart/shared/api-types.js"
+} from '@dachart/shared/api-types.js'
 import {
   type ScriptAlertListResponse,
   type ScriptAlertTriggerListResponse,
-} from "@dachart/shared/api-types.js"
-import { CRYPTO_TIMEFRAMES } from "@dachart/shared/candle-helpers.js"
-import { SYMBOL_ID_PATTERN } from "@dachart/shared/candle-schemas.js"
-import { type ScriptAlertConditionsResponse } from "@dachart/shared/script-alert-conditions-response.js"
-import { HttpProblem } from "../../http-problem.js"
-import { jsonResponse, notFoundProblem } from "../http-problem.js"
-import { readPathId } from "../request-readers.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
-import { Delete } from "../routing/delete.js"
-import { Get } from "../routing/get.js"
-import { Patch } from "../routing/patch.js"
-import { Post } from "../routing/post.js"
-import { pageToWire, scriptAlertToWire, scriptAlertTriggerToWire } from "../wire-mappers.js"
+} from '@dachart/shared/api-types.js'
+import { CRYPTO_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
+import { SYMBOL_ID_PATTERN } from '@dachart/shared/candle-schemas.js'
+import { type ScriptAlertConditionsResponse } from '@dachart/shared/script-alert-conditions-response.js'
+import { HttpProblem } from '../../http-problem.js'
+import { jsonResponse, notFoundProblem } from '../http-problem.js'
+import { readPathId } from '../request-readers.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
+import { Delete } from '../routing/delete.js'
+import { Get } from '../routing/get.js'
+import { Patch } from '../routing/patch.js'
+import { Post } from '../routing/post.js'
+import { pageToWire, scriptAlertToWire, scriptAlertTriggerToWire } from '../wire-mappers.js'
 
 export class ScriptAlertsController {
   // The registrar mounts literal segments before parameter ones, so
   // this path wins over /api/v1/script-alerts/:id even though the route
   // files are discovered alphabetically.
-  @Get("/api/v1/script-alerts/conditions", { auth: "user" })
+  @Get('/api/v1/script-alerts/conditions', { auth: 'user' })
   async conditionsGet(
     ctx: RouteContext,
     route: RouteRequest,
@@ -37,15 +37,15 @@ export class ScriptAlertsController {
       return userIdResult
     }
     const userId = userIdResult.value
-    const scriptId = readPathId(c.req.query("scriptId"))
-    const symbolId = c.req.query("symbolId") ?? ""
-    const timeframe = c.req.query("timeframe") ?? ""
+    const scriptId = readPathId(c.req.query('scriptId'))
+    const symbolId = c.req.query('symbolId') ?? ''
+    const timeframe = c.req.query('timeframe') ?? ''
     if (scriptId === undefined || !SYMBOL_ID_PATTERN.test(symbolId)) {
       return err(
         new HttpProblem(
           400,
-          "Invalid Query",
-          "Expected a numeric scriptId and a valid symbolId query parameter.",
+          'Invalid Query',
+          'Expected a numeric scriptId and a valid symbolId query parameter.',
         ),
       )
     }
@@ -53,8 +53,8 @@ export class ScriptAlertsController {
       return err(
         new HttpProblem(
           400,
-          "Invalid Timeframe",
-          `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
+          'Invalid Timeframe',
+          `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(', ')}.`,
         ),
       )
     }
@@ -71,12 +71,12 @@ export class ScriptAlertsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Delete("/api/v1/script-alerts/:id", { auth: "user" })
+  @Delete('/api/v1/script-alerts/:id', { auth: 'user' })
   async scriptAlertDelete(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const alertId = route.pathId("id")
+    const alertId = route.pathId('id')
     if (alertId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -92,12 +92,12 @@ export class ScriptAlertsController {
     return ok(new Response(null, { status: 204 }))
   }
 
-  @Patch("/api/v1/script-alerts/:id", { auth: "user" })
+  @Patch('/api/v1/script-alerts/:id', { auth: 'user' })
   async scriptAlertPatch(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const alertId = route.pathId("id")
+    const alertId = route.pathId('id')
     if (alertId === undefined) {
       return err(notFoundProblem(route.context))
     }
@@ -114,7 +114,7 @@ export class ScriptAlertsController {
     const parsed = updateAlertRequestSchema.safeParse(body)
     if (!parsed.success) {
       return err(
-        new HttpProblem(400, "Invalid Body", "Expected a JSON object with an active flag."),
+        new HttpProblem(400, 'Invalid Body', 'Expected a JSON object with an active flag.'),
       )
     }
     const result = await ctx.deps.scriptAlertService.setActive(userId, alertId, parsed.data.active)
@@ -124,7 +124,7 @@ export class ScriptAlertsController {
     return ok(jsonResponse(200, scriptAlertToWire(result.value)))
   }
 
-  @Get("/api/v1/script-alerts", { auth: "caller" })
+  @Get('/api/v1/script-alerts', { auth: 'caller' })
   async scriptAlertsGet(
     ctx: RouteContext,
     route: RouteRequest,
@@ -145,7 +145,7 @@ export class ScriptAlertsController {
     return ok(jsonResponse(200, body))
   }
 
-  @Post("/api/v1/script-alerts", { auth: "user" })
+  @Post('/api/v1/script-alerts', { auth: 'user' })
   async scriptAlertsPost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -165,8 +165,8 @@ export class ScriptAlertsController {
       return err(
         new HttpProblem(
           400,
-          "Invalid Body",
-          "Expected a JSON object with a valid scriptId, symbolId, timeframe and conditionTitle.",
+          'Invalid Body',
+          'Expected a JSON object with a valid scriptId, symbolId, timeframe and conditionTitle.',
         ),
       )
     }
@@ -174,8 +174,8 @@ export class ScriptAlertsController {
       return err(
         new HttpProblem(
           400,
-          "Invalid Timeframe",
-          `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(", ")}.`,
+          'Invalid Timeframe',
+          `timeframe must be one of ${CRYPTO_TIMEFRAMES.join(', ')}.`,
         ),
       )
     }
@@ -191,12 +191,12 @@ export class ScriptAlertsController {
     return ok(jsonResponse(201, scriptAlertToWire(result.value)))
   }
 
-  @Get("/api/v1/script-alerts/:id/triggers", { auth: "caller" })
+  @Get('/api/v1/script-alerts/:id/triggers', { auth: 'caller' })
   async triggersGet(
     ctx: RouteContext,
     route: RouteRequest,
   ): Promise<Result<Response, HttpProblem>> {
-    const alertId = route.pathId("id")
+    const alertId = route.pathId('id')
     if (alertId === undefined) {
       return err(notFoundProblem(route.context))
     }

@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import { MAX_PINE_LOG_ENTRIES, PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
-import { buildConsoleModel } from "../apps/web/src/pine/pine-console.js"
-import { runPineScript } from "../packages/shared/src/pine-runner.js"
+import { MAX_PINE_LOG_ENTRIES, PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { buildConsoleModel } from '../apps/web/src/pine/pine-console.js'
+import { runPineScript } from '../packages/shared/src/pine-runner.js'
 
 function candles(count: number): PineCandle[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -21,8 +21,8 @@ function run(source: string, bars = 60): PineRunResult {
   return runPineScript({
     protocolVersion: PINE_PROTOCOL_VERSION,
     source,
-    symbol: "BTCUSDT",
-    timeframe: "60",
+    symbol: 'BTCUSDT',
+    timeframe: '60',
     candles: candles(bars),
     inputs: {},
   })
@@ -49,46 +49,46 @@ if barstate.islast
 plot(close)
 `
 
-describe("pine console data path", () => {
-  it("surfaces a compile error with its source line", () => {
+describe('pine console data path', () => {
+  it('surfaces a compile error with its source line', () => {
     const result = run(COMPILE_ERROR_SCRIPT)
-    const errors = result.errors.filter((error) => error.severity === "error")
+    const errors = result.errors.filter((error) => error.severity === 'error')
     expect(errors.length).toBeGreaterThan(0)
     expect(errors[0]?.line).toBe(3)
 
     const model = buildConsoleModel(result)
-    const entry = model.entries.find((candidate) => candidate.level === "error")
-    expect(entry?.kind).toBe("compile")
+    const entry = model.entries.find((candidate) => candidate.level === 'error')
+    expect(entry?.kind).toBe('compile')
     expect(entry?.line).toBe(3)
     expect(model.errorCount).toBeGreaterThan(0)
   })
 
-  it("carries script log output with level, bar and time", () => {
+  it('carries script log output with level, bar and time', () => {
     const result = run(LOG_SCRIPT)
     expect(result.errors).toEqual([])
     expect(result.logs).toHaveLength(3)
     expect(result.logsTotal).toBe(3)
     expect(result.logsCapped).toBe(false)
-    expect(result.logs[0]).toMatchObject({ level: "info", bar: 59 })
+    expect(result.logs[0]).toMatchObject({ level: 'info', bar: 59 })
     expect(result.logs[0]?.timeMs).toBe(1_700_000_000_000 + 59 * 3_600_000)
-    expect(result.logs[1]?.level).toBe("warning")
-    expect(result.logs[2]?.level).toBe("error")
+    expect(result.logs[1]?.level).toBe('warning')
+    expect(result.logs[2]?.level).toBe('error')
 
     const model = buildConsoleModel(result)
-    const logEntries = model.entries.filter((entry) => entry.kind === "log")
+    const logEntries = model.entries.filter((entry) => entry.kind === 'log')
     expect(logEntries).toHaveLength(3)
-    expect(logEntries[0]?.message).toContain("hello from the last bar")
+    expect(logEntries[0]?.message).toContain('hello from the last bar')
     expect(logEntries[0]?.bar).toBe(59)
     expect(model.errorCount).toBe(1)
     expect(model.warningCount).toBe(1)
   })
 
-  it("marks a runtime error as a runtime entry, not a compile one", () => {
+  it('marks a runtime error as a runtime entry, not a compile one', () => {
     const result = run(RUNTIME_ERROR_SCRIPT)
     const model = buildConsoleModel(result)
-    const entry = model.entries.find((candidate) => candidate.level === "error")
-    expect(entry?.kind).toBe("runtime")
-    expect(entry?.message).toContain("boom on purpose")
+    const entry = model.entries.find((candidate) => candidate.level === 'error')
+    expect(entry?.kind).toBe('runtime')
+    expect(entry?.message).toContain('boom on purpose')
     expect(entry?.bar).toBe(59)
   })
 

@@ -11,7 +11,7 @@
 export interface WfoRestoredRange {
   readonly min: number
   readonly max: number
-  readonly stepMode: "linear" | "fibonacci"
+  readonly stepMode: 'linear' | 'fibonacci'
   readonly step: number
   readonly values: readonly number[]
 }

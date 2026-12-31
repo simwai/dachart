@@ -1,12 +1,12 @@
-import { ref } from "vue"
+import { ref } from 'vue'
 
-import { readPineFile } from "../pine/open-file"
+import { readPineFile } from '../pine/open-file'
 
-import { useAuthStore } from "../stores/auth-store"
+import { useAuthStore } from '../stores/auth-store'
 
-import { usePineStore } from "../stores/pine-store"
+import { usePineStore } from '../stores/pine-store'
 
-import { type ScriptFileOps } from "./script-file-ops"
+import { type ScriptFileOps } from './script-file-ops'
 
 /**
  * The editor's file operations: opening a script from disk (picker
@@ -41,14 +41,14 @@ export function useScriptFileOps(): ScriptFileOps {
     // Resetting the value lets the same file be picked again after
     // it was closed or edited on disk; without it the browser
     // suppresses the event.
-    input.value = ""
+    input.value = ''
     if (file) {
       await loadLocalFile(file)
     }
   }
 
   function onDragOver(event: DragEvent): void {
-    if (event.dataTransfer?.types.includes("Files")) {
+    if (event.dataTransfer?.types.includes('Files')) {
       dragActive.value = true
     }
   }

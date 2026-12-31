@@ -1,6 +1,6 @@
-import { createRouteDecorator } from "./create-route-decorator.js"
-import { type RouteOptions } from "./route-options.js"
+import { createRouteDecorator } from './create-route-decorator.js'
+import { type RouteOptions } from './route-options.js'
 
 export function Post(path: string, options: RouteOptions): MethodDecorator {
-  return createRouteDecorator("post", path, options)
+  return createRouteDecorator('post', path, options)
 }

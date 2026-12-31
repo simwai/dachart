@@ -1,17 +1,17 @@
-import { err, ok } from "super-result"
-import { type Result } from "super-result"
-import { submitFeedbackRequestSchema } from "@dachart/shared/api-types.js"
-import { type FeedbackListResponse } from "@dachart/shared/api-types.js"
-import { HttpProblem } from "../../http-problem.js"
-import { jsonResponse } from "../http-problem.js"
-import { type RouteContext } from "../route-context.js"
-import { type RouteRequest } from "../route-request.js"
-import { Get } from "../routing/get.js"
-import { Post } from "../routing/post.js"
-import { feedbackToWire, pageToWire } from "../wire-mappers.js"
+import { err, ok } from 'super-result'
+import { type Result } from 'super-result'
+import { submitFeedbackRequestSchema } from '@dachart/shared/api-types.js'
+import { type FeedbackListResponse } from '@dachart/shared/api-types.js'
+import { HttpProblem } from '../../http-problem.js'
+import { jsonResponse } from '../http-problem.js'
+import { type RouteContext } from '../route-context.js'
+import { type RouteRequest } from '../route-request.js'
+import { Get } from '../routing/get.js'
+import { Post } from '../routing/post.js'
+import { feedbackToWire, pageToWire } from '../wire-mappers.js'
 
 export class FeedbackController {
-  @Post("/api/v1/feedback", { auth: "public" })
+  @Post('/api/v1/feedback', { auth: 'public' })
   async feedbackPost(
     ctx: RouteContext,
     route: RouteRequest,
@@ -26,8 +26,8 @@ export class FeedbackController {
       return err(
         new HttpProblem(
           400,
-          "Invalid Body",
-          "Expected a JSON object with a category (bug, idea or other) and a message.",
+          'Invalid Body',
+          'Expected a JSON object with a category (bug, idea or other) and a message.',
         ),
       )
     }
@@ -50,7 +50,7 @@ export class FeedbackController {
 
   // The feedback inbox is operator-only: the admin list comes from the
   // server configuration, never from anything a client can send.
-  @Get("/api/v1/feedback", { auth: "user" })
+  @Get('/api/v1/feedback', { auth: 'user' })
   async listGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const userIdResult = await route.userId()
     if (!userIdResult.ok) {
@@ -62,7 +62,7 @@ export class FeedbackController {
       return me
     }
     if (!me.value.isAdmin) {
-      return err(new HttpProblem(403, "Forbidden", "The feedback inbox is not available."))
+      return err(new HttpProblem(403, 'Forbidden', 'The feedback inbox is not available.'))
     }
     const pageResult = route.page()
     if (!pageResult.ok) {

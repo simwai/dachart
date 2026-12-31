@@ -1,9 +1,9 @@
 // Forward-only: never edit this migration after it has been applied --
 // deployed databases have already run it.
-import type { MigrationInterface, QueryRunner } from "typeorm"
+import type { MigrationInterface, QueryRunner } from 'typeorm'
 
 export class McpIntegration1798156800000 implements MigrationInterface {
-  name = "McpIntegration1798156800000"
+  name = 'McpIntegration1798156800000'
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

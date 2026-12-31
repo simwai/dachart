@@ -1,4 +1,4 @@
-import type { PaperService } from "./paper-service.js"
+import type { PaperService } from './paper-service.js'
 
 export interface PaperHttpDependencies {
   readonly service: PaperService

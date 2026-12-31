@@ -1,19 +1,19 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
-import { type PineSummaryView } from "../packages/shared/src/pine-summary-view.js"
-import { type PineTradeView } from "../packages/shared/src/pine-trade-view.js"
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineSummaryView } from '../packages/shared/src/pine-summary-view.js'
+import { type PineTradeView } from '../packages/shared/src/pine-trade-view.js'
 import {
   computeSternScore,
   computeStrategyMetrics,
-} from "../packages/shared/src/strategy-metrics-helpers.js"
-import { sternTradeFactor } from "../packages/shared/src/stern-trade-factor.js"
+} from '../packages/shared/src/strategy-metrics-helpers.js'
+import { sternTradeFactor } from '../packages/shared/src/stern-trade-factor.js'
 
 function trade(pnl: number, entryBar?: number, exitBar?: number): PineTradeView {
   return {
     id: `t-${entryBar ?? 0}`,
-    direction: "long",
+    direction: 'long',
     entryTimeMs: 0,
     entryPrice: 100,
     exitTimeMs: 0,
@@ -32,7 +32,7 @@ function result(
 ): PineRunResult {
   return {
     protocolVersion: 1,
-    meta: { kind: "strategy", title: "Fixture", overlay: true },
+    meta: { kind: 'strategy', title: 'Fixture', overlay: true },
     inputs: [],
     properties: [],
     series: [],
@@ -68,8 +68,8 @@ const MIXED = [
   trade(0, 60, 63),
 ]
 
-describe("computeStrategyMetrics", () => {
-  it("splits gross profit and loss and derives the trade averages", () => {
+describe('computeStrategyMetrics', () => {
+  it('splits gross profit and loss and derives the trade averages', () => {
     const metrics = computeStrategyMetrics(result(MIXED))
     expect(metrics.netProfit).toBe(100)
     expect(metrics.grossProfit).toBe(150)
@@ -101,14 +101,14 @@ describe("computeStrategyMetrics", () => {
     expect(computeStrategyMetrics(result(MIXED, [], summary)).profitFactor).toBeCloseTo(3)
   })
 
-  it("derives max drawdown and net profit % from the equity curve", () => {
+  it('derives max drawdown and net profit % from the equity curve', () => {
     const metrics = computeStrategyMetrics(result(MIXED, [1000, 1100, 990, 1089]))
     expect(metrics.maxDrawdown).toBeCloseTo(110)
     expect(metrics.maxDrawdownPct).toBeCloseTo(10)
     expect(metrics.netProfitPct).toBeCloseTo(10)
   })
 
-  it("computes per-bar Sharpe from the equity returns when no timeframe is known", () => {
+  it('computes per-bar Sharpe from the equity returns when no timeframe is known', () => {
     const metrics = computeStrategyMetrics(result([], [1000, 1100, 990, 1089]))
     // Returns 0.1, -0.1, 0.1: mean 1/30, sample std 1/sqrt(75).
     expect(metrics.sharpeRatio).toBeCloseTo(Math.sqrt(75) / 30)
@@ -119,13 +119,13 @@ describe("computeStrategyMetrics", () => {
 
   it("annualises the ratios with the timeframe's bars per year", () => {
     const metrics = computeStrategyMetrics(result([], [1000, 1100, 990, 1089]), {
-      timeframe: "1d",
+      timeframe: '1d',
     })
     expect(metrics.sharpeRatio).toBeCloseTo((Math.sqrt(75) / 30) * Math.sqrt(365.25))
     expect(metrics.ratiosAnnualised).toBe(true)
   })
 
-  it("computes Sortino from the dispersion of the losing returns only", () => {
+  it('computes Sortino from the dispersion of the losing returns only', () => {
     // Returns -0.1, -0.3, +0.5: mean 1/30, downside std sqrt(0.02).
     const metrics = computeStrategyMetrics(result([], [100, 90, 63, 94.5]))
     expect(metrics.sortinoRatio).toBeCloseTo(1 / 30 / Math.sqrt(0.02))
@@ -135,7 +135,7 @@ describe("computeStrategyMetrics", () => {
     expect(metrics.sharpeRatio).toBeCloseTo(centre / Math.sqrt(variance))
   })
 
-  it("lets the engine summary win over recomputation", () => {
+  it('lets the engine summary win over recomputation', () => {
     const metrics = computeStrategyMetrics(
       result(MIXED, [1000, 1100, 990, 1089], {
         netProfit: 999,
@@ -164,7 +164,7 @@ describe("computeStrategyMetrics", () => {
     expect(metrics.buyAndHoldReturnPct).toBeCloseTo(25)
   })
 
-  it("reports honest absences for an empty run", () => {
+  it('reports honest absences for an empty run', () => {
     const metrics = computeStrategyMetrics(result([]))
     expect(metrics.netProfit).toBe(0)
     expect(metrics.grossProfit).toBe(0)
@@ -190,7 +190,7 @@ describe("computeStrategyMetrics", () => {
     expect(metrics.sternScore).toBe(0)
   })
 
-  it("handles a single winning trade without inventing the missing sides", () => {
+  it('handles a single winning trade without inventing the missing sides', () => {
     const metrics = computeStrategyMetrics(result([trade(10)]))
     expect(metrics.netProfit).toBe(10)
     expect(metrics.winningTrades).toBe(1)
@@ -206,7 +206,7 @@ describe("computeStrategyMetrics", () => {
     expect(metrics.avgBarsInTrade).toBeUndefined()
   })
 
-  it("computes Calmar as annualised growth over the span, divided by the drawdown", () => {
+  it('computes Calmar as annualised growth over the span, divided by the drawdown', () => {
     // One year, +20% net, worst peak-to-trough drop 10%: CAGR 0.20
     // over a 0.10 drawdown is a Calmar of exactly 2.
     const base = result([], [])
@@ -223,7 +223,7 @@ describe("computeStrategyMetrics", () => {
     expect(metrics.calmarRatio).toBeCloseTo(2)
   })
 
-  it("reports Calmar as unavailable when the curve never drew down", () => {
+  it('reports Calmar as unavailable when the curve never drew down', () => {
     const base = result([], [])
     const rising: PineRunResult = {
       ...base,
@@ -235,7 +235,7 @@ describe("computeStrategyMetrics", () => {
     expect(computeStrategyMetrics(rising).calmarRatio).toBeUndefined()
   })
 
-  it("keeps Calmar negative when the year lost money", () => {
+  it('keeps Calmar negative when the year lost money', () => {
     const base = result([], [])
     const losing: PineRunResult = {
       ...base,
@@ -249,7 +249,7 @@ describe("computeStrategyMetrics", () => {
     expect(computeStrategyMetrics(losing).calmarRatio).toBeCloseTo(-0.5)
   })
 
-  it("averages bars only over trades that carry both bar indices", () => {
+  it('averages bars only over trades that carry both bar indices', () => {
     const metrics = computeStrategyMetrics(result([trade(5, 2, 8), trade(-5), trade(5, 10, 12)]))
     expect(metrics.avgBarsInTrade).toBeCloseTo((6 + 2) / 2)
   })
@@ -265,7 +265,7 @@ describe("computeStrategyMetrics", () => {
 // 2026-12-31): they were produced by an independent replica of the
 // same raw computation with the factor applied, a replica that
 // reproduces every >= 20 value above exactly.
-describe("computeSternScore", () => {
+describe('computeSternScore', () => {
   const CAPITAL = 10_000
 
   // 25 trades, net +1990 on 10,000: a mixed, clearly positive stream.
@@ -274,11 +274,11 @@ describe("computeSternScore", () => {
     -90, 230, -170, 280, 130, -40, 160,
   ]
 
-  it("scores a mixed positive stream of 25 trades", () => {
+  it('scores a mixed positive stream of 25 trades', () => {
     expect(computeSternScore(MIXED_25, CAPITAL)).toBeCloseTo(29.83633450057498, 6)
   })
 
-  it("scores a stream at exactly the 20-trade minimum", () => {
+  it('scores a stream at exactly the 20-trade minimum', () => {
     const twenty = [
       120, -60, 90, -40, 150, -80, 110, -50, 130, -70, 100, -30, 140, -90, 160, -20, 80, -45, 105,
       95,
@@ -286,7 +286,7 @@ describe("computeSternScore", () => {
     expect(computeSternScore(twenty, CAPITAL)).toBeCloseTo(25.600592210404823, 6)
   })
 
-  it("scores a longer steady stream higher than a shorter one", () => {
+  it('scores a longer steady stream higher than a shorter one', () => {
     const forty: number[] = []
     for (let i = 0; i < 20; i += 1) {
       forty.push(250, -100)
@@ -294,22 +294,22 @@ describe("computeSternScore", () => {
     expect(computeSternScore(forty, CAPITAL)).toBeCloseTo(36.876576308766616, 6)
   })
 
-  it("scores a 19-trade stream at the factor-shrunk value, not 0", () => {
+  it('scores a 19-trade stream at the factor-shrunk value, not 0', () => {
     // Raw 24.787647793296106 at 19 trades, times sqrt(19/20).
     expect(computeSternScore(MIXED_25.slice(0, 19), CAPITAL)).toBeCloseTo(24.160010533281486, 6)
   })
 
-  it("scores a 10-trade stream at half-root weight", () => {
+  it('scores a 10-trade stream at half-root weight', () => {
     // Raw 27.75790328878732 at 10 trades, times sqrt(10/20).
     expect(computeSternScore(MIXED_25.slice(0, 10), CAPITAL)).toBeCloseTo(19.627801647021883, 6)
   })
 
-  it("scores a 5-trade stream at half weight", () => {
+  it('scores a 5-trade stream at half weight', () => {
     // Raw 42.7835992576306 at 5 trades, times sqrt(5/20) = 0.5.
     expect(computeSternScore(MIXED_25.slice(0, 5), CAPITAL)).toBeCloseTo(21.3917996288153, 6)
   })
 
-  it("shrinks a thin losing stream toward 0 by the same factor", () => {
+  it('shrinks a thin losing stream toward 0 by the same factor', () => {
     // Raw -2.4949697361098395 at 10 trades, times sqrt(10/20): the
     // sign survives, the magnitude shrinks, exactly as on the
     // positive side.
@@ -321,24 +321,24 @@ describe("computeSternScore", () => {
     expect(computeSternScore(losing.slice(0, 19), CAPITAL)).toBeCloseTo(-6.234124158473541, 6)
   })
 
-  it("returns 0 for a single trade, whose raw score is 0 on both sides", () => {
+  it('returns 0 for a single trade, whose raw score is 0 on both sides', () => {
     expect(computeSternScore([300], CAPITAL)).toBe(0)
     expect(computeSternScore([-200], CAPITAL)).toBe(0)
   })
 
-  it("returns 0 with no trades at all", () => {
+  it('returns 0 with no trades at all', () => {
     expect(computeSternScore([], CAPITAL)).toBe(0)
   })
 
-  it("floors a ruined stream at -100 below 20 trades too", () => {
+  it('floors a ruined stream at -100 below 20 trades too', () => {
     expect(computeSternScore([100, -CAPITAL, 50, -20, 30], CAPITAL)).toBe(-100)
   })
 
-  it("returns -100 for a non-finite trade below 20 trades too", () => {
+  it('returns -100 for a non-finite trade below 20 trades too', () => {
     expect(computeSternScore([100, Number.NaN, 50], CAPITAL)).toBe(-100)
   })
 
-  it("returns 0 below 20 trades when no trade lost, because downside deviation is zero", () => {
+  it('returns 0 below 20 trades when no trade lost, because downside deviation is zero', () => {
     expect(
       computeSternScore(
         Array.from({ length: 10 }, () => 100),
@@ -347,7 +347,7 @@ describe("computeSternScore", () => {
     ).toBe(0)
   })
 
-  it("returns 0 when no trade lost, because downside deviation is zero", () => {
+  it('returns 0 when no trade lost, because downside deviation is zero', () => {
     expect(
       computeSternScore(
         Array.from({ length: 25 }, () => 100),
@@ -356,7 +356,7 @@ describe("computeSternScore", () => {
     ).toBe(0)
   })
 
-  it("scores a losing stream negatively, by its worst drawdown", () => {
+  it('scores a losing stream negatively, by its worst drawdown', () => {
     const losing = [
       -200, 50, -180, 40, -160, 30, -140, 60, -120, 20, -100, 45, -90, 35, -80, 25, -70, 55, -60,
       15, -50, 65, -40, 10, -30,
@@ -366,7 +366,7 @@ describe("computeSternScore", () => {
     expect(computeSternScore(losing, CAPITAL)).toBeCloseTo(-8.788569393918548, 6)
   })
 
-  it("scores a losing stream at -20 when its worst drawdown is the 10% reference depth", () => {
+  it('scores a losing stream at -20 when its worst drawdown is the 10% reference depth', () => {
     // +10% first so the curve has a peak, then -10% back off it: the
     // worst drawdown is exactly the reference depth, the run ends
     // below its start, and 200 trades put confidence at ~1.
@@ -374,29 +374,29 @@ describe("computeSternScore", () => {
     expect(computeSternScore(stream, CAPITAL)).toBeCloseTo(-20, 3)
   })
 
-  it("scores a losing stream at -50 when its worst drawdown is 25%", () => {
+  it('scores a losing stream at -50 when its worst drawdown is 25%', () => {
     const stream = [1000, -2500, ...Array.from({ length: 198 }, () => 0)]
     expect(computeSternScore(stream, CAPITAL)).toBeCloseTo(-50, 3)
   })
 
-  it("floors a losing stream at -100 once its drawdown passes 50%", () => {
+  it('floors a losing stream at -100 once its drawdown passes 50%', () => {
     const stream = [1000, -6000, ...Array.from({ length: 198 }, () => 0)]
     expect(computeSternScore(stream, CAPITAL)).toBe(-100)
   })
 
-  it("returns -100 when a single trade wipes out the capital", () => {
+  it('returns -100 when a single trade wipes out the capital', () => {
     const ruined = [...MIXED_25.slice(0, 24), -CAPITAL]
     expect(computeSternScore(ruined, CAPITAL)).toBe(-100)
   })
 
-  it("returns -100 when a trade result is not finite", () => {
+  it('returns -100 when a trade result is not finite', () => {
     const corrupt = [...MIXED_25.slice(0, 24), Number.NaN]
     expect(computeSternScore(corrupt, CAPITAL)).toBe(-100)
     const infinite = [...MIXED_25.slice(0, 24), Number.POSITIVE_INFINITY]
     expect(computeSternScore(infinite, CAPITAL)).toBe(-100)
   })
 
-  it("returns 0 without a usable risk capital", () => {
+  it('returns 0 without a usable risk capital', () => {
     expect(computeSternScore(MIXED_25, undefined)).toBe(0)
     expect(computeSternScore(MIXED_25, 0)).toBe(0)
   })
@@ -412,32 +412,32 @@ describe("computeSternScore", () => {
   })
 })
 
-describe("sternTradeFactor", () => {
-  it("is 0 with no trades, so an empty book scores 0 by construction", () => {
+describe('sternTradeFactor', () => {
+  it('is 0 with no trades, so an empty book scores 0 by construction', () => {
     expect(sternTradeFactor(0)).toBe(0)
   })
 
-  it("gives a single trade the square root of a twentieth", () => {
+  it('gives a single trade the square root of a twentieth', () => {
     expect(sternTradeFactor(1)).toBeCloseTo(0.22360679774997896, 12)
   })
 
-  it("halves the score at 5 trades", () => {
+  it('halves the score at 5 trades', () => {
     expect(sternTradeFactor(5)).toBe(0.5)
   })
 
-  it("scales by about 0.71 at 10 trades", () => {
+  it('scales by about 0.71 at 10 trades', () => {
     expect(sternTradeFactor(10)).toBeCloseTo(0.7071067811865476, 12)
   })
 
-  it("nearly reaches full weight at 19 trades", () => {
+  it('nearly reaches full weight at 19 trades', () => {
     expect(sternTradeFactor(19)).toBeCloseTo(0.9746794344808963, 12)
   })
 
-  it("is exactly 1 at the full-weight count of 20", () => {
+  it('is exactly 1 at the full-weight count of 20', () => {
     expect(sternTradeFactor(20)).toBe(1)
   })
 
-  it("stays 1 far above the full-weight count", () => {
+  it('stays 1 far above the full-weight count', () => {
     expect(sternTradeFactor(100)).toBe(1)
   })
 })

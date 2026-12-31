@@ -19,14 +19,14 @@ import {
   PhTag,
   PhWarning,
   PhX,
-} from "@phosphor-icons/vue"
+} from '@phosphor-icons/vue'
 
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import { sourceDisplayName, timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { type Candle } from "@dachart/shared/candle.js"
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { sourceDisplayName, timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type Candle } from '@dachart/shared/candle.js'
 import {
   LEGACY_STUDY_ID,
   studiesOfPane,
@@ -34,53 +34,53 @@ import {
   type ChartType,
   type PaneState,
   type PaneStudyInstance,
-} from "@dachart/shared/layout.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
-import { useLayoutMode } from "../composables/use-layout-mode"
-import { LegendGestureTracker } from "../legend-gesture"
-import type { AxisMenuRequest } from "./candle-chart.vue"
-import { useScaleSheet } from "../composables/use-scale-sheet"
-import { usePaneScreenshot } from "../composables/use-pane-screenshot"
-import { useStudySettings } from "../composables/use-study-settings"
-import { hideDrawingsAfterCutoff } from "../pine/replay"
-import { useDisplaySeries } from "../composables/use-display-series"
-import { usePaneMenus } from "../composables/use-pane-menus"
-import { runPaneStudies } from "../pine/run-pane-studies"
-import { stackMovesRightOffsetPx } from "../pine/legend-layout"
-import { isNearHistoryEdge } from "../pine/pane-range"
-import { type VisibleTimeRange } from "../pine/visible-time-range.js"
-import { buildGraphicsItems } from "../pine/script-graphics"
-import { useStackLayout } from "../composables/use-stack-layout"
-import { buildLegendValues, firstStudyError } from "../pine/study-legend"
-import { type StudyLegendValue } from "../pine/study-legend-value"
-import { assignMainPaneScales, assignSubPaneScales, parseDeclaredScale } from "../pine/series-scale"
-import { type SeriesScaleAssignment } from "../pine/series-scale-assignment"
-import { MAX_INDICATOR_PANES } from "../pine/build-sub-pane-stack"
-import { tradeJumpRange, tradeJumpWindowMs } from "../pine/trade-jump"
-import { buildTradeMarkers } from "../pine/trade-markers"
+} from '@dachart/shared/layout.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { useLayoutMode } from '../composables/use-layout-mode'
+import { LegendGestureTracker } from '../legend-gesture'
+import type { AxisMenuRequest } from './candle-chart.vue'
+import { useScaleSheet } from '../composables/use-scale-sheet'
+import { usePaneScreenshot } from '../composables/use-pane-screenshot'
+import { useStudySettings } from '../composables/use-study-settings'
+import { hideDrawingsAfterCutoff } from '../pine/replay'
+import { useDisplaySeries } from '../composables/use-display-series'
+import { usePaneMenus } from '../composables/use-pane-menus'
+import { runPaneStudies } from '../pine/run-pane-studies'
+import { stackMovesRightOffsetPx } from '../pine/legend-layout'
+import { isNearHistoryEdge } from '../pine/pane-range'
+import { type VisibleTimeRange } from '../pine/visible-time-range.js'
+import { buildGraphicsItems } from '../pine/script-graphics'
+import { useStackLayout } from '../composables/use-stack-layout'
+import { buildLegendValues, firstStudyError } from '../pine/study-legend'
+import { type StudyLegendValue } from '../pine/study-legend-value'
+import { assignMainPaneScales, assignSubPaneScales, parseDeclaredScale } from '../pine/series-scale'
+import { type SeriesScaleAssignment } from '../pine/series-scale-assignment'
+import { MAX_INDICATOR_PANES } from '../pine/build-sub-pane-stack'
+import { tradeJumpRange, tradeJumpWindowMs } from '../pine/trade-jump'
+import { buildTradeMarkers } from '../pine/trade-markers'
 import {
   filterResultToWindow,
   resolveTesterWindow,
   testerDataBounds,
-} from "@dachart/shared/tester-range.js"
-import { useAuthStore } from "../stores/auth-store"
-import { useDrawingStore } from "../stores/drawing-store"
-import { useLayoutStore } from "../stores/layout-store"
-import { useMarketStore } from "../stores/market-store"
-import { usePineStore } from "../stores/pine-store"
-import { useReplayStore } from "../stores/replay-store"
-import AppButton from "./app-button.vue"
-import CandleChart, { type HoverBar } from "./candle-chart.vue"
-import DataWindow from "./data-window.vue"
-import DrawingStylePopover from "./drawing-style-popover.vue"
-import DrawingToolbar from "./drawing-toolbar.vue"
-import IndicatorsModal from "./indicators-modal.vue"
-import ReplayBar from "./replay-bar.vue"
-import ScriptInputs from "./script-inputs.vue"
-import SubPaneChart from "./sub-pane-chart.vue"
-import SymbolSearch from "./symbol-search.vue"
+} from '@dachart/shared/tester-range.js'
+import { useAuthStore } from '../stores/auth-store'
+import { useDrawingStore } from '../stores/drawing-store'
+import { useLayoutStore } from '../stores/layout-store'
+import { useMarketStore } from '../stores/market-store'
+import { usePineStore } from '../stores/pine-store'
+import { useReplayStore } from '../stores/replay-store'
+import AppButton from './app-button.vue'
+import CandleChart, { type HoverBar } from './candle-chart.vue'
+import DataWindow from './data-window.vue'
+import DrawingStylePopover from './drawing-style-popover.vue'
+import DrawingToolbar from './drawing-toolbar.vue'
+import IndicatorsModal from './indicators-modal.vue'
+import ReplayBar from './replay-bar.vue'
+import ScriptInputs from './script-inputs.vue'
+import SubPaneChart from './sub-pane-chart.vue'
+import SymbolSearch from './symbol-search.vue'
 
 interface Props {
   index: number
@@ -144,7 +144,7 @@ const {
   pane: () => props.pane,
   onChartType,
   onScreenshot,
-  onToggleFullscreen: () => emit("toggleFullscreen"),
+  onToggleFullscreen: () => emit('toggleFullscreen'),
 })
 const _priceAxisWidth = ref(0)
 const _hover = ref<HoverBar | undefined>(undefined)
@@ -153,7 +153,7 @@ const _subCharts = new Map<string, InstanceType<typeof SubPaneChart>>()
 let _syncingRange = false
 
 function bindSubChart(id: string, el: unknown): void {
-  if (el !== null && typeof el === "object" && "applyRange" in el) {
+  if (el !== null && typeof el === 'object' && 'applyRange' in el) {
     const chart = el as InstanceType<typeof SubPaneChart>
     _subCharts.set(id, chart)
     // A mounted sub-pane adopts the stack's window instead of
@@ -247,7 +247,7 @@ function onToggleStudyHidden(instanceId: string): void {
  * the markers toggle.
  */
 function hasTradeMarkers(inst: RenderedStudy): boolean {
-  return inst.result.meta?.kind === "strategy"
+  return inst.result.meta?.kind === 'strategy'
 }
 
 function isMarkersHidden(inst: RenderedStudy): boolean {
@@ -269,14 +269,14 @@ function onToggleStudyMarkers(instanceId: string): void {
   })
 }
 
-const _isRunningHere = computed(() => pine.status === "running" && pine.resultPane === props.index)
+const _isRunningHere = computed(() => pine.status === 'running' && pine.resultPane === props.index)
 
 function mainSeriesOf(inst: RenderedStudy) {
-  return inst.result.series.filter((s) => s.pane === "main")
+  return inst.result.series.filter((s) => s.pane === 'main')
 }
 
 function subSeriesOf(inst: RenderedStudy) {
-  return inst.result.series.filter((s) => s.pane === "sub")
+  return inst.result.series.filter((s) => s.pane === 'sub')
 }
 
 function mainGraphicsOf(inst: RenderedStudy) {
@@ -447,7 +447,7 @@ function onRemoveStudy(instanceId: string): void {
 const _drawRowOpen = ref(false)
 
 const _showDrawRow = computed(
-  () => _isPhone.value && (_drawRowOpen.value || drawing.tool !== "cursor"),
+  () => _isPhone.value && (_drawRowOpen.value || drawing.tool !== 'cursor'),
 )
 
 const {
@@ -461,7 +461,7 @@ const {
   paneIndex: props.index,
   studies: _studies,
   instanceKey,
-  onEditStudy: () => emit("editStudy"),
+  onEditStudy: () => emit('editStudy'),
 })
 
 // removal path or a second inputs editor.
@@ -559,7 +559,7 @@ function onAxisGoToLatest(): void {
 
 const _debugTimeMs = computed<number | undefined>(() => {
   const halt = pine.debugHalt
-  if (!halt || pine.debugPane !== props.index || pine.debugStatus !== "halted") {
+  if (!halt || pine.debugPane !== props.index || pine.debugStatus !== 'halted') {
     return undefined
   }
   return pine.debugCandles[halt.bar]?.time
@@ -575,7 +575,7 @@ const _tradeMarkers = computed(() =>
     }
     const resolution = resolveTesterWindow(inst.study.testerRange, testerDataBounds(inst.candles))
     const ranged =
-      resolution.status === "ok"
+      resolution.status === 'ok'
         ? filterResultToWindow(inst.result, resolution.window)
         : inst.result
     return buildTradeMarkers(ranged, {
@@ -704,8 +704,8 @@ watch(
   () =>
     [props.pane.chartType, props.pane.timeframe, props.pane.symbolId, props.pane.source] as const,
   ([type, timeframe]) => {
-    if (type === "renko" && timeframe !== "1m" && props.pane.source !== "yahoo") {
-      void market.loadSeries(auth.accessToken, { ...props.pane, timeframe: "1m" })
+    if (type === 'renko' && timeframe !== '1m' && props.pane.source !== 'yahoo') {
+      void market.loadSeries(auth.accessToken, { ...props.pane, timeframe: '1m' })
     }
   },
   { immediate: true },
@@ -718,7 +718,7 @@ watch(
 watch(
   () => [props.pane.chartType, props.pane.renkoBoxSize] as const,
   ([type]) => {
-    if (type === "renko") {
+    if (type === 'renko') {
       void nextTick(() => _mainChart.value?.resetView())
     }
   },
@@ -761,7 +761,7 @@ function onTimeframeSelect(timeframe: string): void {
 
 function onTimeframeUnavailable(timeframe: string): void {
   _timeframeMenuOpen.value = false
-  _timeframeNotice.value = t("chart.pane.stockTimeframeUnavailable", { timeframe })
+  _timeframeNotice.value = t('chart.pane.stockTimeframeUnavailable', { timeframe })
 }
 
 function onChartType(chartType: ChartType): void {
@@ -829,7 +829,7 @@ function onBarPick(timeMs: number): void {
 // opens the Pine editor with the picked script already loaded.
 function onIndicatorsOpenEditor(): void {
   _indicatorsOpen.value = false
-  emit("openScripts")
+  emit('openScripts')
 }
 </script>
 
@@ -1067,9 +1067,9 @@ function onIndicatorsOpenEditor(): void {
                   :aria-label="t('chart.pane.studyError')"
                 >
                   <PhWarning :size="14" aria-hidden="true" />
-                  {{ t("chart.pane.studyError") }}
+                  {{ t('chart.pane.studyError') }}
                 </span>
-                <span v-if="_isRunningHere" class="shrink-0">{{ t("chart.pane.running") }}</span>
+                <span v-if="_isRunningHere" class="shrink-0">{{ t('chart.pane.running') }}</span>
                 <button
                   type="button"
                   class="study-visibility-btn pointer-events-auto shrink-0"
@@ -1226,7 +1226,7 @@ function onIndicatorsOpenEditor(): void {
                 />
                 <span class="w-2 animate-pulse rounded-sm bg-surface-muted" style="height: 3rem" />
               </div>
-              <p class="text-body text-muted">{{ t("common.loading") }}</p>
+              <p class="text-body text-muted">{{ t('common.loading') }}</p>
             </div>
             <div
               v-else-if="
@@ -1238,7 +1238,7 @@ function onIndicatorsOpenEditor(): void {
               data-testid="chart-empty-state"
             >
               <PhWarning :size="20" class="text-muted" aria-hidden="true" />
-              <p class="text-body text-muted">{{ t("chart.dataWindow.noData") }}</p>
+              <p class="text-body text-muted">{{ t('chart.dataWindow.noData') }}</p>
             </div>
           </div>
         </div>
@@ -1310,7 +1310,7 @@ function onIndicatorsOpenEditor(): void {
           data-testid="sub-pane-cap-notice"
           :style="{ order: _fixedOrder.notice }"
         >
-          {{ t("chart.pane.maxIndicatorPanes", { count: MAX_INDICATOR_PANES }) }}
+          {{ t('chart.pane.maxIndicatorPanes', { count: MAX_INDICATOR_PANES }) }}
         </p>
         <p
           v-if="_timeframeNotice"
@@ -1409,13 +1409,13 @@ function onIndicatorsOpenEditor(): void {
           class="border-t border-border px-2 pt-1.5 pb-1 text-caption text-muted"
           data-testid="pane-chart-type-display-note"
         >
-          {{ t("chart.pane.displayOnlyNote") }}
+          {{ t('chart.pane.displayOnlyNote') }}
         </p>
         <div
           v-if="props.pane.chartType === 'renko'"
           class="flex items-center gap-2 border-t border-border px-2 pt-1.5 pb-1"
         >
-          <span class="flex-1 text-caption text-muted">{{ t("chart.pane.renkoBoxSize") }}</span>
+          <span class="flex-1 text-caption text-muted">{{ t('chart.pane.renkoBoxSize') }}</span>
           <input
             type="number"
             min="0"
@@ -1452,7 +1452,7 @@ function onIndicatorsOpenEditor(): void {
         <!-- Chart type is a single choice, so inside the actions menu
              it is a labelled radio group, not two action rows. -->
         <div role="group" :aria-label="t('chart.pane.chartType')">
-          <p class="px-2 pt-1 pb-0.5 text-caption text-muted">{{ t("chart.pane.chartType") }}</p>
+          <p class="px-2 pt-1 pb-0.5 text-caption text-muted">{{ t('chart.pane.chartType') }}</p>
           <button
             v-for="option in _chartTypeOptions"
             :key="option.type"
@@ -1475,13 +1475,13 @@ function onIndicatorsOpenEditor(): void {
             class="px-2 pt-1 pb-0.5 text-caption text-muted"
             data-testid="overflow-chart-type-display-note"
           >
-            {{ t("chart.pane.displayOnlyNote") }}
+            {{ t('chart.pane.displayOnlyNote') }}
           </p>
           <div
             v-if="props.pane.chartType === 'renko'"
             class="flex items-center gap-2 px-2 pt-1 pb-0.5"
           >
-            <span class="flex-1 text-caption text-muted">{{ t("chart.pane.renkoBoxSize") }}</span>
+            <span class="flex-1 text-caption text-muted">{{ t('chart.pane.renkoBoxSize') }}</span>
             <input
               type="number"
               min="0"
@@ -1508,7 +1508,7 @@ function onIndicatorsOpenEditor(): void {
             aria-hidden="true"
           />
           <span class="flex-1">{{
-            t(props.isFullscreen ? "chart.fullscreen.exit" : "chart.fullscreen.enter")
+            t(props.isFullscreen ? 'chart.fullscreen.exit' : 'chart.fullscreen.enter')
           }}</span>
         </button>
         <button
@@ -1518,7 +1518,7 @@ function onIndicatorsOpenEditor(): void {
           @click="onOverflowScreenshot"
         >
           <PhCamera :size="14" aria-hidden="true" />
-          <span class="flex-1">{{ t("chart.pane.saveChartImage") }}</span>
+          <span class="flex-1">{{ t('chart.pane.saveChartImage') }}</span>
         </button>
       </div>
     </div>
@@ -1551,10 +1551,10 @@ function onIndicatorsOpenEditor(): void {
             data-testid="axis-auto-scale"
             @click="updateScale({ auto: !_scaleSettings.auto })"
           >
-            <span class="flex-1">{{ t("chart.axisMenu.autoScale") }}</span>
+            <span class="flex-1">{{ t('chart.axisMenu.autoScale') }}</span>
             <PhCheck v-if="_scaleSettings.auto" :size="16" aria-hidden="true" />
           </button>
-          <p class="axis-menu-label">{{ t("chart.axisMenu.scaleMode") }}</p>
+          <p class="axis-menu-label">{{ t('chart.axisMenu.scaleMode') }}</p>
           <button
             v-for="mode in SCALE_MODES"
             :key="mode.id"
@@ -1572,7 +1572,7 @@ function onIndicatorsOpenEditor(): void {
             data-testid="axis-invert"
             @click="updateScale({ inverted: !_scaleSettings.inverted })"
           >
-            <span class="flex-1">{{ t("chart.axisMenu.invertScale") }}</span>
+            <span class="flex-1">{{ t('chart.axisMenu.invertScale') }}</span>
             <PhCheck v-if="_scaleSettings.inverted" :size="16" aria-hidden="true" />
           </button>
           <button
@@ -1583,9 +1583,9 @@ function onIndicatorsOpenEditor(): void {
           >
             <span class="flex-1">
               {{
-                _scaleSettings.side === "right"
-                  ? t("chart.axisMenu.moveScaleToLeft")
-                  : t("chart.axisMenu.moveScaleToRight")
+                _scaleSettings.side === 'right'
+                  ? t('chart.axisMenu.moveScaleToLeft')
+                  : t('chart.axisMenu.moveScaleToRight')
               }}
             </span>
           </button>
@@ -1596,7 +1596,7 @@ function onIndicatorsOpenEditor(): void {
             @click="onOpenScaleSheet"
           >
             <PhSlidersHorizontal :size="16" aria-hidden="true" />
-            <span class="flex-1">{{ t("chart.axisMenu.scaleAndLines") }}</span>
+            <span class="flex-1">{{ t('chart.axisMenu.scaleAndLines') }}</span>
           </button>
         </template>
         <template v-else>
@@ -1606,7 +1606,7 @@ function onIndicatorsOpenEditor(): void {
             data-testid="axis-reset-view"
             @click="onAxisResetView"
           >
-            <span class="flex-1">{{ t("chart.axisMenu.resetView") }}</span>
+            <span class="flex-1">{{ t('chart.axisMenu.resetView') }}</span>
           </button>
           <button
             type="button"
@@ -1614,9 +1614,9 @@ function onIndicatorsOpenEditor(): void {
             data-testid="axis-go-latest"
             @click="onAxisGoToLatest"
           >
-            <span class="flex-1">{{ t("chart.axisMenu.goToLatest") }}</span>
+            <span class="flex-1">{{ t('chart.axisMenu.goToLatest') }}</span>
           </button>
-          <p class="axis-menu-label">{{ t("chart.axisMenu.timezone") }}</p>
+          <p class="axis-menu-label">{{ t('chart.axisMenu.timezone') }}</p>
           <button
             type="button"
             class="axis-menu-row"
@@ -1632,7 +1632,7 @@ function onIndicatorsOpenEditor(): void {
             data-testid="axis-tz-local"
             @click="updateScale({ timeZone: 'local' })"
           >
-            <span class="flex-1">{{ t("chart.axisMenu.local") }}</span>
+            <span class="flex-1">{{ t('chart.axisMenu.local') }}</span>
             <PhCheck v-if="_scaleSettings.timeZone === 'local'" :size="16" aria-hidden="true" />
           </button>
           <button
@@ -1642,7 +1642,7 @@ function onIndicatorsOpenEditor(): void {
             @click="onOpenScaleSheet"
           >
             <PhSlidersHorizontal :size="16" aria-hidden="true" />
-            <span class="flex-1">{{ t("chart.axisMenu.scaleAndLines") }}</span>
+            <span class="flex-1">{{ t('chart.axisMenu.scaleAndLines') }}</span>
           </button>
         </template>
       </section>
@@ -1668,7 +1668,7 @@ function onIndicatorsOpenEditor(): void {
       >
         <div class="flex min-h-11 items-center gap-2">
           <h3 class="min-w-0 flex-1 truncate text-body font-semibold">
-            {{ t("chart.scaleSheet.title") }}
+            {{ t('chart.scaleSheet.title') }}
           </h3>
           <AppButton
             :icon="PhX"
@@ -1678,21 +1678,21 @@ function onIndicatorsOpenEditor(): void {
             @click="_scaleSheetOpen = false"
           />
         </div>
-        <h4 class="sheet-section-label">{{ t("chart.scaleSheet.priceScale") }}</h4>
+        <h4 class="sheet-section-label">{{ t('chart.scaleSheet.priceScale') }}</h4>
         <label class="scale-sheet-row">
-          <span class="text-fg">{{ t("chart.scaleSheet.scalePlacement") }}</span>
+          <span class="text-fg">{{ t('chart.scaleSheet.scalePlacement') }}</span>
           <select
             class="scale-sheet-select"
             :value="_scaleSettings.side"
             data-testid="scale-sheet-side"
             @change="onSheetSide"
           >
-            <option value="right">{{ t("chart.scaleSheet.right") }}</option>
-            <option value="left">{{ t("chart.scaleSheet.left") }}</option>
+            <option value="right">{{ t('chart.scaleSheet.right') }}</option>
+            <option value="left">{{ t('chart.scaleSheet.left') }}</option>
           </select>
         </label>
         <label class="scale-sheet-row">
-          <span class="text-fg">{{ t("chart.scaleSheet.lastValueSymbol") }}</span>
+          <span class="text-fg">{{ t('chart.scaleSheet.lastValueSymbol') }}</span>
           <select
             class="scale-sheet-select"
             :value="_scaleSettings.lastValue"
@@ -1705,7 +1705,7 @@ function onIndicatorsOpenEditor(): void {
           </select>
         </label>
         <label class="scale-sheet-row">
-          <span class="text-fg">{{ t("chart.scaleSheet.highLow") }}</span>
+          <span class="text-fg">{{ t('chart.scaleSheet.highLow') }}</span>
           <select
             class="scale-sheet-select"
             :value="_scaleSettings.highLow"
@@ -1718,7 +1718,7 @@ function onIndicatorsOpenEditor(): void {
           </select>
         </label>
         <label class="scale-sheet-row">
-          <span class="text-fg">{{ t("chart.scaleSheet.countdown") }}</span>
+          <span class="text-fg">{{ t('chart.scaleSheet.countdown') }}</span>
           <input
             type="checkbox"
             class="h-4 w-4 shrink-0 accent-(--color-accent)"
@@ -1727,9 +1727,9 @@ function onIndicatorsOpenEditor(): void {
             @change="onSheetCountdown"
           />
         </label>
-        <h4 class="sheet-section-label">{{ t("chart.scaleSheet.timeScale") }}</h4>
+        <h4 class="sheet-section-label">{{ t('chart.scaleSheet.timeScale') }}</h4>
         <label class="scale-sheet-row">
-          <span class="text-fg">{{ t("chart.scaleSheet.weekday") }}</span>
+          <span class="text-fg">{{ t('chart.scaleSheet.weekday') }}</span>
           <input
             type="checkbox"
             class="h-4 w-4 shrink-0 accent-(--color-accent)"
@@ -1739,7 +1739,7 @@ function onIndicatorsOpenEditor(): void {
           />
         </label>
         <label class="scale-sheet-row">
-          <span class="text-fg">{{ t("chart.scaleSheet.dateFormat") }}</span>
+          <span class="text-fg">{{ t('chart.scaleSheet.dateFormat') }}</span>
           <select
             class="scale-sheet-select"
             :value="_scaleSettings.dateFormat"
@@ -1752,7 +1752,7 @@ function onIndicatorsOpenEditor(): void {
           </select>
         </label>
         <label class="scale-sheet-row">
-          <span class="text-fg">{{ t("chart.scaleSheet.timeFormat") }}</span>
+          <span class="text-fg">{{ t('chart.scaleSheet.timeFormat') }}</span>
           <select
             class="scale-sheet-select"
             :value="_scaleSettings.timeFormat"
@@ -1787,7 +1787,7 @@ function onIndicatorsOpenEditor(): void {
       >
         <div class="flex min-h-11 items-center gap-2">
           <h3 class="min-w-0 flex-1 truncate text-body font-semibold">
-            {{ _settingsStudy?.name ?? t("chart.pane.studyFallback") }}
+            {{ _settingsStudy?.name ?? t('chart.pane.studyFallback') }}
           </h3>
           <AppButton
             :icon="PhX"
@@ -2093,7 +2093,7 @@ function onIndicatorsOpenEditor(): void {
 
 @media (max-width: 768px) {
   .stack-move-btn::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: -11px -4px;
   }
@@ -2103,7 +2103,7 @@ function onIndicatorsOpenEditor(): void {
   .study-remove-btn::after,
   .study-settings-btn::after,
   .study-visibility-btn::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: -12px -6px;
   }
@@ -2237,7 +2237,7 @@ function onIndicatorsOpenEditor(): void {
   .study-remove-btn::after,
   .study-settings-btn::after,
   .study-visibility-btn::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: -12px -6px;
   }

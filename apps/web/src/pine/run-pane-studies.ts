@@ -1,11 +1,11 @@
-import { timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { LEGACY_STUDY_ID, studiesOfPane, type PaneState } from "@dachart/shared/layout.js"
-import { toPropertyOverrideRecord } from "@dachart/shared/tester-properties.js"
-import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "@dachart/shared/pine.js"
-import { closedRunCandles } from "./replay"
-import { useLayoutStore } from "../stores/layout-store"
-import { useMarketStore } from "../stores/market-store"
-import { usePineStore } from "../stores/pine-store"
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { LEGACY_STUDY_ID, studiesOfPane, type PaneState } from '@dachart/shared/layout.js'
+import { toPropertyOverrideRecord } from '@dachart/shared/tester-properties.js'
+import { PINE_PROTOCOL_VERSION, toPineTimeframe } from '@dachart/shared/pine.js'
+import { closedRunCandles } from './replay'
+import { useLayoutStore } from '../stores/layout-store'
+import { useMarketStore } from '../stores/market-store'
+import { usePineStore } from '../stores/pine-store'
 
 // One generation per pane: starting a new pass invalidates any pass
 // still in flight for that pane, so a result computed from a previous

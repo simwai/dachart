@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest"
-import { isReactive, reactive } from "vue"
+import { describe, expect, it } from 'vitest'
+import { isReactive, reactive } from 'vue'
 
-import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
-import { type PineRunRequest } from "../packages/shared/src/pine-run-request.js"
-import { plainWfoRequest } from "../apps/web/src/pine/wfo-pool.js"
+import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
+import { plainWfoRequest } from '../apps/web/src/pine/wfo-pool.js'
 
 function requestWithReactiveCandles(): PineRunRequest {
   const candles = reactive([
@@ -13,8 +13,8 @@ function requestWithReactiveCandles(): PineRunRequest {
   return {
     protocolVersion: PINE_PROTOCOL_VERSION,
     source: '//@version=5\nstrategy("x")',
-    symbol: "AAPL",
-    timeframe: "D",
+    symbol: 'AAPL',
+    timeframe: 'D',
     candles,
     inputs: reactive({ length: 14 }),
     properties: reactive({ initial_capital: 10_000 }),
@@ -22,8 +22,8 @@ function requestWithReactiveCandles(): PineRunRequest {
   }
 }
 
-describe("plainWfoRequest", () => {
-  it("strips reactivity so a worker postMessage can clone the request", () => {
+describe('plainWfoRequest', () => {
+  it('strips reactivity so a worker postMessage can clone the request', () => {
     // Regression: the tester hands the pool candles that live in
     // store state, so every candle arrives as a Vue proxy and the
     // worker post threw DataCloneError — the run died inside the
@@ -44,10 +44,10 @@ describe("plainWfoRequest", () => {
     expect(plain.lean).toBe(true)
   })
 
-  it("leaves an absent properties record absent", () => {
+  it('leaves an absent properties record absent', () => {
     const request = requestWithReactiveCandles()
     const { properties: _properties, ...withoutProperties } = request
     const plain = plainWfoRequest(withoutProperties)
-    expect("properties" in plain).toBe(false)
+    expect('properties' in plain).toBe(false)
   })
 })

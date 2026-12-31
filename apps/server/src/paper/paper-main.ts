@@ -3,31 +3,31 @@
 // trading without ever taking the chart API down with it. Startup
 // order mirrors the API's — configuration validates before any side
 // effect, and both databases migrate before traffic is accepted.
-import "reflect-metadata"
+import 'reflect-metadata'
 
-import { serve } from "@hono/node-server"
-import { mkdirSync } from "node:fs"
-import { dirname } from "node:path"
-import { ok } from "super-result"
+import { serve } from '@hono/node-server'
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { ok } from 'super-result'
 
-import { createDatabase, migrateDatabase } from "../db/client.js"
-import { BybitAdapter } from "../data/bybit-adapter.js"
-import { CandleStore } from "../data/candle-store.js"
-import { CcxtAdapter } from "../data/ccxt-adapter.js"
-import { CcxtExchangeRegistry } from "../data/ccxt-exchange-registry.js"
-import { FundingStore } from "../data/funding-store.js"
-import { type FundingDataSource } from "../data/funding-data-source.js"
-import { PineHostDataService } from "../data/pine-host-data-service.js"
-import { YahooAdapter } from "../data/yahoo-adapter.js"
-import { ScriptService } from "../workspace/script-service.js"
-import { loadPaperConfig } from "./load-paper-config.js"
-import { createPaperDatabase, migratePaperDatabase } from "./paper-db.js"
-import { PaperEvaluator } from "./paper-evaluator.js"
-import { createPaperApp } from "./paper-http.js"
-import { PaperService } from "./paper-service.js"
-import { closedSeries } from "@dachart/shared/alert.js"
-import { timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { type CandleSource } from "@dachart/shared/candle-schemas.js"
+import { createDatabase, migrateDatabase } from '../db/client.js'
+import { BybitAdapter } from '../data/bybit-adapter.js'
+import { CandleStore } from '../data/candle-store.js'
+import { CcxtAdapter } from '../data/ccxt-adapter.js'
+import { CcxtExchangeRegistry } from '../data/ccxt-exchange-registry.js'
+import { FundingStore } from '../data/funding-store.js'
+import { type FundingDataSource } from '../data/funding-data-source.js'
+import { PineHostDataService } from '../data/pine-host-data-service.js'
+import { YahooAdapter } from '../data/yahoo-adapter.js'
+import { ScriptService } from '../workspace/script-service.js'
+import { loadPaperConfig } from './load-paper-config.js'
+import { createPaperDatabase, migratePaperDatabase } from './paper-db.js'
+import { PaperEvaluator } from './paper-evaluator.js'
+import { createPaperApp } from './paper-http.js'
+import { PaperService } from './paper-service.js'
+import { closedSeries } from '@dachart/shared/alert.js'
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
 const SHUTDOWN_TIMEOUT_MS = 5_000
 
@@ -35,11 +35,11 @@ async function start(): Promise<void> {
   const config = loadPaperConfig()
   const startedAtMs = Date.now()
 
-  if (config.dbUrl.startsWith("file:")) {
-    mkdirSync(dirname(config.dbUrl.slice("file:".length)), { recursive: true })
+  if (config.dbUrl.startsWith('file:')) {
+    mkdirSync(dirname(config.dbUrl.slice('file:'.length)), { recursive: true })
   }
-  if (config.server.dbUrl.startsWith("file:")) {
-    mkdirSync(dirname(config.server.dbUrl.slice("file:".length)), { recursive: true })
+  if (config.server.dbUrl.startsWith('file:')) {
+    mkdirSync(dirname(config.server.dbUrl.slice('file:'.length)), { recursive: true })
   }
   const paperDb = createPaperDatabase(config.dbUrl)
   await migratePaperDatabase(paperDb)
@@ -55,13 +55,13 @@ async function start(): Promise<void> {
   })
   const yahoo = new YahooAdapter()
   const pinnedExchangeIds: readonly string[] = [
-    "binance",
-    "bitget",
-    "gate",
-    "bitfinex",
-    "kraken",
-    "krakenfutures",
-    "okx",
+    'binance',
+    'bitget',
+    'gate',
+    'bitfinex',
+    'kraken',
+    'krakenfutures',
+    'okx',
   ]
   const ccxtAdapters = pinnedExchangeIds.map(
     (exchangeId) =>
@@ -69,7 +69,7 @@ async function start(): Promise<void> {
         exchangeId,
         httpsProxy: config.server.httpsProxy,
         spotApiUrl:
-          exchangeId === "binance" ? `https://${config.server.binanceHostname}/api/v3` : undefined,
+          exchangeId === 'binance' ? `https://${config.server.binanceHostname}/api/v3` : undefined,
       }),
   )
   const registry = new CcxtExchangeRegistry({
@@ -80,7 +80,7 @@ async function start(): Promise<void> {
     registry.adapterFor(source),
   )
   const fundingSources: Partial<Record<CandleSource, FundingDataSource>> = { bybit }
-  for (const exchangeId of ["bitget", "gate", "bitfinex", "krakenfutures", "okx"] as const) {
+  for (const exchangeId of ['bitget', 'gate', 'bitfinex', 'krakenfutures', 'okx'] as const) {
     const adapter = registry.adapterFor(exchangeId)
     if (adapter !== undefined) {
       fundingSources[exchangeId] = adapter
@@ -163,16 +163,16 @@ async function start(): Promise<void> {
       process.exit(0)
     })
   }
-  process.on("SIGINT", () => {
-    shutdown("SIGINT")
+  process.on('SIGINT', () => {
+    shutdown('SIGINT')
   })
-  process.on("SIGTERM", () => {
-    shutdown("SIGTERM")
+  process.on('SIGTERM', () => {
+    shutdown('SIGTERM')
   })
 }
 
 start().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : "unknown startup failure"
+  const message = error instanceof Error ? error.message : 'unknown startup failure'
   process.stderr.write(`dachart paper failed to start: ${message}\n`)
   process.exit(1)
 })

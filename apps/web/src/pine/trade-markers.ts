@@ -1,29 +1,29 @@
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
 
-import { type PineDrawingView } from "@dachart/shared/pine-drawing-view.js"
+import { type PineDrawingView } from '@dachart/shared/pine-drawing-view.js'
 
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 
-import { type PineTradeView } from "@dachart/shared/pine-trade-view.js"
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
 
-import { formatNumber, i18n } from "../i18n"
+import { formatNumber, i18n } from '../i18n'
 
-import { type TradeMarker } from "./trade-marker.js"
+import { type TradeMarker } from './trade-marker.js'
 
-import { type TradeMarkerOptions } from "./trade-marker-options.js"
+import { type TradeMarkerOptions } from './trade-marker-options.js'
 
 // The marker palette of Simon's Pine strategy template (Octopus),
 // in these colours.
-const LONG_ENTRY_COLOR = "#68df99"
+const LONG_ENTRY_COLOR = '#68df99'
 
 // mediumAquamarine
-const SHORT_ENTRY_COLOR = "#ef922e"
+const SHORT_ENTRY_COLOR = '#ef922e'
 
 // carrotOrange
-const LONG_EXIT_COLOR = "#abedc6"
+const LONG_EXIT_COLOR = '#abedc6'
 
 // magicMint
-const SHORT_EXIT_COLOR = "#f2a654"
+const SHORT_EXIT_COLOR = '#f2a654'
 
 // The engine names its own closes with order-type prose, not with
 // the script's words: a whole-position close is "Close position
@@ -36,9 +36,9 @@ const ENGINE_CLOSE_LABELS: readonly RegExp[] = [
   /^Close position order$/i,
 ]
 
-export function compactExitLabel(exitId: string | undefined, direction: "long" | "short"): string {
+export function compactExitLabel(exitId: string | undefined, direction: 'long' | 'short'): string {
   const sideTag = i18n.global.t(
-    direction === "long" ? "results.markers.closeLong" : "results.markers.closeShort",
+    direction === 'long' ? 'results.markers.closeLong' : 'results.markers.closeShort',
   )
   if (exitId === undefined) {
     return sideTag
@@ -51,7 +51,7 @@ function formatPnl(pnl: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })
-  return `${pnl < 0 ? "-" : "+"}${magnitude}`
+  return `${pnl < 0 ? '-' : '+'}${magnitude}`
 }
 
 interface BarLookup {
@@ -63,7 +63,7 @@ interface BarLookup {
   extremeAt(
     barIndex: number | undefined,
     timeMs: number,
-    side: "above" | "below",
+    side: 'above' | 'below',
     fallbackPrice: number,
   ): number
 }
@@ -91,7 +91,7 @@ function barLookup(candles: readonly PineCandle[] | undefined): BarLookup {
       if (!candle) {
         return fallbackPrice
       }
-      return side === "below" ? candle.low : candle.high
+      return side === 'below' ? candle.low : candle.high
     },
   }
 }
@@ -112,16 +112,16 @@ interface ScriptLabel {
 function scriptLabels(drawings: readonly PineDrawingView[] | undefined): ScriptLabel[] {
   const labels: ScriptLabel[] = []
   for (const drawing of drawings ?? []) {
-    if (drawing.kind !== "label") {
+    if (drawing.kind !== 'label') {
       continue
     }
-    const rawText = drawing.props["text"]
-    const text = typeof rawText === "string" ? rawText.trim().toLowerCase() : ""
-    if (text === "") {
+    const rawText = drawing.props['text']
+    const text = typeof rawText === 'string' ? rawText.trim().toLowerCase() : ''
+    if (text === '') {
       continue
     }
-    const x = drawing.props["x"]
-    labels.push({ bar: typeof x === "number" ? x : drawing.bar, text })
+    const x = drawing.props['x']
+    labels.push({ bar: typeof x === 'number' ? x : drawing.bar, text })
   }
   return labels
 }
@@ -136,7 +136,7 @@ function scriptLabels(drawings: readonly PineDrawingView[] | undefined): ScriptL
 function namesEntry(
   labels: readonly ScriptLabel[],
   bar: number | undefined,
-  direction: "long" | "short",
+  direction: 'long' | 'short',
 ): boolean {
   if (bar === undefined) {
     return false
@@ -167,8 +167,8 @@ function entryBarResolver(
 }
 
 function entryMarker(trade: PineTradeView, named: boolean, bars: BarLookup): TradeMarker {
-  const long = trade.direction === "long"
-  const placement = long ? "below" : "above"
+  const long = trade.direction === 'long'
+  const placement = long ? 'below' : 'above'
   return {
     timeMs: trade.entryTimeMs,
     anchorPrice: bars.extremeAt(
@@ -178,9 +178,9 @@ function entryMarker(trade: PineTradeView, named: boolean, bars: BarLookup): Tra
       trade.entryPrice,
     ),
     placement,
-    shape: long ? "arrowUp" : "arrowDown",
+    shape: long ? 'arrowUp' : 'arrowDown',
     color: long ? LONG_ENTRY_COLOR : SHORT_ENTRY_COLOR,
-    text: named ? "" : (trade.entryId ?? i18n.global.t("results.markers.entry")),
+    text: named ? '' : (trade.entryId ?? i18n.global.t('results.markers.entry')),
   }
 }
 
@@ -197,13 +197,13 @@ function entryMarker(trade: PineTradeView, named: boolean, bars: BarLookup): Tra
 // stay legible.
 function exitMarker(trade: PineTradeView, bars: BarLookup): TradeMarker {
   const label = compactExitLabel(trade.exitId, trade.direction)
-  const long = trade.direction === "long"
-  const placement = long ? "above" : "below"
+  const long = trade.direction === 'long'
+  const placement = long ? 'above' : 'below'
   return {
     timeMs: trade.exitTimeMs,
     anchorPrice: bars.extremeAt(trade.exitBarIndex, trade.exitTimeMs, placement, trade.exitPrice),
     placement,
-    shape: "circle",
+    shape: 'circle',
     color: long ? LONG_EXIT_COLOR : SHORT_EXIT_COLOR,
     text: `${label} (${formatPnl(trade.pnl)})`,
   }
@@ -240,12 +240,12 @@ export function buildTradeMarkers(
  * the shared view marks trades through this entry point.
  */
 export function buildTradeMarkersFromParts(
-  meta: PineRunResult["meta"],
-  trades: PineRunResult["trades"],
-  openPosition: PineRunResult["openPosition"],
+  meta: PineRunResult['meta'],
+  trades: PineRunResult['trades'],
+  openPosition: PineRunResult['openPosition'],
   options?: TradeMarkerOptions,
 ): TradeMarker[] {
-  if (meta?.kind !== "strategy") {
+  if (meta?.kind !== 'strategy') {
     return []
   }
   const bars = barLookup(options?.candles)
@@ -264,8 +264,8 @@ export function buildTradeMarkersFromParts(
   const open = openPosition
   if (open?.entryTimeMs !== undefined) {
     const long = open.size > 0
-    const named = namesEntry(labels, entryBar(undefined, open.entryTimeMs), long ? "long" : "short")
-    const placement = long ? "below" : "above"
+    const named = namesEntry(labels, entryBar(undefined, open.entryTimeMs), long ? 'long' : 'short')
+    const placement = long ? 'below' : 'above'
     markers.push({
       timeMs: open.entryTimeMs,
       anchorPrice: bars.extremeAt(
@@ -275,9 +275,9 @@ export function buildTradeMarkersFromParts(
         open.entryPrice ?? open.avgPrice,
       ),
       placement,
-      shape: long ? "arrowUp" : "arrowDown",
+      shape: long ? 'arrowUp' : 'arrowDown',
       color: long ? LONG_ENTRY_COLOR : SHORT_ENTRY_COLOR,
-      text: named ? "" : i18n.global.t("results.markers.open"),
+      text: named ? '' : i18n.global.t('results.markers.open'),
     })
   }
   return markers

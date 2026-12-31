@@ -1,4 +1,4 @@
-import { type WfoPreset, type WfoSearch, type WfoValidation } from "./wfo.js"
+import { type WfoPreset, type WfoSearch, type WfoValidation } from './wfo.js'
 
 export interface WfoAxes {
   readonly validation: WfoValidation

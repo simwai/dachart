@@ -8,28 +8,28 @@
 // The v4 class typing collapses chart() to an untyped result, so payloads
 // are treated as unknown and narrowed by a runtime shape check before a
 // single value is trusted.
-import YahooFinance from "yahoo-finance2"
+import YahooFinance from 'yahoo-finance2'
 
-import { err, from, ok, type Result } from "super-result"
+import { err, from, ok, type Result } from 'super-result'
 
-import { z } from "zod"
+import { z } from 'zod'
 
-import { type InsiderTransaction } from "@dachart/shared/insider-transaction.js"
-import { type InstitutionalHolder } from "@dachart/shared/institutional-holder.js"
-import { type StockFundamentalsData } from "@dachart/shared/stock-fundamentals-data.js"
-import { type StockOwnershipData } from "@dachart/shared/stock-ownership-data.js"
-import { type StockScoreInputs } from "@dachart/shared/stock-score-inputs.js"
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
+import { type InsiderTransaction } from '@dachart/shared/insider-transaction.js'
+import { type InstitutionalHolder } from '@dachart/shared/institutional-holder.js'
+import { type StockFundamentalsData } from '@dachart/shared/stock-fundamentals-data.js'
+import { type StockOwnershipData } from '@dachart/shared/stock-ownership-data.js'
+import { type StockScoreInputs } from '@dachart/shared/stock-score-inputs.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
 
-import { resampleCandles, STOCK_TIMEFRAMES, timeframeMs } from "@dachart/shared/candle-helpers.js"
-import { SYMBOL_ID_PATTERN, type CandleSource } from "@dachart/shared/candle-schemas.js"
-import { type Candle } from "@dachart/shared/candle.js"
+import { resampleCandles, STOCK_TIMEFRAMES, timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { SYMBOL_ID_PATTERN, type CandleSource } from '@dachart/shared/candle-schemas.js'
+import { type Candle } from '@dachart/shared/candle.js'
 
-import { withRetries } from "./async-helpers.js"
+import { withRetries } from './async-helpers.js'
 
-import { YahooPayloadError } from "./yahoo-payload-error.js"
+import { YahooPayloadError } from './yahoo-payload-error.js'
 
-import type { MarketDataAdapter } from "./market-data-adapter.js"
+import type { MarketDataAdapter } from './market-data-adapter.js'
 
 // v4's published types declare the default export as the instance type, but
 // at runtime it is the class and the library requires instantiation (its own
@@ -63,14 +63,14 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // the full five years the stock charts have always shown (~1,260
 // rows, cheap because daily bars are few).
 const TIMEFRAME_WINDOWS: Readonly<Record<string, { interval: string; windowMs: number }>> = {
-  "1m": { interval: "1m", windowMs: 7 * DAY_MS - 3_600_000 },
-  "5m": { interval: "5m", windowMs: 60 * DAY_MS - 3_600_000 },
-  "15m": { interval: "15m", windowMs: 60 * DAY_MS - 3_600_000 },
-  "30m": { interval: "30m", windowMs: 60 * DAY_MS - 3_600_000 },
-  "1h": { interval: "60m", windowMs: 730 * DAY_MS - 3_600_000 },
-  "1d": { interval: "1d", windowMs: 5 * 365 * DAY_MS },
-  "1w": { interval: "1wk", windowMs: 5 * 365 * DAY_MS },
-  "1M": { interval: "1mo", windowMs: 5 * 365 * DAY_MS },
+  '1m': { interval: '1m', windowMs: 7 * DAY_MS - 3_600_000 },
+  '5m': { interval: '5m', windowMs: 60 * DAY_MS - 3_600_000 },
+  '15m': { interval: '15m', windowMs: 60 * DAY_MS - 3_600_000 },
+  '30m': { interval: '30m', windowMs: 60 * DAY_MS - 3_600_000 },
+  '1h': { interval: '60m', windowMs: 730 * DAY_MS - 3_600_000 },
+  '1d': { interval: '1d', windowMs: 5 * 365 * DAY_MS },
+  '1w': { interval: '1wk', windowMs: 5 * 365 * DAY_MS },
+  '1M': { interval: '1mo', windowMs: 5 * 365 * DAY_MS },
 }
 
 // Ladder steps Yahoo has no native interval for, built by
@@ -79,12 +79,12 @@ const TIMEFRAME_WINDOWS: Readonly<Record<string, { interval: string; windowMs: n
 // source interval's retention window: a 4h stock series reaches
 // exactly as far back as the 1h series it is built from.
 const AGGREGATED_FROM: Readonly<Record<string, string>> = {
-  "3m": "1m",
-  "2h": "1h",
-  "3h": "1h",
-  "4h": "1h",
-  "6h": "1h",
-  "12h": "1h",
+  '3m': '1m',
+  '2h': '1h',
+  '3h': '1h',
+  '4h': '1h',
+  '6h': '1h',
+  '12h': '1h',
 }
 
 const chartPayloadSchema = z.object({ quotes: z.array(z.unknown()) })
@@ -106,7 +106,7 @@ function parseChartResult(
 ): Result<Candle[], YahooPayloadError> {
   const payload = chartPayloadSchema.safeParse(raw)
   if (!payload.success) {
-    return err(new YahooPayloadError("yahoo chart payload has no quotes array"))
+    return err(new YahooPayloadError('yahoo chart payload has no quotes array'))
   }
   const candles: Candle[] = []
   for (const entry of payload.data.quotes) {
@@ -123,7 +123,7 @@ function parseChartResult(
       volume: parsed.data.volume,
       symbolId,
       timeframe,
-      source: "yahoo",
+      source: 'yahoo',
     })
   }
   return ok(candles)
@@ -133,17 +133,17 @@ const searchPayloadSchema = z.object({ quotes: z.array(z.unknown()) })
 
 const searchEntrySchema = z.object({
   symbol: z.string().regex(SYMBOL_ID_PATTERN),
-  quoteType: z.enum(["EQUITY", "ETF"]),
+  quoteType: z.enum(['EQUITY', 'ETF']),
   // The label falls back longname -> shortname -> symbol; an unusable
   // name is an empty string here, never a skipped hit.
-  longname: z.string().min(1).catch(""),
-  shortname: z.string().min(1).catch(""),
+  longname: z.string().min(1).catch(''),
+  shortname: z.string().min(1).catch(''),
 })
 
 function parseSearchResult(raw: unknown): Result<SymbolHit[], YahooPayloadError> {
   const payload = searchPayloadSchema.safeParse(raw)
   if (!payload.success) {
-    return err(new YahooPayloadError("yahoo search payload has no quotes array"))
+    return err(new YahooPayloadError('yahoo search payload has no quotes array'))
   }
   const hits: SymbolHit[] = []
   for (const entry of payload.data.quotes) {
@@ -154,7 +154,7 @@ function parseSearchResult(raw: unknown): Result<SymbolHit[], YahooPayloadError>
     const hit = parsed.data
     hits.push({
       symbolId: hit.symbol,
-      source: "yahoo",
+      source: 'yahoo',
       label: hit.longname || hit.shortname || hit.symbol,
     })
   }
@@ -190,7 +190,7 @@ function finiteOrNull(value: number | undefined): number | null {
 function parseQuoteResult(raw: unknown): Result<StockFundamentalsData, YahooPayloadError> {
   const payload = quotePayloadSchema.safeParse(raw)
   if (!payload.success) {
-    return err(new YahooPayloadError("yahoo quote payload does not match the expected shape"))
+    return err(new YahooPayloadError('yahoo quote payload does not match the expected shape'))
   }
   const quote = payload.data
   // Yahoo names the upcoming earnings date either directly or as the
@@ -230,11 +230,11 @@ function parseQuoteResult(raw: unknown): Result<StockFundamentalsData, YahooPayl
 // field by field like the quote payload above: an absent or unusable
 // field reads as null and its check simply does not run.
 const SCORE_SUMMARY_MODULES = [
-  "summaryDetail",
-  "defaultKeyStatistics",
-  "financialData",
-  "assetProfile",
-  "recommendationTrend",
+  'summaryDetail',
+  'defaultKeyStatistics',
+  'financialData',
+  'assetProfile',
+  'recommendationTrend',
 ] as const
 
 const summaryModuleSchema = z
@@ -313,18 +313,18 @@ function parseScoreInputs(
   const summary = quoteSummaryPayloadSchema.safeParse(summaryRaw)
   if (!summary.success) {
     return err(
-      new YahooPayloadError("yahoo quoteSummary payload does not match the expected shape"),
+      new YahooPayloadError('yahoo quoteSummary payload does not match the expected shape'),
     )
   }
   const quoteParsed = scoreQuotePayloadSchema.safeParse(quoteRaw)
   if (!quoteParsed.success) {
-    return err(new YahooPayloadError("yahoo quote payload does not match the expected shape"))
+    return err(new YahooPayloadError('yahoo quote payload does not match the expected shape'))
   }
   const detail = summary.data.summaryDetail
   const keyStatistics = summary.data.defaultKeyStatistics
   const financial = summary.data.financialData
   const currentTrend = summary.data.recommendationTrend?.trend?.find(
-    (entry) => entry.period === "0m",
+    (entry) => entry.period === '0m',
   )
   // ETFs and funds answer quoteSummary without a financialData
   // module; a module that carries none of its load-bearing fields
@@ -399,9 +399,9 @@ function parseScoreInputs(
 // grants and the rows the source leaves undescribed stay "other"
 // instead of being guessed into the net read.
 const OWNERSHIP_SUMMARY_MODULES = [
-  "insiderTransactions",
-  "institutionOwnership",
-  "majorHoldersBreakdown",
+  'insiderTransactions',
+  'institutionOwnership',
+  'majorHoldersBreakdown',
 ] as const
 
 const MAX_INSIDER_TRANSACTIONS = 100
@@ -457,15 +457,15 @@ const currencyQuotePayloadSchema = z.object({
   currency: z.string().min(1).optional().catch(undefined),
 })
 
-function classifyInsiderKind(transactionText: string | undefined): InsiderTransaction["kind"] {
-  const wording = (transactionText ?? "").trim().toLowerCase()
-  if (wording.startsWith("purchase")) {
-    return "buy"
+function classifyInsiderKind(transactionText: string | undefined): InsiderTransaction['kind'] {
+  const wording = (transactionText ?? '').trim().toLowerCase()
+  if (wording.startsWith('purchase')) {
+    return 'buy'
   }
-  if (wording.startsWith("sale")) {
-    return "sell"
+  if (wording.startsWith('sale')) {
+    return 'sell'
   }
-  return "other"
+  return 'other'
 }
 
 function parseOwnership(
@@ -475,12 +475,12 @@ function parseOwnership(
   const summary = ownershipSummaryPayloadSchema.safeParse(summaryRaw)
   if (!summary.success) {
     return err(
-      new YahooPayloadError("yahoo quoteSummary payload does not match the expected shape"),
+      new YahooPayloadError('yahoo quoteSummary payload does not match the expected shape'),
     )
   }
   const quoteParsed = currencyQuotePayloadSchema.safeParse(quoteRaw)
   if (!quoteParsed.success) {
-    return err(new YahooPayloadError("yahoo quote payload does not match the expected shape"))
+    return err(new YahooPayloadError('yahoo quote payload does not match the expected shape'))
   }
   const transactions: InsiderTransaction[] = []
   for (const entry of summary.data.insiderTransactions?.transactions ?? []) {
@@ -526,7 +526,7 @@ function parseOwnership(
 }
 
 export class YahooAdapter implements MarketDataAdapter {
-  readonly source: CandleSource = "yahoo"
+  readonly source: CandleSource = 'yahoo'
 
   async fetchCandles(
     symbolId: string,
@@ -537,7 +537,7 @@ export class YahooAdapter implements MarketDataAdapter {
     if (spec === undefined) {
       return err(
         new Error(
-          `yahoo adapter does not serve timeframe ${timeframe} (serves ${STOCK_TIMEFRAMES.join(", ")})`,
+          `yahoo adapter does not serve timeframe ${timeframe} (serves ${STOCK_TIMEFRAMES.join(', ')})`,
         ),
       )
     }
@@ -569,7 +569,7 @@ export class YahooAdapter implements MarketDataAdapter {
     if (spec === undefined || step === undefined) {
       return err(
         new Error(
-          `yahoo adapter does not serve timeframe ${timeframe} (serves ${STOCK_TIMEFRAMES.join(", ")})`,
+          `yahoo adapter does not serve timeframe ${timeframe} (serves ${STOCK_TIMEFRAMES.join(', ')})`,
         ),
       )
     }
@@ -659,7 +659,7 @@ export class YahooAdapter implements MarketDataAdapter {
           period1,
           period2,
           interval,
-          return: "array",
+          return: 'array',
         }),
         symbolId,
         timeframe,
@@ -675,8 +675,8 @@ export class YahooAdapter implements MarketDataAdapter {
       timeoutMs: CALL_TIMEOUT_MS,
       maxAttempts: MAX_ATTEMPTS,
       retryDelayMs: RETRY_DELAY_MS,
-      timeoutLabel: "yahoo",
-      errorLabel: "yahoo",
+      timeoutLabel: 'yahoo',
+      errorLabel: 'yahoo',
     })
   }
 }

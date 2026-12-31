@@ -1,30 +1,30 @@
-import { inject, injectable } from "tsyringe"
-import { ADMIN_EMAILS, DATABASE, JWT_SECRET } from "../composition-tokens.js"
-import { err, ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { ADMIN_EMAILS, DATABASE, JWT_SECRET } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
 
-import type { Repository } from "typeorm"
+import type { Repository } from 'typeorm'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
 
-import { RefreshSessionEntity } from "../db/refresh-session-entity.js"
+import { RefreshSessionEntity } from '../db/refresh-session-entity.js'
 
-import { UserEntity } from "../db/user-entity.js"
+import { UserEntity } from '../db/user-entity.js'
 
-import { HttpProblem } from "../http-problem.js"
+import { HttpProblem } from '../http-problem.js'
 
-import { hashPassword, verifyPassword } from "./password.js"
+import { hashPassword, verifyPassword } from './password.js'
 
 import {
   generateRefreshToken,
   hashRefreshToken,
   REFRESH_TOKEN_TTL_SECONDS,
-} from "./refresh-token.js"
+} from './refresh-token.js'
 
-import { ACCESS_TOKEN_TTL_SECONDS, issueAccessToken } from "./token.js"
+import { ACCESS_TOKEN_TTL_SECONDS, issueAccessToken } from './token.js'
 
-import { type UserRecord } from "./user-record.js"
+import { type UserRecord } from './user-record.js'
 
-import { type SessionRecord } from "./session-record.js"
+import { type SessionRecord } from './session-record.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -38,7 +38,7 @@ export function validatePassword(password: string): HttpProblem | undefined {
   if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
     return new HttpProblem(
       400,
-      "Invalid Password",
+      'Invalid Password',
       `The password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.`,
     )
   }
@@ -47,7 +47,7 @@ export function validatePassword(password: string): HttpProblem | undefined {
 
 export function validateEmail(email: string): HttpProblem | undefined {
   if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
-    return new HttpProblem(400, "Invalid Email", "The email address is not well-formed.")
+    return new HttpProblem(400, 'Invalid Email', 'The email address is not well-formed.')
   }
   return undefined
 }
@@ -57,7 +57,7 @@ function validateCredentials(email: string, password: string): HttpProblem | und
 }
 
 function invalidRefreshProblem(): HttpProblem {
-  return new HttpProblem(401, "Invalid Refresh Token", "The refresh session is not valid.")
+  return new HttpProblem(401, 'Invalid Refresh Token', 'The refresh session is not valid.')
 }
 
 @injectable()
@@ -93,14 +93,14 @@ export class AuthService {
     const existing = await users.findOne({ where: { email }, select: { id: true } })
     if (existing) {
       return err(
-        new HttpProblem(409, "Email Already Registered", "An account with this email exists."),
+        new HttpProblem(409, 'Email Already Registered', 'An account with this email exists.'),
       )
     }
     const passwordHash = await hashPassword(password)
     const now = epochSecondsNow()
     const row = await users.save({ email, passwordHash, createdAt: now, updatedAt: now })
     if (!row) {
-      return err(new HttpProblem(500, "Registration Failed", "The account could not be created."))
+      return err(new HttpProblem(500, 'Registration Failed', 'The account could not be created.'))
     }
     return ok((await this._createSession(row)).record)
   }
@@ -116,7 +116,7 @@ export class AuthService {
     })
     // One message for unknown email and wrong password: no account oracle.
     if (!row || !(await verifyPassword(row.passwordHash, password))) {
-      return err(new HttpProblem(401, "Invalid Credentials", "Email or password is incorrect."))
+      return err(new HttpProblem(401, 'Invalid Credentials', 'Email or password is incorrect.'))
     }
     return ok((await this._createSession(row)).record)
   }
@@ -191,7 +191,7 @@ export class AuthService {
       select: { id: true, email: true },
     })
     if (!row) {
-      return err(new HttpProblem(401, "Unknown User", "The token's account no longer exists."))
+      return err(new HttpProblem(401, 'Unknown User', "The token's account no longer exists."))
     }
     return ok(this._toUserRecord(row))
   }
@@ -217,7 +217,7 @@ export class AuthService {
       record: {
         auth: {
           accessToken,
-          tokenType: "Bearer",
+          tokenType: 'Bearer',
           expiresIn: ACCESS_TOKEN_TTL_SECONDS,
           user: this._toUserRecord(row),
         },
