@@ -96,3 +96,30 @@ publishing, chat, DMs, video ideas.
   sitemap at /api/v1/community/sitemap.xml (index, rules, every
   public script and author), linked from index.html and from
   apps/web/public/robots.txt. No login wall on any public page.
+
+## Merge + release record (31 Dec, later)
+
+- Merged 8d9cc1b (long-exit labels, was live on prod) and then the
+  whole fix/engine-fix-train-20261231 line (fc474c8 + its long-exit
+  merge 029077a, was live on prod as release
+  staging-20261231-enginefix) — both merges conflict-free; targeted
+  tests (community, engine-fix, route-inventory, trade-markers,
+  catalogue search, i18n: 64) + both typechecks green after each.
+- Full suite on the pre-merge tree: 1349/1350 — the one failure was
+  pine-baseline's wolfe case timing out at 313s under parallel load
+  (render matched, maxDiff=0); the file passes standalone (14/14).
+  Full lint green on the final tree.
+- Releases: staging-20261231-community4 (staging smoke PASS) promoted
+  to production 31 Dec (prod smoke PASS). Rollback point:
+  staging-20261231-enginefix. An earlier promote attempt of
+  community3 (without the engine-fix merge) failed its prod smoke
+  (rendered #app empty under load) and rolled back automatically;
+  community4 passed the same check.
+- Screenshots (phone width, local run of the release build against
+  the seeded test DB, because staging is shared between trains
+  today): workspace your_files/dachart-community/smoke-2026-12-31/.
+  The script-page preview chart needs the candles REST endpoint;
+  that upstream (Bybit REST) returned 502 on staging AND production
+  alike during verification (pre-existing, the live chart uses the
+  websocket path), so the preview area renders once the upstream
+  answers — the request itself is fixed ('1d' spelling, was '1D').
