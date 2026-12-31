@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { studiesOfPane } from '../packages/shared/src/layout.js'
-import { EXAMPLE_LAYOUTS } from '../apps/web/src/example-layouts'
+import { EXAMPLE_LAYOUTS } from '../apps/web/src/utils/examples/example-layouts'
 import { isFirstRun, markFirstRunSeen } from '../apps/web/src/first-run'
 import { EMA_50_200_EXAMPLE } from '../apps/web/src/pine/sample-scripts'
 import { useLayoutStore } from '../apps/web/src/stores/layout-store.js'
