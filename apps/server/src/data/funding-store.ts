@@ -4,7 +4,7 @@ import { Between, type Repository } from "typeorm"
 
 import type { FundingRatePoint } from "@dachart/shared/api-types.js"
 
-import type { CandleSource } from "@dachart/shared/candle.js"
+import type { CandleSource } from "@dachart/shared/candle-schemas.js"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
 

@@ -11,7 +11,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import { fundingHistoryResponseSchema, type FundingRatePoint } from "@dachart/shared/api-types.js"
-import type { CandleSource } from "@dachart/shared/candle.js"
+import type { CandleSource } from "@dachart/shared/candle-schemas.js"
 import { type FundingRange } from "@dachart/shared/funding-range.js"
 import type { PineInputValue } from "@dachart/shared/pine.js"
 import { type PineCandle } from "@dachart/shared/pine-candle.js"
@@ -43,7 +43,7 @@ import {
   type WfoSearch,
   type WfoValidation,
 } from "@dachart/shared/wfo.js"
-import { axesForPreset, presetForAxes, resolveWfoAxes } from "@dachart/shared/wfo-axes.js"
+import { axesForPreset, presetForAxes, resolveWfoAxes } from "@dachart/shared/wfo-axes-helpers.js"
 import { auditSearchSpace } from "@dachart/shared/wfo-search-audit.js"
 import { type WfoRunRecord } from "@dachart/shared/wfo-run-record.js"
 import { getJson } from "../api/http-client"

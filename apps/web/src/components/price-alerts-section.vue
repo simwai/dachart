@@ -13,7 +13,7 @@ import { useI18n } from "vue-i18n"
 
 import type { AlertCondition } from "@dachart/shared/alert.js"
 import { type AlertView } from "@dachart/shared/alert-view.js"
-import { CRYPTO_TIMEFRAMES } from "@dachart/shared/candle.js"
+import { CRYPTO_TIMEFRAMES } from "@dachart/shared/candle-helpers.js"
 import { alertConditionLabel, formatAlertLevel, priceAlertStateLabel } from "../alert-labels"
 import AppButton from "../components/app-button.vue"
 import { useAlertStore } from "../stores/alert-store"

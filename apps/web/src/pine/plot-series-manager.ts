@@ -7,7 +7,7 @@ import { type ValuePoint } from "./value-point.js"
 import { readableTextOn } from "./label-contrast.js"
 import { type PlotSeriesResult } from "./plot-series-result.js"
 import { type GraphicsItem, pineTextSizePx } from "./script-graphics.js"
-import { type SeriesScaleAssignment } from "./series-scale.js"
+import { type SeriesScaleAssignment } from "./series-scale-assignment.js"
 import {
   type IChartApi,
   type ISeriesApi,

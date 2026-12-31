@@ -4,21 +4,18 @@ import {
   createPaperInstanceRequestSchema,
   updatePaperInstanceRequestSchema,
 } from "@dachart/shared/paper.js"
+
 import { err, ok, type Result } from "super-result"
 
 import { verifyAccessToken } from "../auth/token.js"
-import { problemFromUnknown } from "../errors.js"
-import { HttpProblem } from "../http-problem.js"
-import { type ProblemDetails } from "../problem-details.js"
-import type { PaperService } from "./paper-service.js"
 
-export interface PaperHttpDependencies {
-  readonly service: PaperService
-  readonly jwtSecret: string
-  /** Wall-clock start of this process; the health line reports an
-   * interruption honestly instead of pretending continuity. */
-  readonly startedAtMs: number
-}
+import { problemFromUnknown } from "../errors.js"
+
+import { HttpProblem } from "../http-problem.js"
+
+import { type ProblemDetails } from "../problem-details.js"
+
+import { type PaperHttpDependencies } from "./paper-http-dependencies.js"
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

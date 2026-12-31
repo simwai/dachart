@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import { parseCandleSource } from "@dachart/shared/candle.js"
+import { parseCandleSource } from "@dachart/shared/candle-helpers.js"
 import { type SymbolSearchResponse } from "@dachart/shared/symbol-search-response.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"

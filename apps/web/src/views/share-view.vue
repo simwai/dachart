@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from "vue"
 import { useI18n } from "vue-i18n"
 
 import type { Candle } from "@dachart/shared/candle.js"
-import { timeframeMs } from "@dachart/shared/candle.js"
+import { timeframeMs } from "@dachart/shared/candle-helpers.js"
 import type { Drawing } from "@dachart/shared/drawing.js"
 import { gridColumns } from "@dachart/shared/layout.js"
 import { type PineCandle } from "@dachart/shared/pine-candle.js"
@@ -19,13 +19,12 @@ import SubPaneChart from "../components/sub-pane-chart.vue"
 import { formatDateTime } from "../i18n"
 import { testerRangeLabelText } from "../i18n/tester-range-label"
 import { buildGraphicsItems, type GraphicsItem } from "../pine/script-graphics"
-import {
-  assignMainPaneScales,
-  assignSubPaneScales,
-  type SeriesScaleAssignment,
-} from "../pine/series-scale"
-import { toRenderStudy, type RenderStudy } from "../pine/share-render"
-import { buildLegendValues, type StudyLegendValue } from "../pine/study-legend"
+import { assignMainPaneScales, assignSubPaneScales } from "../pine/series-scale"
+import { type SeriesScaleAssignment } from "../pine/series-scale-assignment"
+import { toRenderStudy } from "../pine/share-render"
+import { type RenderStudy } from "../pine/render-study"
+import { buildLegendValues } from "../pine/study-legend"
+import { type StudyLegendValue } from "../pine/study-legend-value"
 import { buildTradeMarkersFromParts } from "../pine/trade-markers"
 import { type TradeMarker } from "../pine/trade-marker.js"
 import {

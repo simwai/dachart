@@ -1,9 +1,4 @@
-export interface WfoGpModel {
-  /** Posterior mean at a point, in the observations' own units. */
-  mean(point: readonly number[]): number
-  /** Posterior standard deviation at a point, same units. */
-  sd(point: readonly number[]): number
-}
+import { type WfoGpModel } from "./wfo-gp-model.js"
 
 function matern52(left: readonly number[], right: readonly number[], lengthScale: number): number {
   let squared = 0

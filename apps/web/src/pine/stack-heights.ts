@@ -13,14 +13,11 @@
  * on a desktop.
  */
 
+import { type StackHeightDefaults } from "./stack-height-defaults"
+
 export const MAIN_PANE_KEY = "main"
 export const MAIN_PANE_MIN_HEIGHT = 120
 export const SUB_PANE_MIN_HEIGHT = 48
-
-export interface StackHeightDefaults {
-  readonly main: number
-  readonly sub: number
-}
 
 export function stackMinHeight(key: string): number {
   return key === MAIN_PANE_KEY ? MAIN_PANE_MIN_HEIGHT : SUB_PANE_MIN_HEIGHT

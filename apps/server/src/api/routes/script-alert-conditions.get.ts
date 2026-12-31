@@ -1,7 +1,8 @@
 import { err, ok } from "super-result"
 
 import { type ScriptAlertConditionsResponse } from "@dachart/shared/script-alert-conditions-response.js"
-import { CRYPTO_TIMEFRAMES, SYMBOL_ID_PATTERN } from "@dachart/shared/candle.js"
+import { CRYPTO_TIMEFRAMES } from "@dachart/shared/candle-helpers.js"
+import { SYMBOL_ID_PATTERN } from "@dachart/shared/candle-schemas.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { readPathId } from "../request-readers.js"

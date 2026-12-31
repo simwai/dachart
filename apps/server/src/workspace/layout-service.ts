@@ -2,7 +2,8 @@ import { err, ok, type Result } from "super-result"
 
 import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
 
-import { parseLayoutState, type LayoutState } from "@dachart/shared/layout.js"
+import { parseLayoutState } from "@dachart/shared/layout.js"
+import { type LayoutState } from "@dachart/shared/layout-state.js"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
 

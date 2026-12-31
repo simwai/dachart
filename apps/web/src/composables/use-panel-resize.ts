@@ -1,4 +1,4 @@
-import { computed, ref, type ComputedRef, type Ref } from "vue"
+import { computed, ref, type Ref } from "vue"
 
 import {
   PANEL_MINIMIZE_SLOP_PX,
@@ -8,20 +8,7 @@ import {
   type PanelSnap,
 } from "../pine/bottom-panel-height.js"
 
-export interface PanelResize {
-  readonly snap: Ref<PanelSnap>
-  readonly customHeightPx: Ref<number | undefined>
-  readonly minimized: Ref<boolean>
-  readonly dragging: Ref<boolean>
-  readonly isMinimized: ComputedRef<boolean>
-  readonly panelStyle: ComputedRef<{ maxHeight: string } | undefined>
-  readonly onHandlePointerDown: (event: PointerEvent) => void
-  readonly onHandlePointerMove: (event: PointerEvent) => void
-  readonly onHandlePointerUp: () => void
-  readonly onHandleClick: () => void
-  readonly onHandleKeydown: (event: KeyboardEvent) => void
-  readonly onHandleDblClick: () => void
-}
+import { type PanelResize } from "./panel-resize"
 
 const PANEL_KEY_STEP_PX = 8
 

@@ -11,8 +11,8 @@ import {
   saveGuestWorkspace,
   setGuestDrawings,
   upsertGuestLayout,
-  type GuestWorkspace,
-} from "../apps/web/src/guest/guest-workspace.js"
+} from "../apps/web/src/guest/guest-workspace-helpers.js"
+import { type GuestWorkspace } from "../apps/web/src/guest/guest-workspace.js"
 
 class FakeStorage {
   private _map = new Map<string, string>()

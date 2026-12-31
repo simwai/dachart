@@ -2,6 +2,7 @@ import type { PinePoint } from "@dachart/shared/pine.js"
 import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
 import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
 import { formatNumber } from "../i18n"
+import { type StudyLegendValue } from "./study-legend-value"
 
 /**
  * The first hard error a run reported, as the legend shows it. A run
@@ -12,13 +13,6 @@ import { formatNumber } from "../i18n"
  */
 export function firstStudyError(result: PineRunResult): string | undefined {
   return result.errors.find((error) => error.severity === "error")?.message
-}
-
-/** One plot value as a pane legend shows it: text in the plot's colour. */
-export interface StudyLegendValue {
-  readonly title: string
-  readonly text: string
-  readonly color?: string | undefined
 }
 
 function formatLegendValue(value: number): string {

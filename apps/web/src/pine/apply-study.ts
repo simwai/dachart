@@ -10,7 +10,7 @@
 
 import { MAX_INDICATOR_PANES, panelStudyCount, studiesOfPane } from "@dachart/shared/layout.js"
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "@dachart/shared/pine.js"
-import { timeframeMs } from "@dachart/shared/candle.js"
+import { timeframeMs } from "@dachart/shared/candle-helpers.js"
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
 import { useAuthStore } from "../stores/auth-store"
 import { useLayoutStore } from "../stores/layout-store"

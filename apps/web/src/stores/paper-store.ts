@@ -1,6 +1,5 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
-
 import { scriptListResponseSchema } from "@dachart/shared/api-types.js"
 import {
   paperDetailResponseSchema,
@@ -14,11 +13,7 @@ import {
 } from "@dachart/shared/paper.js"
 import { deleteJson, getJson, getText, patchJson, postJson } from "../api/http-client"
 import { downloadTesterExport } from "../pine/tester-export"
-
-export interface PaperScriptOption {
-  readonly id: string
-  readonly name: string
-}
+import { type PaperScriptOption } from "./paper-script-option"
 
 export const usePaperStore = defineStore("paper", () => {
   const _instances = ref<readonly PaperInstanceView[]>([])

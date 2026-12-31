@@ -6,7 +6,7 @@
 import { computed, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import type { CandleSource } from "@dachart/shared/candle.js"
+import type { CandleSource } from "@dachart/shared/candle-schemas.js"
 import { buildFundamentalsRows, fundamentalsApplies, rangePosition } from "../fundamentals"
 import OwnershipSections from "./ownership-sections.vue"
 import StockScoreBlock from "./stock-score-block.vue"

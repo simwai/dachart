@@ -5,8 +5,9 @@ import { drawingsResponseSchema } from "@dachart/shared/api-types.js"
 import { type SaveDrawingsRequest } from "@dachart/shared/save-drawings-request.js"
 import type { Drawing } from "@dachart/shared/drawing.js"
 import { getJson, putJson } from "../api/http-client"
-import { createDrawingHistory, type DrawingHistory } from "../drawings/drawing-history"
-import { guestDrawingsFor, setGuestDrawings } from "../guest/guest-workspace"
+import { createDrawingHistory } from "../drawings/create-drawing-history"
+import { type DrawingHistory } from "../drawings/drawing-history"
+import { guestDrawingsFor, setGuestDrawings } from "../guest/guest-workspace-helpers"
 import { SAVE_DEBOUNCE_MS, type SaveState } from "./layout-store"
 
 export type { SaveState }

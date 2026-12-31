@@ -14,11 +14,7 @@
  * another copy of the editor's script onto each pane.
  */
 
-export interface EditorTargetSnapshot {
-  readonly paneIndex: number
-  /** The targeted pane's series identity: data source, symbol, timeframe. */
-  readonly seriesKey: string
-}
+import { type EditorTargetSnapshot } from "./editor-target-snapshot"
 
 export function editorTargetSnapshot(
   paneIndex: number,

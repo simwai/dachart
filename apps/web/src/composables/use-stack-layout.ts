@@ -23,10 +23,11 @@ import {
   resetStackSplit,
   scaleStackHeightsToTotal,
   transferStackHeight,
-  type StackHeightDefaults,
 } from "../pine/stack-heights.js"
+import { type StackHeightDefaults } from "../pine/stack-height-defaults.js"
 
-import { buildSubPaneStack, type SubPaneStack } from "../pine/sub-pane-stack.js"
+import { buildSubPaneStack } from "../pine/build-sub-pane-stack.js"
+import { type SubPaneStack } from "../pine/sub-pane-stack.js"
 
 import { useLayoutStore } from "../stores/layout-store.js"
 

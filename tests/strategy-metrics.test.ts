@@ -4,8 +4,11 @@ import { type PineCandle } from "../packages/shared/src/pine-candle.js"
 import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
 import { type PineSummaryView } from "../packages/shared/src/pine-summary-view.js"
 import { type PineTradeView } from "../packages/shared/src/pine-trade-view.js"
-import { computeSternScore, computeStrategyMetrics } from "../packages/shared/src/strategy-metrics.js"
-import { sternTradeFactor } from '../packages/shared/src/stern-trade-factor.js'
+import {
+  computeSternScore,
+  computeStrategyMetrics,
+} from "../packages/shared/src/strategy-metrics-helpers.js"
+import { sternTradeFactor } from "../packages/shared/src/stern-trade-factor.js"
 
 function trade(pnl: number, entryBar?: number, exitBar?: number): PineTradeView {
   return {
@@ -336,7 +339,12 @@ describe("computeSternScore", () => {
   })
 
   it("returns 0 below 20 trades when no trade lost, because downside deviation is zero", () => {
-    expect(computeSternScore(Array.from({ length: 10 }, () => 100), CAPITAL)).toBe(0)
+    expect(
+      computeSternScore(
+        Array.from({ length: 10 }, () => 100),
+        CAPITAL,
+      ),
+    ).toBe(0)
   })
 
   it("returns 0 when no trade lost, because downside deviation is zero", () => {
@@ -404,32 +412,32 @@ describe("computeSternScore", () => {
   })
 })
 
-describe('sternTradeFactor', () => {
-  it('is 0 with no trades, so an empty book scores 0 by construction', () => {
+describe("sternTradeFactor", () => {
+  it("is 0 with no trades, so an empty book scores 0 by construction", () => {
     expect(sternTradeFactor(0)).toBe(0)
   })
 
-  it('gives a single trade the square root of a twentieth', () => {
+  it("gives a single trade the square root of a twentieth", () => {
     expect(sternTradeFactor(1)).toBeCloseTo(0.22360679774997896, 12)
   })
 
-  it('halves the score at 5 trades', () => {
+  it("halves the score at 5 trades", () => {
     expect(sternTradeFactor(5)).toBe(0.5)
   })
 
-  it('scales by about 0.71 at 10 trades', () => {
+  it("scales by about 0.71 at 10 trades", () => {
     expect(sternTradeFactor(10)).toBeCloseTo(0.7071067811865476, 12)
   })
 
-  it('nearly reaches full weight at 19 trades', () => {
+  it("nearly reaches full weight at 19 trades", () => {
     expect(sternTradeFactor(19)).toBeCloseTo(0.9746794344808963, 12)
   })
 
-  it('is exactly 1 at the full-weight count of 20', () => {
+  it("is exactly 1 at the full-weight count of 20", () => {
     expect(sternTradeFactor(20)).toBe(1)
   })
 
-  it('stays 1 far above the full-weight count', () => {
+  it("stays 1 far above the full-weight count", () => {
     expect(sternTradeFactor(100)).toBe(1)
   })
 })

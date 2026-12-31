@@ -27,7 +27,8 @@ import {
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import { FUNDING_SOURCES, timeframeMs, type SymbolRef } from "@dachart/shared/candle.js"
+import { FUNDING_SOURCES, timeframeMs } from "@dachart/shared/candle-helpers.js"
+import { type SymbolRef } from "@dachart/shared/candle-schemas.js"
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "@dachart/shared/pine.js"
 import { type PineCandle } from "@dachart/shared/pine-candle.js"
 import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
@@ -37,7 +38,10 @@ import {
   testerDataBounds,
   type TesterRangeSelection,
 } from "@dachart/shared/tester-range.js"
-import { toPropertyOverrideRecord, type TesterProperties } from "@dachart/shared/tester-properties.js"
+import {
+  toPropertyOverrideRecord,
+  type TesterProperties,
+} from "@dachart/shared/tester-properties.js"
 import type { WfoConfig, WfoResultSummary } from "@dachart/shared/wfo.js"
 import {
   gridColumns,

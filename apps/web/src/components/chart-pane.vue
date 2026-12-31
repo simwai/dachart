@@ -25,7 +25,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch }
 import { useI18n } from "vue-i18n"
 
 import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import { sourceDisplayName, timeframeMs, type Candle } from "@dachart/shared/candle.js"
+import { sourceDisplayName, timeframeMs } from "@dachart/shared/candle-helpers.js"
+import { type Candle } from "@dachart/shared/candle.js"
 import {
   LEGACY_STUDY_ID,
   studiesOfPane,
@@ -52,14 +53,11 @@ import { isNearHistoryEdge } from "../pine/pane-range"
 import { type VisibleTimeRange } from "../pine/visible-time-range.js"
 import { buildGraphicsItems } from "../pine/script-graphics"
 import { useStackLayout } from "../composables/use-stack-layout"
-import { buildLegendValues, firstStudyError, type StudyLegendValue } from "../pine/study-legend"
-import {
-  assignMainPaneScales,
-  assignSubPaneScales,
-  parseDeclaredScale,
-  type SeriesScaleAssignment,
-} from "../pine/series-scale"
-import { MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
+import { buildLegendValues, firstStudyError } from "../pine/study-legend"
+import { type StudyLegendValue } from "../pine/study-legend-value"
+import { assignMainPaneScales, assignSubPaneScales, parseDeclaredScale } from "../pine/series-scale"
+import { type SeriesScaleAssignment } from "../pine/series-scale-assignment"
+import { MAX_INDICATOR_PANES } from "../pine/build-sub-pane-stack"
 import { tradeJumpRange, tradeJumpWindowMs } from "../pine/trade-jump"
 import { buildTradeMarkers } from "../pine/trade-markers"
 import {

@@ -36,7 +36,7 @@ import {
   loadGuestWorkspace,
   newGuestId,
   upsertGuestScript,
-} from "../guest/guest-workspace"
+} from "../guest/guest-workspace-helpers"
 
 import {
   EDITOR_SESSION_STORAGE_KEY,

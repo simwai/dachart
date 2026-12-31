@@ -2,12 +2,10 @@
 // input exactly, because the overlay editor needs the highlighted layer
 // and the textarea glyph-aligned. Classification is deliberately
 // conservative: an unknown identifier is a variable, never a guess.
+
 import type { TokenKind } from "./editor-themes"
 
-export interface TokenSegment {
-  readonly text: string
-  readonly kind: TokenKind
-}
+import { type TokenSegment } from "./token-segment"
 
 const KEYWORDS: ReadonlySet<string> = new Set([
   "and",

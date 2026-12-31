@@ -2,7 +2,7 @@ import { from } from "super-result"
 
 import { SCRIPT_ALERT_HISTORY_LIMIT, closedSeries } from "@dachart/shared/alert.js"
 
-import { timeframeMs } from "@dachart/shared/candle.js"
+import { timeframeMs } from "@dachart/shared/candle-helpers.js"
 
 import { parseMissingSecurities } from "@dachart/shared/pine-host-data.js"
 

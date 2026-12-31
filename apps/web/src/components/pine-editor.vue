@@ -15,7 +15,7 @@ import {
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
-import { timeframeMs } from "@dachart/shared/candle.js"
+import { timeframeMs } from "@dachart/shared/candle-helpers.js"
 import { panelStudyCount, studiesOfPane } from "@dachart/shared/layout.js"
 import { toPropertyOverrideRecord } from "@dachart/shared/tester-properties.js"
 import {
@@ -37,7 +37,7 @@ import {
   editorDockDragMaxPx,
 } from "../pine/editor-dock-height"
 import { editorTargetSnapshot, shouldRerunForTargetChange } from "../pine/editor-rerun"
-import { MAX_INDICATOR_PANES } from "../pine/sub-pane-stack"
+import { MAX_INDICATOR_PANES } from "../pine/build-sub-pane-stack"
 import { PINE_FILE_ACCEPT } from "../pine/open-file"
 import { buildConsoleModel } from "../pine/pine-console"
 import { type PineConsoleModel } from "../pine/pine-console-model.js"

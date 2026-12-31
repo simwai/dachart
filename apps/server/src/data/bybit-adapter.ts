@@ -10,12 +10,9 @@ import { err, from, ok, type Result } from "super-result"
 import type { FundingRatePoint } from "@dachart/shared/api-types.js"
 import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
 
-import {
-  resampleCandles,
-  timeframeMs,
-  type Candle,
-  type CandleSource,
-} from "@dachart/shared/candle.js"
+import { resampleCandles, timeframeMs } from "@dachart/shared/candle-helpers.js"
+import { type Candle } from "@dachart/shared/candle.js"
+import { type CandleSource } from "@dachart/shared/candle-schemas.js"
 
 import { withRetries } from "./async-helpers.js"
 

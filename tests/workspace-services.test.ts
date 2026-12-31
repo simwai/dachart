@@ -3,7 +3,8 @@
 
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { defaultLayoutState, type LayoutState } from "../packages/shared/src/layout.js"
+import { defaultLayoutState } from "../packages/shared/src/layout.js"
+import { type LayoutState } from "../packages/shared/src/layout-state.js"
 import {
   createDatabase,
   epochSecondsNow,

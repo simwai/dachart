@@ -1,15 +1,15 @@
 import { z } from "zod"
 
-import {
-  candleSourceSchema,
-  CRYPTO_TIMEFRAMES,
-  STOCK_TIMEFRAME,
-  STOCK_TIMEFRAMES,
-  SYMBOL_ID_PATTERN,
-} from "./candle.js"
+import { candleSourceSchema, SYMBOL_ID_PATTERN } from "./candle-schemas.js"
+import { CRYPTO_TIMEFRAMES, STOCK_TIMEFRAME, STOCK_TIMEFRAMES } from "./candle-helpers.js"
+
 import { testerPropertiesSchema } from "./tester-properties.js"
+
 import { testerRangeSelectionSchema } from "./tester-range.js"
+
 import { wfoConfigSchema, wfoResultSummarySchema } from "./wfo.js"
+
+import { type LayoutState } from "./layout-state.js"
 
 export const MAX_PANES = 4
 
@@ -237,13 +237,6 @@ export const paneStateSchema = z
   })
 
 export type PaneState = z.infer<typeof paneStateSchema>
-
-// The public type keeps its readonly array (the web stores hold layout
-// states as readonly data); the schema output is assignable to it, and the
-// parse function below is type-checked against it, so the two cannot drift.
-export interface LayoutState {
-  readonly panes: readonly PaneState[]
-}
 
 export const layoutStateSchema = z.object({
   panes: z.array(paneStateSchema).min(1).max(MAX_PANES),

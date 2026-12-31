@@ -1,6 +1,7 @@
 import type { Candle } from "@dachart/shared/candle.js"
 import type { Drawing } from "@dachart/shared/drawing.js"
 import { type PineCandle } from "@dachart/shared/pine-candle.js"
+import { type ReplaySpeed } from "./replay-speed"
 
 /**
  * The candle window a Pine run may see: closed bars only, and — while
@@ -96,11 +97,6 @@ export function stepBackCutoff(
 
 /** Bars per second at 1× speed: the base rate every speed scales. */
 export const REPLAY_BASE_BARS_PER_SECOND = 1
-
-export interface ReplaySpeed {
-  readonly barsPerSecond: number
-  readonly label: string
-}
 
 export const REPLAY_SPEEDS: readonly ReplaySpeed[] = [
   { barsPerSecond: 0.5, label: "0.5×" },

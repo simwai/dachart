@@ -8,6 +8,8 @@
 // language-neutral math; every word around them lives in the locales
 // under tester.sternInfo.
 
+import { type SternLegendEntry } from "./stern-legend-entry"
+
 export const STERN_FORMULA_STEPS: readonly string[] = [
   String.raw`r_i = \frac{\mathrm{PnL}_i}{K}`,
   String.raw`\sigma_{\mathrm{down}} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} \min(r_i - \mathrm{MAR},\, 0)^2} \cdot \sqrt{365}`,
@@ -20,13 +22,6 @@ export const STERN_FORMULA_STEPS: readonly string[] = [
   String.raw`F = \min\left(1,\; \sqrt{\frac{n}{20}}\right)`,
   String.raw`\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right) \cdot F`,
 ]
-
-export interface SternLegendEntry {
-  /** Locale key under tester.sternInfo.legend. */
-  readonly id: string
-  /** The symbol itself, rendered with KaTeX next to its definition. */
-  readonly tex: string
-}
 
 export const STERN_LEGEND_ENTRIES: readonly SternLegendEntry[] = [
   { id: "n", tex: String.raw`n` },
@@ -51,9 +46,4 @@ export const STERN_LEGEND_ENTRIES: readonly SternLegendEntry[] = [
 ]
 
 /** Locale keys under tester.sternInfo.zero, in display order. */
-export const STERN_ZERO_RULE_KEYS: readonly string[] = [
-  "growth",
-  "downside",
-  "ruin",
-  "finite",
-]
+export const STERN_ZERO_RULE_KEYS: readonly string[] = ["growth", "downside", "ruin", "finite"]

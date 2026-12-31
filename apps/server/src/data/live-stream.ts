@@ -2,13 +2,8 @@ import type { WebSocket } from "ws"
 
 import type { StreamServerMessage } from "@dachart/shared/api-types.js"
 
-import {
-  CRYPTO_TIMEFRAMES,
-  SYMBOL_ID_PATTERN,
-  sourceDisplayName,
-  streamKey,
-  type CandleSource,
-} from "@dachart/shared/candle.js"
+import { CRYPTO_TIMEFRAMES, sourceDisplayName, streamKey } from "@dachart/shared/candle-helpers.js"
+import { SYMBOL_ID_PATTERN, type CandleSource } from "@dachart/shared/candle-schemas.js"
 
 import { delay } from "./async-helpers.js"
 

@@ -1,4 +1,4 @@
-import { timeframeMs } from "@dachart/shared/candle.js"
+import { timeframeMs } from "@dachart/shared/candle-helpers.js"
 import { LEGACY_STUDY_ID, studiesOfPane, type PaneState } from "@dachart/shared/layout.js"
 import { toPropertyOverrideRecord } from "@dachart/shared/tester-properties.js"
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "@dachart/shared/pine.js"

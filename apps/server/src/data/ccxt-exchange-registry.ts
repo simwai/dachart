@@ -18,7 +18,7 @@ import type { Result } from "super-result"
 
 import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
 
-import type { CandleSource } from "@dachart/shared/candle.js"
+import type { CandleSource } from "@dachart/shared/candle-schemas.js"
 
 import { CcxtAdapter, ccxtProConstructor, loadCcxtCatalogue } from "./ccxt-adapter.js"
 import { type CcxtCatalogue } from "./ccxt-catalogue.js"

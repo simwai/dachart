@@ -1,4 +1,4 @@
-import { type CandleSource } from "./candle.js"
+import { type CandleSource } from "./candle-schemas.js"
 
 export interface WatchlistItemView {
   readonly id: string

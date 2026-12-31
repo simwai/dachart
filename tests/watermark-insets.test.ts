@@ -5,7 +5,7 @@ import {
   WATERMARK_GAP_PX,
   WATERMARK_TIME_AXIS_PX,
   watermarkInsets,
-} from "../apps/web/src/pine/watermark-insets.js"
+} from "../apps/web/src/pine/watermark-insets-helpers.js"
 
 describe("watermarkInsets", () => {
   it("parks at the bare gap on a right scale: the plot's left edge is the wrapper's", () => {

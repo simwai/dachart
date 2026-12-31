@@ -1,4 +1,5 @@
-import { timeframeMs, type Candle } from "@dachart/shared/candle.js"
+import { timeframeMs } from "@dachart/shared/candle-helpers.js"
+import { type Candle } from "@dachart/shared/candle.js"
 import {
   appTimeframeForPine,
   appSymbolForRequest,

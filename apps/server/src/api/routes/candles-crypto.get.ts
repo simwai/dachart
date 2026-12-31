@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import { CRYPTO_TIMEFRAMES } from "@dachart/shared/candle.js"
+import { CRYPTO_TIMEFRAMES } from "@dachart/shared/candle-helpers.js"
 import { type CandleSeriesResponse } from "@dachart/shared/candle-series-response.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"

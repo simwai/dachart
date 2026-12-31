@@ -4,7 +4,7 @@ import { err, ok, type Result } from "super-result"
 
 import { In, IsNull, type EntityManager, type Repository } from "typeorm"
 
-import { FUNDING_SOURCES, timeframeMs } from "@dachart/shared/candle.js"
+import { FUNDING_SOURCES, timeframeMs } from "@dachart/shared/candle-helpers.js"
 
 import {
   PAPER_TIMEFRAMES,

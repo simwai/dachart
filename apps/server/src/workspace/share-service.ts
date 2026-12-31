@@ -4,12 +4,8 @@ import { IsNull, type Repository } from "typeorm"
 
 import { parseDrawingSet, type Drawing } from "@dachart/shared/drawing.js"
 
-import {
-  LEGACY_STUDY_ID,
-  parseLayoutState,
-  studiesOfPane,
-  type LayoutState,
-} from "@dachart/shared/layout.js"
+import { LEGACY_STUDY_ID, parseLayoutState, studiesOfPane } from "@dachart/shared/layout.js"
+import { type LayoutState } from "@dachart/shared/layout-state.js"
 
 import {
   publishShareSnapshotRequestSchema,
