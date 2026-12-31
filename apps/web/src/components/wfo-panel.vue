@@ -1607,6 +1607,9 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
                 : format(_progress.bestScore, 1),
           })
         }}
+        <template v-if="_progress?.bestClosedTrades !== undefined">
+          · {{ t('tester.wfo.progressBestTrades', { count: _progress.bestClosedTrades }) }}
+        </template>
       </p>
       <!-- A bar, not only the sentence: job state has to read at a
            glance on the phone, including right after the sheet was

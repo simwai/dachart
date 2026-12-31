@@ -294,6 +294,7 @@ export default {
       'Too many evaluations: {evaluations} (limit {limit}). Lower the per-fold budget before starting.',
     startButtonSingle: 'Start optimisation',
     progressBest: 'Current fold: {trials} trials · best {best}',
+    progressBestTrades: 'from {count} closed trades',
     candidateLabel: 'Candidate — searched, not validated',
     candidateNote:
       'One window, no out-of-sample segment: this shows what the search found, not what the parameters earn on data they were not selected on.',
