@@ -46,3 +46,36 @@ Author following and following streams, favorites, reputation points,
 notifications bell, posts/ideas as a second content type, symbol-page
 community strip (lands with posts), badges, invite-only/protected
 publishing, chat, DMs, video ideas.
+
+## Web surface (as built)
+
+- Standalone public surfaces under /library (feed), /library/script/:id,
+  /library/author/:id, /library/rules — routed in app.vue like the share
+  surface, so they render signed out; writes prompt sign-in via the
+  store's error state.
+- Chart preview on the script page runs the published source through
+  pine.runDetached on the first tagged symbol's daily candles, last
+  (possibly forming) bar dropped — closed candles only.
+- Add-to-chart hands {name, source} to the chart via the
+  localStorage key dachart.pendingScript, consumed once on chart boot
+  into a Pine editor draft.
+- Indicators modal: 'community' category fed from picks + top-boosted
+  feed (deduped), entries carry author + boost count; the source is
+  fetched from the publication detail when a row is applied or opened.
+- Watchlist rows carry a bell toggle per symbol (signed-in only) wired
+  to the symbol-follow API; the Following scope in the library reads
+  the same follows.
+- Analytics: script_published, script_boosted, script_commented,
+  library_opened through trackAnalyticsEvent.
+
+## Seeding
+
+- apps/server/scripts/seed-community.ts (pnpm --filter @dachart/server
+  seed:community, DACHART_DB_URL=...) publishes the 16 free-pack
+  scripts + the 2 improved ports under a curation account
+  (community@dachart.local, display name 'DaChart', login disabled),
+  real authors credited, MPL 2.0 noted, 5 Editors' Picks. Idempotent.
+  Verified locally: 18 published, re-run skips all 18.
+  STAGING ONLY in this task; production seeding is the same command
+  against the production database when Simon wants the shelf live
+  there too.

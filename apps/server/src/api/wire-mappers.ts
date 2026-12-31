@@ -154,9 +154,7 @@ export function pageToWire<T, W>(
   }
 }
 
-export function publicationSummaryToWire(
-  record: PublicationSummaryRecord,
-): PublicationSummaryView {
+export function publicationSummaryToWire(record: PublicationSummaryRecord): PublicationSummaryView {
   return {
     id: String(record.id),
     authorId: String(record.authorId),
@@ -193,9 +191,7 @@ export function publicationToWire(
   }
 }
 
-export function publicationCommentToWire(
-  record: PublicationCommentRecord,
-): PublicationCommentView {
+export function publicationCommentToWire(record: PublicationCommentRecord): PublicationCommentView {
   return {
     id: String(record.id),
     publicationId: String(record.publicationId),

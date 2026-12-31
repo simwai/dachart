@@ -24,6 +24,10 @@ import { SymbolFollowEntity } from '../db/symbol-follow-entity.js'
 import { UserEntity } from '../db/user-entity.js'
 import { HttpProblem } from '../http/http-problem.js'
 import { type AuthorProfileRecord } from './author-profile-record.js'
+import { type AuthorPage } from './author-page.js'
+import { type BoostOutcome } from './boost-outcome.js'
+import { type CommunitySearchResult } from './community-search-result.js'
+import { type FeedRequest } from './feed-request.js'
 import { type CommunityReportRecord } from './community-report-record.js'
 import { cutPage } from './pagination.js'
 import { type Page } from './page.js'
@@ -34,36 +38,8 @@ import { type PublicationSummaryRecord } from './publication-summary-record.js'
 import { MAX_SCRIPT_SOURCE_LENGTH } from './script-service.js'
 import { type SymbolFollowRecord } from './symbol-follow-record.js'
 
-export type FeedSort = 'new' | 'top' | 'trending'
-
-export interface FeedRequest {
-  readonly sort: FeedSort
-  readonly symbol: string | undefined
-  /** When set, only publications tagged with one of these symbols
-   * (the Following feed: the caller's followed symbols). */
-  readonly onlySymbols: readonly string[] | undefined
-  readonly limit: number
-}
-
-export interface BoostOutcome {
-  readonly publicationId: number
-  readonly boosts: number
-  readonly boosted: boolean
-}
-
-export interface AuthorPage {
-  readonly profile: AuthorProfileRecord
-  readonly scripts: readonly PublicationSummaryRecord[]
-}
-
-export interface CommunitySearchResult {
-  readonly publications: readonly PublicationSummaryRecord[]
-  readonly authors: readonly AuthorProfileRecord[]
-}
-
 const TRENDING_WINDOW_SECONDS = 14 * 24 * 60 * 60
 const MAX_FEED_LIMIT = 100
-const DEFAULT_FEED_LIMIT = 30
 
 function authorNameOf(user: UserEntity): string {
   if (user.displayName !== null && user.displayName.trim() !== '') {
@@ -509,10 +485,7 @@ export class CommunityService {
     return rows.map((row) => ({ id: row.id, symbolId: row.symbolId, createdAt: row.createdAt }))
   }
 
-  async follow(
-    userId: number,
-    symbolId: string,
-  ): Promise<Result<SymbolFollowRecord, HttpProblem>> {
+  async follow(userId: number, symbolId: string): Promise<Result<SymbolFollowRecord, HttpProblem>> {
     const existing = await this._follows().findOne({ where: { userId, symbolId } })
     if (existing !== null) {
       return ok({ id: existing.id, symbolId: existing.symbolId, createdAt: existing.createdAt })
@@ -549,9 +522,7 @@ export class CommunityService {
     return row ?? undefined
   }
 
-  private async _visiblePublication(
-    publicationId: number,
-  ): Promise<PublicationEntity | undefined> {
+  private async _visiblePublication(publicationId: number): Promise<PublicationEntity | undefined> {
     const row = await this._publications().findOne({ where: { id: publicationId, hidden: 0 } })
     return row ?? undefined
   }

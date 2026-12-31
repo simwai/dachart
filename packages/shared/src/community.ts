@@ -88,6 +88,16 @@ export const symbolFollowViewSchema = z.object({
   createdAt: z.string(),
 })
 
+export const communityReportViewSchema = z.object({
+  id: z.string(),
+  publicationId: z.string(),
+  publicationTitle: z.string(),
+  reporterId: z.string(),
+  reporterName: z.string(),
+  reason: z.string(),
+  createdAt: z.string(),
+})
+
 export const communitySearchResponseSchema = z.object({
   publications: z.array(publicationSummaryViewSchema).readonly(),
   authors: z.array(authorProfileViewSchema).readonly(),
@@ -167,8 +177,10 @@ const _summarySchemaMatchesView: AssertEqual<
   z.infer<typeof publicationSummaryViewSchema>,
   PublicationSummaryView
 > = true
-const _viewSchemaMatchesView: AssertEqual<z.infer<typeof publicationViewSchema>, PublicationView> =
-  true
+const _viewSchemaMatchesView: AssertEqual<
+  z.infer<typeof publicationViewSchema>,
+  PublicationView
+> = true
 const _commentSchemaMatchesView: AssertEqual<
   z.infer<typeof publicationCommentViewSchema>,
   PublicationCommentView

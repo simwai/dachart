@@ -35,7 +35,7 @@ import {
   publicationToWire,
   symbolFollowToWire,
 } from '../wire-mappers.js'
-import { type FeedSort } from '../../workspace/community-service.js'
+import { type FeedSort } from '../../workspace/feed-request.js'
 
 // The community surface. Reading is public — the library is the
 // shop window, and a guest who cannot read it will never become the
@@ -185,10 +185,7 @@ export class CommunityController {
     auth: 'user',
     bodyLimit: 1_100_000,
   })
-  async updatePost(
-    ctx: RouteContext,
-    route: RouteRequest,
-  ): Promise<Result<Response, HttpProblem>> {
+  async updatePost(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const publicationId = route.pathId('id')
     if (publicationId === undefined) {
       return err(notFoundProblem(route.context))
@@ -239,10 +236,7 @@ export class CommunityController {
   }
 
   @Post('/api/v1/community/publications/:id/boost', { auth: 'user' })
-  async boostPost(
-    ctx: RouteContext,
-    route: RouteRequest,
-  ): Promise<Result<Response, HttpProblem>> {
+  async boostPost(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const publicationId = route.pathId('id')
     if (publicationId === undefined) {
       return err(notFoundProblem(route.context))
@@ -317,10 +311,7 @@ export class CommunityController {
   }
 
   @Post('/api/v1/community/publications/:id/reports', { auth: 'user', bodyLimit: 4096 })
-  async reportPost(
-    ctx: RouteContext,
-    route: RouteRequest,
-  ): Promise<Result<Response, HttpProblem>> {
+  async reportPost(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const publicationId = route.pathId('id')
     if (publicationId === undefined) {
       return err(notFoundProblem(route.context))
@@ -345,14 +336,11 @@ export class CommunityController {
     if (!result.ok) {
       return result
     }
-    return ok(new Response(null, { status: 204 }))
+    return ok(jsonResponse(200, {}))
   }
 
   @Get('/api/v1/community/reports', { auth: 'user' })
-  async reportsGet(
-    ctx: RouteContext,
-    route: RouteRequest,
-  ): Promise<Result<Response, HttpProblem>> {
+  async reportsGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const userIdResult = await route.userId()
     if (!userIdResult.ok) {
       return userIdResult
@@ -366,26 +354,17 @@ export class CommunityController {
   }
 
   @Post('/api/v1/community/publications/:id/hide', { auth: 'user' })
-  async hidePost(
-    ctx: RouteContext,
-    route: RouteRequest,
-  ): Promise<Result<Response, HttpProblem>> {
+  async hidePost(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     return this._setHidden(ctx, route, true)
   }
 
   @Post('/api/v1/community/publications/:id/unhide', { auth: 'user' })
-  async unhidePost(
-    ctx: RouteContext,
-    route: RouteRequest,
-  ): Promise<Result<Response, HttpProblem>> {
+  async unhidePost(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     return this._setHidden(ctx, route, false)
   }
 
   @Get('/api/v1/community/authors/:id', { auth: 'public' })
-  async authorGet(
-    ctx: RouteContext,
-    route: RouteRequest,
-  ): Promise<Result<Response, HttpProblem>> {
+  async authorGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const authorId = route.pathId('id')
     if (authorId === undefined) {
       return err(notFoundProblem(route.context))
@@ -407,10 +386,7 @@ export class CommunityController {
   }
 
   @Get('/api/v1/community/search', { auth: 'public' })
-  async searchGet(
-    ctx: RouteContext,
-    route: RouteRequest,
-  ): Promise<Result<Response, HttpProblem>> {
+  async searchGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const callerResult = await route.optionalUserId()
     if (!callerResult.ok) {
       return callerResult
@@ -428,10 +404,7 @@ export class CommunityController {
   }
 
   @Get('/api/v1/community/follows', { auth: 'user' })
-  async followsGet(
-    ctx: RouteContext,
-    route: RouteRequest,
-  ): Promise<Result<Response, HttpProblem>> {
+  async followsGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const userIdResult = await route.userId()
     if (!userIdResult.ok) {
       return userIdResult
@@ -445,10 +418,7 @@ export class CommunityController {
   }
 
   @Post('/api/v1/community/follows', { auth: 'user', bodyLimit: 4096 })
-  async followPost(
-    ctx: RouteContext,
-    route: RouteRequest,
-  ): Promise<Result<Response, HttpProblem>> {
+  async followPost(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const userIdResult = await route.userId()
     if (!userIdResult.ok) {
       return userIdResult
@@ -461,10 +431,7 @@ export class CommunityController {
     if (!parsed.success) {
       return err(new HttpProblem(400, 'Invalid Body', 'Expected a symbolId.'))
     }
-    const result = await ctx.deps.communityService.follow(
-      userIdResult.value,
-      parsed.data.symbolId,
-    )
+    const result = await ctx.deps.communityService.follow(userIdResult.value, parsed.data.symbolId)
     if (!result.ok) {
       return result
     }
@@ -513,6 +480,6 @@ export class CommunityController {
     if (!result.ok) {
       return result
     }
-    return ok(new Response(null, { status: 204 }))
+    return ok(jsonResponse(200, {}))
   }
 }

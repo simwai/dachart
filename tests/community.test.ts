@@ -276,9 +276,7 @@ describe('CommunityService', () => {
     )
     expect(following.some((entry) => entry.id === tagged.id)).toBe(true)
     expect(
-      following.every((entry) =>
-        entry.symbols.some((symbol) => symbols.includes(symbol)),
-      ),
+      following.every((entry) => entry.symbols.some((symbol) => symbols.includes(symbol))),
     ).toBe(true)
     const list = await community.listFollows(readerId)
     expect(list).toHaveLength(1)
