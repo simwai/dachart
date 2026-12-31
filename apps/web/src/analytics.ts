@@ -25,6 +25,7 @@ export const ANALYTICS_EVENT = {
   guestModalSignupClicked: 'guest_modal_signup_clicked',
   guestModalDismissed: 'guest_modal_dismissed',
   scriptPublished: 'script_published',
+  scriptUpdated: 'script_updated',
   scriptBoosted: 'script_boosted',
   scriptCommented: 'script_commented',
   libraryOpened: 'library_opened',

@@ -188,6 +188,13 @@ export function publicationToWire(
     })),
     editableUntil: String(Number(record.publishedAt) + PUBLICATION_EDIT_WINDOW_MINUTES * 60),
     mine: callerId !== undefined && callerId === record.authorId,
+    views: record.views,
+    // The author's own script id rides along for the author only:
+    // their "open in editor" lands on their saved script, while a
+    // reader's fork works from the published source alone.
+    ...(callerId !== undefined && callerId === record.authorId
+      ? { scriptId: String(record.scriptId) }
+      : {}),
   }
 }
 

@@ -51,6 +51,12 @@ export const communityClient = {
   picks: (token: string | undefined) => getJson('/community/picks', picksSchema, token),
   detail: (token: string | undefined, id: string) =>
     getJson(`/community/publications/${encodeURIComponent(id)}`, publicationViewSchema, token),
+  byScript: (token: string, scriptId: string) =>
+    getJson(
+      `/community/publications/by-script/${encodeURIComponent(scriptId)}`,
+      publicationViewSchema,
+      token,
+    ),
   publish: (
     token: string,
     body: {
