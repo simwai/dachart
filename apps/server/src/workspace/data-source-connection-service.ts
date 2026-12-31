@@ -12,7 +12,7 @@ import type { DataSourcePlugin } from '../data/data-source-plugin.js'
 import type { DataSourceRegistry } from '../data/data-source-registry.js'
 import { epochSecondsNow, type Database } from '../db/client.js'
 import { DataSourceCredentialEntity } from '../db/data-source-credential-entity.js'
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 // Per-user connections to bring-your-own-token datasources. The
 // service owns the credential lifecycle -- save (encrypt), status

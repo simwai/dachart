@@ -4,7 +4,7 @@ import { type DataSourceTestResultView } from '@dachart/shared/data-source-test-
 import { type DataSourceView } from '@dachart/shared/data-source-view.js'
 import { saveDataSourceCredentialRequestSchema } from '@dachart/shared/results.js'
 import { parseCandleSource } from '@dachart/shared/candle-helpers.js'
-import { HttpProblem } from '../../http-problem.js'
+import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse, notFoundProblem } from '../http-problem.js'
 import { type RouteContext } from '../route-context.js'
 import { type RouteRequest } from '../route-request.js'
