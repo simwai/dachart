@@ -42,6 +42,10 @@ export function wfoPoolSize(): number {
   return Math.min(cores - 1, 4)
 }
 
+/** The one failure every run of a stopped pool reports, whether
+ * it was in flight, queued, or handed over after the stop. */
+const POOL_STOPPED_MESSAGE = 'The walk-forward pool was stopped.'
+
 interface PendingRun {
   readonly resolve: (result: Result<PineRunResult, Error>) => void
 }
@@ -62,6 +66,7 @@ export class WfoPool {
   private readonly _pending = new Map<number, PendingRun>()
   private readonly _queue: QueuedRun[] = []
   private _nextId = 1
+  private _terminated = false
 
   constructor(size: number) {
     for (let i = 0; i < Math.max(1, size); i += 1) {
@@ -70,6 +75,18 @@ export class WfoPool {
   }
 
   run(request: PineRunRequest): Promise<Result<PineRunResult, Error>> {
+    // A stopped pool fails a run handed over late the same way it
+    // fails the ones it was carrying: queueing it would park the
+    // promise behind workers that no longer exist, and the caller
+    // awaiting it (the runner, behind it the panel's settle) would
+    // never continue. This fail-fast is what makes a cancel that
+    // lands at a run's finish boundary settle instead of strand —
+    // the single-window runner issues its winner re-run after the
+    // search loop, one await past the moment a cancel terminates
+    // the pool (2026-12-31).
+    if (this._terminated) {
+      return Promise.resolve(err(new Error(POOL_STOPPED_MESSAGE)))
+    }
     return new Promise<Result<PineRunResult, Error>>((resolve) => {
       this._queue.push({ request: plainWfoRequest(request), resolve })
       this._pump()
@@ -78,8 +95,10 @@ export class WfoPool {
 
   /** Stop everything: in-flight and queued runs fail, workers die.
    * Completed folds live in the runner, not here, so a cancel loses
-   * only the fold that was mid-flight. */
+   * only the fold that was mid-flight. The pool stays stopped:
+   * terminate is idempotent, and later runs fail at the door. */
   terminate(): void {
+    this._terminated = true
     for (const entry of this._workers) {
       entry.worker.terminate()
       entry.busy = false
@@ -87,11 +106,11 @@ export class WfoPool {
     }
     this._workers.length = 0
     for (const pending of this._pending.values()) {
-      pending.resolve(err(new Error('The walk-forward pool was stopped.')))
+      pending.resolve(err(new Error(POOL_STOPPED_MESSAGE)))
     }
     this._pending.clear()
     for (const queued of this._queue) {
-      queued.resolve(err(new Error('The walk-forward pool was stopped.')))
+      queued.resolve(err(new Error(POOL_STOPPED_MESSAGE)))
     }
     this._queue.length = 0
   }

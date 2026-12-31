@@ -66,6 +66,7 @@ export type WfoRunError =
   | { readonly kind: 'too-short'; readonly spanMonths: number; readonly neededMonths: number }
   | { readonly kind: 'space-audit'; readonly audit: WfoSpaceAudit }
   | { readonly kind: 'probe-failed'; readonly message: string }
+  | { readonly kind: 'cancelled' }
 
 function runRequest(
   ctx: WfoRunContext,
@@ -643,6 +644,19 @@ export async function runSingleWindow(
     },
     hooks,
   )
+  // A cancel that landed during the search — including in its
+  // final moments, as the last candidate scored — ends the run
+  // here. The winner re-run below would be issued to a pool the
+  // cancel has already terminated, and a record built from it is
+  // not the cancel's promise anyway: the caller applies the best
+  // set the search actually found, tracked live through the
+  // hooks, and reports the run as cancelled. Settling here, as an
+  // outcome rather than a step the caller must survive, is what
+  // keeps the finish boundary from stranding the panel
+  // (2026-12-31).
+  if (cancel.cancelled || evaluation.aborted) {
+    return err({ kind: 'cancelled' })
+  }
   const selection = selectWinner(evaluation.scored, config.score, false)
   const best = selection.best
   if (selection.outcome === 'failed' || best === undefined) {
