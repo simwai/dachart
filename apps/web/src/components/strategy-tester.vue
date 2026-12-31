@@ -1400,6 +1400,7 @@ onUnmounted(destroyEquityChart)
       :properties-overrides="props.testerProperties"
       :symbol-id="props.symbolId"
       :candle-source="props.source"
+      :instance-key="props.activeStrategyKey"
       :heading="props.heading ?? props.result.meta?.title"
       :initial-config="props.wfoConfig"
       :stored-summary="props.wfoResultSummary"

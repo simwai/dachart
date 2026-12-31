@@ -321,7 +321,16 @@ export default {
     elapsed: 'Elapsed {time}',
     remaining: 'about {time} left',
     cancelButton: 'Cancel',
-    closeCancelsRun: 'Closing this view cancels the run.',
+    closeKeepsJob:
+      'Closing this view does not lose the job: its progress is stored on this device and it resumes when you come back.',
+    jobsTitle: 'Jobs on this device',
+    jobRunning: 'running',
+    jobPaused: 'paused',
+    jobCancelling: 'cancelled, finishing',
+    jobBest: 'best {best}',
+    jobResumeButton: 'Resume',
+    jobPauseButton: 'Pause',
+    jobInstanceBusy: 'A job is already active for this strategy. It is listed under Runs.',
     headlineNote:
       'Headline: the stitched out-of-sample record only. Train scores select the parameters; they are not the result.',
     stitchedTitle: 'Walk-forward (stitched out-of-sample)',
