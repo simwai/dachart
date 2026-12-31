@@ -178,9 +178,9 @@ E_t = \prod_{i=1}^{t} (1 + r_i), \qquad \mathrm{DD}_t = \frac{E_t}{\max_{s \le t
 P = 1 + \frac{\mathrm{MDD}}{0.10} + \lambda \cdot \frac{\mathrm{UI}}{0.04}
 C = \frac{1}{1 + e^{-0.1\,(n - 20)}}
 \mathrm{raw} = \frac{\mathrm{CAGR}}{\sigma_{\mathrm{down}}} \cdot \frac{1}{P} \cdot C
-\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right)
+\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right) \cdot F
 \mathrm{STERN} = \operatorname{clamp}\left( -\frac{\mathrm{MDD}}{0.10} \cdot 20 \cdot C,\; -100,\; 0 \right) \quad \text{when } \mathrm{CAGR} \le 0
-f(n) = \min\left(1,\; \sqrt{\frac{n}{20}}\right), \qquad \mathrm{STERN}_{\mathrm{final}} = \mathrm{STERN} \cdot f(n)
+F = \min\left(1,\; \sqrt{\frac{n}{20}}\right), \qquad \mathrm{STERN}_{\mathrm{final}} = \mathrm{STERN} \cdot F
 \mathrm{STERN} = -100 \quad \text{when } 1 + r_i \le 0 \text{ for some trade, or a return is not finite}
 ```
 
@@ -197,7 +197,7 @@ failures against each other; the negative half exists so that it
 can.
 
 The final line scales the raw score by the trade-count factor
-f(n) = min(1, sqrt(n/20)). The factor is 0.50 at 5 trades, 0.71 at
+F = min(1, sqrt(n/20)). The factor is 0.50 at 5 trades, 0.71 at
 10, 0.97 at 19, and 1 from 20 trades up. It shrinks both signs
 symmetrically: a thin losing run moves toward 0 exactly like a thin
 winning one, because its magnitude is just as uncertain. The floor
@@ -238,7 +238,7 @@ The symbols and the reference parameters:
 - `raw`: the unscaled score, before the log transform.
 - `365`: periods per year. Each trade counts as one period, so the
   annualisation runs over trades, not over calendar time in bars.
-- `f(n)`: the trade-count factor, min(1, sqrt(n/20)): 0.50 at 5
+- `F`: the trade-count factor, min(1, sqrt(n/20)): 0.50 at 5
   trades, 0.71 at 10, 0.97 at 19, and 1 from 20 trades up.
 - `20`: the factor's reference count. It is not a threshold: nothing
   switches at 20, the factor simply reaches 1 there. (Before 31

@@ -197,9 +197,9 @@ E_t = \prod_{i=1}^{t} (1 + r_i), \qquad \mathrm{DD}_t = \frac{E_t}{\max_{s \le t
 P = 1 + \frac{\mathrm{MDD}}{0.10} + \lambda \cdot \frac{\mathrm{UI}}{0.04}
 C = \frac{1}{1 + e^{-0.1\,(n - 20)}}
 \mathrm{raw} = \frac{\mathrm{CAGR}}{\sigma_{\mathrm{down}}} \cdot \frac{1}{P} \cdot C
-\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right)
+\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right) \cdot F
 \mathrm{STERN} = \operatorname{clamp}\left( -\frac{\mathrm{MDD}}{0.10} \cdot 20 \cdot C,\; -100,\; 0 \right) \quad \text{when } \mathrm{CAGR} \le 0
-f(n) = \min\left(1,\; \sqrt{\frac{n}{20}}\right), \qquad \mathrm{STERN}_{\mathrm{final}} = \mathrm{STERN} \cdot f(n)
+F = \min\left(1,\; \sqrt{\frac{n}{20}}\right), \qquad \mathrm{STERN}_{\mathrm{final}} = \mathrm{STERN} \cdot F
 \mathrm{STERN} = -100 \quad \text{when } 1 + r_i \le 0 \text{ for some trade, or a return is not finite}
 ```
 
@@ -217,7 +217,7 @@ könnte Fehlschläge nicht gegeneinander reihen; die negative Hälfte
 existiert, damit sie es kann.
 
 Die letzte Zeile skaliert den rohen Score mit dem
-Trade-Zahl-Faktor f(n) = min(1, sqrt(n/20)). Der Faktor ist 0.50 bei
+Trade-Zahl-Faktor F = min(1, sqrt(n/20)). Der Faktor ist 0.50 bei
 5 Trades, 0.71 bei 10, 0.97 bei 19 und 1 ab 20 Trades. Er schrumpft
 beide Vorzeichen symmetrisch: Ein dünner Verlustlauf bewegt sich
 genau wie ein dünner Gewinnlauf gegen 0, weil seine Grösse genauso
@@ -261,7 +261,7 @@ Die Symbole und die Referenzparameter:
 - `365`: Perioden pro Jahr. Jeder Trade zählt als eine Periode, also
   läuft die Annualisierung über Trades, nicht über Kalenderzeit in
   Balken.
-- `f(n)`: der Trade-Zahl-Faktor, min(1, sqrt(n/20)): 0.50 bei 5
+- `F`: der Trade-Zahl-Faktor, min(1, sqrt(n/20)): 0.50 bei 5
   Trades, 0.71 bei 10, 0.97 bei 19 und 1 ab 20 Trades.
 - `20`: die Referenzzahl des Faktors. Sie ist keine Schwelle: Bei 20
   schaltet nichts, der Faktor erreicht dort einfach 1. (Vor dem 31. Dezember 2026 war sie eine harte Schwelle; siehe die
