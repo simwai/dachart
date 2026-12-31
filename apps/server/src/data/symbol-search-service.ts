@@ -1,14 +1,21 @@
 // One source failing degrades the result to the other sources' hits;
 // only every source failing is an error, so a single exchange outage
 // never hides the remaining symbols.
-import { err, from, ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import {
+  BYBIT_ADAPTER,
+  CCXT_ADAPTERS,
+  CCXT_REGISTRY,
+  YAHOO_ADAPTER,
+} from '../composition-tokens.js'
+import { err, from, ok, type Result } from 'super-result'
 
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import type { CandleSource } from "@dachart/shared/candle.js"
-import { withTimeout } from "./async-helpers.js"
-import type { CcxtExchangeRegistry } from "./ccxt-exchange-registry.js"
-import type { MarketDataAdapter } from "./market-data-adapter.js"
-import { sortSymbolHits } from "./symbol-matching.js"
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+import { withTimeout } from './async-helpers.js'
+import type { CcxtExchangeRegistry } from './ccxt-exchange-registry.js'
+import type { MarketDataAdapter } from './market-data-adapter.js'
+import { sortSymbolHits } from './symbol-matching.js'
 
 const MAX_RESULTS = 24
 // Per-source caps keep any one exchange from filling the merged list
@@ -24,8 +31,9 @@ const YAHOO_SEARCH_LIMIT = 6
 // every search for its full retry chain (~90s) and the UI sat on
 // "Searching..." with no bound at all.
 const SOURCE_TIMEOUT_MS = 4_000
-const WARMUP_QUERY = "BTC"
+const WARMUP_QUERY = 'BTC'
 
+@injectable()
 export class SymbolSearchService {
   private readonly _bybit: MarketDataAdapter
   private readonly _yahoo: MarketDataAdapter
@@ -33,10 +41,10 @@ export class SymbolSearchService {
   private readonly _registry: CcxtExchangeRegistry | undefined
 
   constructor(
-    bybit: MarketDataAdapter,
-    yahoo: MarketDataAdapter,
-    ccxtAdapters: readonly MarketDataAdapter[] = [],
-    registry?: CcxtExchangeRegistry,
+    @inject(BYBIT_ADAPTER) bybit: MarketDataAdapter,
+    @inject(YAHOO_ADAPTER) yahoo: MarketDataAdapter,
+    @inject(CCXT_ADAPTERS) ccxtAdapters: readonly MarketDataAdapter[] = [],
+    @inject(CCXT_REGISTRY) registry?: CcxtExchangeRegistry,
   ) {
     this._bybit = bybit
     this._yahoo = yahoo
@@ -63,7 +71,7 @@ export class SymbolSearchService {
         }
       }),
     )
-    process.stderr.write("dachart symbol catalogues warmed\n")
+    process.stderr.write('dachart symbol catalogues warmed\n')
   }
 
   async search(
@@ -78,7 +86,7 @@ export class SymbolSearchService {
     const registryGroups = this._registry?.searchGrouped(query, preferredSource) ?? []
     const results = [bybit, yahoo, ...ccxt]
     if (results.every((result) => !result.ok) && registryGroups.length === 0) {
-      return err(new Error("no symbol source answered"))
+      return err(new Error('no symbol source answered'))
     }
     // Merge order is the source priority within a match tier (the
     // merged sort is tier-only and stable): the caller's own source

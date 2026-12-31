@@ -1,31 +1,33 @@
-import { err, ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
 
-import { MoreThan, type FindOptionsWhere, type Repository } from "typeorm"
+import { MoreThan, type FindOptionsWhere, type Repository } from 'typeorm'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
 
-import { AlertTriggerEntity } from "../db/alert-trigger-entity.js"
+import { AlertTriggerEntity } from '../db/alert-trigger-entity.js'
 
-import { PriceAlertEntity } from "../db/price-alert-entity.js"
+import { PriceAlertEntity } from '../db/price-alert-entity.js'
 
-import { HttpProblem } from "../http-problem.js"
+import { HttpProblem } from '../http-problem.js'
 
-import { cutPage } from "./pagination.js"
-import { type Page } from "./page.js"
-import { type PageRequest } from "./page-request.js"
+import { cutPage } from './pagination.js'
+import { type Page } from './page.js'
+import { type PageRequest } from './page-request.js'
 
-import { type PriceAlertRecord } from "./price-alert-record.js"
+import { type PriceAlertRecord } from './price-alert-record.js'
 
-import { type AlertTriggerRecord } from "./alert-trigger-record.js"
+import { type AlertTriggerRecord } from './alert-trigger-record.js'
 
-import { type NewAlert } from "./new-alert.js"
+import { type NewAlert } from './new-alert.js'
 
 function toRecord(row: PriceAlertEntity): PriceAlertRecord {
   return {
     id: row.id,
     symbolId: row.symbolId,
     timeframe: row.timeframe,
-    condition: row.condition === "crosses_below" ? "crosses_below" : "crosses_above",
+    condition: row.condition === 'crosses_below' ? 'crosses_below' : 'crosses_above',
     level: row.level,
     active: row.isActive,
     createdAt: row.createdAt,
@@ -42,10 +44,11 @@ function toTriggerRecord(row: AlertTriggerEntity): AlertTriggerRecord {
   }
 }
 
+@injectable()
 export class AlertService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 
@@ -56,7 +59,7 @@ export class AlertService {
     }
     const rows = await this._alerts().find({
       where,
-      order: { id: "ASC" },
+      order: { id: 'ASC' },
       take: page.limit + 1,
     })
     const cut = cutPage(rows, page.limit)
@@ -77,7 +80,7 @@ export class AlertService {
       lastTriggeredAt: null,
     })
     if (!row) {
-      return err(new HttpProblem(500, "Alert Not Saved", "The alert could not be created."))
+      return err(new HttpProblem(500, 'Alert Not Saved', 'The alert could not be created.'))
     }
     return ok(toRecord(row))
   }
@@ -90,13 +93,13 @@ export class AlertService {
     const alerts = this._alerts()
     const row = await alerts.findOne({ where: { id: alertId, userId } })
     if (!row) {
-      return err(new HttpProblem(404, "Alert Not Found", "No alert with this id exists."))
+      return err(new HttpProblem(404, 'Alert Not Found', 'No alert with this id exists.'))
     }
     row.isActive = active
     row.updatedAt = epochSecondsNow()
     const saved = await alerts.save(row)
     if (!saved) {
-      return err(new HttpProblem(500, "Alert Not Saved", "The alert could not be updated."))
+      return err(new HttpProblem(500, 'Alert Not Saved', 'The alert could not be updated.'))
     }
     return ok(toRecord(saved))
   }
@@ -107,7 +110,7 @@ export class AlertService {
       select: { id: true },
     })
     if (!owned) {
-      return err(new HttpProblem(404, "Alert Not Found", "No alert with this id exists."))
+      return err(new HttpProblem(404, 'Alert Not Found', 'No alert with this id exists.'))
     }
     // The trigger history goes first: the foreign key has no cascade, so
     // deleting the alert ahead of its history would fail the constraint.
@@ -126,7 +129,7 @@ export class AlertService {
       select: { id: true },
     })
     if (!owned) {
-      return err(new HttpProblem(404, "Alert Not Found", "No alert with this id exists."))
+      return err(new HttpProblem(404, 'Alert Not Found', 'No alert with this id exists.'))
     }
     const where: FindOptionsWhere<AlertTriggerEntity> = { alertId }
     if (page.cursor !== undefined) {
@@ -134,7 +137,7 @@ export class AlertService {
     }
     const rows = await this._triggers().find({
       where,
-      order: { id: "ASC" },
+      order: { id: 'ASC' },
       take: page.limit + 1,
     })
     const cut = cutPage(rows, page.limit)
@@ -144,7 +147,7 @@ export class AlertService {
   async listActive(): Promise<readonly PriceAlertRecord[]> {
     const rows = await this._alerts().find({
       where: { isActive: true },
-      order: { id: "ASC" },
+      order: { id: 'ASC' },
     })
     return rows.map(toRecord)
   }

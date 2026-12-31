@@ -1,8 +1,8 @@
-import { type PineDebugHaltView } from "./pine-debug-halt-view.js"
-import { type PineErrorView } from "./pine-error-view.js"
-import { type PineInputView } from "./pine-input-view.js"
-import { type PineMetaView } from "./pine-meta-view.js"
-import { type PinePropertyView } from "./pine-property-view.js"
+import { type PineDebugHaltView } from './pine-debug-halt-view.js'
+import { type PineErrorView } from './pine-error-view.js'
+import { type PineInputView } from './pine-input-view.js'
+import { type PineMetaView } from './pine-meta-view.js'
+import { type PinePropertyView } from './pine-property-view.js'
 
 export interface PineDebugResult {
   readonly protocolVersion: number

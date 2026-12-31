@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed } from "vue"
-import { useI18n } from "vue-i18n"
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type StockScoreResult } from "@dachart/shared/stock-score-result.js"
+import { type StockScoreResult } from '@dachart/shared/stock-score-result.js'
 import {
   SNOWFLAKE_CENTER,
   snowflakeAxes,
   snowflakeGridPoints,
   snowflakePolygonPoints,
-} from "../stock-score"
+} from '../stock-score'
 
 interface Props {
   score: StockScoreResult
@@ -31,7 +31,7 @@ const _axes = computed(() => {
       ...axis,
       // The health label is the only two-word axis name in either
       // locale; breaking it keeps both words inside the panel.
-      labelLines: axis.dimension.key === "health" ? label.split(" ") : [label],
+      labelLines: axis.dimension.key === 'health' ? label.split(' ') : [label],
     }
   })
 })
@@ -41,14 +41,14 @@ const _polygon = computed(() => snowflakePolygonPoints(props.score.dimensions))
 const _ariaLabel = computed(() => {
   const readings = _axes.value.map((axis) => {
     const label = t(`stockScore.dimensions.${axis.dimension.key}`)
-    if (axis.dimension.state === "scored") {
+    if (axis.dimension.state === 'scored') {
       return `${label} ${axis.dimension.passed}/${axis.dimension.run}`
     }
-    return axis.dimension.state === "noDividend"
-      ? `${label}: ${t("stockScore.snowflakeNoDividend")}`
-      : `${label}: ${t("stockScore.noData")}`
+    return axis.dimension.state === 'noDividend'
+      ? `${label}: ${t('stockScore.snowflakeNoDividend')}`
+      : `${label}: ${t('stockScore.noData')}`
   })
-  return `${t("stockScore.snowflakeLabel")}: ${readings.join(", ")}`
+  return `${t('stockScore.snowflakeLabel')}: ${readings.join(', ')}`
 })
 </script>
 
@@ -119,7 +119,7 @@ const _ariaLabel = computed(() => {
     </svg>
     <figcaption class="numeric text-label font-semibold text-fg">
       {{
-        t("stockScore.aggregate", {
+        t('stockScore.aggregate', {
           passed: props.score.passed,
           run: props.score.run,
           index: props.score.index,

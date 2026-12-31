@@ -1,5 +1,7 @@
-import { err, ok, type Result } from "super-result"
-import { LessThan, type FindOptionsWhere, type Repository } from "typeorm"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
+import { LessThan, type FindOptionsWhere, type Repository } from 'typeorm'
 
 import {
   seriesBandSchema,
@@ -7,17 +9,17 @@ import {
   seriesMarkerSchema,
   seriesPlacementSchema,
   type PushSeriesRequest,
-} from "@dachart/shared/results.js"
-import { type SeriesPlotView } from "@dachart/shared/series-plot-view.js"
-import { z } from "zod"
+} from '@dachart/shared/results.js'
+import { type SeriesPlotView } from '@dachart/shared/series-plot-view.js'
+import { z } from 'zod'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
-import { ResultPackageEntity } from "../db/result-package-entity.js"
-import { SeriesPlotEntity } from "../db/series-plot-entity.js"
-import { HttpProblem } from "../http-problem.js"
-import { cutPage } from "../workspace/pagination.js"
-import { type Page } from "../workspace/page.js"
-import { type PageRequest } from "../workspace/page-request.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
+import { ResultPackageEntity } from '../db/result-package-entity.js'
+import { SeriesPlotEntity } from '../db/series-plot-entity.js'
+import { HttpProblem } from '../http-problem.js'
+import { cutPage } from '../workspace/pagination.js'
+import { type Page } from '../workspace/page.js'
+import { type PageRequest } from '../workspace/page-request.js'
 
 const payloadSchema = z.object({
   lines: z.array(seriesLineSchema),
@@ -44,9 +46,9 @@ function toView(row: SeriesPlotEntity): SeriesPlotView {
     resultId: row.resultPackageId === null ? null : String(row.resultPackageId),
     title: row.title,
     symbolId: row.symbolId,
-    source: row.source === "yahoo" ? "yahoo" : "bybit",
+    source: row.source === 'yahoo' ? 'yahoo' : 'bybit',
     timeframe: row.timeframe,
-    placement: placement.success ? placement.data : "overlay",
+    placement: placement.success ? placement.data : 'overlay',
     lines: payload.lines,
     bands: payload.bands,
     markers: payload.markers,
@@ -54,10 +56,11 @@ function toView(row: SeriesPlotEntity): SeriesPlotView {
   }
 }
 
+@injectable()
 export class SeriesPlotService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 
@@ -75,7 +78,7 @@ export class SeriesPlotService {
     }
     const rows = await this._plots().find({
       where,
-      order: { id: "DESC" },
+      order: { id: 'DESC' },
       take: page.limit + 1,
     })
     const cut = cutPage(rows, page.limit)
@@ -91,7 +94,7 @@ export class SeriesPlotService {
       const parsedId = Number(request.resultId)
       if (!Number.isInteger(parsedId) || parsedId < 1) {
         return err(
-          new HttpProblem(400, "Invalid Result Id", "resultId must be the id of a result package."),
+          new HttpProblem(400, 'Invalid Result Id', 'resultId must be the id of a result package.'),
         )
       }
       // A plot may only hang on a run the same user owns: attaching to a
@@ -101,7 +104,7 @@ export class SeriesPlotService {
         .findOne({ where: { id: parsedId, userId }, select: { id: true } })
       if (!owned) {
         return err(
-          new HttpProblem(404, "Result Not Found", "No result package with this id exists."),
+          new HttpProblem(404, 'Result Not Found', 'No result package with this id exists.'),
         )
       }
       resultPackageId = parsedId
@@ -123,7 +126,7 @@ export class SeriesPlotService {
       createdAt: epochSecondsNow(),
     })
     if (!row) {
-      return err(new HttpProblem(500, "Plot Not Saved", "The series plot could not be stored."))
+      return err(new HttpProblem(500, 'Plot Not Saved', 'The series plot could not be stored.'))
     }
     return ok(toView(row))
   }
@@ -131,7 +134,7 @@ export class SeriesPlotService {
   async get(userId: number, plotId: number): Promise<Result<SeriesPlotView, HttpProblem>> {
     const row = await this._plots().findOne({ where: { id: plotId, userId } })
     if (!row) {
-      return err(new HttpProblem(404, "Plot Not Found", "No series plot with this id exists."))
+      return err(new HttpProblem(404, 'Plot Not Found', 'No series plot with this id exists.'))
     }
     return ok(toView(row))
   }

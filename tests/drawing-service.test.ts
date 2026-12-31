@@ -1,19 +1,19 @@
 // Two users throughout, to prove per-user isolation: a layout's drawings
 // are never visible to, or mutable by, another account.
 
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from 'vitest'
 
-import { type DrawingSet } from "../packages/shared/src/drawing-set.js"
-import { defaultLayoutState } from "../packages/shared/src/layout.js"
+import { type DrawingSet } from '../packages/shared/src/drawing-set.js'
+import { defaultLayoutState } from '../packages/shared/src/layout.js'
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../apps/server/src/db/client.js"
-import { UserEntity } from "../apps/server/src/db/user-entity.js"
-import { DrawingService } from "../apps/server/src/workspace/drawing-service.js"
-import { LayoutService } from "../apps/server/src/workspace/layout-service.js"
+} from '../apps/server/src/db/client.js'
+import { UserEntity } from '../apps/server/src/db/user-entity.js'
+import { DrawingService } from '../apps/server/src/workspace/drawing-service.js'
+import { LayoutService } from '../apps/server/src/workspace/layout-service.js'
 
 let db: Database
 let layouts: LayoutService
@@ -25,24 +25,24 @@ let layoutId = 0
 const FIRST_SET: DrawingSet = {
   drawings: [
     {
-      id: "drawing-1",
+      id: 'drawing-1',
       paneIndex: 0,
-      kind: "trendline",
+      kind: 'trendline',
       anchors: [
         { timeMs: 1_700_000_000_000, price: 42_000.5 },
         { timeMs: 1_700_003_600_000, price: 43_250.25 },
       ],
-      color: "#9a8ac6",
+      color: '#9a8ac6',
     },
     {
-      id: "drawing-2",
+      id: 'drawing-2',
       paneIndex: 0,
-      kind: "fib",
+      kind: 'fib',
       anchors: [
         { timeMs: 1_700_007_200_000, price: 41_000 },
         { timeMs: 1_700_010_800_000, price: 44_000 },
       ],
-      color: "#ff8800",
+      color: '#ff8800',
     },
   ],
 }
@@ -50,40 +50,40 @@ const FIRST_SET: DrawingSet = {
 const SECOND_SET: DrawingSet = {
   drawings: [
     {
-      id: "drawing-3",
+      id: 'drawing-3',
       paneIndex: 0,
-      kind: "ray",
+      kind: 'ray',
       anchors: [
         { timeMs: 1_700_014_400_000, price: 45_000 },
         { timeMs: 1_700_018_000_000, price: 45_500 },
       ],
-      color: "#00ccff",
+      color: '#00ccff',
     },
   ],
 }
 
 beforeAll(async () => {
-  db = createDatabase(":memory:")
+  db = createDatabase(':memory:')
   await migrateDatabase(db)
   layouts = new LayoutService(db)
   drawings = new DrawingService(db)
   const now = epochSecondsNow()
   const users = db.getRepository(UserEntity)
   const inserted = await users.save([
-    users.create({ email: "a@example.com", passwordHash: "x", createdAt: now, updatedAt: now }),
-    users.create({ email: "b@example.com", passwordHash: "x", createdAt: now, updatedAt: now }),
+    users.create({ email: 'a@example.com', passwordHash: 'x', createdAt: now, updatedAt: now }),
+    users.create({ email: 'b@example.com', passwordHash: 'x', createdAt: now, updatedAt: now }),
   ])
   userA = inserted[0]?.id ?? 0
   userB = inserted[1]?.id ?? 0
-  const created = await layouts.create(userA, "Main", defaultLayoutState())
+  const created = await layouts.create(userA, 'Main', defaultLayoutState())
   if (!created.ok) {
-    throw new Error("layout setup failed")
+    throw new Error('layout setup failed')
   }
   layoutId = created.value.id
 })
 
-describe("DrawingService", () => {
-  it("returns an empty set for a layout with no drawings yet", async () => {
+describe('DrawingService', () => {
+  it('returns an empty set for a layout with no drawings yet', async () => {
     const result = await drawings.get(userA, layoutId)
     expect(result.ok).toBe(true)
     if (result.ok) {
@@ -91,7 +91,7 @@ describe("DrawingService", () => {
     }
   })
 
-  it("replaces and reads back drawings with round-trip fidelity", async () => {
+  it('replaces and reads back drawings with round-trip fidelity', async () => {
     const replaced = await drawings.replace(userA, layoutId, FIRST_SET)
     expect(replaced.ok).toBe(true)
     if (replaced.ok) {
@@ -106,7 +106,7 @@ describe("DrawingService", () => {
     }
   })
 
-  it("overwrites the stored set on a second replace", async () => {
+  it('overwrites the stored set on a second replace', async () => {
     const replaced = await drawings.replace(userA, layoutId, SECOND_SET)
     expect(replaced.ok).toBe(true)
 
@@ -137,7 +137,7 @@ describe("DrawingService", () => {
     }
   })
 
-  it("answers 404 for a nonexistent layout", async () => {
+  it('answers 404 for a nonexistent layout', async () => {
     const missing = await drawings.get(userA, 999_999)
     expect(missing.ok).toBe(false)
     if (!missing.ok) {

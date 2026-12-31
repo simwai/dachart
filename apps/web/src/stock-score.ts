@@ -1,18 +1,18 @@
-import { err, ok, type Result } from "super-result"
+import { err, ok, type Result } from 'super-result'
 
-import type { StockScoreDimensionKey, StockScoreValueFormat } from "@dachart/shared/api-types.js"
+import type { StockScoreDimensionKey, StockScoreValueFormat } from '@dachart/shared/api-types.js'
 
-import { type StockScoreCheckResult } from "@dachart/shared/stock-score-check-result.js"
+import { type StockScoreCheckResult } from '@dachart/shared/stock-score-check-result.js'
 
-import { type StockScoreDimensionResult } from "@dachart/shared/stock-score-dimension-result.js"
+import { type StockScoreDimensionResult } from '@dachart/shared/stock-score-dimension-result.js'
 
-import { formatNumber } from "./i18n"
+import { formatNumber } from './i18n'
 
-import { type FormattedCheckNumbers } from "./formatted-check-numbers.js"
+import { type FormattedCheckNumbers } from './formatted-check-numbers.js'
 
-import { type SnowflakePoint } from "./snowflake-point.js"
+import { type SnowflakePoint } from './snowflake-point.js'
 
-import { type SnowflakeAxis } from "./snowflake-axis.js"
+import { type SnowflakeAxis } from './snowflake-axis.js'
 
 // Number formatting for the score block's printed checks. The engine
 // ships raw values with a format tag; every string the panel prints
@@ -20,7 +20,7 @@ import { type SnowflakeAxis } from "./snowflake-axis.js"
 // the aggregate tooltip as in its expanded line.
 function percent(value: number, signed: boolean): string {
   const formatted = formatNumber(value, {
-    style: "percent",
+    style: 'percent',
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   })
@@ -29,22 +29,22 @@ function percent(value: number, signed: boolean): string {
 
 export function formatScoreValue(value: number, format: StockScoreValueFormat): string {
   switch (format) {
-    case "percent":
+    case 'percent':
       return percent(value, false)
-    case "percentSigned":
+    case 'percentSigned':
       return percent(value, true)
-    case "amount":
-      return formatNumber(value, { notation: "compact", maximumFractionDigits: 2 })
-    case "multiple":
-    case "ratio":
-    case "perShare":
+    case 'amount':
+      return formatNumber(value, { notation: 'compact', maximumFractionDigits: 2 })
+    case 'multiple':
+    case 'ratio':
+    case 'perShare':
       return formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   }
 }
 
 export function formatCheckNumbers(check: StockScoreCheckResult): FormattedCheckNumbers {
   return {
-    value: check.value === null ? "–" : formatScoreValue(check.value, check.format),
+    value: check.value === null ? '–' : formatScoreValue(check.value, check.format),
     reference:
       check.reference === null || check.referenceFormat === null
         ? undefined
@@ -62,11 +62,11 @@ const SNOWFLAKE_CENTER: SnowflakePoint = { x: 120, y: 102 }
 const SNOWFLAKE_RADIUS = 56
 
 const SNOWFLAKE_AXIS_ORDER: readonly StockScoreDimensionKey[] = [
-  "valuation",
-  "growth",
-  "profitability",
-  "health",
-  "dividend",
+  'valuation',
+  'growth',
+  'profitability',
+  'health',
+  'dividend',
 ]
 
 const SNOWFLAKE_LABEL_POINTS: Readonly<Record<StockScoreDimensionKey, SnowflakePoint>> = {
@@ -93,7 +93,7 @@ export function snowflakeGridPoints(fill: number): string {
   return SNOWFLAKE_AXIS_ORDER.map((_, index) => {
     const point = pointAt(index, fill)
     return `${point.x},${point.y}`
-  }).join(" ")
+  }).join(' ')
 }
 
 export function snowflakeAxes(
@@ -109,7 +109,7 @@ export function snowflakeAxes(
       // incomplete score has no honest snowflake to draw.
       return err(new Error(`stock score dimension missing: ${key}`))
     }
-    const fill = dimension.state === "scored" ? dimensionFill(dimension) : undefined
+    const fill = dimension.state === 'scored' ? dimensionFill(dimension) : undefined
     axes.push({
       dimension,
       fill,
@@ -124,20 +124,20 @@ export function snowflakeAxes(
 export function snowflakePolygonPoints(dimensions: readonly StockScoreDimensionResult[]): string {
   const axesResult = snowflakeAxes(dimensions)
   if (!axesResult.ok) {
-    return ""
+    return ''
   }
   const axes = axesResult.value
   // Joining the neighbours of an unscored axis would draw a value the
   // engine never produced, so an incomplete score gets spokes instead
   // of a closed snowflake.
   if (axes.some((axis) => axis.point === undefined)) {
-    return ""
+    return ''
   }
   return axes
     .map((axis) => axis.point)
     .filter((point) => point !== undefined)
     .map((point) => `${point.x},${point.y}`)
-    .join(" ")
+    .join(' ')
 }
 
 export { SNOWFLAKE_CENTER }

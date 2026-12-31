@@ -1,4 +1,4 @@
-import { type PineTableCellView } from "./pine-table-cell-view.js"
+import { type PineTableCellView } from './pine-table-cell-view.js'
 
 /**
  * A script table's final state: the grid as of the run's last bar,

@@ -7,18 +7,18 @@ import {
   PhPlay,
   PhPlus,
   PhTrash,
-} from "@phosphor-icons/vue"
-import { computed, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { MAX_ACTIVE_SCRIPT_ALERTS } from "@dachart/shared/alert.js"
-import { type ScriptAlertView } from "@dachart/shared/script-alert-view.js"
-import { CRYPTO_TIMEFRAMES } from "@dachart/shared/candle.js"
-import { formatAlertLevel, scriptAlertStateLabel } from "../alert-labels"
-import AppButton from "../components/app-button.vue"
-import { useAlertStore } from "../stores/alert-store"
-import { useAuthStore } from "../stores/auth-store"
-import { formatEpochSeconds, formatLocaleTimeMs } from "../time-format"
+import { MAX_ACTIVE_SCRIPT_ALERTS } from '@dachart/shared/alert.js'
+import { type ScriptAlertView } from '@dachart/shared/script-alert-view.js'
+import { CRYPTO_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
+import { formatAlertLevel, scriptAlertStateLabel } from '../alert-labels'
+import AppButton from '../components/app-button.vue'
+import { useAlertStore } from '../stores/alert-store'
+import { useAuthStore } from '../stores/auth-store'
+import { formatEpochSeconds, formatLocaleTimeMs } from '../time-format'
 
 interface Props {
   initialSymbolId?: string | undefined
@@ -35,14 +35,14 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const alerts = useAlertStore()
 
-const _scriptId = ref("")
-const _scriptSymbolId = ref(props.initialSymbolId ?? "BTCUSDT")
+const _scriptId = ref('')
+const _scriptSymbolId = ref(props.initialSymbolId ?? 'BTCUSDT')
 const _scriptTimeframe = ref(
   props.initialTimeframe !== undefined && CRYPTO_TIMEFRAMES.includes(props.initialTimeframe)
     ? props.initialTimeframe
-    : "1h",
+    : '1h',
 )
-const _conditionTitle = ref("")
+const _conditionTitle = ref('')
 const _scriptHistoryFor = ref<string | undefined>(undefined)
 
 const _activeScriptCount = computed(
@@ -55,7 +55,7 @@ watch(
   () => alerts.savedScripts,
   (scripts) => {
     const first = scripts[0]
-    if (first && _scriptId.value === "") {
+    if (first && _scriptId.value === '') {
       _scriptId.value = first.id
     }
   },
@@ -64,7 +64,7 @@ watch(
 async function loadConditions(): Promise<void> {
   const token = auth.accessToken
   const symbolId = _scriptSymbolId.value.trim().toUpperCase()
-  if (!token || _scriptId.value === "" || symbolId.length === 0) {
+  if (!token || _scriptId.value === '' || symbolId.length === 0) {
     return
   }
   _scriptSymbolId.value = symbolId
@@ -74,14 +74,14 @@ async function loadConditions(): Promise<void> {
   if (only) {
     _conditionTitle.value = only.title
   } else if (!conditions.some((condition) => condition.title === _conditionTitle.value)) {
-    _conditionTitle.value = ""
+    _conditionTitle.value = ''
   }
 }
 
 async function createScriptAlert(): Promise<void> {
   const token = auth.accessToken
   const symbolId = _scriptSymbolId.value.trim().toUpperCase()
-  if (!token || _scriptId.value === "" || symbolId.length === 0 || _conditionTitle.value === "") {
+  if (!token || _scriptId.value === '' || symbolId.length === 0 || _conditionTitle.value === '') {
     return
   }
   await alerts.createScriptAlert(token, {
@@ -127,11 +127,11 @@ function toggleScriptHistory(alertId: string): void {
     :aria-label="t('alerts.script.createAriaLabel')"
   >
     <h3 class="flex items-center gap-1.5 text-body font-semibold">
-      <PhCode :size="16" aria-hidden="true" /> {{ t("alerts.script.heading") }}
+      <PhCode :size="16" aria-hidden="true" /> {{ t('alerts.script.heading') }}
       <span class="flex-1" />
       <span class="text-caption font-normal text-muted">
         {{
-          t("alerts.script.activeCount", {
+          t('alerts.script.activeCount', {
             active: _activeScriptCount,
             max: MAX_ACTIVE_SCRIPT_ALERTS,
           })
@@ -139,15 +139,15 @@ function toggleScriptHistory(alertId: string): void {
       </span>
     </h3>
     <p class="text-caption text-muted">
-      {{ t("alerts.script.note", { max: MAX_ACTIVE_SCRIPT_ALERTS }) }}
+      {{ t('alerts.script.note', { max: MAX_ACTIVE_SCRIPT_ALERTS }) }}
     </p>
     <p v-if="alerts.savedScripts.length === 0" class="text-body text-muted">
-      {{ t("alerts.script.noScripts") }}
+      {{ t('alerts.script.noScripts') }}
     </p>
     <template v-else>
       <div class="flex flex-wrap gap-2">
         <label class="flex min-w-40 flex-1 flex-col gap-1 text-body">
-          <span class="text-muted">{{ t("alerts.script.script") }}</span>
+          <span class="text-muted">{{ t('alerts.script.script') }}</span>
           <select
             v-model="_scriptId"
             class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
@@ -160,7 +160,7 @@ function toggleScriptHistory(alertId: string): void {
           </select>
         </label>
         <label class="flex min-w-32 flex-1 flex-col gap-1 text-body">
-          <span class="text-muted">{{ t("alerts.script.symbol") }}</span>
+          <span class="text-muted">{{ t('alerts.script.symbol') }}</span>
           <input
             v-model="_scriptSymbolId"
             type="text"
@@ -172,7 +172,7 @@ function toggleScriptHistory(alertId: string): void {
           />
         </label>
         <label class="flex flex-col gap-1 text-body">
-          <span class="text-muted">{{ t("alerts.script.timeframe") }}</span>
+          <span class="text-muted">{{ t('alerts.script.timeframe') }}</span>
           <select
             v-model="_scriptTimeframe"
             class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
@@ -197,20 +197,20 @@ function toggleScriptHistory(alertId: string): void {
         class="text-body text-muted"
         data-testid="script-alert-no-conditions"
       >
-        {{ t("alerts.script.noConditions") }}
+        {{ t('alerts.script.noConditions') }}
       </p>
       <label
         v-if="alerts.conditions !== undefined && alerts.conditions.length > 0"
         class="flex flex-col gap-1 text-body"
       >
-        <span class="text-muted">{{ t("alerts.script.condition") }}</span>
+        <span class="text-muted">{{ t('alerts.script.condition') }}</span>
         <select
           v-model="_conditionTitle"
           class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
           data-testid="script-alert-condition"
           :aria-label="t('alerts.script.condition')"
         >
-          <option value="" disabled>{{ t("alerts.script.condition") }}</option>
+          <option value="" disabled>{{ t('alerts.script.condition') }}</option>
           <option
             v-for="condition in alerts.conditions"
             :key="condition.title"
@@ -236,10 +236,10 @@ function toggleScriptHistory(alertId: string): void {
     :aria-label="t('alerts.script.listAriaLabel')"
   >
     <h3 class="flex items-center gap-1.5 text-body font-semibold">
-      <PhCode :size="16" aria-hidden="true" /> {{ t("alerts.script.listHeading") }}
+      <PhCode :size="16" aria-hidden="true" /> {{ t('alerts.script.listHeading') }}
     </h3>
     <p v-if="alerts.scriptAlerts.length === 0" class="text-body text-muted">
-      {{ t("alerts.script.empty") }}
+      {{ t('alerts.script.empty') }}
     </p>
     <ul class="flex flex-col gap-1">
       <li
@@ -259,11 +259,11 @@ function toggleScriptHistory(alertId: string): void {
                 {{ scriptAlertStateLabel(alert) }}
               </span>
               ·
-              {{ t("alerts.list.created", { date: formatEpochSeconds(alert.createdAt) }) }}
+              {{ t('alerts.list.created', { date: formatEpochSeconds(alert.createdAt) }) }}
               <template v-if="alert.lastTriggeredAt">
                 ·
                 {{
-                  t("alerts.script.lastTriggered", {
+                  t('alerts.script.lastTriggered', {
                     date: formatEpochSeconds(alert.lastTriggeredAt),
                   })
                 }}
@@ -309,7 +309,7 @@ function toggleScriptHistory(alertId: string): void {
             v-if="(alerts.scriptTriggers.get(alert.id) ?? []).length === 0"
             class="text-caption text-muted"
           >
-            {{ t("alerts.list.noTriggers") }}
+            {{ t('alerts.list.noTriggers') }}
           </li>
           <li
             v-for="trigger in alerts.scriptTriggers.get(alert.id) ?? []"
@@ -322,7 +322,7 @@ function toggleScriptHistory(alertId: string): void {
             </template>
             <br />
             {{
-              t("alerts.script.triggerMeta", {
+              t('alerts.script.triggerMeta', {
                 date: formatLocaleTimeMs(trigger.barTimeMs),
                 price: formatAlertLevel(trigger.price),
               })

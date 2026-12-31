@@ -1,9 +1,9 @@
 // Forward-only: never edit this migration after it has been applied --
 // deployed databases have already run it.
-import type { MigrationInterface, QueryRunner } from "typeorm"
+import type { MigrationInterface, QueryRunner } from 'typeorm'
 
 export class PaperInitial1798848000000 implements MigrationInterface {
-  name = "PaperInitial1798848000000"
+  name = 'PaperInitial1798848000000'
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

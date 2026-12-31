@@ -131,7 +131,6 @@ cmd_build() {
   (
     cd "$rel" || exit 1
     export HOME="$ROOT" COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-    node scripts/generate-routes-index.mjs
     corepack pnpm --filter @dachart/shared run build
     corepack pnpm --filter @dachart/server run build
     corepack pnpm --filter @dachart/web exec vite build --base=/app/

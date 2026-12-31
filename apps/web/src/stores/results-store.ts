@@ -1,24 +1,24 @@
 // Mutations go to the server first; only a success changes what the
 // view shows (no optimistic updates), matching the other stores.
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
-import { candleSeriesResponseSchema, listResponseSchema } from "@dachart/shared/api-types.js"
-import type { Candle } from "@dachart/shared/candle.js"
+import { candleSeriesResponseSchema, listResponseSchema } from '@dachart/shared/api-types.js'
+import type { Candle } from '@dachart/shared/candle.js'
 import {
   resultDetailViewSchema,
   resultSummaryViewSchema,
   seriesPlotViewSchema,
-} from "@dachart/shared/results.js"
-import { type ResultDetailView } from "@dachart/shared/result-detail-view.js"
-import { type ResultSummaryView } from "@dachart/shared/result-summary-view.js"
-import { type SeriesPlotView } from "@dachart/shared/series-plot-view.js"
-import { deleteJson, getJson } from "../api/http-client"
+} from '@dachart/shared/results.js'
+import { type ResultDetailView } from '@dachart/shared/result-detail-view.js'
+import { type ResultSummaryView } from '@dachart/shared/result-summary-view.js'
+import { type SeriesPlotView } from '@dachart/shared/series-plot-view.js'
+import { deleteJson, getJson } from '../api/http-client'
 
 const resultListSchema = listResponseSchema(resultSummaryViewSchema)
 const plotListSchema = listResponseSchema(seriesPlotViewSchema)
 
-export const useResultsStore = defineStore("results", () => {
+export const useResultsStore = defineStore('results', () => {
   const _items = ref<readonly ResultSummaryView[]>([])
   const _detail = ref<ResultDetailView | undefined>(undefined)
   const _plots = ref<readonly SeriesPlotView[]>([])
@@ -41,7 +41,7 @@ export const useResultsStore = defineStore("results", () => {
       return
     }
     _busy.value = true
-    const result = await getJson("/api/v1/results?limit=100", resultListSchema, token)
+    const result = await getJson('/results?limit=100', resultListSchema, token)
     _busy.value = false
     if (!result.ok) {
       _error.value = result.error.message
@@ -56,7 +56,7 @@ export const useResultsStore = defineStore("results", () => {
     _detail.value = undefined
     _plots.value = []
     _candles.value = []
-    const detailResult = await getJson(`/api/v1/results/${resultId}`, resultDetailViewSchema, token)
+    const detailResult = await getJson(`/results/${resultId}`, resultDetailViewSchema, token)
     if (!detailResult.ok) {
       _busy.value = false
       _error.value = detailResult.error.message
@@ -65,7 +65,7 @@ export const useResultsStore = defineStore("results", () => {
     _detail.value = detailResult.value
     const run = detailResult.value
     const plotsResult = await getJson(
-      `/api/v1/series-plots?resultId=${run.id}&limit=100`,
+      `/series-plots?resultId=${run.id}&limit=100`,
       plotListSchema,
       token,
     )
@@ -75,9 +75,9 @@ export const useResultsStore = defineStore("results", () => {
     // The price chart behind the trades is the market's own history for
     // the run's symbol and timeframe, fetched like any other pane.
     const path =
-      run.source !== "yahoo"
-        ? `/api/v1/candles/crypto?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000&source=${run.source}`
-        : `/api/v1/candles/stock?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000`
+      run.source !== 'yahoo'
+        ? `/candles/crypto?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000&source=${run.source}`
+        : `/candles/stock?symbolId=${encodeURIComponent(run.symbolId)}&timeframe=${run.timeframe}&limit=1000`
     const candlesResult = await getJson(path, candleSeriesResponseSchema, token)
     _busy.value = false
     if (candlesResult.ok) {
@@ -89,7 +89,7 @@ export const useResultsStore = defineStore("results", () => {
   }
 
   async function removeResult(token: string, resultId: string): Promise<void> {
-    const result = await deleteJson(`/api/v1/results/${resultId}`, token)
+    const result = await deleteJson(`/results/${resultId}`, token)
     if (!result.ok) {
       _error.value = result.error.message
       return

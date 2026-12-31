@@ -2,20 +2,20 @@
 // uncommitted state may persist, secrets may not. The long-lived half of
 // the session is the httpOnly refresh cookie, which this code can cause
 // the browser to send but can never read.
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
 import {
   authResponseSchema,
   passwordResetAcceptedSchema,
   passwordResetConfirmedSchema,
-} from "@dachart/shared/api-types.js"
-import { type AuthResponse } from "@dachart/shared/auth-response.js"
-import { type UserView } from "@dachart/shared/user-view.js"
-import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
-import { postJson, postNoContent, setUnauthorizedHandler } from "../api/http-client"
+} from '@dachart/shared/api-types.js'
+import { type AuthResponse } from '@dachart/shared/auth-response.js'
+import { type UserView } from '@dachart/shared/user-view.js'
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+import { postJson, postNoContent, setUnauthorizedHandler } from '../api/http-client'
 
-export const useAuthStore = defineStore("auth", () => {
+export const useAuthStore = defineStore('auth', () => {
   const _accessToken = ref<string | undefined>(undefined)
   const _user = ref<UserView | undefined>(undefined)
   const _error = ref<string | undefined>(undefined)
@@ -24,7 +24,7 @@ export const useAuthStore = defineStore("auth", () => {
   // when the guest (or a signed-out visitor following a link) asks
   // for it, and it can always be dismissed back into the chart.
   const _authScreenRequested = ref(false)
-  const _authScreenMode = ref<"sign-in" | "register">("register")
+  const _authScreenMode = ref<'sign-in' | 'register'>('register')
 
   const isAuthenticated = computed(() => _accessToken.value !== undefined)
   const accessToken = computed(() => _accessToken.value)
@@ -34,11 +34,11 @@ export const useAuthStore = defineStore("auth", () => {
   const authScreenRequested = computed(() => _authScreenRequested.value)
   const authScreenMode = computed(() => _authScreenMode.value)
 
-  function requestAuthScreen(mode: "sign-in" | "register"): void {
+  function requestAuthScreen(mode: 'sign-in' | 'register'): void {
     // Every path into the auth screen funnels through here, so this is
     // the one place a register click can be counted: the count says
     // how many guests reached for an account, before any form outcome.
-    if (mode === "register" && !isAuthenticated.value) {
+    if (mode === 'register' && !isAuthenticated.value) {
       trackAnalyticsEvent(ANALYTICS_EVENT.registerClicked)
     }
     _authScreenMode.value = mode
@@ -77,7 +77,7 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   function login(email: string, password: string): Promise<boolean> {
-    return _submit("/api/v1/auth/login", email, password)
+    return _submit('/auth/login', email, password)
   }
 
   /**
@@ -89,7 +89,7 @@ export const useAuthStore = defineStore("auth", () => {
     _busy.value = true
     _error.value = undefined
     const result = await postJson(
-      "/api/v1/auth/password-reset/request",
+      '/auth/password-reset/request',
       { email },
       passwordResetAcceptedSchema,
     )
@@ -105,7 +105,7 @@ export const useAuthStore = defineStore("auth", () => {
     _busy.value = true
     _error.value = undefined
     const result = await postJson(
-      "/api/v1/auth/password-reset/confirm",
+      '/auth/password-reset/confirm',
       { token, password },
       passwordResetConfirmedSchema,
     )
@@ -118,7 +118,7 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   function register(email: string, password: string): Promise<boolean> {
-    return _submit("/api/v1/auth/register", email, password)
+    return _submit('/auth/register', email, password)
   }
 
   let _refreshInFlight: Promise<boolean> | undefined
@@ -131,7 +131,7 @@ export const useAuthStore = defineStore("auth", () => {
       return _refreshInFlight
     }
     const run = (async (): Promise<boolean> => {
-      const result = await postJson("/api/v1/auth/refresh", {}, authResponseSchema)
+      const result = await postJson('/auth/refresh', {}, authResponseSchema)
       if (!result.ok) {
         _clearSession()
         return false
@@ -158,7 +158,7 @@ export const useAuthStore = defineStore("auth", () => {
     // The server call revokes the session and clears the cookie; local
     // state is dropped either way, since a half-logged-in client whose
     // logout request failed would otherwise keep a dead token.
-    await postNoContent("/api/v1/auth/logout")
+    await postNoContent('/auth/logout')
     _clearSession()
   }
 

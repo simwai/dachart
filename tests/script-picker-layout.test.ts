@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs"
+import { readFileSync } from 'node:fs'
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
 // The picker rows' layout contract, pinned on the component's scoped
 // CSS (no layout engine exists in the test environment): a pack
@@ -13,32 +13,32 @@ import { describe, expect, it } from "vitest"
 // Boxes, and the strategy entries).
 
 const scriptPicker = readFileSync(
-  new URL("../apps/web/src/components/script-picker.vue", import.meta.url),
-  "utf8",
+  new URL('../apps/web/src/components/script-picker.vue', import.meta.url),
+  'utf8',
 )
 
 function cssBlock(selector: string): string {
-  const match = new RegExp(`${selector.replace(".", "\\.")} \\{([^}]*)\\}`).exec(scriptPicker)
-  return match?.[1] ?? ""
+  const match = new RegExp(`${selector.replace('.', '\\.')} \\{([^}]*)\\}`).exec(scriptPicker)
+  return match?.[1] ?? ''
 }
 
-describe("script picker row layout", () => {
-  it("never lets the scroll column shrink a row below its content", () => {
-    expect(cssBlock(".script-picker-row")).toContain("flex: none")
+describe('script picker row layout', () => {
+  it('never lets the scroll column shrink a row below its content', () => {
+    expect(cssBlock('.script-picker-row')).toContain('flex: none')
   })
 
-  it("gives no row a fixed height or clipping that could swallow a wrapped line", () => {
-    for (const selector of [".script-picker-row", ".script-picker-row--stacked"]) {
+  it('gives no row a fixed height or clipping that could swallow a wrapped line', () => {
+    for (const selector of ['.script-picker-row', '.script-picker-row--stacked']) {
       const block = cssBlock(selector)
       expect(block).not.toMatch(/(^|\s)height:/)
-      expect(block).not.toContain("overflow: hidden")
+      expect(block).not.toContain('overflow: hidden')
     }
   })
 
-  it("keeps the detail line in normal flow, wrapping inside its own row", () => {
-    const detail = cssBlock(".script-picker-detail")
-    expect(detail).toContain("white-space: normal")
-    expect(detail).not.toContain("position:")
+  it('keeps the detail line in normal flow, wrapping inside its own row', () => {
+    const detail = cssBlock('.script-picker-detail')
+    expect(detail).toContain('white-space: normal')
+    expect(detail).not.toContain('position:')
     expect(detail).not.toMatch(/(^|\s)height:/)
   })
 })

@@ -11,12 +11,12 @@
 // same boundary TradingView draws, and the pin documents it instead
 // of pretending the engine overrides it.
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
-import { runPineScript } from "../packages/shared/src/pine-runner.js"
+import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { runPineScript } from '../packages/shared/src/pine-runner.js'
 
 // 48 hourly bars from 2026-01-05T00:00Z (a Monday, so the 4h periods
 // align to 00/04/08... UTC). The close of hour i is 100 + i, so every
@@ -40,8 +40,8 @@ function run(source: string): PineRunResult {
   return runPineScript({
     protocolVersion: PINE_PROTOCOL_VERSION,
     source,
-    symbol: "BTCUSDT",
-    timeframe: "60",
+    symbol: 'BTCUSDT',
+    timeframe: '60',
     candles: candles(),
     inputs: {},
   })
@@ -49,8 +49,8 @@ function run(source: string): PineRunResult {
 
 /** The plotted values of the run's only series; na reads as null. */
 function values(result: PineRunResult): (number | null)[] {
-  const series = result.series.find((candidate) => candidate.title === "sec")
-  if (!series) throw new Error("the probe series is missing from the run result")
+  const series = result.series.find((candidate) => candidate.title === 'sec')
+  if (!series) throw new Error('the probe series is missing from the run result')
   return series.data.map((point) => (point === null ? null : point.value))
 }
 
@@ -59,8 +59,8 @@ function htfClose(lastHour: number): number {
   return 100 + lastHour
 }
 
-describe("request.security lookahead pin", () => {
-  it("delivers only completed HTF bars under the v5 default (lookahead off)", () => {
+describe('request.security lookahead pin', () => {
+  it('delivers only completed HTF bars under the v5 default (lookahead off)', () => {
     const result = run(`//@version=5
 indicator("Security Pin Default", overlay=true)
 v = request.security(syminfo.tickerid, "240", close)

@@ -1,13 +1,15 @@
-import { err, ok, type Result } from "super-result"
-import { IsNull, type Repository } from "typeorm"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
+import { IsNull, type Repository } from 'typeorm'
 
-import type { ScriptAccessLevel, ScriptGrantLevel } from "@dachart/shared/share.js"
-import { type ScriptGrantView } from "@dachart/shared/script-grant-view.js"
-import { epochSecondsNow, type Database } from "../db/client.js"
-import { ScriptEntity } from "../db/script-entity.js"
-import { ScriptGrantEntity } from "../db/script-grant-entity.js"
-import { UserEntity } from "../db/user-entity.js"
-import { HttpProblem } from "../http-problem.js"
+import type { ScriptAccessLevel, ScriptGrantLevel } from '@dachart/shared/share.js'
+import { type ScriptGrantView } from '@dachart/shared/script-grant-view.js'
+import { epochSecondsNow, type Database } from '../db/client.js'
+import { ScriptEntity } from '../db/script-entity.js'
+import { ScriptGrantEntity } from '../db/script-grant-entity.js'
+import { UserEntity } from '../db/user-entity.js'
+import { HttpProblem } from '../http-problem.js'
 
 function toView(row: ScriptGrantEntity, granteeEmail: string): ScriptGrantView {
   return {
@@ -15,7 +17,7 @@ function toView(row: ScriptGrantEntity, granteeEmail: string): ScriptGrantView {
     scriptId: String(row.scriptId),
     granteeUserId: String(row.granteeUserId),
     granteeEmail,
-    level: row.level === "source" ? "source" : "usage",
+    level: row.level === 'source' ? 'source' : 'usage',
     createdAt: row.createdAt,
     revokedAt: row.revokedAt,
   }
@@ -27,10 +29,11 @@ function toView(row: ScriptGrantEntity, granteeEmail: string): ScriptGrantView {
  * asks it first, and the share path never asks at all — an anonymous
  * visitor holds no account, so no grant can ever apply to one.
  */
+@injectable()
 export class ScriptGrantService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 
@@ -42,18 +45,18 @@ export class ScriptGrantService {
   ): Promise<Result<ScriptGrantView, HttpProblem>> {
     const script = await this._ownedScript(ownerId, scriptId)
     if (!script) {
-      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+      return err(new HttpProblem(404, 'Script Not Found', 'No script with this id exists.'))
     }
     const grantee = await this._db
       .getRepository(UserEntity)
       .findOne({ where: { email: granteeEmail } })
     if (!grantee) {
       return err(
-        new HttpProblem(404, "User Not Found", "No account with this email address exists."),
+        new HttpProblem(404, 'User Not Found', 'No account with this email address exists.'),
       )
     }
     if (grantee.id === ownerId) {
-      return err(new HttpProblem(400, "Invalid Grantee", "The owner already holds full access."))
+      return err(new HttpProblem(400, 'Invalid Grantee', 'The owner already holds full access.'))
     }
     const existing = await this._grants().findOne({
       where: { scriptId, granteeUserId: grantee.id, revokedAt: IsNull() },
@@ -65,7 +68,7 @@ export class ScriptGrantService {
       // to arbitrate between.
       const saved = await this._grants().save({ ...existing, level })
       if (!saved) {
-        return err(new HttpProblem(500, "Grant Not Saved", "The grant could not be saved."))
+        return err(new HttpProblem(500, 'Grant Not Saved', 'The grant could not be saved.'))
       }
       return ok(toView(saved, grantee.email))
     }
@@ -78,7 +81,7 @@ export class ScriptGrantService {
       revokedAt: null,
     })
     if (!row) {
-      return err(new HttpProblem(500, "Grant Not Saved", "The grant could not be saved."))
+      return err(new HttpProblem(500, 'Grant Not Saved', 'The grant could not be saved.'))
     }
     return ok(toView(row, grantee.email))
   }
@@ -86,15 +89,15 @@ export class ScriptGrantService {
   async list(ownerId: number, scriptId: number): Promise<Result<ScriptGrantView[], HttpProblem>> {
     const script = await this._ownedScript(ownerId, scriptId)
     if (!script) {
-      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+      return err(new HttpProblem(404, 'Script Not Found', 'No script with this id exists.'))
     }
-    const rows = await this._grants().find({ where: { scriptId }, order: { id: "DESC" } })
+    const rows = await this._grants().find({ where: { scriptId }, order: { id: 'DESC' } })
     const views: ScriptGrantView[] = []
     for (const row of rows) {
       const grantee = await this._db
         .getRepository(UserEntity)
         .findOne({ where: { id: row.granteeUserId } })
-      views.push(toView(row, grantee?.email ?? ""))
+      views.push(toView(row, grantee?.email ?? ''))
     }
     return ok(views)
   }
@@ -108,22 +111,22 @@ export class ScriptGrantService {
       where: { id: grantId, scriptId, ownerUserId: ownerId },
     })
     if (!row) {
-      return err(new HttpProblem(404, "Grant Not Found", "No grant with this id exists."))
+      return err(new HttpProblem(404, 'Grant Not Found', 'No grant with this id exists.'))
     }
     if (row.revokedAt !== null) {
       const grantee = await this._db
         .getRepository(UserEntity)
         .findOne({ where: { id: row.granteeUserId } })
-      return ok(toView(row, grantee?.email ?? ""))
+      return ok(toView(row, grantee?.email ?? ''))
     }
     const saved = await this._grants().save({ ...row, revokedAt: epochSecondsNow() })
     if (!saved) {
-      return err(new HttpProblem(500, "Grant Not Saved", "The grant could not be revoked."))
+      return err(new HttpProblem(500, 'Grant Not Saved', 'The grant could not be revoked.'))
     }
     const grantee = await this._db
       .getRepository(UserEntity)
       .findOne({ where: { id: row.granteeUserId } })
-    return ok(toView(saved, grantee?.email ?? ""))
+    return ok(toView(saved, grantee?.email ?? ''))
   }
 
   /**
@@ -134,18 +137,18 @@ export class ScriptGrantService {
   async accessLevel(scriptId: number, userId: number): Promise<ScriptAccessLevel> {
     const script = await this._db.getRepository(ScriptEntity).findOne({ where: { id: scriptId } })
     if (!script) {
-      return "none"
+      return 'none'
     }
     if (script.userId === userId) {
-      return "source"
+      return 'source'
     }
     const grant = await this._grants().findOne({
       where: { scriptId, granteeUserId: userId, revokedAt: IsNull() },
     })
     if (!grant) {
-      return "none"
+      return 'none'
     }
-    return grant.level === "source" ? "source" : "usage"
+    return grant.level === 'source' ? 'source' : 'usage'
   }
 
   private async _ownedScript(ownerId: number, scriptId: number): Promise<ScriptEntity | undefined> {

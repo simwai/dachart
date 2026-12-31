@@ -1,7 +1,7 @@
-import { type CandleSource } from "./candle.js"
+import { type CandleSource } from './candle-schemas.js'
 
 export interface StreamSubscribeMessage {
-  readonly type: "subscribe"
+  readonly type: 'subscribe'
   readonly symbolId: string
   readonly timeframe: string
   // Absent means the native Bybit stream: subscriptions predate

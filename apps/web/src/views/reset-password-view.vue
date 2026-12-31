@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { PhKey, PhSignIn } from "@phosphor-icons/vue"
-import { ref } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhKey, PhSignIn } from '@phosphor-icons/vue'
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import brandMarkUrl from "../assets/dachart-mark.svg"
-import AppButton from "../components/app-button.vue"
-import { useAuthStore } from "../stores/auth-store"
+import brandMarkUrl from '../assets/dachart-mark.svg'
+import AppButton from '../components/app-button.vue'
+import { useAuthStore } from '../stores/auth-store'
 
 const { t } = useI18n()
 const auth = useAuthStore()
 
-const _token = new URLSearchParams(window.location.search).get("token") ?? ""
-const _password = ref("")
-const _confirmation = ref("")
+const _token = new URLSearchParams(window.location.search).get('token') ?? ''
+const _password = ref('')
+const _confirmation = ref('')
 const _mismatch = ref(false)
 const _done = ref(false)
 
@@ -25,7 +25,7 @@ async function submit(): Promise<void> {
 }
 
 function backToSignIn(): void {
-  window.location.assign("/")
+  window.location.assign('/')
 }
 </script>
 
@@ -35,13 +35,13 @@ function backToSignIn(): void {
       <img :src="brandMarkUrl" alt="" class="h-7 w-auto" />
       <h1 class="text-display font-semibold tracking-display">DaChart</h1>
     </div>
-    <p class="text-body text-muted">{{ t("auth.reset.title") }}</p>
+    <p class="text-body text-muted">{{ t('auth.reset.title') }}</p>
     <div
       class="flex flex-col gap-2 rounded-[var(--radius-card)] border border-border bg-surface p-4"
     >
       <template v-if="_done">
         <p class="text-body text-muted" role="status">
-          {{ t("auth.reset.doneMessage") }}
+          {{ t('auth.reset.doneMessage') }}
         </p>
         <AppButton
           :icon="PhSignIn"
@@ -53,7 +53,7 @@ function backToSignIn(): void {
       </template>
       <form v-else class="flex flex-col gap-2" @submit.prevent="submit">
         <label class="flex flex-col gap-1 text-body text-muted">
-          {{ t("auth.reset.newPassword") }}
+          {{ t('auth.reset.newPassword') }}
           <input
             v-model="_password"
             type="password"
@@ -65,7 +65,7 @@ function backToSignIn(): void {
           />
         </label>
         <label class="flex flex-col gap-1 text-body text-muted">
-          {{ t("auth.reset.repeatPassword") }}
+          {{ t('auth.reset.repeatPassword') }}
           <input
             v-model="_confirmation"
             type="password"
@@ -77,7 +77,7 @@ function backToSignIn(): void {
           />
         </label>
         <p v-if="_mismatch" class="text-body text-danger" role="alert">
-          {{ t("auth.reset.mismatch") }}
+          {{ t('auth.reset.mismatch') }}
         </p>
         <p v-else-if="auth.error" class="text-body text-danger" role="alert">{{ auth.error }}</p>
         <AppButton

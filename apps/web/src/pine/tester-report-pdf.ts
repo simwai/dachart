@@ -1,9 +1,9 @@
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
-import type { StrategyMetrics } from "@dachart/shared/strategy-metrics.js"
-import { formatNumber as formatLocaleNumber, i18n } from "../i18n"
-import { formatIsoMinute } from "../time-format"
-import { testerDisclosureRows, testerSummaryRows, testerTradeColumns } from "./tester-export.js"
-import { type TesterExportContext } from "./tester-export-context.js"
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import type { StrategyMetrics } from '@dachart/shared/strategy-metrics.js'
+import { formatNumber as formatLocaleNumber, i18n } from '../i18n'
+import { formatIsoMinute } from '../time-format'
+import { testerDisclosureRows, testerSummaryRows, testerTradeColumns } from './tester-export.js'
+import { type TesterExportContext } from './tester-export-context.js'
 
 // The report PDF is the document a run travels as once it leaves the
 // screen, so it is laid out like one: a title block that says what the
@@ -45,8 +45,8 @@ const WHITE: Rgb = [1, 1, 1]
 
 type Rgb = readonly [number, number, number]
 
-const FONT_REGULAR = "F1"
-const FONT_BOLD = "F2"
+const FONT_REGULAR = 'F1'
+const FONT_BOLD = 'F2'
 
 // ---------------------------------------------------------------------------
 // Text encoding and measurement
@@ -100,7 +100,7 @@ function winAnsiByte(char: string): number {
 // backslash, non-ASCII bytes become octal escapes, so the assembled
 // document stays one byte per character and offsets stay exact.
 function pdfEscapeText(text: string): string {
-  let escaped = ""
+  let escaped = ''
   for (const char of text) {
     const byte = winAnsiByte(char)
     if (byte === 92 || byte === 40 || byte === 41) {
@@ -108,7 +108,7 @@ function pdfEscapeText(text: string): string {
     } else if (byte >= 32 && byte <= 126) {
       escaped += char
     } else {
-      escaped += `\\${byte.toString(8).padStart(3, "0")}`
+      escaped += `\\${byte.toString(8).padStart(3, '0')}`
     }
   }
   return escaped
@@ -358,7 +358,7 @@ function truncateToWidth(text: string, size: number, maxWidth: number): string {
   if (textWidth(text, size) <= maxWidth) {
     return text
   }
-  const ellipsis = "…"
+  const ellipsis = '…'
   let kept = text
   while (kept.length > 0 && textWidth(kept + ellipsis, size) > maxWidth) {
     kept = kept.slice(0, -1)
@@ -367,22 +367,22 @@ function truncateToWidth(text: string, size: number, maxWidth: number): string {
 }
 
 function wrapToWidth(text: string, size: number, maxWidth: number): string[] {
-  const words = text.split(/\s+/).filter((word) => word !== "")
+  const words = text.split(/\s+/).filter((word) => word !== '')
   const lines: string[] = []
-  let current = ""
+  let current = ''
   for (const word of words) {
-    const candidate = current === "" ? word : `${current} ${word}`
-    if (textWidth(candidate, size) <= maxWidth || current === "") {
+    const candidate = current === '' ? word : `${current} ${word}`
+    if (textWidth(candidate, size) <= maxWidth || current === '') {
       current = candidate
     } else {
       lines.push(current)
       current = word
     }
   }
-  if (current !== "") {
+  if (current !== '') {
     lines.push(current)
   }
-  return lines.length > 0 ? lines : [""]
+  return lines.length > 0 ? lines : ['']
 }
 
 // ---------------------------------------------------------------------------
@@ -394,7 +394,7 @@ interface TextOptions {
   readonly font?: string
   readonly size: number
   readonly color?: Rgb
-  readonly align?: "left" | "right" | "center"
+  readonly align?: 'left' | 'right' | 'center'
   readonly charSpacing?: number
 }
 
@@ -408,13 +408,13 @@ class PageBuilder {
   text(text: string, x: number, top: number, options: TextOptions): void {
     const size = options.size
     let startX = x
-    if (options.align === "right") {
+    if (options.align === 'right') {
       startX = x - textWidth(text, size)
-    } else if (options.align === "center") {
+    } else if (options.align === 'center') {
       startX = x - textWidth(text, size) / 2
     }
     const y = PAGE_HEIGHT - top
-    const spacing = options.charSpacing === undefined ? "" : `${options.charSpacing} Tc `
+    const spacing = options.charSpacing === undefined ? '' : `${options.charSpacing} Tc `
     this.ops.push(
       `BT /${options.font ?? FONT_REGULAR} ${size} Tf ${this.rgb(options.color ?? INK)} rg ` +
         `${spacing}1 0 0 1 ${round(startX)} ${round(y)} Tm (${pdfEscapeText(text)}) Tj ET`,
@@ -494,10 +494,10 @@ class ReportLayout {
       size: 8,
       color: MUTED,
     })
-    this.page.text("DaChart", PAGE_WIDTH - MARGIN, this.cursor + 8, {
+    this.page.text('DaChart', PAGE_WIDTH - MARGIN, this.cursor + 8, {
       size: 8,
       color: MUTED,
-      align: "right",
+      align: 'right',
     })
     this.cursor += 16
     this.page.line(MARGIN, this.cursor, PAGE_WIDTH - MARGIN, this.cursor, 0.6, HAIRLINE)
@@ -524,20 +524,20 @@ class ReportLayout {
   }
 
   header(): void {
-    this.page.text("DACHART", MARGIN, this.cursor + 13, {
+    this.page.text('DACHART', MARGIN, this.cursor + 13, {
       font: FONT_BOLD,
       size: 12.5,
       color: ACCENT,
       charSpacing: 1.6,
     })
     this.page.text(
-      i18n.global.t("results.sections.tester").toUpperCase(),
+      i18n.global.t('results.sections.tester').toUpperCase(),
       PAGE_WIDTH - MARGIN,
       this.cursor + 13,
       {
         size: 8,
         color: MUTED,
-        align: "right",
+        align: 'right',
         charSpacing: 1.2,
       },
     )
@@ -548,7 +548,7 @@ class ReportLayout {
 
   titleBlock(): void {
     const t = (key: string): string => i18n.global.t(key)
-    const notSupplied = t("results.export.notSupplied")
+    const notSupplied = t('results.export.notSupplied')
     const top = this.cursor
     const height = 76
     this.page.rect(MARGIN, top, CONTENT_WIDTH, height, BLOCK_FILL)
@@ -560,13 +560,13 @@ class ReportLayout {
       { font: FONT_BOLD, size: 16 },
     )
     const meta: readonly (readonly [string, string])[] = [
-      [t("results.export.symbol"), this.context.symbolId ?? notSupplied],
-      [t("results.export.source"), this.context.source ?? notSupplied],
-      [t("results.export.timeframe"), this.context.timeframe ?? notSupplied],
-      [t("results.export.exportedUtc"), formatIsoMinute(this.context.exportedAt.getTime())],
+      [t('results.export.symbol'), this.context.symbolId ?? notSupplied],
+      [t('results.export.source'), this.context.source ?? notSupplied],
+      [t('results.export.timeframe'), this.context.timeframe ?? notSupplied],
+      [t('results.export.exportedUtc'), formatIsoMinute(this.context.exportedAt.getTime())],
     ]
     const cellWidth = (CONTENT_WIDTH - 32) / meta.length
-    meta.forEach(([label, value], index) => {
+    for (const [index, [label, value]] of meta.entries()) {
       const x = MARGIN + 16 + index * cellWidth
       this.page.text(label.toUpperCase(), x, top + 48, {
         size: 6.8,
@@ -577,7 +577,7 @@ class ReportLayout {
         font: FONT_BOLD,
         size: 9.5,
       })
-    })
+    }
     this.cursor += height + 14
   }
 
@@ -588,28 +588,28 @@ class ReportLayout {
     )
     const cells: readonly (readonly [string, string, Rgb])[] = [
       [
-        t("results.export.summaryLabels.netProfit"),
-        rows.get(t("results.export.summaryLabels.netProfit")) ?? "",
+        t('results.export.summaryLabels.netProfit'),
+        rows.get(t('results.export.summaryLabels.netProfit')) ?? '',
         metrics.netProfit > 0 ? LONG : metrics.netProfit < 0 ? SHORT : INK,
       ],
       [
-        t("results.export.summaryLabels.maxDrawdown"),
-        rows.get(t("results.export.summaryLabels.maxDrawdown")) ?? "",
+        t('results.export.summaryLabels.maxDrawdown'),
+        rows.get(t('results.export.summaryLabels.maxDrawdown')) ?? '',
         INK,
       ],
       [
-        t("results.export.summaryLabels.profitFactor"),
-        rows.get(t("results.export.summaryLabels.profitFactor")) ?? "",
+        t('results.export.summaryLabels.profitFactor'),
+        rows.get(t('results.export.summaryLabels.profitFactor')) ?? '',
         INK,
       ],
       [
-        t("results.export.summaryLabels.totalClosedTrades"),
-        rows.get(t("results.export.summaryLabels.totalClosedTrades")) ?? "",
+        t('results.export.summaryLabels.totalClosedTrades'),
+        rows.get(t('results.export.summaryLabels.totalClosedTrades')) ?? '',
         INK,
       ],
     ]
     const cellWidth = CONTENT_WIDTH / cells.length
-    cells.forEach(([label, value, color], index) => {
+    for (const [index, [label, value, color]] of cells.entries()) {
       const x = MARGIN + index * cellWidth
       this.page.text(label.toUpperCase(), x, this.cursor + 8, {
         size: 6.8,
@@ -624,7 +624,7 @@ class ReportLayout {
       if (index > 0) {
         this.page.line(x - 12, this.cursor + 2, x - 12, this.cursor + 28, 0.6, HAIRLINE)
       }
-    })
+    }
     this.cursor += 36
     this.page.line(MARGIN, this.cursor, PAGE_WIDTH - MARGIN, this.cursor, 0.6, HAIRLINE)
     this.cursor += 6
@@ -635,7 +635,7 @@ class ReportLayout {
     if (points.length < 2) {
       return
     }
-    this.sectionHeading(i18n.global.t("results.export.equityCurve"))
+    this.sectionHeading(i18n.global.t('results.export.equityCurve'))
     const chartTop = this.cursor
     const chartHeight = 112
     const plotX = MARGIN + 42
@@ -659,7 +659,7 @@ class ReportLayout {
       this.page.text(formatLocaleNumber(value, { maximumFractionDigits: 0 }), plotX - 6, y + 2.5, {
         size: 7,
         color: MUTED,
-        align: "right",
+        align: 'right',
       })
     }
     const firstTime = points[0]?.timeMs ?? 0
@@ -684,13 +684,13 @@ class ReportLayout {
     this.page.text(formatIsoMinute(lastTime), plotX + plotWidth, this.cursor + 7, {
       size: 7,
       color: MUTED,
-      align: "right",
+      align: 'right',
     })
     this.cursor += 14
   }
 
   summary(metrics: StrategyMetrics): void {
-    this.sectionHeading(i18n.global.t("results.export.summary"))
+    this.sectionHeading(i18n.global.t('results.export.summary'))
     const rows = testerSummaryRows(metrics, this.context)
     const rowHeight = 15.5
     // The gap between the two halves is what keeps a long left-hand
@@ -700,7 +700,7 @@ class ReportLayout {
     for (let index = 0; index < rows.length; index += 2) {
       this.ensureSpace(rowHeight)
       const pair = rows.slice(index, index + 2)
-      pair.forEach((row, side) => {
+      for (const [side, row] of pair.entries()) {
         const x = MARGIN + side * (half + 20)
         this.page.text(truncateToWidth(row.label, 8.5, half - 96), x, this.cursor + 10.5, {
           size: 8.5,
@@ -709,9 +709,9 @@ class ReportLayout {
         this.page.text(row.value, x + half, this.cursor + 10.5, {
           font: FONT_BOLD,
           size: 9,
-          align: "right",
+          align: 'right',
         })
-      })
+      }
       this.page.line(
         MARGIN,
         this.cursor + rowHeight,
@@ -726,7 +726,7 @@ class ReportLayout {
   }
 
   disclosure(result: PineRunResult): void {
-    this.sectionHeading(i18n.global.t("results.export.disclosure"))
+    this.sectionHeading(i18n.global.t('results.export.disclosure'))
     const rows = testerDisclosureRows(result, this.context)
     const itemWidth = 148
     const valueX = MARGIN + itemWidth + 10
@@ -748,9 +748,9 @@ class ReportLayout {
         size: 8.5,
         color: MUTED,
       })
-      valueLines.forEach((line, lineIndex) => {
+      for (const [lineIndex, line] of valueLines.entries()) {
         this.page.text(line, valueX, this.cursor + 9.5 + lineIndex * 10.8, { size: 8.5 })
-      })
+      }
       this.cursor += rowHeight
     }
     this.cursor += 6
@@ -758,9 +758,9 @@ class ReportLayout {
 
   trades(result: PineRunResult): void {
     const t = (key: string): string => i18n.global.t(key)
-    this.sectionHeading(t("results.export.trades"))
+    this.sectionHeading(t('results.export.trades'))
     if (result.trades.length === 0) {
-      this.page.text(t("results.export.noClosedTrades"), MARGIN, this.cursor + 10, {
+      this.page.text(t('results.export.noClosedTrades'), MARGIN, this.cursor + 10, {
         size: 8.5,
         color: MUTED,
       })
@@ -769,7 +769,7 @@ class ReportLayout {
     }
     const hasFunding = this.context.fundingByTrade !== undefined
     const columns = testerTradeColumns()
-    const headers = hasFunding ? [...columns, t("results.export.columns.funding")] : [...columns]
+    const headers = hasFunding ? [...columns, t('results.export.columns.funding')] : [...columns]
     const widths = hasFunding
       ? [80, 80, 40, 62, 62, 46, 20, 52, 57]
       : [88, 88, 42, 66, 66, 50, 22, 77]
@@ -783,7 +783,7 @@ class ReportLayout {
     const rowHeight = 13.5
     const drawHeader = (): void => {
       this.page.rect(MARGIN, this.cursor, CONTENT_WIDTH, headerHeight, BAND_FILL)
-      headers.forEach((header, column) => {
+      for (const [column, header] of headers.entries()) {
         const x = starts[column] ?? MARGIN
         const width = widths[column] ?? 0
         const rightAligned = column >= 3
@@ -795,15 +795,15 @@ class ReportLayout {
             font: FONT_BOLD,
             size: 7.5,
             color: WHITE,
-            align: rightAligned ? "right" : "left",
+            align: rightAligned ? 'right' : 'left',
           },
         )
-      })
+      }
       this.cursor += headerHeight
     }
     this.ensureSpace(headerHeight + rowHeight)
     drawHeader()
-    result.trades.forEach((trade, index) => {
+    for (const [index, trade] of result.trades.entries()) {
       if (this.cursor + rowHeight > BOTTOM_LIMIT) {
         this.newPage()
         drawHeader()
@@ -812,16 +812,16 @@ class ReportLayout {
         this.page.rect(MARGIN, this.cursor, CONTENT_WIDTH, rowHeight, ZEBRA)
       }
       const funding = this.context.fundingByTrade?.[index]
-      const cells: readonly (readonly [string, "left" | "right", Rgb])[] = [
-        [formatIsoMinute(trade.entryTimeMs), "left", INK],
-        [formatIsoMinute(trade.exitTimeMs), "left", INK],
-        [trade.direction === "long" ? "Long" : "Short", "left", INK],
+      const cells: readonly (readonly [string, 'left' | 'right', Rgb])[] = [
+        [formatIsoMinute(trade.entryTimeMs), 'left', INK],
+        [formatIsoMinute(trade.exitTimeMs), 'left', INK],
+        [trade.direction === 'long' ? 'Long' : 'Short', 'left', INK],
         [
           formatLocaleNumber(trade.entryPrice, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
           }),
-          "right",
+          'right',
           INK,
         ],
         [
@@ -829,18 +829,18 @@ class ReportLayout {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
           }),
-          "right",
+          'right',
           INK,
         ],
         [
           formatLocaleNumber(trade.qty, { minimumFractionDigits: 4, maximumFractionDigits: 4 }),
-          "right",
+          'right',
           INK,
         ],
-        ["", "right", INK],
+        ['', 'right', INK],
         [
           formatLocaleNumber(trade.pnl, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-          "right",
+          'right',
           trade.pnl > 0 ? LONG : trade.pnl < 0 ? SHORT : INK,
         ],
       ]
@@ -849,17 +849,17 @@ class ReportLayout {
             ...cells,
             [
               funding === undefined || funding === null
-                ? t("results.export.na")
+                ? t('results.export.na')
                 : formatLocaleNumber(funding, {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                   }),
-              "right",
+              'right',
               INK,
             ] as const,
           ]
         : cells
-      allCells.forEach(([value, align, color], column) => {
+      for (const [column, [value, align, color]] of allCells.entries()) {
         const x = starts[column] ?? MARGIN
         const width = widths[column] ?? 0
         if (column === 2) {
@@ -868,18 +868,18 @@ class ReportLayout {
             this.cursor + 4.8,
             4.5,
             4.5,
-            trade.direction === "long" ? LONG : SHORT,
+            trade.direction === 'long' ? LONG : SHORT,
           )
           this.page.text(value, x + 13, this.cursor + 9.8, { size: 8 })
-          return
+          continue
         }
         this.page.text(
           truncateToWidth(value, 8, width - 8),
-          align === "right" ? x + width - 5 : x + 5,
+          align === 'right' ? x + width - 5 : x + 5,
           this.cursor + 9.8,
           { size: 8, color },
         )
-      })
+      }
       this.page.line(
         MARGIN,
         this.cursor + rowHeight,
@@ -889,24 +889,24 @@ class ReportLayout {
         HAIRLINE,
       )
       this.cursor += rowHeight
-    })
+    }
     this.cursor += 6
   }
 
   footers(): void {
     const total = this.pages.length
-    const left = i18n.global.t("results.export.title")
-    this.pages.forEach((page, index) => {
+    const left = i18n.global.t('results.export.title')
+    for (const [index, page] of this.pages.entries()) {
       const top = PAGE_HEIGHT - 44
       page.line(MARGIN, top, PAGE_WIDTH - MARGIN, top, 0.6, HAIRLINE)
       page.text(left, MARGIN, top + 13, { size: 7.5, color: MUTED })
       page.text(
-        i18n.global.t("results.export.page", { page: index + 1, total }),
+        i18n.global.t('results.export.page', { page: index + 1, total }),
         PAGE_WIDTH - MARGIN,
         top + 13,
-        { size: 7.5, color: MUTED, align: "right" },
+        { size: 7.5, color: MUTED, align: 'right' },
       )
-    })
+    }
   }
 }
 
@@ -931,7 +931,7 @@ export function buildTesterReportPdf(
   layout.trades(result)
   layout.footers()
 
-  const title = i18n.global.t("results.export.reportTitle", { name: context.strategyName })
+  const title = i18n.global.t('results.export.reportTitle', { name: context.strategyName })
   const objects: string[] = []
   // Object ids: 1 catalog, 2 pages, 3/4 fonts, 5 info, then page and
   // content pairs from 6 on.
@@ -945,24 +945,24 @@ export function buildTesterReportPdf(
     nextId += 1
   }
   objects[1] = `<< /Type /Catalog /Pages 2 0 R >>`
-  objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`
+  objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`
   objects[3] = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`
   objects[4] = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>`
   objects[5] = `<< /Title (${pdfEscapeText(title)}) /Creator (DaChart) /Producer (DaChart) >>`
-  layout.pages.forEach((page, pageIndex) => {
+  for (const [pageIndex, page] of layout.pages.entries()) {
     const pageId = pageIds[pageIndex] ?? 0
     const contentId = contentIds[pageIndex] ?? 0
-    const content = page.ops.join("\n")
+    const content = page.ops.join('\n')
     objects[pageId] =
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
       `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`
     objects[contentId] = content
-  })
-  let pdf = "%PDF-1.4\n"
+  }
+  let pdf = '%PDF-1.4\n'
   const offsets: number[] = [0]
   for (let id = 1; id < nextId; id += 1) {
     offsets[id] = pdf.length
-    const body = objects[id] ?? ""
+    const body = objects[id] ?? ''
     if (contentIds.includes(id)) {
       pdf += `${id} 0 obj\n<< /Length ${body.length} >>\nstream\n${body}\nendstream\nendobj\n`
     } else {
@@ -971,9 +971,9 @@ export function buildTesterReportPdf(
   }
   const xrefStart = pdf.length
   pdf += `xref\n0 ${nextId}\n`
-  pdf += "0000000000 65535 f \n"
+  pdf += '0000000000 65535 f \n'
   for (let id = 1; id < nextId; id += 1) {
-    pdf += `${String(offsets[id] ?? 0).padStart(10, "0")} 00000 n \n`
+    pdf += `${String(offsets[id] ?? 0).padStart(10, '0')} 00000 n \n`
   }
   pdf += `trailer\n<< /Size ${nextId} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`
   const bytes = new Uint8Array(pdf.length)

@@ -1,4 +1,4 @@
-import { type AlertCondition } from "@dachart/shared/alert.js"
+import { type AlertCondition } from '@dachart/shared/alert.js'
 
 export interface PriceAlertRecord {
   readonly id: number

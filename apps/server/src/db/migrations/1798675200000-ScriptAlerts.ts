@@ -1,9 +1,9 @@
 // Forward-only: never edit this migration after it has been applied --
 // deployed databases have already run it.
-import type { MigrationInterface, QueryRunner } from "typeorm"
+import type { MigrationInterface, QueryRunner } from 'typeorm'
 
 export class ScriptAlerts1798675200000 implements MigrationInterface {
-  name = "ScriptAlerts1798675200000"
+  name = 'ScriptAlerts1798675200000'
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

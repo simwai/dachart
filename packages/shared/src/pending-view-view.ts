@@ -1,4 +1,4 @@
-import { type OpenChartRequest } from "./results.js"
+import { type OpenChartRequest } from './results.js'
 
 export interface PendingViewView extends OpenChartRequest {
   readonly id: string

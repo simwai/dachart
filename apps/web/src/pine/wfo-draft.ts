@@ -1,4 +1,4 @@
-import { type PineInputView } from "@dachart/shared/pine-input-view.js"
+import { type PineInputView } from '@dachart/shared/pine-input-view.js'
 
 import {
   auditSpace,
@@ -6,14 +6,14 @@ import {
   isLengthInput,
   linearValues,
   type WfoDimension,
-} from "@dachart/shared/wfo.js"
+} from '@dachart/shared/wfo.js'
 
-import { type WfoDimDraft } from "./wfo-dim-draft.js"
+import { type WfoDimDraft } from './wfo-dim-draft.js'
 
-import { type WfoFitAdjustment } from "./wfo-fit-adjustment.js"
+import { type WfoFitAdjustment } from './wfo-fit-adjustment.js'
 
 export function numericInputDefault(input: PineInputView): number {
-  return typeof input.defaultValue === "number" ? input.defaultValue : 0
+  return typeof input.defaultValue === 'number' ? input.defaultValue : 0
 }
 
 export function proposeWfoDraft(input: PineInputView): WfoDimDraft {
@@ -35,8 +35,8 @@ export function proposeWfoDraft(input: PineInputView): WfoDimDraft {
     included: true,
     min,
     max,
-    stepMode: input.type === "integer" && length ? "fibonacci" : "linear",
-    step: input.step ?? (input.type === "integer" ? 1 : (max - min) / 10 || 1),
+    stepMode: input.type === 'integer' && length ? 'fibonacci' : 'linear',
+    step: input.step ?? (input.type === 'integer' ? 1 : (max - min) / 10 || 1),
     restored: undefined,
   }
 }
@@ -59,7 +59,7 @@ export function restoreWfoDraft(
     return draft
   }
   const values = stored.values
-    .filter((value): value is number => typeof value === "number")
+    .filter((value): value is number => typeof value === 'number')
     .sort((a, b) => a - b)
   if (values.length === 0) {
     return draft
@@ -67,7 +67,7 @@ export function restoreWfoDraft(
   draft.min = values[0] as number
   draft.max = values[values.length - 1] as number
   draft.stepMode = stored.stepMode ?? draft.stepMode
-  if (draft.stepMode === "linear" && values.length >= 2) {
+  if (draft.stepMode === 'linear' && values.length >= 2) {
     const gap = (values[1] as number) - (values[0] as number)
     draft.step = Math.round(gap * 1e10) / 1e10
   }
@@ -93,10 +93,10 @@ export function wfoDraftValues(draft: WfoDimDraft): number[] {
     return [...restored.values]
   }
   const fallback = numericInputDefault(draft.input)
-  if (draft.stepMode === "fibonacci") {
+  if (draft.stepMode === 'fibonacci') {
     return fibonacciValues(draft.min, draft.max, fallback)
   }
-  return linearValues(draft.min, draft.max, draft.step, fallback, draft.input.type === "integer")
+  return linearValues(draft.min, draft.max, draft.step, fallback, draft.input.type === 'integer')
     .values
 }
 
@@ -126,7 +126,7 @@ export function wfoDimensionsFromDrafts(drafts: readonly WfoDimDraft[]): {
     }
     dimensions.push({
       inputId: draft.input.id,
-      kind: draft.input.type === "integer" ? "int" : "float",
+      kind: draft.input.type === 'integer' ? 'int' : 'float',
       values,
       stepMode: draft.stepMode,
     })
@@ -137,10 +137,10 @@ export function wfoDimensionsFromDrafts(drafts: readonly WfoDimDraft[]): {
 /** One coarsening step on a draft: double a linear step, or fall
  * back from fibonacci stepping to a coarse linear grid. */
 export function coarsenWfoDraft(draft: WfoDimDraft): void {
-  if (draft.stepMode === "linear") {
+  if (draft.stepMode === 'linear') {
     draft.step *= 2
   } else {
-    draft.stepMode = "linear"
+    draft.stepMode = 'linear'
     draft.step = Math.max(1, Math.round((draft.max - draft.min) / 8))
   }
 }
@@ -166,7 +166,7 @@ export function fitDraftsToBudget(drafts: WfoDimDraft[], foldCount: number): Wfo
     const { dimensions } = wfoDimensionsFromDrafts(drafts)
     const audit = auditSpace(dimensions, foldCount)
     const needsShrink = audit.errors.some(
-      (error) => error.startsWith("over-hard-limit") || error.startsWith("too-many-values"),
+      (error) => error.startsWith('over-hard-limit') || error.startsWith('too-many-values'),
     )
     if (!needsShrink) {
       break

@@ -4,14 +4,14 @@ import type {
   ISeriesPrimitive,
   SeriesAttachedParameter,
   Time,
-} from "lightweight-charts"
+} from 'lightweight-charts'
 
-import { placeTags } from "./tag-collision.js"
-import { type PlacedTag } from "./placed-tag.js"
+import { placeTags } from './tag-collision.js'
+import { type PlacedTag } from './placed-tag.js'
 
-import { type AxisChipsStore } from "./axis-chips-store.js"
+import { type AxisChipsStore } from './axis-chips-store.js'
 
-import { type AxisChipDatum } from "./axis-chip-datum.js"
+import { type AxisChipDatum } from './axis-chip-datum.js'
 
 export const CHIP_HEIGHT_PX = 16
 
@@ -19,9 +19,9 @@ export const CHIP_FONT_PX = 11
 
 export const CHIP_INSET_PX = 1
 
-const DARK_TEXT = "#131722"
+const DARK_TEXT = '#131722'
 
-const LIGHT_TEXT = "#ffffff"
+const LIGHT_TEXT = '#ffffff'
 
 /**
  * Place one pane's chips: each chip wants its centre on its value's

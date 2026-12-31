@@ -1,4 +1,4 @@
-import { type WfoCandidate } from "./wfo-candidate.js"
+import { type WfoCandidate } from './wfo-candidate.js'
 
 /**
  * One search over one space, behind a single interface so the

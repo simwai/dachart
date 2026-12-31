@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { buildFolds } from "../packages/shared/src/wfo.js"
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { buildFolds } from '../packages/shared/src/wfo.js'
 
 const DAY_MS = 86_400_000
 const START_MS = Date.UTC(2024, 0, 1)
@@ -23,11 +23,11 @@ function dailyCandles(count: number): PineCandle[] {
   })
 }
 
-describe("buildFolds (expanding, calendar boundaries)", () => {
+describe('buildFolds (expanding, calendar boundaries)', () => {
   it("produces the fixture's three folds with a partial final fold", () => {
-    const built = buildFolds(dailyCandles(400), "quarter", 6)
-    expect(built.status).toBe("ok")
-    if (built.status !== "ok") {
+    const built = buildFolds(dailyCandles(400), 'quarter', 6)
+    expect(built.status).toBe('ok')
+    if (built.status !== 'ok') {
       return
     }
     expect(built.folds).toHaveLength(3)
@@ -61,10 +61,10 @@ describe("buildFolds (expanding, calendar boundaries)", () => {
     expect(built.droppedTail).toBe(false)
   })
 
-  it("expands: every fold trains from the series start and folds chain", () => {
-    const built = buildFolds(dailyCandles(400), "month", 3)
-    expect(built.status).toBe("ok")
-    if (built.status !== "ok") {
+  it('expands: every fold trains from the series start and folds chain', () => {
+    const built = buildFolds(dailyCandles(400), 'month', 3)
+    expect(built.status).toBe('ok')
+    if (built.status !== 'ok') {
       return
     }
     expect(built.folds.length).toBeGreaterThan(3)
@@ -77,18 +77,18 @@ describe("buildFolds (expanding, calendar boundaries)", () => {
     }
   })
 
-  it("refuses a series too short for the minimum train plus one step", () => {
-    const built = buildFolds(dailyCandles(100), "quarter", 6)
-    expect(built.status).toBe("too-short")
-    if (built.status === "too-short") {
+  it('refuses a series too short for the minimum train plus one step', () => {
+    const built = buildFolds(dailyCandles(100), 'quarter', 6)
+    expect(built.status).toBe('too-short')
+    if (built.status === 'too-short') {
       expect(built.neededMonths).toBe(9)
       expect(built.spanMonths).toBeGreaterThan(0)
     }
   })
 
-  it("refuses an empty series", () => {
-    expect(buildFolds([], "month", 6)).toEqual({
-      status: "too-short",
+  it('refuses an empty series', () => {
+    expect(buildFolds([], 'month', 6)).toEqual({
+      status: 'too-short',
       spanMonths: 0,
       neededMonths: 6,
     })

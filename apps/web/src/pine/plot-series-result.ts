@@ -1,5 +1,5 @@
-import { type AxisChipDatum } from "./axis-chip-datum.js"
-import { type GraphicsItem } from "./script-graphics.js"
+import { type AxisChipDatum } from './axis-chip-datum.js'
+import { type GraphicsItem } from './script-graphics.js'
 
 /** What one setSeries pass produced, beyond the series themselves. */
 export interface PlotSeriesResult {

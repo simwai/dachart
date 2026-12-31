@@ -1,20 +1,17 @@
-import type { WebSocket } from "ws"
+import { inject, injectable } from 'tsyringe'
+import { BYBIT_ADAPTER, CCXT_ADAPTERS, STREAMING_ADAPTER_RESOLVER } from '../composition-tokens.js'
+import type { WebSocket } from 'ws'
 
-import type { StreamServerMessage } from "@dachart/shared/api-types.js"
+import type { StreamServerMessage } from '@dachart/shared/api-types.js'
 
-import {
-  CRYPTO_TIMEFRAMES,
-  SYMBOL_ID_PATTERN,
-  sourceDisplayName,
-  streamKey,
-  type CandleSource,
-} from "@dachart/shared/candle.js"
+import { CRYPTO_TIMEFRAMES, sourceDisplayName, streamKey } from '@dachart/shared/candle-helpers.js'
+import { SYMBOL_ID_PATTERN, type CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import { delay } from "./async-helpers.js"
+import { delay } from './async-helpers.js'
 
-import { toUnifiedSymbol, watchedRowToCandle, type BybitAdapter } from "./bybit-adapter.js"
+import { toUnifiedSymbol, watchedRowToCandle, type BybitAdapter } from './bybit-adapter.js'
 
-import { ccxtRowToCandle, type CcxtAdapter } from "./ccxt-adapter.js"
+import { ccxtRowToCandle, type CcxtAdapter } from './ccxt-adapter.js'
 
 const RECONNECT_DELAY_MS = 2_000
 
@@ -23,6 +20,7 @@ interface RunningStream {
   running: boolean
 }
 
+@injectable()
 export class LiveStream {
   private readonly _bybit: BybitAdapter
   private readonly _ccxt: Map<CandleSource, CcxtAdapter>
@@ -32,12 +30,13 @@ export class LiveStream {
   private readonly _socketKeys = new Map<WebSocket, Set<string>>()
 
   constructor(
-    bybit: BybitAdapter,
-    ccxtAdapters: readonly CcxtAdapter[] = [],
+    @inject(BYBIT_ADAPTER) bybit: BybitAdapter,
+    @inject(CCXT_ADAPTERS) ccxtAdapters: readonly CcxtAdapter[] = [],
     // Resolves streaming adapters beyond the explicitly wired venues —
     // the exchange registry's on-demand adapters. An exchange without
     // a CCXT pro class resolves to undefined and keeps the honest
     // "not available" answer below.
+    @inject(STREAMING_ADAPTER_RESOLVER)
     streamingResolver?: (source: CandleSource) => CcxtAdapter | undefined,
   ) {
     this._bybit = bybit
@@ -49,25 +48,25 @@ export class LiveStream {
     socket: WebSocket,
     symbolId: string,
     timeframe: string,
-    source: CandleSource = "bybit",
+    source: CandleSource = 'bybit',
   ): boolean {
     if (!SYMBOL_ID_PATTERN.test(symbolId) || !CRYPTO_TIMEFRAMES.includes(timeframe)) {
       const message: StreamServerMessage = {
-        type: "error",
+        type: 'error',
         detail: `Cannot stream ${symbolId} ${timeframe}.`,
       }
       socket.send(JSON.stringify(message))
       return false
     }
-    if (source !== "bybit" && !this._ccxt.has(source)) {
+    if (source !== 'bybit' && !this._ccxt.has(source)) {
       const resolved = this._streamingResolver?.(source)
       if (resolved !== undefined) {
         this._ccxt.set(source, resolved)
       }
     }
-    if (source !== "bybit" && !this._ccxt.has(source)) {
+    if (source !== 'bybit' && !this._ccxt.has(source)) {
       const message: StreamServerMessage = {
-        type: "error",
+        type: 'error',
         detail: `Live streaming is not available for ${sourceDisplayName(source)}.`,
       }
       socket.send(JSON.stringify(message))
@@ -84,7 +83,7 @@ export class LiveStream {
     if (!keys) {
       keys = new Set()
       this._socketKeys.set(socket, keys)
-      socket.on("close", () => {
+      socket.on('close', () => {
         this._detach(socket)
       })
     }
@@ -100,7 +99,7 @@ export class LiveStream {
     socket: WebSocket,
     symbolId: string,
     timeframe: string,
-    source: CandleSource = "bybit",
+    source: CandleSource = 'bybit',
   ): void {
     const key = streamKey(source, symbolId, timeframe)
     const stream = this._streams.get(key)
@@ -146,7 +145,7 @@ export class LiveStream {
     timeframe: string,
     stream: RunningStream,
   ): Promise<void> {
-    if (source === "bybit") {
+    if (source === 'bybit') {
       await this._watchBybitLoop(key, symbolId, timeframe, stream)
     } else {
       await this._watchCcxtLoop(key, source, symbolId, timeframe, stream)
@@ -172,7 +171,7 @@ export class LiveStream {
           const last = raw[raw.length - 1]
           if (last) {
             this._broadcast(stream, {
-              type: "candle",
+              type: 'candle',
               candle: watchedRowToCandle(last, symbolId, timeframe),
             })
           }
@@ -213,7 +212,7 @@ export class LiveStream {
       // and its panes keep refreshing through REST history.
       if (!adapter.supportsWatch(exchange)) {
         this._broadcast(stream, {
-          type: "error",
+          type: 'error',
           detail: `Live streaming is not available for ${sourceDisplayName(source)}.`,
         })
         await exchange.close().catch(() => undefined)
@@ -225,7 +224,7 @@ export class LiveStream {
           const last = raw[raw.length - 1]
           if (last) {
             this._broadcast(stream, {
-              type: "candle",
+              type: 'candle',
               candle: ccxtRowToCandle(last, symbolId, timeframe, source),
             })
           }

@@ -1,4 +1,4 @@
-import { type LayoutState } from "./layout.js"
+import { type LayoutState } from './layout-state.js'
 
 export interface LayoutView {
   readonly id: string

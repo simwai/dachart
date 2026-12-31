@@ -1,4 +1,4 @@
-import { type FundingRatePoint } from "./api-types.js"
+import { type FundingRatePoint } from './api-types.js'
 
 export interface FundingHistoryResponse {
   readonly symbolId: string

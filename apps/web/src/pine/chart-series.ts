@@ -16,20 +16,20 @@ import {
   type SeriesMarker,
   type Time,
   type UTCTimestamp,
-} from "lightweight-charts"
+} from 'lightweight-charts'
 
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
 
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
-import { type ValuePoint } from "./value-point.js"
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type ValuePoint } from './value-point.js'
 
 const FALLBACK_COLORS: readonly string[] = [
-  "#9a8ac6",
-  "#5ca89d",
-  "#c58b93",
-  "#8fa3c7",
-  "#b5a642",
-  "#7f9fb0",
+  '#9a8ac6',
+  '#5ca89d',
+  '#c58b93',
+  '#8fa3c7',
+  '#b5a642',
+  '#7f9fb0',
 ]
 
 export function seriesColor(view: PineSeriesView, index: number): string {
@@ -37,7 +37,7 @@ export function seriesColor(view: PineSeriesView, index: number): string {
   if (color && /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(color)) {
     return color
   }
-  return FALLBACK_COLORS[index % FALLBACK_COLORS.length] ?? "#9a8ac6"
+  return FALLBACK_COLORS[index % FALLBACK_COLORS.length] ?? '#9a8ac6'
 }
 
 export function barTimeSec(candles: readonly PineCandle[], index: number): number | undefined {

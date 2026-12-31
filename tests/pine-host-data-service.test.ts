@@ -4,13 +4,13 @@
 // the paper and alert evaluators, so what is pinned here is the
 // contract those evaluators rely on.
 
-import { err, ok, type Result } from "super-result"
-import { describe, expect, it } from "vitest"
+import { err, ok, type Result } from 'super-result'
+import { describe, expect, it } from 'vitest'
 
-import type { Candle } from "../packages/shared/src/candle.js"
-import { PineHostDataService } from "../apps/server/src/data/pine-host-data-service.js"
-import { type PineHostCandleSource } from "../apps/server/src/data/pine-host-candle-source.js"
-import { type PineHostChartContext } from "../apps/server/src/data/pine-host-chart-context.js"
+import type { Candle } from '../packages/shared/src/candle.js'
+import { PineHostDataService } from '../apps/server/src/data/pine-host-data-service.js'
+import { type PineHostCandleSource } from '../apps/server/src/data/pine-host-candle-source.js'
+import { type PineHostChartContext } from '../apps/server/src/data/pine-host-chart-context.js'
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS
@@ -26,12 +26,12 @@ function candle(timeMs: number, close: number, symbolId: string, timeframe: stri
     volume: 10,
     symbolId,
     timeframe,
-    source: "yahoo",
+    source: 'yahoo',
   }
 }
 
 interface RecordedCall {
-  readonly market: "crypto" | "stock"
+  readonly market: 'crypto' | 'stock'
   readonly symbolId: string
   readonly timeframe: string
 }
@@ -53,104 +53,104 @@ class FakeCandles implements PineHostCandleSource {
     symbolId: string,
     timeframe: string,
   ): Promise<Result<readonly Candle[], Error>> {
-    this.calls.push({ market: "crypto", symbolId, timeframe })
+    this.calls.push({ market: 'crypto', symbolId, timeframe })
     const found = this._crypto.get(`${symbolId}@${timeframe}`)
-    return found !== undefined ? ok(found) : err(new Error("no such crypto series"))
+    return found !== undefined ? ok(found) : err(new Error('no such crypto series'))
   }
 
   async stockHistory(
     symbolId: string,
     timeframe: string,
   ): Promise<Result<readonly Candle[], Error>> {
-    this.calls.push({ market: "stock", symbolId, timeframe })
+    this.calls.push({ market: 'stock', symbolId, timeframe })
     const found = this._stock.get(`${symbolId}@${timeframe}`)
-    return found !== undefined ? ok(found) : err(new Error("no such stock series"))
+    return found !== undefined ? ok(found) : err(new Error('no such stock series'))
   }
 }
 
 /** Chart: BTCUSDT 1h over two days (48 bars) — the horizon ends at START + 48h. */
 const CHART: PineHostChartContext = {
-  symbolId: "BTCUSDT",
-  timeframe: "1h",
-  source: "bybit",
+  symbolId: 'BTCUSDT',
+  timeframe: '1h',
+  source: 'bybit',
   firstTimeMs: START_MS,
   lastTimeMs: START_MS + 47 * HOUR_MS,
 }
 
 function dailyStock(count: number): readonly Candle[] {
   return Array.from({ length: count }, (_, i) =>
-    candle(START_MS + i * DAY_MS, 1000 + i, "AAPL", "1d"),
+    candle(START_MS + i * DAY_MS, 1000 + i, 'AAPL', '1d'),
   )
 }
 
-describe("PineHostDataService", () => {
-  it("serves a stock request from the stock market, keyed by the requested spelling", async () => {
-    const fake = new FakeCandles(new Map([["AAPL@1d", dailyStock(4)]]), new Map())
+describe('PineHostDataService', () => {
+  it('serves a stock request from the stock market, keyed by the requested spelling', async () => {
+    const fake = new FakeCandles(new Map([['AAPL@1d', dailyStock(4)]]), new Map())
     const service = new PineHostDataService(fake)
     const hostData = await service.fetchSecurities(
-      [{ symbol: "NASDAQ:AAPL", timeframe: "D" }],
+      [{ symbol: 'NASDAQ:AAPL', timeframe: 'D' }],
       CHART,
     )
-    expect(fake.calls).toEqual([{ market: "stock", symbolId: "AAPL", timeframe: "1d" }])
+    expect(fake.calls).toEqual([{ market: 'stock', symbolId: 'AAPL', timeframe: '1d' }])
     expect(hostData.securities).toHaveLength(1)
-    expect(hostData.securities?.[0]?.symbol).toBe("NASDAQ:AAPL")
-    expect(hostData.securities?.[0]?.timeframe).toBe("D")
+    expect(hostData.securities?.[0]?.symbol).toBe('NASDAQ:AAPL')
+    expect(hostData.securities?.[0]?.timeframe).toBe('D')
     // The chart spans two days: only the two completed daily bars
     // survive the horizon filter (day 2 and 3 end after the chart).
     expect(hostData.securities?.[0]?.candles.map((bar) => bar.close)).toEqual([1000, 1001])
   })
 
-  it("tries crypto first for a pair-shaped symbol and never merges markets", async () => {
+  it('tries crypto first for a pair-shaped symbol and never merges markets', async () => {
     const fifteen = Array.from({ length: 8 }, (_, i) =>
-      candle(START_MS + i * 900_000, 200 + i, "ETHUSDT", "15m"),
+      candle(START_MS + i * 900_000, 200 + i, 'ETHUSDT', '15m'),
     )
-    const fake = new FakeCandles(new Map(), new Map([["ETHUSDT@15m", fifteen]]))
+    const fake = new FakeCandles(new Map(), new Map([['ETHUSDT@15m', fifteen]]))
     const service = new PineHostDataService(fake)
     const hostData = await service.fetchSecurities(
-      [{ symbol: "BINANCE:ETHUSDT", timeframe: "15" }],
+      [{ symbol: 'BINANCE:ETHUSDT', timeframe: '15' }],
       CHART,
     )
-    expect(fake.calls.map((call) => call.market)).toEqual(["crypto"])
+    expect(fake.calls.map((call) => call.market)).toEqual(['crypto'])
     expect(hostData.securities?.[0]?.candles).toHaveLength(8)
   })
 
-  it("falls back to the other market only when the first returns nothing", async () => {
-    const fake = new FakeCandles(new Map([["AAPL@1d", dailyStock(2)]]), new Map())
+  it('falls back to the other market only when the first returns nothing', async () => {
+    const fake = new FakeCandles(new Map([['AAPL@1d', dailyStock(2)]]), new Map())
     const service = new PineHostDataService(fake)
     // AAPL is not pair-shaped, so stock answers first and crypto is
     // never consulted; an unknown symbol consults both and yields none.
     const hostData = await service.fetchSecurities(
       [
-        { symbol: "NASDAQ:AAPL", timeframe: "D" },
-        { symbol: "NASDAQ:ZZZZ", timeframe: "D" },
+        { symbol: 'NASDAQ:AAPL', timeframe: 'D' },
+        { symbol: 'NASDAQ:ZZZZ', timeframe: 'D' },
       ],
       CHART,
     )
     expect(hostData.securities).toHaveLength(1)
     expect(
-      fake.calls.filter((call) => call.symbolId === "ZZZZ").map((call) => call.market),
-    ).toEqual(["stock", "crypto"])
+      fake.calls.filter((call) => call.symbolId === 'ZZZZ').map((call) => call.market),
+    ).toEqual(['stock', 'crypto'])
   })
 
   it("keeps the chart's own symbol in the chart's market", async () => {
     const fourHour = Array.from({ length: 12 }, (_, i) =>
-      candle(START_MS + i * 4 * HOUR_MS, 300 + i, "BTCUSDT", "4h"),
+      candle(START_MS + i * 4 * HOUR_MS, 300 + i, 'BTCUSDT', '4h'),
     )
-    const fake = new FakeCandles(new Map(), new Map([["BTCUSDT@4h", fourHour]]))
+    const fake = new FakeCandles(new Map(), new Map([['BTCUSDT@4h', fourHour]]))
     const service = new PineHostDataService(fake)
     const hostData = await service.fetchSecurities(
-      [{ symbol: "BINANCE:BTCUSDT", timeframe: "240" }],
+      [{ symbol: 'BINANCE:BTCUSDT', timeframe: '240' }],
       CHART,
     )
-    expect(fake.calls).toEqual([{ market: "crypto", symbolId: "BTCUSDT", timeframe: "4h" }])
+    expect(fake.calls).toEqual([{ market: 'crypto', symbolId: 'BTCUSDT', timeframe: '4h' }])
     expect(hostData.securities?.[0]?.candles).toHaveLength(12)
   })
 
-  it("skips timeframes the app ladder cannot serve", async () => {
+  it('skips timeframes the app ladder cannot serve', async () => {
     const fake = new FakeCandles(new Map(), new Map())
     const service = new PineHostDataService(fake)
     const hostData = await service.fetchSecurities(
-      [{ symbol: "NASDAQ:AAPL", timeframe: "45" }],
+      [{ symbol: 'NASDAQ:AAPL', timeframe: '45' }],
       CHART,
     )
     expect(hostData.securities).toEqual([])

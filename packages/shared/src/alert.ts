@@ -1,6 +1,7 @@
-import type { Candle } from "./candle.js"
+import type { Candle } from './candle.js'
+import { type ClosedPair } from './closed-pair.js'
 
-export type AlertCondition = "crosses_above" | "crosses_below"
+export type AlertCondition = 'crosses_above' | 'crosses_below'
 
 // A cross is read off two consecutive closes: the earlier close must sit
 // on or behind the level and the later one strictly past it. A later
@@ -12,7 +13,7 @@ export function crossedLevel(
   previousClose: number,
   latestClose: number,
 ): boolean {
-  if (condition === "crosses_above") {
+  if (condition === 'crosses_above') {
     return previousClose <= level && latestClose > level
   }
   return previousClose >= level && latestClose < level
@@ -32,11 +33,6 @@ export const MAX_ACTIVE_SCRIPT_ALERTS = 50
  * chart tool, not an alert.
  */
 export const SCRIPT_ALERT_HISTORY_LIMIT = 500
-
-export interface ClosedPair {
-  readonly previous: Candle
-  readonly latest: Candle
-}
 
 // The forming bar is excluded by its end time: a candle counts as closed
 // only once its full span lies in the past, so a cross can never be read

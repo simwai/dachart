@@ -1,10 +1,10 @@
-import { type AdapterBalance } from "./adapter-balance.js"
-import { type AdapterPosition } from "./adapter-position.js"
-import { type ExecutionAdapter } from "./execution-adapter.js"
-import { type Fill } from "./fill.js"
-import { type OrderIntent } from "./order-intent.js"
-import { type PaperLedgerView } from "./paper-ledger-view.js"
-import { type Result, ok } from "super-result"
+import { type AdapterBalance } from './adapter-balance.js'
+import { type AdapterPosition } from './adapter-position.js'
+import { type ExecutionAdapter } from './execution-adapter.js'
+import { type Fill } from './fill.js'
+import { type OrderIntent } from './order-intent.js'
+import { type PaperLedgerView } from './paper-ledger-view.js'
+import { type Result, ok } from 'super-result'
 
 /**
  * The paper adapter books the engine's own fills: the price is the
@@ -14,7 +14,7 @@ import { type Result, ok } from "super-result"
  * a late evaluation books the same fills as an on-time one.
  */
 export class PaperExecutionAdapter implements ExecutionAdapter {
-  readonly kind = "paper" as const
+  readonly kind = 'paper' as const
   private readonly _ledger: PaperLedgerView
 
   constructor(ledger: PaperLedgerView) {

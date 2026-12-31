@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { PhArrowLineRight, PhFlag, PhPlay, PhSkipForward, PhStop } from "@phosphor-icons/vue"
-import { computed, ref } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhArrowLineRight, PhFlag, PhPlay, PhSkipForward, PhStop } from '@phosphor-icons/vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type PineDebugHaltView } from "@dachart/shared/pine-debug-halt-view.js"
-import { type PineErrorView } from "@dachart/shared/pine-error-view.js"
-import type { PineDebugStatus } from "../stores/pine-debug-store"
-import { formatIsoMinute } from "../time-format"
-import AppButton from "./app-button.vue"
+import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.js'
+import { type PineErrorView } from '@dachart/shared/pine-error-view.js'
+import type { PineDebugStatus } from '../stores/pine-debug-store'
+import { formatIsoMinute } from '../time-format'
+import AppButton from './app-button.vue'
 
 interface Props {
   status: PineDebugStatus
@@ -31,7 +31,7 @@ const emit = defineEmits<{
 
 const _targetBar = ref(0)
 
-const _busy = computed(() => props.status === "running")
+const _busy = computed(() => props.status === 'running')
 const _hasHalt = computed(() => props.halt !== undefined)
 const _canStep = computed(() => _hasHalt.value && (props.halt?.bar ?? 0) + 1 < props.barCount)
 const _canRunToBar = computed(() => _targetBar.value >= 0 && _targetBar.value < props.barCount)
@@ -39,18 +39,18 @@ const _canRunToBar = computed(() => _targetBar.value >= 0 && _targetBar.value < 
 const _haltLabel = computed(() => {
   const halt = props.halt
   if (!halt) {
-    return ""
+    return ''
   }
   return halt.line !== null
-    ? t("pine.debugger.haltMidBar", { bar: halt.bar, line: halt.line })
-    : t("pine.debugger.haltEndBar", { bar: halt.bar })
+    ? t('pine.debugger.haltMidBar', { bar: halt.bar, line: halt.line })
+    : t('pine.debugger.haltEndBar', { bar: halt.bar })
 })
 
 function formatValue(value: number | string | boolean | null): string {
   if (value === null) {
-    return "na"
+    return 'na'
   }
-  if (typeof value === "number") {
+  if (typeof value === 'number') {
     if (Number.isInteger(value)) {
       return String(value)
     }
@@ -58,7 +58,7 @@ function formatValue(value: number | string | boolean | null): string {
   }
   // Long strings (an array local serialises to its full contents) would
   // flood the row; the cell's title keeps the complete value available.
-  if (typeof value === "string" && value.length > 100) {
+  if (typeof value === 'string' && value.length > 100) {
     return `${value.slice(0, 100)}…`
   }
   return String(value)
@@ -70,7 +70,7 @@ function formatTime(timeMs: number): string {
 
 function onRunToBar(): void {
   if (_canRunToBar.value) {
-    emit("runToBar", Math.floor(_targetBar.value))
+    emit('runToBar', Math.floor(_targetBar.value))
   }
 }
 </script>
@@ -81,27 +81,27 @@ function onRunToBar(): void {
     data-testid="pine-debugger"
   >
     <div class="flex flex-wrap items-center gap-1.5">
-      <span class="text-label font-medium text-fg">{{ t("pine.debugger.title") }}</span>
+      <span class="text-label font-medium text-fg">{{ t('pine.debugger.title') }}</span>
       <span class="text-caption text-muted">
-        {{ t("pine.debugger.runToPointNote") }}
+        {{ t('pine.debugger.runToPointNote') }}
       </span>
       <span class="flex-1" />
       <span v-if="props.status === 'running'" class="text-caption text-muted">{{
-        t("pine.debugger.running")
+        t('pine.debugger.running')
       }}</span>
       <span
         v-else-if="props.status === 'halted'"
         class="text-caption text-accent"
         data-testid="debug-status"
       >
-        {{ t("pine.debugger.halted") }}
+        {{ t('pine.debugger.halted') }}
       </span>
       <span
         v-else-if="props.status === 'done'"
         class="text-caption text-muted"
         data-testid="debug-status"
       >
-        {{ t("pine.debugger.finishedNoHit") }}
+        {{ t('pine.debugger.finishedNoHit') }}
       </span>
     </div>
 
@@ -130,7 +130,7 @@ function onRunToBar(): void {
       />
       <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
       <label class="flex items-center gap-1 text-label text-muted">
-        {{ t("pine.debugger.bar") }}
+        {{ t('pine.debugger.bar') }}
         <input
           v-model.number="_targetBar"
           type="number"
@@ -157,16 +157,16 @@ function onRunToBar(): void {
         @click="emit('stop')"
       />
       <span class="text-caption text-muted">
-        {{ t("pine.debugger.breakpointCount", props.breakpointCount) }} ·
-        {{ t("pine.debugger.barCount", props.barCount) }}
+        {{ t('pine.debugger.breakpointCount', props.breakpointCount) }} ·
+        {{ t('pine.debugger.barCount', props.barCount) }}
       </span>
     </div>
 
     <div v-if="props.errors.length > 0" class="flex flex-col gap-0.5" data-testid="debug-errors">
       <p v-for="(error, index) in props.errors" :key="index" class="text-label text-danger">
         <span v-if="error.line !== undefined" class="numeric">
-          {{ t("pine.editor.lineLabel", { line: error.line })
-          }}{{ error.col !== undefined ? `:${error.col + 1}` : "" }} —
+          {{ t('pine.editor.lineLabel', { line: error.line })
+          }}{{ error.col !== undefined ? `:${error.col + 1}` : '' }} —
         </span>
         {{ error.message }}
       </p>
@@ -185,8 +185,8 @@ function onRunToBar(): void {
         <table class="w-full text-label" data-testid="debug-variables">
           <thead>
             <tr class="border-b border-border text-left text-muted">
-              <th class="px-2 py-1 font-medium">{{ t("pine.debugger.variable") }}</th>
-              <th class="px-2 py-1 text-right font-medium">{{ t("pine.debugger.valueAtHalt") }}</th>
+              <th class="px-2 py-1 font-medium">{{ t('pine.debugger.variable') }}</th>
+              <th class="px-2 py-1 text-right font-medium">{{ t('pine.debugger.valueAtHalt') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -209,7 +209,7 @@ function onRunToBar(): void {
             </tr>
             <tr v-if="props.halt.variables.length === 0">
               <td class="px-2 py-1 text-muted" colspan="2">
-                {{ t("pine.debugger.noVariables") }}
+                {{ t('pine.debugger.noVariables') }}
               </td>
             </tr>
           </tbody>

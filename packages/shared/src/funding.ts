@@ -1,12 +1,12 @@
-import type { FundingRatePoint } from "./api-types.js"
+import type { FundingRatePoint } from './api-types.js'
 
-import { type FundingPriceBar } from "./funding-price-bar.js"
+import { type FundingPriceBar } from './funding-price-bar.js'
 
-import { type FundingTradeInput } from "./funding-trade-input.js"
+import { type FundingTradeInput } from './funding-trade-input.js'
 
-import { type FundingRange } from "./funding-range.js"
+import { type FundingRange } from './funding-range.js'
 
-import { type FundingReport } from "./funding-report.js"
+import { type FundingReport } from './funding-report.js'
 
 function priceAtOrBefore(bars: readonly FundingPriceBar[], timeMs: number): number | undefined {
   let lo = 0
@@ -36,7 +36,7 @@ function tradeFunding(
   }
   // Longs pay at a positive rate and shorts receive it, so the amount
   // received carries the opposite sign of the rate for a long.
-  const receivedSign = trade.direction === "long" ? -1 : 1
+  const receivedSign = trade.direction === 'long' ? -1 : 1
   let received = 0
   for (const point of points) {
     // The settlement at the entry instant belongs to whoever held

@@ -1,34 +1,37 @@
-import { err, ok, type Result } from "super-result"
-import { QueryFailedError, type Repository } from "typeorm"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
+import { QueryFailedError, type Repository } from 'typeorm'
 
-import { ROADMAP_FEATURES, roadmapFeatureById } from "@dachart/shared/roadmap.js"
-import { type RoadmapFeatureView } from "@dachart/shared/roadmap-feature-view.js"
-import { type RoadmapVoteResponse } from "@dachart/shared/roadmap-vote-response.js"
-import { epochSecondsNow, type Database } from "../db/client.js"
-import { RoadmapVoteEntity } from "../db/roadmap-vote-entity.js"
-import { HttpProblem } from "../http-problem.js"
-import { hashSecretToken } from "../secret-token.js"
+import { ROADMAP_FEATURES, roadmapFeatureById } from '@dachart/shared/roadmap.js'
+import { type RoadmapFeatureView } from '@dachart/shared/roadmap-feature-view.js'
+import { type RoadmapVoteResponse } from '@dachart/shared/roadmap-vote-response.js'
+import { epochSecondsNow, type Database } from '../db/client.js'
+import { RoadmapVoteEntity } from '../db/roadmap-vote-entity.js'
+import { HttpProblem } from '../http-problem.js'
+import { hashSecretToken } from '../secret-token.js'
 
 function isUniqueViolation(error: unknown): boolean {
   return (
-    error instanceof QueryFailedError && String(error.message).includes("UNIQUE constraint failed")
+    error instanceof QueryFailedError && String(error.message).includes('UNIQUE constraint failed')
   )
 }
 
+@injectable()
 export class RoadmapService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 
   /** The full curated list in display order, each entry with its live vote count. */
   async listFeatures(): Promise<readonly RoadmapFeatureView[]> {
     const rows = await this._votes()
-      .createQueryBuilder("vote")
-      .select("vote.feature_id", "featureId")
-      .addSelect("COUNT(*)", "votes")
-      .groupBy("vote.feature_id")
+      .createQueryBuilder('vote')
+      .select('vote.feature_id', 'featureId')
+      .addSelect('COUNT(*)', 'votes')
+      .groupBy('vote.feature_id')
       .getRawMany<{ featureId: string; votes: number }>()
     const counts = new Map(rows.map((row) => [row.featureId, Number(row.votes)]))
     return ROADMAP_FEATURES.map((feature) => ({ ...feature, votes: counts.get(feature.id) ?? 0 }))
@@ -46,14 +49,14 @@ export class RoadmapService {
   ): Promise<Result<RoadmapVoteResponse, HttpProblem>> {
     const feature = roadmapFeatureById(featureId)
     if (feature === undefined) {
-      return err(new HttpProblem(404, "Unknown Feature", "This roadmap entry does not exist."))
+      return err(new HttpProblem(404, 'Unknown Feature', 'This roadmap entry does not exist.'))
     }
-    if (feature.status === "shipped") {
+    if (feature.status === 'shipped') {
       return err(
         new HttpProblem(
           400,
-          "Not Votable",
-          "This feature is already shipped and cannot be voted on.",
+          'Not Votable',
+          'This feature is already shipped and cannot be voted on.',
         ),
       )
     }
@@ -70,7 +73,7 @@ export class RoadmapService {
       // Anything else is the unexpected-failure problem, spelled out as
       // a value so it matches what the responder would have made of it.
       if (!isUniqueViolation(error)) {
-        return err(new HttpProblem(500, "Internal Server Error", "An unexpected error occurred."))
+        return err(new HttpProblem(500, 'Internal Server Error', 'An unexpected error occurred.'))
       }
       return ok({ featureId, votes: await this._countFor(featureId), counted: false })
     }

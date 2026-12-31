@@ -1,24 +1,24 @@
-import { err, ok, type Result } from "super-result"
+import { err, ok, type Result } from 'super-result'
 
-import type { FundingRatePoint } from "@dachart/shared/api-types.js"
+import type { FundingRatePoint } from '@dachart/shared/api-types.js'
 
-import { computeFundingReport } from "@dachart/shared/funding.js"
+import { computeFundingReport } from '@dachart/shared/funding.js'
 
-import { type FundingRange } from "@dachart/shared/funding-range.js"
+import { type FundingRange } from '@dachart/shared/funding-range.js'
 
-import { PINE_PROTOCOL_VERSION, type PineInputValue } from "@dachart/shared/pine.js"
+import { PINE_PROTOCOL_VERSION, type PineInputValue } from '@dachart/shared/pine.js'
 
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
 
-import { type PineRunRequest } from "@dachart/shared/pine-run-request.js"
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
 
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 
-import { computeStrategyMetrics } from "@dachart/shared/strategy-metrics.js"
+import { computeStrategyMetrics } from '@dachart/shared/strategy-metrics-helpers.js'
 
-import { filterResultToWindow } from "@dachart/shared/tester-range.js"
+import { filterResultToWindow } from '@dachart/shared/tester-range.js'
 
-import { type TesterRangeWindow } from "@dachart/shared/tester-range-window.js"
+import { type TesterRangeWindow } from '@dachart/shared/tester-range-window.js'
 
 import {
   auditSpace,
@@ -31,38 +31,39 @@ import {
   toMetricsSummary,
   wfoConfigHash,
   type WfoStitchSegment,
-} from "@dachart/shared/wfo.js"
+} from '@dachart/shared/wfo.js'
 
-import { type WfoCandidate } from "@dachart/shared/wfo-candidate.js"
+import { type WfoCandidate } from '@dachart/shared/wfo-candidate.js'
 
-import { type WfoFold } from "@dachart/shared/wfo-fold.js"
+import { type WfoFold } from '@dachart/shared/wfo-fold.js'
 
-import { type WfoFoldRecord } from "@dachart/shared/wfo-fold-record.js"
+import { type WfoFoldRecord } from '@dachart/shared/wfo-fold-record.js'
 
-import { resolveWfoAxes, type WfoAxes } from "@dachart/shared/wfo-axes.js"
+import { resolveWfoAxes } from '@dachart/shared/wfo-axes-helpers.js'
+import { type WfoAxes } from '@dachart/shared/wfo-axes.js'
 
-import { auditSearchSpace } from "@dachart/shared/wfo-search-audit.js"
+import { auditSearchSpace } from '@dachart/shared/wfo-search-audit.js'
 
-import { createWfoSearcher } from "@dachart/shared/wfo-search.js"
+import { createWfoSearcher } from '@dachart/shared/wfo-search.js'
 
-import { type WfoRunRecord } from "@dachart/shared/wfo-run-record.js"
+import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
 
-import { type WfoScoredCandidate } from "@dachart/shared/wfo-scored-candidate.js"
+import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.js'
 
-import { type WfoSpaceAudit } from "@dachart/shared/wfo-space-audit.js"
+import { type WfoSpaceAudit } from '@dachart/shared/wfo-space-audit.js'
 
-import { type WfoRunContext } from "./wfo-run-context.js"
+import { type WfoRunContext } from './wfo-run-context.js'
 
-import { type WfoExecutor } from "./wfo-executor.js"
+import { type WfoExecutor } from './wfo-executor.js'
 
-import { type WfoProgress } from "./wfo-progress.js"
+import { type WfoProgress } from './wfo-progress.js'
 
-import { type WfoCancelFlag } from "./wfo-cancel-flag.js"
+import { type WfoCancelFlag } from './wfo-cancel-flag.js'
 
 export type WfoRunError =
-  | { readonly kind: "too-short"; readonly spanMonths: number; readonly neededMonths: number }
-  | { readonly kind: "space-audit"; readonly audit: WfoSpaceAudit }
-  | { readonly kind: "probe-failed"; readonly message: string }
+  | { readonly kind: 'too-short'; readonly spanMonths: number; readonly neededMonths: number }
+  | { readonly kind: 'space-audit'; readonly audit: WfoSpaceAudit }
+  | { readonly kind: 'probe-failed'; readonly message: string }
 
 function runRequest(
   ctx: WfoRunContext,
@@ -82,7 +83,7 @@ function runRequest(
 }
 
 function hasError(result: PineRunResult): boolean {
-  return result.errors.some((error) => error.severity === "error")
+  return result.errors.some((error) => error.severity === 'error')
 }
 
 function scoreOf(
@@ -95,14 +96,14 @@ function scoreOf(
 } {
   const metrics = computeStrategyMetrics(result, { timeframe: ctx.appTimeframe, candles })
   return {
-    score: ctx.config.score === "stern" ? metrics.sternScore : metrics.calmarRatio,
+    score: ctx.config.score === 'stern' ? metrics.sternScore : metrics.calmarRatio,
     closedTrades: metrics.totalTrades,
   }
 }
 
 function emptyResult(
-  trades: PineRunResult["trades"],
-  equity: PineRunResult["equity"],
+  trades: PineRunResult['trades'],
+  equity: PineRunResult['equity'],
 ): PineRunResult {
   return {
     protocolVersion: PINE_PROTOCOL_VERSION,
@@ -193,7 +194,7 @@ async function evaluateFold(
     const { score, closedTrades } = scoreOf(run.value, ctx, trainCandles)
     return { candidate, score, closedTrades, errored: false }
   }
-  if (axes.search === "grid") {
+  if (axes.search === 'grid') {
     await Promise.all(
       candidates.map(async (candidate) => {
         scored.push(await runCandidate(candidate))
@@ -255,19 +256,19 @@ export async function runWalkForward(
   const { config, candles } = ctx
   const axes = resolveWfoAxes(config)
   const built = buildFolds(candles, config.cadence, config.minTrainMonths)
-  if (built.status === "too-short") {
+  if (built.status === 'too-short') {
     return err({
-      kind: "too-short",
+      kind: 'too-short',
       spanMonths: built.spanMonths,
       neededMonths: built.neededMonths,
     })
   }
   const audit =
-    axes.search === "grid"
+    axes.search === 'grid'
       ? auditSpace(config.dimensions, built.folds.length)
       : auditSearchSpace(config, built.folds.length)
   if (audit.errors.length > 0) {
-    return err({ kind: "space-audit", audit })
+    return err({ kind: 'space-audit', audit })
   }
   const folds = built.folds
   const candidates = enumerateCandidates(config.dimensions, ctx.baseInputs, (varied) =>
@@ -276,7 +277,7 @@ export async function runWalkForward(
   const totalEvaluations = audit.totalEvaluations
 
   const report = (
-    phase: WfoProgress["phase"],
+    phase: WfoProgress['phase'],
     foldsCompleted: number,
     candidatesCompleted: number,
     probeMs?: number,
@@ -305,19 +306,19 @@ export async function runWalkForward(
   // window, so the estimate is measured on this device, not promised.
   const lastFold = folds[folds.length - 1] as WfoFold
   const probeCandles = candles.filter((candle) => candle.time < lastFold.boundaryMs)
-  report("probe", 0, 0)
+  report('probe', 0, 0)
   const probeStart = Date.now()
   const probe = await executor.run(runRequest(ctx, probeCandles, ctx.baseInputs))
   if (!probe.ok) {
-    return err({ kind: "probe-failed", message: probe.error.message })
+    return err({ kind: 'probe-failed', message: probe.error.message })
   }
   const probeMs = Date.now() - probeStart
   if (hasError(probe.value)) {
-    const message = probe.value.errors.find((error) => error.severity === "error")?.message
-    return err({ kind: "probe-failed", message: message ?? "The strategy failed to run." })
+    const message = probe.value.errors.find((error) => error.severity === 'error')?.message
+    return err({ kind: 'probe-failed', message: message ?? 'The strategy failed to run.' })
   }
   let evaluationsDone = 1
-  report("probe", 0, evaluationsDone, probeMs)
+  report('probe', 0, evaluationsDone, probeMs)
 
   // The static defaults result: one run over the full window, its own
   // class beside the walk-forward record, never merged into it.
@@ -326,14 +327,14 @@ export async function runWalkForward(
   if (!staticRun.ok || hasError(staticRun.value)) {
     const message = !staticRun.ok
       ? staticRun.error.message
-      : staticRun.value.errors.find((error) => error.severity === "error")?.message
-    return err({ kind: "probe-failed", message: message ?? "The strategy failed to run." })
+      : staticRun.value.errors.find((error) => error.severity === 'error')?.message
+    return err({ kind: 'probe-failed', message: message ?? 'The strategy failed to run.' })
   }
   const staticMetrics = computeStrategyMetrics(staticRun.value, {
     timeframe: ctx.appTimeframe,
     candles,
   })
-  report("static", 0, evaluationsDone, probeMs)
+  report('static', 0, evaluationsDone, probeMs)
 
   const foldRecords: WfoFoldRecord[] = []
   const segments: WfoStitchSegment[] = []
@@ -364,13 +365,13 @@ export async function runWalkForward(
         winnerInputs: null,
         winnerVaried: {},
         trainScore: null,
-        gate: "train-too-short",
+        gate: 'train-too-short',
         oos: null,
         funding: null,
         trades: [],
       })
-      segments.push({ kind: "flat", barTimes: oosBars.map((candle) => candle.time) })
-      report("fold", foldRecords.length, evaluationsDone, probeMs)
+      segments.push({ kind: 'flat', barTimes: oosBars.map((candle) => candle.time) })
+      report('fold', foldRecords.length, evaluationsDone, probeMs)
       continue
     }
 
@@ -387,20 +388,20 @@ export async function runWalkForward(
         evaluationsDone += 1
       },
       (trials, best) => {
-        report("fold", foldRecords.length, evaluationsDone, probeMs, trials, best)
+        report('fold', foldRecords.length, evaluationsDone, probeMs, trials, best)
       },
     )
     if (evaluation.aborted) {
       break
     }
-    if (axes.search !== "grid" && evaluation.exhaustive) {
+    if (axes.search !== 'grid' && evaluation.exhaustive) {
       runExhaustive = true
     }
     const scored = evaluation.scored
     const errored = scored.filter((entry) => entry.errored).length
     const selection = selectWinner(scored, config.score, config.gate)
     const best = selection.best
-    if (selection.outcome !== "selected" || best === undefined) {
+    if (selection.outcome !== 'selected' || best === undefined) {
       foldRecords.push({
         ...baseRecord,
         candidateCount: scored.length,
@@ -410,17 +411,17 @@ export async function runWalkForward(
         winnerVaried: best?.candidate.varied ?? {},
         trainScore: best?.score ?? null,
         gate:
-          selection.outcome === "gate-blocked"
-            ? "blocked"
-            : selection.outcome === "score-undefined"
-              ? "score-undefined"
-              : "failed",
+          selection.outcome === 'gate-blocked'
+            ? 'blocked'
+            : selection.outcome === 'score-undefined'
+              ? 'score-undefined'
+              : 'failed',
         oos: null,
         funding: null,
         trades: [],
       })
-      segments.push({ kind: "flat", barTimes: oosBars.map((candle) => candle.time) })
-      report("fold", foldRecords.length, evaluationsDone, probeMs)
+      segments.push({ kind: 'flat', barTimes: oosBars.map((candle) => candle.time) })
+      report('fold', foldRecords.length, evaluationsDone, probeMs)
       continue
     }
 
@@ -439,13 +440,13 @@ export async function runWalkForward(
         winnerInputs: best.candidate.inputs,
         winnerVaried: best.candidate.varied,
         trainScore: best.score ?? null,
-        gate: "failed",
+        gate: 'failed',
         oos: null,
         funding: null,
         trades: [],
       })
-      segments.push({ kind: "flat", barTimes: oosBars.map((candle) => candle.time) })
-      report("fold", foldRecords.length, evaluationsDone, probeMs)
+      segments.push({ kind: 'flat', barTimes: oosBars.map((candle) => candle.time) })
+      report('fold', foldRecords.length, evaluationsDone, probeMs)
       continue
     }
     const window: TesterRangeWindow = {
@@ -466,19 +467,19 @@ export async function runWalkForward(
       winnerInputs: best.candidate.inputs,
       winnerVaried: best.candidate.varied,
       trainScore: best.score ?? null,
-      gate: config.gate ? "passed" : "off",
+      gate: config.gate ? 'passed' : 'off',
       oos: toMetricsSummary(oosMetrics),
       funding: null,
       trades: windowed.trades,
     })
     segments.push({
-      kind: "measured",
+      kind: 'measured',
       equity: oosRun.value.equity,
       startMs: fold.boundaryMs,
       endExclusiveMs: fold.oosEndExclusiveMs,
       barTimes: oosBars.map((candle) => candle.time),
     })
-    report("fold", foldRecords.length, evaluationsDone, probeMs)
+    report('fold', foldRecords.length, evaluationsDone, probeMs)
   }
 
   const stitchedEquity = stitchFolds(segments, ctx.initialCapital)
@@ -487,7 +488,7 @@ export async function runWalkForward(
     timeframe: ctx.appTimeframe,
     candles: oosCandles,
   })
-  report("stitched", foldRecords.length, evaluationsDone, probeMs)
+  report('stitched', foldRecords.length, evaluationsDone, probeMs)
 
   const first = candles[0]
   const last = candles[candles.length - 1]
@@ -511,7 +512,7 @@ export async function runWalkForward(
     dataEndMs: built.effectiveEndMs,
     barCount: candles.length,
     config,
-    coverage: cancel.cancelled ? "cancelled" : "complete",
+    coverage: cancel.cancelled ? 'cancelled' : 'complete',
     foldsTotal: folds.length,
     folds: foldRecords,
     stitchedEquity,
@@ -547,17 +548,17 @@ export async function runSingleWindow(
   const first = candles[0]
   const last = candles[candles.length - 1]
   if (first === undefined || last === undefined) {
-    return err({ kind: "too-short", spanMonths: 0, neededMonths: 0 })
+    return err({ kind: 'too-short', spanMonths: 0, neededMonths: 0 })
   }
   const audit =
-    axes.search === "grid" ? auditSpace(config.dimensions, 1) : auditSearchSpace(config, 1)
+    axes.search === 'grid' ? auditSpace(config.dimensions, 1) : auditSearchSpace(config, 1)
   if (audit.errors.length > 0) {
-    return err({ kind: "space-audit", audit })
+    return err({ kind: 'space-audit', audit })
   }
   const totalEvaluations = audit.totalEvaluations
   let evaluationsDone = 0
   const report = (
-    phase: WfoProgress["phase"],
+    phase: WfoProgress['phase'],
     candidatesCompleted: number,
     probeMs?: number,
     foldTrials?: number,
@@ -566,7 +567,7 @@ export async function runSingleWindow(
     const elapsedMs = Date.now() - startedAt
     onProgress({
       phase,
-      foldsCompleted: phase === "stitched" ? 1 : 0,
+      foldsCompleted: phase === 'stitched' ? 1 : 0,
       foldsTotal: 1,
       candidatesCompleted,
       candidatesTotal: totalEvaluations,
@@ -584,23 +585,23 @@ export async function runSingleWindow(
   // The probe times the defaults over the full window; for a
   // single window that run IS the static defaults result (same
   // window, same inputs), so it is measured once and read as both.
-  report("probe", 0)
+  report('probe', 0)
   const probeStart = Date.now()
   const probe = await executor.run(runRequest(ctx, candles, ctx.baseInputs))
   evaluationsDone += 1
   if (!probe.ok) {
-    return err({ kind: "probe-failed", message: probe.error.message })
+    return err({ kind: 'probe-failed', message: probe.error.message })
   }
   const probeMs = Date.now() - probeStart
   if (hasError(probe.value)) {
-    const message = probe.value.errors.find((error) => error.severity === "error")?.message
-    return err({ kind: "probe-failed", message: message ?? "The strategy failed to run." })
+    const message = probe.value.errors.find((error) => error.severity === 'error')?.message
+    return err({ kind: 'probe-failed', message: message ?? 'The strategy failed to run.' })
   }
   const staticMetrics = computeStrategyMetrics(probe.value, {
     timeframe: ctx.appTimeframe,
     candles,
   })
-  report("static", evaluationsDone, probeMs)
+  report('static', evaluationsDone, probeMs)
 
   const candidates = enumerateCandidates(config.dimensions, ctx.baseInputs, (varied) =>
     candidateExcluded(config.exclusions, varied),
@@ -617,13 +618,13 @@ export async function runSingleWindow(
       evaluationsDone += 1
     },
     (trials, best) => {
-      report("fold", evaluationsDone, probeMs, trials, best)
+      report('fold', evaluationsDone, probeMs, trials, best)
     },
   )
   const selection = selectWinner(evaluation.scored, config.score, false)
   const best = selection.best
-  if (selection.outcome === "failed" || best === undefined) {
-    return err({ kind: "probe-failed", message: "No candidate could be scored." })
+  if (selection.outcome === 'failed' || best === undefined) {
+    return err({ kind: 'probe-failed', message: 'No candidate could be scored.' })
   }
   // The winner is re-run once for its full result: the search kept
   // only its score, and the record needs the trades and the equity.
@@ -632,8 +633,8 @@ export async function runSingleWindow(
   if (!winnerRun.ok || hasError(winnerRun.value)) {
     const message = !winnerRun.ok
       ? winnerRun.error.message
-      : winnerRun.value.errors.find((error) => error.severity === "error")?.message
-    return err({ kind: "probe-failed", message: message ?? "The winning candidate failed to run." })
+      : winnerRun.value.errors.find((error) => error.severity === 'error')?.message
+    return err({ kind: 'probe-failed', message: message ?? 'The winning candidate failed to run.' })
   }
   const winnerMetrics = computeStrategyMetrics(winnerRun.value, {
     timeframe: ctx.appTimeframe,
@@ -652,13 +653,13 @@ export async function runSingleWindow(
     winnerInputs: best.candidate.inputs,
     winnerVaried: best.candidate.varied,
     trainScore: best.score ?? null,
-    gate: "off",
+    gate: 'off',
     oos: null,
     funding: null,
     trades: winnerRun.value.trades,
     partial: false,
   }
-  report("stitched", evaluationsDone, probeMs)
+  report('stitched', evaluationsDone, probeMs)
   const configHash = await wfoConfigHash(config, {
     scriptSource: ctx.source,
     symbol: ctx.symbol,
@@ -679,7 +680,7 @@ export async function runSingleWindow(
     dataEndMs: last.time,
     barCount: candles.length,
     config,
-    coverage: cancel.cancelled || evaluation.aborted ? "cancelled" : "complete",
+    coverage: cancel.cancelled || evaluation.aborted ? 'cancelled' : 'complete',
     foldsTotal: 1,
     folds: [foldRecord],
     stitchedEquity: winnerRun.value.equity,
@@ -690,7 +691,7 @@ export async function runSingleWindow(
     funding: { total: null, foldsCovered: 0, foldsTotal: 0 },
     device: { poolSize: ctx.poolSize, probeMs, wallMs: Date.now() - startedAt },
     droppedTail: false,
-    ...(axes.search !== "grid" && evaluation.exhaustive ? { exhaustive: true } : {}),
+    ...(axes.search !== 'grid' && evaluation.exhaustive ? { exhaustive: true } : {}),
   })
 }
 

@@ -1,10 +1,10 @@
-import { createPinia, setActivePinia } from "pinia"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Candle } from "../packages/shared/src/candle.js"
-import type { PaneState } from "../packages/shared/src/layout.js"
-import { useMarketStore } from "../apps/web/src/stores/market-store.js"
-import { symbolStreamStatus } from "../apps/web/src/stream-freshness.js"
+import type { Candle } from '../packages/shared/src/candle.js'
+import type { PaneState } from '../packages/shared/src/layout.js'
+import { useMarketStore } from '../apps/web/src/stores/market-store.js'
+import { symbolStreamStatus } from '../apps/web/src/stream-freshness.js'
 
 type Listener = (event: { data: string }) => void
 
@@ -37,15 +37,15 @@ class FakeWebSocket {
   }
 
   emitMessage(candle: Candle): void {
-    const event = { data: JSON.stringify({ type: "candle", candle }) }
-    for (const listener of this._listeners.get("message") ?? []) {
+    const event = { data: JSON.stringify({ type: 'candle', candle }) }
+    for (const listener of this._listeners.get('message') ?? []) {
       listener(event)
     }
   }
 }
 
 function pane(symbolId: string): PaneState {
-  return { symbolId, source: "bybit", timeframe: "4h", chartType: "candles" }
+  return { symbolId, source: 'bybit', timeframe: '4h', chartType: 'candles' }
 }
 
 function candle(symbolId: string): Candle {
@@ -57,70 +57,70 @@ function candle(symbolId: string): Candle {
     close: 100.5,
     volume: 12,
     symbolId,
-    timeframe: "4h",
-    source: "bybit",
+    timeframe: '4h',
+    source: 'bybit',
   }
 }
 
-const BTC_PANE = pane("BTCUSDT")
-const ETH_PANE = pane("ETHUSDT")
+const BTC_PANE = pane('BTCUSDT')
+const ETH_PANE = pane('ETHUSDT')
 
-describe("market store tick freshness", () => {
+describe('market store tick freshness', () => {
   beforeEach(() => {
     FakeWebSocket.instances = []
     setActivePinia(createPinia())
-    vi.stubGlobal("window", { location: { protocol: "http:", host: "localhost:5173" } })
-    vi.stubGlobal("WebSocket", FakeWebSocket)
+    vi.stubGlobal('window', { location: { protocol: 'http:', host: 'localhost:5173' } })
+    vi.stubGlobal('WebSocket', FakeWebSocket)
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it("records a tick only for the symbol that ticked", () => {
+  it('records a tick only for the symbol that ticked', () => {
     const market = useMarketStore()
-    market.connectStream("token")
+    market.connectStream('token')
     const socket = FakeWebSocket.instances[0]
     expect(socket).toBeDefined()
     if (!socket) return
 
-    socket.emitMessage(candle("BTCUSDT"))
+    socket.emitMessage(candle('BTCUSDT'))
 
-    expect(market.streamState).toBe("live")
+    expect(market.streamState).toBe('live')
     const btcTick = market.lastTickAtFor(BTC_PANE)
     expect(btcTick).toBeDefined()
     expect(market.lastTickAtFor(ETH_PANE)).toBeUndefined()
-    expect(symbolStreamStatus(market.streamState, btcTick, Date.now())).toBe("live")
+    expect(symbolStreamStatus(market.streamState, btcTick, Date.now())).toBe('live')
     expect(symbolStreamStatus(market.streamState, market.lastTickAtFor(ETH_PANE), Date.now())).toBe(
-      "stale",
+      'stale',
     )
   })
 
   it("keeps the first symbol's tick time when a second symbol ticks", () => {
     const market = useMarketStore()
-    market.connectStream("token")
+    market.connectStream('token')
     const socket = FakeWebSocket.instances[0]
     expect(socket).toBeDefined()
     if (!socket) return
 
-    socket.emitMessage(candle("BTCUSDT"))
+    socket.emitMessage(candle('BTCUSDT'))
     const btcTick = market.lastTickAtFor(BTC_PANE)
-    socket.emitMessage(candle("ETHUSDT"))
+    socket.emitMessage(candle('ETHUSDT'))
 
     expect(market.lastTickAtFor(ETH_PANE)).toBeDefined()
     expect(market.lastTickAtFor(BTC_PANE)).toBe(btcTick)
   })
 
-  it("reports no tick for a non-Bybit pane", () => {
+  it('reports no tick for a non-Bybit pane', () => {
     const market = useMarketStore()
-    market.connectStream("token")
+    market.connectStream('token')
     const socket = FakeWebSocket.instances[0]
     expect(socket).toBeDefined()
     if (!socket) return
 
-    socket.emitMessage(candle("BTCUSDT"))
+    socket.emitMessage(candle('BTCUSDT'))
 
-    const stockPane: PaneState = { ...BTC_PANE, source: "yahoo" }
+    const stockPane: PaneState = { ...BTC_PANE, source: 'yahoo' }
     expect(market.lastTickAtFor(stockPane)).toBeUndefined()
   })
 })

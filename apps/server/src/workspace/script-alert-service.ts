@@ -1,50 +1,53 @@
-import { err, ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
 
-import { In, MoreThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
+import { In, MoreThan, Not, type FindOptionsWhere, type Repository } from 'typeorm'
 
 import {
   MAX_ACTIVE_SCRIPT_ALERTS,
   SCRIPT_ALERT_HISTORY_LIMIT,
   closedSeries,
-} from "@dachart/shared/alert.js"
+} from '@dachart/shared/alert.js'
 
-import { timeframeMs } from "@dachart/shared/candle.js"
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
 
-import { ScriptAlertEntity } from "../db/script-alert-entity.js"
+import { ScriptAlertEntity } from '../db/script-alert-entity.js'
 
-import { ScriptAlertTriggerEntity } from "../db/script-alert-trigger-entity.js"
+import { ScriptAlertTriggerEntity } from '../db/script-alert-trigger-entity.js'
 
-import { ScriptEntity } from "../db/script-entity.js"
+import { ScriptEntity } from '../db/script-entity.js'
 
-import { type AlertCandleSource } from "../data/alert-candle-source.js"
+import { type AlertCandleSource } from '../data/alert-candle-source.js'
 
-import type { ScriptAlertRunner } from "../data/script-alert-runner.js"
-import { type ScriptAlertCondition } from "../data/script-alert-condition.js"
+import { CandleStore } from '../data/candle-store.js'
+import { ScriptAlertRunner } from '../data/script-alert-runner.js'
+import { type ScriptAlertCondition } from '../data/script-alert-condition.js'
 
-import { HttpProblem } from "../http-problem.js"
+import { HttpProblem } from '../http-problem.js'
 
-import { cutPage } from "./pagination.js"
-import { type Page } from "./page.js"
-import { type PageRequest } from "./page-request.js"
+import { cutPage } from './pagination.js'
+import { type Page } from './page.js'
+import { type PageRequest } from './page-request.js'
 
-import type { ScriptService } from "./script-service.js"
+import { ScriptService } from './script-service.js'
 
-import { type ScriptAlertTriggerRecord } from "./script-alert-trigger-record.js"
+import { type ScriptAlertTriggerRecord } from './script-alert-trigger-record.js'
 
-import { type ScriptAlertRecord } from "./script-alert-record.js"
+import { type ScriptAlertRecord } from './script-alert-record.js'
 
-import { type NewScriptAlert } from "./new-script-alert.js"
+import { type NewScriptAlert } from './new-script-alert.js'
 
-import { type ActiveScriptAlert } from "./active-script-alert.js"
+import { type ActiveScriptAlert } from './active-script-alert.js'
 
-import { type ScriptAlertFiring } from "./script-alert-firing.js"
+import { type ScriptAlertFiring } from './script-alert-firing.js'
 
 function limitProblem(): HttpProblem {
   return new HttpProblem(
     409,
-    "Script Alert Limit Reached",
+    'Script Alert Limit Reached',
     `At most ${MAX_ACTIVE_SCRIPT_ALERTS} script alerts can be active at once. Pause or delete an active script alert to free a slot.`,
   )
 }
@@ -61,6 +64,7 @@ function toTriggerRecord(row: ScriptAlertTriggerEntity): ScriptAlertTriggerRecor
   }
 }
 
+@injectable()
 export class ScriptAlertService {
   private readonly _db: Database
   private readonly _scripts: ScriptService
@@ -68,10 +72,10 @@ export class ScriptAlertService {
   private readonly _candles: AlertCandleSource
 
   constructor(
-    db: Database,
-    scripts: ScriptService,
-    runner: ScriptAlertRunner,
-    candles: AlertCandleSource,
+    @inject(DATABASE) db: Database,
+    @inject(ScriptService) scripts: ScriptService,
+    @inject(ScriptAlertRunner) runner: ScriptAlertRunner,
+    @inject(CandleStore) candles: AlertCandleSource,
   ) {
     this._db = db
     this._scripts = scripts
@@ -86,13 +90,13 @@ export class ScriptAlertService {
     }
     const rows = await this._alerts().find({
       where,
-      order: { id: "ASC" },
+      order: { id: 'ASC' },
       take: page.limit + 1,
     })
     const cut = cutPage(rows, page.limit)
     const names = await this._scriptNames(cut.items.map((row) => row.scriptId))
     return {
-      items: cut.items.map((row) => this._toRecord(row, names.get(row.scriptId) ?? "")),
+      items: cut.items.map((row) => this._toRecord(row, names.get(row.scriptId) ?? '')),
       nextCursor: cut.nextCursor,
     }
   }
@@ -112,7 +116,7 @@ export class ScriptAlertService {
     }
     const step = timeframeMs(timeframe)
     if (step === undefined) {
-      return err(new HttpProblem(400, "Invalid Timeframe", `Unknown timeframe ${timeframe}.`))
+      return err(new HttpProblem(400, 'Invalid Timeframe', `Unknown timeframe ${timeframe}.`))
     }
     const history = await this._candles.cryptoHistory(
       symbolId,
@@ -123,8 +127,8 @@ export class ScriptAlertService {
       return err(
         new HttpProblem(
           502,
-          "Market Data Unavailable",
-          "The server could not load candles for this symbol, so the script cannot be checked.",
+          'Market Data Unavailable',
+          'The server could not load candles for this symbol, so the script cannot be checked.',
         ),
       )
     }
@@ -133,21 +137,21 @@ export class ScriptAlertService {
       return err(
         new HttpProblem(
           422,
-          "No Closed Candles",
-          "No closed candle is available for this symbol and timeframe yet.",
+          'No Closed Candles',
+          'No closed candle is available for this symbol and timeframe yet.',
         ),
       )
     }
     const run = this._runner.run(script.value.source, symbolId, timeframe, closed)
     if (!run.ok) {
       return err(
-        new HttpProblem(500, "Script Run Failed", "The script could not be run on the server."),
+        new HttpProblem(500, 'Script Run Failed', 'The script could not be run on the server.'),
       )
     }
     const firstError = run.value.errors[0]
     if (firstError !== undefined) {
       return err(
-        new HttpProblem(422, "Script Did Not Run", `The script fails to run: ${firstError}`),
+        new HttpProblem(422, 'Script Did Not Run', `The script fails to run: ${firstError}`),
       )
     }
     return ok(run.value.conditions)
@@ -170,8 +174,8 @@ export class ScriptAlertService {
       return err(
         new HttpProblem(
           400,
-          "No Alert Conditions",
-          "The script declares no alertcondition(), so there is no signal to alert on.",
+          'No Alert Conditions',
+          'The script declares no alertcondition(), so there is no signal to alert on.',
         ),
       )
     }
@@ -179,7 +183,7 @@ export class ScriptAlertService {
       return err(
         new HttpProblem(
           400,
-          "Unknown Alert Condition",
+          'Unknown Alert Condition',
           `The script does not declare an alertcondition() titled "${input.conditionTitle}".`,
         ),
       )
@@ -203,11 +207,11 @@ export class ScriptAlertService {
     })
     if (!row) {
       return err(
-        new HttpProblem(500, "Script Alert Not Saved", "The script alert could not be created."),
+        new HttpProblem(500, 'Script Alert Not Saved', 'The script alert could not be created.'),
       )
     }
     const script = await this._scripts.getById(userId, input.scriptId)
-    return ok(this._toRecord(row, script.ok ? script.value.name : ""))
+    return ok(this._toRecord(row, script.ok ? script.value.name : ''))
   }
 
   async setActive(
@@ -219,7 +223,7 @@ export class ScriptAlertService {
     const row = await alerts.findOne({ where: { id: alertId, userId } })
     if (!row) {
       return err(
-        new HttpProblem(404, "Script Alert Not Found", "No script alert with this id exists."),
+        new HttpProblem(404, 'Script Alert Not Found', 'No script alert with this id exists.'),
       )
     }
     if (active && !row.isActive) {
@@ -235,11 +239,11 @@ export class ScriptAlertService {
     const saved = await alerts.save(row)
     if (!saved) {
       return err(
-        new HttpProblem(500, "Script Alert Not Saved", "The script alert could not be updated."),
+        new HttpProblem(500, 'Script Alert Not Saved', 'The script alert could not be updated.'),
       )
     }
     const names = await this._scriptNames([saved.scriptId])
-    return ok(this._toRecord(saved, names.get(saved.scriptId) ?? ""))
+    return ok(this._toRecord(saved, names.get(saved.scriptId) ?? ''))
   }
 
   async remove(userId: number, alertId: number): Promise<Result<void, HttpProblem>> {
@@ -249,7 +253,7 @@ export class ScriptAlertService {
     })
     if (!owned) {
       return err(
-        new HttpProblem(404, "Script Alert Not Found", "No script alert with this id exists."),
+        new HttpProblem(404, 'Script Alert Not Found', 'No script alert with this id exists.'),
       )
     }
     await this._triggers().delete({ scriptAlertId: alertId })
@@ -268,7 +272,7 @@ export class ScriptAlertService {
     })
     if (!owned) {
       return err(
-        new HttpProblem(404, "Script Alert Not Found", "No script alert with this id exists."),
+        new HttpProblem(404, 'Script Alert Not Found', 'No script alert with this id exists.'),
       )
     }
     const where: FindOptionsWhere<ScriptAlertTriggerEntity> = { scriptAlertId: alertId }
@@ -277,7 +281,7 @@ export class ScriptAlertService {
     }
     const rows = await this._triggers().find({
       where,
-      order: { id: "ASC" },
+      order: { id: 'ASC' },
       take: page.limit + 1,
     })
     const cut = cutPage(rows, page.limit)
@@ -287,7 +291,7 @@ export class ScriptAlertService {
   async listActive(): Promise<readonly ActiveScriptAlert[]> {
     const rows = await this._alerts().find({
       where: { isActive: true },
-      order: { id: "ASC" },
+      order: { id: 'ASC' },
     })
     if (rows.length === 0) {
       return []

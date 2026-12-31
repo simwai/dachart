@@ -1,5 +1,6 @@
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type SeriesScaleAssignment } from './series-scale-assignment'
 
 /**
  * Scale assignment for one pane surface: which price scale each of a
@@ -19,22 +20,7 @@ import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
  * claim on the axis is removed.
  */
 
-export type DeclaredScale = "left" | "right" | "none"
-
-export interface SeriesScaleAssignment {
-  /** The Lightweight Charts price scale id the series attaches to. */
-  readonly priceScaleId: string
-  /** Whether the assignment follows the pane's price-scale side when
-   * the user moves it (price-scale series) or names a fixed scale of
-   * its own (a panel study's own scale). */
-  readonly followsPaneSide: boolean
-  /** Whether the series' last value shows as a chip on its scale. A
-   * chip is the scale's own label; a foreign-magnitude series never
-   * earns one on the price scale. */
-  readonly lastValueVisible: boolean
-  /** Whether the series stays out of its scale's autoscale range. */
-  readonly excludeFromAutoscale: boolean
-}
+export type DeclaredScale = 'left' | 'right' | 'none'
 
 interface ValueInterval {
   readonly min: number
@@ -55,12 +41,12 @@ function seriesInterval(view: PineSeriesView): ValueInterval | undefined {
     if (!point) {
       continue
     }
-    if ("value" in point) {
+    if ('value' in point) {
       if (Number.isFinite(point.value)) {
         min = Math.min(min, point.value)
         max = Math.max(max, point.value)
       }
-    } else if ("open" in point) {
+    } else if ('open' in point) {
       if (Number.isFinite(point.low) && Number.isFinite(point.high)) {
         min = Math.min(min, point.low)
         max = Math.max(max, point.high)
@@ -161,7 +147,7 @@ function clusterSeries(views: readonly PineSeriesView[]): Cluster[] {
  * Histogram plots arrive as line views with a histogram style, so
  * the two value types cover them. */
 function scaleBearing(view: PineSeriesView): boolean {
-  return view.type === "line" || view.type === "candle"
+  return view.type === 'line' || view.type === 'candle'
 }
 
 /**
@@ -179,7 +165,7 @@ export function parseDeclaredScale(source: string): DeclaredScale | undefined {
   }
   let index = declaration.index + declaration[0].length
   let depth = 1
-  let argument = ""
+  let argument = ''
   const args: string[] = []
   let quote: string | undefined
   while (index < source.length && depth > 0) {
@@ -199,23 +185,23 @@ export function parseDeclaredScale(source: string): DeclaredScale | undefined {
       index += 1
       continue
     }
-    if (char === "/" && next === "/") {
-      while (index < source.length && source[index] !== "\n") {
+    if (char === '/' && next === '/') {
+      while (index < source.length && source[index] !== '\n') {
         index += 1
       }
       continue
     }
-    if (char === "(") {
+    if (char === '(') {
       depth += 1
-    } else if (char === ")") {
+    } else if (char === ')') {
       depth -= 1
       if (depth === 0) {
         args.push(argument)
         break
       }
-    } else if (char === "," && depth === 1) {
+    } else if (char === ',' && depth === 1) {
       args.push(argument)
-      argument = ""
+      argument = ''
       index += 1
       continue
     }
@@ -231,14 +217,14 @@ export function parseDeclaredScale(source: string): DeclaredScale | undefined {
   return undefined
 }
 
-const PRICE_ASSIGNMENT = (side: "left" | "right"): SeriesScaleAssignment => ({
+const PRICE_ASSIGNMENT = (side: 'left' | 'right'): SeriesScaleAssignment => ({
   priceScaleId: side,
   followsPaneSide: true,
   lastValueVisible: true,
   excludeFromAutoscale: false,
 })
 
-const FOREIGN_ASSIGNMENT = (side: "left" | "right"): SeriesScaleAssignment => ({
+const FOREIGN_ASSIGNMENT = (side: 'left' | 'right'): SeriesScaleAssignment => ({
   priceScaleId: side,
   followsPaneSide: true,
   lastValueVisible: false,
@@ -258,11 +244,11 @@ const FOREIGN_ASSIGNMENT = (side: "left" | "right"): SeriesScaleAssignment => ({
 export function assignMainPaneScales(
   views: readonly PineSeriesView[],
   candles: readonly PineCandle[],
-  options: { readonly declaredScale: DeclaredScale | undefined; readonly side: "left" | "right" },
+  options: { readonly declaredScale: DeclaredScale | undefined; readonly side: 'left' | 'right' },
 ): ReadonlyMap<string, SeriesScaleAssignment> {
   const assignments = new Map<string, SeriesScaleAssignment>()
   const bearing = views.filter(scaleBearing)
-  if (options.declaredScale === "none") {
+  if (options.declaredScale === 'none') {
     for (const view of bearing) {
       assignments.set(view.id, FOREIGN_ASSIGNMENT(options.side))
     }
@@ -293,14 +279,14 @@ export function assignMainPaneScales(
 }
 
 const SUB_OWNER_ASSIGNMENT: SeriesScaleAssignment = {
-  priceScaleId: "right",
+  priceScaleId: 'right',
   followsPaneSide: false,
   lastValueVisible: true,
   excludeFromAutoscale: false,
 }
 
 const SUB_FOREIGN_ASSIGNMENT: SeriesScaleAssignment = {
-  priceScaleId: "right",
+  priceScaleId: 'right',
   followsPaneSide: false,
   lastValueVisible: false,
   excludeFromAutoscale: true,

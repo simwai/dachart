@@ -1,5 +1,5 @@
-import { type StockScoreDimensionKey, type StockScoreDimensionState } from "./api-types.js"
-import { type StockScoreCheckResult } from "./stock-score-check-result.js"
+import { type StockScoreDimensionKey, type StockScoreDimensionState } from './api-types.js'
+import { type StockScoreCheckResult } from './stock-score-check-result.js'
 
 export interface StockScoreDimensionResult {
   readonly key: StockScoreDimensionKey
@@ -7,5 +7,5 @@ export interface StockScoreDimensionResult {
   readonly passed: number
   readonly run: number
   readonly checks: readonly StockScoreCheckResult[]
-  readonly note: "financialSector" | "roeDistorted" | null
+  readonly note: 'financialSector' | 'roeDistorted' | null
 }

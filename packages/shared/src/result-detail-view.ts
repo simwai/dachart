@@ -1,5 +1,5 @@
-import { type ResultSummaryView } from "./result-summary-view.js"
-import { type EquityUnit, type EquityPoint, type ResultTrade } from "./results.js"
+import { type ResultSummaryView } from './result-summary-view.js'
+import { type EquityUnit, type EquityPoint, type ResultTrade } from './results.js'
 
 export interface ResultDetailView extends ResultSummaryView {
   readonly parameters: Readonly<Record<string, string | number | boolean>>

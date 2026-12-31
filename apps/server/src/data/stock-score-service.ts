@@ -5,24 +5,30 @@
 // and failures never cached. The scoring itself is the pure engine
 // in shared/stock-score; this service only fetches, computes and
 // stamps.
-import { ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { NOW_MS, YAHOO_ADAPTER } from '../composition-tokens.js'
+import { ok, type Result } from 'super-result'
 
-import { type StockScoreInputs } from "@dachart/shared/stock-score-inputs.js"
-import { type StockScoreResponse } from "@dachart/shared/stock-score-response.js"
+import { type StockScoreInputs } from '@dachart/shared/stock-score-inputs.js'
+import { type StockScoreResponse } from '@dachart/shared/stock-score-response.js'
 
-import { computeStockScore } from "@dachart/shared/stock-score.js"
+import { computeStockScore } from '@dachart/shared/stock-score.js'
 
-import { type StockScoreSource } from "./stock-score-source.js"
+import { type StockScoreSource } from './stock-score-source.js'
 
 const CACHE_TTL_MS = 15 * 60 * 1000
 
+@injectable()
 export class StockScoreService {
   private readonly _source: StockScoreSource
   private readonly _nowMs: () => number
   private readonly _cache = new Map<string, StockScoreResponse>()
   private readonly _inFlight = new Map<string, Promise<Result<StockScoreResponse, Error>>>()
 
-  constructor(source: StockScoreSource, nowMs: () => number = Date.now) {
+  constructor(
+    @inject(YAHOO_ADAPTER) source: StockScoreSource,
+    @inject(NOW_MS) nowMs: () => number = Date.now,
+  ) {
     this._source = source
     this._nowMs = nowMs
   }
@@ -53,7 +59,7 @@ export class StockScoreService {
     const computed = computeStockScore(result.value)
     const response: StockScoreResponse = {
       symbolId,
-      source: "yahoo",
+      source: 'yahoo',
       fetchedAt: new Date(this._nowMs()).toISOString(),
       currency: result.value.currency,
       price: result.value.price,

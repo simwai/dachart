@@ -6,34 +6,34 @@ import type {
   ISeriesPrimitive,
   SeriesAttachedParameter,
   Time,
-} from "lightweight-charts"
+} from 'lightweight-charts'
 
-import { FONT_FAMILY_BODY } from "../chart-theme"
+import { FONT_FAMILY_BODY } from '../chart-theme'
 
-import { type ManualDrawingStore } from "./manual-drawing-store.js"
+import { type ManualDrawingStore } from './manual-drawing-store.js'
 
-const SELECTED_UNDERLAY_COLOR = "rgba(232, 230, 240, 0.55)"
+const SELECTED_UNDERLAY_COLOR = 'rgba(232, 230, 240, 0.55)'
 
-const FIB_LABEL_COLOR = "#8f8c96"
+const FIB_LABEL_COLOR = '#8f8c96'
 
-const HANDLE_FILL_COLOR = "#9a8ac6"
+const HANDLE_FILL_COLOR = '#9a8ac6'
 
-const HANDLE_BORDER_COLOR = "#121316"
+const HANDLE_BORDER_COLOR = '#121316'
 
 const HANDLE_SIZE_PX = 7
 
-const PROFIT_ZONE_COLOR = "rgba(63, 185, 80, 0.16)"
+const PROFIT_ZONE_COLOR = 'rgba(63, 185, 80, 0.16)'
 
-const LOSS_ZONE_COLOR = "rgba(248, 81, 73, 0.16)"
+const LOSS_ZONE_COLOR = 'rgba(248, 81, 73, 0.16)'
 
-const POSITION_LABEL_BG = "rgba(18, 19, 22, 0.88)"
+const POSITION_LABEL_BG = 'rgba(18, 19, 22, 0.88)'
 
-const POSITION_LABEL_COLOR = "#e8e6f0"
+const POSITION_LABEL_COLOR = '#e8e6f0'
 
 interface PrimitiveOwner {
   readonly store: ManualDrawingStore
   chart: IChartApiBase<Time> | undefined
-  series: ISeriesApi<"Candlestick"> | undefined
+  series: ISeriesApi<'Candlestick'> | undefined
   requestUpdate: (() => void) | undefined
 }
 
@@ -59,15 +59,15 @@ class ManualDrawingsRenderer {
     target.useMediaCoordinateSpace(({ context: ctx }) => {
       ctx.save()
       for (const item of store.items) {
-        if (item.kind === "zone") {
-          ctx.fillStyle = item.tone === "profit" ? PROFIT_ZONE_COLOR : LOSS_ZONE_COLOR
+        if (item.kind === 'zone') {
+          ctx.fillStyle = item.tone === 'profit' ? PROFIT_ZONE_COLOR : LOSS_ZONE_COLOR
           ctx.fillRect(
             Math.min(item.x1, item.x2),
             Math.min(item.y1, item.y2),
             Math.abs(item.x2 - item.x1),
             Math.abs(item.y2 - item.y1),
           )
-        } else if (item.kind === "position-label") {
+        } else if (item.kind === 'position-label') {
           ctx.font = `11px ${FONT_FAMILY_BODY}`
           const width = ctx.measureText(item.text).width + 8
           ctx.fillStyle = POSITION_LABEL_BG
@@ -75,10 +75,10 @@ class ManualDrawingsRenderer {
           ctx.roundRect(item.x, item.y - 8, width, 15, 3)
           ctx.fill()
           ctx.fillStyle = POSITION_LABEL_COLOR
-          ctx.textAlign = "left"
-          ctx.textBaseline = "middle"
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'middle'
           ctx.fillText(item.text, item.x + 4, item.y)
-        } else if (item.kind === "polygon") {
+        } else if (item.kind === 'polygon') {
           const [first, ...rest] = item.points
           if (first) {
             ctx.fillStyle = item.fillColor
@@ -90,7 +90,7 @@ class ManualDrawingsRenderer {
             ctx.closePath()
             ctx.fill()
           }
-        } else if (item.kind === "text-label") {
+        } else if (item.kind === 'text-label') {
           ctx.font = `12px ${FONT_FAMILY_BODY}`
           const width = ctx.measureText(item.text).width + 12
           ctx.fillStyle = POSITION_LABEL_BG
@@ -98,10 +98,10 @@ class ManualDrawingsRenderer {
           ctx.roundRect(item.x - 2, item.y - 10, width, 20, 4)
           ctx.fill()
           ctx.fillStyle = item.color
-          ctx.textAlign = "left"
-          ctx.textBaseline = "middle"
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'middle'
           ctx.fillText(item.text, item.x + 4, item.y + 1)
-        } else if (item.kind === "segment") {
+        } else if (item.kind === 'segment') {
           if (item.selected) {
             ctx.strokeStyle = SELECTED_UNDERLAY_COLOR
             ctx.lineWidth = 4.5
@@ -113,18 +113,18 @@ class ManualDrawingsRenderer {
           ctx.strokeStyle = item.color
           ctx.lineWidth = item.widthPx
           ctx.setLineDash(
-            item.lineStyle === "dashed" ? [6, 4] : item.lineStyle === "dotted" ? [2, 3] : [],
+            item.lineStyle === 'dashed' ? [6, 4] : item.lineStyle === 'dotted' ? [2, 3] : [],
           )
           ctx.beginPath()
           ctx.moveTo(item.x1, item.y1)
           ctx.lineTo(item.x2, item.y2)
           ctx.stroke()
           ctx.setLineDash([])
-        } else if (item.kind === "fib-label") {
+        } else if (item.kind === 'fib-label') {
           ctx.font = `11px ${FONT_FAMILY_BODY}`
           ctx.fillStyle = FIB_LABEL_COLOR
-          ctx.textAlign = "left"
-          ctx.textBaseline = "middle"
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'middle'
           ctx.fillText(item.text, item.x + 4, item.y)
         } else {
           const half = HANDLE_SIZE_PX / 2
@@ -147,8 +147,8 @@ class ManualDrawingsPaneView {
     this._renderer = new ManualDrawingsRenderer(owner)
   }
 
-  zOrder(): "top" {
-    return "top"
+  zOrder(): 'top' {
+    return 'top'
   }
 
   renderer(): ManualDrawingsRenderer {
@@ -166,7 +166,7 @@ export class ManualDrawingsPrimitive implements ISeriesPrimitive {
 
   attached(param: SeriesAttachedParameter<Time>): void {
     this._owner.chart = param.chart
-    this._owner.series = param.series as ISeriesApi<"Candlestick">
+    this._owner.series = param.series as ISeriesApi<'Candlestick'>
     this._owner.requestUpdate = param.requestUpdate
     this._paneView = new ManualDrawingsPaneView(this._owner)
   }

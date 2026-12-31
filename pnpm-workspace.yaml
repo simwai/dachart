@@ -1,6 +1,6 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - 'apps/*'
+  - 'packages/*'
 
 # The openpinescript patch was a patch-package patch under npm; pnpm
 # applies the same diff through its own mechanism (the file keeps the

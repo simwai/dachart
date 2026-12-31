@@ -1,20 +1,20 @@
-import { z } from "zod"
+import { z } from 'zod'
 
-import { type PineCandle } from "./pine-candle.js"
+import { type PineCandle } from './pine-candle.js'
 
-import { type PineOpenPositionView } from "./pine-open-position-view.js"
+import { type PineOpenPositionView } from './pine-open-position-view.js'
 
-import { type PineRunResult } from "./pine-run-result.js"
+import { type PineRunResult } from './pine-run-result.js'
 
-import { type PineTradeView } from "./pine-trade-view.js"
+import { type PineTradeView } from './pine-trade-view.js'
 
-import { type TesterRangeWindow } from "./tester-range-window.js"
+import { type TesterRangeWindow } from './tester-range-window.js'
 
-import { type TesterDataBounds } from "./tester-data-bounds.js"
+import { type TesterDataBounds } from './tester-data-bounds.js'
 
-import { type TesterRangeMessages } from "./tester-range-messages.js"
+import { type TesterRangeMessages } from './tester-range-messages.js'
 
-import { type TesterRangeLabelText } from "./tester-range-label-text.js"
+import { type TesterRangeLabelText } from './tester-range-label-text.js'
 
 /**
  * The Strategy Tester's time-range selection, persisted per strategy
@@ -22,7 +22,7 @@ import { type TesterRangeLabelText } from "./tester-range-label-text.js"
  * result always travels with the window it was measured over. The
  * default is the full range: an absent selection is "all".
  */
-export const testerRangePresetSchema = z.enum(["all", "1y", "6m", "3m", "1m", "custom"])
+export const testerRangePresetSchema = z.enum(['all', '1y', '6m', '3m', '1m', 'custom'])
 
 export type TesterRangePreset = z.infer<typeof testerRangePresetSchema>
 
@@ -37,15 +37,15 @@ export const testerRangeSelectionSchema = z.object({
 
 export type TesterRangeSelection = z.infer<typeof testerRangeSelectionSchema>
 
-export const DEFAULT_TESTER_RANGE: TesterRangeSelection = { preset: "all" }
+export const DEFAULT_TESTER_RANGE: TesterRangeSelection = { preset: 'all' }
 
 export const TESTER_RANGE_PRESETS: readonly { id: TesterRangePreset; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "1y", label: "1Y" },
-  { id: "6m", label: "6M" },
-  { id: "3m", label: "3M" },
-  { id: "1m", label: "1M" },
-  { id: "custom", label: "Custom" },
+  { id: 'all', label: 'All' },
+  { id: '1y', label: '1Y' },
+  { id: '6m', label: '6M' },
+  { id: '3m', label: '3M' },
+  { id: '1m', label: '1M' },
+  { id: 'custom', label: 'Custom' },
 ]
 
 export const FULL_TESTER_WINDOW: TesterRangeWindow = {
@@ -55,8 +55,8 @@ export const FULL_TESTER_WINDOW: TesterRangeWindow = {
 }
 
 export type TesterRangeResolution =
-  | { readonly status: "ok"; readonly window: TesterRangeWindow }
-  | { readonly status: "invalid"; readonly message: string }
+  | { readonly status: 'ok'; readonly window: TesterRangeWindow }
+  | { readonly status: 'invalid'; readonly message: string }
 
 /** The span a run's bars cover, which presets anchor to. */
 export function testerDataBounds(
@@ -86,9 +86,9 @@ function dateInputToMs(value: string, endOfDay: boolean): number | undefined {
 }
 
 const DEFAULT_RANGE_MESSAGES: TesterRangeMessages = {
-  pickBothDates: "Pick both a start and an end date.",
-  unreadableDates: "Those dates could not be read.",
-  startAfterEnd: "Start date is after end date.",
+  pickBothDates: 'Pick both a start and an end date.',
+  unreadableDates: 'Those dates could not be read.',
+  startAfterEnd: 'Start date is after end date.',
 }
 
 export function resolveTesterWindow(
@@ -96,38 +96,38 @@ export function resolveTesterWindow(
   bounds: TesterDataBounds | undefined,
   messages: TesterRangeMessages = DEFAULT_RANGE_MESSAGES,
 ): TesterRangeResolution {
-  const preset = selection?.preset ?? "all"
-  if (preset === "all") {
-    return { status: "ok", window: FULL_TESTER_WINDOW }
+  const preset = selection?.preset ?? 'all'
+  if (preset === 'all') {
+    return { status: 'ok', window: FULL_TESTER_WINDOW }
   }
-  if (preset === "custom") {
+  if (preset === 'custom') {
     const from = selection?.from
     const to = selection?.to
-    if (from === undefined || to === undefined || from === "" || to === "") {
-      return { status: "invalid", message: messages.pickBothDates }
+    if (from === undefined || to === undefined || from === '' || to === '') {
+      return { status: 'invalid', message: messages.pickBothDates }
     }
     const startMs = dateInputToMs(from, false)
     const endMs = dateInputToMs(to, true)
     if (startMs === undefined || endMs === undefined) {
-      return { status: "invalid", message: messages.unreadableDates }
+      return { status: 'invalid', message: messages.unreadableDates }
     }
     if (startMs > endMs) {
-      return { status: "invalid", message: messages.startAfterEnd }
+      return { status: 'invalid', message: messages.startAfterEnd }
     }
-    return { status: "ok", window: { startMs, endMs, isFull: false } }
+    return { status: 'ok', window: { startMs, endMs, isFull: false } }
   }
   if (bounds === undefined) {
-    return { status: "ok", window: FULL_TESTER_WINDOW }
+    return { status: 'ok', window: FULL_TESTER_WINDOW }
   }
   const startMs =
-    preset === "1y"
+    preset === '1y'
       ? subtractCalendar(bounds.endMs, 1, 0)
-      : preset === "6m"
+      : preset === '6m'
         ? subtractCalendar(bounds.endMs, 0, 6)
-        : preset === "3m"
+        : preset === '3m'
           ? subtractCalendar(bounds.endMs, 0, 3)
           : subtractCalendar(bounds.endMs, 0, 1)
-  return { status: "ok", window: { startMs, endMs: bounds.endMs, isFull: false } }
+  return { status: 'ok', window: { startMs, endMs: bounds.endMs, isFull: false } }
 }
 
 /** Whether an entry time falls in the window; bounds are inclusive. */
@@ -211,10 +211,10 @@ export function candlesInWindow(
   )
 }
 
-const MONTH_YEAR = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
+const MONTH_YEAR = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
 })
 
 /**
@@ -228,9 +228,9 @@ export function formatTesterRangeLabel(
   tradeCount: number,
   text?: TesterRangeLabelText,
 ): string {
-  const trades = text?.tradesLabel ?? (tradeCount === 1 ? "1 trade" : `${tradeCount} trades`)
+  const trades = text?.tradesLabel ?? (tradeCount === 1 ? '1 trade' : `${tradeCount} trades`)
   if (window.isFull || window.startMs === undefined || window.endMs === undefined) {
-    return `${text?.all ?? "All"} · ${trades}`
+    return `${text?.all ?? 'All'} · ${trades}`
   }
   const formatMonthYear = text?.formatMonthYear ?? ((ms: number) => MONTH_YEAR.format(ms))
   return `${formatMonthYear(window.startMs)} – ${formatMonthYear(window.endMs)} · ${trades}`

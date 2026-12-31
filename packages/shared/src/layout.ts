@@ -1,15 +1,15 @@
-import { z } from "zod"
+import { z } from 'zod'
 
-import {
-  candleSourceSchema,
-  CRYPTO_TIMEFRAMES,
-  STOCK_TIMEFRAME,
-  STOCK_TIMEFRAMES,
-  SYMBOL_ID_PATTERN,
-} from "./candle.js"
-import { testerPropertiesSchema } from "./tester-properties.js"
-import { testerRangeSelectionSchema } from "./tester-range.js"
-import { wfoConfigSchema, wfoResultSummarySchema } from "./wfo.js"
+import { candleSourceSchema, SYMBOL_ID_PATTERN } from './candle-schemas.js'
+import { CRYPTO_TIMEFRAMES, STOCK_TIMEFRAME, STOCK_TIMEFRAMES } from './candle-helpers.js'
+
+import { testerPropertiesSchema } from './tester-properties.js'
+
+import { testerRangeSelectionSchema } from './tester-range.js'
+
+import { wfoConfigSchema, wfoResultSummarySchema } from './wfo.js'
+
+import { type LayoutState } from './layout-state.js'
 
 export const MAX_PANES = 4
 
@@ -20,7 +20,7 @@ export const MAX_PANES = 4
  */
 export const MAX_INDICATOR_PANES = 6
 
-export const chartTypeSchema = z.enum(["candles", "heikin-ashi", "renko"])
+export const chartTypeSchema = z.enum(['candles', 'heikin-ashi', 'renko'])
 
 export type ChartType = z.infer<typeof chartTypeSchema>
 
@@ -92,7 +92,7 @@ export const paneStudyInstanceSchema = paneStudySchema.extend({
 export type PaneStudyInstance = z.infer<typeof paneStudyInstanceSchema>
 
 /** The id a pre-instance (singular `study`) pane's one study answers to. */
-export const LEGACY_STUDY_ID = "legacy"
+export const LEGACY_STUDY_ID = 'legacy'
 
 /**
  * The pane's study instances in stored order, with ids guaranteed:
@@ -170,17 +170,17 @@ export function studiesWithoutInstance(
 // and weekday labels on, last value as value + line, no high/low
 // lines).
 export const paneScaleSchema = z.object({
-  mode: z.enum(["regular", "percentage", "indexed", "logarithmic"]).optional(),
+  mode: z.enum(['regular', 'percentage', 'indexed', 'logarithmic']).optional(),
   auto: z.boolean().optional(),
   inverted: z.boolean().optional(),
-  side: z.enum(["right", "left"]).optional(),
-  timeZone: z.enum(["utc", "local"]).optional(),
+  side: z.enum(['right', 'left']).optional(),
+  timeZone: z.enum(['utc', 'local']).optional(),
   countdown: z.boolean().optional(),
-  lastValue: z.enum(["value-line", "value", "line", "hidden"]).optional(),
-  highLow: z.enum(["hidden", "line", "value-line"]).optional(),
+  lastValue: z.enum(['value-line', 'value', 'line', 'hidden']).optional(),
+  highLow: z.enum(['hidden', 'line', 'value-line']).optional(),
   weekday: z.boolean().optional(),
-  dateFormat: z.enum(["weekday-slash", "text", "iso", "dot"]).optional(),
-  timeFormat: z.enum(["24h", "12h"]).optional(),
+  dateFormat: z.enum(['weekday-slash', 'text', 'iso', 'dot']).optional(),
+  timeFormat: z.enum(['24h', '12h']).optional(),
 })
 
 export type PaneScale = z.infer<typeof paneScaleSchema>
@@ -220,30 +220,23 @@ export const paneStateSchema = z
     scale: paneScaleSchema.optional(),
   })
   .superRefine((pane, ctx) => {
-    if (pane.source === "yahoo" && !STOCK_TIMEFRAMES.includes(pane.timeframe)) {
+    if (pane.source === 'yahoo' && !STOCK_TIMEFRAMES.includes(pane.timeframe)) {
       ctx.addIssue({
-        code: "custom",
-        message: `Stock panes use one of ${STOCK_TIMEFRAMES.join(", ")}.`,
-        path: ["timeframe"],
+        code: 'custom',
+        message: `Stock panes use one of ${STOCK_TIMEFRAMES.join(', ')}.`,
+        path: ['timeframe'],
       })
     }
-    if (pane.source !== "yahoo" && !CRYPTO_TIMEFRAMES.includes(pane.timeframe)) {
+    if (pane.source !== 'yahoo' && !CRYPTO_TIMEFRAMES.includes(pane.timeframe)) {
       ctx.addIssue({
-        code: "custom",
-        message: "The timeframe is not served for crypto symbols.",
-        path: ["timeframe"],
+        code: 'custom',
+        message: 'The timeframe is not served for crypto symbols.',
+        path: ['timeframe'],
       })
     }
   })
 
 export type PaneState = z.infer<typeof paneStateSchema>
-
-// The public type keeps its readonly array (the web stores hold layout
-// states as readonly data); the schema output is assignable to it, and the
-// parse function below is type-checked against it, so the two cannot drift.
-export interface LayoutState {
-  readonly panes: readonly PaneState[]
-}
 
 export const layoutStateSchema = z.object({
   panes: z.array(paneStateSchema).min(1).max(MAX_PANES),
@@ -264,14 +257,14 @@ export function gridColumns(paneCount: number): number {
 }
 
 export function defaultPaneState(): PaneState {
-  return { symbolId: "BTCUSDT", source: "bybit", timeframe: "1m", chartType: "candles" }
+  return { symbolId: 'BTCUSDT', source: 'bybit', timeframe: '1m', chartType: 'candles' }
 }
 
 export function defaultLayoutState(): LayoutState {
   return {
     panes: [
       defaultPaneState(),
-      { symbolId: "AAPL", source: "yahoo", timeframe: STOCK_TIMEFRAME, chartType: "candles" },
+      { symbolId: 'AAPL', source: 'yahoo', timeframe: STOCK_TIMEFRAME, chartType: 'candles' },
     ],
   }
 }

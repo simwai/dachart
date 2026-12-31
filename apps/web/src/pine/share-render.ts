@@ -1,48 +1,28 @@
-import type { PinePoint } from "@dachart/shared/pine.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineDrawingView } from "@dachart/shared/pine-drawing-view.js"
-import { type PineFillView } from "@dachart/shared/pine-fill-view.js"
-import { type PineMetaView } from "@dachart/shared/pine-meta-view.js"
-import { type PineOpenPositionView } from "@dachart/shared/pine-open-position-view.js"
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
-import { type PineTableView } from "@dachart/shared/pine-table-view.js"
-import { type PineTradeView } from "@dachart/shared/pine-trade-view.js"
-import type { PublishedStudy } from "@dachart/shared/share.js"
+import type { PinePoint } from '@dachart/shared/pine.js'
+import { type PineFillView } from '@dachart/shared/pine-fill-view.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineTableView } from '@dachart/shared/pine-table-view.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import type { PublishedStudy } from '@dachart/shared/share.js'
+import { type RenderStudy } from './render-study'
 
-// The published snapshot is wire data: its types come from the Zod
-// schemas, whose optional fields may carry an explicit undefined. The
-// chart renderers consume the engine's view types, whose optional
-// fields are absent-or-value. This module is the one conversion
-// between the two shapes — field by field, dropping undefined
-// optionals — so no renderer ever has to trust the wire shape.
-export interface RenderStudy {
-  readonly meta: PineMetaView | undefined
-  readonly series: readonly PineSeriesView[]
-  readonly fills: readonly PineFillView[]
-  readonly drawings: readonly PineDrawingView[]
-  readonly tables: readonly PineTableView[]
-  readonly trades: readonly PineTradeView[]
-  readonly openPosition: PineOpenPositionView | undefined
-  readonly candles: readonly PineCandle[]
-}
-
-type WirePoint = PublishedStudy["series"][number]["data"][number]
-type WireSeries = PublishedStudy["series"][number]
-type WireFill = PublishedStudy["fills"][number]
-type WireTable = PublishedStudy["tables"][number]
-type WireTrade = PublishedStudy["trades"][number]
+type WirePoint = PublishedStudy['series'][number]['data'][number]
+type WireSeries = PublishedStudy['series'][number]
+type WireFill = PublishedStudy['fills'][number]
+type WireTable = PublishedStudy['tables'][number]
+type WireTrade = PublishedStudy['trades'][number]
 
 function toPoint(point: WirePoint): PinePoint {
   if (point === null) {
     return null
   }
-  if ("value" in point) {
+  if ('value' in point) {
     return {
       value: point.value,
       ...(point.color !== undefined ? { color: point.color } : {}),
     }
   }
-  if ("open" in point) {
+  if ('open' in point) {
     return {
       open: point.open,
       high: point.high,

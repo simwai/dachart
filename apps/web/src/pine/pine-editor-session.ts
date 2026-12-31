@@ -1,4 +1,4 @@
-import { type PineEditorCursor } from "./pine-editor-cursor.js"
+import { type PineEditorCursor } from './pine-editor-cursor.js'
 
 export interface PineEditorSession {
   readonly activeId?: string | undefined

@@ -1,5 +1,5 @@
-import { type CcxtAdapter } from "./ccxt-adapter.js"
-import { type CatalogueLoader } from "./ccxt-exchange-registry.js"
+import { type CcxtAdapter } from './ccxt-adapter.js'
+import { type CatalogueLoader } from './ccxt-exchange-registry.js'
 
 export interface CcxtExchangeRegistryConfig {
   readonly httpsProxy: string | undefined

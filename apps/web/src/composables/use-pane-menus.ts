@@ -1,12 +1,12 @@
-import { computed, ref, type Component, type ComputedRef, type Ref } from "vue"
+import { computed, ref, type Component, type ComputedRef, type Ref } from 'vue'
 
-import { PhChartBar, PhChartLineUp, PhSquaresFour } from "@phosphor-icons/vue"
+import { PhChartBar, PhChartLineUp, PhSquaresFour } from '@phosphor-icons/vue'
 
-import { timeframeMenuEntries } from "@dachart/shared/candle.js"
+import { timeframeMenuEntries } from '@dachart/shared/candle-helpers.js'
 
-import { CHART_TYPES, type ChartType, type PaneState } from "@dachart/shared/layout.js"
+import { CHART_TYPES, type ChartType, type PaneState } from '@dachart/shared/layout.js'
 
-import { type PaneMenus } from "./pane-menus.js"
+import { type PaneMenus } from './pane-menus.js'
 
 export function usePaneMenus(options: {
   pane: () => PaneState
@@ -51,12 +51,12 @@ export function usePaneMenus(options: {
     ChartType,
     {
       icon: Component
-      labelKey: "chart.pane.candles" | "chart.pane.heikinAshi" | "chart.pane.renko"
+      labelKey: 'chart.pane.candles' | 'chart.pane.heikinAshi' | 'chart.pane.renko'
     }
   > = {
-    candles: { icon: PhChartBar, labelKey: "chart.pane.candles" },
-    "heikin-ashi": { icon: PhChartLineUp, labelKey: "chart.pane.heikinAshi" },
-    renko: { icon: PhSquaresFour, labelKey: "chart.pane.renko" },
+    candles: { icon: PhChartBar, labelKey: 'chart.pane.candles' },
+    'heikin-ashi': { icon: PhChartLineUp, labelKey: 'chart.pane.heikinAshi' },
+    renko: { icon: PhSquaresFour, labelKey: 'chart.pane.renko' },
   }
   const chartTypeOptions = CHART_TYPES.map((type) => ({ type, ...CHART_TYPE_PRESENTATION[type] }))
   const activeChartType = computed(() => CHART_TYPE_PRESENTATION[pane().chartType])

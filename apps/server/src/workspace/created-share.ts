@@ -1,4 +1,4 @@
-import { type ShareLinkRecord } from "./share-link-record.js"
+import { type ShareLinkRecord } from './share-link-record.js'
 
 export interface CreatedShare {
   readonly record: ShareLinkRecord

@@ -1,4 +1,4 @@
-import { type Candle } from "@dachart/shared/candle.js"
+import { type Candle } from '@dachart/shared/candle.js'
 
 export interface FullHistoryResult {
   readonly candles: readonly Candle[]

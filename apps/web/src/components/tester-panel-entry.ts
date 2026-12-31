@@ -1,13 +1,13 @@
-import type { CandleSource } from "@dachart/shared/candle.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
-import type { TesterProperties } from "@dachart/shared/tester-properties.js"
-import { type TesterRangeSelection } from "@dachart/shared/tester-range.js"
-import type { WfoConfig, WfoResultSummary } from "@dachart/shared/wfo.js"
-import { type TesterCoverage } from "../pine/tester-coverage.js"
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import type { TesterProperties } from '@dachart/shared/tester-properties.js'
+import { type TesterRangeSelection } from '@dachart/shared/tester-range.js'
+import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
+import { type TesterCoverage } from '../pine/tester-coverage.js'
 
 export interface TesterPanelEntry {
-  readonly kind: "tester"
+  readonly kind: 'tester'
   readonly key: string
   readonly name: string
   /**

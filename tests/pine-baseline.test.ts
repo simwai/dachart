@@ -15,23 +15,23 @@
 // DACHART_CORPUS_ROOT / DACHART_ENGINE_TEST_DIR, and the suite fails
 // loudly when they are absent.
 
-import { existsSync, readFileSync } from "node:fs"
-import { homedir } from "node:os"
-import { join } from "node:path"
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
-import { Session, requiredLibraries } from "openpinescript"
-import type { RenderSeries, SimResult } from "openpinescript"
-import { beforeAll, describe, expect, it } from "vitest"
+import { Session, requiredLibraries } from 'openpinescript'
+import type { RenderSeries, SimResult } from 'openpinescript'
+import { beforeAll, describe, expect, it } from 'vitest'
 
-import { PINE_PROTOCOL_VERSION, type PinePoint } from "../packages/shared/src/pine.js"
-import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
-import { runPineScript } from "../packages/shared/src/pine-runner.js"
+import { PINE_PROTOCOL_VERSION, type PinePoint } from '../packages/shared/src/pine.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { runPineScript } from '../packages/shared/src/pine-runner.js'
 
 const CORPUS_ROOT =
-  process.env["DACHART_CORPUS_ROOT"] ??
-  join(homedir(), "workspace/backtests/killzone-orb-sweep/corpus/pynecore")
+  process.env['DACHART_CORPUS_ROOT'] ??
+  join(homedir(), 'workspace/backtests/killzone-orb-sweep/corpus/pynecore')
 const ENGINE_TEST_DIR =
-  process.env["DACHART_ENGINE_TEST_DIR"] ?? join(homedir(), "workspace/tv-clone/engine-test")
+  process.env['DACHART_ENGINE_TEST_DIR'] ?? join(homedir(), 'workspace/tv-clone/engine-test')
 
 interface SampleScript {
   readonly file: string
@@ -41,28 +41,28 @@ interface SampleScript {
 
 const SAMPLE: readonly SampleScript[] = [
   {
-    file: "assets/indicator/bit-exact/20_50_ema_pullback_tap_indicator_e6Z3CyAj.pine",
+    file: 'assets/indicator/bit-exact/20_50_ema_pullback_tap_indicator_e6Z3CyAj.pine',
     anchors: [82618.0355, 82327.7681],
   },
   {
-    file: "assets/indicator/bit-exact/cm_macd_custom_indicator_multiple_time_frame_v2_XFr7xHqZ.pine",
+    file: 'assets/indicator/bit-exact/cm_macd_custom_indicator_multiple_time_frame_v2_XFr7xHqZ.pine',
     anchors: [191.2585],
   },
-  { file: "assets/indicator/bit-exact/adaptive_macd_luxalgo_kBHEpriQ.pine" },
+  { file: 'assets/indicator/bit-exact/adaptive_macd_luxalgo_kBHEpriQ.pine' },
   {
-    file: "assets/strategy/bit-exact/triple_ema_rsi_atr_HERuuRt5.pine",
+    file: 'assets/strategy/bit-exact/triple_ema_rsi_atr_HERuuRt5.pine',
     anchors: [82759.4352, 82604.152, 82297.937],
   },
   {
-    file: "assets/strategy/bit-exact/chande_momentum_oscillator_cmo_buy_sell_strategy_tradedots_MNBZqC72.pine",
+    file: 'assets/strategy/bit-exact/chande_momentum_oscillator_cmo_buy_sell_strategy_tradedots_MNBZqC72.pine',
   },
-  { file: "assets/strategy/bit-exact/master_supertrend_strategy_trendoscope_YexkkFy8.pine" },
-  { file: "assets/strategy/verified/wolfe_strategy_trendoscope_EGvQ2nLb.pine" },
-  { file: "assets/strategy/bit-exact/ai_supertrend_strategy_presenttrading_eaTIyEty.pine" },
-  { file: "assets/strategy/bit-exact/ichimoku_cloud_back_test_sE2bIlCG.pine" },
-  { file: "assets/strategy/bit-exact/3x_supertrend_strategy_mel0ntek_v1_FUnOi1Nx.pine" },
-  { file: "assets/strategy/bit-exact/simple_rsi_strategy_CqjfRFhX.pine" },
-  { file: "assets/strategy/bit-exact/divergence_for_many_indicators_v4_st_4CIWtqoT.pine" },
+  { file: 'assets/strategy/bit-exact/master_supertrend_strategy_trendoscope_YexkkFy8.pine' },
+  { file: 'assets/strategy/verified/wolfe_strategy_trendoscope_EGvQ2nLb.pine' },
+  { file: 'assets/strategy/bit-exact/ai_supertrend_strategy_presenttrading_eaTIyEty.pine' },
+  { file: 'assets/strategy/bit-exact/ichimoku_cloud_back_test_sE2bIlCG.pine' },
+  { file: 'assets/strategy/bit-exact/3x_supertrend_strategy_mel0ntek_v1_FUnOi1Nx.pine' },
+  { file: 'assets/strategy/bit-exact/simple_rsi_strategy_CqjfRFhX.pine' },
+  { file: 'assets/strategy/bit-exact/divergence_for_many_indicators_v4_st_4CIWtqoT.pine' },
 ]
 
 interface FullRunEntry {
@@ -86,13 +86,13 @@ let candles: EngineCandle[] = []
 let fullRun = new Map<string, FullRunEntry>()
 
 function loadCandles(): EngineCandle[] {
-  const text = readFileSync(join(ENGINE_TEST_DIR, "candles_btcusdt_1h.csv"), "utf8")
+  const text = readFileSync(join(ENGINE_TEST_DIR, 'candles_btcusdt_1h.csv'), 'utf8')
     .trim()
-    .split("\n")
+    .split('\n')
   return text.slice(1).map((line) => {
-    const [time, open, high, low, close, volume] = line.split(",")
+    const [time, open, high, low, close, volume] = line.split(',')
     return {
-      time: Date.parse(time ?? ""),
+      time: Date.parse(time ?? ''),
       open: Number(open),
       high: Number(high),
       low: Number(low),
@@ -117,19 +117,19 @@ function resolveLibraries(source: string): Record<string, string> {
     }
     let progressed = false
     for (const imp of needed) {
-      const parts = imp.split("/")
+      const parts = imp.split('/')
       if (parts.length !== 3) {
         continue
       }
       const path = join(
         CORPUS_ROOT,
-        "assets/lib",
-        parts[0] ?? "",
-        parts[1] ?? "",
+        'assets/lib',
+        parts[0] ?? '',
+        parts[1] ?? '',
         `v${parts[2]}.pine`,
       )
       if (existsSync(path)) {
-        libraries[imp] = readFileSync(path, "utf8")
+        libraries[imp] = readFileSync(path, 'utf8')
         progressed = true
       }
     }
@@ -142,21 +142,21 @@ function resolveLibraries(source: string): Record<string, string> {
 
 function runReference(source: string, libraries: Record<string, string>): SimResult {
   const session = new Session()
-  session.setChart({ symbol: "BTCUSDT", timeframe: "60" })
+  session.setChart({ symbol: 'BTCUSDT', timeframe: '60' })
   const compiled = session.compile(source, { libraries })
-  if (compiled.errors.some((error) => error.severity === "error")) {
-    throw new Error(`reference compile failed: ${compiled.errors[0]?.message ?? "unknown"}`)
+  if (compiled.errors.some((error) => error.severity === 'error')) {
+    throw new Error(`reference compile failed: ${compiled.errors[0]?.message ?? 'unknown'}`)
   }
   return session.runHistory(candles)
 }
 
-type ReferencePoint = RenderSeries["data"][number]
+type ReferencePoint = RenderSeries['data'][number]
 
 function isNullish(point: ReferencePoint | PinePoint): boolean {
   if (point === null) {
     return true
   }
-  if ("value" in point) {
+  if ('value' in point) {
     return !Number.isFinite(point.value)
   }
   return false
@@ -167,11 +167,11 @@ function pointDiff(a: ReferencePoint, b: PinePoint): number {
     expect(isNullish(a)).toBe(isNullish(b))
     return 0
   }
-  if ("value" in a && "value" in b) {
+  if ('value' in a && 'value' in b) {
     expect(a.color ?? undefined).toBe(b.color ?? undefined)
     return Math.abs(a.value - b.value)
   }
-  if ("open" in a && "open" in b) {
+  if ('open' in a && 'open' in b) {
     return Math.max(
       Math.abs(a.open - b.open),
       Math.abs(a.high - b.high),
@@ -179,22 +179,22 @@ function pointDiff(a: ReferencePoint, b: PinePoint): number {
       Math.abs(a.close - b.close),
     )
   }
-  if (!("value" in a) && !("open" in a) && !("value" in b) && !("open" in b)) {
+  if (!('value' in a) && !('open' in a) && !('value' in b) && !('open' in b)) {
     expect(a.color).toBe(b.color)
     return 0
   }
-  throw new Error("point shapes differ between reference and app result")
+  throw new Error('point shapes differ between reference and app result')
 }
 
 function compareRun(reference: SimResult, app: PineRunResult): number {
-  expect(app.errors.filter((error) => error.severity === "error")).toHaveLength(0)
+  expect(app.errors.filter((error) => error.severity === 'error')).toHaveLength(0)
   expect(app.series.length).toBe(reference.series.length)
   let maxDiff = 0
   for (let s = 0; s < reference.series.length; s += 1) {
     const refSeries = reference.series[s]
     const appSeries = app.series[s]
     if (!refSeries || !appSeries) {
-      throw new Error("series index out of range")
+      throw new Error('series index out of range')
     }
     expect(appSeries.title).toBe(refSeries.title)
     expect(appSeries.type).toBe(refSeries.type)
@@ -222,35 +222,35 @@ function compareRun(reference: SimResult, app: PineRunResult): number {
 }
 
 beforeAll(() => {
-  const csvPath = join(ENGINE_TEST_DIR, "candles_btcusdt_1h.csv")
+  const csvPath = join(ENGINE_TEST_DIR, 'candles_btcusdt_1h.csv')
   if (!existsSync(csvPath) || !existsSync(CORPUS_ROOT)) {
     throw new Error(
       `Phase 0 fixtures missing (corpus: ${CORPUS_ROOT}, candles: ${csvPath}); ` +
-        "set DACHART_CORPUS_ROOT / DACHART_ENGINE_TEST_DIR to run the baseline suite.",
+        'set DACHART_CORPUS_ROOT / DACHART_ENGINE_TEST_DIR to run the baseline suite.',
     )
   }
   candles = loadCandles()
   expect(candles.length).toBe(2000)
   const entries = JSON.parse(
-    readFileSync(join(ENGINE_TEST_DIR, "full_results.json"), "utf8"),
+    readFileSync(join(ENGINE_TEST_DIR, 'full_results.json'), 'utf8'),
   ) as FullRunEntry[]
   fullRun = new Map(entries.map((entry) => [entry.file, entry]))
 })
 
-describe("corpus baseline (Phase 0) vs app Pine path", () => {
+describe('corpus baseline (Phase 0) vs app Pine path', () => {
   for (const sample of SAMPLE) {
-    it(`renders identically: ${sample.file.split("/").pop() ?? sample.file}`, () => {
-      const source = readFileSync(join(CORPUS_ROOT, sample.file), "utf8")
+    it(`renders identically: ${sample.file.split('/').pop() ?? sample.file}`, () => {
+      const source = readFileSync(join(CORPUS_ROOT, sample.file), 'utf8')
       const libraries = resolveLibraries(source)
       const recorded = fullRun.get(sample.file)
-      expect(recorded?.class).toBe("clean")
+      expect(recorded?.class).toBe('clean')
 
       const reference = runReference(source, libraries)
       const app = runPineScript({
         protocolVersion: PINE_PROTOCOL_VERSION,
         source,
-        symbol: "BTCUSDT",
-        timeframe: "60",
+        symbol: 'BTCUSDT',
+        timeframe: '60',
         candles,
         inputs: {},
         libraries,
@@ -265,14 +265,14 @@ describe("corpus baseline (Phase 0) vs app Pine path", () => {
       const maxDiff = compareRun(reference, app)
       expect(maxDiff).toBeLessThanOrEqual(1e-9)
       console.log(
-        `${sample.file.split("/").pop()}: series=${app.series.length} drawings=${app.drawingsTotal} trades=${app.trades.length} maxDiff=${maxDiff}`,
+        `${sample.file.split('/').pop()}: series=${app.series.length} drawings=${app.drawingsTotal} trades=${app.trades.length} maxDiff=${maxDiff}`,
       )
 
       // (c) hand-computed anchors from CORPUS_TEST.md
       for (const anchor of sample.anchors ?? []) {
         const found = app.series.some((series) => {
           const point = series.data[500]
-          return point !== null && point !== undefined && "value" in point
+          return point !== null && point !== undefined && 'value' in point
             ? Math.abs(point.value - anchor) <= 1e-3
             : false
         })
@@ -281,7 +281,7 @@ describe("corpus baseline (Phase 0) vs app Pine path", () => {
     }, 180_000)
   }
 
-  it("reports a deliberate syntax error at the planted line", () => {
+  it('reports a deliberate syntax error at the planted line', () => {
     const source = `//@version=5
 indicator("bad")
 x = ta.ema(close, 14)
@@ -290,18 +290,18 @@ plot(x + )
     const app = runPineScript({
       protocolVersion: PINE_PROTOCOL_VERSION,
       source,
-      symbol: "BTCUSDT",
-      timeframe: "60",
+      symbol: 'BTCUSDT',
+      timeframe: '60',
       candles: candles.slice(0, 50),
       inputs: {},
     })
     expect(app.series).toHaveLength(0)
     expect(app.errors.length).toBeGreaterThan(0)
     expect(app.errors[0]?.line).toBe(4)
-    expect(app.errors[0]?.phase).toBe("parse")
+    expect(app.errors[0]?.phase).toBe('parse')
   })
 
-  it("applies input overrides by engine input id", () => {
+  it('applies input overrides by engine input id', () => {
     const source = `//@version=5
 indicator("override probe", overlay=true)
 len = input.int(14, "Length", minval=2, maxval=50)
@@ -310,25 +310,25 @@ plot(ta.ema(close, len), "EMA")
     const base = runPineScript({
       protocolVersion: PINE_PROTOCOL_VERSION,
       source,
-      symbol: "BTCUSDT",
-      timeframe: "60",
+      symbol: 'BTCUSDT',
+      timeframe: '60',
       candles,
       inputs: {},
     })
-    const lenInput = base.inputs.find((input) => input.title === "Length")
+    const lenInput = base.inputs.find((input) => input.title === 'Length')
     expect(lenInput).toBeDefined()
     const overridden = runPineScript({
       protocolVersion: PINE_PROTOCOL_VERSION,
       source,
-      symbol: "BTCUSDT",
-      timeframe: "60",
+      symbol: 'BTCUSDT',
+      timeframe: '60',
       candles,
       inputs: lenInput ? { [lenInput.id]: 30 } : {},
     })
     const basePoint = base.series[0]?.data[500]
     const overPoint = overridden.series[0]?.data[500]
-    if (!basePoint || !overPoint || !("value" in basePoint) || !("value" in overPoint)) {
-      throw new Error("EMA points missing")
+    if (!basePoint || !overPoint || !('value' in basePoint) || !('value' in overPoint)) {
+      throw new Error('EMA points missing')
     }
     // Hand-computed EMA(30) of close at bar 500.
     expect(Math.abs(overPoint.value - 82494.32970067392)).toBeLessThanOrEqual(1e-6)

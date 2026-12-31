@@ -10,9 +10,10 @@
 // with a fresh id, and a study is removed by that instance id. The
 // panel cap matches the UI's: at most MAX_INDICATOR_PANES non-overlay
 // studies per pane.
-import { randomUUID } from "node:crypto"
+import { inject, injectable } from 'tsyringe'
+import { randomUUID } from 'node:crypto'
 
-import { err, ok, type Result } from "super-result"
+import { err, ok, type Result } from 'super-result'
 
 import {
   layoutStateSchema,
@@ -21,35 +22,40 @@ import {
   panelStudyCount,
   studiesOfPane,
   studiesWithoutInstance,
-  type LayoutState,
   type PaneState,
   type PaneStudyInstance,
-} from "@dachart/shared/layout.js"
+} from '@dachart/shared/layout.js'
+import { type LayoutState } from '@dachart/shared/layout-state.js'
 import type {
   AddIndicatorRequest,
   CreateMcpLayoutRequest,
   InputOverrideValue,
   RemoveIndicatorRequest,
   SetPaneSymbolRequest,
-} from "@dachart/shared/results.js"
-import { type McpLayoutDetailView } from "@dachart/shared/mcp-layout-detail-view.js"
-import { type McpLayoutSummaryView } from "@dachart/shared/mcp-layout-summary-view.js"
-import { type McpPaneView } from "@dachart/shared/mcp-pane-view.js"
-import { type McpStudyView } from "@dachart/shared/mcp-study-view.js"
-import { HttpProblem } from "../http-problem.js"
-import type { LayoutService } from "../workspace/layout-service.js"
-import { type LayoutRecord } from "../workspace/layout-record.js"
-import { type Page } from "../workspace/page.js"
-import { type PageRequest } from "../workspace/page-request.js"
-import type { ScriptService } from "../workspace/script-service.js"
-import { type ScriptRecord } from "../workspace/script-record.js"
-import { analyzeScript, type ScriptAnalysis } from "./script-analysis.js"
+} from '@dachart/shared/results.js'
+import { type McpLayoutDetailView } from '@dachart/shared/mcp-layout-detail-view.js'
+import { type McpLayoutSummaryView } from '@dachart/shared/mcp-layout-summary-view.js'
+import { type McpPaneView } from '@dachart/shared/mcp-pane-view.js'
+import { type McpStudyView } from '@dachart/shared/mcp-study-view.js'
+import { HttpProblem } from '../http-problem.js'
+import { LayoutService } from '../workspace/layout-service.js'
+import { type LayoutRecord } from '../workspace/layout-record.js'
+import { type Page } from '../workspace/page.js'
+import { type PageRequest } from '../workspace/page-request.js'
+import { ScriptService } from '../workspace/script-service.js'
+import { type ScriptRecord } from '../workspace/script-record.js'
+import { analyzeScript } from './analyze-script.js'
+import { type ScriptAnalysis } from './script-analysis.js'
 
+@injectable()
 export class LayoutManagementService {
   private readonly _layouts: LayoutService
   private readonly _scripts: ScriptService
 
-  constructor(layouts: LayoutService, scripts: ScriptService) {
+  constructor(
+    @inject(LayoutService) layouts: LayoutService,
+    @inject(ScriptService) scripts: ScriptService,
+  ) {
     this._layouts = layouts
     this._scripts = scripts
   }
@@ -145,7 +151,7 @@ export class LayoutManagementService {
       return err(
         new HttpProblem(
           400,
-          "Indicator Pane Cap",
+          'Indicator Pane Cap',
           `Maximum of ${MAX_INDICATOR_PANES} indicator panes reached`,
         ),
       )
@@ -182,7 +188,7 @@ export class LayoutManagementService {
       const pane = record.state.panes[paneIndex]
       if (!pane || studiesOfPane(pane).length === 0) {
         return err(
-          new HttpProblem(404, "Study Not Found", `Pane ${paneIndex} holds no applied study.`),
+          new HttpProblem(404, 'Study Not Found', `Pane ${paneIndex} holds no applied study.`),
         )
       }
       return this._savePane(userId, record, paneIndex, {
@@ -208,7 +214,7 @@ export class LayoutManagementService {
     return err(
       new HttpProblem(
         404,
-        "Study Not Found",
+        'Study Not Found',
         `No study instance "${request.studyId}" exists in this layout.`,
       ),
     )
@@ -254,12 +260,12 @@ export class LayoutManagementService {
       const scriptId = Number(request.scriptId)
       if (!Number.isInteger(scriptId) || scriptId < 1) {
         return err(
-          new HttpProblem(400, "Invalid Script Id", "scriptId must be the id of a library script."),
+          new HttpProblem(400, 'Invalid Script Id', 'scriptId must be the id of a library script.'),
         )
       }
       return this._scripts.getById(userId, scriptId)
     }
-    return this._scripts.findByName(userId, request.scriptName ?? "")
+    return this._scripts.findByName(userId, request.scriptName ?? '')
   }
 
   /** Replace one pane, re-validate the whole state, and save it whole. */
@@ -323,7 +329,7 @@ export class LayoutManagementService {
       id: study.id ?? LEGACY_STUDY_ID,
       name: study.name,
       scriptId: study.scriptId ?? null,
-      placement: analysis.overlay === undefined ? null : analysis.overlay ? "overlay" : "panel",
+      placement: analysis.overlay === undefined ? null : analysis.overlay ? 'overlay' : 'panel',
       inputs: study.inputs ?? {},
       declaredInputs: analysis.inputs,
       ...(firstError ? { analysisError: firstError.message } : {}),
@@ -337,7 +343,7 @@ function readLayoutId(raw: string): number | undefined {
 }
 
 function invalidLayoutId(): HttpProblem {
-  return new HttpProblem(400, "Invalid Layout Id", "layoutId must be the id of a layout.")
+  return new HttpProblem(400, 'Invalid Layout Id', 'layoutId must be the id of a layout.')
 }
 
 function paneAt(record: LayoutRecord, paneIndex: number): Result<PaneState, HttpProblem> {
@@ -346,7 +352,7 @@ function paneAt(record: LayoutRecord, paneIndex: number): Result<PaneState, Http
     return err(
       new HttpProblem(
         400,
-        "Invalid Pane",
+        'Invalid Pane',
         `The layout has ${record.state.panes.length} pane(s); paneIndex ${paneIndex} does not exist.`,
       ),
     )
@@ -362,8 +368,8 @@ function validateState(state: LayoutState): HttpProblem | undefined {
   const issue = parsed.error.issues[0]
   return new HttpProblem(
     400,
-    "Invalid Layout State",
-    issue ? issue.message : "The layout state does not match the layout contract.",
+    'Invalid Layout State',
+    issue ? issue.message : 'The layout state does not match the layout contract.',
   )
 }
 
@@ -372,23 +378,23 @@ function unusableScript(script: ScriptRecord, analysis: ScriptAnalysis): HttpPro
   if (firstError) {
     return new HttpProblem(
       400,
-      "Script Does Not Compile",
+      'Script Does Not Compile',
       `Script "${script.name}" does not compile: ${firstError.message}${
-        firstError.line !== undefined ? ` (line ${firstError.line})` : ""
+        firstError.line !== undefined ? ` (line ${firstError.line})` : ''
       }`,
     )
   }
   if (analysis.kind === undefined) {
     return new HttpProblem(
       400,
-      "Not A Study",
+      'Not A Study',
       `Script "${script.name}" declares no indicator, study or strategy header.`,
     )
   }
-  if (analysis.kind === "library") {
+  if (analysis.kind === 'library') {
     return new HttpProblem(
       400,
-      "Not A Study",
+      'Not A Study',
       `Script "${script.name}" is a library; libraries cannot be applied to a pane.`,
     )
   }
@@ -404,42 +410,42 @@ function validateOverrides(
   for (const [id, value] of Object.entries(overrides)) {
     const input = declared.get(id)
     if (!input) {
-      const known = analysis.inputs.map((entry) => `${entry.id} (${entry.title})`).join(", ")
+      const known = analysis.inputs.map((entry) => `${entry.id} (${entry.title})`).join(', ')
       return new HttpProblem(
         400,
-        "Unknown Input",
-        `Script "${script.name}" declares no input "${id}". Declared inputs: ${known || "none"}.`,
+        'Unknown Input',
+        `Script "${script.name}" declares no input "${id}". Declared inputs: ${known || 'none'}.`,
       )
     }
     const typeProblem = checkInputType(input.type, input.defaultValue, value)
     if (typeProblem) {
       return new HttpProblem(
         400,
-        "Invalid Input Value",
+        'Invalid Input Value',
         `Input "${id}" (${input.title}) of "${script.name}": ${typeProblem}`,
       )
     }
     if (input.options !== undefined && !input.options.some((option) => option === value)) {
       return new HttpProblem(
         400,
-        "Invalid Input Value",
+        'Invalid Input Value',
         `Input "${id}" (${input.title}) of "${script.name}" must be one of: ${input.options
           .map((option) => JSON.stringify(option))
-          .join(", ")}.`,
+          .join(', ')}.`,
       )
     }
-    if (typeof value === "number") {
+    if (typeof value === 'number') {
       if (input.minval !== undefined && value < input.minval) {
         return new HttpProblem(
           400,
-          "Invalid Input Value",
+          'Invalid Input Value',
           `Input "${id}" (${input.title}) of "${script.name}" must be at least ${input.minval}.`,
         )
       }
       if (input.maxval !== undefined && value > input.maxval) {
         return new HttpProblem(
           400,
-          "Invalid Input Value",
+          'Invalid Input Value',
           `Input "${id}" (${input.title}) of "${script.name}" must be at most ${input.maxval}.`,
         )
       }
@@ -449,13 +455,13 @@ function validateOverrides(
 }
 
 const STRING_VALUED_TYPES = new Set([
-  "string",
-  "source",
-  "timeframe",
-  "symbol",
-  "resolution",
-  "color",
-  "time",
+  'string',
+  'source',
+  'timeframe',
+  'symbol',
+  'resolution',
+  'color',
+  'time',
 ])
 
 function checkInputType(
@@ -464,17 +470,17 @@ function checkInputType(
   value: InputOverrideValue,
 ): string | undefined {
   switch (engineType) {
-    case "integer":
-      return typeof value === "number" && Number.isInteger(value)
+    case 'integer':
+      return typeof value === 'number' && Number.isInteger(value)
         ? undefined
-        : "expected an integer value."
-    case "float":
-      return typeof value === "number" ? undefined : "expected a numeric value."
-    case "bool":
-      return typeof value === "boolean" ? undefined : "expected a boolean value."
+        : 'expected an integer value.'
+    case 'float':
+      return typeof value === 'number' ? undefined : 'expected a numeric value.'
+    case 'bool':
+      return typeof value === 'boolean' ? undefined : 'expected a boolean value.'
     default:
       if (STRING_VALUED_TYPES.has(engineType)) {
-        return typeof value === "string" ? undefined : "expected a string value."
+        return typeof value === 'string' ? undefined : 'expected a string value.'
       }
       return typeof value === typeof defaultValue
         ? undefined

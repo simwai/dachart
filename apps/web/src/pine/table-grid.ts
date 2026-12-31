@@ -1,12 +1,12 @@
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 
-import { type PineTableCellView } from "@dachart/shared/pine-table-cell-view.js"
+import { type PineTableCellView } from '@dachart/shared/pine-table-cell-view.js'
 
-import { type PineTableView } from "@dachart/shared/pine-table-view.js"
+import { type PineTableView } from '@dachart/shared/pine-table-view.js'
 
-import { type TableGridSlot } from "./table-grid-slot.js"
+import { type TableGridSlot } from './table-grid-slot.js'
 
-import { type TableTabEntry } from "./table-tab-entry.js"
+import { type TableTabEntry } from './table-tab-entry.js'
 
 /**
  * Lay a table's written cells out over its declared grid. A merge

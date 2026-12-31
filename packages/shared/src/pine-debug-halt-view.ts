@@ -1,5 +1,5 @@
-import { type PineCandle } from "./pine-candle.js"
-import { type PineDebugVariableView } from "./pine-debug-variable-view.js"
+import { type PineCandle } from './pine-candle.js'
+import { type PineDebugVariableView } from './pine-debug-variable-view.js'
 
 export interface PineDebugHaltView {
   /** 0-based bar the run halted on. */

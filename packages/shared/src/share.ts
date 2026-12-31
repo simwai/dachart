@@ -1,16 +1,16 @@
-import { z } from "zod"
+import { z } from 'zod'
 
-import { candleSourceSchema, SYMBOL_ID_PATTERN } from "./candle.js"
+import { candleSourceSchema, SYMBOL_ID_PATTERN } from './candle-schemas.js'
 
-import { drawingSchema } from "./drawing.js"
+import { drawingSchema } from './drawing.js'
 
-import { chartTypeSchema, MAX_PANES, paneScaleSchema } from "./layout.js"
+import { chartTypeSchema, MAX_PANES, paneScaleSchema } from './layout.js'
 
-import { testerPropertiesSchema } from "./tester-properties.js"
+import { testerPropertiesSchema } from './tester-properties.js'
 
-import { testerRangeSelectionSchema } from "./tester-range.js"
+import { testerRangeSelectionSchema } from './tester-range.js'
 
-import { wfoConfigSchema, wfoResultSummarySchema } from "./wfo.js"
+import { wfoConfigSchema, wfoResultSummarySchema } from './wfo.js'
 
 import {
   pineCandleSchema,
@@ -22,7 +22,7 @@ import {
   pineSeriesViewSchema,
   pineTableViewSchema,
   pineTradeViewSchema,
-} from "./pine.js"
+} from './pine.js'
 
 // A share snapshot is the only form in which a layout's studies may
 // leave the owner's client for an audience without an account: it
@@ -45,7 +45,7 @@ export const publishedStudySchema = z.object({
   instanceId: z.string().min(1).max(64),
   name: z.string().min(1).max(120),
   meta: pineMetaViewSchema.optional(),
-  declaredScale: z.enum(["left", "right", "none"]).optional(),
+  declaredScale: z.enum(['left', 'right', 'none']).optional(),
   // The tester window the owner measured this study over, so the
   // shared view clips its markers to the same window and labels it.
   testerRange: testerRangeSelectionSchema.optional(),
@@ -131,14 +131,14 @@ export function resolveShareBaseUrl(input: {
   readonly forwardedProto?: string | undefined
   readonly host?: string | undefined
 }): string | undefined {
-  if (input.publicBaseUrl !== undefined && input.publicBaseUrl.trim() !== "") {
-    return input.publicBaseUrl.replace(/\/+$/, "")
+  if (input.publicBaseUrl !== undefined && input.publicBaseUrl.trim() !== '') {
+    return input.publicBaseUrl.replace(/\/+$/, '')
   }
-  if (input.origin !== undefined && input.origin !== "" && input.origin !== "null") {
-    return input.origin.replace(/\/+$/, "")
+  if (input.origin !== undefined && input.origin !== '' && input.origin !== 'null') {
+    return input.origin.replace(/\/+$/, '')
   }
-  if (input.host !== undefined && input.host !== "") {
-    const proto = input.forwardedProto?.split(",")[0]?.trim() || "http"
+  if (input.host !== undefined && input.host !== '') {
+    const proto = input.forwardedProto?.split(',')[0]?.trim() || 'http'
     return `${proto}://${input.host}`
   }
   return undefined
@@ -153,11 +153,11 @@ export function shareUrlFor(baseUrl: string, token: string): string {
 // only grant that also entitles the account to read the source. The
 // owner always holds source access to their own scripts; an anonymous
 // share visitor holds neither grant by construction.
-export const scriptGrantLevelSchema = z.enum(["usage", "source"])
+export const scriptGrantLevelSchema = z.enum(['usage', 'source'])
 
 export type ScriptGrantLevel = z.infer<typeof scriptGrantLevelSchema>
 
-export type ScriptAccessLevel = ScriptGrantLevel | "none"
+export type ScriptAccessLevel = ScriptGrantLevel | 'none'
 
 export const scriptGrantViewSchema = z.object({
   id: z.string(),
@@ -181,5 +181,5 @@ export const createScriptGrantRequestSchema = z.object({
 export type CreateScriptGrantRequest = z.infer<typeof createScriptGrantRequestSchema>
 
 export const scriptAccessResponseSchema = z.object({
-  level: z.enum(["usage", "source", "none"]),
+  level: z.enum(['usage', 'source', 'none']),
 })

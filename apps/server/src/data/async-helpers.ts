@@ -1,20 +1,10 @@
-import { err, from, type Result } from "super-result"
+import { err, from, type Result } from 'super-result'
+import { type RetryPolicy } from './retry-policy.js'
 
 export function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms)
   })
-}
-
-export interface RetryPolicy {
-  readonly timeoutMs: number
-  readonly maxAttempts: number
-  readonly retryDelayMs: number
-  // The timeout error names the transport ("ccxt"), while the retry
-  // errors name the concrete upstream ("binance"); the Yahoo adapter
-  // uses "yahoo" for both.
-  readonly timeoutLabel: string
-  readonly errorLabel: string
 }
 
 // One retry shape for every upstream adapter: bounded attempts under a

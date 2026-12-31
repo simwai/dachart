@@ -1,5 +1,5 @@
-import { type Candle } from "@dachart/shared/candle.js"
-import { type Result } from "super-result"
+import { type Candle } from '@dachart/shared/candle.js'
+import { type Result } from 'super-result'
 
 export interface AlertCandleSource {
   cryptoHistory(

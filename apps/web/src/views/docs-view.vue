@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { PhBookOpen, PhX } from "@phosphor-icons/vue"
-import { computed } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhBookOpen, PhX } from '@phosphor-icons/vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import guideDe from "../../../../user-guide/user-guide.de.md?raw"
-import guideEn from "../../../../user-guide/user-guide.en.md?raw"
-import AppButton from "../components/app-button.vue"
-import { renderGuideMarkdown } from "../docs-render"
+import guideDe from '../../../../user-guide/user-guide.de.md?raw'
+import guideEn from '../../../../user-guide/user-guide.en.md?raw'
+import AppButton from '../components/app-button.vue'
+import { renderGuideMarkdown } from '../docs-render'
 
-import "katex/dist/katex.min.css"
+import 'katex/dist/katex.min.css'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -19,7 +19,7 @@ const { t, locale } = useI18n()
 // text and the in-app text cannot drift apart.
 // v-html below is safe by construction: the content is DaChart's own
 // bundled guide markdown and docs-render escapes it before adding tags.
-const _guideHtml = computed(() => renderGuideMarkdown(locale.value === "de" ? guideDe : guideEn))
+const _guideHtml = computed(() => renderGuideMarkdown(locale.value === 'de' ? guideDe : guideEn))
 </script>
 
 <template>
@@ -31,7 +31,7 @@ const _guideHtml = computed(() => renderGuideMarkdown(locale.value === "de" ? gu
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-3">
       <header class="flex min-h-11 items-center gap-2">
         <PhBookOpen :size="20" aria-hidden="true" class="text-accent" />
-        <h2 class="text-title font-semibold">{{ t("chart.header.documentation") }}</h2>
+        <h2 class="text-title font-semibold">{{ t('chart.header.documentation') }}</h2>
         <span class="flex-1" />
         <AppButton
           :icon="PhX"

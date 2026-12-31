@@ -1,5 +1,5 @@
-import { type ScriptAlertCondition } from "./script-alert-condition.js"
-import { type ScriptAlertFiring } from "./script-alert-firing.js"
+import { type ScriptAlertCondition } from './script-alert-condition.js'
+import { type ScriptAlertFiring } from './script-alert-firing.js'
 
 export interface ScriptRunOutcome {
   readonly conditions: readonly ScriptAlertCondition[]

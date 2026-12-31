@@ -1,5 +1,5 @@
-import { type PineHostCurrencyRate } from "./pine-host-currency-rate.js"
-import { type PineHostSecurity } from "./pine-host-security.js"
+import { type PineHostCurrencyRate } from './pine-host-currency-rate.js'
+import { type PineHostSecurity } from './pine-host-security.js'
 
 /**
  * Data a host fetched on a script's behalf. The engine can only

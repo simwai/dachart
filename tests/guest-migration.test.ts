@@ -1,12 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { defaultLayoutState, type LayoutState } from "../packages/shared/src/layout.js"
-import { importGuestWorkspace, remapLayoutScriptIds } from "../apps/web/src/guest/guest-migration.js"
+import { defaultLayoutState } from '../packages/shared/src/layout.js'
+import { type LayoutState } from '../packages/shared/src/layout-state.js'
+import {
+  importGuestWorkspace,
+  remapLayoutScriptIds,
+} from '../apps/web/src/guest/guest-migration.js'
 import {
   loadGuestWorkspace,
   saveGuestWorkspace,
-  type GuestWorkspace,
-} from "../apps/web/src/guest/guest-workspace.js"
+} from '../apps/web/src/guest/guest-workspace-helpers.js'
+import { type GuestWorkspace } from '../apps/web/src/guest/guest-workspace.js'
 
 class FakeStorage {
   private _map = new Map<string, string>()
@@ -26,8 +30,8 @@ class FakeStorage {
 
 const storage = new FakeStorage()
 
-const WORKSPACE_KEY = "dachart.guest.workspace.v1"
-const PROGRESS_KEY = "dachart.guest.import.v1"
+const WORKSPACE_KEY = 'dachart.guest.workspace.v1'
+const PROGRESS_KEY = 'dachart.guest.import.v1'
 
 function guestWorkspace(): GuestWorkspace {
   const base = defaultLayoutState()
@@ -38,10 +42,10 @@ function guestWorkspace(): GuestWorkspace {
             ...pane,
             studies: [
               {
-                id: "inst-1",
-                name: "My Script",
+                id: 'inst-1',
+                name: 'My Script',
                 source: "indicator('My Script')",
-                scriptId: "local-script-1",
+                scriptId: 'local-script-1',
               },
             ],
           }
@@ -50,15 +54,15 @@ function guestWorkspace(): GuestWorkspace {
   }
   return {
     layouts: [
-      { id: "local-layout-1", name: "Guest layout", state, createdAt: "1", updatedAt: "1" },
+      { id: 'local-layout-1', name: 'Guest layout', state, createdAt: '1', updatedAt: '1' },
     ],
     drawingsByLayout: {
-      "local-layout-1": [
+      'local-layout-1': [
         {
-          id: "d1",
-          kind: "trendline",
+          id: 'd1',
+          kind: 'trendline',
           paneIndex: 0,
-          color: "#ff0000",
+          color: '#ff0000',
           anchors: [
             { timeMs: 1, price: 2 },
             { timeMs: 3, price: 4 },
@@ -68,14 +72,14 @@ function guestWorkspace(): GuestWorkspace {
     },
     scripts: [
       {
-        id: "local-script-1",
-        name: "My Script",
+        id: 'local-script-1',
+        name: 'My Script',
         source: "indicator('My Script')",
-        createdAt: "1",
-        updatedAt: "1",
+        createdAt: '1',
+        updatedAt: '1',
       },
     ],
-    watchlist: [{ id: "w1", symbolId: "ETHUSDT", source: "bybit", createdAt: "1" }],
+    watchlist: [{ id: 'w1', symbolId: 'ETHUSDT', source: 'bybit', createdAt: '1' }],
   }
 }
 
@@ -88,39 +92,39 @@ interface RecordedCall {
 function stubApi(failScriptPosts = 0): RecordedCall[] {
   const calls: RecordedCall[] = []
   let scriptAttempts = 0
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? "GET"
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET'
     const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined
     calls.push({ method, url, body })
     const json = (status: number, value: unknown) =>
       new Response(JSON.stringify(value), {
         status,
-        headers: { "content-type": "application/json" },
+        headers: { 'content-type': 'application/json' },
       })
-    if (url === "/api/v1/scripts" && method === "POST") {
+    if (url === '/api/v1/scripts' && method === 'POST') {
       scriptAttempts += 1
       if (scriptAttempts <= failScriptPosts) {
-        return json(500, { title: "boom", status: 500 })
+        return json(500, { title: 'boom', status: 500 })
       }
       const posted = body as { name: string; source: string }
-      return json(201, { id: "srv-script-1", ...posted, createdAt: "2", updatedAt: "2" })
+      return json(201, { id: 'srv-script-1', ...posted, createdAt: '2', updatedAt: '2' })
     }
-    if (url === "/api/v1/layouts" && method === "POST") {
+    if (url === '/api/v1/layouts' && method === 'POST') {
       const posted = body as { name: string; state: LayoutState }
-      return json(201, { id: "srv-layout-1", ...posted, createdAt: "2", updatedAt: "2" })
+      return json(201, { id: 'srv-layout-1', ...posted, createdAt: '2', updatedAt: '2' })
     }
-    if (url === "/api/v1/layouts/srv-layout-1/drawings" && method === "PUT") {
+    if (url === '/api/v1/layouts/srv-layout-1/drawings' && method === 'PUT') {
       return json(200, {
-        layoutId: "srv-layout-1",
+        layoutId: 'srv-layout-1',
         drawings: (body as { drawings: unknown[] }).drawings,
       })
     }
-    if (url === "/api/v1/watchlist" && method === "GET") {
+    if (url === '/api/v1/watchlist' && method === 'GET') {
       return json(200, { data: [], nextCursor: null })
     }
-    if (url === "/api/v1/watchlist" && method === "POST") {
+    if (url === '/api/v1/watchlist' && method === 'POST') {
       const posted = body as { symbolId: string; source: string }
-      return json(201, { id: "srv-watch-1", ...posted, createdAt: "2" })
+      return json(201, { id: 'srv-watch-1', ...posted, createdAt: '2' })
     }
     throw new Error(`unexpected call ${method} ${url}`)
   })
@@ -130,65 +134,65 @@ function stubApi(failScriptPosts = 0): RecordedCall[] {
 beforeEach(() => {
   storage.removeItem(WORKSPACE_KEY)
   storage.removeItem(PROGRESS_KEY)
-  vi.stubGlobal("window", { localStorage: storage })
+  vi.stubGlobal('window', { localStorage: storage })
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe("remapLayoutScriptIds", () => {
-  it("rewrites study script ids through the import map", () => {
+describe('remapLayoutScriptIds', () => {
+  it('rewrites study script ids through the import map', () => {
     const state = guestWorkspace().layouts[0]!.state
-    const remapped = remapLayoutScriptIds(state, { "local-script-1": "srv-script-1" })
-    expect(remapped.panes[0]?.studies?.[0]?.scriptId).toBe("srv-script-1")
-    expect(state.panes[0]?.studies?.[0]?.scriptId).toBe("local-script-1")
+    const remapped = remapLayoutScriptIds(state, { 'local-script-1': 'srv-script-1' })
+    expect(remapped.panes[0]?.studies?.[0]?.scriptId).toBe('srv-script-1')
+    expect(state.panes[0]?.studies?.[0]?.scriptId).toBe('local-script-1')
   })
 })
 
-describe("importGuestWorkspace", () => {
-  it("imports scripts, layouts with remapped ids, drawings and watchlist, then clears the local copy", async () => {
+describe('importGuestWorkspace', () => {
+  it('imports scripts, layouts with remapped ids, drawings and watchlist, then clears the local copy', async () => {
     saveGuestWorkspace(guestWorkspace())
     const calls = stubApi()
-    await expect(importGuestWorkspace("token-1")).resolves.toBe(true)
+    await expect(importGuestWorkspace('token-1')).resolves.toBe(true)
 
-    const layoutPost = calls.find((call) => call.url === "/api/v1/layouts")
+    const layoutPost = calls.find((call) => call.url === '/api/v1/layouts')
     const postedState = (layoutPost?.body as { state: LayoutState }).state
-    expect(postedState.panes[0]?.studies?.[0]?.scriptId).toBe("srv-script-1")
-    expect(calls.some((call) => call.method === "PUT" && call.url.includes("drawings"))).toBe(true)
-    expect(calls.some((call) => call.method === "POST" && call.url === "/api/v1/watchlist")).toBe(
+    expect(postedState.panes[0]?.studies?.[0]?.scriptId).toBe('srv-script-1')
+    expect(calls.some((call) => call.method === 'PUT' && call.url.includes('drawings'))).toBe(true)
+    expect(calls.some((call) => call.method === 'POST' && call.url === '/api/v1/watchlist')).toBe(
       true,
     )
     expect(loadGuestWorkspace().layouts).toEqual([])
     expect(storage.getItem(PROGRESS_KEY)).toBeNull()
   })
 
-  it("imports once: a second run has nothing left to send", async () => {
+  it('imports once: a second run has nothing left to send', async () => {
     saveGuestWorkspace(guestWorkspace())
     const calls = stubApi()
-    await importGuestWorkspace("token-1")
+    await importGuestWorkspace('token-1')
     const sent = calls.length
-    await expect(importGuestWorkspace("token-1")).resolves.toBe(true)
+    await expect(importGuestWorkspace('token-1')).resolves.toBe(true)
     expect(calls.length).toBe(sent)
   })
 
-  it("keeps the local workspace and resumes without duplicates after a failure", async () => {
+  it('keeps the local workspace and resumes without duplicates after a failure', async () => {
     saveGuestWorkspace(guestWorkspace())
     const failing = stubApi(1)
-    await expect(importGuestWorkspace("token-1")).resolves.toBe(false)
+    await expect(importGuestWorkspace('token-1')).resolves.toBe(false)
     expect(loadGuestWorkspace().layouts).toHaveLength(1)
-    expect(failing.filter((call) => call.url === "/api/v1/layouts")).toHaveLength(0)
+    expect(failing.filter((call) => call.url === '/api/v1/layouts')).toHaveLength(0)
 
     const retry = stubApi()
-    await expect(importGuestWorkspace("token-1")).resolves.toBe(true)
-    expect(retry.filter((call) => call.url === "/api/v1/scripts")).toHaveLength(1)
-    expect(retry.filter((call) => call.url === "/api/v1/layouts")).toHaveLength(1)
+    await expect(importGuestWorkspace('token-1')).resolves.toBe(true)
+    expect(retry.filter((call) => call.url === '/api/v1/scripts')).toHaveLength(1)
+    expect(retry.filter((call) => call.url === '/api/v1/layouts')).toHaveLength(1)
     expect(loadGuestWorkspace().layouts).toEqual([])
   })
 
-  it("does nothing when there is no guest work", async () => {
+  it('does nothing when there is no guest work', async () => {
     const calls = stubApi()
-    await expect(importGuestWorkspace("token-1")).resolves.toBe(true)
+    await expect(importGuestWorkspace('token-1')).resolves.toBe(true)
     expect(calls).toEqual([])
   })
 })

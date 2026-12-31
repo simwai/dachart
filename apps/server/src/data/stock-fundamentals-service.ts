@@ -4,22 +4,28 @@
 // upstream call. Failures are never cached: a transient outage must
 // not pin a symbol to "unavailable" for the whole TTL, and a retry
 // an hour later is a worse answer than a retry on the next view.
-import { ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { NOW_MS, YAHOO_ADAPTER } from '../composition-tokens.js'
+import { ok, type Result } from 'super-result'
 
-import { type StockFundamentalsData } from "@dachart/shared/stock-fundamentals-data.js"
-import { type StockFundamentalsResponse } from "@dachart/shared/stock-fundamentals-response.js"
+import { type StockFundamentalsData } from '@dachart/shared/stock-fundamentals-data.js'
+import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.js'
 
-import { type StockFundamentalsSource } from "./stock-fundamentals-source.js"
+import { type StockFundamentalsSource } from './stock-fundamentals-source.js'
 
 const CACHE_TTL_MS = 15 * 60 * 1000
 
+@injectable()
 export class StockFundamentalsService {
   private readonly _source: StockFundamentalsSource
   private readonly _nowMs: () => number
   private readonly _cache = new Map<string, StockFundamentalsResponse>()
   private readonly _inFlight = new Map<string, Promise<Result<StockFundamentalsResponse, Error>>>()
 
-  constructor(source: StockFundamentalsSource, nowMs: () => number = Date.now) {
+  constructor(
+    @inject(YAHOO_ADAPTER) source: StockFundamentalsSource,
+    @inject(NOW_MS) nowMs: () => number = Date.now,
+  ) {
     this._source = source
     this._nowMs = nowMs
   }
@@ -52,7 +58,7 @@ export class StockFundamentalsService {
     const response: StockFundamentalsResponse = {
       ...result.value,
       symbolId,
-      source: "yahoo",
+      source: 'yahoo',
       fetchedAt: new Date(this._nowMs()).toISOString(),
     }
     this._cache.set(symbolId, response)

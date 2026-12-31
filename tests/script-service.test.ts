@@ -1,17 +1,17 @@
 // Two users throughout, to prove per-user isolation: a script is never
 // visible to, or mutable by, another account.
 
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it } from 'vitest'
 
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../apps/server/src/db/client.js"
-import { UserEntity } from "../apps/server/src/db/user-entity.js"
-import { type PageRequest } from "../apps/server/src/workspace/page-request.js"
-import { ScriptService } from "../apps/server/src/workspace/script-service.js"
+} from '../apps/server/src/db/client.js'
+import { UserEntity } from '../apps/server/src/db/user-entity.js'
+import { type PageRequest } from '../apps/server/src/workspace/page-request.js'
+import { ScriptService } from '../apps/server/src/workspace/script-service.js'
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
 
@@ -28,22 +28,22 @@ const SOURCE_A = '//@version=5\nindicator("A")\nplot(close)\n'
 const SOURCE_B = '//@version=5\nindicator("B")\nplot(open)\n'
 
 beforeAll(async () => {
-  db = createDatabase(":memory:")
+  db = createDatabase(':memory:')
   await migrateDatabase(db)
   scripts = new ScriptService(db)
   const now = epochSecondsNow()
   const users = db.getRepository(UserEntity)
   const inserted = await users.save([
-    users.create({ email: "a@example.com", passwordHash: "x", createdAt: now, updatedAt: now }),
-    users.create({ email: "b@example.com", passwordHash: "x", createdAt: now, updatedAt: now }),
+    users.create({ email: 'a@example.com', passwordHash: 'x', createdAt: now, updatedAt: now }),
+    users.create({ email: 'b@example.com', passwordHash: 'x', createdAt: now, updatedAt: now }),
   ])
   userA = inserted[0]?.id ?? 0
   userB = inserted[1]?.id ?? 0
 })
 
-describe("ScriptService", () => {
-  it("creates, lists, updates and removes a script for its owner only", async () => {
-    const created = await scripts.create(userA, "EMA Study", SOURCE_A)
+describe('ScriptService', () => {
+  it('creates, lists, updates and removes a script for its owner only', async () => {
+    const created = await scripts.create(userA, 'EMA Study', SOURCE_A)
     expect(created.ok).toBe(true)
     if (!created.ok) {
       return
@@ -54,24 +54,24 @@ describe("ScriptService", () => {
     expect(await scriptItems(userA)).toHaveLength(1)
     expect(await scriptItems(userB)).toHaveLength(0)
 
-    const duplicate = await scripts.create(userA, "EMA Study", SOURCE_B)
+    const duplicate = await scripts.create(userA, 'EMA Study', SOURCE_B)
     expect(duplicate.ok).toBe(false)
     if (!duplicate.ok) {
       expect(duplicate.error.status).toBe(409)
     }
 
     // The same name is a separate, legal script for the other user.
-    const other = await scripts.create(userB, "EMA Study", SOURCE_B)
+    const other = await scripts.create(userB, 'EMA Study', SOURCE_B)
     expect(other.ok).toBe(true)
 
-    const updated = await scripts.update(userA, id, "EMA Study v2", SOURCE_B)
+    const updated = await scripts.update(userA, id, 'EMA Study v2', SOURCE_B)
     expect(updated.ok).toBe(true)
     if (updated.ok) {
       expect(updated.value.source).toBe(SOURCE_B)
-      expect(updated.value.name).toBe("EMA Study v2")
+      expect(updated.value.name).toBe('EMA Study v2')
     }
 
-    const foreign = await scripts.update(userB, id, "Hijack", SOURCE_A)
+    const foreign = await scripts.update(userB, id, 'Hijack', SOURCE_A)
     expect(foreign.ok).toBe(false)
     if (!foreign.ok) {
       expect(foreign.error.status).toBe(404)
@@ -88,13 +88,13 @@ describe("ScriptService", () => {
     expect(again.ok).toBe(false)
   })
 
-  it("rejects empty names and empty sources with 400", async () => {
-    const badName = await scripts.create(userA, "   ", SOURCE_A)
+  it('rejects empty names and empty sources with 400', async () => {
+    const badName = await scripts.create(userA, '   ', SOURCE_A)
     expect(badName.ok).toBe(false)
     if (!badName.ok) {
       expect(badName.error.status).toBe(400)
     }
-    const badSource = await scripts.create(userA, "Fine", "")
+    const badSource = await scripts.create(userA, 'Fine', '')
     expect(badSource.ok).toBe(false)
     if (!badSource.ok) {
       expect(badSource.error.status).toBe(400)

@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { PhBell, PhSignIn, PhUserPlus, PhX } from "@phosphor-icons/vue"
-import { onMounted } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhBell, PhSignIn, PhUserPlus, PhX } from '@phosphor-icons/vue'
+import { onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import AppButton from "../components/app-button.vue"
-import PriceAlertsSection from "../components/price-alerts-section.vue"
-import ScriptAlertsSection from "../components/script-alerts-section.vue"
-import { useAlertStore } from "../stores/alert-store"
-import { useAuthStore } from "../stores/auth-store"
+import AppButton from '../components/app-button.vue'
+import PriceAlertsSection from '../components/price-alerts-section.vue'
+import ScriptAlertsSection from '../components/script-alerts-section.vue'
+import { useAlertStore } from '../stores/alert-store'
+import { useAuthStore } from '../stores/auth-store'
 
 interface Props {
   initialSymbolId?: string | undefined
@@ -45,8 +45,8 @@ onMounted(async () => {
     <div class="flex w-full flex-col gap-3">
       <header class="flex min-h-11 items-center gap-2">
         <PhBell :size="20" aria-hidden="true" class="text-accent" />
-        <h2 class="text-title font-semibold">{{ t("alerts.title") }}</h2>
-        <span class="text-label text-muted">{{ t("alerts.subtitle") }}</span>
+        <h2 class="text-title font-semibold">{{ t('alerts.title') }}</h2>
+        <span class="text-label text-muted">{{ t('alerts.subtitle') }}</span>
         <span class="flex-1" />
         <AppButton
           :icon="PhX"
@@ -63,13 +63,13 @@ onMounted(async () => {
         :aria-label="t('alerts.guest.ariaLabel')"
       >
         <h3 class="flex items-center gap-1.5 text-body font-semibold">
-          <PhBell :size="16" aria-hidden="true" /> {{ t("alerts.guest.heading") }}
+          <PhBell :size="16" aria-hidden="true" /> {{ t('alerts.guest.heading') }}
         </h3>
         <p class="text-body text-muted">
-          {{ t("alerts.guest.body") }}
+          {{ t('alerts.guest.body') }}
         </p>
         <p class="text-body text-muted">
-          {{ t("alerts.guest.scriptNote") }}
+          {{ t('alerts.guest.scriptNote') }}
         </p>
         <div class="flex flex-wrap gap-2">
           <AppButton

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/readme-header.svg" alt="DaChart" width="100%">
+</p>
+
 # DaChart
 
 TradingView-style charting workstation: multi-pane charts, a Pine

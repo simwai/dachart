@@ -1,39 +1,39 @@
-import "reflect-metadata"
+import 'reflect-metadata'
 
-import { DataSource } from "typeorm"
+import { DataSource } from 'typeorm'
 
-import { AlertTriggerEntity } from "./alert-trigger-entity.js"
-import { ApiTokenEntity } from "./api-token-entity.js"
-import { CandleEntity } from "./candle-entity.js"
-import { DrawingEntity } from "./drawing-entity.js"
-import { FundingRateEntity } from "./funding-rate-entity.js"
-import { LayoutEntity } from "./layout-entity.js"
-import { FeedbackEntity } from "./feedback-entity.js"
-import { LayoutShareEntity } from "./layout-share-entity.js"
-import { PasswordResetTokenEntity } from "./password-reset-token-entity.js"
-import { PendingViewEntity } from "./pending-view-entity.js"
-import { PriceAlertEntity } from "./price-alert-entity.js"
-import { RefreshSessionEntity } from "./refresh-session-entity.js"
-import { ResultPackageEntity } from "./result-package-entity.js"
-import { RoadmapVoteEntity } from "./roadmap-vote-entity.js"
-import { ScriptEntity } from "./script-entity.js"
-import { ScriptAlertEntity } from "./script-alert-entity.js"
-import { ScriptAlertTriggerEntity } from "./script-alert-trigger-entity.js"
-import { ScriptGrantEntity } from "./script-grant-entity.js"
-import { SeriesPlotEntity } from "./series-plot-entity.js"
-import { ShareSnapshotEntity } from "./share-snapshot-entity.js"
-import { UserEntity } from "./user-entity.js"
-import { WatchlistItemEntity } from "./watchlist-item-entity.js"
-import { InitialSchema1797984000000 } from "./migrations/1797984000000-InitialSchema.js"
-import { RefreshSession1798070400000 } from "./migrations/1798070400000-RefreshSession.js"
-import { McpIntegration1798156800000 } from "./migrations/1798156800000-McpIntegration.js"
-import { ResultUniverse1798243200000 } from "./migrations/1798243200000-ResultUniverse.js"
-import { FundingRate1798329600000 } from "./migrations/1798329600000-FundingRate.js"
-import { PriceAlerts1798416000000 } from "./migrations/1798416000000-PriceAlerts.js"
-import { LayoutShares1798502400000 } from "./migrations/1798502400000-LayoutShares.js"
-import { AuthFeedback1798588800000 } from "./migrations/1798588800000-AuthFeedback.js"
-import { ScriptAlerts1798675200000 } from "./migrations/1798675200000-ScriptAlerts.js"
-import { RoadmapVotes1798761600000 } from "./migrations/1798761600000-RoadmapVotes.js"
+import { AlertTriggerEntity } from './alert-trigger-entity.js'
+import { ApiTokenEntity } from './api-token-entity.js'
+import { CandleEntity } from './candle-entity.js'
+import { DrawingEntity } from './drawing-entity.js'
+import { FundingRateEntity } from './funding-rate-entity.js'
+import { LayoutEntity } from './layout-entity.js'
+import { FeedbackEntity } from './feedback-entity.js'
+import { LayoutShareEntity } from './layout-share-entity.js'
+import { PasswordResetTokenEntity } from './password-reset-token-entity.js'
+import { PendingViewEntity } from './pending-view-entity.js'
+import { PriceAlertEntity } from './price-alert-entity.js'
+import { RefreshSessionEntity } from './refresh-session-entity.js'
+import { ResultPackageEntity } from './result-package-entity.js'
+import { RoadmapVoteEntity } from './roadmap-vote-entity.js'
+import { ScriptEntity } from './script-entity.js'
+import { ScriptAlertEntity } from './script-alert-entity.js'
+import { ScriptAlertTriggerEntity } from './script-alert-trigger-entity.js'
+import { ScriptGrantEntity } from './script-grant-entity.js'
+import { SeriesPlotEntity } from './series-plot-entity.js'
+import { ShareSnapshotEntity } from './share-snapshot-entity.js'
+import { UserEntity } from './user-entity.js'
+import { WatchlistItemEntity } from './watchlist-item-entity.js'
+import { InitialSchema1797984000000 } from './migrations/1797984000000-InitialSchema.js'
+import { RefreshSession1798070400000 } from './migrations/1798070400000-RefreshSession.js'
+import { McpIntegration1798156800000 } from './migrations/1798156800000-McpIntegration.js'
+import { ResultUniverse1798243200000 } from './migrations/1798243200000-ResultUniverse.js'
+import { FundingRate1798329600000 } from './migrations/1798329600000-FundingRate.js'
+import { PriceAlerts1798416000000 } from './migrations/1798416000000-PriceAlerts.js'
+import { LayoutShares1798502400000 } from './migrations/1798502400000-LayoutShares.js'
+import { AuthFeedback1798588800000 } from './migrations/1798588800000-AuthFeedback.js'
+import { ScriptAlerts1798675200000 } from './migrations/1798675200000-ScriptAlerts.js'
+import { RoadmapVotes1798761600000 } from './migrations/1798761600000-RoadmapVotes.js'
 
 export type Database = DataSource
 
@@ -80,8 +80,8 @@ const MIGRATIONS = [
 
 export function createDatabase(dbUrl: string): Database {
   return new DataSource({
-    type: "better-sqlite3",
-    database: dbUrl.startsWith("file:") ? dbUrl.slice("file:".length) : dbUrl,
+    type: 'better-sqlite3',
+    database: dbUrl.startsWith('file:') ? dbUrl.slice('file:'.length) : dbUrl,
     entities: ENTITIES,
     migrations: MIGRATIONS,
     migrationsRun: true,

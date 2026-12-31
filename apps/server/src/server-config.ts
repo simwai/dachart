@@ -1,4 +1,4 @@
-import { type SmtpConfig } from "./smtp-config.js"
+import { type SmtpConfig } from './smtp-config.js'
 
 export interface ServerConfig {
   readonly port: number

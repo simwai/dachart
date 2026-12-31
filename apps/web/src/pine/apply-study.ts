@@ -8,16 +8,16 @@
 // declared defaults. The run feeds on closed candles only, like every
 // other run in the app.
 
-import { MAX_INDICATOR_PANES, panelStudyCount, studiesOfPane } from "@dachart/shared/layout.js"
-import { PINE_PROTOCOL_VERSION, toPineTimeframe } from "@dachart/shared/pine.js"
-import { timeframeMs } from "@dachart/shared/candle.js"
-import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
-import { useAuthStore } from "../stores/auth-store"
-import { useLayoutStore } from "../stores/layout-store"
-import { useMarketStore } from "../stores/market-store"
-import { usePineStore } from "../stores/pine-store"
-import { useReplayStore } from "../stores/replay-store"
-import { closedRunCandles } from "./replay"
+import { MAX_INDICATOR_PANES, panelStudyCount, studiesOfPane } from '@dachart/shared/layout.js'
+import { PINE_PROTOCOL_VERSION, toPineTimeframe } from '@dachart/shared/pine.js'
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+import { useAuthStore } from '../stores/auth-store'
+import { useLayoutStore } from '../stores/layout-store'
+import { useMarketStore } from '../stores/market-store'
+import { usePineStore } from '../stores/pine-store'
+import { useReplayStore } from '../stores/replay-store'
+import { closedRunCandles } from './replay'
 
 export interface ScriptToApply {
   readonly name: string
@@ -28,9 +28,9 @@ export interface ScriptToApply {
 }
 
 export type ApplyScriptOutcome =
-  | { readonly kind: "applied"; readonly instanceId: string }
-  | { readonly kind: "cap-refused" }
-  | { readonly kind: "failed"; readonly message?: string | undefined }
+  | { readonly kind: 'applied'; readonly instanceId: string }
+  | { readonly kind: 'cap-refused' }
+  | { readonly kind: 'failed'; readonly message?: string | undefined }
 
 export async function applyScriptToPane(
   paneIndex: number,
@@ -43,11 +43,11 @@ export async function applyScriptToPane(
   const replay = useReplayStore()
   const pane = layout.panes[paneIndex]
   if (pane === undefined) {
-    return { kind: "failed" }
+    return { kind: 'failed' }
   }
   const pineTimeframe = toPineTimeframe(pane.timeframe)
   if (pineTimeframe === undefined) {
-    return { kind: "failed" }
+    return { kind: 'failed' }
   }
   await market.loadSeries(auth.accessToken, pane)
   const candles = closedRunCandles(
@@ -57,7 +57,7 @@ export async function applyScriptToPane(
     replay.active ? replay.cutoffMs : undefined,
   )
   if (candles.length === 0) {
-    return { kind: "failed" }
+    return { kind: 'failed' }
   }
   const instanceId = crypto.randomUUID()
   pine.clearCapRefusal()
@@ -71,8 +71,8 @@ export async function applyScriptToPane(
     candles,
     inputs: {},
   })
-  if (pine.status !== "done") {
-    return { kind: "failed", message: pine.error }
+  if (pine.status !== 'done') {
+    return { kind: 'failed', message: pine.error }
   }
   const overlay = pine.result?.meta?.overlay === true
   const existing = studiesOfPane(pane)
@@ -81,12 +81,12 @@ export async function applyScriptToPane(
     // persisted; the pane shows the plain cap notice instead.
     pine.removeAppliedInstance(paneIndex, instanceId)
     pine.noteCapRefusal(paneIndex)
-    return { kind: "cap-refused" }
+    return { kind: 'cap-refused' }
   }
   // Counted here, past the cap check, so the event means a study was
   // actually added to the pane and computed, not merely attempted.
   trackAnalyticsEvent(ANALYTICS_EVENT.scriptRun, {
-    kind: pine.result?.meta?.kind === "strategy" ? "strategy" : "indicator",
+    kind: pine.result?.meta?.kind === 'strategy' ? 'strategy' : 'indicator',
   })
   layout.updatePane(paneIndex, {
     studies: [
@@ -101,5 +101,5 @@ export async function applyScriptToPane(
       },
     ],
   })
-  return { kind: "applied", instanceId }
+  return { kind: 'applied', instanceId }
 }

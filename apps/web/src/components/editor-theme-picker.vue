@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { PhPalette } from "@phosphor-icons/vue"
-import { ref } from "vue"
+import { PhPalette } from '@phosphor-icons/vue'
+import { ref } from 'vue'
 
-import { anchoredPanelShiftPx } from "../pine/anchored-panel"
-import { EDITOR_THEMES } from "../pine/editor-themes"
-import { useSettingsStore } from "../stores/settings-store"
-import AppButton from "./app-button.vue"
+import { anchoredPanelShiftPx } from '../pine/anchored-panel'
+import { EDITOR_THEMES } from '../pine/editor-themes'
+import { useSettingsStore } from '../stores/settings-store'
+import AppButton from './app-button.vue'
 
 const settings = useSettingsStore()
 

@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { PhPause, PhPlay, PhSkipBack, PhSkipForward, PhX } from "@phosphor-icons/vue"
-import { computed } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhPause, PhPlay, PhSkipBack, PhSkipForward, PhX } from '@phosphor-icons/vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { formatFullDate, formatTimeLabel, resolveScaleSettings } from "../chart-scale"
-import { barIndexAtOrBefore, barsAfterCutoff, REPLAY_SPEEDS } from "../pine/replay"
-import { useLayoutStore } from "../stores/layout-store"
-import { useMarketStore } from "../stores/market-store"
-import { useReplayStore } from "../stores/replay-store"
-import AppButton from "./app-button.vue"
+import { formatFullDate, formatTimeLabel, resolveScaleSettings } from '../chart-scale'
+import { barIndexAtOrBefore, barsAfterCutoff, REPLAY_SPEEDS } from '../pine/replay'
+import { useLayoutStore } from '../stores/layout-store'
+import { useMarketStore } from '../stores/market-store'
+import { useReplayStore } from '../stores/replay-store'
+import AppButton from './app-button.vue'
 
 const { t } = useI18n()
 
@@ -29,27 +29,27 @@ const _anchorTimes = computed(() => {
 const _readout = computed(() => {
   const pane = _anchorPane.value
   const cutoff = replay.cutoffMs
-  if (!pane || cutoff === undefined || replay.mode !== "active") {
-    return ""
+  if (!pane || cutoff === undefined || replay.mode !== 'active') {
+    return ''
   }
   const times = _anchorTimes.value
   const index = barIndexAtOrBefore(times, cutoff)
   const current = times[index]
   if (current === undefined) {
-    return ""
+    return ''
   }
   const settings = resolveScaleSettings(pane.scale)
   const date = new Date(current)
   const when = `${formatFullDate(date, settings.dateFormat, false, settings.timeZone)} ${formatTimeLabel(date, settings.timeFormat, false, settings.timeZone)}`
   const remaining = barsAfterCutoff(times, cutoff)
-  return `${when} · ${t("tools.replay.barsLeft", { count: remaining }, { plural: remaining })}`
+  return `${when} · ${t('tools.replay.barsLeft', { count: remaining }, { plural: remaining })}`
 })
 
 const _pickHint = computed(() => {
   const pane = _anchorPane.value
   return pane
-    ? t("tools.replay.pickHintSymbol", { symbol: pane.symbolId })
-    : t("tools.replay.pickHint")
+    ? t('tools.replay.pickHintSymbol', { symbol: pane.symbolId })
+    : t('tools.replay.pickHint')
 })
 
 function onSpeed(event: Event): void {

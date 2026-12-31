@@ -1,10 +1,10 @@
-import { type InsiderNetSummary } from "./insider-net-summary.js"
-import { type InsiderTransaction } from "./insider-transaction.js"
-import { type InstitutionalHolder } from "./institutional-holder.js"
+import { type InsiderNetSummary } from './insider-net-summary.js'
+import { type InsiderTransaction } from './insider-transaction.js'
+import { type InstitutionalHolder } from './institutional-holder.js'
 
 export interface StockOwnershipResponse {
   readonly symbolId: string
-  readonly source: "yahoo"
+  readonly source: 'yahoo'
   readonly fetchedAt: string
   readonly currency: string | null
   /** The most recent insider transactions, newest first; empty when the source reports none. */

@@ -7,18 +7,18 @@ import {
   PhPlay,
   PhPlus,
   PhTrash,
-} from "@phosphor-icons/vue"
-import { ref } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { AlertCondition } from "@dachart/shared/alert.js"
-import { type AlertView } from "@dachart/shared/alert-view.js"
-import { CRYPTO_TIMEFRAMES } from "@dachart/shared/candle.js"
-import { alertConditionLabel, formatAlertLevel, priceAlertStateLabel } from "../alert-labels"
-import AppButton from "../components/app-button.vue"
-import { useAlertStore } from "../stores/alert-store"
-import { useAuthStore } from "../stores/auth-store"
-import { formatEpochSeconds } from "../time-format"
+import type { AlertCondition } from '@dachart/shared/alert.js'
+import { type AlertView } from '@dachart/shared/alert-view.js'
+import { CRYPTO_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
+import { alertConditionLabel, formatAlertLevel, priceAlertStateLabel } from '../alert-labels'
+import AppButton from '../components/app-button.vue'
+import { useAlertStore } from '../stores/alert-store'
+import { useAuthStore } from '../stores/auth-store'
+import { formatEpochSeconds } from '../time-format'
 
 interface Props {
   initialSymbolId?: string | undefined
@@ -35,14 +35,14 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const alerts = useAlertStore()
 
-const _symbolId = ref(props.initialSymbolId ?? "BTCUSDT")
+const _symbolId = ref(props.initialSymbolId ?? 'BTCUSDT')
 const _timeframe = ref(
   props.initialTimeframe !== undefined && CRYPTO_TIMEFRAMES.includes(props.initialTimeframe)
     ? props.initialTimeframe
-    : "1h",
+    : '1h',
 )
-const _condition = ref<AlertCondition>("crosses_above")
-const _level = ref("")
+const _condition = ref<AlertCondition>('crosses_above')
+const _level = ref('')
 const _historyFor = ref<string | undefined>(undefined)
 
 async function createAlert(): Promise<void> {
@@ -59,7 +59,7 @@ async function createAlert(): Promise<void> {
     level,
   })
   if (created) {
-    _level.value = ""
+    _level.value = ''
   }
 }
 
@@ -105,14 +105,14 @@ function toggleHistory(alertId: string): void {
     :aria-label="t('alerts.create.ariaLabel')"
   >
     <h3 class="flex items-center gap-1.5 text-body font-semibold">
-      <PhPlus :size="16" aria-hidden="true" /> {{ t("alerts.create.heading") }}
+      <PhPlus :size="16" aria-hidden="true" /> {{ t('alerts.create.heading') }}
     </h3>
     <p class="text-caption text-muted">
-      {{ t("alerts.create.note") }}
+      {{ t('alerts.create.note') }}
     </p>
     <div class="flex flex-wrap gap-2">
       <label class="flex min-w-32 flex-1 flex-col gap-1 text-body">
-        <span class="text-muted">{{ t("alerts.create.symbol") }}</span>
+        <span class="text-muted">{{ t('alerts.create.symbol') }}</span>
         <input
           v-model="_symbolId"
           type="text"
@@ -124,7 +124,7 @@ function toggleHistory(alertId: string): void {
         />
       </label>
       <label class="flex flex-col gap-1 text-body">
-        <span class="text-muted">{{ t("alerts.create.timeframe") }}</span>
+        <span class="text-muted">{{ t('alerts.create.timeframe') }}</span>
         <select
           v-model="_timeframe"
           class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
@@ -137,19 +137,19 @@ function toggleHistory(alertId: string): void {
         </select>
       </label>
       <label class="flex flex-col gap-1 text-body">
-        <span class="text-muted">{{ t("alerts.create.condition") }}</span>
+        <span class="text-muted">{{ t('alerts.create.condition') }}</span>
         <select
           v-model="_condition"
           class="rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg"
           data-testid="alert-condition"
           :aria-label="t('alerts.create.condition')"
         >
-          <option value="crosses_above">{{ t("alerts.condition.crossesAbove") }}</option>
-          <option value="crosses_below">{{ t("alerts.condition.crossesBelow") }}</option>
+          <option value="crosses_above">{{ t('alerts.condition.crossesAbove') }}</option>
+          <option value="crosses_below">{{ t('alerts.condition.crossesBelow') }}</option>
         </select>
       </label>
       <label class="flex min-w-32 flex-1 flex-col gap-1 text-body">
-        <span class="text-muted">{{ t("alerts.create.level") }}</span>
+        <span class="text-muted">{{ t('alerts.create.level') }}</span>
         <input
           v-model="_level"
           type="number"
@@ -178,7 +178,7 @@ function toggleHistory(alertId: string): void {
     :aria-label="t('alerts.list.ariaLabel')"
   >
     <h3 class="flex items-center gap-1.5 text-body font-semibold">
-      <PhBell :size="16" aria-hidden="true" /> {{ t("alerts.list.heading") }}
+      <PhBell :size="16" aria-hidden="true" /> {{ t('alerts.list.heading') }}
       <span class="flex-1" />
       <AppButton
         :icon="PhArrowClockwise"
@@ -189,7 +189,7 @@ function toggleHistory(alertId: string): void {
       />
     </h3>
     <p v-if="alerts.alerts.length === 0" class="text-body text-muted">
-      {{ t("alerts.list.empty") }}
+      {{ t('alerts.list.empty') }}
     </p>
     <ul class="flex flex-col gap-1">
       <li
@@ -210,11 +210,11 @@ function toggleHistory(alertId: string): void {
                 {{ priceAlertStateLabel(alert) }}
               </span>
               ·
-              {{ t("alerts.list.created", { date: formatEpochSeconds(alert.createdAt) }) }}
+              {{ t('alerts.list.created', { date: formatEpochSeconds(alert.createdAt) }) }}
               <template v-if="alert.lastTriggeredAt">
                 ·
                 {{
-                  t("alerts.list.triggered", {
+                  t('alerts.list.triggered', {
                     date: formatEpochSeconds(alert.lastTriggeredAt),
                   })
                 }}
@@ -260,7 +260,7 @@ function toggleHistory(alertId: string): void {
             v-if="(alerts.triggers.get(alert.id) ?? []).length === 0"
             class="text-caption text-muted"
           >
-            {{ t("alerts.list.noTriggers") }}
+            {{ t('alerts.list.noTriggers') }}
           </li>
           <li
             v-for="trigger in alerts.triggers.get(alert.id) ?? []"
@@ -268,7 +268,7 @@ function toggleHistory(alertId: string): void {
             class="text-caption text-muted"
           >
             {{
-              t("alerts.list.triggeredAtPrefix", {
+              t('alerts.list.triggeredAtPrefix', {
                 date: formatEpochSeconds(trigger.triggeredAt),
               })
             }}

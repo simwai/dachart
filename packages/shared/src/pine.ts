@@ -1,15 +1,15 @@
 // The projection carries values, not engine objects -- a point is a
 // number, an OHLC tuple, a colour, or null (Pine `na`) -- so the whole
 // result survives structured clone unchanged.
-import { z } from "zod"
+import { z } from 'zod'
 
-import { type PineRunRequest } from "./pine-run-request.js"
+import { type PineRunRequest } from './pine-run-request.js'
 
-import { type PineDebugRequest } from "./pine-debug-request.js"
+import { type PineDebugRequest } from './pine-debug-request.js'
 
-import { type PineRunResult } from "./pine-run-result.js"
+import { type PineRunResult } from './pine-run-result.js'
 
-import { type PineDebugResult } from "./pine-debug-result.js"
+import { type PineDebugResult } from './pine-debug-result.js'
 
 export const PINE_PROTOCOL_VERSION = 1
 
@@ -25,34 +25,34 @@ export const MAX_PINE_LOG_ENTRIES = 1000
 
 export function toPineTimeframe(timeframe: string): string | undefined {
   switch (timeframe) {
-    case "1m":
-      return "1"
-    case "3m":
-      return "3"
-    case "5m":
-      return "5"
-    case "15m":
-      return "15"
-    case "30m":
-      return "30"
-    case "1h":
-      return "60"
-    case "2h":
-      return "120"
-    case "3h":
-      return "180"
-    case "4h":
-      return "240"
-    case "6h":
-      return "360"
-    case "12h":
-      return "720"
-    case "1d":
-      return "D"
-    case "1w":
-      return "W"
-    case "1M":
-      return "M"
+    case '1m':
+      return '1'
+    case '3m':
+      return '3'
+    case '5m':
+      return '5'
+    case '15m':
+      return '15'
+    case '30m':
+      return '30'
+    case '1h':
+      return '60'
+    case '2h':
+      return '120'
+    case '3h':
+      return '180'
+    case '4h':
+      return '240'
+    case '6h':
+      return '360'
+    case '12h':
+      return '720'
+    case '1d':
+      return 'D'
+    case '1w':
+      return 'W'
+    case '1M':
+      return 'M'
     default:
       return undefined
   }
@@ -128,7 +128,7 @@ export const pineCandleSchema = z.object({
 })
 
 export const pineMetaViewSchema = z.object({
-  kind: z.enum(["study", "indicator", "strategy", "library"]),
+  kind: z.enum(['study', 'indicator', 'strategy', 'library']),
   title: z.string(),
   overlay: z.boolean(),
 })
@@ -149,8 +149,8 @@ export const pinePointSchema = z.union([
 export const pineSeriesViewSchema = z.object({
   id: z.string(),
   title: z.string(),
-  type: z.enum(["line", "candle", "marker", "arrow", "bgcolor", "barcolor"]),
-  pane: z.enum(["main", "sub"]),
+  type: z.enum(['line', 'candle', 'marker', 'arrow', 'bgcolor', 'barcolor']),
+  pane: z.enum(['main', 'sub']),
   color: z.string().optional(),
   style: z.string().optional(),
   linewidth: z.number().optional(),
@@ -171,7 +171,7 @@ export const pineFillViewSchema = z.object({
 
 export const pineDrawingViewSchema = z.object({
   id: z.string(),
-  kind: z.enum(["line", "label", "box", "table", "polyline", "linefill"]),
+  kind: z.enum(['line', 'label', 'box', 'table', 'polyline', 'linefill']),
   bar: z.number(),
   props: z.record(z.string(), z.unknown()),
 })
@@ -180,7 +180,7 @@ export const pineTradeViewSchema = z.object({
   id: z.string(),
   entryId: z.string().optional(),
   exitId: z.string().optional(),
-  direction: z.enum(["long", "short"]),
+  direction: z.enum(['long', 'short']),
   entryTimeMs: z.number(),
   entryPrice: z.number(),
   exitTimeMs: z.number(),
@@ -199,10 +199,10 @@ export const pineOpenPositionViewSchema = z.object({
 })
 
 export type PineWorkerRequest =
-  | { readonly kind: "run"; readonly id: number; readonly request: PineRunRequest }
-  | { readonly kind: "debug"; readonly id: number; readonly request: PineDebugRequest }
+  | { readonly kind: 'run'; readonly id: number; readonly request: PineRunRequest }
+  | { readonly kind: 'debug'; readonly id: number; readonly request: PineDebugRequest }
 
 export type PineWorkerResponse =
-  | { readonly kind: "result"; readonly id: number; readonly result: PineRunResult }
-  | { readonly kind: "debug-result"; readonly id: number; readonly result: PineDebugResult }
-  | { readonly kind: "failure"; readonly id: number; readonly message: string }
+  | { readonly kind: 'result'; readonly id: number; readonly result: PineRunResult }
+  | { readonly kind: 'debug-result'; readonly id: number; readonly result: PineDebugResult }
+  | { readonly kind: 'failure'; readonly id: number; readonly message: string }

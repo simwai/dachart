@@ -1,8 +1,8 @@
-import { type PineEquityPoint } from "./pine-equity-point.js"
-import { type PineTradeView } from "./pine-trade-view.js"
-import { type WfoFoldRecord } from "./wfo-fold-record.js"
-import { type WfoMetricsSummary } from "./wfo-metrics-summary.js"
-import { type WfoConfig } from "./wfo.js"
+import { type PineEquityPoint } from './pine-equity-point.js'
+import { type PineTradeView } from './pine-trade-view.js'
+import { type WfoFoldRecord } from './wfo-fold-record.js'
+import { type WfoMetricsSummary } from './wfo-metrics-summary.js'
+import { type WfoConfig } from './wfo.js'
 
 export interface WfoRunRecord {
   readonly configHash: string
@@ -16,7 +16,7 @@ export interface WfoRunRecord {
   readonly dataEndMs: number
   readonly barCount: number
   readonly config: WfoConfig
-  readonly coverage: "complete" | "cancelled"
+  readonly coverage: 'complete' | 'cancelled'
   readonly foldsTotal: number
   readonly folds: readonly WfoFoldRecord[]
   readonly stitchedEquity: readonly PineEquityPoint[]

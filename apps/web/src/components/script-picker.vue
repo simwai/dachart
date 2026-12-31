@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { PhCaretDown, PhChartLine, PhCheck, PhCrosshair } from "@phosphor-icons/vue"
-import { computed, ref } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhCaretDown, PhChartLine, PhCheck, PhCrosshair } from '@phosphor-icons/vue'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from "../pine/sample-scripts"
-import { type FreePackScript } from "../pine/free-pack-script.js"
-import { scriptKindOf, type ScriptKind } from "../pine/script-kind"
-import { usePineStore } from "../stores/pine-store"
+import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from '../pine/sample-scripts'
+import { type FreePackScript } from '../pine/free-pack-script.js'
+import { scriptKindOf, type ScriptKind } from '../pine/script-kind'
+import { usePineStore } from '../stores/pine-store'
 
 interface Props {
-  variant: "compact" | "full"
+  variant: 'compact' | 'full'
 }
 
 const props = defineProps<Props>()
@@ -26,13 +26,13 @@ const _open = ref(false)
 // select did, and no list entry is marked: a draft has no saved
 // entry, so marking one would claim a state the editor is not in.
 const _label = computed(() =>
-  pine.activeId !== undefined ? pine.name : t("pine.editor.openScriptPlaceholder"),
+  pine.activeId !== undefined ? pine.name : t('pine.editor.openScriptPlaceholder'),
 )
 
 const _triggerClass = computed(() =>
-  props.variant === "compact"
-    ? "flex h-8 w-full items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg"
-    : "flex min-h-9 max-w-64 items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg",
+  props.variant === 'compact'
+    ? 'flex h-8 w-full items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg'
+    : 'flex min-h-9 max-w-64 items-center gap-1.5 rounded-md border border-border bg-surface-muted px-1.5 py-1.5 text-body text-fg',
 )
 
 function pickSaved(id: string): void {
@@ -67,13 +67,13 @@ const savedKinds = computed(
 )
 
 function kindLabel(kind: ScriptKind | undefined): string {
-  if (kind === "strategy") {
-    return t("pine.editor.kindStrategy")
+  if (kind === 'strategy') {
+    return t('pine.editor.kindStrategy')
   }
-  if (kind === "indicator") {
-    return t("pine.editor.kindIndicator")
+  if (kind === 'indicator') {
+    return t('pine.editor.kindIndicator')
   }
-  return ""
+  return ''
 }
 
 // The detail line under a pack entry: only the fields the entry's
@@ -83,15 +83,15 @@ function packDetail(entry: FreePackScript): string {
   const rec = entry.recommendation
   const parts: string[] = []
   if (rec.symbols) {
-    parts.push(`${t("pine.editor.recSymbols")}: ${rec.symbols}`)
+    parts.push(`${t('pine.editor.recSymbols')}: ${rec.symbols}`)
   }
   if (rec.timeframes) {
-    parts.push(`${t("pine.editor.recTimeframes")}: ${rec.timeframes}`)
+    parts.push(`${t('pine.editor.recTimeframes')}: ${rec.timeframes}`)
   }
   if (rec.parameters) {
-    parts.push(`${t("pine.editor.recParameters")}: ${rec.parameters}`)
+    parts.push(`${t('pine.editor.recParameters')}: ${rec.parameters}`)
   }
-  return parts.length > 0 ? parts.join(" · ") : t("pine.editor.noRecommendation")
+  return parts.length > 0 ? parts.join(' · ') : t('pine.editor.noRecommendation')
 }
 </script>
 
@@ -130,11 +130,11 @@ function packDetail(entry: FreePackScript): string {
           role="menuitem"
           @click="pickNew"
         >
-          <span class="min-w-0 flex-1 truncate">{{ t("pine.editor.newScript") }}</span>
+          <span class="min-w-0 flex-1 truncate">{{ t('pine.editor.newScript') }}</span>
         </button>
         <template v-if="pine.scripts.length > 0">
           <p class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase">
-            {{ t("pine.editor.savedGroup") }}
+            {{ t('pine.editor.savedGroup') }}
           </p>
           <button
             v-for="script in pine.scripts"
@@ -167,7 +167,7 @@ function packDetail(entry: FreePackScript): string {
           </button>
         </template>
         <p class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase">
-          {{ t("pine.editor.samplesGroup") }}
+          {{ t('pine.editor.samplesGroup') }}
         </p>
         <button
           v-for="sample in SAMPLE_SCRIPTS"
@@ -198,7 +198,7 @@ function packDetail(entry: FreePackScript): string {
           </span>
         </button>
         <p class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase">
-          {{ t("pine.editor.freePackGroup") }}
+          {{ t('pine.editor.freePackGroup') }}
         </p>
         <button
           v-for="packScript in FREE_PACK_SCRIPTS"

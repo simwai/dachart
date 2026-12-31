@@ -1,4 +1,4 @@
-import { type CandleSource } from "@dachart/shared/candle.js"
+import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
 /** What a run's chart series is, for sizing and horizon-filtering the supply. */
 export interface PineHostChartContext {

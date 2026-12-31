@@ -1,4 +1,4 @@
-import type { Candle } from "./candle.js"
+import type { Candle } from './candle.js'
 
 /**
  * Traditional Renko bricks from closes (the pilot's source; TV's
@@ -74,7 +74,9 @@ export function buildRenkoBricks(candles: readonly Candle[], boxSize: number): C
         break
       }
     }
-    planned.forEach(([open, next]) => emit(bar, open, next, planned.length))
+    for (const [open, next] of planned) {
+      emit(bar, open, next, planned.length)
+    }
     level = simLevel
     direction = simDirection
   }

@@ -1,12 +1,13 @@
-import { type WfoCandidate } from "./wfo-candidate.js"
+import { type WfoCandidate } from './wfo-candidate.js'
 
-import { expectedImprovement, fitGaussianProcess } from "./wfo-gp.js"
+import { expectedImprovement, fitGaussianProcess } from './wfo-gp.js'
 
-import { createSeededRng, type WfoRng } from "./wfo-rng.js"
+import { createSeededRng } from './create-seeded-rng.js'
+import { type WfoRng } from './wfo-rng.js'
 
-import { type WfoSearchOptions } from "./wfo-search-options.js"
+import { type WfoSearchOptions } from './wfo-search-options.js'
 
-import { type WfoSearcher } from "./wfo-searcher.js"
+import { type WfoSearcher } from './wfo-searcher.js'
 
 import {
   defaultsCandidate,
@@ -15,8 +16,8 @@ import {
   randomSearchCandidate,
   searchCandidateKey,
   searchSpaceSize,
-  type WfoSearchSpace,
-} from "./wfo-search-space.js"
+} from './wfo-search-space-helpers.js'
+import { type WfoSearchSpace } from './wfo-search-space.js'
 
 /** Random points evaluated before the surrogate takes over: a GP
  * fitted on fewer points than this is mostly prior, so the first
@@ -205,14 +206,14 @@ class BayesianSearcher implements WfoSearcher {
  */
 export function createWfoSearcher(options: WfoSearchOptions): WfoSearcher {
   const { kind, space, budget, seed } = options
-  if (kind === "grid" || searchSpaceSize(space, EXACT_COUNT_CAP) <= EXACT_COUNT_CAP) {
+  if (kind === 'grid' || searchSpaceSize(space, EXACT_COUNT_CAP) <= EXACT_COUNT_CAP) {
     const all = enumerateSearchCandidates(space)
-    if (kind === "grid" || all.length <= budget) {
+    if (kind === 'grid' || all.length <= budget) {
       return new GridSearcher(all)
     }
   }
   const rng = createSeededRng(seed)
-  return kind === "random"
+  return kind === 'random'
     ? new RandomSearcher(space, budget, rng)
     : new BayesianSearcher(space, budget, rng)
 }
