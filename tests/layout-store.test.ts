@@ -175,3 +175,73 @@ describe('layout store addPane', () => {
     expect(store.panes).toHaveLength(4)
   })
 })
+
+describe('layout store study reconciliation', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('drops exact duplicate instances on load and keeps distinct configurations', () => {
+    const emaSource = '//@version=5\nstrategy("EMA 50/200", overlay=true)'
+    const store = useLayoutStore()
+    store.loadExample({
+      id: 'stacked',
+      name: 'Stacked',
+      note: '',
+      state: {
+        panes: [
+          {
+            symbolId: 'BTCUSDT',
+            source: 'bybit',
+            timeframe: '1h',
+            chartType: 'candles',
+            studies: [
+              {
+                id: 'ema-50-200-example',
+                name: 'Example — EMA 50/200 Strategy',
+                source: emaSource,
+                inputs: {},
+              },
+              {
+                id: 'uuid-1',
+                name: 'Example — EMA 50/200 Strategy',
+                source: emaSource,
+                inputs: {},
+              },
+              {
+                id: 'uuid-2',
+                name: 'Example — EMA 50/200 Strategy',
+                source: emaSource,
+                inputs: {},
+              },
+              {
+                id: 'uuid-3',
+                name: 'Example — EMA 50/200 Strategy',
+                source: emaSource,
+                inputs: { fast: 10 },
+              },
+              {
+                id: 'other',
+                name: 'Other',
+                source: '//@version=5\nindicator("Other")',
+                inputs: {},
+              },
+            ],
+          },
+        ],
+      },
+    })
+    const studies = store.panes[0]?.studies ?? []
+    // The menu lists the layout's instances and the chart renders
+    // them: after reconciliation both sets are these three -- the
+    // seeded example, its different-inputs twin and the other
+    // script. The two exact duplicates are gone.
+    expect(studies.map((study) => study.id)).toEqual(['ema-50-200-example', 'uuid-3', 'other'])
+  })
+})
