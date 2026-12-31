@@ -21,6 +21,7 @@ import {
   betterScoredCandidate,
   defaultInputsRecord,
   hasCustomInputValues,
+  hasCustomOverrides,
 } from '../apps/web/src/pine/wfo-apply'
 
 // The optimiser live-apply contract (Simon, 2026-12-31): a
@@ -293,6 +294,20 @@ describe('reset to defaults and the pre-run warning', () => {
       view.id === 'src' ? { ...view, currentValue: 'open' } : view,
     )
     expect(hasCustomInputValues(sourceOnly)).toBe(false)
+  })
+
+  it('stored overrides are judged against the declared defaults', () => {
+    // The engine reports a result view's current value as the
+    // default even for overridden runs, so the warning reads the
+    // instance's stored overrides: fastLen 21 against a declared
+    // default of 9 is a customisation at risk.
+    expect(hasCustomOverrides(views, { fastLen: 21 })).toBe(true)
+    // An override equal to the default is a stored no-op.
+    expect(hasCustomOverrides(views, { fastLen: 9, slowLen: 21 })).toBe(false)
+    expect(hasCustomOverrides(views, {})).toBe(false)
+    expect(hasCustomOverrides(views, undefined)).toBe(false)
+    // A source override and an undeclared id are not values at risk.
+    expect(hasCustomOverrides(views, { src: 'open', gone: 1 })).toBe(false)
   })
 })
 

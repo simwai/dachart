@@ -320,6 +320,7 @@ function onTabKeydown(event: KeyboardEvent): void {
         :wfo-config="_activeTester.standalone ? undefined : _activeTester.wfoConfig"
         :wfo-result-summary="_activeTester.standalone ? undefined : _activeTester.wfoResultSummary"
         :instance-key="_activeTester.standalone ? undefined : _activeTester.key"
+        :instance-inputs="_activeTester.instanceInputs"
         @range-change="emit('testerRangeChange', _activeTester.key, $event)"
         @properties-change="emit('testerPropertiesChange', _activeTester.key, $event)"
         @trade-select="emit('testerTradeSelect', _activeTester.key, $event)"

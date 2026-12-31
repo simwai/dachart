@@ -1,4 +1,5 @@
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+import { type PineInputValue } from '@dachart/shared/pine.js'
 import { type PineCandle } from '@dachart/shared/pine-candle.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 import type { TesterProperties } from '@dachart/shared/tester-properties.js'
@@ -49,4 +50,12 @@ export interface TesterPanelEntry {
   readonly wfoConfig?: WfoConfig | undefined
   /** The headline summary of the instance's last WFO result. */
   readonly wfoResultSummary?: WfoResultSummary | undefined
+  /**
+   * The input overrides stored on the strategy's layout instance
+   * — what the instance actually runs with, as opposed to a
+   * result's input views, whose current values report the
+   * declared defaults. The optimisation panel reads them for its
+   * pre-run overwrite warning.
+   */
+  readonly instanceInputs?: Readonly<Record<string, PineInputValue>> | undefined
 }

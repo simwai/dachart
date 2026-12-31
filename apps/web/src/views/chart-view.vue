@@ -259,6 +259,7 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
           symbol: pane.symbolId,
           wfoConfig: study.wfoConfig,
           wfoResultSummary: study.wfoResultSummary,
+          instanceInputs: study.inputs,
         })
       }
     }

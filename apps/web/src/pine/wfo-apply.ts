@@ -89,3 +89,30 @@ export function hasCustomInputValues(inputs: readonly PineInputView[]): boolean 
     (input) => input.type !== 'source' && input.currentValue !== input.defaultValue,
   )
 }
+
+/**
+ * The same judgement from the instance's stored overrides — the
+ * authoritative record of what the instance actually runs with.
+ * A result's input views cannot answer this on their own: the
+ * engine reports a view's current value as the declared default
+ * even when the run executed with an override (verified against
+ * the runner, 2026-12-31), so a view-only check would never see
+ * a customisation. An override counts as custom when it differs
+ * from its input's declared default; an override equal to the
+ * default is a stored no-op, and an id the script no longer
+ * declares is not a value at risk.
+ */
+export function hasCustomOverrides(
+  inputs: readonly PineInputView[],
+  overrides: Readonly<Record<string, PineInputValue>> | undefined,
+): boolean {
+  if (overrides === undefined) {
+    return false
+  }
+  return inputs.some(
+    (input) =>
+      input.type !== 'source' &&
+      overrides[input.id] !== undefined &&
+      overrides[input.id] !== input.defaultValue,
+  )
+}

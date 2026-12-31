@@ -136,6 +136,9 @@ interface Props {
    * optimisation panel for its one-job rule and apply/preview
    * emits. Absent for a standalone entry (nothing to apply to). */
   instanceKey?: string | undefined
+  /** The instance's stored input overrides, forwarded to the
+   * optimisation panel for its pre-run overwrite warning. */
+  instanceInputs?: Readonly<Record<string, PineInputValue>> | undefined
 }
 
 const props = defineProps<Props>()
@@ -1411,6 +1414,7 @@ onUnmounted(destroyEquityChart)
       :initial-config="props.wfoConfig"
       :stored-summary="props.wfoResultSummary"
       :instance-key="props.instanceKey"
+      :current-inputs="props.instanceInputs"
       @config-change="emit('wfoConfigChange', $event)"
       @result-summary="emit('wfoResultSummaryChange', $event)"
       @apply-inputs="emit('wfoApplyInputs', $event)"

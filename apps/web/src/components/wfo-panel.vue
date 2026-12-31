@@ -70,6 +70,7 @@ import {
   applyTargetForRecord,
   betterScoredCandidate,
   hasCustomInputValues,
+  hasCustomOverrides,
   type WfoApplyRequest,
 } from '../pine/wfo-apply'
 import { type WfoRunHooks } from '../pine/wfo-run-hooks.js'
@@ -113,6 +114,13 @@ interface Props {
    * with nothing to apply to and no job to claim.
    */
   instanceKey?: string | undefined
+  /**
+   * The instance's stored input overrides (what it actually runs
+   * with). A result's input views report their current values as
+   * the declared defaults even for overridden runs, so the
+   * pre-run overwrite warning reads these, not the views.
+   */
+  currentInputs?: Readonly<Record<string, PineInputValue>> | undefined
 }
 
 const props = defineProps<Props>()
@@ -545,8 +553,15 @@ let _cancelFlag: { cancelled: boolean } | undefined
 
 /** Whether the instance's settings differ from the script's
  * declared defaults — the setup view warns, before Start, that
- * the run's apply will overwrite them (Simon's rule). */
-const _hasCustomInputs = computed(() => hasCustomInputValues(props.inputs))
+ * the run's apply will overwrite them (Simon's rule). Judged
+ * from the stored overrides when the owner supplied them (a
+ * result view's current value cannot be trusted for this, see
+ * wfo-apply), with the views as the fallback. */
+const _hasCustomInputs = computed(() =>
+  props.currentInputs !== undefined
+    ? hasCustomOverrides(props.inputs, props.currentInputs)
+    : hasCustomInputValues(props.inputs),
+)
 
 function runContext(config: WfoConfig): WfoRunContext {
   return {
