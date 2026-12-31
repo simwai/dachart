@@ -1,4 +1,4 @@
-import { type FeedbackCategory } from "./api-types.js"
+import { type FeedbackCategory } from './api-types.js'
 
 export interface FeedbackView {
   readonly id: string

@@ -10,13 +10,13 @@
 // never left nameless for mere density -- a tag drops only when its
 // whole outward ray is full or outside the pane.
 
-import { type MarkerParts } from "./marker-parts.js"
+import { type MarkerParts } from './marker-parts.js'
 
-import { type TagBox } from "./tag-box.js"
+import { type TagBox } from './tag-box.js'
 
-import { type PlacedMarkerParts } from "./placed-marker-parts.js"
+import { type PlacedMarkerParts } from './placed-marker-parts.js'
 
-import { type PlacedTag } from "./placed-tag.js"
+import { type PlacedTag } from './placed-tag.js'
 
 const MAX_SHIFT_STEPS = 3
 

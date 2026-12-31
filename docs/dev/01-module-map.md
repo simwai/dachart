@@ -70,10 +70,11 @@ the paper service (`src/paper/paper-main.ts`).
   `src/paper/paper-config.ts`: Zod-validated environment
   configuration. Startup validates before any side effect; an
   invalid environment refuses to start and names the setting.
-- `src/api/`: Hono routes, one file per route under `src/api/routes/`
-  (`<name>.<method>.ts`), composed by a generated index
-  (`scripts/generate-routes-index.mjs`; regenerate, never hand-edit
-  the index). Route registration is `src/api/register-routes.ts`.
+- `src/api/`: Hono routes as decorator-carrying controller classes
+  under `src/api/controllers/`; the decorators record the route table
+  as metadata (`src/api/routing/`), which startup scans and mounts
+  (`src/api/routing/mount-routes.ts`). Controllers are instantiated
+  lazily, on the first request for one of their routes.
 - `src/auth/`: JWT access tokens (jose), rotating refresh sessions,
   password reset.
 - `src/db/`: TypeORM entities, the client, and forward-only

@@ -1,7 +1,6 @@
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
-
-import { scriptListResponseSchema } from "@dachart/shared/api-types.js"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { scriptListResponseSchema } from '@dachart/shared/api-types.js'
 import {
   paperDetailResponseSchema,
   paperInstanceViewSchema,
@@ -11,16 +10,12 @@ import {
   type PaperDetailResponse,
   type PaperInstanceView,
   type UpdatePaperInstanceRequest,
-} from "@dachart/shared/paper.js"
-import { deleteJson, getJson, getText, patchJson, postJson } from "../api/http-client"
-import { downloadTesterExport } from "../pine/tester-export"
+} from '@dachart/shared/paper.js'
+import { deleteJson, getJson, getText, patchJson, postJson } from '../api/http-client'
+import { downloadTesterExport } from '../pine/tester-export'
+import { type PaperScriptOption } from './paper-script-option'
 
-export interface PaperScriptOption {
-  readonly id: string
-  readonly name: string
-}
-
-export const usePaperStore = defineStore("paper", () => {
+export const usePaperStore = defineStore('paper', () => {
   const _instances = ref<readonly PaperInstanceView[]>([])
   const _aggregates = ref<PaperAggregates | undefined>(undefined)
   const _serviceSinceMs = ref<number | undefined>(undefined)
@@ -37,12 +32,12 @@ export const usePaperStore = defineStore("paper", () => {
   const runningCount = computed(
     () =>
       _instances.value.filter(
-        (instance) => instance.status === "running" || instance.status === "stopping",
+        (instance) => instance.status === 'running' || instance.status === 'stopping',
       ).length,
   )
 
   async function load(token: string): Promise<void> {
-    const result = await getJson("/api/v1/paper/instances", paperListResponseSchema, token)
+    const result = await getJson('/paper/instances', paperListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -54,7 +49,7 @@ export const usePaperStore = defineStore("paper", () => {
   }
 
   async function loadSavedScripts(token: string): Promise<void> {
-    const result = await getJson("/api/v1/scripts", scriptListResponseSchema, token)
+    const result = await getJson('/scripts', scriptListResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -66,7 +61,7 @@ export const usePaperStore = defineStore("paper", () => {
     token: string,
     input: CreatePaperInstanceRequest,
   ): Promise<PaperInstanceView | undefined> {
-    const result = await postJson("/api/v1/paper/instances", input, paperInstanceViewSchema, token)
+    const result = await postJson('/paper/instances', input, paperInstanceViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return undefined
@@ -79,10 +74,10 @@ export const usePaperStore = defineStore("paper", () => {
   async function _action(
     token: string,
     id: string,
-    action: "start" | "pause" | "resume" | "stop",
+    action: 'start' | 'pause' | 'resume' | 'stop',
   ): Promise<boolean> {
     const result = await postJson(
-      `/api/v1/paper/instances/${id}/${action}`,
+      `/paper/instances/${id}/${action}`,
       {},
       paperInstanceViewSchema,
       token,
@@ -97,23 +92,23 @@ export const usePaperStore = defineStore("paper", () => {
   }
 
   function start(token: string, id: string): Promise<boolean> {
-    return _action(token, id, "start")
+    return _action(token, id, 'start')
   }
 
   function pause(token: string, id: string): Promise<boolean> {
-    return _action(token, id, "pause")
+    return _action(token, id, 'pause')
   }
 
   function resume(token: string, id: string): Promise<boolean> {
-    return _action(token, id, "resume")
+    return _action(token, id, 'resume')
   }
 
   function stop(token: string, id: string): Promise<boolean> {
-    return _action(token, id, "stop")
+    return _action(token, id, 'stop')
   }
 
   async function remove(token: string, id: string): Promise<boolean> {
-    const result = await deleteJson(`/api/v1/paper/instances/${id}`, token)
+    const result = await deleteJson(`/paper/instances/${id}`, token)
     if (!result.ok) {
       _error.value = result.error.message
       return false
@@ -127,7 +122,7 @@ export const usePaperStore = defineStore("paper", () => {
   }
 
   async function loadDetail(token: string, id: string): Promise<void> {
-    const result = await getJson(`/api/v1/paper/instances/${id}`, paperDetailResponseSchema, token)
+    const result = await getJson(`/paper/instances/${id}`, paperDetailResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -141,14 +136,14 @@ export const usePaperStore = defineStore("paper", () => {
   }
 
   async function exportCsv(token: string, id: string): Promise<boolean> {
-    const result = await getText(`/api/v1/paper/instances/${id}/export.csv`, token)
+    const result = await getText(`/paper/instances/${id}/export.csv`, token)
     if (!result.ok) {
       _error.value = result.error.message
       return false
     }
     _error.value = undefined
     downloadTesterExport(
-      new Blob([result.value.text], { type: "text/csv;charset=utf-8" }),
+      new Blob([result.value.text], { type: 'text/csv;charset=utf-8' }),
       result.value.filename ?? `dachart-paper-${id}.csv`,
     )
     return true
@@ -159,12 +154,7 @@ export const usePaperStore = defineStore("paper", () => {
     id: string,
     input: UpdatePaperInstanceRequest,
   ): Promise<boolean> {
-    const result = await patchJson(
-      `/api/v1/paper/instances/${id}`,
-      input,
-      paperInstanceViewSchema,
-      token,
-    )
+    const result = await patchJson(`/paper/instances/${id}`, input, paperInstanceViewSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return false

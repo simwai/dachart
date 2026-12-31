@@ -1,13 +1,13 @@
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
-import { type PinePoint } from "@dachart/shared/pine.js"
-import { type AxisChipDatum } from "./axis-chip-datum.js"
-import { barTimeSec, seriesColor, splitValueSegments } from "./chart-series.js"
-import { type ValuePoint } from "./value-point.js"
-import { readableTextOn } from "./label-contrast.js"
-import { type PlotSeriesResult } from "./plot-series-result.js"
-import { type GraphicsItem, pineTextSizePx } from "./script-graphics.js"
-import { type SeriesScaleAssignment } from "./series-scale.js"
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PinePoint } from '@dachart/shared/pine.js'
+import { type AxisChipDatum } from './axis-chip-datum.js'
+import { barTimeSec, seriesColor, splitValueSegments } from './chart-series.js'
+import { type ValuePoint } from './value-point.js'
+import { readableTextOn } from './label-contrast.js'
+import { type PlotSeriesResult } from './plot-series-result.js'
+import { type GraphicsItem, pineTextSizePx } from './script-graphics.js'
+import { type SeriesScaleAssignment } from './series-scale-assignment.js'
 import {
   type IChartApi,
   type ISeriesApi,
@@ -21,45 +21,45 @@ import {
   LineSeries,
   createSeriesMarkers,
   LineStyle,
-} from "lightweight-charts"
+} from 'lightweight-charts'
 
 function lineStyleOf(view: PineSeriesView): LineStyle {
-  if (view.style === "dashed") {
+  if (view.style === 'dashed') {
     return LineStyle.Dashed
   }
-  if (view.style === "dotted") {
+  if (view.style === 'dotted') {
     return LineStyle.Dotted
   }
   return LineStyle.Solid
 }
 
-function markerShape(style: string | undefined): SeriesMarker<Time>["shape"] {
+function markerShape(style: string | undefined): SeriesMarker<Time>['shape'] {
   switch (style) {
-    case "triangleup":
-    case "arrowup":
-      return "arrowUp"
-    case "triangledown":
-    case "arrowdown":
-      return "arrowDown"
-    case "square":
-    case "diamond":
-    case "label":
-      return "square"
+    case 'triangleup':
+    case 'arrowup':
+      return 'arrowUp'
+    case 'triangledown':
+    case 'arrowdown':
+      return 'arrowDown'
+    case 'square':
+    case 'diamond':
+    case 'label':
+      return 'square'
     default:
-      return "circle"
+      return 'circle'
   }
 }
 
-function markerPosition(location: string | undefined): "aboveBar" | "belowBar" | "inBar" {
+function markerPosition(location: string | undefined): 'aboveBar' | 'belowBar' | 'inBar' {
   switch (location) {
-    case "abovebar":
-    case "top":
-      return "aboveBar"
-    case "belowbar":
-    case "bottom":
-      return "belowBar"
+    case 'abovebar':
+    case 'top':
+      return 'aboveBar'
+    case 'belowbar':
+    case 'bottom':
+      return 'belowBar'
     default:
-      return "inBar"
+      return 'inBar'
   }
 }
 
@@ -81,7 +81,7 @@ function markerLabelFor(
     return undefined
   }
   const base = {
-    kind: "markerLabel",
+    kind: 'markerLabel',
     time,
     text,
     color,
@@ -89,19 +89,19 @@ function markerLabelFor(
     sizePx: pineTextSizePx(view.size),
   } as const
   switch (view.location) {
-    case "abovebar":
-      return candle ? { ...base, price: candle.high, placement: "above" as const } : undefined
-    case "belowbar":
-      return candle ? { ...base, price: candle.low, placement: "below" as const } : undefined
-    case "top":
-      return { ...base, placement: "top" as const }
-    case "bottom":
-      return { ...base, placement: "bottom" as const }
+    case 'abovebar':
+      return candle ? { ...base, price: candle.high, placement: 'above' as const } : undefined
+    case 'belowbar':
+      return candle ? { ...base, price: candle.low, placement: 'below' as const } : undefined
+    case 'top':
+      return { ...base, placement: 'top' as const }
+    case 'bottom':
+      return { ...base, placement: 'bottom' as const }
     default:
-      if ("value" in point) {
-        return { ...base, price: point.value, placement: "at" as const }
+      if ('value' in point) {
+        return { ...base, price: point.value, placement: 'at' as const }
       }
-      return candle ? { ...base, price: candle.close, placement: "at" as const } : undefined
+      return candle ? { ...base, price: candle.close, placement: 'at' as const } : undefined
   }
 }
 
@@ -116,13 +116,13 @@ function toValuePoints(view: PineSeriesView, candles: readonly PineCandle[]): Va
     const stamp = time as UTCTimestamp
     if (point === null) {
       points.push({ time: stamp })
-    } else if ("value" in point) {
+    } else if ('value' in point) {
       points.push(
         point.color !== undefined
           ? { time: stamp, value: point.value, color: point.color }
           : { time: stamp, value: point.value },
       )
-    } else if ("open" in point) {
+    } else if ('open' in point) {
       points.push({
         time: stamp,
         ohlc: { open: point.open, high: point.high, low: point.low, close: point.close },
@@ -135,22 +135,22 @@ function toValuePoints(view: PineSeriesView, candles: readonly PineCandle[]): Va
 }
 
 const DEFAULT_ASSIGNMENT: SeriesScaleAssignment = {
-  priceScaleId: "right",
+  priceScaleId: 'right',
   followsPaneSide: true,
   lastValueVisible: true,
   excludeFromAutoscale: false,
 }
 
-type SeriesApi = ISeriesApi<"Line" | "Histogram" | "Candlestick">
+type SeriesApi = ISeriesApi<'Line' | 'Histogram' | 'Candlestick'>
 
 export class PlotSeriesManager {
   private readonly _chart: IChartApi
-  private readonly _hostSeries: () => ISeriesApi<"Candlestick"> | undefined
+  private readonly _hostSeries: () => ISeriesApi<'Candlestick'> | undefined
   private readonly _customAxisChips: boolean
   private _series: SeriesApi[] = []
   private _assigned: { api: SeriesApi; assignment: SeriesScaleAssignment; scaleId: string }[] = []
   private _markers: ISeriesMarkersPluginApi<Time> | undefined
-  private _anchorSeries: ISeriesApi<"Line"> | undefined
+  private _anchorSeries: ISeriesApi<'Line'> | undefined
 
   /**
    * @param hostSeries the pane's price series, for marker attachment;
@@ -164,7 +164,7 @@ export class PlotSeriesManager {
    */
   constructor(
     chart: IChartApi,
-    hostSeries: () => ISeriesApi<"Candlestick"> | undefined,
+    hostSeries: () => ISeriesApi<'Candlestick'> | undefined,
     options?: { readonly customAxisChips?: boolean },
   ) {
     this._chart = chart
@@ -210,21 +210,21 @@ export class PlotSeriesManager {
     }
 
     for (const view of views) {
-      if (view.type === "bgcolor") {
+      if (view.type === 'bgcolor') {
         continue // Bands are drawn by the graphics primitive.
       }
-      if (view.type === "barcolor") {
+      if (view.type === 'barcolor') {
         const viewCandles = candlesOf(view)
         for (let index = 0; index < view.data.length; index += 1) {
           const point = view.data[index]
           const time = barTimeSec(viewCandles, index)
-          if (point && "color" in point && time !== undefined) {
+          if (point && 'color' in point && time !== undefined) {
             barColors.set(time, point.color)
           }
         }
         continue
       }
-      if (view.type === "marker" || view.type === "arrow") {
+      if (view.type === 'marker' || view.type === 'arrow') {
         const viewCandles = candlesOf(view)
         for (let index = 0; index < view.data.length; index += 1) {
           const point = view.data[index]
@@ -232,25 +232,25 @@ export class PlotSeriesManager {
           if (!point || time === undefined) {
             continue
           }
-          const color = ("color" in point && point.color) || seriesColor(view, fallbackIndex)
-          if (view.type === "arrow") {
-            if (!("value" in point) || point.value === 0) {
+          const color = ('color' in point && point.color) || seriesColor(view, fallbackIndex)
+          if (view.type === 'arrow') {
+            if (!('value' in point) || point.value === 0) {
               continue
             }
             markers.push({
               time: time as UTCTimestamp,
-              position: point.value > 0 ? "belowBar" : "aboveBar",
-              shape: point.value > 0 ? "arrowUp" : "arrowDown",
+              position: point.value > 0 ? 'belowBar' : 'aboveBar',
+              shape: point.value > 0 ? 'arrowUp' : 'arrowDown',
               color,
             })
             if (view.text !== undefined && view.text.length > 0) {
               const candle = viewCandles[index]
               if (candle) {
                 markerLabels.push({
-                  kind: "markerLabel",
+                  kind: 'markerLabel',
                   time,
                   price: point.value > 0 ? candle.low : candle.high,
-                  placement: point.value > 0 ? "below" : "above",
+                  placement: point.value > 0 ? 'below' : 'above',
                   text: view.text,
                   color,
                   textColor: view.textColor ?? readableTextOn(color),
@@ -262,7 +262,7 @@ export class PlotSeriesManager {
             // A label-style shape is the tag itself in TradingView:
             // the tag replaces the glyph, so no library marker is
             // created for it.
-            const isLabelShape = (view.style ?? "").startsWith("label")
+            const isLabelShape = (view.style ?? '').startsWith('label')
             if (!isLabelShape) {
               markers.push({
                 time: time as UTCTimestamp,
@@ -307,7 +307,7 @@ export class PlotSeriesManager {
           }
         }
       }
-      if (view.type === "candle") {
+      if (view.type === 'candle') {
         const api = this._chart.addSeries(CandlestickSeries, {
           upColor: color,
           downColor: color,
@@ -330,7 +330,7 @@ export class PlotSeriesManager {
             })),
         )
         track(api, view)
-      } else if (view.style === "columns" || view.style === "histogram") {
+      } else if (view.style === 'columns' || view.style === 'histogram') {
         const api = this._chart.addSeries(HistogramSeries, {
           color,
           priceLineVisible: false,
@@ -350,11 +350,11 @@ export class PlotSeriesManager {
         track(api, view)
       } else {
         const lineType =
-          view.style === "stepline" || view.style === "steplinebr"
+          view.style === 'stepline' || view.style === 'steplinebr'
             ? LineType.WithSteps
             : LineType.Simple
         const breaksAtGaps =
-          view.style === "linebr" || view.style === "steplinebr" || view.style === "areabr"
+          view.style === 'linebr' || view.style === 'steplinebr' || view.style === 'areabr'
         const data = points.map((point) =>
           point.value === undefined
             ? { time: point.time }
@@ -384,7 +384,7 @@ export class PlotSeriesManager {
         this._markers = createSeriesMarkers(host, markers)
       } else {
         const anchor = this._chart.addSeries(LineSeries, {
-          color: "transparent",
+          color: 'transparent',
           lineVisible: false,
           priceLineVisible: false,
           lastValueVisible: false,
@@ -403,7 +403,7 @@ export class PlotSeriesManager {
    * the given side. Series on scales of their own (a sub-pane's
    * second cluster) stay where their assignment put them.
    */
-  setPriceSide(side: "left" | "right"): void {
+  setPriceSide(side: 'left' | 'right'): void {
     for (const entry of this._assigned) {
       if (entry.assignment.followsPaneSide && entry.scaleId !== side) {
         entry.api.applyOptions({ priceScaleId: side })
@@ -417,7 +417,7 @@ export class PlotSeriesManager {
    * price scale is the pane's scale, which is what drawing coordinates
    * must convert through, so primitives host on it.
    */
-  firstRenderSeries(): ISeriesApi<"Line" | "Histogram" | "Candlestick"> | undefined {
+  firstRenderSeries(): ISeriesApi<'Line' | 'Histogram' | 'Candlestick'> | undefined {
     return this._series[0] ?? this._anchorSeries
   }
 

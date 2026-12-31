@@ -1,10 +1,10 @@
-import { type PinePoint } from "./pine.js"
+import { type PinePoint } from './pine.js'
 
 export interface PineSeriesView {
   readonly id: string
   readonly title: string
-  readonly type: "line" | "candle" | "marker" | "arrow" | "bgcolor" | "barcolor"
-  readonly pane: "main" | "sub"
+  readonly type: 'line' | 'candle' | 'marker' | 'arrow' | 'bgcolor' | 'barcolor'
+  readonly pane: 'main' | 'sub'
   readonly color?: string
   /** The script's plot style: "line" | "columns" | "circles" | "dashed" | a shape name | ... */
   readonly style?: string

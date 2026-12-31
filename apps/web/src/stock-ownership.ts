@@ -1,4 +1,4 @@
-import { formatDate, formatNumber } from "./i18n"
+import { formatDate, formatNumber } from './i18n'
 
 // Display formatting for the ownership sections. Every string comes
 // from here so the insider list and the holder rows read the same in
@@ -6,22 +6,22 @@ import { formatDate, formatNumber } from "./i18n"
 // so the component dashes it instead of printing a fabricated zero.
 
 export function formatOwnershipDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split("-").map(Number)
+  const [year, month, day] = isoDate.split('-').map(Number)
   if (year === undefined || month === undefined || day === undefined) {
     return isoDate
   }
   return formatDate(new Date(Date.UTC(year, month - 1, day)), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
   })
 }
 
 export function formatShareCount(value: number | null): string | undefined {
   return value === null
     ? undefined
-    : formatNumber(value, { notation: "compact", maximumFractionDigits: 2 })
+    : formatNumber(value, { notation: 'compact', maximumFractionDigits: 2 })
 }
 
 export function formatFullShareCount(value: number | null): string | undefined {
@@ -31,14 +31,14 @@ export function formatFullShareCount(value: number | null): string | undefined {
 export function formatMoneyAmount(value: number | null): string | undefined {
   return value === null
     ? undefined
-    : formatNumber(value, { notation: "compact", maximumFractionDigits: 2 })
+    : formatNumber(value, { notation: 'compact', maximumFractionDigits: 2 })
 }
 
 export function formatStake(value: number | null): string | undefined {
   return value === null
     ? undefined
     : formatNumber(value, {
-        style: "percent",
+        style: 'percent',
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })
@@ -50,7 +50,7 @@ export function formatPositionChange(value: number | null): string | undefined {
     return undefined
   }
   const formatted = formatNumber(value, {
-    style: "percent",
+    style: 'percent',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })

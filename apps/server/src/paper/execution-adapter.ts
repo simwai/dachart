@@ -1,9 +1,9 @@
-import { type AdapterBalance } from "./adapter-balance.js"
-import { type AdapterPosition } from "./adapter-position.js"
-import { type Fill } from "./fill.js"
-import { type OrderIntent } from "./order-intent.js"
-import { type PaperInstanceConfig } from "./paper-instance-config.js"
-import { type Result } from "super-result"
+import { type AdapterBalance } from './adapter-balance.js'
+import { type AdapterPosition } from './adapter-position.js'
+import { type Fill } from './fill.js'
+import { type OrderIntent } from './order-intent.js'
+import { type PaperInstanceConfig } from './paper-instance-config.js'
+import { type Result } from 'super-result'
 
 /**
  * The execution boundary the strategy core never crosses itself: the
@@ -12,7 +12,7 @@ import { type Result } from "super-result"
  * live adapter slots into this same surface without changing strategy
  * semantics, the cost model, or the instance model.
  */
-export type AdapterKind = "paper" | "live"
+export type AdapterKind = 'paper' | 'live'
 
 export interface ExecutionAdapter {
   readonly kind: AdapterKind

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed } from "vue"
-import { useI18n } from "vue-i18n"
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { PineInputValue } from "@dachart/shared/pine.js"
-import { type PineInputView } from "@dachart/shared/pine-input-view.js"
+import type { PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputView } from '@dachart/shared/pine-input-view.js'
 
 interface Props {
   inputs: readonly PineInputView[]
@@ -40,22 +40,22 @@ function valueOf(input: PineInputView): PineInputValue {
 
 function onNumber(input: PineInputView, event: Event): void {
   const raw = (event.target as HTMLInputElement).value
-  const parsed = input.type === "integer" ? Number.parseInt(raw, 10) : Number.parseFloat(raw)
+  const parsed = input.type === 'integer' ? Number.parseInt(raw, 10) : Number.parseFloat(raw)
   if (!Number.isNaN(parsed)) {
-    emit("change", input.id, parsed)
+    emit('change', input.id, parsed)
   }
 }
 
 function onText(input: PineInputView, event: Event): void {
-  emit("change", input.id, (event.target as HTMLInputElement | HTMLSelectElement).value)
+  emit('change', input.id, (event.target as HTMLInputElement | HTMLSelectElement).value)
 }
 
 function onBool(input: PineInputView, event: Event): void {
-  emit("change", input.id, (event.target as HTMLInputElement).checked)
+  emit('change', input.id, (event.target as HTMLInputElement).checked)
 }
 
 function isNumberInput(input: PineInputView): boolean {
-  return input.type === "integer" || input.type === "float"
+  return input.type === 'integer' || input.type === 'float'
 }
 </script>
 
@@ -99,7 +99,7 @@ function isNumberInput(input: PineInputView): boolean {
           :title="t('pine.inputs.sourceDefaultNote')"
           :data-testid="`input-${input.id}`"
         >
-          <option>{{ t("pine.inputs.asScripted") }}</option>
+          <option>{{ t('pine.inputs.asScripted') }}</option>
         </select>
         <input
           v-else-if="isNumberInput(input)"
@@ -123,7 +123,7 @@ function isNumberInput(input: PineInputView): boolean {
       </label>
     </div>
     <p v-if="props.inputs.length === 0" class="text-body text-muted">
-      {{ t("pine.inputs.noInputs") }}
+      {{ t('pine.inputs.noInputs') }}
     </p>
   </div>
 </template>

@@ -14,12 +14,12 @@
 // Fixtures use small synthetic series whose expected values are
 // computable by hand; every expectation below states its arithmetic.
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
-import { runPineScript } from "../packages/shared/src/pine-runner.js"
+import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { runPineScript } from '../packages/shared/src/pine-runner.js'
 
 const HOUR_MS = 3_600_000
 const START_MS = Date.UTC(2026, 0, 5, 0, 0, 0)
@@ -92,7 +92,7 @@ if bar_index == 2
   {
     // Audit #17: pyramiding = 0 (the default is 1 in the declaration
     // below) blocks the second entry while the first is open.
-    name: "pyramiding blocks a second entry while the first is open",
+    name: 'pyramiding blocks a second entry while the first is open',
     source: `//@version=5
 strategy("pyr", pyramiding = 1, initial_capital = 10000, default_qty_type = strategy.fixed, default_qty_value = 1)
 if bar_index == 0
@@ -104,13 +104,13 @@ plot(strategy.position_size, "pos")`,
     check: (result) => {
       expect(result.errors).toEqual([])
       // One contract throughout: B never adds to A.
-      expect(seriesValues(result, "pos")).toEqual([0, 1, 1, 1])
+      expect(seriesValues(result, 'pos')).toEqual([0, 1, 1, 1])
     },
   },
   {
     // Audit #22: in v5 a bool can be na and behaves three-valued —
     // na(b) is true, and b in a condition counts as false.
-    name: "v5 bool na is three-valued",
+    name: 'v5 bool na is three-valued',
     source: `//@version=5
 indicator("boolna")
 bool b = na
@@ -119,13 +119,13 @@ plot(na(b) ? 1 : 0, "isna")`,
     bars: rampBars(3),
     check: (result) => {
       expect(result.errors).toEqual([])
-      expect(seriesValues(result, "cond")).toEqual([0, 0, 0])
-      expect(seriesValues(result, "isna")).toEqual([1, 1, 1])
+      expect(seriesValues(result, 'cond')).toEqual([0, 0, 0])
+      expect(seriesValues(result, 'isna')).toEqual([1, 1, 1])
     },
   },
   {
     // Audit #22: the same script is a transpile error in v6.
-    name: "v6 rejects a bool na at transpile time",
+    name: 'v6 rejects a bool na at transpile time',
     source: `//@version=6
 indicator("boolna6")
 bool b = na
@@ -138,7 +138,7 @@ plot(b ? 1 : 0, "cond")`,
   {
     // Audit #23: with dynamic_requests off, a request inside a loop
     // is a compile error naming the rule.
-    name: "v5 dynamic_requests=false rejects a request inside a loop",
+    name: 'v5 dynamic_requests=false rejects a request inside a loop',
     source: `//@version=5
 indicator("dyn", dynamic_requests = false)
 s = 0.0
@@ -147,7 +147,7 @@ for i = 1 to 2
 plot(s, "s")`,
     bars: rampBars(3),
     check: (result) => {
-      expect(result.errors.some((error) => error.message.toLowerCase().includes("dynamic"))).toBe(
+      expect(result.errors.some((error) => error.message.toLowerCase().includes('dynamic'))).toBe(
         true,
       )
     },
@@ -156,7 +156,7 @@ plot(s, "s")`,
     // Audit #24: the drawing garbage collector reproduces TV's
     // measured sawtooth — pile up to cap + 5, cut back to the cap —
     // so 60 labels at the default cap of 50 leave 54 standing.
-    name: "drawing GC sawtooth leaves cap + 4 after 60 labels at cap 50",
+    name: 'drawing GC sawtooth leaves cap + 4 after 60 labels at cap 50',
     source: `//@version=5
 indicator("draw")
 if bar_index == 9
@@ -171,14 +171,14 @@ plot(close, "c")`,
   },
 ]
 
-describe("pine parity fixtures", () => {
+describe('pine parity fixtures', () => {
   for (const fixture of FIXTURES) {
     it(fixture.name, () => {
       const result = runPineScript({
         protocolVersion: PINE_PROTOCOL_VERSION,
         source: fixture.source,
-        symbol: "BTCUSDT",
-        timeframe: "60",
+        symbol: 'BTCUSDT',
+        timeframe: '60',
         candles: fixture.bars,
         inputs: {},
       })

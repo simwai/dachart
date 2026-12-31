@@ -12,7 +12,7 @@
 // merged list's cap otherwise fills with cross-exchange fuzzy copies
 // of crypto pairs and the one name hit — contributed last by the
 // remote name source — is sliced off before it can surface.
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
 
 export type SymbolMatchTier = 0 | 1 | 2 | 3
 
@@ -28,10 +28,10 @@ export const UNRANKED_TIER = 4
 export const NAME_EXACT_TIER = -2
 export const NAME_PREFIX_TIER = -1
 
-const QUOTE_SUFFIXES: readonly string[] = ["USDT", "USDC", "USD"]
+const QUOTE_SUFFIXES: readonly string[] = ['USDT', 'USDC', 'USD']
 
 export function searchableForm(value: string): string {
-  return value.toUpperCase().replace(/[^A-Z0-9]/g, "")
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, '')
 }
 
 function baseForm(symbolId: string): string {
@@ -162,21 +162,21 @@ export function symbolMatchTier(query: string, symbolId: string): SymbolMatchTie
 // and "Apple" are the same name. Content words never strip — a
 // "Bitcoin Trust" is not the name "Bitcoin".
 const LEGAL_FORM_SUFFIXES: ReadonlySet<string> = new Set([
-  "INC",
-  "CORP",
-  "CORPORATION",
-  "CO",
-  "COMPANY",
-  "LTD",
-  "LLC",
-  "LLP",
-  "PLC",
-  "AG",
-  "SA",
-  "NV",
-  "BV",
-  "SE",
-  "PTY",
+  'INC',
+  'CORP',
+  'CORPORATION',
+  'CO',
+  'COMPANY',
+  'LTD',
+  'LLC',
+  'LLP',
+  'PLC',
+  'AG',
+  'SA',
+  'NV',
+  'BV',
+  'SE',
+  'PTY',
 ])
 
 function nameTokens(value: string): string[] {
@@ -203,7 +203,7 @@ function nameTokens(value: string): string[] {
 // because a within-token prefix would promote names the query only
 // starts to spell.
 export function nameMatchTier(query: string, label: string): 0 | 1 | undefined {
-  if (label.includes("/")) {
+  if (label.includes('/')) {
     return undefined
   }
   const needle = nameTokens(query)

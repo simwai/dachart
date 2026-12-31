@@ -8,17 +8,19 @@
 // the simplified DCF stands beside the score with its assumptions in
 // a named config object -- it is never counted into the total and
 // never called a fair value.
+
 import type {
   AnalystConsensusLabel,
   StockScoreDimensionKey,
   StockScoreValueFormat,
-} from "./api-types.js"
-import { type AnalystConsensusResult } from "./analyst-consensus-result.js"
-import { type ModelValueResult } from "./model-value-result.js"
-import { type StockScoreCheckResult } from "./stock-score-check-result.js"
-import { type StockScoreDimensionResult } from "./stock-score-dimension-result.js"
-import { type StockScoreInputs } from "./stock-score-inputs.js"
-import { type StockScoreResult } from "./stock-score-result.js"
+} from './api-types.js'
+import { type AnalystConsensusResult } from './analyst-consensus-result.js'
+import { type ModelValueResult } from './model-value-result.js'
+import { type StockScoreCheckResult } from './stock-score-check-result.js'
+import { type StockScoreDimensionResult } from './stock-score-dimension-result.js'
+import { type StockScoreInputs } from './stock-score-inputs.js'
+import { type StockScoreResult } from './stock-score-result.js'
+import { type StockScoreComputation } from './stock-score-computation.js'
 
 /** The opinion count below which the consensus is too thin to show. */
 export const ANALYST_MIN_OPINIONS = 5
@@ -72,41 +74,41 @@ const VALUATION_CHECKS: readonly CheckDefinition[] = [
   // has no earnings to price), so the check does not run -- the same
   // treatment the SPEC gives the exploded PEG band.
   check(
-    "peTrailing",
-    "multiple",
+    'peTrailing',
+    'multiple',
     (i) => positive(i.trailingPe),
     (o) => o.value < 20,
   ),
   check(
-    "peForward",
-    "multiple",
+    'peForward',
+    'multiple',
     (i) => positive(i.forwardPe),
     (o) => o.value < 20,
   ),
   // PEG is only meaningful inside a sane band; outside it the check
   // is "no data", never a fail (NESN.SW reports 34.68).
   check(
-    "peg",
-    "multiple",
+    'peg',
+    'multiple',
     (i) =>
       i.pegRatio !== null && i.pegRatio > 0 && i.pegRatio <= 5 ? { value: i.pegRatio } : undefined,
     (o) => o.value <= 1,
   ),
   check(
-    "priceToSales",
-    "multiple",
+    'priceToSales',
+    'multiple',
     (i) => positive(i.priceToSales),
     (o) => o.value < 3,
   ),
   check(
-    "evEbitda",
-    "multiple",
+    'evEbitda',
+    'multiple',
     (i) => positive(i.enterpriseToEbitda),
     (o) => o.value < 12,
   ),
   check(
-    "priceToBook",
-    "multiple",
+    'priceToBook',
+    'multiple',
     (i) => positive(i.priceToBook),
     (o) => o.value < 3,
   ),
@@ -114,44 +116,44 @@ const VALUATION_CHECKS: readonly CheckDefinition[] = [
 
 const GROWTH_CHECKS: readonly CheckDefinition[] = [
   check(
-    "revenueGrowthPositive",
-    "percentSigned",
+    'revenueGrowthPositive',
+    'percentSigned',
     (i) => present(i.revenueGrowth),
     (o) => o.value > 0,
   ),
   check(
-    "revenueGrowthStrong",
-    "percentSigned",
+    'revenueGrowthStrong',
+    'percentSigned',
     (i) => present(i.revenueGrowth),
     (o) => o.value > 0.1,
   ),
   check(
-    "earningsGrowthPositive",
-    "percentSigned",
+    'earningsGrowthPositive',
+    'percentSigned',
     (i) => present(i.earningsGrowth),
     (o) => o.value > 0,
   ),
   check(
-    "earningsGrowthStrong",
-    "percentSigned",
+    'earningsGrowthStrong',
+    'percentSigned',
     (i) => present(i.earningsGrowth),
     (o) => o.value > 0.1,
   ),
   check(
-    "forwardEpsGrowth",
-    "perShare",
+    'forwardEpsGrowth',
+    'perShare',
     (i) =>
       i.epsForward !== null && i.epsTtm !== null
-        ? { value: i.epsForward, reference: i.epsTtm, referenceFormat: "perShare" }
+        ? { value: i.epsForward, reference: i.epsTtm, referenceFormat: 'perShare' }
         : undefined,
     (o) => o.reference !== undefined && o.value > o.reference,
   ),
   check(
-    "growthConsistent",
-    "percentSigned",
+    'growthConsistent',
+    'percentSigned',
     (i) =>
       i.earningsGrowth !== null && i.revenueGrowth !== null
-        ? { value: i.earningsGrowth, reference: i.revenueGrowth, referenceFormat: "percentSigned" }
+        ? { value: i.earningsGrowth, reference: i.revenueGrowth, referenceFormat: 'percentSigned' }
         : undefined,
     (o) => o.reference !== undefined && o.value > 0 === o.reference > 0,
   ),
@@ -159,32 +161,32 @@ const GROWTH_CHECKS: readonly CheckDefinition[] = [
 
 const HEALTH_CHECKS: readonly CheckDefinition[] = [
   check(
-    "debtToEquityLow",
-    "ratio",
+    'debtToEquityLow',
+    'ratio',
     (i) => present(i.debtToEquity),
     (o) => o.value < 1,
   ),
   check(
-    "debtToEquityModerate",
-    "ratio",
+    'debtToEquityModerate',
+    'ratio',
     (i) => present(i.debtToEquity),
     (o) => o.value < 2,
   ),
   check(
-    "currentRatio",
-    "ratio",
+    'currentRatio',
+    'ratio',
     (i) => present(i.currentRatio),
     (o) => o.value >= 1,
   ),
   check(
-    "quickRatio",
-    "ratio",
+    'quickRatio',
+    'ratio',
     (i) => present(i.quickRatio),
     (o) => o.value >= 0.8,
   ),
   check(
-    "cashCoverage",
-    "percent",
+    'cashCoverage',
+    'percent',
     (i) =>
       i.totalCash !== null && i.totalDebt !== null && i.totalDebt > 0
         ? { value: i.totalCash / i.totalDebt }
@@ -192,8 +194,8 @@ const HEALTH_CHECKS: readonly CheckDefinition[] = [
     (o) => o.value >= 0.25,
   ),
   check(
-    "fcfPositive",
-    "amount",
+    'fcfPositive',
+    'amount',
     (i) => present(i.freeCashflow),
     (o) => o.value > 0,
   ),
@@ -201,38 +203,38 @@ const HEALTH_CHECKS: readonly CheckDefinition[] = [
 
 const PROFITABILITY_CHECKS: readonly CheckDefinition[] = [
   check(
-    "roeTen",
-    "percent",
+    'roeTen',
+    'percent',
     (i) => present(i.returnOnEquity),
     (o) => o.value > 0.1,
   ),
   check(
-    "roeTwenty",
-    "percent",
+    'roeTwenty',
+    'percent',
     (i) => present(i.returnOnEquity),
     (o) => o.value > 0.2,
   ),
   check(
-    "roa",
-    "percent",
+    'roa',
+    'percent',
     (i) => present(i.returnOnAssets),
     (o) => o.value > 0.05,
   ),
   check(
-    "operatingMargin",
-    "percent",
+    'operatingMargin',
+    'percent',
     (i) => present(i.operatingMargins),
     (o) => o.value > 0.1,
   ),
   check(
-    "netMargin",
-    "percent",
+    'netMargin',
+    'percent',
     (i) => present(i.profitMargins),
     (o) => o.value > 0.1,
   ),
   check(
-    "fcfMargin",
-    "percent",
+    'fcfMargin',
+    'percent',
     (i) =>
       i.freeCashflow !== null && i.totalRevenue !== null && i.totalRevenue > 0
         ? { value: i.freeCashflow / i.totalRevenue }
@@ -243,32 +245,32 @@ const PROFITABILITY_CHECKS: readonly CheckDefinition[] = [
 
 const DIVIDEND_CHECKS: readonly CheckDefinition[] = [
   check(
-    "yieldOne",
-    "percent",
+    'yieldOne',
+    'percent',
     (i) => present(i.dividendYield),
     (o) => o.value >= 0.01,
   ),
   check(
-    "yieldThree",
-    "percent",
+    'yieldThree',
+    'percent',
     (i) => present(i.dividendYield),
     (o) => o.value >= 0.03,
   ),
   check(
-    "payoutSixty",
-    "percent",
+    'payoutSixty',
+    'percent',
     (i) => present(i.payoutRatio),
     (o) => o.value <= 0.6,
   ),
   check(
-    "payoutEightyFive",
-    "percent",
+    'payoutEightyFive',
+    'percent',
     (i) => present(i.payoutRatio),
     (o) => o.value <= 0.85,
   ),
   check(
-    "payoutFcfCovered",
-    "amount",
+    'payoutFcfCovered',
+    'amount',
     (i) =>
       i.payoutRatio !== null &&
       i.epsTtm !== null &&
@@ -279,17 +281,17 @@ const DIVIDEND_CHECKS: readonly CheckDefinition[] = [
         ? {
             value: i.payoutRatio * i.epsTtm * i.sharesOutstanding,
             reference: i.freeCashflow,
-            referenceFormat: "amount",
+            referenceFormat: 'amount',
           }
         : undefined,
     (o) => o.reference !== undefined && o.value <= o.reference,
   ),
   check(
-    "sustainableYield",
-    "percent",
+    'sustainableYield',
+    'percent',
     (i) =>
       i.dividendYield !== null && i.payoutRatio !== null
-        ? { value: i.dividendYield, reference: i.payoutRatio, referenceFormat: "percent" }
+        ? { value: i.dividendYield, reference: i.payoutRatio, referenceFormat: 'percent' }
         : undefined,
     (o) => o.value >= 0.01 && o.reference !== undefined && o.reference <= 0.85,
   ),
@@ -304,11 +306,11 @@ const DIMENSION_CHECKS: Readonly<Record<StockScoreDimensionKey, readonly CheckDe
 }
 
 const DIMENSION_ORDER: readonly StockScoreDimensionKey[] = [
-  "valuation",
-  "growth",
-  "health",
-  "profitability",
-  "dividend",
+  'valuation',
+  'growth',
+  'health',
+  'profitability',
+  'dividend',
 ]
 
 function runDimension(
@@ -319,8 +321,8 @@ function runDimension(
   // policy is not a quality defect, so the dimension leaves the
   // aggregate instead of dragging it (the SPEC's deliberate
   // difference from Simply Wall St's 0/6).
-  if (key === "dividend" && (inputs.dividendRate === null || inputs.dividendRate <= 0)) {
-    return { key, state: "noDividend", passed: 0, run: 0, checks: [], note: null }
+  if (key === 'dividend' && (inputs.dividendRate === null || inputs.dividendRate <= 0)) {
+    return { key, state: 'noDividend', passed: 0, run: 0, checks: [], note: null }
   }
   const checks: StockScoreCheckResult[] = []
   for (const definition of DIMENSION_CHECKS[key]) {
@@ -338,18 +340,18 @@ function runDimension(
     })
   }
   const note =
-    key === "health" && inputs.sector === "Financial Services"
-      ? "financialSector"
-      : key === "profitability" &&
+    key === 'health' && inputs.sector === 'Financial Services'
+      ? 'financialSector'
+      : key === 'profitability' &&
           inputs.returnOnEquity !== null &&
           inputs.returnOnEquity > 1 &&
           inputs.priceToBook !== null &&
           inputs.priceToBook > 20
-        ? "roeDistorted"
+        ? 'roeDistorted'
         : null
   return {
     key,
-    state: checks.length === 0 ? "noData" : "scored",
+    state: checks.length === 0 ? 'noData' : 'scored',
     passed: checks.filter((entry) => entry.passed).length,
     run: checks.length,
     checks,
@@ -359,18 +361,18 @@ function runDimension(
 
 function consensusLabel(mean: number): AnalystConsensusLabel {
   if (mean <= 1.5) {
-    return "strongBuy"
+    return 'strongBuy'
   }
   if (mean <= 2.5) {
-    return "buy"
+    return 'buy'
   }
   if (mean <= 3.5) {
-    return "hold"
+    return 'hold'
   }
   if (mean <= 4.5) {
-    return "underperform"
+    return 'underperform'
   }
-  return "sell"
+  return 'sell'
 }
 
 function computeAnalyst(inputs: StockScoreInputs): AnalystConsensusResult | null {
@@ -434,12 +436,6 @@ function computeModelValue(inputs: StockScoreInputs): ModelValueResult | null {
   }
 }
 
-export interface StockScoreComputation {
-  readonly score: StockScoreResult | null
-  readonly analyst: AnalystConsensusResult | null
-  readonly modelValue: ModelValueResult | null
-}
-
 export function computeStockScore(inputs: StockScoreInputs): StockScoreComputation {
   const analyst = computeAnalyst(inputs)
   const modelValue = computeModelValue(inputs)
@@ -449,7 +445,7 @@ export function computeStockScore(inputs: StockScoreInputs): StockScoreComputati
     return { score: null, analyst, modelValue }
   }
   const dimensions = DIMENSION_ORDER.map((key) => runDimension(key, inputs))
-  const scored = dimensions.filter((dimension) => dimension.state === "scored")
+  const scored = dimensions.filter((dimension) => dimension.state === 'scored')
   const passed = scored.reduce((sum, dimension) => sum + dimension.passed, 0)
   const run = scored.reduce((sum, dimension) => sum + dimension.run, 0)
   const score: StockScoreResult | null =

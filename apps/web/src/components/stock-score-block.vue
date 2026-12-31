@@ -6,19 +6,19 @@
 // config object the engine calculates with. It renders nothing for
 // symbols without financial data -- a score-shaped hole is better
 // than a fabricated score.
-import { computed, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
-import { PhCaretDown } from "@phosphor-icons/vue"
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { PhCaretDown } from '@phosphor-icons/vue'
 
-import { type StockScoreDimensionResult } from "@dachart/shared/stock-score-dimension-result.js"
-import type { CandleSource } from "@dachart/shared/candle.js"
-import { MODEL_VALUE_ASSUMPTIONS } from "@dachart/shared/stock-score.js"
-import { fundamentalsApplies } from "../fundamentals"
-import { dimensionFill, formatCheckNumbers, formatScoreValue } from "../stock-score"
-import { formatIsoMinute } from "../time-format"
-import { useAuthStore } from "../stores/auth-store"
-import { useStockScoreStore } from "../stores/stock-score-store"
-import StockScoreSnowflake from "./stock-score-snowflake.vue"
+import { type StockScoreDimensionResult } from '@dachart/shared/stock-score-dimension-result.js'
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+import { MODEL_VALUE_ASSUMPTIONS } from '@dachart/shared/stock-score.js'
+import { fundamentalsApplies } from '../fundamentals'
+import { dimensionFill, formatCheckNumbers, formatScoreValue } from '../stock-score'
+import { formatIsoMinute } from '../time-format'
+import { useAuthStore } from '../stores/auth-store'
+import { useStockScoreStore } from '../stores/stock-score-store'
+import StockScoreSnowflake from './stock-score-snowflake.vue'
 
 interface Props {
   symbolId: string | undefined
@@ -46,7 +46,7 @@ const _visible = computed(
 const _fetchedLabel = computed(() =>
   _data.value === undefined
     ? undefined
-    : t("stockScore.sourceNote", {
+    : t('stockScore.sourceNote', {
         time: `${formatIsoMinute(Date.parse(_data.value.fetchedAt))} UTC`,
       }),
 )
@@ -64,11 +64,11 @@ function _toggleDimension(key: string): void {
 }
 
 function _dimensionNote(dimension: StockScoreDimensionResult): string | undefined {
-  if (dimension.note === "financialSector") {
-    return t("stockScore.financialSectorNote")
+  if (dimension.note === 'financialSector') {
+    return t('stockScore.financialSectorNote')
   }
-  if (dimension.note === "roeDistorted") {
-    return t("stockScore.roeDistortedNote")
+  if (dimension.note === 'roeDistorted') {
+    return t('stockScore.roeDistortedNote')
   }
   return undefined
 }
@@ -79,8 +79,8 @@ const _modelRelation = computed(() => {
     return undefined
   }
   return model.difference < 0
-    ? t("stockScore.modelAbove", { pct: formatScoreValue(-model.difference, "percent") })
-    : t("stockScore.modelBelow", { pct: formatScoreValue(model.difference, "percent") })
+    ? t('stockScore.modelAbove', { pct: formatScoreValue(-model.difference, 'percent') })
+    : t('stockScore.modelBelow', { pct: formatScoreValue(model.difference, 'percent') })
 })
 
 const _modelAssumptions = computed(() => {
@@ -88,12 +88,12 @@ const _modelAssumptions = computed(() => {
   if (model === null || model.fcfPerShare === null || model.growthRate === null) {
     return undefined
   }
-  return t("stockScore.modelAssumptions", {
-    fcf: formatScoreValue(model.fcfPerShare, "perShare"),
-    growth: formatScoreValue(model.growthRate, "percentSigned"),
+  return t('stockScore.modelAssumptions', {
+    fcf: formatScoreValue(model.fcfPerShare, 'perShare'),
+    growth: formatScoreValue(model.growthRate, 'percentSigned'),
     years: MODEL_VALUE_ASSUMPTIONS.years,
-    discount: formatScoreValue(MODEL_VALUE_ASSUMPTIONS.discountRate, "percent"),
-    terminal: formatScoreValue(MODEL_VALUE_ASSUMPTIONS.terminalGrowth, "percent"),
+    discount: formatScoreValue(MODEL_VALUE_ASSUMPTIONS.discountRate, 'percent'),
+    terminal: formatScoreValue(MODEL_VALUE_ASSUMPTIONS.terminalGrowth, 'percent'),
   })
 })
 
@@ -110,10 +110,10 @@ watch(
 </script>
 
 <template>
-  <p v-if="_failed" class="py-1 text-label text-muted">{{ t("stockScore.unavailable") }}</p>
+  <p v-if="_failed" class="py-1 text-label text-muted">{{ t('stockScore.unavailable') }}</p>
   <div v-else-if="_visible" class="flex flex-col gap-1 border-t border-border pt-2">
     <header class="flex items-baseline gap-1.5">
-      <h4 class="text-body font-semibold tracking-label">{{ t("stockScore.title") }}</h4>
+      <h4 class="text-body font-semibold tracking-label">{{ t('stockScore.title') }}</h4>
     </header>
 
     <StockScoreSnowflake v-if="_score" :score="_score" />
@@ -152,11 +152,11 @@ watch(
               {{ t(`stockScore.dimensions.${dimension.key}`) }}
             </span>
             <span class="text-label text-muted">
-              {{ dimension.state === "noDividend" ? "" : t("stockScore.noData") }}
+              {{ dimension.state === 'noDividend' ? '' : t('stockScore.noData') }}
             </span>
           </div>
           <p v-if="dimension.state === 'noDividend'" class="pt-0.5 text-caption text-muted">
-            {{ t("stockScore.noDividend") }}
+            {{ t('stockScore.noDividend') }}
           </p>
           <template v-if="dimension.state === 'scored' && _expanded.has(dimension.key)">
             <ul class="flex flex-col pt-0.5">
@@ -169,7 +169,7 @@ watch(
                   {{
                     t(`stockScore.checks.${checkResult.key}`, {
                       value: formatCheckNumbers(checkResult).value,
-                      reference: formatCheckNumbers(checkResult).reference ?? "",
+                      reference: formatCheckNumbers(checkResult).reference ?? '',
                     })
                   }}
                 </span>
@@ -178,7 +178,7 @@ watch(
                   :class="checkResult.passed ? 'text-accent' : 'text-muted'"
                   aria-hidden="true"
                 >
-                  {{ checkResult.passed ? "✓" : "✗" }}
+                  {{ checkResult.passed ? '✓' : '✗' }}
                 </span>
               </li>
             </ul>
@@ -186,7 +186,7 @@ watch(
               {{ _dimensionNote(dimension) }}
             </p>
             <p v-if="dimension.key === 'valuation'" class="pt-0.5 text-caption text-muted">
-              {{ t("stockScore.valuationNote") }}
+              {{ t('stockScore.valuationNote') }}
             </p>
           </template>
         </div>
@@ -194,25 +194,25 @@ watch(
     </div>
 
     <div v-if="_analyst" class="flex flex-col gap-0.5 pt-1">
-      <h5 class="text-label font-semibold tracking-label">{{ t("stockScore.analystTitle") }}</h5>
+      <h5 class="text-label font-semibold tracking-label">{{ t('stockScore.analystTitle') }}</h5>
       <p v-if="_analyst.gated" class="text-label text-muted">
-        {{ t("stockScore.analystGated", { count: _analyst.opinions ?? "–" }) }}
+        {{ t('stockScore.analystGated', { count: _analyst.opinions ?? '–' }) }}
       </p>
       <template v-else>
         <p class="text-label text-fg">
           <template v-if="_analyst.label">
             {{ t(`stockScore.analystLabels.${_analyst.label}`) }} ·
           </template>
-          {{ t("stockScore.analystOpinions", { count: _analyst.opinions ?? "–" }) }}
+          {{ t('stockScore.analystOpinions', { count: _analyst.opinions ?? '–' }) }}
         </p>
         <p v-if="_analyst.strongBuy !== null" class="numeric text-caption text-muted">
           {{
-            t("stockScore.analystCounts", {
-              strongBuy: _analyst.strongBuy ?? "–",
-              buy: _analyst.buy ?? "–",
-              hold: _analyst.hold ?? "–",
-              sell: _analyst.sell ?? "–",
-              strongSell: _analyst.strongSell ?? "–",
+            t('stockScore.analystCounts', {
+              strongBuy: _analyst.strongBuy ?? '–',
+              buy: _analyst.buy ?? '–',
+              hold: _analyst.hold ?? '–',
+              sell: _analyst.sell ?? '–',
+              strongSell: _analyst.strongSell ?? '–',
             })
           }}
         </p>
@@ -221,27 +221,27 @@ watch(
           class="numeric text-label text-fg"
         >
           {{
-            t("stockScore.analystTarget", {
-              target: formatScoreValue(_analyst.targetMeanPrice, "perShare"),
-              upside: formatScoreValue(_analyst.targetUpside, "percentSigned"),
+            t('stockScore.analystTarget', {
+              target: formatScoreValue(_analyst.targetMeanPrice, 'perShare'),
+              upside: formatScoreValue(_analyst.targetUpside, 'percentSigned'),
             })
           }}
         </p>
-        <p class="text-caption text-muted">{{ t("stockScore.analystCaveat") }}</p>
+        <p class="text-caption text-muted">{{ t('stockScore.analystCaveat') }}</p>
       </template>
     </div>
 
     <div v-if="_modelValue" class="flex flex-col gap-0.5 pt-1">
-      <h5 class="text-label font-semibold tracking-label">{{ t("stockScore.modelTitle") }}</h5>
+      <h5 class="text-label font-semibold tracking-label">{{ t('stockScore.modelTitle') }}</h5>
       <p v-if="_modelValue.negativeFcf" class="text-label text-muted">
-        {{ t("stockScore.modelNegativeFcf") }}
+        {{ t('stockScore.modelNegativeFcf') }}
       </p>
       <template v-else-if="_modelValue.valuePerShare !== null">
         <p class="numeric text-label text-fg">
           {{
-            t("stockScore.modelLine", {
-              value: formatScoreValue(_modelValue.valuePerShare, "perShare"),
-              currency: _data?.currency ?? "",
+            t('stockScore.modelLine', {
+              value: formatScoreValue(_modelValue.valuePerShare, 'perShare'),
+              currency: _data?.currency ?? '',
             })
           }}
         </p>
@@ -250,7 +250,7 @@ watch(
       </template>
     </div>
 
-    <p class="pt-1 text-caption text-muted">{{ t("stockScore.disclaimer") }}</p>
+    <p class="pt-1 text-caption text-muted">{{ t('stockScore.disclaimer') }}</p>
     <p v-if="_fetchedLabel" class="text-caption text-muted">{{ _fetchedLabel }}</p>
   </div>
 </template>

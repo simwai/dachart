@@ -1,30 +1,30 @@
-import { readFileSync } from "node:fs"
+import { readFileSync } from 'node:fs'
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import deTester from "../apps/web/src/i18n/locales/de/tester"
-import enTester from "../apps/web/src/i18n/locales/en/tester"
+import deTester from '../apps/web/src/i18n/locales/de/tester'
+import enTester from '../apps/web/src/i18n/locales/en/tester'
 
 // Every tester.wfo.* key the panel and the export reference must
 // resolve in both locales: a missing key renders as the raw key in
 // the UI, which is exactly the kind of gap that only shows up on a
 // phone screenshot after shipping.
 function flatten(value: unknown, prefix: string, out: Set<string>): void {
-  if (typeof value === "string") {
+  if (typeof value === 'string') {
     out.add(prefix)
     return
   }
-  if (value !== null && typeof value === "object") {
+  if (value !== null && typeof value === 'object') {
     for (const [key, entry] of Object.entries(value)) {
-      flatten(entry, prefix === "" ? key : `${prefix}.${key}`, out)
+      flatten(entry, prefix === '' ? key : `${prefix}.${key}`, out)
     }
   }
 }
 
 function usedWfoKeys(): string[] {
   const keys = new Set<string>()
-  for (const path of ["apps/web/src/components/wfo-panel.vue", "apps/web/src/pine/wfo-export.ts"]) {
-    const raw = readFileSync(path, "utf8")
+  for (const path of ['apps/web/src/components/wfo-panel.vue', 'apps/web/src/pine/wfo-export.ts']) {
+    const raw = readFileSync(path, 'utf8')
     // Template-literal keys like `tester.wfo.cadence.${cadence}` are
     // covered by asserting one concrete member of the group; the raw
     // prefix itself is not a leaf key.
@@ -33,9 +33,9 @@ function usedWfoKeys(): string[] {
       keys.add(`${match[1] as string}.month`)
       keys.add(`${match[1] as string}.quarter`)
     }
-    const source = raw.replace(/tester\.wfo\.[a-zA-Z0-9]*\.\$\{[^}]*\}/g, "")
+    const source = raw.replace(/tester\.wfo\.[a-zA-Z0-9]*\.\$\{[^}]*\}/g, '')
     for (const match of source.matchAll(/tester\.wfo\.([a-zA-Z][a-zA-Z0-9.]*)/g)) {
-      keys.add((match[1] as string).replace(/\.$/, ""))
+      keys.add((match[1] as string).replace(/\.$/, ''))
     }
   }
   // Concatenated keys ("tester.wfo.cadence." + value) capture the
@@ -46,12 +46,12 @@ function usedWfoKeys(): string[] {
   )
 }
 
-describe("wfo locale coverage", () => {
-  it("resolves every referenced key in English and German", () => {
+describe('wfo locale coverage', () => {
+  it('resolves every referenced key in English and German', () => {
     const en = new Set<string>()
     const de = new Set<string>()
-    flatten((enTester as { wfo: unknown }).wfo, "", en)
-    flatten((deTester as { wfo: unknown }).wfo, "", de)
+    flatten((enTester as { wfo: unknown }).wfo, '', en)
+    flatten((deTester as { wfo: unknown }).wfo, '', de)
     const missing: string[] = []
     for (const key of usedWfoKeys()) {
       if (!en.has(key)) {

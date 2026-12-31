@@ -1,5 +1,5 @@
-import { type TesterStrategyMenuItem } from "./tester-strategy-menu-item.js"
-import { type TesterStrategyOption } from "./tester-strategy-option.js"
+import { type TesterStrategyMenuItem } from './tester-strategy-menu-item.js'
+import { type TesterStrategyOption } from './tester-strategy-option.js'
 
 export interface TesterStrategyMenuModel {
   readonly items: readonly TesterStrategyMenuItem[]

@@ -1,21 +1,21 @@
-import { err, ok, type Result } from "super-result"
-import { beforeAll, describe, expect, it } from "vitest"
+import { err, ok, type Result } from 'super-result'
+import { beforeAll, describe, expect, it } from 'vitest'
 
-import type { Candle } from "../packages/shared/src/candle.js"
-import { MAX_ACTIVE_SCRIPT_ALERTS } from "../packages/shared/src/alert.js"
-import { ScriptAlertEvaluator } from "../apps/server/src/data/script-alert-evaluator.js"
-import { ScriptAlertRunner } from "../apps/server/src/data/script-alert-runner.js"
+import type { Candle } from '../packages/shared/src/candle.js'
+import { MAX_ACTIVE_SCRIPT_ALERTS } from '../packages/shared/src/alert.js'
+import { ScriptAlertEvaluator } from '../apps/server/src/data/script-alert-evaluator.js'
+import { ScriptAlertRunner } from '../apps/server/src/data/script-alert-runner.js'
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../apps/server/src/db/client.js"
-import { UserEntity } from "../apps/server/src/db/user-entity.js"
-import { ScriptAlertService } from "../apps/server/src/workspace/script-alert-service.js"
-import { ScriptService } from "../apps/server/src/workspace/script-service.js"
-import { type ScriptRecord } from "../apps/server/src/workspace/script-record.js"
-import { type PageRequest } from "../apps/server/src/workspace/page-request.js"
+} from '../apps/server/src/db/client.js'
+import { UserEntity } from '../apps/server/src/db/user-entity.js'
+import { ScriptAlertService } from '../apps/server/src/workspace/script-alert-service.js'
+import { ScriptService } from '../apps/server/src/workspace/script-service.js'
+import { type ScriptRecord } from '../apps/server/src/workspace/script-record.js'
+import { type PageRequest } from '../apps/server/src/workspace/page-request.js'
 
 const HOUR_MS = 3_600_000
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
@@ -40,9 +40,9 @@ function candle(timeMs: number, close: number): Candle {
     low: close - 1,
     close,
     volume: 10,
-    symbolId: "BTCUSDT",
-    timeframe: "1h",
-    source: "bybit",
+    symbolId: 'BTCUSDT',
+    timeframe: '1h',
+    source: 'bybit',
   }
 }
 
@@ -54,11 +54,11 @@ class StubCandleSource {
   }
 
   cryptoHistory(): Promise<Result<readonly Candle[], Error>> {
-    return Promise.resolve(this._series ? ok(this._series) : err(new Error("no series stubbed")))
+    return Promise.resolve(this._series ? ok(this._series) : err(new Error('no series stubbed')))
   }
 }
 
-describe("ScriptAlertService and ScriptAlertEvaluator", () => {
+describe('ScriptAlertService and ScriptAlertEvaluator', () => {
   let db: Database
   let scripts: ScriptService
   let alerts: ScriptAlertService
@@ -71,7 +71,7 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
   let evalScript: ScriptRecord
 
   beforeAll(async () => {
-    db = createDatabase(":memory:")
+    db = createDatabase(':memory:')
     await migrateDatabase(db)
     scripts = new ScriptService(db)
     source = new StubCandleSource()
@@ -83,76 +83,76 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
     const users = db.getRepository(UserEntity)
     const inserted = await users.save([
       users.create({
-        email: "script-alerts@example.com",
-        passwordHash: "x",
+        email: 'script-alerts@example.com',
+        passwordHash: 'x',
         createdAt: now,
         updatedAt: now,
       }),
       users.create({
-        email: "script-alerts-other@example.com",
-        passwordHash: "x",
+        email: 'script-alerts-other@example.com',
+        passwordHash: 'x',
         createdAt: now,
         updatedAt: now,
       }),
     ])
     userId = inserted[0]?.id ?? 0
     otherUserId = inserted[1]?.id ?? 0
-    const signal = await scripts.create(userId, "Signal", SIGNAL_SCRIPT)
-    const plain = await scripts.create(userId, "Plain", PLAIN_SCRIPT)
-    const evalOwned = await scripts.create(otherUserId, "Eval Signal", SIGNAL_SCRIPT)
+    const signal = await scripts.create(userId, 'Signal', SIGNAL_SCRIPT)
+    const plain = await scripts.create(userId, 'Plain', PLAIN_SCRIPT)
+    const evalOwned = await scripts.create(otherUserId, 'Eval Signal', SIGNAL_SCRIPT)
     if (!signal.ok || !plain.ok || !evalOwned.ok) {
-      throw new Error("script setup failed")
+      throw new Error('script setup failed')
     }
     signalScript = signal.value
     plainScript = plain.value
     evalScript = evalOwned.value
   })
 
-  it("enumerates the alertconditions a script declares", async () => {
-    const conditions = await alerts.enumerateConditions(userId, signalScript.id, "BTCUSDT", "1h")
+  it('enumerates the alertconditions a script declares', async () => {
+    const conditions = await alerts.enumerateConditions(userId, signalScript.id, 'BTCUSDT', '1h')
     expect(conditions.ok).toBe(true)
     if (!conditions.ok) {
       return
     }
-    expect(conditions.value.map((condition) => condition.title)).toEqual(["Above 100", "Below 90"])
+    expect(conditions.value.map((condition) => condition.title)).toEqual(['Above 100', 'Below 90'])
   })
 
-  it("rejects a script that declares no alertcondition", async () => {
+  it('rejects a script that declares no alertcondition', async () => {
     const created = await alerts.create(userId, {
       scriptId: plainScript.id,
-      symbolId: "BTCUSDT",
-      timeframe: "1h",
-      conditionTitle: "Anything",
+      symbolId: 'BTCUSDT',
+      timeframe: '1h',
+      conditionTitle: 'Anything',
     })
     expect(created.ok).toBe(false)
     if (created.ok) {
       return
     }
     expect(created.error.status).toBe(400)
-    expect(created.error.title).toBe("No Alert Conditions")
+    expect(created.error.title).toBe('No Alert Conditions')
   })
 
-  it("rejects a condition title the script does not declare", async () => {
+  it('rejects a condition title the script does not declare', async () => {
     const created = await alerts.create(userId, {
       scriptId: signalScript.id,
-      symbolId: "BTCUSDT",
-      timeframe: "1h",
-      conditionTitle: "Not Declared",
+      symbolId: 'BTCUSDT',
+      timeframe: '1h',
+      conditionTitle: 'Not Declared',
     })
     expect(created.ok).toBe(false)
     if (created.ok) {
       return
     }
     expect(created.error.status).toBe(400)
-    expect(created.error.title).toBe("Unknown Alert Condition")
+    expect(created.error.title).toBe('Unknown Alert Condition')
   })
 
-  it("does not let another user alert on a script they do not own", async () => {
+  it('does not let another user alert on a script they do not own', async () => {
     const created = await alerts.create(otherUserId, {
       scriptId: signalScript.id,
-      symbolId: "BTCUSDT",
-      timeframe: "1h",
-      conditionTitle: "Above 100",
+      symbolId: 'BTCUSDT',
+      timeframe: '1h',
+      conditionTitle: 'Above 100',
     })
     expect(created.ok).toBe(false)
     if (created.ok) {
@@ -163,14 +163,14 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
 
   // Filling the cap costs one real script run per create (condition
   // enumeration), so this test needs far more than the default timeout.
-  it("caps active script alerts at the limit and frees the slot on pause", async () => {
+  it('caps active script alerts at the limit and frees the slot on pause', async () => {
     const createdIds: number[] = []
     for (let index = 0; index < MAX_ACTIVE_SCRIPT_ALERTS; index += 1) {
       const created = await alerts.create(userId, {
         scriptId: signalScript.id,
         symbolId: `CAP${index}USDT`,
-        timeframe: "1h",
-        conditionTitle: "Above 100",
+        timeframe: '1h',
+        conditionTitle: 'Above 100',
       })
       expect(created.ok).toBe(true)
       if (created.ok) {
@@ -179,35 +179,35 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
     }
     const overflow = await alerts.create(userId, {
       scriptId: signalScript.id,
-      symbolId: "OVERFLOWUSDT",
-      timeframe: "1h",
-      conditionTitle: "Above 100",
+      symbolId: 'OVERFLOWUSDT',
+      timeframe: '1h',
+      conditionTitle: 'Above 100',
     })
     expect(overflow.ok).toBe(false)
     if (!overflow.ok) {
       expect(overflow.error.status).toBe(409)
-      expect(overflow.error.title).toBe("Script Alert Limit Reached")
+      expect(overflow.error.title).toBe('Script Alert Limit Reached')
     }
 
     const firstId = createdIds[0]
     if (firstId === undefined) {
-      throw new Error("cap setup failed")
+      throw new Error('cap setup failed')
     }
     const paused = await alerts.setActive(userId, firstId, false)
     expect(paused.ok).toBe(true)
 
     const replacement = await alerts.create(userId, {
       scriptId: signalScript.id,
-      symbolId: "FFFUSDT",
-      timeframe: "1h",
-      conditionTitle: "Above 100",
+      symbolId: 'FFFUSDT',
+      timeframe: '1h',
+      conditionTitle: 'Above 100',
     })
     expect(replacement.ok).toBe(true)
 
     const resumed = await alerts.setActive(userId, firstId, true)
     expect(resumed.ok).toBe(false)
     if (!resumed.ok) {
-      expect(resumed.error.title).toBe("Script Alert Limit Reached")
+      expect(resumed.error.title).toBe('Script Alert Limit Reached')
     }
 
     // Leave the shared user under the cap for the evaluator tests.
@@ -219,12 +219,12 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
     }
   }, 120_000)
 
-  it("fires when the chosen condition fires on the latest closed bar, and stays active", async () => {
+  it('fires when the chosen condition fires on the latest closed bar, and stays active', async () => {
     const created = await alerts.create(otherUserId, {
       scriptId: evalScript.id,
-      symbolId: "BTCUSDT",
-      timeframe: "1h",
-      conditionTitle: "Above 100",
+      symbolId: 'BTCUSDT',
+      timeframe: '1h',
+      conditionTitle: 'Above 100',
     })
     expect(created.ok).toBe(true)
     if (!created.ok) {
@@ -241,18 +241,18 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
     expect(triggers.value.items).toHaveLength(1)
     expect(triggers.value.items[0]?.price).toBe(105)
     expect(triggers.value.items[0]?.barTimeMs).toBe(HOUR_MS)
-    expect(triggers.value.items[0]?.title).toBe("Above 100")
+    expect(triggers.value.items[0]?.title).toBe('Above 100')
     const listed = await alerts.list(otherUserId, FIRST_PAGE)
     const record = listed.items.find((entry) => entry.id === created.value.id)
     expect(record?.active).toBe(true)
     expect(record?.lastEvaluatedBarMs).toBe(HOUR_MS)
   })
 
-  it("does not fire again on a second pass over the same bar", async () => {
+  it('does not fire again on a second pass over the same bar', async () => {
     const listed = await alerts.list(otherUserId, FIRST_PAGE)
     const alert = listed.items[0]
     if (!alert) {
-      throw new Error("evaluator setup missing")
+      throw new Error('evaluator setup missing')
     }
     await evaluator.evaluateOnce(2 * HOUR_MS + 45 * 60_000)
     const triggers = await alerts.listTriggers(otherUserId, alert.id, FIRST_PAGE)
@@ -263,11 +263,11 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
     expect(triggers.value.items).toHaveLength(1)
   })
 
-  it("does not fire when the signal sits mid-history but not on the latest closed bar", async () => {
+  it('does not fire when the signal sits mid-history but not on the latest closed bar', async () => {
     const listed = await alerts.list(otherUserId, FIRST_PAGE)
     const alert = listed.items[0]
     if (!alert) {
-      throw new Error("evaluator setup missing")
+      throw new Error('evaluator setup missing')
     }
     source.set([candle(0, 95), candle(HOUR_MS, 105), candle(2 * HOUR_MS, 95)])
     await evaluator.evaluateOnce(3 * HOUR_MS + 30 * 60_000)
@@ -281,11 +281,11 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
     expect(after.items[0]?.lastEvaluatedBarMs).toBe(2 * HOUR_MS)
   })
 
-  it("fires again on a later bar: script alerts are recurring", async () => {
+  it('fires again on a later bar: script alerts are recurring', async () => {
     const listed = await alerts.list(otherUserId, FIRST_PAGE)
     const alert = listed.items[0]
     if (!alert) {
-      throw new Error("evaluator setup missing")
+      throw new Error('evaluator setup missing')
     }
     source.set([
       candle(0, 95),
@@ -304,17 +304,17 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
     expect(triggers.value.items[1]?.barTimeMs).toBe(3 * HOUR_MS)
   })
 
-  it("ignores a signal that only the forming bar makes", async () => {
-    const created = await scripts.create(otherUserId, "Forming Signal", SIGNAL_SCRIPT)
+  it('ignores a signal that only the forming bar makes', async () => {
+    const created = await scripts.create(otherUserId, 'Forming Signal', SIGNAL_SCRIPT)
     expect(created.ok).toBe(true)
     if (!created.ok) {
       return
     }
     const alert = await alerts.create(otherUserId, {
       scriptId: created.value.id,
-      symbolId: "ETHUSDT",
-      timeframe: "1h",
-      conditionTitle: "Above 100",
+      symbolId: 'ETHUSDT',
+      timeframe: '1h',
+      conditionTitle: 'Above 100',
     })
     expect(alert.ok).toBe(true)
     if (!alert.ok) {
@@ -339,17 +339,17 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
     expect(later.value.items[0]?.price).toBe(150)
   })
 
-  it("keeps evaluating other alerts when one script breaks after creation", async () => {
-    const broken = await scripts.create(otherUserId, "Breakable", SIGNAL_SCRIPT)
+  it('keeps evaluating other alerts when one script breaks after creation', async () => {
+    const broken = await scripts.create(otherUserId, 'Breakable', SIGNAL_SCRIPT)
     expect(broken.ok).toBe(true)
     if (!broken.ok) {
       return
     }
     const brokenAlert = await alerts.create(otherUserId, {
       scriptId: broken.value.id,
-      symbolId: "SOLUSDT",
-      timeframe: "1h",
-      conditionTitle: "Above 100",
+      symbolId: 'SOLUSDT',
+      timeframe: '1h',
+      conditionTitle: 'Above 100',
     })
     expect(brokenAlert.ok).toBe(true)
     if (!brokenAlert.ok) {
@@ -358,15 +358,15 @@ describe("ScriptAlertService and ScriptAlertEvaluator", () => {
     const updated = await scripts.update(
       otherUserId,
       broken.value.id,
-      "Breakable",
-      "this is not pine at all {{{",
+      'Breakable',
+      'this is not pine at all {{{',
     )
     expect(updated.ok).toBe(true)
 
     const listed = await alerts.list(otherUserId, FIRST_PAGE)
     const healthy = listed.items[0]
     if (!healthy) {
-      throw new Error("evaluator setup missing")
+      throw new Error('evaluator setup missing')
     }
     source.set([
       candle(0, 95),

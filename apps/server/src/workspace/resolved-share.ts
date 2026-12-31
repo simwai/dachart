@@ -1,5 +1,5 @@
-import { type Drawing } from "@dachart/shared/drawing.js"
-import { type PublishedPane } from "@dachart/shared/share.js"
+import { type Drawing } from '@dachart/shared/drawing.js'
+import { type PublishedPane } from '@dachart/shared/share.js'
 
 export interface ResolvedShare {
   readonly layoutName: string

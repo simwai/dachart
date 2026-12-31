@@ -1,27 +1,27 @@
 <script setup lang="ts">
-import { PhArrowLeft, PhFileCsv, PhPlay, PhSteps, PhTrash, PhX } from "@phosphor-icons/vue"
+import { PhArrowLeft, PhFileCsv, PhPlay, PhSteps, PhTrash, PhX } from '@phosphor-icons/vue'
 import {
   AreaSeries,
   createChart,
   type IChartApi,
   type ISeriesApi,
   type UTCTimestamp,
-} from "lightweight-charts"
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from 'lightweight-charts'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { fundingHistoryResponseSchema, type FundingRatePoint } from "@dachart/shared/api-types.js"
-import type { CandleSource } from "@dachart/shared/candle.js"
-import { type FundingRange } from "@dachart/shared/funding-range.js"
-import type { PineInputValue } from "@dachart/shared/pine.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineInputView } from "@dachart/shared/pine-input-view.js"
-import { type PinePropertyView } from "@dachart/shared/pine-property-view.js"
+import { fundingHistoryResponseSchema, type FundingRatePoint } from '@dachart/shared/api-types.js'
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+import { type FundingRange } from '@dachart/shared/funding-range.js'
+import type { PineInputValue } from '@dachart/shared/pine.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineInputView } from '@dachart/shared/pine-input-view.js'
+import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
 import {
   isTesterPropertyKey,
   toPropertyOverrideRecord,
   type TesterProperties,
-} from "@dachart/shared/tester-properties.js"
+} from '@dachart/shared/tester-properties.js'
 import {
   auditSpace,
   buildFolds,
@@ -42,15 +42,15 @@ import {
   type WfoScoreKind,
   type WfoSearch,
   type WfoValidation,
-} from "@dachart/shared/wfo.js"
-import { axesForPreset, presetForAxes, resolveWfoAxes } from "@dachart/shared/wfo-axes.js"
-import { auditSearchSpace } from "@dachart/shared/wfo-search-audit.js"
-import { type WfoRunRecord } from "@dachart/shared/wfo-run-record.js"
-import { getJson } from "../api/http-client"
-import { CHART_THEME } from "../chart-theme"
-import { formatNumber } from "../i18n"
-import { formatIsoMinute } from "../time-format"
-import { downloadTesterExport, testerExportFilename } from "../pine/tester-export"
+} from '@dachart/shared/wfo.js'
+import { axesForPreset, presetForAxes, resolveWfoAxes } from '@dachart/shared/wfo-axes-helpers.js'
+import { auditSearchSpace } from '@dachart/shared/wfo-search-audit.js'
+import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
+import { getJson } from '../api/http-client'
+import { CHART_THEME } from '../chart-theme'
+import { formatNumber } from '../i18n'
+import { formatIsoMinute } from '../time-format'
+import { downloadTesterExport, testerExportFilename } from '../pine/tester-export'
 import {
   coarsenWfoDraft,
   fitDraftsToBudget,
@@ -58,21 +58,21 @@ import {
   restoreWfoDraft,
   wfoDimensionsFromDrafts,
   wfoDraftValues,
-} from "../pine/wfo-draft"
-import { type WfoDimDraft } from "../pine/wfo-dim-draft.js"
-import { type WfoFitAdjustment } from "../pine/wfo-fit-adjustment.js"
-import { buildWfoCsv, formatWfoValue, wfoDisclosureLines } from "../pine/wfo-export"
-import { WfoPool, wfoPoolSize } from "../pine/wfo-pool"
+} from '../pine/wfo-draft'
+import { type WfoDimDraft } from '../pine/wfo-dim-draft.js'
+import { type WfoFitAdjustment } from '../pine/wfo-fit-adjustment.js'
+import { buildWfoCsv, formatWfoValue, wfoDisclosureLines } from '../pine/wfo-export'
+import { WfoPool, wfoPoolSize } from '../pine/wfo-pool'
 import {
   attachWfoFunding,
   runBooleanPair,
   runSingleWindow,
   runWalkForward,
-} from "../pine/wfo-runner"
-import { type WfoProgress } from "../pine/wfo-progress.js"
-import { type WfoRunContext } from "../pine/wfo-run-context.js"
-import { deleteWfoResult, listWfoResults, loadWfoResult, saveWfoResult } from "../pine/wfo-store"
-import { useAuthStore } from "../stores/auth-store"
+} from '../pine/wfo-runner'
+import { type WfoProgress } from '../pine/wfo-progress.js'
+import { type WfoRunContext } from '../pine/wfo-run-context.js'
+import { deleteWfoResult, listWfoResults, loadWfoResult, saveWfoResult } from '../pine/wfo-store'
+import { useAuthStore } from '../stores/auth-store'
 
 interface Props {
   /** The strategy's script source; every candidate run executes it. */
@@ -116,14 +116,14 @@ function format(value: number, digits = 2): string {
 
 function formatNullable(value: number | null | undefined, digits = 2): string {
   return value === null || value === undefined
-    ? t("tester.wfo.notAvailable")
+    ? t('tester.wfo.notAvailable')
     : format(value, digits)
 }
 
 function formatDuration(ms: number): string {
   const seconds = Math.max(0, Math.round(ms / 1000))
   const minutes = Math.floor(seconds / 60)
-  return minutes > 0 ? `${minutes}:${String(seconds % 60).padStart(2, "0")}` : `${seconds}s`
+  return minutes > 0 ? `${minutes}:${String(seconds % 60).padStart(2, '0')}` : `${seconds}s`
 }
 
 // ---------------------------------------------------------------------------
@@ -141,9 +141,9 @@ interface BoolDraft {
   testing: boolean
 }
 
-const _cadence = ref<WfoCadence>(props.initialConfig?.cadence ?? "month")
+const _cadence = ref<WfoCadence>(props.initialConfig?.cadence ?? 'month')
 const _minTrainMonths = ref<number>(props.initialConfig?.minTrainMonths ?? 6)
-const _score = ref<WfoScoreKind>(props.initialConfig?.score ?? "stern")
+const _score = ref<WfoScoreKind>(props.initialConfig?.score ?? 'stern')
 const _gate = ref<boolean>(props.initialConfig?.gate ?? true)
 
 /**
@@ -155,8 +155,8 @@ const _gate = ref<boolean>(props.initialConfig?.gate ?? true)
  */
 const _initialAxes =
   props.initialConfig === undefined ? undefined : resolveWfoAxes(props.initialConfig)
-const _validation = ref<WfoValidation>(_initialAxes?.validation ?? "walk-forward")
-const _search = ref<WfoSearch>(_initialAxes?.search ?? "bayesian")
+const _validation = ref<WfoValidation>(_initialAxes?.validation ?? 'walk-forward')
+const _search = ref<WfoSearch>(_initialAxes?.search ?? 'bayesian')
 const _budget = ref<number>(_initialAxes?.budget ?? WFO_DEFAULT_SEARCH_BUDGET)
 const _seed = ref<number>(_initialAxes?.seed ?? WFO_DEFAULT_SEARCH_SEED)
 const _preset = computed<WfoPreset>(() => presetForAxes(_validation.value, _search.value))
@@ -171,25 +171,25 @@ function applyPreset(preset: WfoPreset): void {
 }
 
 function validationLabel(validation: WfoValidation): string {
-  return validation === "single-window"
-    ? t("tester.wfo.validationSingle")
-    : t("tester.wfo.validationWalkForward")
+  return validation === 'single-window'
+    ? t('tester.wfo.validationSingle')
+    : t('tester.wfo.validationWalkForward')
 }
 
 function searchLabel(search: WfoSearch): string {
-  return search === "bayesian"
-    ? t("tester.wfo.searchBayesian")
-    : search === "random"
-      ? t("tester.wfo.searchRandom")
-      : t("tester.wfo.searchGrid")
+  return search === 'bayesian'
+    ? t('tester.wfo.searchBayesian')
+    : search === 'random'
+      ? t('tester.wfo.searchRandom')
+      : t('tester.wfo.searchGrid')
 }
 
 function presetLabel(preset: WfoPreset): string {
-  return preset === "quick"
-    ? t("tester.wfo.presetQuick")
-    : preset === "walk-forward-validation"
-      ? t("tester.wfo.presetWalkForward")
-      : t("tester.wfo.presetCustom")
+  return preset === 'quick'
+    ? t('tester.wfo.presetQuick')
+    : preset === 'walk-forward-validation'
+      ? t('tester.wfo.presetWalkForward')
+      : t('tester.wfo.presetCustom')
 }
 
 /** The tag line a stored run carries: preset, both axes, and the
@@ -202,9 +202,9 @@ function storedTags(record: WfoRunRecord): string {
     searchLabel(axes.search),
   ]
   if (record.exhaustive) {
-    tags.push(t("tester.wfo.exhaustiveTag"))
+    tags.push(t('tester.wfo.exhaustiveTag'))
   }
-  return tags.join(" · ")
+  return tags.join(' · ')
 }
 
 /**
@@ -219,7 +219,7 @@ function storedTags(record: WfoRunRecord): string {
 const _proposalDrafts = props.inputs
   .filter((input) => {
     const kind = classifyInputView(input)
-    return (kind === "int" || kind === "float") && !isPresentationInput(input)
+    return (kind === 'int' || kind === 'float') && !isPresentationInput(input)
   })
   .map((input) =>
     restoreWfoDraft(
@@ -231,7 +231,7 @@ const _proposalDrafts = props.inputs
 
 const _initialFoldBuild = buildFolds(props.candles, _cadence.value, _minTrainMonths.value)
 const _autoFit = ref<readonly WfoFitAdjustment[]>(
-  props.initialConfig === undefined && _initialFoldBuild.status === "ok"
+  props.initialConfig === undefined && _initialFoldBuild.status === 'ok'
     ? fitDraftsToBudget(_proposalDrafts, _initialFoldBuild.folds.length)
     : [],
 )
@@ -240,7 +240,7 @@ const _dimDrafts = ref<WfoDimDraft[]>(_proposalDrafts)
 
 const _catDrafts = ref<CatDraft[]>(
   props.inputs
-    .filter((input) => classifyInputView(input) === "categorical")
+    .filter((input) => classifyInputView(input) === 'categorical')
     .map((input) => ({
       input,
       value:
@@ -251,7 +251,7 @@ const _catDrafts = ref<CatDraft[]>(
 
 const _boolDrafts = ref<BoolDraft[]>(
   props.inputs
-    .filter((input) => classifyInputView(input) === "bool")
+    .filter((input) => classifyInputView(input) === 'bool')
     .map((input) => {
       const pair = props.initialConfig?.booleanPrePass.find((entry) => entry.id === input.id)
       return { input, pair, pairFailed: false, testing: false }
@@ -259,14 +259,14 @@ const _boolDrafts = ref<BoolDraft[]>(
 )
 
 const _fixedInputs = computed(() =>
-  props.inputs.filter((input) => classifyInputView(input) === "fixed"),
+  props.inputs.filter((input) => classifyInputView(input) === 'fixed'),
 )
 
 /** Numeric inputs the presentation screen held out of the space. */
 const _presentationInputs = computed(() =>
   props.inputs.filter((input) => {
     const kind = classifyInputView(input)
-    return (kind === "int" || kind === "float") && isPresentationInput(input)
+    return (kind === 'int' || kind === 'float') && isPresentationInput(input)
   }),
 )
 
@@ -301,8 +301,8 @@ const _propertiesRef = computed<Record<string, PineInputValue>>(() => {
 })
 
 const _initialCapital = computed<number>(() => {
-  const value = _propertiesRef.value["initial_capital"]
-  return typeof value === "number" && value > 0 ? value : 10_000
+  const value = _propertiesRef.value['initial_capital']
+  return typeof value === 'number' && value > 0 ? value : 10_000
 })
 
 const _partition = computed(() => wfoDimensionsFromDrafts(_dimDrafts.value))
@@ -313,7 +313,7 @@ const _droppedDims = computed(() => _partition.value.dropped)
 
 function assembleConfig(): WfoConfig {
   return {
-    mode: "expanding",
+    mode: 'expanding',
     cadence: _cadence.value,
     minTrainMonths: _minTrainMonths.value,
     score: _score.value,
@@ -328,22 +328,22 @@ function assembleConfig(): WfoConfig {
       ..._catDrafts.value.map((draft) => ({
         id: draft.input.id,
         value: draft.value,
-        reason: "categorical-fixed" as const,
+        reason: 'categorical-fixed' as const,
       })),
       ..._fixedInputs.value.map((input) => ({
         id: input.id,
         value: input.currentValue,
-        reason: "not-optimisable" as const,
+        reason: 'not-optimisable' as const,
       })),
       ..._presentationInputs.value.map((input) => ({
         id: input.id,
         value: input.currentValue,
-        reason: "not-optimisable" as const,
+        reason: 'not-optimisable' as const,
       })),
       ..._boolDrafts.value.map((draft) => ({
         id: draft.input.id,
         value: draft.input.currentValue,
-        reason: "boolean-default" as const,
+        reason: 'boolean-default' as const,
       })),
     ],
     booleanPrePass: _boolDrafts.value.flatMap((draft) => {
@@ -371,12 +371,12 @@ function assembleConfig(): WfoConfig {
 
 const _foldBuild = computed(() => buildFolds(props.candles, _cadence.value, _minTrainMonths.value))
 const _foldCount = computed(() =>
-  _foldBuild.value.status === "ok" ? _foldBuild.value.folds.length : 0,
+  _foldBuild.value.status === 'ok' ? _foldBuild.value.folds.length : 0,
 )
 /** The fold count the budget math runs on: a single window is one
  * search over the range, whatever the fold builder says. */
 const _effectiveFoldCount = computed(() =>
-  _validation.value === "single-window" ? 1 : _foldCount.value,
+  _validation.value === 'single-window' ? 1 : _foldCount.value,
 )
 /**
  * The audit prices the run that will actually happen: a grid at
@@ -385,19 +385,19 @@ const _effectiveFoldCount = computed(() =>
  * too short for folds has no budget line to show.
  */
 const _audit = computed(() => {
-  if (_validation.value === "walk-forward" && _foldBuild.value.status !== "ok") {
+  if (_validation.value === 'walk-forward' && _foldBuild.value.status !== 'ok') {
     return undefined
   }
-  return _search.value === "grid"
+  return _search.value === 'grid'
     ? auditSpace(_dimensions.value, _effectiveFoldCount.value)
     : auditSearchSpace(assembleConfig(), _effectiveFoldCount.value)
 })
 
 const _draftErrors = computed<string[]>(() => {
   const errors: string[] = []
-  if (_validation.value === "walk-forward" && _foldBuild.value.status === "too-short") {
+  if (_validation.value === 'walk-forward' && _foldBuild.value.status === 'too-short') {
     errors.push(
-      t("tester.wfo.tooShort", {
+      t('tester.wfo.tooShort', {
         span: _foldBuild.value.spanMonths,
         min: _minTrainMonths.value,
         needed: _foldBuild.value.neededMonths,
@@ -416,11 +416,11 @@ const _draftErrors = computed<string[]>(() => {
     }
     const fallback = numericInputDefault(draft.input)
     if (fallback < draft.min || fallback > draft.max) {
-      errors.push(t("tester.wfo.auditDefaultOutside", { title: draft.input.title }))
+      errors.push(t('tester.wfo.auditDefaultOutside', { title: draft.input.title }))
     }
     if (values.length > WFO_MAX_VALUES_PER_DIMENSION) {
       errors.push(
-        t("tester.wfo.auditTooManyValues", {
+        t('tester.wfo.auditTooManyValues', {
           title: draft.input.title,
           count: values.length,
           max: WFO_MAX_VALUES_PER_DIMENSION,
@@ -429,24 +429,24 @@ const _draftErrors = computed<string[]>(() => {
     }
   }
   if (_dimensions.value.length === 0) {
-    errors.push(t("tester.wfo.auditNoDimensions"))
+    errors.push(t('tester.wfo.auditNoDimensions'))
   }
   for (const error of _audit.value?.errors ?? []) {
-    if (error.startsWith("over-hard-limit")) {
-      if (_search.value === "grid") {
+    if (error.startsWith('over-hard-limit')) {
+      if (_search.value === 'grid') {
         const largest = largestDimension(_dimensions.value)
         errors.push(
-          t("tester.wfo.hardStop", {
+          t('tester.wfo.hardStop', {
             evaluations: _audit.value?.totalEvaluations ?? 0,
             limit: WFO_HARD_EVALUATION_LIMIT,
-            title: largest === undefined ? "" : titleOf(largest.inputId),
+            title: largest === undefined ? '' : titleOf(largest.inputId),
           }),
         )
       } else {
         // A sampled run's cost is its budget; coarsening the space
         // would not move it, so the remedy named is the budget.
         errors.push(
-          t("tester.wfo.hardStopBudget", {
+          t('tester.wfo.hardStopBudget', {
             evaluations: _audit.value?.totalEvaluations ?? 0,
             limit: WFO_HARD_EVALUATION_LIMIT,
           }),
@@ -459,7 +459,7 @@ const _draftErrors = computed<string[]>(() => {
 
 const _softWarning = computed(() =>
   (_audit.value?.warnings.length ?? 0) > 0
-    ? t("tester.wfo.softWarning", { evaluations: _audit.value?.totalEvaluations ?? 0 })
+    ? t('tester.wfo.softWarning', { evaluations: _audit.value?.totalEvaluations ?? 0 })
     : undefined,
 )
 
@@ -484,17 +484,17 @@ function coarsenLargest(): void {
 // ---------------------------------------------------------------------------
 // Run lifecycle
 
-type PanelView = "setup" | "running" | "results"
-const _view = ref<PanelView>("setup")
+type PanelView = 'setup' | 'running' | 'results'
+const _view = ref<PanelView>('setup')
 
-type SetupTab = "runs" | "new"
+type SetupTab = 'runs' | 'new'
 /**
  * Runs is the landing tab: a returning user opens this panel to
  * re-read a finished run, not to configure a new one, so the stored
  * list must not sit under the whole form. onMounted drops the tab
  * to "new" when this device holds no stored runs yet.
  */
-const _setupTab = ref<SetupTab>("runs")
+const _setupTab = ref<SetupTab>('runs')
 const _progress = ref<WfoProgress | undefined>(undefined)
 const _progressPercent = computed(() => {
   const progress = _progress.value
@@ -520,8 +520,8 @@ function runContext(config: WfoConfig): WfoRunContext {
     properties: toPropertyOverrideRecord(props.propertiesOverrides ?? {}),
     config,
     initialCapital: _initialCapital.value,
-    strategyTitle: props.heading ?? "",
-    dataSource: props.candleSource ?? "",
+    strategyTitle: props.heading ?? '',
+    dataSource: props.candleSource ?? '',
     poolSize: wfoPoolSize(),
   }
 }
@@ -545,14 +545,14 @@ async function testBooleanPair(draft: BoolDraft): Promise<void> {
 
 async function startRun(): Promise<void> {
   const config = assembleConfig()
-  emit("configChange", config)
+  emit('configChange', config)
   _runError.value = undefined
-  _view.value = "running"
+  _view.value = 'running'
   _progress.value = undefined
   const poolSize = wfoPoolSize()
   _pool = new WfoPool(poolSize)
   _cancelFlag = { cancelled: false }
-  const runner = config.validation === "single-window" ? runSingleWindow : runWalkForward
+  const runner = config.validation === 'single-window' ? runSingleWindow : runWalkForward
   const result = await runner(
     runContext(config),
     _pool,
@@ -564,19 +564,19 @@ async function startRun(): Promise<void> {
   _pool.terminate()
   _pool = undefined
   if (!result.ok) {
-    _setupTab.value = "new"
-    _view.value = "setup"
+    _setupTab.value = 'new'
+    _view.value = 'setup'
     if (!_cancelFlag.cancelled) {
       _runError.value =
-        result.error.kind === "too-short"
-          ? t("tester.wfo.tooShort", {
+        result.error.kind === 'too-short'
+          ? t('tester.wfo.tooShort', {
               span: result.error.spanMonths,
               min: config.minTrainMonths,
               needed: result.error.neededMonths,
             })
-          : result.error.kind === "probe-failed"
-            ? t("tester.wfo.probeFailed", { message: result.error.message })
-            : t("tester.wfo.auditNoDimensions")
+          : result.error.kind === 'probe-failed'
+            ? t('tester.wfo.probeFailed', { message: result.error.message })
+            : t('tester.wfo.auditNoDimensions')
     }
     return
   }
@@ -585,7 +585,7 @@ async function startRun(): Promise<void> {
   _record.value = record
   await saveWfoResult(record)
   _stored.value = await listWfoResults()
-  emit("resultSummary", {
+  emit('resultSummary', {
     configHash: record.configHash,
     createdAtMs: record.createdAtMs,
     foldsMeasured: record.folds.filter((fold) => fold.oos !== null).length,
@@ -595,7 +595,7 @@ async function startRun(): Promise<void> {
     stitchedStern: record.stitched.stern,
     stitchedCalmar: record.stitched.calmar,
   })
-  _view.value = "results"
+  _view.value = 'results'
 }
 
 function cancelRun(): void {
@@ -617,9 +617,9 @@ async function attachFunding(record: WfoRunRecord): Promise<WfoRunRecord> {
   }
   const range: FundingRange = { sinceMs, untilMs }
   const path =
-    `/api/v1/funding/crypto?symbolId=${encodeURIComponent(props.symbolId)}` +
+    `/funding/crypto?symbolId=${encodeURIComponent(props.symbolId)}` +
     `&sinceMs=${range.sinceMs}&untilMs=${range.untilMs}` +
-    (props.candleSource === undefined ? "" : `&source=${props.candleSource}`)
+    (props.candleSource === undefined ? '' : `&source=${props.candleSource}`)
   const result = await getJson(path, fundingHistoryResponseSchema, auth.accessToken)
   if (!result.ok) {
     return record
@@ -635,13 +635,13 @@ function exportCsv(): void {
   }
   const csv = buildWfoCsv(record, titleOf)
   downloadTesterExport(
-    new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    new Blob([csv], { type: 'text/csv;charset=utf-8' }),
     testerExportFilename(
       `${record.strategyTitle} WFO`,
       props.symbolId,
       props.timeframe,
       new Date(record.createdAtMs),
-      "csv",
+      'csv',
     ),
   )
 }
@@ -650,7 +650,7 @@ async function openStored(record: WfoRunRecord): Promise<void> {
   const loaded = await loadWfoResult(record.configHash)
   if (loaded !== undefined) {
     _record.value = loaded
-    _view.value = "results"
+    _view.value = 'results'
   }
 }
 
@@ -660,8 +660,8 @@ async function removeStored(record: WfoRunRecord): Promise<void> {
 }
 
 function newRun(): void {
-  _setupTab.value = "new"
-  _view.value = "setup"
+  _setupTab.value = 'new'
+  _view.value = 'setup'
 }
 
 /**
@@ -671,15 +671,15 @@ function newRun(): void {
  * walk-forward validation when the candidate came from Bayesian.
  */
 function validateWithWfo(): void {
-  _validation.value = "walk-forward"
-  _setupTab.value = "new"
-  _view.value = "setup"
+  _validation.value = 'walk-forward'
+  _setupTab.value = 'new'
+  _view.value = 'setup'
 }
 
 const _recordAxes = computed(() =>
   _record.value === undefined ? undefined : resolveWfoAxes(_record.value.config),
 )
-const _isCandidate = computed(() => _recordAxes.value?.validation === "single-window")
+const _isCandidate = computed(() => _recordAxes.value?.validation === 'single-window')
 
 /** Sparkline points for one fold's best-so-far curve, normalised
  * to the curve's own range: the shape is the readout (still
@@ -688,7 +688,7 @@ const _isCandidate = computed(() => _recordAxes.value?.validation === "single-wi
 function curvePoints(curve: readonly (number | null)[]): string {
   const finite = curve.filter((value): value is number => value !== null)
   if (finite.length < 2) {
-    return ""
+    return ''
   }
   const min = Math.min(...finite)
   const max = Math.max(...finite)
@@ -699,7 +699,7 @@ function curvePoints(curve: readonly (number | null)[]): string {
       const y = value === null ? 26 : 25 - ((value - min) / span) * 22
       return `${x.toFixed(1)},${y.toFixed(1)}`
     })
-    .join(" ")
+    .join(' ')
 }
 
 const _curves = computed(() =>
@@ -709,7 +709,7 @@ const _curves = computed(() =>
 onMounted(async () => {
   _stored.value = await listWfoResults()
   if (_stored.value.length === 0) {
-    _setupTab.value = "new"
+    _setupTab.value = 'new'
   }
   if (props.storedSummary !== undefined) {
     const local = _stored.value.find(
@@ -717,7 +717,7 @@ onMounted(async () => {
     )
     if (local !== undefined) {
       _record.value = local
-      _view.value = "results"
+      _view.value = 'results'
     }
   }
 })
@@ -731,7 +731,7 @@ onUnmounted(() => {
 
 const _chartContainer = ref<HTMLDivElement | undefined>(undefined)
 let _chart: IChartApi | undefined
-let _equitySeries: ISeriesApi<"Area"> | undefined
+let _equitySeries: ISeriesApi<'Area'> | undefined
 let _resizeObserver: ResizeObserver | undefined
 
 function applyEquity(): void {
@@ -744,8 +744,8 @@ function applyEquity(): void {
   }
   const line = _chart.addSeries(AreaSeries, {
     lineColor: CHART_THEME.crosshair,
-    topColor: "rgba(154, 138, 198, 0.28)",
-    bottomColor: "rgba(154, 138, 198, 0.02)",
+    topColor: 'rgba(154, 138, 198, 0.28)',
+    bottomColor: 'rgba(154, 138, 198, 0.02)',
     lineWidth: 1,
     priceLineVisible: false,
     lastValueVisible: true,
@@ -817,41 +817,41 @@ const _stability = computed(() =>
 )
 
 function stabilityEntries(entries: readonly { value: PineInputValue; folds: number }[]): string {
-  return entries.map((entry) => `${formatWfoValue(entry.value)} ×${entry.folds}`).join(", ")
+  return entries.map((entry) => `${formatWfoValue(entry.value)} ×${entry.folds}`).join(', ')
 }
 
-function winnerLabel(fold: WfoRunRecord["folds"][number]): string {
+function winnerLabel(fold: WfoRunRecord['folds'][number]): string {
   return Object.entries(fold.winnerVaried)
     .map(([id, value]) => `${titleOf(id)}=${formatWfoValue(value)}`)
-    .join(", ")
+    .join(', ')
 }
 
-function gateLabel(fold: WfoRunRecord["folds"][number]): string {
-  return fold.gate === "passed"
-    ? t("tester.wfo.gatePassed")
-    : fold.gate === "off"
-      ? t("tester.wfo.off")
+function gateLabel(fold: WfoRunRecord['folds'][number]): string {
+  return fold.gate === 'passed'
+    ? t('tester.wfo.gatePassed')
+    : fold.gate === 'off'
+      ? t('tester.wfo.off')
       : fold.gate
 }
 
-function foldFlags(fold: WfoRunRecord["folds"][number]): string {
+function foldFlags(fold: WfoRunRecord['folds'][number]): string {
   const flags: string[] = []
   if (fold.partial) {
-    flags.push(t("tester.wfo.flagPartial"))
+    flags.push(t('tester.wfo.flagPartial'))
   }
-  if (fold.gate === "blocked") {
-    flags.push(t("tester.wfo.flagGateBlocked"))
+  if (fold.gate === 'blocked') {
+    flags.push(t('tester.wfo.flagGateBlocked'))
   }
-  if (fold.gate === "score-undefined") {
-    flags.push(t("tester.wfo.flagScoreUndefined"))
+  if (fold.gate === 'score-undefined') {
+    flags.push(t('tester.wfo.flagScoreUndefined'))
   }
-  if (fold.gate === "failed") {
-    flags.push(t("tester.wfo.flagFailed"))
+  if (fold.gate === 'failed') {
+    flags.push(t('tester.wfo.flagFailed'))
   }
-  if (fold.gate === "train-too-short") {
-    flags.push(t("tester.wfo.flagTrainTooShort"))
+  if (fold.gate === 'train-too-short') {
+    flags.push(t('tester.wfo.flagTrainTooShort'))
   }
-  return flags.join("; ")
+  return flags.join('; ')
 }
 </script>
 
@@ -872,10 +872,10 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         @click="emit('close')"
       >
         <PhArrowLeft :size="14" aria-hidden="true" />
-        <span>{{ t("tester.wfo.backToTester") }}</span>
+        <span>{{ t('tester.wfo.backToTester') }}</span>
       </button>
       <PhSteps :size="16" aria-hidden="true" class="shrink-0 text-accent" />
-      <h3 class="min-w-0 flex-1 truncate text-[13px] font-semibold">{{ t("tester.wfo.title") }}</h3>
+      <h3 class="min-w-0 flex-1 truncate text-[13px] font-semibold">{{ t('tester.wfo.title') }}</h3>
     </header>
 
     <template v-if="_view === 'setup'">
@@ -893,7 +893,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           :aria-selected="_setupTab === 'runs'"
           @click="_setupTab = 'runs'"
         >
-          <span>{{ t("tester.wfo.runsTab") }}</span>
+          <span>{{ t('tester.wfo.runsTab') }}</span>
         </button>
         <button
           type="button"
@@ -908,36 +908,36 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           :aria-selected="_setupTab === 'new'"
           @click="_setupTab = 'new'"
         >
-          <span>{{ t("tester.wfo.newTab") }}</span>
+          <span>{{ t('tester.wfo.newTab') }}</span>
         </button>
       </div>
 
       <template v-if="_setupTab === 'new'">
-        <p class="text-[12px] text-muted">{{ t("tester.wfo.deviceNote") }}</p>
+        <p class="text-[12px] text-muted">{{ t('tester.wfo.deviceNote') }}</p>
         <p v-if="_randomness" class="text-[12px] text-short" data-testid="wfo-randomness">
-          {{ t("tester.wfo.randomnessWarning") }}
+          {{ t('tester.wfo.randomnessWarning') }}
         </p>
         <p v-if="_runError" class="text-[12px] text-short" data-testid="wfo-run-error">
           {{ _runError }}
         </p>
 
         <fieldset class="flex flex-col gap-2">
-          <legend class="text-[12px] font-semibold">{{ t("tester.wfo.settingsTitle") }}</legend>
+          <legend class="text-[12px] font-semibold">{{ t('tester.wfo.settingsTitle') }}</legend>
           <div class="flex flex-wrap items-center gap-2">
             <label class="flex items-center gap-1 text-[12px] text-muted">
-              {{ t("tester.wfo.cadenceLabel") }}
+              {{ t('tester.wfo.cadenceLabel') }}
               <select
                 v-model="_cadence"
                 class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
                 data-testid="wfo-cadence"
               >
-                <option value="week">{{ t("tester.wfo.cadence.week") }}</option>
-                <option value="month">{{ t("tester.wfo.cadence.month") }}</option>
-                <option value="quarter">{{ t("tester.wfo.cadence.quarter") }}</option>
+                <option value="week">{{ t('tester.wfo.cadence.week') }}</option>
+                <option value="month">{{ t('tester.wfo.cadence.month') }}</option>
+                <option value="quarter">{{ t('tester.wfo.cadence.quarter') }}</option>
               </select>
             </label>
             <label class="flex items-center gap-1 text-[12px] text-muted">
-              {{ t("tester.wfo.minTrainLabel") }}
+              {{ t('tester.wfo.minTrainLabel') }}
               <input
                 v-model.number="_minTrainMonths"
                 type="number"
@@ -948,7 +948,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               />
             </label>
             <label class="flex items-center gap-1 text-[12px] text-muted">
-              {{ t("tester.wfo.scoreLabel") }}
+              {{ t('tester.wfo.scoreLabel') }}
               <select
                 v-model="_score"
                 class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
@@ -962,14 +962,14 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           <label class="flex items-start gap-2 text-[12px] text-fg">
             <input v-model="_gate" type="checkbox" class="mt-0.5" data-testid="wfo-gate" />
             <span>
-              {{ t("tester.wfo.gateLabel") }}
-              <span class="block text-muted">{{ t("tester.wfo.gateHint") }}</span>
+              {{ t('tester.wfo.gateLabel') }}
+              <span class="block text-muted">{{ t('tester.wfo.gateHint') }}</span>
             </span>
           </label>
         </fieldset>
 
         <fieldset class="flex flex-col gap-2">
-          <legend class="text-[12px] font-semibold">{{ t("tester.wfo.axesTitle") }}</legend>
+          <legend class="text-[12px] font-semibold">{{ t('tester.wfo.axesTitle') }}</legend>
           <div class="flex flex-wrap gap-1" data-testid="wfo-presets">
             <button
               type="button"
@@ -982,7 +982,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               data-testid="wfo-preset-quick"
               @click="applyPreset('quick')"
             >
-              {{ t("tester.wfo.presetQuick") }}
+              {{ t('tester.wfo.presetQuick') }}
             </button>
             <button
               type="button"
@@ -995,7 +995,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               data-testid="wfo-preset-walk-forward"
               @click="applyPreset('walk-forward-validation')"
             >
-              {{ t("tester.wfo.presetWalkForward") }}
+              {{ t('tester.wfo.presetWalkForward') }}
             </button>
             <span
               class="flex min-h-8 items-center rounded border px-2 py-1 text-label"
@@ -1006,35 +1006,35 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               "
               data-testid="wfo-preset-custom"
             >
-              {{ t("tester.wfo.presetCustom") }}
+              {{ t('tester.wfo.presetCustom') }}
             </span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <label class="flex items-center gap-1 text-[12px] text-muted">
-              {{ t("tester.wfo.validationLabel") }}
+              {{ t('tester.wfo.validationLabel') }}
               <select
                 v-model="_validation"
                 class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
                 data-testid="wfo-validation"
               >
-                <option value="walk-forward">{{ t("tester.wfo.validationWalkForward") }}</option>
-                <option value="single-window">{{ t("tester.wfo.validationSingle") }}</option>
+                <option value="walk-forward">{{ t('tester.wfo.validationWalkForward') }}</option>
+                <option value="single-window">{{ t('tester.wfo.validationSingle') }}</option>
               </select>
             </label>
             <label class="flex items-center gap-1 text-[12px] text-muted">
-              {{ t("tester.wfo.searchLabel") }}
+              {{ t('tester.wfo.searchLabel') }}
               <select
                 v-model="_search"
                 class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
                 data-testid="wfo-search"
               >
-                <option value="bayesian">{{ t("tester.wfo.searchBayesian") }}</option>
-                <option value="grid">{{ t("tester.wfo.searchGrid") }}</option>
-                <option value="random">{{ t("tester.wfo.searchRandom") }}</option>
+                <option value="bayesian">{{ t('tester.wfo.searchBayesian') }}</option>
+                <option value="grid">{{ t('tester.wfo.searchGrid') }}</option>
+                <option value="random">{{ t('tester.wfo.searchRandom') }}</option>
               </select>
             </label>
             <label v-if="_search !== 'grid'" class="flex items-center gap-1 text-[12px] text-muted">
-              {{ t("tester.wfo.budgetLabel") }}
+              {{ t('tester.wfo.budgetLabel') }}
               <input
                 v-model.number="_budget"
                 type="number"
@@ -1045,7 +1045,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               />
             </label>
             <label v-if="_search !== 'grid'" class="flex items-center gap-1 text-[12px] text-muted">
-              {{ t("tester.wfo.seedLabel") }}
+              {{ t('tester.wfo.seedLabel') }}
               <input
                 v-model.number="_seed"
                 type="number"
@@ -1054,11 +1054,11 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               />
             </label>
           </div>
-          <p class="text-[11px] text-muted">{{ t("tester.wfo.axesNote") }}</p>
+          <p class="text-[11px] text-muted">{{ t('tester.wfo.axesNote') }}</p>
         </fieldset>
 
         <fieldset class="flex flex-col gap-2">
-          <legend class="text-[12px] font-semibold">{{ t("tester.wfo.spaceTitle") }}</legend>
+          <legend class="text-[12px] font-semibold">{{ t('tester.wfo.spaceTitle') }}</legend>
           <div
             v-for="draft in _dimDrafts"
             :key="draft.input.id"
@@ -1069,14 +1069,14 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
                 <input v-model="draft.included" type="checkbox" />
                 {{ draft.input.title }}
               </label>
-              <span class="text-[11px] text-muted">{{ t("tester.wfo.inSpace") }}</span>
+              <span class="text-[11px] text-muted">{{ t('tester.wfo.inSpace') }}</span>
             </div>
             <div
               v-if="draft.included"
               class="flex flex-wrap items-center gap-2 text-[12px] text-muted"
             >
               <label class="flex items-center gap-1">
-                {{ t("tester.wfo.minLabel") }}
+                {{ t('tester.wfo.minLabel') }}
                 <input
                   v-model.number="draft.min"
                   type="number"
@@ -1084,7 +1084,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
                 />
               </label>
               <label class="flex items-center gap-1">
-                {{ t("tester.wfo.maxLabel") }}
+                {{ t('tester.wfo.maxLabel') }}
                 <input
                   v-model.number="draft.max"
                   type="number"
@@ -1096,11 +1096,11 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
                 v-model="draft.stepMode"
                 class="h-7 rounded border border-border bg-surface px-1 text-fg"
               >
-                <option value="linear">{{ t("tester.wfo.stepLinear") }}</option>
-                <option value="fibonacci">{{ t("tester.wfo.stepFibonacci") }}</option>
+                <option value="linear">{{ t('tester.wfo.stepLinear') }}</option>
+                <option value="fibonacci">{{ t('tester.wfo.stepFibonacci') }}</option>
               </select>
               <label v-if="draft.stepMode === 'linear'" class="flex items-center gap-1">
-                {{ t("tester.wfo.stepLabel") }}
+                {{ t('tester.wfo.stepLabel') }}
                 <input
                   v-model.number="draft.step"
                   type="number"
@@ -1108,7 +1108,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
                 />
               </label>
               <span class="text-[11px] text-fg">
-                {{ t("tester.wfo.valuesLabel", { values: wfoDraftValues(draft).join(", ") }) }}
+                {{ t('tester.wfo.valuesLabel', { values: wfoDraftValues(draft).join(', ') }) }}
               </span>
             </div>
           </div>
@@ -1132,19 +1132,19 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               </option>
             </select>
             <span class="text-muted">{{
-              t("tester.wfo.fixedAtLabel", { value: formatWfoValue(draft.value) })
+              t('tester.wfo.fixedAtLabel', { value: formatWfoValue(draft.value) })
             }}</span>
           </div>
           <p v-if="_catDrafts.length > 0" class="text-[11px] text-muted">
-            {{ t("tester.wfo.categoricalNote") }}
+            {{ t('tester.wfo.categoricalNote') }}
           </p>
 
           <div v-if="_notInSpace.length > 0" class="flex flex-col gap-0.5">
-            <span class="text-[12px] font-semibold">{{ t("tester.wfo.notInSpaceTitle") }}</span>
+            <span class="text-[12px] font-semibold">{{ t('tester.wfo.notInSpaceTitle') }}</span>
             <span v-for="entry in _notInSpace" :key="entry.input.id" class="text-[11px] text-muted">
               {{ entry.input.title }}: {{ formatWfoValue(entry.input.currentValue) }}
               <template v-if="entry.presentation">
-                · {{ t("tester.wfo.presentationTag") }}
+                · {{ t('tester.wfo.presentationTag') }}
               </template>
             </span>
           </div>
@@ -1155,11 +1155,11 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
             class="text-[11px] text-short"
             data-testid="wfo-dropped-dim"
           >
-            {{ t("tester.wfo.droppedEmptyLine", { title: draft.input.title }) }}
+            {{ t('tester.wfo.droppedEmptyLine', { title: draft.input.title }) }}
           </p>
 
           <div v-if="_boolDrafts.length > 0" class="flex flex-col gap-1">
-            <span class="text-[12px] font-semibold">{{ t("tester.wfo.booleansTitle") }}</span>
+            <span class="text-[12px] font-semibold">{{ t('tester.wfo.booleansTitle') }}</span>
             <div
               v-for="draft in _boolDrafts"
               :key="draft.input.id"
@@ -1173,11 +1173,11 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
                 :disabled="draft.testing"
                 @click="testBooleanPair(draft)"
               >
-                {{ t("tester.wfo.testPairButton") }}
+                {{ t('tester.wfo.testPairButton') }}
               </button>
               <span v-if="draft.pair" class="text-fg">
                 {{
-                  t("tester.wfo.pairResult", {
+                  t('tester.wfo.pairResult', {
                     on: format(draft.pair.onScore, 1),
                     off: format(draft.pair.offScore, 1),
                     delta: format(draft.pair.delta, 1),
@@ -1185,7 +1185,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
                 }}
               </span>
               <span v-else-if="draft.pairFailed" class="text-muted">
-                {{ t("tester.wfo.pairUnscoreable") }}
+                {{ t('tester.wfo.pairUnscoreable') }}
               </span>
             </div>
           </div>
@@ -1193,7 +1193,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
 
         <div v-if="_autoFit.length > 0" class="flex flex-col gap-0.5" data-testid="wfo-auto-fit">
           <span class="text-[11px] text-muted">
-            {{ t("tester.wfo.autoFitNote", { limit: WFO_HARD_EVALUATION_LIMIT }) }}
+            {{ t('tester.wfo.autoFitNote', { limit: WFO_HARD_EVALUATION_LIMIT }) }}
           </span>
           <span
             v-for="adjustment in _autoFit"
@@ -1201,7 +1201,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
             class="text-[11px] text-muted"
           >
             {{
-              t("tester.wfo.autoFitLine", {
+              t('tester.wfo.autoFitLine', {
                 title: adjustment.title,
                 from: adjustment.fromValues,
                 to: adjustment.toValues,
@@ -1213,7 +1213,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         <div class="flex flex-col gap-1 text-[12px]">
           <p v-if="_audit && _search === 'grid'" class="text-fg" data-testid="wfo-budget">
             {{
-              t("tester.wfo.budgetLine", {
+              t('tester.wfo.budgetLine', {
                 combinations: _audit.combinations,
                 folds: _effectiveFoldCount,
                 evaluations: _audit.totalEvaluations,
@@ -1222,7 +1222,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           </p>
           <p v-if="_audit && _search !== 'grid'" class="text-fg" data-testid="wfo-budget">
             {{
-              t("tester.wfo.budgetLineSearch", {
+              t('tester.wfo.budgetLineSearch', {
                 budget: _budget,
                 folds: _effectiveFoldCount,
                 evaluations: _audit.totalEvaluations,
@@ -1231,8 +1231,8 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           </p>
           <p class="text-muted">
             {{
-              t("tester.wfo.multipleTesting", {
-                count: _search === "grid" ? (_audit?.combinations ?? 0) : _budget,
+              t('tester.wfo.multipleTesting', {
+                count: _search === 'grid' ? (_audit?.combinations ?? 0) : _budget,
               })
             }}
           </p>
@@ -1255,7 +1255,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           </p>
           <p v-else-if="_audit && _search === 'grid'" class="text-[11px] text-muted">
             {{
-              t("tester.wfo.budgetLine", {
+              t('tester.wfo.budgetLine', {
                 combinations: _audit.combinations,
                 folds: _effectiveFoldCount,
                 evaluations: _audit.totalEvaluations,
@@ -1264,7 +1264,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           </p>
           <p v-else-if="_audit" class="text-[11px] text-muted">
             {{
-              t("tester.wfo.budgetLineSearch", {
+              t('tester.wfo.budgetLineSearch', {
                 budget: _budget,
                 folds: _effectiveFoldCount,
                 evaluations: _audit.totalEvaluations,
@@ -1281,9 +1281,9 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
             >
               <PhPlay :size="14" aria-hidden="true" />
               <span>{{
-                _validation === "single-window"
-                  ? t("tester.wfo.startButtonSingle")
-                  : t("tester.wfo.startButton")
+                _validation === 'single-window'
+                  ? t('tester.wfo.startButtonSingle')
+                  : t('tester.wfo.startButton')
               }}</span>
             </button>
             <button
@@ -1293,8 +1293,8 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
               @click="coarsenLargest"
             >
               {{
-                t("tester.wfo.coarsenButton", {
-                  title: titleOf(largestDimension(_dimensions)?.inputId ?? ""),
+                t('tester.wfo.coarsenButton', {
+                  title: titleOf(largestDimension(_dimensions)?.inputId ?? ''),
                 })
               }}
             </button>
@@ -1304,25 +1304,25 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
 
       <template v-else>
         <div v-if="props.storedSummary && !_record" class="flex flex-col gap-1 text-[12px]">
-          <span class="font-semibold">{{ t("tester.wfo.storedTitle") }}</span>
+          <span class="font-semibold">{{ t('tester.wfo.storedTitle') }}</span>
           <span class="text-muted">
             {{
-              t("tester.wfo.storedLine", {
+              t('tester.wfo.storedLine', {
                 date: formatIsoMinute(props.storedSummary.createdAtMs),
                 folds: props.storedSummary.foldsMeasured,
                 total: props.storedSummary.foldsTotal,
                 pct:
                   props.storedSummary.stitchedNetProfitPct === null
-                    ? t("tester.wfo.notAvailable")
+                    ? t('tester.wfo.notAvailable')
                     : `${format(props.storedSummary.stitchedNetProfitPct)}%`,
               })
             }}
           </span>
-          <span class="text-muted">{{ t("tester.wfo.storedNote") }}</span>
+          <span class="text-muted">{{ t('tester.wfo.storedNote') }}</span>
         </div>
 
         <div v-if="_stored.length > 0" class="flex flex-col gap-1">
-          <span class="text-[12px] font-semibold">{{ t("tester.wfo.storedTitle") }}</span>
+          <span class="text-[12px] font-semibold">{{ t('tester.wfo.storedTitle') }}</span>
           <div
             v-for="stored in _stored"
             :key="stored.configHash"
@@ -1335,13 +1335,13 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
                 @click="openStored(stored)"
               >
                 {{
-                  t("tester.wfo.storedLine", {
+                  t('tester.wfo.storedLine', {
                     date: formatIsoMinute(stored.createdAtMs),
                     folds: stored.folds.filter((fold) => fold.oos !== null).length,
                     total: stored.foldsTotal,
                     pct:
                       stored.stitched.netProfitPct === null
-                        ? t("tester.wfo.notAvailable")
+                        ? t('tester.wfo.notAvailable')
                         : `${format(stored.stitched.netProfitPct)}%`,
                   })
                 }}
@@ -1366,7 +1366,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           class="text-[12px] text-muted"
           data-testid="wfo-runs-empty"
         >
-          {{ t("tester.wfo.runsEmpty") }}
+          {{ t('tester.wfo.runsEmpty') }}
         </p>
       </template>
     </template>
@@ -1374,7 +1374,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
     <template v-else-if="_view === 'running'">
       <p class="text-[12px] text-fg" data-testid="wfo-progress">
         {{
-          t("tester.wfo.progressLine", {
+          t('tester.wfo.progressLine', {
             done: _progress?.foldsCompleted ?? 0,
             total: _progress?.foldsTotal ?? 0,
             candidates: _progress?.candidatesCompleted ?? 0,
@@ -1387,11 +1387,11 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         data-testid="wfo-progress-search"
       >
         {{
-          t("tester.wfo.progressBest", {
+          t('tester.wfo.progressBest', {
             trials: _progress.foldTrials,
             best:
               _progress.bestScore === undefined
-                ? t("tester.wfo.notAvailable")
+                ? t('tester.wfo.notAvailable')
                 : format(_progress.bestScore, 1),
           })
         }}
@@ -1410,11 +1410,11 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
         <div class="h-full rounded-full bg-accent" :style="{ width: `${_progressPercent}%` }" />
       </div>
       <p class="text-[12px] text-muted">
-        {{ t("tester.wfo.elapsed", { time: formatDuration(_progress?.elapsedMs ?? 0) }) }}
+        {{ t('tester.wfo.elapsed', { time: formatDuration(_progress?.elapsedMs ?? 0) }) }}
         <template v-if="_progress?.estimatedTotalMs !== undefined">
           ·
           {{
-            t("tester.wfo.remaining", {
+            t('tester.wfo.remaining', {
               time: formatDuration(
                 Math.max(0, (_progress?.estimatedTotalMs ?? 0) - (_progress?.elapsedMs ?? 0)),
               ),
@@ -1424,7 +1424,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
       </p>
       <p v-if="_progress?.probeMs" class="text-[11px] text-muted">
         {{
-          t("tester.wfo.estimateAbout", { time: formatDuration(_progress.estimatedTotalMs ?? 0) })
+          t('tester.wfo.estimateAbout', { time: formatDuration(_progress.estimatedTotalMs ?? 0) })
         }}
       </p>
       <div>
@@ -1435,85 +1435,85 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           @click="cancelRun"
         >
           <PhX :size="14" aria-hidden="true" />
-          <span>{{ t("tester.wfo.cancelButton") }}</span>
+          <span>{{ t('tester.wfo.cancelButton') }}</span>
         </button>
       </div>
-      <p class="text-[11px] text-muted">{{ t("tester.wfo.closeCancelsRun") }}</p>
+      <p class="text-[11px] text-muted">{{ t('tester.wfo.closeCancelsRun') }}</p>
     </template>
 
     <template v-else-if="_view === 'results' && _record">
-      <p v-if="!_isCandidate" class="text-[12px] text-muted">{{ t("tester.wfo.headlineNote") }}</p>
+      <p v-if="!_isCandidate" class="text-[12px] text-muted">{{ t('tester.wfo.headlineNote') }}</p>
       <div
         v-if="_isCandidate"
         class="flex flex-col gap-0.5 rounded-md border border-accent bg-surface-muted p-2"
         data-testid="wfo-candidate-banner"
       >
-        <p class="text-[12px] font-semibold text-fg">{{ t("tester.wfo.candidateLabel") }}</p>
-        <p class="text-[11px] text-muted">{{ t("tester.wfo.candidateNote") }}</p>
+        <p class="text-[12px] font-semibold text-fg">{{ t('tester.wfo.candidateLabel') }}</p>
+        <p class="text-[11px] text-muted">{{ t('tester.wfo.candidateNote') }}</p>
       </div>
       <p class="text-[12px] text-fg">
-        {{ t("tester.wfo.cadence." + _record.config.cadence) }} · STERN/Calmar:
-        {{ _record.config.score === "stern" ? "STERN" : "Calmar" }} · {{ t("tester.wfo.colGate") }}:
-        {{ _record.config.gate ? t("tester.wfo.on") : t("tester.wfo.off") }} ·
+        {{ t('tester.wfo.cadence.' + _record.config.cadence) }} · STERN/Calmar:
+        {{ _record.config.score === 'stern' ? 'STERN' : 'Calmar' }} · {{ t('tester.wfo.colGate') }}:
+        {{ _record.config.gate ? t('tester.wfo.on') : t('tester.wfo.off') }} ·
         {{
-          _record.coverage === "cancelled"
-            ? t("tester.wfo.coverageCancelled")
-            : t("tester.wfo.coverageComplete")
+          _record.coverage === 'cancelled'
+            ? t('tester.wfo.coverageCancelled')
+            : t('tester.wfo.coverageComplete')
         }}
         · #{{ _record.configHash.slice(0, 8) }}
       </p>
       <p v-if="_recordAxes" class="text-[12px] text-muted" data-testid="wfo-result-tags">
         {{ presetLabel(_recordAxes.preset) }} · {{ validationLabel(_recordAxes.validation) }} ·
         {{ searchLabel(_recordAxes.search) }}
-        <template v-if="_record.exhaustive"> · {{ t("tester.wfo.exhaustiveTag") }}</template>
+        <template v-if="_record.exhaustive"> · {{ t('tester.wfo.exhaustiveTag') }}</template>
       </p>
 
       <div class="flex flex-col gap-1">
         <h4 class="text-[12px] font-semibold">
-          {{ _isCandidate ? t("tester.wfo.candidateResultsTitle") : t("tester.wfo.stitchedTitle") }}
+          {{ _isCandidate ? t('tester.wfo.candidateResultsTitle') : t('tester.wfo.stitchedTitle') }}
         </h4>
         <div ref="_chartContainer" class="h-48 w-full" data-testid="wfo-equity"></div>
         <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-[12px] sm:grid-cols-4">
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricNet") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricNet') }}</dt>
             <dd class="text-fg">
               {{ format(_record.stitched.netProfit) }} ({{
                 _record.stitched.netProfitPct === null
-                  ? t("tester.wfo.notAvailable")
+                  ? t('tester.wfo.notAvailable')
                   : `${format(_record.stitched.netProfitPct)}%`
               }})
             </dd>
           </div>
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricTrades") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricTrades') }}</dt>
             <dd class="text-fg">{{ _record.stitched.closedTrades }}</dd>
           </div>
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricWinRate") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricWinRate') }}</dt>
             <dd class="text-fg">{{ formatNullable(_record.stitched.winRatePct, 1) }}%</dd>
           </div>
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricDrawdown") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricDrawdown') }}</dt>
             <dd class="text-fg">{{ formatNullable(_record.stitched.maxDrawdown) }}</dd>
           </div>
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricProfitFactor") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricProfitFactor') }}</dt>
             <dd class="text-fg">{{ formatNullable(_record.stitched.profitFactor) }}</dd>
           </div>
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricStern") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricStern') }}</dt>
             <dd class="text-fg">{{ format(_record.stitched.stern, 1) }}</dd>
           </div>
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricCalmar") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricCalmar') }}</dt>
             <dd class="text-fg">{{ formatNullable(_record.stitched.calmar) }}</dd>
           </div>
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricFunding") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricFunding') }}</dt>
             <dd class="text-fg">
               {{
                 _record.funding.total === null
-                  ? t("tester.wfo.fundingPartial", {
+                  ? t('tester.wfo.fundingPartial', {
                       covered: _record.funding.foldsCovered,
                       total: _record.funding.foldsTotal,
                     })
@@ -1525,28 +1525,28 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
       </div>
 
       <div class="flex flex-col gap-1">
-        <h4 class="text-[12px] font-semibold">{{ t("tester.wfo.staticTitle") }}</h4>
+        <h4 class="text-[12px] font-semibold">{{ t('tester.wfo.staticTitle') }}</h4>
         <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-[12px] sm:grid-cols-4">
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricNet") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricNet') }}</dt>
             <dd class="text-fg">
               {{ format(_record.staticResult.netProfit) }} ({{
                 _record.staticResult.netProfitPct === null
-                  ? t("tester.wfo.notAvailable")
+                  ? t('tester.wfo.notAvailable')
                   : `${format(_record.staticResult.netProfitPct)}%`
               }})
             </dd>
           </div>
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricTrades") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricTrades') }}</dt>
             <dd class="text-fg">{{ _record.staticResult.closedTrades }}</dd>
           </div>
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricStern") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricStern') }}</dt>
             <dd class="text-fg">{{ format(_record.staticResult.stern, 1) }}</dd>
           </div>
           <div>
-            <dt class="text-muted">{{ t("tester.wfo.metricCalmar") }}</dt>
+            <dt class="text-muted">{{ t('tester.wfo.metricCalmar') }}</dt>
             <dd class="text-fg">{{ formatNullable(_record.staticResult.calmar) }}</dd>
           </div>
         </dl>
@@ -1554,25 +1554,25 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
 
       <div class="flex flex-col gap-1">
         <h4 class="text-[12px] font-semibold">
-          {{ _isCandidate ? t("tester.wfo.searchRecordTitle") : t("tester.wfo.foldTableTitle") }}
+          {{ _isCandidate ? t('tester.wfo.searchRecordTitle') : t('tester.wfo.foldTableTitle') }}
         </h4>
         <div class="overflow-x-auto max-[768px]:hidden">
           <table class="min-w-full text-[11px]" data-testid="wfo-fold-table">
             <thead>
               <tr class="text-left text-muted">
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colFold") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colTrainWindow") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colOosWindow") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colWinner") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colTrainScore") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colGate") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colOosNet") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colOosTrades") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colOosDrawdown") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colOosStern") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colOosCalmar") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colFunding") }}</th>
-                <th class="px-1 py-0.5">{{ t("tester.wfo.colFlags") }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colFold') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colTrainWindow') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colOosWindow') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colWinner') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colTrainScore') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colGate') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colOosNet') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colOosTrades') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colOosDrawdown') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colOosStern') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colOosCalmar') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colFunding') }}</th>
+                <th class="px-1 py-0.5">{{ t('tester.wfo.colFlags') }}</th>
               </tr>
             </thead>
             <tbody>
@@ -1591,13 +1591,13 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
                 <td class="px-1 py-0.5">{{ winnerLabel(fold) }}</td>
                 <td class="px-1 py-0.5 text-muted">{{ formatNullable(fold.trainScore, 1) }}</td>
                 <td class="px-1 py-0.5">{{ gateLabel(fold) }}</td>
-                <td class="px-1 py-0.5">{{ fold.oos ? format(fold.oos.netProfit) : "—" }}</td>
-                <td class="px-1 py-0.5">{{ fold.oos ? fold.oos.closedTrades : "—" }}</td>
+                <td class="px-1 py-0.5">{{ fold.oos ? format(fold.oos.netProfit) : '—' }}</td>
+                <td class="px-1 py-0.5">{{ fold.oos ? fold.oos.closedTrades : '—' }}</td>
                 <td class="px-1 py-0.5">
-                  {{ fold.oos ? formatNullable(fold.oos.maxDrawdown) : "—" }}
+                  {{ fold.oos ? formatNullable(fold.oos.maxDrawdown) : '—' }}
                 </td>
-                <td class="px-1 py-0.5">{{ fold.oos ? format(fold.oos.stern, 1) : "—" }}</td>
-                <td class="px-1 py-0.5">{{ fold.oos ? formatNullable(fold.oos.calmar) : "—" }}</td>
+                <td class="px-1 py-0.5">{{ fold.oos ? format(fold.oos.stern, 1) : '—' }}</td>
+                <td class="px-1 py-0.5">{{ fold.oos ? formatNullable(fold.oos.calmar) : '—' }}</td>
                 <td class="px-1 py-0.5">{{ formatNullable(fold.funding) }}</td>
                 <td class="px-1 py-0.5">{{ foldFlags(fold) }}</td>
               </tr>
@@ -1617,46 +1617,46 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           >
             <p class="flex items-baseline justify-between gap-2">
               <span class="font-semibold">
-                {{ t("tester.wfo.colFold") }} {{ fold.index + 1 }}
+                {{ t('tester.wfo.colFold') }} {{ fold.index + 1 }}
               </span>
               <span class="text-muted">{{ gateLabel(fold) }}</span>
             </p>
             <p class="text-muted">
-              {{ t("tester.wfo.colOosWindow") }}: {{ formatIsoMinute(fold.oosStartMs) }} –
+              {{ t('tester.wfo.colOosWindow') }}: {{ formatIsoMinute(fold.oosStartMs) }} –
               {{ formatIsoMinute(fold.oosEndMs) }}
             </p>
             <p>
-              <span class="text-muted">{{ t("tester.wfo.colWinner") }}:</span>
+              <span class="text-muted">{{ t('tester.wfo.colWinner') }}:</span>
               {{ winnerLabel(fold) }}
             </p>
             <dl class="grid grid-cols-2 gap-x-3 gap-y-0.5">
               <div class="flex justify-between gap-2">
-                <dt class="text-muted">{{ t("tester.wfo.colOosNet") }}</dt>
-                <dd>{{ fold.oos ? format(fold.oos.netProfit) : "—" }}</dd>
+                <dt class="text-muted">{{ t('tester.wfo.colOosNet') }}</dt>
+                <dd>{{ fold.oos ? format(fold.oos.netProfit) : '—' }}</dd>
               </div>
               <div class="flex justify-between gap-2">
-                <dt class="text-muted">{{ t("tester.wfo.colOosTrades") }}</dt>
-                <dd>{{ fold.oos ? fold.oos.closedTrades : "—" }}</dd>
+                <dt class="text-muted">{{ t('tester.wfo.colOosTrades') }}</dt>
+                <dd>{{ fold.oos ? fold.oos.closedTrades : '—' }}</dd>
               </div>
               <div class="flex justify-between gap-2">
-                <dt class="text-muted">{{ t("tester.wfo.colOosDrawdown") }}</dt>
-                <dd>{{ fold.oos ? formatNullable(fold.oos.maxDrawdown) : "—" }}</dd>
+                <dt class="text-muted">{{ t('tester.wfo.colOosDrawdown') }}</dt>
+                <dd>{{ fold.oos ? formatNullable(fold.oos.maxDrawdown) : '—' }}</dd>
               </div>
               <div class="flex justify-between gap-2">
-                <dt class="text-muted">{{ t("tester.wfo.colOosStern") }}</dt>
-                <dd>{{ fold.oos ? format(fold.oos.stern, 1) : "—" }}</dd>
+                <dt class="text-muted">{{ t('tester.wfo.colOosStern') }}</dt>
+                <dd>{{ fold.oos ? format(fold.oos.stern, 1) : '—' }}</dd>
               </div>
               <div class="flex justify-between gap-2">
-                <dt class="text-muted">{{ t("tester.wfo.colOosCalmar") }}</dt>
-                <dd>{{ fold.oos ? formatNullable(fold.oos.calmar) : "—" }}</dd>
+                <dt class="text-muted">{{ t('tester.wfo.colOosCalmar') }}</dt>
+                <dd>{{ fold.oos ? formatNullable(fold.oos.calmar) : '—' }}</dd>
               </div>
               <div class="flex justify-between gap-2">
-                <dt class="text-muted">{{ t("tester.wfo.colFunding") }}</dt>
+                <dt class="text-muted">{{ t('tester.wfo.colFunding') }}</dt>
                 <dd>{{ formatNullable(fold.funding) }}</dd>
               </div>
             </dl>
             <p class="text-muted">
-              {{ t("tester.wfo.colTrainScore") }}: {{ formatNullable(fold.trainScore, 1) }}
+              {{ t('tester.wfo.colTrainScore') }}: {{ formatNullable(fold.trainScore, 1) }}
               <template v-if="foldFlags(fold)"> · {{ foldFlags(fold) }}</template>
             </p>
           </article>
@@ -1664,13 +1664,13 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
       </div>
 
       <div v-if="_curves.length > 0" class="flex flex-col gap-1" data-testid="wfo-convergence">
-        <h4 class="text-[12px] font-semibold">{{ t("tester.wfo.convergenceTitle") }}</h4>
+        <h4 class="text-[12px] font-semibold">{{ t('tester.wfo.convergenceTitle') }}</h4>
         <div
           v-for="fold in _curves"
           :key="fold.index"
           class="flex flex-wrap items-center gap-2 text-[11px] text-muted"
         >
-          <span>{{ t("tester.wfo.colFold") }} {{ fold.index + 1 }}</span>
+          <span>{{ t('tester.wfo.colFold') }} {{ fold.index + 1 }}</span>
           <svg
             viewBox="0 0 120 28"
             class="h-7 w-[120px] shrink-0 text-accent"
@@ -1685,17 +1685,17 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
             />
           </svg>
           <span>
-            {{ fold.candidateCount }} · {{ t("tester.wfo.colTrainScore") }}:
+            {{ fold.candidateCount }} · {{ t('tester.wfo.colTrainScore') }}:
             {{ formatNullable(fold.trainScore, 1) }}
           </span>
         </div>
       </div>
 
       <div v-if="_stability.length > 0" class="flex flex-col gap-0.5">
-        <h4 class="text-[12px] font-semibold">{{ t("tester.wfo.stabilityTitle") }}</h4>
+        <h4 class="text-[12px] font-semibold">{{ t('tester.wfo.stabilityTitle') }}</h4>
         <p v-for="entry in _stability" :key="entry.inputId" class="text-[11px] text-muted">
           {{
-            t("tester.wfo.stabilityLine", {
+            t('tester.wfo.stabilityLine', {
               title: titleOf(entry.inputId),
               entries: stabilityEntries(entry.entries),
               share: `${Math.round(entry.modalShare * 100)}%`,
@@ -1705,7 +1705,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
       </div>
 
       <div class="flex flex-col gap-0.5">
-        <h4 class="text-[12px] font-semibold">{{ t("tester.wfo.disclosureTitle") }}</h4>
+        <h4 class="text-[12px] font-semibold">{{ t('tester.wfo.disclosureTitle') }}</h4>
         <p v-for="line in _disclosure" :key="line" class="text-[11px] text-muted">{{ line }}</p>
       </div>
 
@@ -1718,7 +1718,7 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           @click="validateWithWfo"
         >
           <PhSteps :size="14" aria-hidden="true" />
-          <span>{{ t("tester.wfo.validateButton") }}</span>
+          <span>{{ t('tester.wfo.validateButton') }}</span>
         </button>
         <button
           type="button"
@@ -1727,14 +1727,14 @@ function foldFlags(fold: WfoRunRecord["folds"][number]): string {
           @click="exportCsv"
         >
           <PhFileCsv :size="14" aria-hidden="true" />
-          <span>{{ t("tester.wfo.exportCsv") }}</span>
+          <span>{{ t('tester.wfo.exportCsv') }}</span>
         </button>
         <button
           type="button"
           class="flex min-h-8 items-center rounded border border-border px-2 py-1 text-[12px] text-muted outline-none focus:border-accent"
           @click="newRun"
         >
-          <span>{{ t("tester.wfo.newRunButton") }}</span>
+          <span>{{ t('tester.wfo.newRunButton') }}</span>
         </button>
       </div>
     </template>

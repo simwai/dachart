@@ -1,6 +1,6 @@
-import { type PineRunRequest } from "@dachart/shared/pine-run-request.js"
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
-import { type Result } from "super-result"
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type Result } from 'super-result'
 
 /**
  * Walk-forward orchestration over an executor (the worker pool in

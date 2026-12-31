@@ -13,15 +13,15 @@ import {
   PhTrash,
   PhUserPlus,
   PhX,
-} from "@phosphor-icons/vue"
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { copyTextToClipboard } from "../clipboard"
-import AppButton from "../components/app-button.vue"
-import { formatDateTime } from "../i18n"
-import { useApiTokenStore } from "../stores/api-token-store"
-import { useAuthStore } from "../stores/auth-store"
+import { copyTextToClipboard } from '../clipboard'
+import AppButton from '../components/app-button.vue'
+import { formatDateTime } from '../i18n'
+import { useApiTokenStore } from '../stores/api-token-store'
+import { useAuthStore } from '../stores/auth-store'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -35,7 +35,7 @@ function formatTimestamp(epochSeconds: string): string {
   return formatDateTime(new Date(Number(epochSeconds) * 1000))
 }
 
-const _tokenName = ref("")
+const _tokenName = ref('')
 
 onMounted(async () => {
   const token = auth.accessToken
@@ -49,7 +49,7 @@ function createToken(): void {
   const name = _tokenName.value.trim()
   if (token && name.length > 0) {
     void apiTokens.create(token, name)
-    _tokenName.value = ""
+    _tokenName.value = ''
   }
 }
 
@@ -134,8 +134,8 @@ onUnmounted(() => {
 // should talk to the API port directly.
 const _apiBase = computed(() => {
   const origin = window.location.origin
-  if (origin === "http://localhost:5173" || origin === "http://127.0.0.1:5173") {
-    return "http://localhost:8787"
+  if (origin === 'http://localhost:5173' || origin === 'http://127.0.0.1:5173') {
+    return 'http://localhost:8787'
   }
   return origin
 })
@@ -160,7 +160,7 @@ const _configSnippet = computed(
 }`,
 )
 
-const buildCommands = "npm install\nnpm run build"
+const buildCommands = 'npm install\nnpm run build'
 </script>
 
 <template>
@@ -172,8 +172,8 @@ const buildCommands = "npm install\nnpm run build"
     <div class="flex w-full flex-col gap-3">
       <header class="flex min-h-11 items-center gap-2">
         <PhPlugsConnected :size="20" aria-hidden="true" class="text-accent" />
-        <h2 class="text-title font-semibold">{{ t("mcp.title") }}</h2>
-        <span class="text-label text-muted">{{ t("mcp.subtitle") }}</span>
+        <h2 class="text-title font-semibold">{{ t('mcp.title') }}</h2>
+        <span class="text-label text-muted">{{ t('mcp.subtitle') }}</span>
         <span class="flex-1" />
         <AppButton
           :icon="PhX"
@@ -189,9 +189,9 @@ const buildCommands = "npm install\nnpm run build"
         :aria-label="t('mcp.guide.intro.ariaLabel')"
       >
         <h3 class="flex items-center gap-1.5 text-body font-semibold">
-          <PhRobot :size="16" aria-hidden="true" /> {{ t("mcp.guide.intro.title") }}
+          <PhRobot :size="16" aria-hidden="true" /> {{ t('mcp.guide.intro.title') }}
         </h3>
-        <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.intro.body") }}</p>
+        <p class="text-body leading-relaxed text-muted">{{ t('mcp.guide.intro.body') }}</p>
       </section>
       <section
         class="flex w-full max-w-xl flex-col gap-2 rounded-md border border-border bg-surface p-3"
@@ -199,20 +199,20 @@ const buildCommands = "npm install\nnpm run build"
         :aria-label="t('mcp.guide.needs.ariaLabel')"
       >
         <h3 class="flex items-center gap-1.5 text-body font-semibold">
-          <PhListChecks :size="16" aria-hidden="true" /> {{ t("mcp.guide.needs.title") }}
+          <PhListChecks :size="16" aria-hidden="true" /> {{ t('mcp.guide.needs.title') }}
         </h3>
         <ul class="flex flex-col gap-1.5">
           <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
-            <span>{{ t("mcp.guide.needs.account") }}</span>
+            <span>{{ t('mcp.guide.needs.account') }}</span>
           </li>
           <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
-            <span>{{ t("mcp.guide.needs.program") }}</span>
+            <span>{{ t('mcp.guide.needs.program') }}</span>
           </li>
           <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
-            <span>{{ t("mcp.guide.needs.client") }}</span>
+            <span>{{ t('mcp.guide.needs.client') }}</span>
           </li>
         </ul>
       </section>
@@ -222,30 +222,30 @@ const buildCommands = "npm install\nnpm run build"
         :aria-label="t('mcp.guide.setup.ariaLabel')"
       >
         <h3 class="flex items-center gap-1.5 text-body font-semibold">
-          <PhListNumbers :size="16" aria-hidden="true" /> {{ t("mcp.guide.setup.title") }}
+          <PhListNumbers :size="16" aria-hidden="true" /> {{ t('mcp.guide.setup.title') }}
         </h3>
         <div class="flex flex-col gap-1">
-          <h4 class="text-body font-semibold">{{ t("mcp.guide.setup.step1Title") }}</h4>
-          <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.step1Body") }}</p>
+          <h4 class="text-body font-semibold">{{ t('mcp.guide.setup.step1Title') }}</h4>
+          <p class="text-body leading-relaxed text-muted">{{ t('mcp.guide.setup.step1Body') }}</p>
         </div>
         <div class="flex flex-col gap-1">
-          <h4 class="text-body font-semibold">{{ t("mcp.guide.setup.step2Title") }}</h4>
-          <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.step2Body") }}</p>
+          <h4 class="text-body font-semibold">{{ t('mcp.guide.setup.step2Title') }}</h4>
+          <p class="text-body leading-relaxed text-muted">{{ t('mcp.guide.setup.step2Body') }}</p>
         </div>
         <div class="flex flex-col gap-1">
-          <h4 class="text-body font-semibold">{{ t("mcp.guide.setup.step3Title") }}</h4>
-          <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.step3Body") }}</p>
+          <h4 class="text-body font-semibold">{{ t('mcp.guide.setup.step3Title') }}</h4>
+          <p class="text-body leading-relaxed text-muted">{{ t('mcp.guide.setup.step3Body') }}</p>
           <pre
             class="overflow-x-auto rounded-md bg-surface-muted p-2 font-mono text-caption leading-relaxed select-all"
             data-testid="mcp-build-commands"
             >{{ buildCommands }}</pre>
           <p class="text-body leading-relaxed text-muted">
-            {{ t("mcp.guide.setup.step3After") }}
+            {{ t('mcp.guide.setup.step3After') }}
           </p>
         </div>
         <div class="flex flex-col gap-1">
-          <h4 class="text-body font-semibold">{{ t("mcp.guide.setup.step4Title") }}</h4>
-          <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.step4Body") }}</p>
+          <h4 class="text-body font-semibold">{{ t('mcp.guide.setup.step4Title') }}</h4>
+          <p class="text-body leading-relaxed text-muted">{{ t('mcp.guide.setup.step4Body') }}</p>
           <pre
             class="overflow-x-auto rounded-md bg-surface-muted p-2 font-mono text-caption leading-relaxed select-all"
             data-testid="mcp-config-snippet"
@@ -264,27 +264,27 @@ const buildCommands = "npm install\nnpm run build"
             role="alert"
             data-testid="mcp-config-copy-failed"
           >
-            {{ t("mcp.guide.setup.copyFailed") }}
+            {{ t('mcp.guide.setup.copyFailed') }}
           </p>
           <ul class="flex flex-col gap-1.5">
             <li class="text-body leading-relaxed text-muted">
-              {{ t("mcp.guide.setup.claudeDesktop") }}
+              {{ t('mcp.guide.setup.claudeDesktop') }}
             </li>
             <li class="text-body leading-relaxed text-muted">
-              {{ t("mcp.guide.setup.claudeCode") }}
+              {{ t('mcp.guide.setup.claudeCode') }}
             </li>
             <li class="text-body leading-relaxed text-muted">
-              {{ t("mcp.guide.setup.cursor") }}
+              {{ t('mcp.guide.setup.cursor') }}
             </li>
-            <li class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.other") }}</li>
+            <li class="text-body leading-relaxed text-muted">{{ t('mcp.guide.setup.other') }}</li>
           </ul>
           <p class="text-caption leading-relaxed text-muted">
-            {{ t("mcp.guide.setup.webBaseNote") }}
+            {{ t('mcp.guide.setup.webBaseNote') }}
           </p>
         </div>
         <div class="flex flex-col gap-1">
-          <h4 class="text-body font-semibold">{{ t("mcp.guide.setup.step5Title") }}</h4>
-          <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.setup.step5Body") }}</p>
+          <h4 class="text-body font-semibold">{{ t('mcp.guide.setup.step5Title') }}</h4>
+          <p class="text-body leading-relaxed text-muted">{{ t('mcp.guide.setup.step5Body') }}</p>
         </div>
       </section>
       <section
@@ -294,10 +294,10 @@ const buildCommands = "npm install\nnpm run build"
         :aria-label="t('mcp.guest.ariaLabel')"
       >
         <h3 class="flex items-center gap-1.5 text-body font-semibold">
-          <PhKey :size="16" aria-hidden="true" /> {{ t("mcp.guest.title") }}
+          <PhKey :size="16" aria-hidden="true" /> {{ t('mcp.guest.title') }}
         </h3>
         <p class="text-body text-muted">
-          {{ t("mcp.guest.body") }}
+          {{ t('mcp.guest.body') }}
         </p>
         <div class="flex flex-wrap gap-2">
           <AppButton
@@ -323,17 +323,17 @@ const buildCommands = "npm install\nnpm run build"
         :aria-label="t('mcp.tokens.ariaLabel')"
       >
         <h3 class="flex items-center gap-1.5 text-body font-semibold">
-          <PhKey :size="16" aria-hidden="true" /> {{ t("mcp.tokens.title") }}
+          <PhKey :size="16" aria-hidden="true" /> {{ t('mcp.tokens.title') }}
         </h3>
         <p class="text-caption text-muted">
-          {{ t("mcp.tokens.description") }}
+          {{ t('mcp.tokens.description') }}
         </p>
         <div
           v-if="apiTokens.freshToken"
           class="flex flex-col gap-1 rounded-md border border-accent bg-surface-muted p-2"
           data-testid="api-token-fresh"
         >
-          <span class="text-caption font-semibold">{{ t("mcp.tokens.copyNow") }}</span>
+          <span class="text-caption font-semibold">{{ t('mcp.tokens.copyNow') }}</span>
           <code class="numeric text-caption break-all select-all">{{ apiTokens.freshToken }}</code>
           <div class="flex flex-wrap items-center gap-2">
             <AppButton
@@ -355,11 +355,11 @@ const buildCommands = "npm install\nnpm run build"
             role="alert"
             data-testid="api-token-copy-failed"
           >
-            {{ t("mcp.tokens.copyFailed") }}
+            {{ t('mcp.tokens.copyFailed') }}
           </p>
         </div>
         <label class="flex flex-col gap-1 text-body">
-          <span class="text-muted">{{ t("mcp.tokens.nameLabel") }}</span>
+          <span class="text-muted">{{ t('mcp.tokens.nameLabel') }}</span>
           <input
             v-model="_tokenName"
             type="text"
@@ -388,12 +388,12 @@ const buildCommands = "npm install\nnpm run build"
             <span class="min-w-0 flex-1">
               <span class="block truncate text-body">{{ entry.name }}</span>
               <span class="block truncate text-caption text-muted">
-                {{ t("mcp.tokens.created", { date: formatTimestamp(entry.createdAt) }) }}
+                {{ t('mcp.tokens.created', { date: formatTimestamp(entry.createdAt) }) }}
                 <template v-if="entry.lastUsedAt">
                   ·
-                  {{ t("mcp.tokens.lastUsed", { date: formatTimestamp(entry.lastUsedAt) }) }}
+                  {{ t('mcp.tokens.lastUsed', { date: formatTimestamp(entry.lastUsedAt) }) }}
                 </template>
-                <template v-if="entry.revokedAt"> · {{ t("mcp.tokens.revoked") }}</template>
+                <template v-if="entry.revokedAt"> · {{ t('mcp.tokens.revoked') }}</template>
               </span>
             </span>
             <AppButton
@@ -413,21 +413,21 @@ const buildCommands = "npm install\nnpm run build"
         :aria-label="t('mcp.guide.examples.ariaLabel')"
       >
         <h3 class="flex items-center gap-1.5 text-body font-semibold">
-          <PhQuotes :size="16" aria-hidden="true" /> {{ t("mcp.guide.examples.title") }}
+          <PhQuotes :size="16" aria-hidden="true" /> {{ t('mcp.guide.examples.title') }}
         </h3>
-        <p class="text-body text-muted">{{ t("mcp.guide.examples.intro") }}</p>
+        <p class="text-body text-muted">{{ t('mcp.guide.examples.intro') }}</p>
         <ul class="flex flex-col gap-1.5">
           <li class="rounded-md bg-surface-muted px-2 py-1.5 text-body">
-            {{ t("mcp.guide.examples.openChart") }}
+            {{ t('mcp.guide.examples.openChart') }}
           </li>
           <li class="rounded-md bg-surface-muted px-2 py-1.5 text-body">
-            {{ t("mcp.guide.examples.createLayout") }}
+            {{ t('mcp.guide.examples.createLayout') }}
           </li>
           <li class="rounded-md bg-surface-muted px-2 py-1.5 text-body">
-            {{ t("mcp.guide.examples.watchlist") }}
+            {{ t('mcp.guide.examples.watchlist') }}
           </li>
           <li class="rounded-md bg-surface-muted px-2 py-1.5 text-body">
-            {{ t("mcp.guide.examples.results") }}
+            {{ t('mcp.guide.examples.results') }}
           </li>
         </ul>
       </section>
@@ -437,43 +437,43 @@ const buildCommands = "npm install\nnpm run build"
         :aria-label="t('mcp.guide.scope.ariaLabel')"
       >
         <h3 class="flex items-center gap-1.5 text-body font-semibold">
-          <PhShieldCheck :size="16" aria-hidden="true" /> {{ t("mcp.guide.scope.title") }}
+          <PhShieldCheck :size="16" aria-hidden="true" /> {{ t('mcp.guide.scope.title') }}
         </h3>
-        <p class="text-body font-semibold">{{ t("mcp.guide.scope.canTitle") }}</p>
+        <p class="text-body font-semibold">{{ t('mcp.guide.scope.canTitle') }}</p>
         <ul class="flex flex-col gap-1.5">
           <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
-            <span>{{ t("mcp.guide.scope.canLayouts") }}</span>
+            <span>{{ t('mcp.guide.scope.canLayouts') }}</span>
           </li>
           <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
-            <span>{{ t("mcp.guide.scope.canScripts") }}</span>
+            <span>{{ t('mcp.guide.scope.canScripts') }}</span>
           </li>
           <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
-            <span>{{ t("mcp.guide.scope.canDrawings") }}</span>
+            <span>{{ t('mcp.guide.scope.canDrawings') }}</span>
           </li>
           <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhCheck :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-accent" />
-            <span>{{ t("mcp.guide.scope.canResults") }}</span>
+            <span>{{ t('mcp.guide.scope.canResults') }}</span>
           </li>
         </ul>
-        <p class="text-body font-semibold">{{ t("mcp.guide.scope.cannotTitle") }}</p>
+        <p class="text-body font-semibold">{{ t('mcp.guide.scope.cannotTitle') }}</p>
         <ul class="flex flex-col gap-1.5">
           <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhX :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-danger" />
-            <span>{{ t("mcp.guide.scope.cannotDelete") }}</span>
+            <span>{{ t('mcp.guide.scope.cannotDelete') }}</span>
           </li>
           <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhX :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-danger" />
-            <span>{{ t("mcp.guide.scope.cannotTrade") }}</span>
+            <span>{{ t('mcp.guide.scope.cannotTrade') }}</span>
           </li>
           <li class="flex gap-1.5 text-body leading-relaxed text-muted">
             <PhX :size="16" aria-hidden="true" class="mt-0.5 shrink-0 text-danger" />
-            <span>{{ t("mcp.guide.scope.cannotAccounts") }}</span>
+            <span>{{ t('mcp.guide.scope.cannotAccounts') }}</span>
           </li>
         </ul>
-        <p class="text-body leading-relaxed text-muted">{{ t("mcp.guide.scope.tokenNote") }}</p>
+        <p class="text-body leading-relaxed text-muted">{{ t('mcp.guide.scope.tokenNote') }}</p>
       </section>
     </div>
   </section>

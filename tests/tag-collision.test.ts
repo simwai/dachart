@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import { placeMarkerParts, placeTags } from "../apps/web/src/pine/tag-collision.js"
-import { type MarkerParts } from "../apps/web/src/pine/marker-parts.js"
-import { type TagBox } from "../apps/web/src/pine/tag-box.js"
+import { placeMarkerParts, placeTags } from '../apps/web/src/pine/tag-collision.js'
+import { type MarkerParts } from '../apps/web/src/pine/marker-parts.js'
+import { type TagBox } from '../apps/web/src/pine/tag-box.js'
 
 function box(left: number, top: number, width = 60, height = 16): TagBox {
   return { left, top, width, height }
@@ -12,8 +12,8 @@ function marker(glyph: TagBox, direction: 1 | -1, tag?: TagBox): MarkerParts {
   return tag ? { glyph, tag, direction } : { glyph, direction }
 }
 
-describe("placeTags", () => {
-  it("keeps non-overlapping tags exactly where they were anchored", () => {
+describe('placeTags', () => {
+  it('keeps non-overlapping tags exactly where they were anchored', () => {
     const placed = placeTags([box(0, 10), box(200, 10), box(0, 100)], 400)
     expect(placed).toEqual([
       { top: 10, visible: true },
@@ -22,19 +22,19 @@ describe("placeTags", () => {
     ])
   })
 
-  it("steps a colliding tag down by a whole tag height", () => {
+  it('steps a colliding tag down by a whole tag height', () => {
     const placed = placeTags([box(10, 50), box(12, 52)], 400)
     expect(placed[0]).toEqual({ top: 50, visible: true })
     expect(placed[1]).toEqual({ top: 52 + 18, visible: true })
   })
 
-  it("steps up when stepping down would leave the pane", () => {
+  it('steps up when stepping down would leave the pane', () => {
     const placed = placeTags([box(10, 384), box(10, 384)], 400)
     expect(placed[0]).toEqual({ top: 384, visible: true })
     expect(placed[1]).toEqual({ top: 384 - 18, visible: true })
   })
 
-  it("drops a tag when every slot around it is taken", () => {
+  it('drops a tag when every slot around it is taken', () => {
     const boxes = Array.from({ length: 8 }, () => box(10, 100))
     const placed = placeTags(boxes, 400)
     // The anchor plus three steps down and three up fit seven tags.
@@ -42,34 +42,34 @@ describe("placeTags", () => {
     expect(placed[7]?.visible).toBe(false)
   })
 
-  it("is deterministic: the same input places identically twice", () => {
+  it('is deterministic: the same input places identically twice', () => {
     const boxes = [box(0, 20), box(5, 22), box(30, 21), box(200, 20)]
     expect(placeTags(boxes, 300)).toEqual(placeTags(boxes, 300))
   })
 
-  it("lets tags at different x ranges share a row", () => {
+  it('lets tags at different x ranges share a row', () => {
     const placed = placeTags([box(0, 40, 50), box(120, 40, 50)], 300)
     expect(placed.every((tag) => tag.visible && tag.top === 40)).toBe(true)
   })
 
-  it("treats obstacle boxes as already placed", () => {
+  it('treats obstacle boxes as already placed', () => {
     const placed = placeTags([box(10, 50)], 400, [box(10, 50)])
     expect(placed[0]).toEqual({ top: 50 + 18, visible: true })
   })
 })
 
-describe("placeMarkerParts", () => {
-  it("keeps a lone marker exactly at its anchor", () => {
+describe('placeMarkerParts', () => {
+  it('keeps a lone marker exactly at its anchor', () => {
     const placed = placeMarkerParts([marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16))], 400)
     expect(placed).toEqual([{ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: true }])
   })
 
-  it("reports no tag for a marker that carries none", () => {
+  it('reports no tag for a marker that carries none', () => {
     const placed = placeMarkerParts([marker(box(100, 200, 9, 9), 1)], 400)
     expect(placed).toEqual([{ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: false }])
   })
 
-  it("never moves a glyph, even when glyphs collide head-on", () => {
+  it('never moves a glyph, even when glyphs collide head-on', () => {
     const placed = placeMarkerParts(
       [marker(box(100, 200, 9, 9), 1), marker(box(100, 200, 9, 9), 1)],
       400,
@@ -78,7 +78,7 @@ describe("placeMarkerParts", () => {
     expect(placed[1]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: false })
   })
 
-  it("never moves an above-side glyph either: it paints at its anchor, overlap or not", () => {
+  it('never moves an above-side glyph either: it paints at its anchor, overlap or not', () => {
     const placed = placeMarkerParts(
       [marker(box(100, 200, 9, 9), -1), marker(box(100, 200, 9, 9), -1)],
       400,
@@ -86,7 +86,7 @@ describe("placeMarkerParts", () => {
     expect(placed[1]?.glyphOffsetPx).toBe(0)
   })
 
-  it("moves only the tag when tags collide but glyphs are far apart", () => {
+  it('moves only the tag when tags collide but glyphs are far apart', () => {
     const placed = placeMarkerParts(
       [
         marker(box(100, 200, 9, 9), 1, box(80, 211, 50, 16)),
@@ -100,7 +100,7 @@ describe("placeMarkerParts", () => {
     expect(placed[1]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 19, tagVisible: true })
   })
 
-  it("keeps the tag beside its glyph even when the glyphs themselves overlap", () => {
+  it('keeps the tag beside its glyph even when the glyphs themselves overlap', () => {
     const placed = placeMarkerParts(
       [marker(box(100, 200, 9, 9), 1), marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16))],
       400,
@@ -108,7 +108,7 @@ describe("placeMarkerParts", () => {
     expect(placed[1]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: true })
   })
 
-  it("keeps a same-bar entry and exit at their anchors, stepping only the exit tag once", () => {
+  it('keeps a same-bar entry and exit at their anchors, stepping only the exit tag once', () => {
     // The reversing pair: entry arrow and exit circle on one bar,
     // same side, both tagged. Both glyphs stay on the bar's extreme;
     // the exit's wide tag overlaps the entry's glyph and tag at its
@@ -125,7 +125,7 @@ describe("placeMarkerParts", () => {
     expect(placed[1]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 19, tagVisible: true })
   })
 
-  it("leaves markers on opposite sides of their anchors alone", () => {
+  it('leaves markers on opposite sides of their anchors alone', () => {
     const placed = placeMarkerParts(
       [
         marker(box(100, 100, 9, 9), 1, box(85, 111, 40, 16)),
@@ -139,7 +139,7 @@ describe("placeMarkerParts", () => {
     ])
   })
 
-  it("lets markers at different x ranges share a row", () => {
+  it('lets markers at different x ranges share a row', () => {
     const placed = placeMarkerParts(
       [
         marker(box(0, 200, 9, 9), 1, box(0, 211, 40, 16)),
@@ -150,7 +150,7 @@ describe("placeMarkerParts", () => {
     expect(placed.every((entry) => entry.glyphOffsetPx === 0 && entry.tagVisible)).toBe(true)
   })
 
-  it("drops the tag when its only slots are outside the pane, keeping the glyph", () => {
+  it('drops the tag when its only slots are outside the pane, keeping the glyph', () => {
     const placed = placeMarkerParts(
       [
         marker(box(100, 270, 9, 9), 1, box(85, 281, 40, 16)),
@@ -162,7 +162,7 @@ describe("placeMarkerParts", () => {
     expect(placed[1]).toEqual({ glyphOffsetPx: 0, tagOffsetPx: 0, tagVisible: false })
   })
 
-  it("routes the tag around an obstacle box but leaves the glyph under it", () => {
+  it('routes the tag around an obstacle box but leaves the glyph under it', () => {
     const placed = placeMarkerParts([marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16))], 400, [
       box(100, 200, 40, 27),
     ])
@@ -201,7 +201,7 @@ describe("placeMarkerParts", () => {
     ])
   })
 
-  it("places a priority tag first, so the focused trade keeps its base slot in a full cluster", () => {
+  it('places a priority tag first, so the focused trade keeps its base slot in a full cluster', () => {
     // The same twelve-marker stack in a 300px pane, where only
     // four slots fit: the priority marker is listed last yet places
     // first and takes the base slot; the stack then fills the
@@ -220,7 +220,7 @@ describe("placeMarkerParts", () => {
     expect(placed).toHaveLength(12)
   })
 
-  it("returns priority placements in input order alongside the rest", () => {
+  it('returns priority placements in input order alongside the rest', () => {
     const parts = [
       marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16)),
       { ...marker(box(100, 200, 9, 9), 1, box(85, 211, 40, 16)), priority: true },
@@ -234,7 +234,7 @@ describe("placeMarkerParts", () => {
     ])
   })
 
-  it("is deterministic: the same input places identically twice", () => {
+  it('is deterministic: the same input places identically twice', () => {
     const parts = [
       marker(box(0, 20, 9, 9), 1, box(0, 31, 40, 16)),
       marker(box(5, 22, 9, 9), 1, box(0, 33, 60, 16)),

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
 import {
   AXIS_GAP_PX,
@@ -6,12 +6,12 @@ import {
   STACK_MOVE_CLUSTER_WIDTH_PX,
   legendRightOffsetPx,
   stackMovesRightOffsetPx,
-} from "../apps/web/src/pine/legend-layout.js"
+} from '../apps/web/src/pine/legend-layout.js'
 
 const AXIS_WIDTHS = [0, 1, 40, 56, 64, 90, 120, 137]
 
-describe("legend layout", () => {
-  it("sizes the arrow cluster as two buttons plus their gap", () => {
+describe('legend layout', () => {
+  it('sizes the arrow cluster as two buttons plus their gap', () => {
     expect(STACK_MOVE_CLUSTER_WIDTH_PX).toBe(48)
   })
 
@@ -22,14 +22,14 @@ describe("legend layout", () => {
     }
   })
 
-  it("lets the legend run to the plot edge when no arrows are shown", () => {
+  it('lets the legend run to the plot edge when no arrows are shown', () => {
     for (const axisWidth of AXIS_WIDTHS) {
       expect(legendRightOffsetPx(axisWidth, false)).toBe(axisWidth + AXIS_GAP_PX)
       expect(stackMovesRightOffsetPx(axisWidth)).toBe(axisWidth + AXIS_GAP_PX)
     }
   })
 
-  it("derives both offsets from the axis width alone, never from a row count", () => {
+  it('derives both offsets from the axis width alone, never from a row count', () => {
     for (const axisWidth of AXIS_WIDTHS) {
       expect(legendRightOffsetPx(axisWidth, true)).toBe(legendRightOffsetPx(axisWidth, true))
       expect(legendRightOffsetPx(axisWidth + 10, true)).toBe(

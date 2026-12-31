@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { PhCaretDown, PhCaretUp, PhEraser, PhTerminalWindow } from "@phosphor-icons/vue"
-import { computed, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhCaretDown, PhCaretUp, PhEraser, PhTerminalWindow } from '@phosphor-icons/vue'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type PineConsoleEntry } from "../pine/pine-console-entry.js"
-import { type PineConsoleModel } from "../pine/pine-console-model.js"
-import { formatIsoMinute } from "../time-format"
+import { type PineConsoleEntry } from '../pine/pine-console-entry.js'
+import { type PineConsoleModel } from '../pine/pine-console-model.js'
+import { formatIsoMinute } from '../time-format'
 
 interface Props {
   model: PineConsoleModel
@@ -17,7 +17,7 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const emit = defineEmits<{ "update:open": [open: boolean]; jump: [line: number] }>()
+const emit = defineEmits<{ 'update:open': [open: boolean]; jump: [line: number] }>()
 
 const { t } = useI18n()
 
@@ -39,7 +39,7 @@ watch(
 const _visibleEntries = computed(() => (_cleared.value ? [] : props.model.entries))
 
 function onToggle(): void {
-  emit("update:open", !props.open)
+  emit('update:open', !props.open)
 }
 
 function onClear(): void {
@@ -48,7 +48,7 @@ function onClear(): void {
 
 function onJump(entry: PineConsoleEntry): void {
   if (entry.line !== undefined) {
-    emit("jump", entry.line)
+    emit('jump', entry.line)
   }
 }
 
@@ -64,25 +64,25 @@ function onResizeMove(event: PointerEvent): void {
 }
 
 function onResizeEnd(): void {
-  window.removeEventListener("pointermove", onResizeMove)
-  window.removeEventListener("pointerup", onResizeEnd)
+  window.removeEventListener('pointermove', onResizeMove)
+  window.removeEventListener('pointerup', onResizeEnd)
 }
 
 function onResizeStart(event: PointerEvent): void {
   _dragStartY = event.clientY
   _dragStartHeight = _heightPx.value
-  window.addEventListener("pointermove", onResizeMove)
-  window.addEventListener("pointerup", onResizeEnd)
+  window.addEventListener('pointermove', onResizeMove)
+  window.addEventListener('pointerup', onResizeEnd)
 }
 
 function levelClass(entry: PineConsoleEntry): string {
-  if (entry.level === "error") {
-    return "text-danger"
+  if (entry.level === 'error') {
+    return 'text-danger'
   }
-  if (entry.level === "warning") {
-    return "console-warning"
+  if (entry.level === 'warning') {
+    return 'console-warning'
   }
-  return "text-fg"
+  return 'text-fg'
 }
 </script>
 
@@ -102,20 +102,20 @@ function levelClass(entry: PineConsoleEntry): string {
         @click="onToggle"
       >
         <PhTerminalWindow :size="14" aria-hidden="true" class="shrink-0" />
-        <span class="shrink-0 font-medium text-fg">{{ t("pine.console.title") }}</span>
+        <span class="shrink-0 font-medium text-fg">{{ t('pine.console.title') }}</span>
         <span
           v-if="props.model.errorCount > 0"
           class="numeric rounded bg-surface-muted px-1.5 py-0.5 text-caption text-danger"
           data-testid="console-error-badge"
         >
-          {{ t("pine.editor.errors", props.model.errorCount) }}
+          {{ t('pine.editor.errors', props.model.errorCount) }}
         </span>
         <span
           v-if="props.model.warningCount > 0"
           class="console-warning numeric rounded bg-surface-muted px-1.5 py-0.5 text-caption"
           data-testid="console-warning-badge"
         >
-          {{ t("pine.editor.warnings", props.model.warningCount) }}
+          {{ t('pine.editor.warnings', props.model.warningCount) }}
         </span>
         <span class="flex-1" />
         <component
@@ -157,7 +157,7 @@ function levelClass(entry: PineConsoleEntry): string {
           class="px-1 py-1 text-label text-muted"
           data-testid="console-empty"
         >
-          {{ t("pine.console.empty") }}
+          {{ t('pine.console.empty') }}
         </p>
         <template v-else>
           <component
@@ -174,23 +174,23 @@ function levelClass(entry: PineConsoleEntry): string {
               v-if="entry.kind === 'runtime'"
               class="shrink-0 text-caption tracking-label uppercase opacity-80"
             >
-              {{ t("pine.console.runtimeTag") }}
+              {{ t('pine.console.runtimeTag') }}
             </span>
             <span v-if="entry.line !== undefined" class="numeric shrink-0 text-muted">
-              {{ t("pine.editor.lineLabel", { line: entry.line })
-              }}{{ entry.col !== undefined ? `:${entry.col + 1}` : "" }}
+              {{ t('pine.editor.lineLabel', { line: entry.line })
+              }}{{ entry.col !== undefined ? `:${entry.col + 1}` : '' }}
             </span>
             <span v-else-if="entry.bar !== undefined" class="numeric shrink-0 text-muted">
-              {{ t("pine.console.barLabel", { bar: entry.bar })
-              }}{{ entry.timeMs !== undefined ? ` · ${formatIsoMinute(entry.timeMs)}` : "" }}
+              {{ t('pine.console.barLabel', { bar: entry.bar })
+              }}{{ entry.timeMs !== undefined ? ` · ${formatIsoMinute(entry.timeMs)}` : '' }}
             </span>
             <span class="min-w-0 break-words whitespace-pre-wrap">{{ entry.message }}</span>
           </component>
           <p v-if="props.model.truncated > 0" class="px-1 py-0.5 text-label text-muted">
-            {{ t("pine.console.truncated", { count: props.model.truncated }) }}
+            {{ t('pine.console.truncated', { count: props.model.truncated }) }}
           </p>
           <p v-if="props.logsCapped" class="px-1 py-0.5 text-label text-muted">
-            {{ t("pine.console.logsCapped", { max: props.logsCap, total: props.logsTotal }) }}
+            {{ t('pine.console.logsCapped', { max: props.logsCap, total: props.logsTotal }) }}
           </p>
         </template>
       </div>

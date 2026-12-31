@@ -1,4 +1,4 @@
-import { from } from "super-result"
+import { from } from 'super-result'
 
 // Anonymous usage events for the self-hosted Umami instance whose
 // pageview tag rides in index.html. The events carry counts and
@@ -13,12 +13,12 @@ interface UmamiTracker {
 }
 
 export const ANALYTICS_EVENT = {
-  appOpened: "app_opened",
-  scriptRun: "script_run",
-  backtestCompleted: "backtest_completed",
-  wfoOpened: "wfo_opened",
-  registerClicked: "register_clicked",
-  shareCreated: "share_created",
+  appOpened: 'app_opened',
+  scriptRun: 'script_run',
+  backtestCompleted: 'backtest_completed',
+  wfoOpened: 'wfo_opened',
+  registerClicked: 'register_clicked',
+  shareCreated: 'share_created',
 } as const
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENT)[keyof typeof ANALYTICS_EVENT]

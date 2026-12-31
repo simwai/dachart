@@ -11,8 +11,8 @@ export interface TradeMarker {
    */
   readonly anchorPrice: number
   /** Which side of the bar the glyph sits on. */
-  readonly placement: "above" | "below"
-  readonly shape: "arrowUp" | "arrowDown" | "circle"
+  readonly placement: 'above' | 'below'
+  readonly shape: 'arrowUp' | 'arrowDown' | 'circle'
   readonly color: string
   readonly text: string
 }

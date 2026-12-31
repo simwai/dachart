@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed } from "vue"
-import { useI18n } from "vue-i18n"
-import katex from "katex"
-import "katex/dist/katex.min.css"
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import katex from 'katex'
+import 'katex/dist/katex.min.css'
 
-import { STERN_FORMULA_STEPS, STERN_LEGEND_ENTRIES, STERN_ZERO_RULE_KEYS } from "../stern-formula"
+import { STERN_FORMULA_STEPS, STERN_LEGEND_ENTRIES, STERN_ZERO_RULE_KEYS } from '../stern-formula'
 
 const { t } = useI18n()
 
@@ -31,7 +31,7 @@ const _legend = computed(() =>
 <template>
   <!-- eslint-disable vue/no-v-html -- content is KaTeX output over the constant strings in stern-formula.ts; no user input reaches it -->
   <div class="flex flex-col gap-3" data-testid="tester-stern-formula">
-    <h5 class="text-body font-semibold">{{ t("tester.sternInfo.formulaTitle") }}</h5>
+    <h5 class="text-body font-semibold">{{ t('tester.sternInfo.formulaTitle') }}</h5>
     <!-- A wide step scrolls sideways inside its own row instead of
          stretching the dialog past the phone's edge. -->
     <div
@@ -40,7 +40,7 @@ const _legend = computed(() =>
       class="stern-step overflow-x-auto text-title leading-normal"
       v-html="html"
     />
-    <h5 class="text-body font-semibold">{{ t("tester.sternInfo.legendTitle") }}</h5>
+    <h5 class="text-body font-semibold">{{ t('tester.sternInfo.legendTitle') }}</h5>
     <dl class="flex flex-col gap-1.5">
       <div v-for="entry in _legend" :key="entry.id" class="flex items-baseline gap-2">
         <dt
@@ -52,8 +52,8 @@ const _legend = computed(() =>
         </dd>
       </div>
     </dl>
-    <h5 class="text-body font-semibold">{{ t("tester.sternInfo.zeroTitle") }}</h5>
-    <p class="text-body leading-relaxed text-muted">{{ t("tester.sternInfo.zeroIntro") }}</p>
+    <h5 class="text-body font-semibold">{{ t('tester.sternInfo.zeroTitle') }}</h5>
+    <p class="text-body leading-relaxed text-muted">{{ t('tester.sternInfo.zeroIntro') }}</p>
     <ul class="list-disc pl-5 text-body leading-relaxed text-muted">
       <li v-for="key in STERN_ZERO_RULE_KEYS" :key="key">
         {{ t(`tester.sternInfo.zero.${key}`) }}

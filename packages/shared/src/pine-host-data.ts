@@ -5,13 +5,13 @@
 // the paper evaluator and the alert evaluator all read the same
 // signals the same way; the fetching halves live with each surface's
 // data layer.
-import { type PineCandle } from "./pine-candle.js"
+import { type PineCandle } from './pine-candle.js'
 
-import { type PineErrorView } from "./pine-error-view.js"
+import { type PineErrorView } from './pine-error-view.js'
 
-import { type MissingSecurityRequest } from "./missing-security-request.js"
+import { type MissingSecurityRequest } from './missing-security-request.js'
 
-import { type MaxBarsBackViolation } from "./max-bars-back-violation.js"
+import { type MaxBarsBackViolation } from './max-bars-back-violation.js'
 
 // The engine's own wording for an unsupplied security (Session
 // .runHistoryOnce assembles it); the two-pass hosts parse exactly
@@ -31,10 +31,10 @@ export function parseMissingSecurities(
     if (match === null) {
       continue
     }
-    const symbol = match[1] ?? ""
-    const timeframe = match[2] ?? ""
+    const symbol = match[1] ?? ''
+    const timeframe = match[2] ?? ''
     const key = `${symbol}@${timeframe}`
-    if (symbol === "" || timeframe === "" || seen.has(key)) {
+    if (symbol === '' || timeframe === '' || seen.has(key)) {
       continue
     }
     seen.add(key)
@@ -49,7 +49,7 @@ export function parseMissingSecurities(
  * "BINANCE:BTCUSDT") that the app's data layer does not use.
  */
 export function appSymbolForRequest(symbol: string): string {
-  const colon = symbol.indexOf(":")
+  const colon = symbol.indexOf(':')
   return colon >= 0 ? symbol.slice(colon + 1) : symbol
 }
 
@@ -62,15 +62,15 @@ export function appSymbolForRequest(symbol: string): string {
  */
 export function appTimeframeForPine(pineTimeframe: string): string | undefined {
   switch (pineTimeframe) {
-    case "D":
-    case "1D":
-      return "1d"
-    case "W":
-    case "1W":
-      return "1w"
-    case "M":
-    case "1M":
-      return "1M"
+    case 'D':
+    case '1D':
+      return '1d'
+    case 'W':
+    case '1W':
+      return '1w'
+    case 'M':
+    case '1M':
+      return '1M'
     default:
       break
   }
@@ -131,7 +131,7 @@ export function hostSeriesLimit(chartSpanMs: number, stepMs: number): number {
 // ---------------------------------------------------------------------
 
 export const REQUEST_DATA_LIMITATION =
-  "DaChart does not serve fundamental request data yet (pine parity Gap 1, non-price data)"
+  'DaChart does not serve fundamental request data yet (pine parity Gap 1, non-price data)'
 
 const REQUEST_DATA_PATTERN = /^request\.([a-z_]+): no data was supplied for '([^']+)'/
 
@@ -144,9 +144,9 @@ export function requestDataLimitation(error: PineErrorView): PineErrorView | und
     ...error,
     message:
       `${REQUEST_DATA_LIMITATION}: request.${match[1]}('${match[2]}') cannot be answered. ` +
-      "Scripts using request.financial, request.dividends, request.splits, request.earnings, " +
-      "request.economic, request.seed or request.quandl fail here until the engine offers a " +
-      "host supply channel for them; request.security and request.currency_rate are served.",
+      'Scripts using request.financial, request.dividends, request.splits, request.earnings, ' +
+      'request.economic, request.seed or request.quandl fail here until the engine offers a ' +
+      'host supply channel for them; request.security and request.currency_rate are served.',
   }
 }
 
@@ -182,37 +182,37 @@ const CONSTANT_OFFSET_READ = /([A-Za-z_][A-Za-z0-9_.]*)\[\s*(\d+)\s*\]/g
  */
 function codeOnly(source: string): string {
   return source
-    .split("\n")
+    .split('\n')
     .map((line) => {
-      let out = ""
+      let out = ''
       let quote: string | undefined
       for (let i = 0; i < line.length; i += 1) {
-        const char = line[i] ?? ""
+        const char = line[i] ?? ''
         if (quote !== undefined) {
-          if (char === "\\") {
-            out += "  "
+          if (char === '\\') {
+            out += '  '
             i += 1
             continue
           }
           if (char === quote) {
             quote = undefined
           }
-          out += " "
+          out += ' '
           continue
         }
         if (char === '"' || char === "'") {
           quote = char
-          out += " "
+          out += ' '
           continue
         }
-        if (char === "/" && line[i + 1] === "/") {
+        if (char === '/' && line[i + 1] === '/') {
           break
         }
         out += char
       }
       return out
     })
-    .join("\n")
+    .join('\n')
 }
 
 /** The first constant-offset read past a declared buffer, if any. */
@@ -220,7 +220,7 @@ export function maxBarsBackViolation(source: string): MaxBarsBackViolation | und
   const code = codeOnly(source)
   const declared = new Map<string, number>()
   for (const match of code.matchAll(MAX_BARS_BACK_CALL)) {
-    const series = match[1] ?? ""
+    const series = match[1] ?? ''
     const size = Number(match[2])
     const previous = declared.get(series)
     if (previous === undefined || size < previous) {
@@ -232,11 +232,11 @@ export function maxBarsBackViolation(source: string): MaxBarsBackViolation | und
   if (declared.size === 0 && defaultBuffer === undefined) {
     return undefined
   }
-  const lines = code.split("\n")
+  const lines = code.split('\n')
   for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index] ?? ""
+    const line = lines[index] ?? ''
     for (const match of line.matchAll(CONSTANT_OFFSET_READ)) {
-      const series = match[1] ?? ""
+      const series = match[1] ?? ''
       const offset = Number(match[2])
       const buffer = declared.get(series) ?? defaultBuffer
       if (buffer !== undefined && offset > buffer) {
@@ -250,13 +250,13 @@ export function maxBarsBackViolation(source: string): MaxBarsBackViolation | und
 /** The RE10143-shaped error view the runner refuses a violating run with. */
 export function maxBarsBackError(violation: MaxBarsBackViolation): PineErrorView {
   return {
-    phase: "runtime",
-    severity: "error",
+    phase: 'runtime',
+    severity: 'error',
     line: violation.line,
     message:
       `RE10143: the series '${violation.series}' is read ${violation.offset} bars back, ` +
       `past the buffer of ${violation.buffer} bars the script declares for it — ` +
       "TradingView refuses this read; DaChart's engine would silently return values " +
-      "from an untrimmed buffer (pine parity Gap 3, static floor).",
+      'from an untrimmed buffer (pine parity Gap 3, static floor).',
   }
 }

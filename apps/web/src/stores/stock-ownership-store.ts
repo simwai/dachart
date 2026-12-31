@@ -1,16 +1,16 @@
-import { defineStore } from "pinia"
-import { ref } from "vue"
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
 
-import { stockOwnershipResponseSchema } from "@dachart/shared/api-types.js"
-import { type StockOwnershipResponse } from "@dachart/shared/stock-ownership-response.js"
-import { getJson } from "../api/http-client"
+import { stockOwnershipResponseSchema } from '@dachart/shared/api-types.js'
+import { type StockOwnershipResponse } from '@dachart/shared/stock-ownership-response.js'
+import { getJson } from '../api/http-client'
 
 // Session caching follows the fundamentals store's reasoning: the
 // server already caches a retrieval for a quarter hour, and filing
 // data moves slowly enough that a symbol the user returns to should
 // render instantly. Failures are remembered apart from the data, so
 // the sections can say "unavailable" instead of rendering empty.
-export const useStockOwnershipStore = defineStore("stock-ownership", () => {
+export const useStockOwnershipStore = defineStore('stock-ownership', () => {
   const _bySymbol = ref<ReadonlyMap<string, StockOwnershipResponse>>(new Map())
   const _failed = ref<ReadonlySet<string>>(new Set())
   const _inFlight = new Set<string>()
@@ -30,7 +30,7 @@ export const useStockOwnershipStore = defineStore("stock-ownership", () => {
     _inFlight.add(symbolId)
     try {
       const result = await getJson(
-        `/api/v1/fundamentals/stock-ownership?symbolId=${encodeURIComponent(symbolId)}`,
+        `/fundamentals/stock-ownership?symbolId=${encodeURIComponent(symbolId)}`,
         stockOwnershipResponseSchema,
         token,
       )

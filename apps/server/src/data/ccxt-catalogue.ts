@@ -1,4 +1,4 @@
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
 
 export interface CcxtCatalogue {
   // The exchange's own display name as CCXT reports it ("KuCoin"),

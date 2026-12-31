@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { computed } from "vue"
-import { useI18n } from "vue-i18n"
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { formatNumber } from "../i18n"
-import { formatIsoMinute } from "../time-format"
-import type { HoverBar } from "./candle-chart.vue"
+import { formatNumber } from '../i18n'
+import { formatIsoMinute } from '../time-format'
+import type { HoverBar } from './candle-chart.vue'
 
 interface Props {
   bar: HoverBar | undefined
   // The series' first-load state: while a fetch is unsettled the
   // readout says so, and "No data" is reserved for a fetch that
   // settled empty or failed.
-  loadState?: "idle" | "loading" | "loaded" | "empty" | "failed"
+  loadState?: 'idle' | 'loading' | 'loaded' | 'empty' | 'failed'
 }
 
 const props = defineProps<Props>()
@@ -29,9 +29,9 @@ const _changePct = computed(() => {
 const _directionClass = computed(() => {
   const bar = props.bar
   if (!bar) {
-    return "text-muted"
+    return 'text-muted'
   }
-  return bar.close >= bar.open ? "text-long" : "text-short"
+  return bar.close >= bar.open ? 'text-long' : 'text-short'
 })
 
 function formatPrice(value: number): string {
@@ -62,7 +62,7 @@ function formatPrice(value: number): string {
         >C <span class="text-fg">{{ formatPrice(props.bar.close) }}</span></span
       >
       <span v-if="_changePct !== undefined" class="shrink-0" :class="_directionClass">
-        {{ _changePct >= 0 ? "+" : "" }}{{ _changePct.toFixed(2) }}%
+        {{ _changePct >= 0 ? '+' : '' }}{{ _changePct.toFixed(2) }}%
       </span>
     </template>
     <span
@@ -73,9 +73,9 @@ function formatPrice(value: number): string {
       role="status"
     >
       <span class="data-window-spinner" aria-hidden="true" />
-      {{ t("common.loading") }}
+      {{ t('common.loading') }}
     </span>
-    <span v-else>{{ t("chart.dataWindow.noData") }}</span>
+    <span v-else>{{ t('chart.dataWindow.noData') }}</span>
   </div>
 </template>
 

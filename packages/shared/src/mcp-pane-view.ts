@@ -1,7 +1,7 @@
-import { type candleSourceSchema } from "./candle.js"
-import { type chartTypeSchema } from "./layout.js"
-import { type McpStudyView } from "./mcp-study-view.js"
-import { type z } from "zod"
+import { type candleSourceSchema } from './candle-schemas.js'
+import { type chartTypeSchema } from './layout.js'
+import { type McpStudyView } from './mcp-study-view.js'
+import { type z } from 'zod'
 
 export interface McpPaneView {
   readonly index: number

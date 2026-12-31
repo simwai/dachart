@@ -5,12 +5,12 @@
 // for non-stock symbols. A section whose source module came back
 // empty says so in words -- a missing table would read as "nobody
 // holds this", which the data does not claim.
-import { computed, watch } from "vue"
-import { useI18n } from "vue-i18n"
+import { computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type InsiderTransaction } from "@dachart/shared/insider-transaction.js"
-import type { CandleSource } from "@dachart/shared/candle.js"
-import { fundamentalsApplies } from "../fundamentals"
+import { type InsiderTransaction } from '@dachart/shared/insider-transaction.js'
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+import { fundamentalsApplies } from '../fundamentals'
 import {
   formatFullShareCount,
   formatMoneyAmount,
@@ -19,10 +19,10 @@ import {
   formatPositionChange,
   formatShareCount,
   formatStake,
-} from "../stock-ownership"
-import { formatNumber } from "../i18n"
-import { useAuthStore } from "../stores/auth-store"
-import { useStockOwnershipStore } from "../stores/stock-ownership-store"
+} from '../stock-ownership'
+import { formatNumber } from '../i18n'
+import { useAuthStore } from '../stores/auth-store'
+import { useStockOwnershipStore } from '../stores/stock-ownership-store'
 
 interface Props {
   symbolId: string | undefined
@@ -44,7 +44,7 @@ const _holders = computed(() => _data.value?.institutionalHolders ?? [])
 const _netLabel = computed(() =>
   _data.value?.insiderNet == null || _data.value === undefined
     ? undefined
-    : t("fundamentals.insiderNet", {
+    : t('fundamentals.insiderNet', {
         buys: _data.value.insiderNet.buyCount,
         sells: _data.value.insiderNet.sellCount,
         shares: formatNetShares(_data.value.insiderNet.netShares),
@@ -53,7 +53,7 @@ const _netLabel = computed(() =>
 const _holdersNote = computed(() =>
   _data.value?.holdersReportDate == null || _data.value === undefined
     ? undefined
-    : t("fundamentals.holdersNote", {
+    : t('fundamentals.holdersNote', {
         date: formatOwnershipDate(_data.value.holdersReportDate),
       }),
 )
@@ -62,8 +62,8 @@ const _holdersSummary = computed(() =>
   _data.value.institutionsPercentHeld === null ||
   _data.value.institutionsCount === null
     ? undefined
-    : t("fundamentals.holdersSummary", {
-        pct: formatStake(_data.value.institutionsPercentHeld) ?? "",
+    : t('fundamentals.holdersSummary', {
+        pct: formatStake(_data.value.institutionsPercentHeld) ?? '',
         count: formatNumber(_data.value.institutionsCount, { maximumFractionDigits: 0 }),
       }),
 )
@@ -72,30 +72,30 @@ const _holdersSummary = computed(() =>
 // honest label available; only a row without any wording falls back
 // to the generic "other".
 function _kindLabel(transaction: InsiderTransaction): string {
-  if (transaction.kind === "buy") {
-    return t("fundamentals.insiderBuy")
+  if (transaction.kind === 'buy') {
+    return t('fundamentals.insiderBuy')
   }
-  if (transaction.kind === "sell") {
-    return t("fundamentals.insiderSell")
+  if (transaction.kind === 'sell') {
+    return t('fundamentals.insiderSell')
   }
-  return transaction.transactionText ?? t("fundamentals.insiderOther")
+  return transaction.transactionText ?? t('fundamentals.insiderOther')
 }
 
 function _kindClass(transaction: InsiderTransaction): string {
-  if (transaction.kind === "buy") {
-    return "text-long"
+  if (transaction.kind === 'buy') {
+    return 'text-long'
   }
-  if (transaction.kind === "sell") {
-    return "text-short"
+  if (transaction.kind === 'sell') {
+    return 'text-short'
   }
-  return "text-muted"
+  return 'text-muted'
 }
 
 function _changeClass(value: number | null): string {
   if (value === null || value === 0) {
-    return "text-muted"
+    return 'text-muted'
   }
-  return value > 0 ? "text-long" : "text-short"
+  return value > 0 ? 'text-long' : 'text-short'
 }
 
 watch(
@@ -113,14 +113,14 @@ watch(
   <template v-if="_applies">
     <section class="flex flex-col gap-1 pt-1" data-testid="fundamentals-insiders">
       <h4 class="text-body font-semibold tracking-label">
-        {{ t("fundamentals.insiderTitle") }}
+        {{ t('fundamentals.insiderTitle') }}
       </h4>
-      <p v-if="_failed" class="py-1 text-label text-muted">{{ t("fundamentals.unavailable") }}</p>
+      <p v-if="_failed" class="py-1 text-label text-muted">{{ t('fundamentals.unavailable') }}</p>
       <p v-else-if="_data === undefined" class="py-1 text-label text-muted">
-        {{ t("fundamentals.loading") }}
+        {{ t('fundamentals.loading') }}
       </p>
       <p v-else-if="_insiders.length === 0" class="py-1 text-label text-muted">
-        {{ t("fundamentals.insiderNone") }}
+        {{ t('fundamentals.insiderNone') }}
       </p>
       <template v-else>
         <p v-if="_netLabel" class="text-label text-fg">{{ _netLabel }}</p>
@@ -144,7 +144,7 @@ watch(
                 {{ _kindLabel(transaction) }}
                 <span v-if="formatFullShareCount(transaction.shares)" class="numeric text-fg">
                   · {{ formatFullShareCount(transaction.shares) }}
-                  {{ t("fundamentals.sharesUnit") }}
+                  {{ t('fundamentals.sharesUnit') }}
                 </span>
               </span>
               <span
@@ -160,14 +160,14 @@ watch(
     </section>
     <section class="flex flex-col gap-1 pt-1" data-testid="fundamentals-holders">
       <h4 class="text-body font-semibold tracking-label">
-        {{ t("fundamentals.holdersTitle") }}
+        {{ t('fundamentals.holdersTitle') }}
       </h4>
-      <p v-if="_failed" class="py-1 text-label text-muted">{{ t("fundamentals.unavailable") }}</p>
+      <p v-if="_failed" class="py-1 text-label text-muted">{{ t('fundamentals.unavailable') }}</p>
       <p v-else-if="_data === undefined" class="py-1 text-label text-muted">
-        {{ t("fundamentals.loading") }}
+        {{ t('fundamentals.loading') }}
       </p>
       <p v-else-if="_holders.length === 0" class="py-1 text-label text-muted">
-        {{ t("fundamentals.holdersNone") }}
+        {{ t('fundamentals.holdersNone') }}
       </p>
       <template v-else>
         <p v-if="_holdersSummary" class="text-label text-fg">{{ _holdersSummary }}</p>
@@ -186,7 +186,7 @@ watch(
             <div class="flex items-baseline justify-between gap-2">
               <span class="numeric min-w-0 truncate text-caption text-muted">
                 <template v-if="formatShareCount(holder.shares)">
-                  {{ formatShareCount(holder.shares) }} {{ t("fundamentals.sharesUnit") }} ·
+                  {{ formatShareCount(holder.shares) }} {{ t('fundamentals.sharesUnit') }} ·
                 </template>
                 {{ formatOwnershipDate(holder.reportDate) }}
               </span>

@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs"
-import { join } from "node:path"
-import { describe, expect, it } from "vitest"
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
 
 // Simon's 2026-12-30 screenshot: on the phone the whole Strategy
 // Tester rendered shifted left -- the strategy name clipped to its
@@ -19,48 +19,51 @@ import { describe, expect, it } from "vitest"
 // truncating its one flexible text, and the sheet can never hold
 // a horizontal scroll position -- is a source property, so it is
 // pinned here the way the other layout contracts are.
-const TESTER = readFileSync(join(process.cwd(), "apps/web/src/components/strategy-tester.vue"), "utf8")
-const PANEL = readFileSync(join(process.cwd(), "apps/web/src/components/bottom-panel.vue"), "utf8")
+const TESTER = readFileSync(
+  join(process.cwd(), 'apps/web/src/components/strategy-tester.vue'),
+  'utf8',
+)
+const PANEL = readFileSync(join(process.cwd(), 'apps/web/src/components/bottom-panel.vue'), 'utf8')
 
 function openingTag(source: string, testid: string): string {
   const match = new RegExp(`<[a-z]+[^>]*data-testid="${testid}"[^>]*>`).exec(source)
-  return match?.[0] ?? ""
+  return match?.[0] ?? ''
 }
 
-describe("tester panel phone overflow (2026-12-30)", () => {
-  it("lets the header controls group shrink instead of forcing its full width", () => {
-    const controls = openingTag(TESTER, "tester-header-controls")
-    expect(controls).toContain("min-w-0")
-    expect(controls).not.toContain("shrink-0")
+describe('tester panel phone overflow (2026-12-30)', () => {
+  it('lets the header controls group shrink instead of forcing its full width', () => {
+    const controls = openingTag(TESTER, 'tester-header-controls')
+    expect(controls).toContain('min-w-0')
+    expect(controls).not.toContain('shrink-0')
   })
 
   it("truncates the range label, the header's one flexible text", () => {
-    const label = openingTag(TESTER, "tester-range-label")
-    expect(label).toContain("truncate")
-    expect(label).toContain("min-w-0")
-    expect(openingTag(TESTER, "tester-range-control")).toContain("min-w-0")
-    const button = openingTag(TESTER, "tester-range-button")
-    expect(button).toContain("min-w-0")
-    expect(button).toContain("max-w-full")
+    const label = openingTag(TESTER, 'tester-range-label')
+    expect(label).toContain('truncate')
+    expect(label).toContain('min-w-0')
+    expect(openingTag(TESTER, 'tester-range-control')).toContain('min-w-0')
+    const button = openingTag(TESTER, 'tester-range-button')
+    expect(button).toContain('min-w-0')
+    expect(button).toContain('max-w-full')
   })
 
   it("keeps the header's icon buttons at full size while the label absorbs the squeeze", () => {
-    expect(openingTag(TESTER, "tester-properties-button")).toContain("shrink-0")
-    expect(openingTag(TESTER, "tester-export-button").length).toBeGreaterThan(0)
+    expect(openingTag(TESTER, 'tester-properties-button')).toContain('shrink-0')
+    expect(openingTag(TESTER, 'tester-export-button').length).toBeGreaterThan(0)
     // The export control's wrapper span is the flex item that must
     // not shrink; it is the span directly before the export button.
     const exportSpan = /<span[^>]*@keydown\.escape="_exportMenuOpen = false"[^>]*>/.exec(
       TESTER,
     )?.[0]
-    expect(exportSpan ?? "").toContain("shrink-0")
+    expect(exportSpan ?? '').toContain('shrink-0')
   })
 
   it("clips the phone bottom panel's x axis so no horizontal scroll state can persist", () => {
-    const mediaAt = PANEL.indexOf("@media (max-width: 768px)")
+    const mediaAt = PANEL.indexOf('@media (max-width: 768px)')
     expect(mediaAt).toBeGreaterThan(-1)
     const phoneCss = PANEL.slice(mediaAt)
-    const rule = /\.bottom-panel\s*\{([^}]*)\}/.exec(phoneCss)?.[1] ?? ""
-    expect(rule).toContain("overflow-y: auto")
-    expect(rule).toContain("overflow-x: clip")
+    const rule = /\.bottom-panel\s*\{([^}]*)\}/.exec(phoneCss)?.[1] ?? ''
+    expect(rule).toContain('overflow-y: auto')
+    expect(rule).toContain('overflow-x: clip')
   })
 })

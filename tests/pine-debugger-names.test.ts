@@ -8,12 +8,12 @@
 // rollingPercentile-style function). Synthetic candles only -- no
 // external fixtures.
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineDebugRequest } from "../packages/shared/src/pine-debug-request.js"
-import { debugPineScript, displayVariableName } from "../apps/web/src/pine/pine-debugger.js"
+import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineDebugRequest } from '../packages/shared/src/pine-debug-request.js'
+import { debugPineScript, displayVariableName } from '../apps/web/src/pine/pine-debugger.js'
 
 function makeCandles(count: number): PineCandle[] {
   const candles: PineCandle[] = []
@@ -37,12 +37,12 @@ function debugAtBar(source: string, candles: PineCandle[], targetBar: number): P
     run: {
       protocolVersion: PINE_PROTOCOL_VERSION,
       source,
-      symbol: "BTCUSDT",
-      timeframe: "60",
+      symbol: 'BTCUSDT',
+      timeframe: '60',
       candles,
       inputs: {},
     },
-    mode: "bar",
+    mode: 'bar',
     targetBar,
     breakpoints: [],
   }
@@ -92,40 +92,40 @@ plot(b)
 plot(c)
 `
 
-describe("displayVariableName", () => {
-  it("leaves global user variables untouched", () => {
-    expect(displayVariableName("opsv2_atrV")).toBe("atrV")
-    expect(displayVariableName("atrV")).toBe("atrV")
+describe('displayVariableName', () => {
+  it('leaves global user variables untouched', () => {
+    expect(displayVariableName('opsv2_atrV')).toBe('atrV')
+    expect(displayVariableName('atrV')).toBe('atrV')
   })
 
   it("decodes the screenshot's call-site-scoped local", () => {
     expect(
       displayVariableName(
-        "opsv2_$fn_rollingPercentile@L280:C28|opsv2_$fn_rollingPercentile$opsv2_result",
+        'opsv2_$fn_rollingPercentile@L280:C28|opsv2_$fn_rollingPercentile$opsv2_result',
       ),
-    ).toBe("rollingPercentile (line 280:29) → result")
+    ).toBe('rollingPercentile (line 280:29) → result')
     expect(
       displayVariableName(
-        "opsv2_$fn_rollingPercentile@L280:C28|opsv2_$fn_rollingPercentile$opsv2_available",
+        'opsv2_$fn_rollingPercentile@L280:C28|opsv2_$fn_rollingPercentile$opsv2_available',
       ),
-    ).toBe("rollingPercentile (line 280:29) → available")
+    ).toBe('rollingPercentile (line 280:29) → available')
   })
 
-  it("decodes a nested call chain outermost-first", () => {
+  it('decodes a nested call chain outermost-first', () => {
     expect(
       displayVariableName(
-        "opsv2_$fn_outerFn@L16:C4|opsv2_$fn_inner@L10:C10|opsv2_$fn_inner$opsv2_doubled",
+        'opsv2_$fn_outerFn@L16:C4|opsv2_$fn_inner@L10:C10|opsv2_$fn_inner$opsv2_doubled',
       ),
-    ).toBe("outerFn (line 16:5) → inner (line 10:11) → doubled")
+    ).toBe('outerFn (line 16:5) → inner (line 10:11) → doubled')
   })
 
-  it("decodes a call-chain-free scoped local", () => {
-    expect(displayVariableName("opsv2_$fn_foo$opsv2_bar")).toBe("foo → bar")
-    expect(displayVariableName("$fn_foo$opsv2_bar")).toBe("foo → bar")
+  it('decodes a call-chain-free scoped local', () => {
+    expect(displayVariableName('opsv2_$fn_foo$opsv2_bar')).toBe('foo → bar')
+    expect(displayVariableName('$fn_foo$opsv2_bar')).toBe('foo → bar')
   })
 })
 
-describe("debugger variable list for function locals", () => {
+describe('debugger variable list for function locals', () => {
   it("presents a multi-return function's locals under source-level names with values", () => {
     const result = debugPineScript(debugAtBar(MULTI_RETURN_SOURCE, makeCandles(40), 34))
     expect(result.errors).toHaveLength(0)
@@ -134,39 +134,39 @@ describe("debugger variable list for function locals", () => {
 
     // No listed row may leak the compiler's encoding.
     for (const variable of vars) {
-      expect(variable.name).not.toContain("$")
-      expect(variable.name).not.toContain("opsv2_")
-      expect(variable.name).not.toContain("|")
+      expect(variable.name).not.toContain('$')
+      expect(variable.name).not.toContain('opsv2_')
+      expect(variable.name).not.toContain('|')
     }
 
     // Globals keep their plain names and values.
-    expect(byName.get("atrV")).toBeCloseTo(2.1483570661346474, 9)
-    expect(byName.get("exitReason")).toBe(0)
-    expect(byName.get("tb")).toBe(30)
+    expect(byName.get('atrV')).toBeCloseTo(2.1483570661346474, 9)
+    expect(byName.get('exitReason')).toBe(0)
+    expect(byName.get('tb')).toBe(30)
 
     // The function's locals ride along with the call site that created
     // them (line 16 is the `rollingPercentile(close, 30)` call), and
     // `result` agrees with the tuple element it was destructured into.
-    expect(byName.get("rollingPercentile (line 16:21) → result")).toBe(byName.get("pctl"))
-    expect(byName.get("rollingPercentile (line 16:21) → available")).toBe(true)
-    expect(byName.get("rollingPercentile (line 16:21) → sampleSize")).toBe(30)
-    expect(byName.has("rollingPercentile (line 16:21) → sorted")).toBe(true)
+    expect(byName.get('rollingPercentile (line 16:21) → result')).toBe(byName.get('pctl'))
+    expect(byName.get('rollingPercentile (line 16:21) → available')).toBe(true)
+    expect(byName.get('rollingPercentile (line 16:21) → sampleSize')).toBe(30)
+    expect(byName.has('rollingPercentile (line 16:21) → sorted')).toBe(true)
   })
 
-  it("keeps one row per call site for nested and repeated calls", () => {
+  it('keeps one row per call site for nested and repeated calls', () => {
     const result = debugPineScript(debugAtBar(NESTED_SOURCE, makeCandles(30), 9))
     expect(result.errors).toHaveLength(0)
     const names = (result.halt?.variables ?? []).map((variable) => variable.name)
     // The same local of the same function appears once per call site,
     // told apart by the call chain -- including the loop call at
     // line 20, whose chain starts from a different outermost frame.
-    expect(names).toContain("outerFn (line 16:5) → inner (line 10:11) → doubled")
-    expect(names).toContain("outerFn (line 20:10) → inner (line 10:11) → doubled")
-    expect(names).toContain("outerFn (line 16:5) → avg")
-    expect(names.filter((name) => name.endsWith("→ doubled"))).toHaveLength(3)
+    expect(names).toContain('outerFn (line 16:5) → inner (line 10:11) → doubled')
+    expect(names).toContain('outerFn (line 20:10) → inner (line 10:11) → doubled')
+    expect(names).toContain('outerFn (line 16:5) → avg')
+    expect(names.filter((name) => name.endsWith('→ doubled'))).toHaveLength(3)
     for (const name of names) {
-      expect(name).not.toContain("$")
-      expect(name).not.toContain("opsv2_")
+      expect(name).not.toContain('$')
+      expect(name).not.toContain('opsv2_')
     }
   })
 })

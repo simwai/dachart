@@ -1,45 +1,47 @@
-import { from, type Result } from "super-result"
+import { from, type Result } from 'super-result'
 
-import { closedSeries } from "@dachart/shared/alert.js"
+import { closedSeries } from '@dachart/shared/alert.js'
 
-import { timeframeMs, type Candle, type CandleSource } from "@dachart/shared/candle.js"
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type Candle } from '@dachart/shared/candle.js'
+import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import type { PineInputValue } from "@dachart/shared/pine.js"
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
+import type { PineInputValue } from '@dachart/shared/pine.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 
-import type { PaperPosition } from "@dachart/shared/paper.js"
+import type { PaperPosition } from '@dachart/shared/paper.js'
 
-import type { TesterProperties } from "@dachart/shared/tester-properties.js"
+import type { TesterProperties } from '@dachart/shared/tester-properties.js'
 
-import { type PineHostDataService } from "../data/pine-host-data-service.js"
+import { type PineHostDataService } from '../data/pine-host-data-service.js'
 
-import { PaperExecutionAdapter } from "./paper-execution-adapter.js"
+import { PaperExecutionAdapter } from './paper-execution-adapter.js'
 
-import { type OrderIntent } from "./order-intent.js"
+import { type OrderIntent } from './order-intent.js'
 
-import { type PaperLedgerView } from "./paper-ledger-view.js"
+import { type PaperLedgerView } from './paper-ledger-view.js'
 
-import { type PaperInstanceEntity } from "./paper-instance-entity.js"
+import { type PaperInstanceEntity } from './paper-instance-entity.js'
 
-import { runStrategyWithHostData } from "./paper-runner.js"
+import { runStrategyWithHostData } from './paper-runner.js'
 
-import { groupKeyOf, type PaperService } from "./paper-service.js"
+import { groupKeyOf, type PaperService } from './paper-service.js'
 
-import { type BookedEvent } from "./booked-event.js"
+import { type BookedEvent } from './booked-event.js'
 
-import { type BookedFunding } from "./booked-funding.js"
+import { type BookedFunding } from './booked-funding.js'
 
-import { type BookedPosition } from "./booked-position.js"
+import { type BookedPosition } from './booked-position.js'
 
-import { type BookedTrade } from "./booked-trade.js"
+import { type BookedTrade } from './booked-trade.js'
 
-import { type EvaluationBooking } from "./evaluation-booking.js"
+import { type EvaluationBooking } from './evaluation-booking.js'
 
-import { type PaperCandleSource } from "./paper-candle-source.js"
+import { type PaperCandleSource } from './paper-candle-source.js'
 
-import { type PaperFundingSource } from "./paper-funding-source.js"
+import { type PaperFundingSource } from './paper-funding-source.js'
 
-import { type PaperEvaluatorConfig } from "./paper-evaluator-config.js"
+import { type PaperEvaluatorConfig } from './paper-evaluator-config.js'
 
 const MAX_CONCURRENT_GROUPS = 2
 
@@ -97,7 +99,7 @@ function toPosition(result: PineRunResult): PaperPosition | null {
     return null
   }
   return {
-    direction: open.size > 0 ? "long" : "short",
+    direction: open.size > 0 ? 'long' : 'short',
     qty: Math.abs(open.size),
     avgPrice: open.avgPrice,
     entryTimeMs: open.entryTimeMs,
@@ -150,7 +152,7 @@ function ledgerViewOf(
       return booked.position === null
         ? { qty: 0, avgPrice: 0 }
         : {
-            qty: booked.position.direction === "long" ? booked.position.qty : -booked.position.qty,
+            qty: booked.position.direction === 'long' ? booked.position.qty : -booked.position.qty,
             avgPrice: booked.position.avgPrice,
           }
     },
@@ -336,12 +338,12 @@ export class PaperEvaluator {
     )
     if (!run.ok) {
       for (const instance of pending) {
-        await this._service.recordEvaluationError(instance.id, "The strategy run failed.")
+        await this._service.recordEvaluationError(instance.id, 'The strategy run failed.')
       }
       return
     }
     const result = run.value
-    const firstError = result.errors.find((error) => error.severity === "error")
+    const firstError = result.errors.find((error) => error.severity === 'error')
     if (firstError !== undefined) {
       // The watermark stays: a failing script stalls its own group
       // instead of silently skipping bars it never evaluated.
@@ -380,7 +382,7 @@ export class PaperEvaluator {
     // A stopping instance is winding down (spec §12.2): it books
     // exactly one more trade — the exit of the position it actually
     // holds — and nothing else the strategy does from here is its.
-    const windingDown = instance.status === "stopping"
+    const windingDown = instance.status === 'stopping'
     const bookedPosition = booked.position
     if (instance.startedBarMs === null) {
       // First evaluation after start: the warmup run establishes the
@@ -426,9 +428,9 @@ export class PaperEvaluator {
       const entryIntent: OrderIntent = {
         instanceId: instance.id,
         intentId: `${instance.id}:${tradeRef}:entry`,
-        side: trade.direction === "long" ? "buy" : "sell",
+        side: trade.direction === 'long' ? 'buy' : 'sell',
         qty: trade.qty,
-        kind: "entry",
+        kind: 'entry',
         reasonBarTimeMs: trade.entryTimeMs - step,
         fillTimeMs: trade.entryTimeMs,
         engineRefPrice: trade.entryPrice,
@@ -437,9 +439,9 @@ export class PaperEvaluator {
       const exitIntent: OrderIntent = {
         instanceId: instance.id,
         intentId: `${instance.id}:${tradeRef}:exit`,
-        side: trade.direction === "long" ? "sell" : "buy",
+        side: trade.direction === 'long' ? 'sell' : 'buy',
         qty: trade.qty,
-        kind: "exit",
+        kind: 'exit',
         reasonBarTimeMs: trade.exitTimeMs - step,
         fillTimeMs: trade.exitTimeMs,
         engineRefPrice: trade.exitPrice,
@@ -471,9 +473,9 @@ export class PaperEvaluator {
       const openIntent: OrderIntent = {
         instanceId: instance.id,
         intentId: `${instance.id}:open:${strategyPosition.entryTimeMs}`,
-        side: strategyPosition.direction === "long" ? "buy" : "sell",
+        side: strategyPosition.direction === 'long' ? 'buy' : 'sell',
         qty: strategyPosition.qty,
-        kind: "entry",
+        kind: 'entry',
         reasonBarTimeMs: strategyPosition.entryTimeMs - step,
         fillTimeMs: strategyPosition.entryTimeMs,
         engineRefPrice: strategyPosition.avgPrice,
@@ -485,7 +487,7 @@ export class PaperEvaluator {
     const adapter = new PaperExecutionAdapter(ledgerViewOf(instance, booked, newTrades))
     const executed = await adapter.execute(intents)
     if (!executed.ok) {
-      await this._service.recordEvaluationError(instance.id, "The paper adapter failed.")
+      await this._service.recordEvaluationError(instance.id, 'The paper adapter failed.')
       return
     }
     const funding = await this._settleFunding(
@@ -501,7 +503,7 @@ export class PaperEvaluator {
       const newBars = Math.round((latest.timeMs - instance.lastEvaluatedBarMs) / step)
       if (newBars > 1) {
         events.push({
-          type: "replayed",
+          type: 'replayed',
           detail: { bars: newBars, fillsBooked: newTrades.length },
         })
         const actual = closed.filter(
@@ -511,7 +513,7 @@ export class PaperEvaluator {
             candle.timeMs <= latest.timeMs,
         ).length
         if (actual < newBars) {
-          events.push({ type: "gap", detail: { expectedBars: newBars, actualBars: actual } })
+          events.push({ type: 'gap', detail: { expectedBars: newBars, actualBars: actual } })
         }
       }
     }
@@ -545,7 +547,7 @@ export class PaperEvaluator {
     latest: Candle,
   ): Promise<{ lines: BookedFunding[]; incomplete: boolean; events: BookedEvent[] }> {
     const segments: {
-      direction: "long" | "short"
+      direction: 'long' | 'short'
       qty: number
       entryMs: number
       exitMs: number
@@ -580,12 +582,12 @@ export class PaperEvaluator {
       if (!history.ok) {
         incomplete = true
         events.push({
-          type: "funding-uncovered",
+          type: 'funding-uncovered',
           detail: { entryTimeMs: segment.entryMs, exitTimeMs: segment.exitMs },
         })
         continue
       }
-      const receivedSign = segment.direction === "long" ? -1 : 1
+      const receivedSign = segment.direction === 'long' ? -1 : 1
       for (const point of history.value) {
         if (point.timeMs <= segment.entryMs || point.timeMs > segment.exitMs) {
           continue

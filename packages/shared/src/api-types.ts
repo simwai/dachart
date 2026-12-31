@@ -1,43 +1,44 @@
-import { z } from "zod"
+import { z } from 'zod'
 
 import {
   candleSchema,
   candleSourceSchema,
   SYMBOL_ID_PATTERN,
   symbolRefSchema,
-  type Candle,
   type CandleSource,
-} from "./candle.js"
+} from './candle-schemas.js'
+import { type Candle } from './candle.js'
 
-import { drawingSchema, drawingSetSchema, type Drawing } from "./drawing.js"
+import { drawingSchema, drawingSetSchema, type Drawing } from './drawing.js'
 
-import { layoutStateSchema, type LayoutState } from "./layout.js"
+import { layoutStateSchema } from './layout.js'
+import { type LayoutState } from './layout-state.js'
 
-import { type ListResponse } from "./list-response.js"
+import { type ListResponse } from './list-response.js'
 
-import { type FeedbackView } from "./feedback-view.js"
+import { type FeedbackView } from './feedback-view.js'
 
-import { type StreamSubscribeMessage } from "./stream-subscribe-message.js"
+import { type StreamSubscribeMessage } from './stream-subscribe-message.js'
 
-import { type StreamUnsubscribeMessage } from "./stream-unsubscribe-message.js"
+import { type StreamUnsubscribeMessage } from './stream-unsubscribe-message.js'
 
-import { type LayoutView } from "./layout-view.js"
+import { type LayoutView } from './layout-view.js'
 
-import { type WatchlistItemView } from "./watchlist-item-view.js"
+import { type WatchlistItemView } from './watchlist-item-view.js'
 
-import { type ScriptView } from "./script-view.js"
+import { type ScriptView } from './script-view.js'
 
-import { type StreamCandleMessage } from "./stream-candle-message.js"
+import { type StreamCandleMessage } from './stream-candle-message.js'
 
-import { type StreamErrorMessage } from "./stream-error-message.js"
+import { type StreamErrorMessage } from './stream-error-message.js'
 
-import { type AlertView } from "./alert-view.js"
+import { type AlertView } from './alert-view.js'
 
-import { type AlertTriggerView } from "./alert-trigger-view.js"
+import { type AlertTriggerView } from './alert-trigger-view.js'
 
-import { type ScriptAlertView } from "./script-alert-view.js"
+import { type ScriptAlertView } from './script-alert-view.js'
 
-import { type ScriptAlertTriggerView } from "./script-alert-trigger-view.js"
+import { type ScriptAlertTriggerView } from './script-alert-trigger-view.js'
 
 export const authRequestSchema = z.object({
   email: z.string(),
@@ -74,7 +75,7 @@ export const passwordResetConfirmedSchema = z.object({
   reset: z.literal(true),
 })
 
-export const feedbackCategorySchema = z.enum(["bug", "idea", "other"])
+export const feedbackCategorySchema = z.enum(['bug', 'idea', 'other'])
 
 export type FeedbackCategory = z.infer<typeof feedbackCategorySchema>
 
@@ -100,7 +101,7 @@ export type FeedbackListResponse = ListResponse<FeedbackView>
 
 export const authResponseSchema = z.object({
   accessToken: z.string(),
-  tokenType: z.literal("Bearer"),
+  tokenType: z.literal('Bearer'),
   expiresIn: z.number(),
   user: userViewSchema,
 })
@@ -141,7 +142,7 @@ export const fundingHistoryQuerySchema = z.object({
 
 export const stockFundamentalsResponseSchema = z.object({
   symbolId: z.string(),
-  source: z.literal("yahoo"),
+  source: z.literal('yahoo'),
   fetchedAt: z.string(),
   currency: z.string().nullable(),
   price: z.number().nullable(),
@@ -155,38 +156,38 @@ export const stockFundamentalsResponseSchema = z.object({
 })
 
 export type StockScoreDimensionKey =
-  "valuation" | "growth" | "health" | "profitability" | "dividend"
+  'valuation' | 'growth' | 'health' | 'profitability' | 'dividend'
 
 export type StockScoreValueFormat =
-  "multiple" | "percent" | "percentSigned" | "ratio" | "amount" | "perShare"
+  'multiple' | 'percent' | 'percentSigned' | 'ratio' | 'amount' | 'perShare'
 
-export type StockScoreDimensionState = "scored" | "noDividend" | "noData"
+export type StockScoreDimensionState = 'scored' | 'noDividend' | 'noData'
 
-export type AnalystConsensusLabel = "strongBuy" | "buy" | "hold" | "underperform" | "sell"
+export type AnalystConsensusLabel = 'strongBuy' | 'buy' | 'hold' | 'underperform' | 'sell'
 
 const stockScoreCheckResultSchema = z.object({
   key: z.string(),
   passed: z.boolean(),
   value: z.number().nullable(),
-  format: z.enum(["multiple", "percent", "percentSigned", "ratio", "amount", "perShare"]),
+  format: z.enum(['multiple', 'percent', 'percentSigned', 'ratio', 'amount', 'perShare']),
   reference: z.number().nullable(),
   referenceFormat: z
-    .enum(["multiple", "percent", "percentSigned", "ratio", "amount", "perShare"])
+    .enum(['multiple', 'percent', 'percentSigned', 'ratio', 'amount', 'perShare'])
     .nullable(),
 })
 
 const stockScoreDimensionResultSchema = z.object({
-  key: z.enum(["valuation", "growth", "health", "profitability", "dividend"]),
-  state: z.enum(["scored", "noDividend", "noData"]),
+  key: z.enum(['valuation', 'growth', 'health', 'profitability', 'dividend']),
+  state: z.enum(['scored', 'noDividend', 'noData']),
   passed: z.number(),
   run: z.number(),
   checks: z.array(stockScoreCheckResultSchema),
-  note: z.enum(["financialSector", "roeDistorted"]).nullable(),
+  note: z.enum(['financialSector', 'roeDistorted']).nullable(),
 })
 
 export const stockScoreResponseSchema = z.object({
   symbolId: z.string(),
-  source: z.literal("yahoo"),
+  source: z.literal('yahoo'),
   fetchedAt: z.string(),
   currency: z.string().nullable(),
   price: z.number().nullable(),
@@ -203,7 +204,7 @@ export const stockScoreResponseSchema = z.object({
       opinions: z.number().nullable(),
       gated: z.boolean(),
       recommendationMean: z.number().nullable(),
-      label: z.enum(["strongBuy", "buy", "hold", "underperform", "sell"]).nullable(),
+      label: z.enum(['strongBuy', 'buy', 'hold', 'underperform', 'sell']).nullable(),
       strongBuy: z.number().nullable(),
       buy: z.number().nullable(),
       hold: z.number().nullable(),
@@ -226,7 +227,7 @@ export const stockScoreResponseSchema = z.object({
 
 export const stockOwnershipResponseSchema = z.object({
   symbolId: z.string(),
-  source: z.literal("yahoo"),
+  source: z.literal('yahoo'),
   fetchedAt: z.string(),
   currency: z.string().nullable(),
   insiderTransactions: z.array(
@@ -234,7 +235,7 @@ export const stockOwnershipResponseSchema = z.object({
       filerName: z.string(),
       filerRelation: z.string().nullable(),
       date: z.string(),
-      kind: z.enum(["buy", "sell", "other"]),
+      kind: z.enum(['buy', 'sell', 'other']),
       shares: z.number().nullable(),
       value: z.number().nullable(),
       transactionText: z.string().nullable(),
@@ -267,13 +268,13 @@ export type StreamClientMessage = StreamSubscribeMessage | StreamUnsubscribeMess
 
 export const streamClientMessageSchema = z.union([
   z.object({
-    type: z.literal("subscribe"),
+    type: z.literal('subscribe'),
     symbolId: z.string(),
     timeframe: z.string(),
     source: candleSourceSchema.optional(),
   }),
   z.object({
-    type: z.literal("unsubscribe"),
+    type: z.literal('unsubscribe'),
     symbolId: z.string(),
     timeframe: z.string(),
     source: candleSourceSchema.optional(),
@@ -363,8 +364,8 @@ export type SaveScriptRequest = z.infer<typeof saveScriptRequestSchema>
 export type StreamServerMessage = StreamCandleMessage | StreamErrorMessage
 
 export const streamServerMessageSchema = z.union([
-  z.object({ type: z.literal("candle"), candle: candleSchema }),
-  z.object({ type: z.literal("error"), detail: z.string() }),
+  z.object({ type: z.literal('candle'), candle: candleSchema }),
+  z.object({ type: z.literal('error'), detail: z.string() }),
 ])
 
 export function parseStreamServerMessage(value: unknown): StreamServerMessage | undefined {
@@ -372,7 +373,7 @@ export function parseStreamServerMessage(value: unknown): StreamServerMessage | 
   return parsed.success ? parsed.data : undefined
 }
 
-export const alertConditionSchema = z.enum(["crosses_above", "crosses_below"])
+export const alertConditionSchema = z.enum(['crosses_above', 'crosses_below'])
 
 export const alertViewSchema = z.object({
   id: z.string(),

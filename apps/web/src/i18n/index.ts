@@ -2,73 +2,73 @@
 // module owns the active locale because the plugin must exist before
 // any store or component mounts; the settings store mirrors the same
 // localStorage key so the Settings sheet and this module never drift.
-import { from } from "super-result"
-import { createI18n } from "vue-i18n"
+import { from } from 'super-result'
+import { createI18n } from 'vue-i18n'
 
-import accountDe from "./locales/de/account"
-import alertsDe from "./locales/de/alerts"
-import authDe from "./locales/de/auth"
-import chartDe from "./locales/de/chart"
-import commonDe from "./locales/de/common"
-import feedbackDe from "./locales/de/feedback"
-import fundamentalsDe from "./locales/de/fundamentals"
-import layoutDe from "./locales/de/layout"
-import mcpDe from "./locales/de/mcp"
-import paperDe from "./locales/de/paper"
-import pineDe from "./locales/de/pine"
-import resultsDe from "./locales/de/results"
-import shareDe from "./locales/de/share"
-import stockScoreDe from "./locales/de/stock-score"
-import testerDe from "./locales/de/tester"
-import toolsDe from "./locales/de/tools"
-import watchlistDe from "./locales/de/watchlist"
-import accountEn from "./locales/en/account"
-import alertsEn from "./locales/en/alerts"
-import authEn from "./locales/en/auth"
-import chartEn from "./locales/en/chart"
-import commonEn from "./locales/en/common"
-import feedbackEn from "./locales/en/feedback"
-import fundamentalsEn from "./locales/en/fundamentals"
-import layoutEn from "./locales/en/layout"
-import mcpEn from "./locales/en/mcp"
-import paperEn from "./locales/en/paper"
-import pineEn from "./locales/en/pine"
-import resultsEn from "./locales/en/results"
-import shareEn from "./locales/en/share"
-import stockScoreEn from "./locales/en/stock-score"
-import testerEn from "./locales/en/tester"
-import toolsEn from "./locales/en/tools"
-import watchlistEn from "./locales/en/watchlist"
+import accountDe from './locales/de/account'
+import alertsDe from './locales/de/alerts'
+import authDe from './locales/de/auth'
+import chartDe from './locales/de/chart'
+import commonDe from './locales/de/common'
+import feedbackDe from './locales/de/feedback'
+import fundamentalsDe from './locales/de/fundamentals'
+import layoutDe from './locales/de/layout'
+import mcpDe from './locales/de/mcp'
+import paperDe from './locales/de/paper'
+import pineDe from './locales/de/pine'
+import resultsDe from './locales/de/results'
+import shareDe from './locales/de/share'
+import stockScoreDe from './locales/de/stock-score'
+import testerDe from './locales/de/tester'
+import toolsDe from './locales/de/tools'
+import watchlistDe from './locales/de/watchlist'
+import accountEn from './locales/en/account'
+import alertsEn from './locales/en/alerts'
+import authEn from './locales/en/auth'
+import chartEn from './locales/en/chart'
+import commonEn from './locales/en/common'
+import feedbackEn from './locales/en/feedback'
+import fundamentalsEn from './locales/en/fundamentals'
+import layoutEn from './locales/en/layout'
+import mcpEn from './locales/en/mcp'
+import paperEn from './locales/en/paper'
+import pineEn from './locales/en/pine'
+import resultsEn from './locales/en/results'
+import shareEn from './locales/en/share'
+import stockScoreEn from './locales/en/stock-score'
+import testerEn from './locales/en/tester'
+import toolsEn from './locales/en/tools'
+import watchlistEn from './locales/en/watchlist'
 
-export const SUPPORTED_LOCALES = ["en", "de"] as const
+export const SUPPORTED_LOCALES = ['en', 'de'] as const
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number]
 
-export const LANGUAGE_STORAGE_KEY = "dachart.settings.language"
+export const LANGUAGE_STORAGE_KEY = 'dachart.settings.language'
 
 export function isAppLocale(value: unknown): value is AppLocale {
-  return value === "en" || value === "de"
+  return value === 'en' || value === 'de'
 }
 
 // A stored choice wins; otherwise the browser language decides, with
 // German the only non-English locale the app ships.
 export function detectInitialLocale(): AppLocale {
-  if (typeof window !== "undefined") {
+  if (typeof window !== 'undefined') {
     const stored = from(() => window.localStorage.getItem(LANGUAGE_STORAGE_KEY))
     if (stored.ok && isAppLocale(stored.value)) {
       return stored.value
     }
     const browser = window.navigator.language.toLowerCase()
-    if (browser === "de" || browser.startsWith("de-")) {
-      return "de"
+    if (browser === 'de' || browser.startsWith('de-')) {
+      return 'de'
     }
   }
-  return "en"
+  return 'en'
 }
 
 export const i18n = createI18n({
   legacy: false,
   locale: detectInitialLocale(),
-  fallbackLocale: "en",
+  fallbackLocale: 'en',
   messages: {
     en: {
       account: accountEn,
@@ -112,12 +112,12 @@ export const i18n = createI18n({
 })
 
 export function activeLocale(): AppLocale {
-  return isAppLocale(i18n.global.locale.value) ? i18n.global.locale.value : "en"
+  return isAppLocale(i18n.global.locale.value) ? i18n.global.locale.value : 'en'
 }
 
 export function setActiveLocale(locale: AppLocale): void {
   i18n.global.locale.value = locale
-  if (typeof window !== "undefined") {
+  if (typeof window !== 'undefined') {
     void from(() => {
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, locale)
     })
@@ -129,7 +129,7 @@ export function setActiveLocale(locale: AppLocale): void {
 // English maps to en-GB because the chart axis formatting was built
 // on it (e.g. "Sept" month names) before i18n existed.
 export function intlLocale(): string {
-  return activeLocale() === "de" ? "de-DE" : "en-GB"
+  return activeLocale() === 'de' ? 'de-DE' : 'en-GB'
 }
 
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {

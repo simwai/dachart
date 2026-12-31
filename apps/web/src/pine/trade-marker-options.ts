@@ -1,5 +1,5 @@
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineDrawingView } from "@dachart/shared/pine-drawing-view.js"
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineDrawingView } from '@dachart/shared/pine-drawing-view.js'
 
 /** Inputs for one instance's markers, beyond the run itself. */
 export interface TradeMarkerOptions {

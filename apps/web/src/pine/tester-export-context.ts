@@ -1,4 +1,4 @@
-import { type PinePropertyView } from "@dachart/shared/pine-property-view.js"
+import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
 
 // The tester export exists so a result can be talked about honestly
 // away from the screen, so it carries the same disclosure blocks the

@@ -20,12 +20,12 @@ import {
   PhTrash,
   PhTrendDown,
   PhTrendUp,
-} from "@phosphor-icons/vue"
-import { computed, onUnmounted, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { useDrawingStore } from "../stores/drawing-store"
-import AppButton from "./app-button.vue"
+import { useDrawingStore } from '../stores/drawing-store'
+import AppButton from './app-button.vue'
 
 interface Props {
   paneIndex: number

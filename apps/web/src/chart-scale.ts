@@ -1,32 +1,32 @@
-import type { PaneScale } from "@dachart/shared/layout.js"
+import type { PaneScale } from '@dachart/shared/layout.js'
 
-import { intlLocale } from "./i18n"
+import { intlLocale } from './i18n'
 
-import { type ResolvedScaleSettings } from "./resolved-scale-settings.js"
+import { type ResolvedScaleSettings } from './resolved-scale-settings.js'
 
-import { type PriceExtremes } from "./price-extremes.js"
+import { type PriceExtremes } from './price-extremes.js'
 
-export type LastValueMode = "value-line" | "value" | "line" | "hidden"
+export type LastValueMode = 'value-line' | 'value' | 'line' | 'hidden'
 
-export type HighLowMode = "hidden" | "line" | "value-line"
+export type HighLowMode = 'hidden' | 'line' | 'value-line'
 
-export type DateFormatId = "weekday-slash" | "text" | "iso" | "dot"
+export type DateFormatId = 'weekday-slash' | 'text' | 'iso' | 'dot'
 
-export type TimeFormatId = "24h" | "12h"
+export type TimeFormatId = '24h' | '12h'
 
 export function resolveScaleSettings(scale: PaneScale | undefined): ResolvedScaleSettings {
   return {
-    mode: scale?.mode ?? "regular",
+    mode: scale?.mode ?? 'regular',
     auto: scale?.auto ?? true,
     inverted: scale?.inverted ?? false,
-    side: scale?.side ?? "right",
-    timeZone: scale?.timeZone ?? "utc",
+    side: scale?.side ?? 'right',
+    timeZone: scale?.timeZone ?? 'utc',
     countdown: scale?.countdown ?? true,
-    lastValue: scale?.lastValue ?? "value-line",
-    highLow: scale?.highLow ?? "hidden",
+    lastValue: scale?.lastValue ?? 'value-line',
+    highLow: scale?.highLow ?? 'hidden',
     weekday: scale?.weekday ?? true,
-    dateFormat: scale?.dateFormat ?? "weekday-slash",
-    timeFormat: scale?.timeFormat ?? "24h",
+    dateFormat: scale?.dateFormat ?? 'weekday-slash',
+    timeFormat: scale?.timeFormat ?? '24h',
   }
 }
 
@@ -36,19 +36,19 @@ export function lastValueVisibility(mode: LastValueMode): {
   priceLineVisible: boolean
 } {
   switch (mode) {
-    case "value-line":
+    case 'value-line':
       return { lastValueVisible: true, priceLineVisible: true }
-    case "value":
+    case 'value':
       return { lastValueVisible: true, priceLineVisible: false }
-    case "line":
+    case 'line':
       return { lastValueVisible: false, priceLineVisible: true }
-    case "hidden":
+    case 'hidden':
       return { lastValueVisible: false, priceLineVisible: false }
   }
 }
 
 function pad2(value: string): string {
-  return value.padStart(2, "0")
+  return value.padStart(2, '0')
 }
 
 interface DateParts {
@@ -59,29 +59,29 @@ interface DateParts {
   readonly year: string
 }
 
-function dateParts(date: Date, timeZone: "utc" | "local"): DateParts {
-  const zone = timeZone === "utc" ? "UTC" : undefined
+function dateParts(date: Date, timeZone: 'utc' | 'local'): DateParts {
+  const zone = timeZone === 'utc' ? 'UTC' : undefined
   const parts = new Map<string, string>()
   const numeric = new Intl.DateTimeFormat(intlLocale(), {
     timeZone: zone,
-    weekday: "short",
-    day: "numeric",
-    month: "2-digit",
-    year: "numeric",
+    weekday: 'short',
+    day: 'numeric',
+    month: '2-digit',
+    year: 'numeric',
   })
   for (const part of numeric.formatToParts(date)) {
     parts.set(part.type, part.value)
   }
   const monthShort = new Intl.DateTimeFormat(intlLocale(), {
     timeZone: zone,
-    month: "short",
+    month: 'short',
   }).format(date)
   return {
-    weekday: parts.get("weekday") ?? "",
-    day: parts.get("day") ?? "",
-    month: parts.get("month") ?? "",
+    weekday: parts.get('weekday') ?? '',
+    day: parts.get('day') ?? '',
+    month: parts.get('month') ?? '',
     monthShort,
-    year: parts.get("year") ?? "",
+    year: parts.get('year') ?? '',
   }
 }
 
@@ -93,18 +93,18 @@ export function formatDayTick(
   date: Date,
   format: DateFormatId,
   weekday: boolean,
-  timeZone: "utc" | "local",
+  timeZone: 'utc' | 'local',
 ): string {
   const parts = dateParts(date, timeZone)
-  const prefix = weekday ? `${parts.weekday} ` : ""
+  const prefix = weekday ? `${parts.weekday} ` : ''
   switch (format) {
-    case "weekday-slash":
+    case 'weekday-slash':
       return `${prefix}${pad2(parts.day)}/${parts.month}`
-    case "text":
+    case 'text':
       return `${prefix}${parts.day} ${parts.monthShort}`
-    case "iso":
+    case 'iso':
       return `${prefix}${parts.month}-${pad2(parts.day)}`
-    case "dot":
+    case 'dot':
       return `${prefix}${pad2(parts.day)}.${parts.month}.`
   }
 }
@@ -114,18 +114,18 @@ export function formatFullDate(
   date: Date,
   format: DateFormatId,
   weekday: boolean,
-  timeZone: "utc" | "local",
+  timeZone: 'utc' | 'local',
 ): string {
   const parts = dateParts(date, timeZone)
-  const prefix = weekday ? `${parts.weekday} ` : ""
+  const prefix = weekday ? `${parts.weekday} ` : ''
   switch (format) {
-    case "weekday-slash":
+    case 'weekday-slash':
       return `${prefix}${pad2(parts.day)}/${parts.month}/${parts.year}`
-    case "text":
+    case 'text':
       return `${prefix}${parts.day} ${parts.monthShort} ${parts.year}`
-    case "iso":
+    case 'iso':
       return `${prefix}${parts.year}-${parts.month}-${pad2(parts.day)}`
-    case "dot":
+    case 'dot':
       return `${prefix}${pad2(parts.day)}.${parts.month}.${parts.year}`
   }
 }
@@ -134,14 +134,14 @@ export function formatTimeLabel(
   date: Date,
   format: TimeFormatId,
   withSeconds: boolean,
-  timeZone: "utc" | "local",
+  timeZone: 'utc' | 'local',
 ): string {
   return new Intl.DateTimeFormat(intlLocale(), {
-    timeZone: timeZone === "utc" ? "UTC" : undefined,
-    hour: "2-digit",
-    minute: "2-digit",
-    ...(withSeconds ? { second: "2-digit" } : {}),
-    hourCycle: format === "24h" ? "h23" : "h12",
+    timeZone: timeZone === 'utc' ? 'UTC' : undefined,
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(withSeconds ? { second: '2-digit' } : {}),
+    hourCycle: format === '24h' ? 'h23' : 'h12',
   }).format(date)
 }
 

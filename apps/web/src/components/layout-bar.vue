@@ -13,19 +13,20 @@ import {
   PhSquare,
   PhTrash,
   PhWarning,
-} from "@phosphor-icons/vue"
-import { computed, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { MAX_PANES } from "@dachart/shared/layout.js"
-import { copyTextToClipboard } from "../clipboard"
-import { formatDate } from "../i18n"
-import { EXAMPLE_LAYOUTS, type ExampleLayout } from "../example-layouts"
-import { useLayoutMode } from "../composables/use-layout-mode"
-import { useAuthStore } from "../stores/auth-store"
-import { useLayoutStore } from "../stores/layout-store"
-import { useShareStore } from "../stores/share-store"
-import AppButton from "./app-button.vue"
+import { MAX_PANES } from '@dachart/shared/layout.js'
+import { copyTextToClipboard } from '../clipboard'
+import { formatDate } from '../i18n'
+import { EXAMPLE_LAYOUTS } from '../example-layouts'
+import { type ExampleLayout } from '../example-layout'
+import { useLayoutMode } from '../composables/use-layout-mode'
+import { useAuthStore } from '../stores/auth-store'
+import { useLayoutStore } from '../stores/layout-store'
+import { useShareStore } from '../stores/share-store'
+import AppButton from './app-button.vue'
 
 const { t } = useI18n()
 
@@ -99,11 +100,11 @@ watch(_isDesktop, (desktop) => {
 
 const _saveIcon = computed(() => {
   switch (layout.saveState) {
-    case "saving":
+    case 'saving':
       return PhSpinner
-    case "saved":
+    case 'saved':
       return PhCheck
-    case "error":
+    case 'error':
       return PhWarning
     default:
       return PhCheck
@@ -112,14 +113,14 @@ const _saveIcon = computed(() => {
 
 const _saveText = computed(() => {
   switch (layout.saveState) {
-    case "saving":
-      return t("layout.saving")
-    case "saved":
-      return t("layout.saved")
-    case "error":
-      return t("layout.saveFailed")
+    case 'saving':
+      return t('layout.saving')
+    case 'saved':
+      return t('layout.saved')
+    case 'error':
+      return t('layout.saveFailed')
     default:
-      return ""
+      return ''
   }
 })
 
@@ -172,7 +173,7 @@ function onRename(): void {
           :aria-label="t('layout.loadLayout')"
         >
           <p v-if="layout.layouts.length === 0" class="px-2 py-1.5 text-body text-muted">
-            {{ t("layout.noSavedLayouts") }}
+            {{ t('layout.noSavedLayouts') }}
           </p>
           <button
             v-for="entry in layout.layouts"
@@ -187,7 +188,7 @@ function onRename(): void {
             <PhCheck v-if="entry.id === layout.activeId" :size="16" aria-hidden="true" />
           </button>
           <p class="px-2 pt-2 pb-0.5 text-caption font-medium tracking-label text-muted uppercase">
-            {{ t("layout.examples") }}
+            {{ t('layout.examples') }}
           </p>
           <button
             v-for="example in EXAMPLE_LAYOUTS"
@@ -200,7 +201,7 @@ function onRename(): void {
           >
             <span class="min-w-0 flex-1 truncate">{{ example.name }}</span>
             <span class="shrink-0 rounded border border-border px-1 py-px text-caption text-muted">
-              {{ t("layout.example") }}
+              {{ t('layout.example') }}
             </span>
           </button>
         </div>
@@ -231,7 +232,7 @@ function onRename(): void {
           :aria-label="t('layout.shareLayout')"
         >
           <p class="text-body text-muted">
-            {{ t("layout.shareNote") }}
+            {{ t('layout.shareNote') }}
           </p>
           <AppButton
             :icon="PhShareNetwork"
@@ -265,9 +266,9 @@ function onRename(): void {
               :data-testid="`share-link-${link.id}`"
             >
               <span class="min-w-0 flex-1 truncate">
-                {{ t("layout.linkFrom", { date: shareCreatedLabel(link.createdAt) }) }}
+                {{ t('layout.linkFrom', { date: shareCreatedLabel(link.createdAt) }) }}
               </span>
-              <span v-if="link.revokedAt" class="text-muted">{{ t("layout.revoked") }}</span>
+              <span v-if="link.revokedAt" class="text-muted">{{ t('layout.revoked') }}</span>
               <button
                 v-else
                 type="button"
@@ -275,7 +276,7 @@ function onRename(): void {
                 :data-testid="`share-revoke-${link.id}`"
                 @click="onRevokeShare(link.id)"
               >
-                {{ t("layout.revoke") }}
+                {{ t('layout.revoke') }}
               </button>
             </div>
           </div>
@@ -370,7 +371,7 @@ function onRename(): void {
         data-testid="layout-actions-menu"
       >
         <label class="flex flex-col gap-1 text-body text-muted">
-          {{ t("layout.layoutName") }}
+          {{ t('layout.layoutName') }}
           <input
             v-model="_nameDraft"
             type="text"
@@ -399,7 +400,7 @@ function onRename(): void {
           />
         </div>
         <div class="flex items-center gap-1">
-          <span class="mr-1 text-body text-muted">{{ t("layout.panes") }}</span>
+          <span class="mr-1 text-body text-muted">{{ t('layout.panes') }}</span>
           <div class="flex gap-1" role="group" :aria-label="t('layout.paneCount')">
             <AppButton
               :icon="PhSquare"

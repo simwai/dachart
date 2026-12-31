@@ -1,24 +1,35 @@
-import { computed, ref, type ComputedRef, type Ref } from "vue"
+import { computed, ref, type ComputedRef } from 'vue'
 
-import { timeframeMs } from "@dachart/shared/candle.js"
-import type { PaneState, PaneStudyInstance } from "@dachart/shared/layout.js"
-import { PINE_PROTOCOL_VERSION, toPineTimeframe, type PineInputValue } from "@dachart/shared/pine.js"
-import { type PineRunRequest } from "@dachart/shared/pine-run-request.js"
-import { toPropertyOverrideRecord, type TesterProperties } from "@dachart/shared/tester-properties.js"
-import { closedRunCandles } from "../pine/replay.js"
-import { useAuthStore } from "../stores/auth-store.js"
-import { useLayoutStore } from "../stores/layout-store.js"
-import { useMarketStore } from "../stores/market-store.js"
-import { usePineStore } from "../stores/pine-store.js"
-import { useReplayStore } from "../stores/replay-store.js"
+import { timeframeMs } from '@dachart/shared/candle-helpers.js'
 
-export interface StudySettings {
-  readonly settingsOpen: Ref<boolean>
-  readonly settingsStudy: ComputedRef<PaneStudyInstance | undefined>
-  readonly openStudySettings: (instanceId: string) => Promise<void>
-  readonly onEditStudyInEditor: () => void
-  readonly onStudyInputChange: (id: string, value: PineInputValue) => void
-}
+import type { PaneState, PaneStudyInstance } from '@dachart/shared/layout.js'
+
+import {
+  PINE_PROTOCOL_VERSION,
+  toPineTimeframe,
+  type PineInputValue,
+} from '@dachart/shared/pine.js'
+
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+
+import {
+  toPropertyOverrideRecord,
+  type TesterProperties,
+} from '@dachart/shared/tester-properties.js'
+
+import { closedRunCandles } from '../pine/replay.js'
+
+import { useAuthStore } from '../stores/auth-store.js'
+
+import { useLayoutStore } from '../stores/layout-store.js'
+
+import { useMarketStore } from '../stores/market-store.js'
+
+import { usePineStore } from '../stores/pine-store.js'
+
+import { useReplayStore } from '../stores/replay-store.js'
+
+import { type StudySettings } from './study-settings'
 
 export function useStudySettings(options: {
   pane: () => PaneState
@@ -164,7 +175,7 @@ export function useStudySettings(options: {
     pine.setTargetPane(paneIndex)
     pine.markRunInstance(paneIndex, instanceId)
     await pine.run(request)
-    if (pine.status === "done") {
+    if (pine.status === 'done') {
       layout.updatePane(paneIndex, {
         studies: studies.value.map((entry) =>
           instanceKey(entry) === instanceId

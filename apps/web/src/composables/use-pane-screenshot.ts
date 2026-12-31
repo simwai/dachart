@@ -1,24 +1,24 @@
-import type { ComputedRef, Ref } from "vue"
+import type { ComputedRef, Ref } from 'vue'
 
-import { from } from "super-result"
+import { from } from 'super-result'
 
-import type { PaneState } from "@dachart/shared/layout.js"
+import type { PaneState } from '@dachart/shared/layout.js'
 
-import brandMarkUrl from "../assets/dachart-mark.svg"
+import brandMarkUrl from '../assets/dachart-mark.svg'
 
 import {
   compositePaneCanvases,
   downloadCanvasPng,
   screenshotFilename,
-} from "../chart-screenshot.js"
+} from '../chart-screenshot.js'
 
-import { type BrandMarkOptions } from "../brand-mark-options.js"
+import { type BrandMarkOptions } from '../brand-mark-options.js'
 
-import { CHART_THEME } from "../chart-theme.js"
+import { CHART_THEME } from '../chart-theme.js'
 
-import { type ScreenshotChartHandle } from "./screenshot-chart-handle.js"
+import { type ScreenshotChartHandle } from './screenshot-chart-handle.js'
 
-import { type PaneScreenshot } from "./pane-screenshot.js"
+import { type PaneScreenshot } from './pane-screenshot.js'
 
 export function usePaneScreenshot(options: {
   pane: () => PaneState
@@ -40,11 +40,11 @@ export function usePaneScreenshot(options: {
     if (!brandMarkImage) {
       brandMarkImage = new Promise<HTMLImageElement>((resolve, reject) => {
         const image = new Image()
-        image.addEventListener("load", () => {
+        image.addEventListener('load', () => {
           resolve(image)
         })
-        image.addEventListener("error", () => {
-          reject(new Error("The DaChart brand mark could not be loaded."))
+        image.addEventListener('error', () => {
+          reject(new Error('The DaChart brand mark could not be loaded.'))
         })
         image.src = brandMarkUrl
       })
@@ -61,11 +61,11 @@ export function usePaneScreenshot(options: {
     let mainIndex = -1
     for (const key of renderedStackKeys.value) {
       const canvas =
-        key === "main"
+        key === 'main'
           ? mainChart.value?.screenshotCanvas()
           : subCharts.get(key)?.screenshotCanvas()
       if (canvas) {
-        if (key === "main") {
+        if (key === 'main') {
           mainIndex = canvases.length
         }
         canvases.push(canvas)

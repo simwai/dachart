@@ -1,4 +1,4 @@
-import { type FeedbackCategory } from "@dachart/shared/api-types.js"
+import { type FeedbackCategory } from '@dachart/shared/api-types.js'
 
 export interface FeedbackRecord {
   readonly id: number

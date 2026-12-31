@@ -1,4 +1,4 @@
-import { type CandleSource } from "./candle.js"
+import { type CandleSource } from './candle-schemas.js'
 
 /** One symbol-search hit; `label` is the human-readable market/company name. */
 export interface SymbolHit {

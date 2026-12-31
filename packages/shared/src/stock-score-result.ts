@@ -1,4 +1,4 @@
-import { type StockScoreDimensionResult } from "./stock-score-dimension-result.js"
+import { type StockScoreDimensionResult } from './stock-score-dimension-result.js'
 
 export interface StockScoreResult {
   readonly passed: number

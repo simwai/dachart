@@ -1,22 +1,17 @@
-import { type StockFundamentalsResponse } from "@dachart/shared/stock-fundamentals-response.js"
-import type { CandleSource } from "@dachart/shared/candle.js"
-import { formatDate, formatNumber } from "./i18n"
+import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.js'
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+import { formatDate, formatNumber } from './i18n'
+import { type FundamentalsRow } from './fundamentals-row'
 
 // The block exists only for Yahoo-served symbols: a crypto source
 // has no fundamentals to show, and rendering an empty card would
 // leave the user guessing whether the data failed to load.
 export function fundamentalsApplies(source: CandleSource | undefined): boolean {
-  return source === "yahoo"
+  return source === 'yahoo'
 }
 
 export type FundamentalsRowKey =
-  "marketCap" | "trailingPe" | "epsTtm" | "dividendYield" | "range52Week" | "nextEarnings"
-
-export interface FundamentalsRow {
-  readonly key: FundamentalsRowKey
-  /** The formatted value, or undefined when the source named none (the row renders a dash). */
-  readonly value: string | undefined
-}
+  'marketCap' | 'trailingPe' | 'epsTtm' | 'dividendYield' | 'range52Week' | 'nextEarnings'
 
 function twoDecimals(value: number): string {
   return formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -30,48 +25,48 @@ function price(value: number): string {
 }
 
 function earningsDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split("-").map(Number)
+  const [year, month, day] = isoDate.split('-').map(Number)
   if (year === undefined || month === undefined || day === undefined) {
     return isoDate
   }
   return formatDate(new Date(Date.UTC(year, month - 1, day)), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
   })
 }
 
 export function buildFundamentalsRows(data: StockFundamentalsResponse): readonly FundamentalsRow[] {
   return [
     {
-      key: "marketCap",
+      key: 'marketCap',
       value:
         data.marketCap === null
           ? undefined
-          : formatNumber(data.marketCap, { notation: "compact", maximumFractionDigits: 2 }),
+          : formatNumber(data.marketCap, { notation: 'compact', maximumFractionDigits: 2 }),
     },
     {
-      key: "trailingPe",
+      key: 'trailingPe',
       value: data.trailingPe === null ? undefined : twoDecimals(data.trailingPe),
     },
     {
-      key: "epsTtm",
+      key: 'epsTtm',
       value: data.epsTtm === null ? undefined : twoDecimals(data.epsTtm),
     },
     {
-      key: "dividendYield",
+      key: 'dividendYield',
       value: data.dividendYield === null ? undefined : `${twoDecimals(data.dividendYield * 100)}%`,
     },
     {
-      key: "range52Week",
+      key: 'range52Week',
       value:
         data.fiftyTwoWeekLow === null || data.fiftyTwoWeekHigh === null
           ? undefined
           : `${price(data.fiftyTwoWeekLow)} – ${price(data.fiftyTwoWeekHigh)}`,
     },
     {
-      key: "nextEarnings",
+      key: 'nextEarnings',
       value: data.nextEarningsDate === null ? undefined : earningsDate(data.nextEarningsDate),
     },
   ]

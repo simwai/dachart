@@ -1,27 +1,20 @@
-import { Session } from "openpinescript"
-import { err, from, ok, type Result } from "super-result"
-
-import type { Candle } from "@dachart/shared/candle.js"
-import { PINE_PROTOCOL_VERSION, toPineTimeframe, type PineInputValue } from "@dachart/shared/pine.js"
-import { type PineHostData } from "@dachart/shared/pine-host-data-interface.js"
-import { type PineInputView } from "@dachart/shared/pine-input-view.js"
-import { type PinePropertyView } from "@dachart/shared/pine-property-view.js"
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
-import { parseMissingSecurities } from "@dachart/shared/pine-host-data.js"
-import { runPineScript, toInputView, toPropertyView } from "@dachart/shared/pine-runner.js"
-import { type PineHostChartContext } from "../data/pine-host-chart-context.js"
-import { type PineHostDataService } from "../data/pine-host-data-service.js"
-import type { TesterProperties } from "@dachart/shared/tester-properties.js"
-import { toPropertyOverrideRecord } from "@dachart/shared/tester-properties.js"
-
-export interface ScriptInspection {
-  readonly kind: string | undefined
-  readonly title: string | undefined
-  readonly currency: string | undefined
-  readonly inputs: readonly PineInputView[]
-  readonly properties: readonly PinePropertyView[]
-  readonly errors: readonly string[]
-}
+import { Session } from 'openpinescript'
+import { err, from, ok, type Result } from 'super-result'
+import type { Candle } from '@dachart/shared/candle.js'
+import {
+  PINE_PROTOCOL_VERSION,
+  toPineTimeframe,
+  type PineInputValue,
+} from '@dachart/shared/pine.js'
+import { type PineHostData } from '@dachart/shared/pine-host-data-interface.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { parseMissingSecurities } from '@dachart/shared/pine-host-data.js'
+import { runPineScript, toInputView, toPropertyView } from '@dachart/shared/pine-runner.js'
+import { type PineHostChartContext } from '../data/pine-host-chart-context.js'
+import { type PineHostDataService } from '../data/pine-host-data-service.js'
+import type { TesterProperties } from '@dachart/shared/tester-properties.js'
+import { toPropertyOverrideRecord } from '@dachart/shared/tester-properties.js'
+import { type ScriptInspection } from './script-inspection.js'
 
 /**
  * Compile-only inspection: what a script declares (kind, currency,
@@ -43,7 +36,7 @@ export function inspectScript(source: string): Result<ScriptInspection, Error> {
     inputs: compiled.inputs.map(toInputView),
     properties: compiled.properties.map(toPropertyView),
     errors: compiled.errors
-      .filter((error) => error.severity === "error")
+      .filter((error) => error.severity === 'error')
       .map((error) => error.message),
   })
 }
@@ -102,7 +95,7 @@ export async function runStrategyWithHostData(
   inputs: Readonly<Record<string, PineInputValue>>,
   properties: TesterProperties,
   hostDataService: PineHostDataService | undefined,
-  chartSource?: Candle["source"],
+  chartSource?: Candle['source'],
 ): Promise<Result<PineRunResult, Error>> {
   const first = runStrategy(source, symbolId, timeframe, candles, inputs, properties)
   if (!first.ok || hostDataService === undefined) {

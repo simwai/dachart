@@ -1,40 +1,41 @@
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
-import { drawingsResponseSchema } from "@dachart/shared/api-types.js"
-import { type SaveDrawingsRequest } from "@dachart/shared/save-drawings-request.js"
-import type { Drawing } from "@dachart/shared/drawing.js"
-import { getJson, putJson } from "../api/http-client"
-import { createDrawingHistory, type DrawingHistory } from "../drawings/drawing-history"
-import { guestDrawingsFor, setGuestDrawings } from "../guest/guest-workspace"
-import { SAVE_DEBOUNCE_MS, type SaveState } from "./layout-store"
+import { drawingsResponseSchema } from '@dachart/shared/api-types.js'
+import { type SaveDrawingsRequest } from '@dachart/shared/save-drawings-request.js'
+import type { Drawing } from '@dachart/shared/drawing.js'
+import { getJson, putJson } from '../api/http-client'
+import { createDrawingHistory } from '../drawings/create-drawing-history'
+import { type DrawingHistory } from '../drawings/drawing-history'
+import { guestDrawingsFor, setGuestDrawings } from '../guest/guest-workspace-helpers'
+import { SAVE_DEBOUNCE_MS, type SaveState } from './layout-store'
 
 export type { SaveState }
 
 export type DrawingTool =
-  | "cursor"
-  | "trendline"
-  | "ray"
-  | "extended-line"
-  | "horizontal-line"
-  | "horizontal-ray"
-  | "vertical-line"
-  | "parallel-channel"
-  | "rectangle"
-  | "text"
-  | "fib"
-  | "position-long"
-  | "position-short"
-  | "brush"
-  | "eraser"
+  | 'cursor'
+  | 'trendline'
+  | 'ray'
+  | 'extended-line'
+  | 'horizontal-line'
+  | 'horizontal-ray'
+  | 'vertical-line'
+  | 'parallel-channel'
+  | 'rectangle'
+  | 'text'
+  | 'fib'
+  | 'position-long'
+  | 'position-short'
+  | 'brush'
+  | 'eraser'
 
-export const useDrawingStore = defineStore("drawing", () => {
+export const useDrawingStore = defineStore('drawing', () => {
   const _layoutId = ref<string | undefined>(undefined)
   const _drawings = ref<readonly Drawing[]>([])
-  const _tool = ref<DrawingTool>("cursor")
+  const _tool = ref<DrawingTool>('cursor')
   const _magnet = ref(true)
   const _selectedId = ref<string | undefined>(undefined)
-  const _saveState = ref<SaveState>("idle")
+  const _saveState = ref<SaveState>('idle')
   const _error = ref<string | undefined>(undefined)
 
   const _history: DrawingHistory = createDrawingHistory()
@@ -98,11 +99,7 @@ export const useDrawingStore = defineStore("drawing", () => {
       _adopt(guestDrawingsFor(nextLayoutId))
       return
     }
-    const result = await getJson(
-      `/api/v1/layouts/${nextLayoutId}/drawings`,
-      drawingsResponseSchema,
-      token,
-    )
+    const result = await getJson(`/layouts/${nextLayoutId}/drawings`, drawingsResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -140,11 +137,7 @@ export const useDrawingStore = defineStore("drawing", () => {
       _adopt(stored)
       return
     }
-    const result = await getJson(
-      `/api/v1/layouts/${nextLayoutId}/drawings`,
-      drawingsResponseSchema,
-      token,
-    )
+    const result = await getJson(`/layouts/${nextLayoutId}/drawings`, drawingsResponseSchema, token)
     if (!result.ok) {
       _error.value = result.error.message
       return
@@ -268,7 +261,7 @@ export const useDrawingStore = defineStore("drawing", () => {
     if (_layoutId.value === undefined) {
       return
     }
-    _saveState.value = "saving"
+    _saveState.value = 'saving'
     if (_saveTimer) {
       clearTimeout(_saveTimer)
     }
@@ -284,7 +277,7 @@ export const useDrawingStore = defineStore("drawing", () => {
     }
     if (_local) {
       setGuestDrawings(targetId, _drawings.value)
-      _saveState.value = "saved"
+      _saveState.value = 'saved'
       return
     }
     const token = _token
@@ -293,19 +286,19 @@ export const useDrawingStore = defineStore("drawing", () => {
     }
     const body: SaveDrawingsRequest = { drawings: _drawings.value }
     const result = await putJson(
-      `/api/v1/layouts/${targetId}/drawings`,
+      `/layouts/${targetId}/drawings`,
       body,
       drawingsResponseSchema,
       token,
     )
     if (!result.ok) {
-      _saveState.value = "error"
+      _saveState.value = 'error'
       _error.value = result.error.message
       return
     }
     // The response echoes the set just sent; local state is the newer
     // truth (edits may have landed during the flight), so it is not adopted.
-    _saveState.value = "saved"
+    _saveState.value = 'saved'
   }
 
   return {

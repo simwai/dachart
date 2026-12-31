@@ -1,20 +1,20 @@
-import { defineStore } from "pinia"
-import { computed, ref } from "vue"
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
 import {
   publishShareSnapshotResponseSchema,
   shareLinkListResponseSchema,
   shareLinkViewSchema,
   type PublishShareSnapshotRequest,
-} from "@dachart/shared/share.js"
-import { type ShareLinkView } from "@dachart/shared/share-link-view.js"
-import { ANALYTICS_EVENT, trackAnalyticsEvent } from "../analytics"
-import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
-import { buildShareSnapshot } from "../pine/share-snapshot"
-import { useLayoutStore } from "./layout-store"
-import { usePineStore } from "./pine-store"
+} from '@dachart/shared/share.js'
+import { type ShareLinkView } from '@dachart/shared/share-link-view.js'
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+import { deleteJson, getJson, postJson, putJson } from '../api/http-client'
+import { buildShareSnapshot } from '../pine/share-snapshot'
+import { useLayoutStore } from './layout-store'
+import { usePineStore } from './pine-store'
 
-export const useShareStore = defineStore("share", () => {
+export const useShareStore = defineStore('share', () => {
   const _links = ref<readonly ShareLinkView[]>([])
   const _busy = ref(false)
   const _error = ref<string | undefined>(undefined)
@@ -27,7 +27,7 @@ export const useShareStore = defineStore("share", () => {
 
   async function loadLinks(token: string, layoutId: string): Promise<void> {
     const result = await getJson(
-      `/api/v1/layouts/${encodeURIComponent(layoutId)}/shares`,
+      `/layouts/${encodeURIComponent(layoutId)}/shares`,
       shareLinkListResponseSchema,
       token,
     )
@@ -54,7 +54,7 @@ export const useShareStore = defineStore("share", () => {
       (paneIndex, instanceId) => pine.appliedInstance(paneIndex, instanceId),
     )
     const published = await putJson(
-      `/api/v1/layouts/${encodeURIComponent(layoutId)}/share-snapshot`,
+      `/layouts/${encodeURIComponent(layoutId)}/share-snapshot`,
       snapshot,
       publishShareSnapshotResponseSchema,
       token,
@@ -65,7 +65,7 @@ export const useShareStore = defineStore("share", () => {
       return undefined
     }
     const created = await postJson(
-      `/api/v1/layouts/${encodeURIComponent(layoutId)}/shares`,
+      `/layouts/${encodeURIComponent(layoutId)}/shares`,
       {},
       shareLinkViewSchema,
       token,
@@ -85,7 +85,7 @@ export const useShareStore = defineStore("share", () => {
 
   async function revokeLink(token: string, layoutId: string, shareId: string): Promise<void> {
     const result = await deleteJson(
-      `/api/v1/layouts/${encodeURIComponent(layoutId)}/shares/${encodeURIComponent(shareId)}`,
+      `/layouts/${encodeURIComponent(layoutId)}/shares/${encodeURIComponent(shareId)}`,
       token,
     )
     if (!result.ok) {

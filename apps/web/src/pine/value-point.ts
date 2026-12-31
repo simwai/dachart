@@ -1,4 +1,4 @@
-import { type UTCTimestamp } from "lightweight-charts"
+import { type UTCTimestamp } from 'lightweight-charts'
 
 export interface ValuePoint {
   readonly time: UTCTimestamp

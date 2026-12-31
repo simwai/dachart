@@ -3,16 +3,16 @@
 // TradingView's details widget does: it exists only for Yahoo-served
 // (stock) symbols and renders nothing at all for crypto, so a pane
 // switch never leaves a stale or empty card behind.
-import { computed, watch } from "vue"
-import { useI18n } from "vue-i18n"
+import { computed, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { CandleSource } from "@dachart/shared/candle.js"
-import { buildFundamentalsRows, fundamentalsApplies, rangePosition } from "../fundamentals"
-import OwnershipSections from "./ownership-sections.vue"
-import StockScoreBlock from "./stock-score-block.vue"
-import { formatIsoMinute } from "../time-format"
-import { useAuthStore } from "../stores/auth-store"
-import { useFundamentalsStore } from "../stores/fundamentals-store"
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+import { buildFundamentalsRows, fundamentalsApplies, rangePosition } from '../fundamentals'
+import OwnershipSections from './ownership-sections.vue'
+import StockScoreBlock from './stock-score-block.vue'
+import { formatIsoMinute } from '../time-format'
+import { useAuthStore } from '../stores/auth-store'
+import { useFundamentalsStore } from '../stores/fundamentals-store'
 
 interface Props {
   symbolId: string | undefined
@@ -41,7 +41,7 @@ const _rangePosition = computed(() =>
 const _fetchedLabel = computed(() =>
   _data.value === undefined
     ? undefined
-    : t("fundamentals.sourceNote", {
+    : t('fundamentals.sourceNote', {
         time: `${formatIsoMinute(Date.parse(_data.value.fetchedAt))} UTC`,
       }),
 )
@@ -69,7 +69,7 @@ watch(
     :aria-label="t('fundamentals.title')"
   >
     <header class="flex items-baseline gap-1.5">
-      <h3 class="text-body font-semibold tracking-label">{{ t("fundamentals.title") }}</h3>
+      <h3 class="text-body font-semibold tracking-label">{{ t('fundamentals.title') }}</h3>
       <span v-if="!props.bare" class="min-w-0 flex-1 truncate text-caption text-muted">
         {{ props.symbolId }}
       </span>
@@ -81,9 +81,9 @@ watch(
         {{ _data.currency }}
       </span>
     </header>
-    <p v-if="_failed" class="py-1 text-label text-muted">{{ t("fundamentals.unavailable") }}</p>
+    <p v-if="_failed" class="py-1 text-label text-muted">{{ t('fundamentals.unavailable') }}</p>
     <p v-else-if="_data === undefined" class="py-1 text-label text-muted">
-      {{ t("fundamentals.loading") }}
+      {{ t('fundamentals.loading') }}
     </p>
     <dl v-else class="flex flex-col">
       <div

@@ -1,7 +1,7 @@
 // @node-rs/argon2 rather than the native argon2 package: it ships prebuilt
 // binaries, so installs need no native toolchain.
-import { hash, verify } from "@node-rs/argon2"
-import { from } from "super-result"
+import { hash, verify } from '@node-rs/argon2'
+import { from } from 'super-result'
 
 export async function hashPassword(plain: string): Promise<string> {
   return hash(plain)

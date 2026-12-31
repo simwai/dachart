@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { PhChartLineUp, PhEyeSlash, PhTable } from "@phosphor-icons/vue"
-import { from } from "super-result"
-import { computed, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhChartLineUp, PhEyeSlash, PhTable } from '@phosphor-icons/vue'
+import { from } from 'super-result'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { CandleSource } from "@dachart/shared/candle.js"
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
-import { type PineTableView } from "@dachart/shared/pine-table-view.js"
-import { type PineTradeView } from "@dachart/shared/pine-trade-view.js"
-import type { TesterProperties } from "@dachart/shared/tester-properties.js"
-import type { WfoConfig, WfoResultSummary } from "@dachart/shared/wfo.js"
-import { DEFAULT_TESTER_RANGE, type TesterRangeSelection } from "@dachart/shared/tester-range.js"
+import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineTableView } from '@dachart/shared/pine-table-view.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import type { TesterProperties } from '@dachart/shared/tester-properties.js'
+import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
+import { DEFAULT_TESTER_RANGE, type TesterRangeSelection } from '@dachart/shared/tester-range.js'
 import {
   buildPanelSections,
   EMPTY_PANEL_SELECTION,
@@ -19,18 +19,18 @@ import {
   parsePanelSelection,
   resolveSelectedKey,
   serializePanelSelection,
-} from "../pine/bottom-panel-sections.js"
-import { type PanelSelection } from "../pine/panel-selection.js"
-import { useLayoutMode } from "../composables/use-layout-mode.js"
-import { usePanelResize } from "../composables/use-panel-resize.js"
-import { type TesterCoverage } from "../pine/tester-coverage.js"
-import { allTestersEyeHidden, resolveTesterCandidateKey } from "../pine/tester-candidates.js"
-import type { TablesPanelEntry } from "./tables-panel-entry.js"
-import type { TesterPanelEntry } from "./tester-panel-entry.js"
-import PineTables from "./pine-tables.vue"
-export type { TablesPanelEntry } from "./tables-panel-entry"
-export type { TesterPanelEntry } from "./tester-panel-entry"
-import StrategyTester from "./strategy-tester.vue"
+} from '../pine/bottom-panel-sections.js'
+import { type PanelSelection } from '../pine/panel-selection.js'
+import { useLayoutMode } from '../composables/use-layout-mode.js'
+import { usePanelResize } from '../composables/use-panel-resize.js'
+import { type TesterCoverage } from '../pine/tester-coverage.js'
+import { allTestersEyeHidden, resolveTesterCandidateKey } from '../pine/tester-candidates.js'
+import type { TablesPanelEntry } from './tables-panel-entry.js'
+import type { TesterPanelEntry } from './tester-panel-entry.js'
+import PineTables from './pine-tables.vue'
+export type { TablesPanelEntry } from './tables-panel-entry'
+export type { TesterPanelEntry } from './tester-panel-entry'
+import StrategyTester from './strategy-tester.vue'
 
 export type BottomPanelEntry = TesterPanelEntry | TablesPanelEntry
 
@@ -83,7 +83,7 @@ function persistSelection(next: PanelSelection): void {
 }
 
 const _testers = computed(() =>
-  props.entries.filter((entry): entry is TesterPanelEntry => entry.kind === "tester"),
+  props.entries.filter((entry): entry is TesterPanelEntry => entry.kind === 'tester'),
 )
 
 // The tester's candidates are the strategies the legend eye left
@@ -98,7 +98,7 @@ const _strategyOptions = computed(() =>
   _visibleTesters.value.map((tester) => ({ key: tester.key, name: tester.name })),
 )
 const _tablesEntries = computed(() =>
-  props.entries.filter((entry): entry is TablesPanelEntry => entry.kind === "tables"),
+  props.entries.filter((entry): entry is TablesPanelEntry => entry.kind === 'tables'),
 )
 
 // The tester section exists when the chart carries a strategy —
@@ -162,7 +162,7 @@ const _tabButtons = ref<(HTMLButtonElement | undefined)[]>([])
 
 function bindTabButton(index: number, el: unknown): void {
   _tabButtons.value[index] =
-    el !== null && typeof el === "object" && "focus" in el ? (el as HTMLButtonElement) : undefined
+    el !== null && typeof el === 'object' && 'focus' in el ? (el as HTMLButtonElement) : undefined
 }
 
 function selectSection(key: string): void {
@@ -184,7 +184,7 @@ function selectStrategy(key: string): void {
 // room to work. The wider layouts have no snaps and ignore this.
 function onTesterWfoOpenChange(open: boolean): void {
   if (open && isPhone.value) {
-    _snap.value = "expanded"
+    _snap.value = 'expanded'
   }
 }
 
@@ -192,19 +192,19 @@ function onTesterWfoOpenChange(open: boolean): void {
 // accessible name carries the script whose tables the tab opens.
 function tablesTabName(key: string): string {
   const entry = _tablesEntries.value.find((candidate) => candidate.key === key)
-  return entry ? t("pine.panel.tablesTab", { name: entry.name }) : t("pine.panel.tablesTabFallback")
+  return entry ? t('pine.panel.tablesTab', { name: entry.name }) : t('pine.panel.tablesTabFallback')
 }
 
 function onTabKeydown(event: KeyboardEvent): void {
   const at = _sections.value.findIndex((section) => section.key === _activeSectionKey.value)
   let next: number | undefined
-  if (event.key === "ArrowRight") {
+  if (event.key === 'ArrowRight') {
     next = (at + 1) % _sections.value.length
-  } else if (event.key === "ArrowLeft") {
+  } else if (event.key === 'ArrowLeft') {
     next = (at - 1 + _sections.value.length) % _sections.value.length
-  } else if (event.key === "Home") {
+  } else if (event.key === 'Home') {
     next = 0
-  } else if (event.key === "End") {
+  } else if (event.key === 'End') {
     next = _sections.value.length - 1
   }
   if (next === undefined) {
@@ -321,7 +321,7 @@ function onTabKeydown(event: KeyboardEvent): void {
         data-testid="tester-all-hidden"
       >
         <PhEyeSlash :size="16" aria-hidden="true" class="shrink-0" />
-        <p>{{ t("tester.allHidden") }}</p>
+        <p>{{ t('tester.allHidden') }}</p>
       </section>
     </template>
     <PineTables
@@ -374,7 +374,7 @@ function onTabKeydown(event: KeyboardEvent): void {
 /* Minimized: everything but the header bar leaves, so the chart
    gets the whole column back and the panel is one drag or tap
    away. */
-.bottom-panel[data-minimized="true"] > :not(.panel-resize-handle) {
+.bottom-panel[data-minimized='true'] > :not(.panel-resize-handle) {
   display: none;
 }
 
@@ -382,7 +382,7 @@ function onTabKeydown(event: KeyboardEvent): void {
   /* A user-dragged height caps the panel and the panel scrolls as
      one region inside it; the tester's own scroll cap governs only
      the natural, un-resized panel. */
-  .bottom-panel[data-custom-height="true"] {
+  .bottom-panel[data-custom-height='true'] {
     overflow-y: auto;
   }
 }
@@ -411,13 +411,13 @@ function onTabKeydown(event: KeyboardEvent): void {
     overflow-x: clip;
   }
 
-  .bottom-panel[data-snap="expanded"] {
+  .bottom-panel[data-snap='expanded'] {
     max-height: 75dvh;
   }
 
   /* Minimized lifts the sheet's own cap: with the content hidden
      the panel is exactly its handle bar, nothing to scroll. */
-  .bottom-panel[data-snap="minimized"] {
+  .bottom-panel[data-snap='minimized'] {
     max-height: none;
     overflow-y: visible;
   }

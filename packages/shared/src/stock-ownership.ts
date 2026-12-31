@@ -1,5 +1,5 @@
-import { type InsiderNetSummary } from "./insider-net-summary.js"
-import { type InsiderTransaction } from "./insider-transaction.js"
+import { type InsiderNetSummary } from './insider-net-summary.js'
+import { type InsiderTransaction } from './insider-transaction.js'
 
 // The net read covers the trailing six calendar months counted back
 // from the retrieval moment: a fixed window, so two views of the
@@ -30,10 +30,10 @@ export function summariseInsiderNet(
     if (transaction.date < windowStartIso) {
       continue
     }
-    if (transaction.kind === "buy") {
+    if (transaction.kind === 'buy') {
       buyCount += 1
       netShares += transaction.shares ?? 0
-    } else if (transaction.kind === "sell") {
+    } else if (transaction.kind === 'sell') {
       sellCount += 1
       netShares -= transaction.shares ?? 0
     }

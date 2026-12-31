@@ -1,4 +1,4 @@
-import { type Drawing } from "./drawing.js"
+import { type Drawing } from './drawing.js'
 
 export interface DrawingsResponse {
   readonly layoutId: string

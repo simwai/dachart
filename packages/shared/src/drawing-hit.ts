@@ -1,4 +1,4 @@
-import { type DrawingPart } from "./drawing.js"
+import { type DrawingPart } from './drawing.js'
 
 export interface DrawingHit {
   readonly drawingId: string

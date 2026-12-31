@@ -1,7 +1,8 @@
-import type { PinePoint } from "@dachart/shared/pine.js"
-import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
-import { formatNumber } from "../i18n"
+import type { PinePoint } from '@dachart/shared/pine.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { formatNumber } from '../i18n'
+import { type StudyLegendValue } from './study-legend-value'
 
 /**
  * The first hard error a run reported, as the legend shows it. A run
@@ -11,14 +12,7 @@ import { formatNumber } from "../i18n"
  * error lands in.
  */
 export function firstStudyError(result: PineRunResult): string | undefined {
-  return result.errors.find((error) => error.severity === "error")?.message
-}
-
-/** One plot value as a pane legend shows it: text in the plot's colour. */
-export interface StudyLegendValue {
-  readonly title: string
-  readonly text: string
-  readonly color?: string | undefined
+  return result.errors.find((error) => error.severity === 'error')?.message
 }
 
 function formatLegendValue(value: number): string {
@@ -32,17 +26,17 @@ function pointValue(point: PinePoint): number | undefined {
   if (point === null) {
     return undefined
   }
-  if ("value" in point) {
+  if ('value' in point) {
     return point.value
   }
-  if ("close" in point) {
+  if ('close' in point) {
     return point.close
   }
   return undefined
 }
 
 function pointColor(point: PinePoint): string | undefined {
-  return point !== null && "color" in point ? point.color : undefined
+  return point !== null && 'color' in point ? point.color : undefined
 }
 
 /**
@@ -54,7 +48,7 @@ function pointColor(point: PinePoint): string | undefined {
 export function buildLegendValues(series: readonly PineSeriesView[]): readonly StudyLegendValue[] {
   const values: StudyLegendValue[] = []
   for (const entry of series) {
-    if (entry.type !== "line" && entry.type !== "candle") {
+    if (entry.type !== 'line' && entry.type !== 'candle') {
       continue
     }
     for (let index = entry.data.length - 1; index >= 0; index -= 1) {

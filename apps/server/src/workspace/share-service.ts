@@ -1,45 +1,43 @@
-import { err, ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
 
-import { IsNull, type Repository } from "typeorm"
+import { IsNull, type Repository } from 'typeorm'
 
-import { parseDrawingSet, type Drawing } from "@dachart/shared/drawing.js"
+import { parseDrawingSet, type Drawing } from '@dachart/shared/drawing.js'
 
-import {
-  LEGACY_STUDY_ID,
-  parseLayoutState,
-  studiesOfPane,
-  type LayoutState,
-} from "@dachart/shared/layout.js"
+import { LEGACY_STUDY_ID, parseLayoutState, studiesOfPane } from '@dachart/shared/layout.js'
+import { type LayoutState } from '@dachart/shared/layout-state.js'
 
 import {
   publishShareSnapshotRequestSchema,
   type PublishedPane,
   type PublishShareSnapshotRequest,
-} from "@dachart/shared/share.js"
+} from '@dachart/shared/share.js'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
 
-import { DrawingEntity } from "../db/drawing-entity.js"
+import { DrawingEntity } from '../db/drawing-entity.js'
 
-import { LayoutEntity } from "../db/layout-entity.js"
+import { LayoutEntity } from '../db/layout-entity.js'
 
-import { LayoutShareEntity } from "../db/layout-share-entity.js"
+import { LayoutShareEntity } from '../db/layout-share-entity.js'
 
-import { ShareSnapshotEntity } from "../db/share-snapshot-entity.js"
+import { ShareSnapshotEntity } from '../db/share-snapshot-entity.js'
 
-import { HttpProblem } from "../http-problem.js"
+import { HttpProblem } from '../http-problem.js'
 
-import type { LayoutService } from "./layout-service.js"
+import { LayoutService } from './layout-service.js'
 
-import { generateShareToken, hashShareToken, isShareToken } from "./share-token.js"
+import { generateShareToken, hashShareToken, isShareToken } from './share-token.js'
 
-import { type ShareLinkRecord } from "./share-link-record.js"
+import { type ShareLinkRecord } from './share-link-record.js'
 
-import { type CreatedShare } from "./created-share.js"
+import { type CreatedShare } from './created-share.js'
 
-import { type ResolvedShare } from "./resolved-share.js"
+import { type ResolvedShare } from './resolved-share.js'
 
-import { type SharePaneRef } from "./share-pane-ref.js"
+import { type SharePaneRef } from './share-pane-ref.js'
 
 function toLinkRecord(row: LayoutShareEntity): ShareLinkRecord {
   return { id: row.id, layoutId: row.layoutId, createdAt: row.createdAt, revokedAt: row.revokedAt }
@@ -100,7 +98,7 @@ function snapshotMismatch(
   for (const [index, pane] of state.panes.entries()) {
     const published = request.panes[index]
     if (!published) {
-      return "The snapshot is missing a pane of the layout."
+      return 'The snapshot is missing a pane of the layout.'
     }
     if (
       published.symbolId !== pane.symbolId ||
@@ -120,11 +118,12 @@ function snapshotMismatch(
   return undefined
 }
 
+@injectable()
 export class ShareService {
   private readonly _db: Database
   private readonly _layouts: LayoutService
 
-  constructor(db: Database, layouts: LayoutService) {
+  constructor(@inject(DATABASE) db: Database, @inject(LayoutService) layouts: LayoutService) {
     this._db = db
     this._layouts = layouts
   }
@@ -143,7 +142,7 @@ export class ShareService {
       revokedAt: null,
     })
     if (!row) {
-      return err(new HttpProblem(500, "Share Not Saved", "The share link could not be created."))
+      return err(new HttpProblem(500, 'Share Not Saved', 'The share link could not be created.'))
     }
     return ok({ record: toLinkRecord(row), token })
   }
@@ -155,7 +154,7 @@ export class ShareService {
     }
     const rows = await this._shares().find({
       where: { layoutId, userId },
-      order: { id: "DESC" },
+      order: { id: 'DESC' },
     })
     return ok(rows.map(toLinkRecord))
   }
@@ -167,7 +166,7 @@ export class ShareService {
   ): Promise<Result<ShareLinkRecord, HttpProblem>> {
     const row = await this._shares().findOne({ where: { id: shareId, layoutId, userId } })
     if (!row) {
-      return err(new HttpProblem(404, "Share Not Found", "No share link with this id exists."))
+      return err(new HttpProblem(404, 'Share Not Found', 'No share link with this id exists.'))
     }
     if (row.revokedAt !== null) {
       return ok(toLinkRecord(row))
@@ -177,7 +176,7 @@ export class ShareService {
     // boundary.
     const saved = await this._shares().save({ ...row, revokedAt: epochSecondsNow() })
     if (!saved) {
-      return err(new HttpProblem(500, "Share Not Saved", "The share link could not be revoked."))
+      return err(new HttpProblem(500, 'Share Not Saved', 'The share link could not be revoked.'))
     }
     return ok(toLinkRecord(saved))
   }
@@ -193,7 +192,7 @@ export class ShareService {
     }
     const mismatch = snapshotMismatch(layout.value.state, request)
     if (mismatch !== undefined) {
-      return err(new HttpProblem(400, "Snapshot Mismatch", mismatch))
+      return err(new HttpProblem(400, 'Snapshot Mismatch', mismatch))
     }
     const now = epochSecondsNow()
     const payload = JSON.stringify(request)

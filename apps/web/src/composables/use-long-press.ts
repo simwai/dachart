@@ -1,4 +1,4 @@
-import { onUnmounted } from "vue"
+import { onUnmounted } from 'vue'
 
 // A stationary hold of about 500ms that fires once; meaningful
 // movement turns the press back into a pan/zoom, and a press that
@@ -25,7 +25,7 @@ export function useLongPress(handler: () => void): {
     if (event.button !== 0) {
       return
     }
-    if ((event.target as HTMLElement).closest("button")) {
+    if ((event.target as HTMLElement).closest('button')) {
       return
     }
     _start = { x: event.clientX, y: event.clientY }

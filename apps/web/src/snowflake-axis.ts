@@ -1,5 +1,5 @@
-import { type StockScoreDimensionResult } from "@dachart/shared/stock-score-dimension-result.js"
-import { type SnowflakePoint } from "./snowflake-point.js"
+import { type StockScoreDimensionResult } from '@dachart/shared/stock-score-dimension-result.js'
+import { type SnowflakePoint } from './snowflake-point.js'
 
 export interface SnowflakeAxis {
   readonly dimension: StockScoreDimensionResult

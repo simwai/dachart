@@ -1,16 +1,16 @@
-import { ok, type Result } from "super-result"
-import { describe, expect, it } from "vitest"
+import { ok, type Result } from 'super-result'
+import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineRunRequest } from "../packages/shared/src/pine-run-request.js"
-import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
-import { runPineScript } from "../packages/shared/src/pine-runner.js"
-import { runSingleWindow, runWalkForward } from "../apps/web/src/pine/wfo-runner.js"
-import { type WfoCancelFlag } from "../apps/web/src/pine/wfo-cancel-flag.js"
-import { type WfoExecutor } from "../apps/web/src/pine/wfo-executor.js"
-import { type WfoRunContext } from "../apps/web/src/pine/wfo-run-context.js"
-import { type WfoConfig } from "../packages/shared/src/wfo.js"
-import { resolveWfoAxes } from "../packages/shared/src/wfo-axes.js"
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { runPineScript } from '../packages/shared/src/pine-runner.js'
+import { runSingleWindow, runWalkForward } from '../apps/web/src/pine/wfo-runner.js'
+import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.js'
+import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.js'
+import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.js'
+import { type WfoConfig } from '../packages/shared/src/wfo.js'
+import { resolveWfoAxes } from '../packages/shared/src/wfo-axes-helpers.js'
 
 // Same fixture as wfo-run.test.ts (EMA cross, 400 daily bars): the
 // space fast {9, 21} × slow {21, 34} with fast >= slow excluded
@@ -54,18 +54,18 @@ function fixtureCandles(): PineCandle[] {
 }
 
 const baseConfig: WfoConfig = {
-  mode: "expanding",
-  cadence: "quarter",
+  mode: 'expanding',
+  cadence: 'quarter',
   minTrainMonths: 6,
   minTrainBars: 100,
-  score: "stern",
+  score: 'stern',
   gate: true,
   dimensions: [
-    { inputId: "fastLen", kind: "int", values: [9, 21] },
-    { inputId: "slowLen", kind: "int", values: [21, 34] },
+    { inputId: 'fastLen', kind: 'int', values: [9, 21] },
+    { inputId: 'slowLen', kind: 'int', values: [21, 34] },
   ],
-  exclusions: [{ inputId: "fastLen", op: "gte", otherInputId: "slowLen" }],
-  fixedInputs: [{ id: "direction", value: "Long only", reason: "categorical-fixed" }],
+  exclusions: [{ inputId: 'fastLen', op: 'gte', otherInputId: 'slowLen' }],
+  fixedInputs: [{ id: 'direction', value: 'Long only', reason: 'categorical-fixed' }],
   booleanPrePass: [],
   propertiesRef: {},
   tieBreakVersion: 1,
@@ -85,31 +85,31 @@ const neverCancelled: WfoCancelFlag = { cancelled: false }
 function fixtureContext(config: WfoConfig): WfoRunContext {
   return {
     source: FIXTURE_SOURCE,
-    symbol: "BTCUSDT",
-    timeframe: "D",
-    appTimeframe: "1d",
+    symbol: 'BTCUSDT',
+    timeframe: 'D',
+    appTimeframe: '1d',
     candles: fixtureCandles(),
-    baseInputs: { fastLen: 9, slowLen: 21, direction: "Long only" },
+    baseInputs: { fastLen: 9, slowLen: 21, direction: 'Long only' },
     properties: {},
     config,
     initialCapital: 10_000,
-    strategyTitle: "WFO Fixture EMA",
-    dataSource: "bybit",
+    strategyTitle: 'WFO Fixture EMA',
+    dataSource: 'bybit',
     poolSize: 1,
   }
 }
 
-describe("single-window validation", () => {
+describe('single-window validation', () => {
   const quickConfig: WfoConfig = {
     ...baseConfig,
-    validation: "single-window",
-    search: "bayesian",
+    validation: 'single-window',
+    search: 'bayesian',
     budget: 2,
     seed: 42,
-    preset: "quick",
+    preset: 'quick',
   }
 
-  it("searches the full window once, with no out-of-sample claim", async () => {
+  it('searches the full window once, with no out-of-sample claim', async () => {
     const outcome = await runSingleWindow(
       fixtureContext(quickConfig),
       new InProcessExecutor(),
@@ -121,11 +121,11 @@ describe("single-window validation", () => {
       return
     }
     const record = outcome.value
-    expect(record.coverage).toBe("complete")
+    expect(record.coverage).toBe('complete')
     expect(record.foldsTotal).toBe(1)
     expect(record.folds).toHaveLength(1)
     const fold = record.folds[0]
-    expect(fold?.gate).toBe("off")
+    expect(fold?.gate).toBe('off')
     expect(fold?.oos).toBeNull()
     expect(fold?.candidateCount).toBe(2)
     expect(fold?.curve).toHaveLength(2)
@@ -137,16 +137,16 @@ describe("single-window validation", () => {
     expect(record.stitchedTrades.length).toBeGreaterThan(0)
     expect(record.staticTrades).toBeGreaterThan(0)
     expect(resolveWfoAxes(record.config)).toEqual({
-      validation: "single-window",
-      search: "bayesian",
+      validation: 'single-window',
+      search: 'bayesian',
       budget: 2,
       seed: 42,
-      preset: "quick",
+      preset: 'quick',
     })
     expect(record.exhaustive).toBeUndefined()
   }, 120_000)
 
-  it("is deterministic under its stored seed", async () => {
+  it('is deterministic under its stored seed', async () => {
     const first = await runSingleWindow(
       fixtureContext(quickConfig),
       new InProcessExecutor(),
@@ -168,15 +168,15 @@ describe("single-window validation", () => {
   }, 120_000)
 })
 
-describe("sampled walk-forward", () => {
-  it("spends exactly the per-fold budget in every fold", async () => {
+describe('sampled walk-forward', () => {
+  it('spends exactly the per-fold budget in every fold', async () => {
     const config: WfoConfig = {
       ...baseConfig,
-      validation: "walk-forward",
-      search: "random",
+      validation: 'walk-forward',
+      search: 'random',
       budget: 2,
       seed: 7,
-      preset: "custom",
+      preset: 'custom',
     }
     const outcome = await runWalkForward(
       fixtureContext(config),
@@ -195,14 +195,14 @@ describe("sampled walk-forward", () => {
     expect(outcome.value.exhaustive).toBeUndefined()
   }, 120_000)
 
-  it("labels the run exhaustive when the space fits the budget", async () => {
+  it('labels the run exhaustive when the space fits the budget', async () => {
     const config: WfoConfig = {
       ...baseConfig,
-      validation: "walk-forward",
-      search: "bayesian",
+      validation: 'walk-forward',
+      search: 'bayesian',
       budget: 60,
       seed: 42,
-      preset: "walk-forward-validation",
+      preset: 'walk-forward-validation',
     }
     const outcome = await runWalkForward(
       fixtureContext(config),
@@ -218,15 +218,15 @@ describe("sampled walk-forward", () => {
     expect(outcome.value.folds.map((fold) => fold.candidateCount)).toEqual([3, 3, 3])
   }, 120_000)
 
-  it("never lets a sampled fold see bars past its boundary", async () => {
+  it('never lets a sampled fold see bars past its boundary', async () => {
     const config: WfoConfig = {
       ...baseConfig,
       gate: false,
-      validation: "walk-forward",
-      search: "bayesian",
+      validation: 'walk-forward',
+      search: 'bayesian',
       budget: 2,
       seed: 42,
-      preset: "walk-forward-validation",
+      preset: 'walk-forward-validation',
     }
     const executor = new InProcessExecutor()
     const outcome = await runWalkForward(fixtureContext(config), executor, () => {}, neverCancelled)

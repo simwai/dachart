@@ -8,15 +8,15 @@ import {
   PhStop,
   PhTrash,
   PhWarning,
-} from "@phosphor-icons/vue"
-import { computed, onMounted, onUnmounted, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { PaperDetailResponse } from "@dachart/shared/paper.js"
-import AppButton from "../components/app-button.vue"
-import { formatDateTime, formatNumber } from "../i18n"
-import { useAuthStore } from "../stores/auth-store"
-import { usePaperStore } from "../stores/paper-store"
+import type { PaperDetailResponse } from '@dachart/shared/paper.js'
+import AppButton from '../components/app-button.vue'
+import { formatDateTime, formatNumber } from '../i18n'
+import { useAuthStore } from '../stores/auth-store'
+import { usePaperStore } from '../stores/paper-store'
 
 const emit = defineEmits<{ back: [] }>()
 
@@ -28,9 +28,9 @@ const paper = usePaperStore()
 const _detail = computed<PaperDetailResponse | undefined>(() => paper.detail)
 const _instance = computed(() => _detail.value?.instance)
 
-const _capital = ref("")
-const _commission = ref("")
-const _slippage = ref("")
+const _capital = ref('')
+const _commission = ref('')
+const _slippage = ref('')
 
 let _poll: ReturnType<typeof setInterval> | undefined
 
@@ -38,11 +38,11 @@ function seedEditForm(): void {
   const properties = _detail.value?.effectiveProperties ?? []
   const current = (key: string): number | undefined => {
     const value = properties.find((property) => property.key === key)?.current
-    return typeof value === "number" ? value : undefined
+    return typeof value === 'number' ? value : undefined
   }
-  _capital.value = String(current("initial_capital") ?? _instance.value?.capital ?? "")
-  _commission.value = String(current("commission_value") ?? "")
-  _slippage.value = String(current("slippage") ?? "")
+  _capital.value = String(current('initial_capital') ?? _instance.value?.capital ?? '')
+  _commission.value = String(current('commission_value') ?? '')
+  _slippage.value = String(current('slippage') ?? '')
 }
 
 onMounted(() => {
@@ -76,27 +76,27 @@ function money(value: number, currency: string): string {
 }
 
 function signedMoney(value: number, currency: string): string {
-  const sign = value > 0 ? "+" : ""
+  const sign = value > 0 ? '+' : ''
   return `${sign}${money(value, currency)}`
 }
 
 function signed(value: number): string {
-  const sign = value > 0 ? "+" : ""
+  const sign = value > 0 ? '+' : ''
   return `${sign}${formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 function pnlClass(value: number): string {
   if (value > 0) {
-    return "text-long"
+    return 'text-long'
   }
   if (value < 0) {
-    return "text-short"
+    return 'text-short'
   }
-  return "text-muted"
+  return 'text-muted'
 }
 
 function when(timeMs: number): string {
-  return formatDateTime(new Date(timeMs), { dateStyle: "medium", timeStyle: "short" })
+  return formatDateTime(new Date(timeMs), { dateStyle: 'medium', timeStyle: 'short' })
 }
 
 // Event timestamps arrive as epoch-second strings (the server's
@@ -120,36 +120,36 @@ function chartPoints(curve: readonly { equity: number }[]): string | undefined {
       const y = 58 - ((value - min) / span) * 56
       return `${x.toFixed(1)},${y.toFixed(1)}`
     })
-    .join(" ")
+    .join(' ')
 }
 
 function eventDetail(detail: Readonly<Record<string, unknown>>): string {
-  if (typeof detail["message"] === "string") {
-    return detail["message"]
+  if (typeof detail['message'] === 'string') {
+    return detail['message']
   }
-  if (typeof detail["bars"] === "number") {
-    return `${detail["bars"]} bars`
+  if (typeof detail['bars'] === 'number') {
+    return `${detail['bars']} bars`
   }
   const entries = Object.entries(detail)
   return entries.length === 0
-    ? ""
-    : entries.map(([key, value]) => `${key}: ${String(value)}`).join(" · ")
+    ? ''
+    : entries.map(([key, value]) => `${key}: ${String(value)}`).join(' · ')
 }
 
-async function act(action: "pause" | "resume" | "stop" | "remove"): Promise<void> {
+async function act(action: 'pause' | 'resume' | 'stop' | 'remove'): Promise<void> {
   const token = auth.accessToken
   const instance = _instance.value
   if (!token || !instance) {
     return
   }
-  if (action === "stop" && !window.confirm(t("paper.card.stopConfirm"))) {
+  if (action === 'stop' && !window.confirm(t('paper.card.stopConfirm'))) {
     return
   }
-  if (action === "remove") {
-    emit("back")
+  if (action === 'remove') {
+    emit('back')
   }
   await paper[action](token, instance.id)
-  if (action !== "remove") {
+  if (action !== 'remove') {
     await paper.loadDetail(token, instance.id)
   }
 }
@@ -191,12 +191,12 @@ async function saveSettings(): Promise<void> {
     return
   }
   const typeValue = detail.effectiveProperties.find(
-    (property) => property.key === "commission_type",
+    (property) => property.key === 'commission_type',
   )?.current
   const commissionType =
-    typeValue === "commission.cash_per_contract" || typeValue === "commission.cash_per_order"
+    typeValue === 'commission.cash_per_contract' || typeValue === 'commission.cash_per_order'
       ? typeValue
-      : "commission.percent"
+      : 'commission.percent'
   await paper.updateSettings(token, instance.id, {
     properties: {
       initial_capital: capital,
@@ -239,11 +239,11 @@ async function saveSettings(): Promise<void> {
       class="rounded-md border border-accent bg-surface px-3 py-2 text-[12px]"
       data-testid="paper-detail-stopping-note"
     >
-      {{ t("paper.card.stoppingNote") }}
+      {{ t('paper.card.stoppingNote') }}
     </p>
     <p v-if="_instance.fundingIncomplete" class="flex items-center gap-1 text-[11px] text-danger">
       <PhWarning :size="13" aria-hidden="true" />
-      {{ t("paper.card.fundingUncovered") }}
+      {{ t('paper.card.fundingUncovered') }}
     </p>
     <p v-if="_instance.lastError" class="text-[11px] text-danger" role="alert">
       {{ _instance.lastError }}
@@ -253,14 +253,14 @@ async function saveSettings(): Promise<void> {
       class="flex flex-col gap-1 rounded-md border border-border bg-surface p-3"
       :aria-label="t('paper.detail.equity')"
     >
-      <h3 class="text-[13px] font-semibold">{{ t("paper.detail.equity") }}</h3>
+      <h3 class="text-[13px] font-semibold">{{ t('paper.detail.equity') }}</h3>
       <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span class="text-lg font-semibold">{{ money(_instance.equity, _instance.currency) }}</span>
         <span :class="pnlClass(_instance.netPnl)" class="text-[13px]">
           {{ signedMoney(_instance.netPnl, _instance.currency) }}
         </span>
         <span class="text-[12px] text-muted">
-          {{ t("paper.card.trades") }}: {{ _instance.tradeCount }}
+          {{ t('paper.card.trades') }}: {{ _instance.tradeCount }}
         </span>
         <span v-if="_instance.fundingTotal !== null" class="text-[12px] text-muted">
           Funding {{ signedMoney(_instance.fundingTotal, _instance.currency) }}
@@ -283,23 +283,23 @@ async function saveSettings(): Promise<void> {
       </svg>
       <div class="flex flex-col gap-0.5 text-[12px]">
         <span>
-          {{ t("paper.detail.position") }}:
+          {{ t('paper.detail.position') }}:
           <template v-if="_instance.position">
             {{
-              _instance.position.direction === "long" ? t("paper.card.long") : t("paper.card.short")
+              _instance.position.direction === 'long' ? t('paper.card.long') : t('paper.card.short')
             }}
             {{ formatNumber(_instance.position.qty, { maximumFractionDigits: 6 }) }} @
             {{ formatNumber(_instance.position.avgPrice, { maximumFractionDigits: 4 }) }}
             · {{ when(_instance.position.entryTimeMs) }}
           </template>
-          <span v-else class="text-muted">{{ t("paper.card.noPosition") }}</span>
+          <span v-else class="text-muted">{{ t('paper.card.noPosition') }}</span>
         </span>
         <span v-if="_instance.strategyPosition" class="text-muted">
-          {{ t("paper.detail.strategyPosition") }}:
+          {{ t('paper.detail.strategyPosition') }}:
           {{
-            _instance.strategyPosition.direction === "long"
-              ? t("paper.card.long")
-              : t("paper.card.short")
+            _instance.strategyPosition.direction === 'long'
+              ? t('paper.card.long')
+              : t('paper.card.short')
           }}
           {{ formatNumber(_instance.strategyPosition.qty, { maximumFractionDigits: 6 }) }} @
           {{ formatNumber(_instance.strategyPosition.avgPrice, { maximumFractionDigits: 4 }) }}
@@ -361,11 +361,11 @@ async function saveSettings(): Promise<void> {
       data-testid="paper-detail-edit"
       :aria-label="t('paper.detail.edit.heading')"
     >
-      <h3 class="text-[13px] font-semibold">{{ t("paper.detail.edit.heading") }}</h3>
-      <p class="text-[11px] text-muted">{{ t("paper.detail.edit.note") }}</p>
+      <h3 class="text-[13px] font-semibold">{{ t('paper.detail.edit.heading') }}</h3>
+      <p class="text-[11px] text-muted">{{ t('paper.detail.edit.note') }}</p>
       <div class="flex flex-wrap gap-2">
         <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
-          <span class="text-muted">{{ t("paper.detail.edit.capital") }}</span>
+          <span class="text-muted">{{ t('paper.detail.edit.capital') }}</span>
           <input
             v-model="_capital"
             type="number"
@@ -375,7 +375,7 @@ async function saveSettings(): Promise<void> {
           />
         </label>
         <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
-          <span class="text-muted">{{ t("paper.detail.edit.commission") }}</span>
+          <span class="text-muted">{{ t('paper.detail.edit.commission') }}</span>
           <input
             v-model="_commission"
             type="number"
@@ -386,7 +386,7 @@ async function saveSettings(): Promise<void> {
           />
         </label>
         <label class="flex min-w-24 flex-1 flex-col gap-1 text-[13px]">
-          <span class="text-muted">{{ t("paper.detail.edit.slippage") }}</span>
+          <span class="text-muted">{{ t('paper.detail.edit.slippage') }}</span>
           <input
             v-model="_slippage"
             type="number"
@@ -412,7 +412,7 @@ async function saveSettings(): Promise<void> {
       class="flex flex-col gap-1 rounded-md border border-border bg-surface p-3"
       :aria-label="t('paper.detail.properties')"
     >
-      <h3 class="text-[13px] font-semibold">{{ t("paper.detail.properties") }}</h3>
+      <h3 class="text-[13px] font-semibold">{{ t('paper.detail.properties') }}</h3>
       <dl class="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[12px]">
         <template v-for="property in _detail.effectiveProperties" :key="property.key">
           <dt class="text-muted">{{ property.title }}</dt>
@@ -425,20 +425,20 @@ async function saveSettings(): Promise<void> {
       class="flex flex-col gap-1 rounded-md border border-border bg-surface p-3"
       :aria-label="t('paper.detail.trades')"
     >
-      <h3 class="text-[13px] font-semibold">{{ t("paper.detail.trades") }}</h3>
+      <h3 class="text-[13px] font-semibold">{{ t('paper.detail.trades') }}</h3>
       <p v-if="_detail.trades.length === 0" class="text-[12px] text-muted">
-        {{ t("paper.detail.noTrades") }}
+        {{ t('paper.detail.noTrades') }}
       </p>
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-[12px]">
           <thead>
             <tr class="text-muted">
-              <th class="py-0.5 pr-2 font-medium">{{ t("paper.detail.entry") }}</th>
-              <th class="py-0.5 pr-2 font-medium">{{ t("paper.detail.exit") }}</th>
-              <th class="py-0.5 pr-2 font-medium">{{ t("paper.detail.side") }}</th>
-              <th class="py-0.5 pr-2 text-right font-medium">{{ t("paper.detail.qty") }}</th>
-              <th class="py-0.5 pr-2 text-right font-medium">{{ t("paper.detail.pnl") }}</th>
-              <th class="py-0.5 text-right font-medium">{{ t("paper.detail.fundingColumn") }}</th>
+              <th class="py-0.5 pr-2 font-medium">{{ t('paper.detail.entry') }}</th>
+              <th class="py-0.5 pr-2 font-medium">{{ t('paper.detail.exit') }}</th>
+              <th class="py-0.5 pr-2 font-medium">{{ t('paper.detail.side') }}</th>
+              <th class="py-0.5 pr-2 text-right font-medium">{{ t('paper.detail.qty') }}</th>
+              <th class="py-0.5 pr-2 text-right font-medium">{{ t('paper.detail.pnl') }}</th>
+              <th class="py-0.5 text-right font-medium">{{ t('paper.detail.fundingColumn') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -446,7 +446,7 @@ async function saveSettings(): Promise<void> {
               <td class="py-0.5 pr-2 whitespace-nowrap">{{ when(trade.entryTimeMs) }}</td>
               <td class="py-0.5 pr-2 whitespace-nowrap">{{ when(trade.exitTimeMs) }}</td>
               <td class="py-0.5 pr-2">
-                {{ trade.direction === "long" ? t("paper.card.long") : t("paper.card.short") }}
+                {{ trade.direction === 'long' ? t('paper.card.long') : t('paper.card.short') }}
                 {{ formatNumber(trade.entryPrice, { maximumFractionDigits: 4 }) }} →
                 {{ formatNumber(trade.exitPrice, { maximumFractionDigits: 4 }) }}
               </td>
@@ -472,18 +472,18 @@ async function saveSettings(): Promise<void> {
       class="flex flex-col gap-1 rounded-md border border-border bg-surface p-3"
       :aria-label="t('paper.detail.funding')"
     >
-      <h3 class="text-[13px] font-semibold">{{ t("paper.detail.funding") }}</h3>
+      <h3 class="text-[13px] font-semibold">{{ t('paper.detail.funding') }}</h3>
       <p v-if="_detail.funding.length === 0" class="text-[12px] text-muted">
-        {{ t("paper.detail.noFunding") }}
+        {{ t('paper.detail.noFunding') }}
       </p>
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-[12px]">
           <thead>
             <tr class="text-muted">
-              <th class="py-0.5 pr-2 font-medium">{{ t("paper.detail.settledAt") }}</th>
-              <th class="py-0.5 pr-2 text-right font-medium">{{ t("paper.detail.rate") }}</th>
-              <th class="py-0.5 pr-2 text-right font-medium">{{ t("paper.detail.price") }}</th>
-              <th class="py-0.5 text-right font-medium">{{ t("paper.detail.amount") }}</th>
+              <th class="py-0.5 pr-2 font-medium">{{ t('paper.detail.settledAt') }}</th>
+              <th class="py-0.5 pr-2 text-right font-medium">{{ t('paper.detail.rate') }}</th>
+              <th class="py-0.5 pr-2 text-right font-medium">{{ t('paper.detail.price') }}</th>
+              <th class="py-0.5 text-right font-medium">{{ t('paper.detail.amount') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -497,7 +497,7 @@ async function saveSettings(): Promise<void> {
               </td>
               <td class="py-0.5 text-right">
                 <template v-if="line.amount !== null">{{ signed(line.amount) }}</template>
-                <span v-else class="text-danger">{{ t("paper.detail.uncovered") }}</span>
+                <span v-else class="text-danger">{{ t('paper.detail.uncovered') }}</span>
               </td>
             </tr>
           </tbody>
@@ -509,7 +509,7 @@ async function saveSettings(): Promise<void> {
       class="flex flex-col gap-1 rounded-md border border-border bg-surface p-3"
       :aria-label="t('paper.detail.events')"
     >
-      <h3 class="text-[13px] font-semibold">{{ t("paper.detail.events") }}</h3>
+      <h3 class="text-[13px] font-semibold">{{ t('paper.detail.events') }}</h3>
       <ul class="flex flex-col gap-0.5 text-[12px]">
         <li v-for="event in _detail.events" :key="event.id" class="flex flex-wrap gap-x-2">
           <span class="text-muted">{{ eventWhen(event.createdAt) }}</span>

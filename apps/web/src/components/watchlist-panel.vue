@@ -18,19 +18,20 @@ import {
   PhCurrencyBtc,
   PhPlus,
   PhX,
-} from "@phosphor-icons/vue"
-import { computed, nextTick, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import { sourceDisplayName, type CandleSource, type SymbolRef } from "@dachart/shared/candle.js"
-import { fundamentalsApplies } from "../fundamentals"
-import { useAuthStore } from "../stores/auth-store"
-import { useStockScoreStore } from "../stores/stock-score-store"
-import { useWatchlistStore } from "../stores/watchlist-store"
-import AppButton from "./app-button.vue"
-import FundamentalsPanel from "./fundamentals-panel.vue"
-import SymbolSearch from "./symbol-search.vue"
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { sourceDisplayName } from '@dachart/shared/candle-helpers.js'
+import { type CandleSource, type SymbolRef } from '@dachart/shared/candle-schemas.js'
+import { fundamentalsApplies } from '../fundamentals'
+import { useAuthStore } from '../stores/auth-store'
+import { useStockScoreStore } from '../stores/stock-score-store'
+import { useWatchlistStore } from '../stores/watchlist-store'
+import AppButton from './app-button.vue'
+import FundamentalsPanel from './fundamentals-panel.vue'
+import SymbolSearch from './symbol-search.vue'
 
 interface Props {
   overlay?: boolean
@@ -150,7 +151,7 @@ function onRemove(itemId: string): void {
     </template>
     <template v-else>
       <header class="flex items-center gap-1.5 max-[1100px]:min-h-11">
-        <h2 class="text-body font-semibold tracking-label">{{ t("watchlist.title") }}</h2>
+        <h2 class="text-body font-semibold tracking-label">{{ t('watchlist.title') }}</h2>
         <span class="flex-1" />
         <div class="relative">
           <AppButton
@@ -175,7 +176,7 @@ function onRemove(itemId: string): void {
         {{ watchlist.error }}
       </p>
       <p v-if="watchlist.items.length === 0" class="py-2 text-label text-muted">
-        {{ t("watchlist.empty") }}
+        {{ t('watchlist.empty') }}
       </p>
       <ul v-else class="flex flex-col">
         <li
@@ -217,10 +218,10 @@ function onRemove(itemId: string): void {
         data-testid="fundamentals-open"
         @click="openFundamentals"
       >
-        <span class="font-medium text-fg">{{ t("fundamentals.title") }}</span>
+        <span class="font-medium text-fg">{{ t('fundamentals.title') }}</span>
         <span class="flex-1" />
         <span v-if="_scoreIndex !== undefined" class="numeric shrink-0 text-label text-muted">
-          {{ t("fundamentals.scoreTeaser", { index: _scoreIndex }) }}
+          {{ t('fundamentals.scoreTeaser', { index: _scoreIndex }) }}
         </span>
         <PhCaretRight :size="14" class="shrink-0 text-muted" aria-hidden="true" />
       </button>

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { PhChatText, PhPaperPlaneTilt, PhX } from "@phosphor-icons/vue"
-import { ref } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhChatText, PhPaperPlaneTilt, PhX } from '@phosphor-icons/vue'
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import type { FeedbackCategory } from "@dachart/shared/api-types.js"
-import { useAuthStore } from "../stores/auth-store"
-import { useFeedbackStore } from "../stores/feedback-store"
-import AppButton from "./app-button.vue"
+import type { FeedbackCategory } from '@dachart/shared/api-types.js'
+import { useAuthStore } from '../stores/auth-store'
+import { useFeedbackStore } from '../stores/feedback-store'
+import AppButton from './app-button.vue'
 
 const emit = defineEmits<{ close: [] }>()
 
@@ -14,16 +14,16 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const feedback = useFeedbackStore()
 
-const _category = ref<FeedbackCategory>("bug")
-const _message = ref("")
-const _email = ref("")
+const _category = ref<FeedbackCategory>('bug')
+const _message = ref('')
+const _email = ref('')
 const _sent = ref(false)
 
 async function submit(): Promise<void> {
   const sent = await feedback.submit(
     _category.value,
     _message.value,
-    auth.isAuthenticated ? undefined : _email.value === "" ? undefined : _email.value,
+    auth.isAuthenticated ? undefined : _email.value === '' ? undefined : _email.value,
   )
   if (sent) {
     _sent.value = true
@@ -43,7 +43,7 @@ async function submit(): Promise<void> {
     >
       <div class="flex items-center gap-2">
         <PhChatText :size="18" aria-hidden="true" class="text-accent" />
-        <h2 class="flex-1 text-body font-semibold">{{ t("feedback.dialog.title") }}</h2>
+        <h2 class="flex-1 text-body font-semibold">{{ t('feedback.dialog.title') }}</h2>
         <AppButton
           :icon="PhX"
           :tooltip="t('feedback.dialog.closeTooltip')"
@@ -54,7 +54,7 @@ async function submit(): Promise<void> {
       </div>
       <template v-if="_sent">
         <p class="text-body text-muted">
-          {{ t("feedback.dialog.thanks") }}
+          {{ t('feedback.dialog.thanks') }}
         </p>
         <AppButton
           :icon="PhX"
@@ -66,19 +66,19 @@ async function submit(): Promise<void> {
       </template>
       <form v-else class="flex flex-col gap-2" @submit.prevent="submit">
         <label class="flex flex-col gap-1 text-body text-muted">
-          {{ t("feedback.dialog.kind") }}
+          {{ t('feedback.dialog.kind') }}
           <select
             v-model="_category"
             class="rounded-md border border-border bg-surface-muted px-2 py-1.5 text-body text-fg outline-none focus:border-accent"
             data-testid="feedback-category"
           >
-            <option value="bug">{{ t("feedback.dialog.categoryBug") }}</option>
-            <option value="idea">{{ t("feedback.dialog.categoryIdea") }}</option>
-            <option value="other">{{ t("feedback.dialog.categoryOther") }}</option>
+            <option value="bug">{{ t('feedback.dialog.categoryBug') }}</option>
+            <option value="idea">{{ t('feedback.dialog.categoryIdea') }}</option>
+            <option value="other">{{ t('feedback.dialog.categoryOther') }}</option>
           </select>
         </label>
         <label class="flex flex-col gap-1 text-body text-muted">
-          {{ t("feedback.dialog.message") }}
+          {{ t('feedback.dialog.message') }}
           <textarea
             v-model="_message"
             required
@@ -90,7 +90,7 @@ async function submit(): Promise<void> {
           />
         </label>
         <label v-if="!auth.isAuthenticated" class="flex flex-col gap-1 text-body text-muted">
-          {{ t("feedback.dialog.emailOptional") }}
+          {{ t('feedback.dialog.emailOptional') }}
           <input
             v-model="_email"
             type="email"

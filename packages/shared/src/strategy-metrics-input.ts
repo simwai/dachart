@@ -1,4 +1,4 @@
-import { type PineCandle } from "./pine-candle.js"
+import { type PineCandle } from './pine-candle.js'
 
 export interface StrategyMetricsInput {
   /** App timeframe spelling ("1h", "4h", ...); absent = ratios stay per-bar. */

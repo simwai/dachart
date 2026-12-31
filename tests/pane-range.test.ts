@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import { clampVisibleTimeRange, isNearHistoryEdge, syncVisibleTimeRange, type readVisibleTimeRange } from "../apps/web/src/pine/pane-range.js"
-import { SettledPaneRange } from "../apps/web/src/pine/settled-pane-range.js"
-import { type VisibleTimeRange } from "../apps/web/src/pine/visible-time-range.js"
+import {
+  clampVisibleTimeRange,
+  isNearHistoryEdge,
+  syncVisibleTimeRange,
+  type readVisibleTimeRange,
+} from '../apps/web/src/pine/pane-range.js'
+import { SettledPaneRange } from '../apps/web/src/pine/settled-pane-range.js'
+import { type VisibleTimeRange } from '../apps/web/src/pine/visible-time-range.js'
 
 type TimeScaleLike = Parameters<typeof readVisibleTimeRange>[0]
 
@@ -29,7 +34,7 @@ function barTimes(from: number, to: number): number[] {
   return times
 }
 
-describe("syncVisibleTimeRange", () => {
+describe('syncVisibleTimeRange', () => {
   it("lands the main chart's window on the sub-pane after a backfill prepend and a deep pan", () => {
     // The defect: backfill prepended 50 older bars to the main
     // series (times -50..199) while the sub-pane's run snapshot kept
@@ -55,7 +60,7 @@ describe("syncVisibleTimeRange", () => {
     expect(mainBars).toHaveLength(250)
   })
 
-  it("contrasts with the logical copy it replaces, which lands on different times", () => {
+  it('contrasts with the logical copy it replaces, which lands on different times', () => {
     // The old sync copied the main chart's logical range verbatim.
     // For the same window that range is indices 10..110 of the
     // prepended series; read as indices into the sub-pane's snapshot
@@ -73,7 +78,7 @@ describe("syncVisibleTimeRange", () => {
     expect(subBars[logical.to]).not.toBe(mainWindow.to)
   })
 
-  it("applies nothing when the source has no visible window yet", () => {
+  it('applies nothing when the source has no visible window yet', () => {
     const main = fakeTimeScale(null)
     const sub = fakeTimeScale({ from: 10, to: 20 })
     expect(syncVisibleTimeRange(main.scale, sub.scale)).toBeNull()
@@ -81,24 +86,24 @@ describe("syncVisibleTimeRange", () => {
   })
 })
 
-describe("isNearHistoryEdge", () => {
+describe('isNearHistoryEdge', () => {
   const hourly = [0, 3_600_000, 7_200_000, 10_800_000].map((timeMs) => ({ timeMs }))
 
-  it("fires within the edge band of the first loaded bar", () => {
+  it('fires within the edge band of the first loaded bar', () => {
     expect(isNearHistoryEdge({ from: 359_000, to: 400_000 }, hourly, 100)).toBe(true)
     expect(isNearHistoryEdge({ from: 0, to: 400_000 }, hourly, 100)).toBe(true)
   })
 
-  it("stays quiet deeper into the loaded history", () => {
+  it('stays quiet deeper into the loaded history', () => {
     expect(isNearHistoryEdge({ from: 361_000, to: 400_000 }, hourly, 100)).toBe(false)
   })
 
-  it("never fires without bars", () => {
+  it('never fires without bars', () => {
     expect(isNearHistoryEdge({ from: 0, to: 10 }, [], 100)).toBe(false)
   })
 })
 
-describe("clampVisibleTimeRange", () => {
+describe('clampVisibleTimeRange', () => {
   // A run snapshot of weekly bars, 2025-03-31 .. 2026-12-21 (the
   // last closed bar); the live series runs one forming bar longer.
   const firstSec = 1_743_379_200
@@ -116,12 +121,12 @@ describe("clampVisibleTimeRange", () => {
     })
   })
 
-  it("leaves a window inside the series untouched", () => {
+  it('leaves a window inside the series untouched', () => {
     const inside: VisibleTimeRange = { from: 1_768_176_000, to: 1_797_811_200 }
     expect(clampVisibleTimeRange(inside, firstSec, lastSec)).toEqual(inside)
   })
 
-  it("shifts a window starting before the series forward by the undershoot", () => {
+  it('shifts a window starting before the series forward by the undershoot', () => {
     const deep: VisibleTimeRange = { from: 1_700_000_000, to: 1_730_240_000 }
     expect(clampVisibleTimeRange(deep, firstSec, lastSec)).toEqual({
       from: 1_743_379_200,
@@ -129,7 +134,7 @@ describe("clampVisibleTimeRange", () => {
     })
   })
 
-  it("covers the whole series for a wider window", () => {
+  it('covers the whole series for a wider window', () => {
     const wide: VisibleTimeRange = { from: 1_700_000_000, to: 1_800_000_000 }
     expect(clampVisibleTimeRange(wide, firstSec, lastSec)).toEqual({
       from: 1_743_379_200,
@@ -138,15 +143,15 @@ describe("clampVisibleTimeRange", () => {
   })
 })
 
-describe("SettledPaneRange", () => {
-  it("restores nothing before any window has settled", () => {
+describe('SettledPaneRange', () => {
+  it('restores nothing before any window has settled', () => {
     const anchor = new SettledPaneRange()
     expect(anchor.settled()).toBeNull()
     anchor.settle(null)
     expect(anchor.settled()).toBeNull()
   })
 
-  it("keeps the last settled window across data applies", () => {
+  it('keeps the last settled window across data applies', () => {
     const anchor = new SettledPaneRange()
     const first: VisibleTimeRange = { from: -40, to: 60 }
     const second: VisibleTimeRange = { from: 100, to: 199 }

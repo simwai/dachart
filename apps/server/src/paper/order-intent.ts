@@ -3,9 +3,9 @@ export interface OrderIntent {
   /** Deterministic: instance + engine trade id + leg. A repeated
    * delivery of the same intent is a no-op returning the original fill. */
   readonly intentId: string
-  readonly side: "buy" | "sell"
+  readonly side: 'buy' | 'sell'
   readonly qty: number
-  readonly kind: "entry" | "exit" | "reversal-leg"
+  readonly kind: 'entry' | 'exit' | 'reversal-leg'
   /** The closed bar whose close produced the signal. */
   readonly reasonBarTimeMs: number
   /** The bar open at which the engine fills this intent. */

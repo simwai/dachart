@@ -10,23 +10,23 @@
 // pattern to copy), and the dialog stays open so several scripts can
 // be added in one visit.
 
-import { PhFileText, PhMagnifyingGlass, PhSparkle, PhX } from "@phosphor-icons/vue"
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
-import { useI18n } from "vue-i18n"
+import { PhFileText, PhMagnifyingGlass, PhSparkle, PhX } from '@phosphor-icons/vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { MAX_INDICATOR_PANES, studiesOfPane } from "@dachart/shared/layout.js"
-import { applyScriptToPane } from "../pine/apply-study"
+import { MAX_INDICATOR_PANES, studiesOfPane } from '@dachart/shared/layout.js'
+import { applyScriptToPane } from '../pine/apply-study'
 import {
   buildScriptCatalogue,
   catalogueGroups,
   filterScriptCatalogue,
   type ScriptCatalogueCategory,
-} from "../pine/script-catalogue"
-import { type ScriptCatalogueEntry } from "../pine/script-catalogue-entry.js"
-import { type ScriptCatalogueGroup } from "../pine/script-catalogue-group.js"
-import { useLayoutStore } from "../stores/layout-store"
-import { usePineStore } from "../stores/pine-store"
-import AppButton from "./app-button.vue"
+} from '../pine/script-catalogue'
+import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.js'
+import { type ScriptCatalogueGroup } from '../pine/script-catalogue-group.js'
+import { useLayoutStore } from '../stores/layout-store'
+import { usePineStore } from '../stores/pine-store'
+import AppButton from './app-button.vue'
 
 interface Props {
   paneIndex: number
@@ -43,7 +43,7 @@ const { t } = useI18n()
 const layout = useLayoutStore()
 const pine = usePineStore()
 
-const _query = ref("")
+const _query = ref('')
 const _category = ref<ScriptCatalogueCategory | undefined>(undefined)
 const _addingKey = ref<string | undefined>(undefined)
 const _error = ref<string | undefined>(undefined)
@@ -51,7 +51,7 @@ const _searchInput = ref<HTMLInputElement | undefined>(undefined)
 
 const _entries = computed(() => buildScriptCatalogue(pine.scripts))
 const _groups = computed(() => catalogueGroups(_entries.value))
-const _searching = computed(() => _query.value.trim() !== "")
+const _searching = computed(() => _query.value.trim() !== '')
 
 // The selected category follows the navigation, but a category can
 // empty out under the selection (the last saved script deleted in the
@@ -70,7 +70,7 @@ const _visibleGroups = computed<readonly ScriptCatalogueGroup[]>(() => {
 })
 
 interface KindSection {
-  readonly kind: "indicator" | "strategy"
+  readonly kind: 'indicator' | 'strategy'
   readonly entries: readonly ScriptCatalogueEntry[]
 }
 
@@ -81,11 +81,11 @@ interface KindSection {
 // strategy, and a section of its own would promise a distinction the
 // script never made.
 function sectionsOf(group: ScriptCatalogueGroup): readonly KindSection[] {
-  const indicators = group.entries.filter((entry) => entry.kind !== "strategy")
-  const strategies = group.entries.filter((entry) => entry.kind === "strategy")
+  const indicators = group.entries.filter((entry) => entry.kind !== 'strategy')
+  const strategies = group.entries.filter((entry) => entry.kind === 'strategy')
   return [
-    { kind: "indicator" as const, entries: indicators },
-    { kind: "strategy" as const, entries: strategies },
+    { kind: 'indicator' as const, entries: indicators },
+    { kind: 'strategy' as const, entries: strategies },
   ].filter((section) => section.entries.length > 0)
 }
 
@@ -118,23 +118,23 @@ const _onChartCounts = computed<ReadonlyMap<string, number>>(() => {
 })
 
 function groupHeading(category: ScriptCatalogueCategory): string {
-  if (category === "mine") {
-    return t("chart.indicatorsModal.groupPersonal")
+  if (category === 'mine') {
+    return t('chart.indicatorsModal.groupPersonal')
   }
-  if (category === "builtin") {
-    return t("chart.indicatorsModal.groupBuiltIn")
+  if (category === 'builtin') {
+    return t('chart.indicatorsModal.groupBuiltIn')
   }
-  return t("chart.indicatorsModal.groupFreePack")
+  return t('chart.indicatorsModal.groupFreePack')
 }
 
 function categoryLabel(category: ScriptCatalogueCategory): string {
-  if (category === "mine") {
-    return t("chart.indicatorsModal.categoryMine")
+  if (category === 'mine') {
+    return t('chart.indicatorsModal.categoryMine')
   }
-  if (category === "builtin") {
-    return t("chart.indicatorsModal.categoryTechnicals")
+  if (category === 'builtin') {
+    return t('chart.indicatorsModal.categoryTechnicals')
   }
-  return t("chart.indicatorsModal.categoryFreePackAll")
+  return t('chart.indicatorsModal.categoryFreePackAll')
 }
 
 // The detail line under a pack entry, same rule as the editor's
@@ -143,19 +143,19 @@ function categoryLabel(category: ScriptCatalogueCategory): string {
 function packDetail(entry: ScriptCatalogueEntry): string {
   const rec = entry.recommendation
   if (rec === undefined) {
-    return ""
+    return ''
   }
   const parts: string[] = []
   if (rec.symbols) {
-    parts.push(`${t("pine.editor.recSymbols")}: ${rec.symbols}`)
+    parts.push(`${t('pine.editor.recSymbols')}: ${rec.symbols}`)
   }
   if (rec.timeframes) {
-    parts.push(`${t("pine.editor.recTimeframes")}: ${rec.timeframes}`)
+    parts.push(`${t('pine.editor.recTimeframes')}: ${rec.timeframes}`)
   }
   if (rec.parameters) {
-    parts.push(`${t("pine.editor.recParameters")}: ${rec.parameters}`)
+    parts.push(`${t('pine.editor.recParameters')}: ${rec.parameters}`)
   }
-  return parts.length > 0 ? parts.join(" · ") : t("pine.editor.noRecommendation")
+  return parts.length > 0 ? parts.join(' · ') : t('pine.editor.noRecommendation')
 }
 
 async function onAdd(entry: ScriptCatalogueEntry): Promise<void> {
@@ -170,10 +170,10 @@ async function onAdd(entry: ScriptCatalogueEntry): Promise<void> {
     ...(entry.scriptId !== undefined ? { scriptId: entry.scriptId } : {}),
   })
   _addingKey.value = undefined
-  if (outcome.kind === "cap-refused") {
-    _error.value = t("chart.pane.maxIndicatorPanes", { count: MAX_INDICATOR_PANES })
-  } else if (outcome.kind === "failed") {
-    _error.value = outcome.message ?? t("chart.indicatorsModal.addFailed")
+  if (outcome.kind === 'cap-refused') {
+    _error.value = t('chart.pane.maxIndicatorPanes', { count: MAX_INDICATOR_PANES })
+  } else if (outcome.kind === 'failed') {
+    _error.value = outcome.message ?? t('chart.indicatorsModal.addFailed')
   }
 }
 
@@ -185,8 +185,8 @@ function onOpenInEditor(entry: ScriptCatalogueEntry): void {
   } else {
     pine.newDraft(entry.source, entry.name)
   }
-  emit("openEditor")
-  emit("close")
+  emit('openEditor')
+  emit('close')
 }
 
 // Picking a category leaves the search behind: the search spans all
@@ -194,22 +194,22 @@ function onOpenInEditor(entry: ScriptCatalogueEntry): void {
 // the user just chose.
 function onSelectCategory(category: ScriptCatalogueCategory): void {
   _category.value = category
-  _query.value = ""
+  _query.value = ''
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === "Escape") {
-    emit("close")
+  if (event.key === 'Escape') {
+    emit('close')
   }
 }
 
 onMounted(() => {
-  window.addEventListener("keydown", onKeydown)
+  window.addEventListener('keydown', onKeydown)
   _searchInput.value?.focus()
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener("keydown", onKeydown)
+  window.removeEventListener('keydown', onKeydown)
 })
 </script>
 
@@ -227,7 +227,7 @@ onBeforeUnmount(() => {
     >
       <div class="flex items-center gap-2 border-b border-border px-4 py-3">
         <h2 class="flex-1 truncate text-body font-semibold">
-          {{ t("chart.indicatorsModal.title") }}
+          {{ t('chart.indicatorsModal.title') }}
         </h2>
         <AppButton
           :icon="PhX"
@@ -289,7 +289,7 @@ onBeforeUnmount(() => {
             class="px-2 py-6 text-center text-body text-muted"
             data-testid="indicators-modal-empty"
           >
-            {{ t("chart.indicatorsModal.noResults") }}
+            {{ t('chart.indicatorsModal.noResults') }}
           </p>
           <template v-for="group in _visibleGroups" :key="group.category">
             <p
@@ -305,9 +305,9 @@ onBeforeUnmount(() => {
                 :data-testid="`indicators-modal-section-${section.kind}`"
               >
                 {{
-                  section.kind === "strategy"
-                    ? t("chart.indicatorsModal.sectionStrategies")
-                    : t("chart.indicatorsModal.sectionIndicators")
+                  section.kind === 'strategy'
+                    ? t('chart.indicatorsModal.sectionStrategies')
+                    : t('chart.indicatorsModal.sectionIndicators')
                 }}
               </p>
               <div
@@ -341,10 +341,10 @@ onBeforeUnmount(() => {
                       class="shrink-0 rounded bg-surface-muted px-1 py-0.5 text-caption text-muted"
                       data-testid="indicators-modal-on-chart"
                     >
-                      {{ t("chart.indicatorsModal.onChart") }} · {{ _onChartCounts.get(entry.key) }}
+                      {{ t('chart.indicatorsModal.onChart') }} · {{ _onChartCounts.get(entry.key) }}
                     </span>
                     <span v-if="_addingKey === entry.key" class="shrink-0 text-caption text-muted">
-                      {{ t("chart.pane.running") }}
+                      {{ t('chart.pane.running') }}
                     </span>
                   </span>
                   <span v-if="entry.author" class="block truncate text-caption text-muted">

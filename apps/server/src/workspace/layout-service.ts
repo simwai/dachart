@@ -1,24 +1,27 @@
-import { err, ok, type Result } from "super-result"
+import { inject, injectable } from 'tsyringe'
+import { DATABASE } from '../composition-tokens.js'
+import { err, ok, type Result } from 'super-result'
 
-import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
+import { LessThan, Not, type FindOptionsWhere, type Repository } from 'typeorm'
 
-import { parseLayoutState, type LayoutState } from "@dachart/shared/layout.js"
+import { parseLayoutState } from '@dachart/shared/layout.js'
+import { type LayoutState } from '@dachart/shared/layout-state.js'
 
-import { epochSecondsNow, type Database } from "../db/client.js"
+import { epochSecondsNow, type Database } from '../db/client.js'
 
-import { LayoutEntity } from "../db/layout-entity.js"
+import { LayoutEntity } from '../db/layout-entity.js'
 
-import { LayoutShareEntity } from "../db/layout-share-entity.js"
+import { LayoutShareEntity } from '../db/layout-share-entity.js'
 
-import { ShareSnapshotEntity } from "../db/share-snapshot-entity.js"
+import { ShareSnapshotEntity } from '../db/share-snapshot-entity.js'
 
-import { HttpProblem } from "../http-problem.js"
+import { HttpProblem } from '../http-problem.js'
 
-import { cutPage } from "./pagination.js"
-import { type Page } from "./page.js"
-import { type PageRequest } from "./page-request.js"
+import { cutPage } from './pagination.js'
+import { type Page } from './page.js'
+import { type PageRequest } from './page-request.js'
 
-import { type LayoutRecord } from "./layout-record.js"
+import { type LayoutRecord } from './layout-record.js'
 
 const MAX_NAME_LENGTH = 60
 
@@ -44,17 +47,18 @@ function validateName(name: string): HttpProblem | undefined {
   if (name.trim().length === 0 || name.length > MAX_NAME_LENGTH) {
     return new HttpProblem(
       400,
-      "Invalid Layout Name",
+      'Invalid Layout Name',
       `The layout name must be 1 to ${MAX_NAME_LENGTH} characters.`,
     )
   }
   return undefined
 }
 
+@injectable()
 export class LayoutService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 
@@ -71,7 +75,7 @@ export class LayoutService {
     }
     const rows = await this._layouts().find({
       where,
-      order: { id: "DESC" },
+      order: { id: 'DESC' },
       take: page.limit + 1,
     })
     const cut = cutPage(rows, page.limit)
@@ -88,15 +92,15 @@ export class LayoutService {
   async get(userId: number, layoutId: number): Promise<Result<LayoutRecord, HttpProblem>> {
     const existing = await this._findOwned(userId, layoutId)
     if (!existing) {
-      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
+      return err(new HttpProblem(404, 'Layout Not Found', 'No layout with this id exists.'))
     }
     const state = decodeState(existing)
     if (!state) {
       return err(
         new HttpProblem(
           500,
-          "Layout Unreadable",
-          "The stored layout state does not match the layout contract.",
+          'Layout Unreadable',
+          'The stored layout state does not match the layout contract.',
         ),
       )
     }
@@ -115,7 +119,7 @@ export class LayoutService {
     const clash = await this._findByName(userId, name)
     if (clash) {
       return err(
-        new HttpProblem(409, "Layout Name Taken", "A layout with this name already exists."),
+        new HttpProblem(409, 'Layout Name Taken', 'A layout with this name already exists.'),
       )
     }
     const now = epochSecondsNow()
@@ -127,7 +131,7 @@ export class LayoutService {
       updatedAt: now,
     })
     if (!row) {
-      return err(new HttpProblem(500, "Layout Not Saved", "The layout could not be created."))
+      return err(new HttpProblem(500, 'Layout Not Saved', 'The layout could not be created.'))
     }
     return ok(toRecord(row, state))
   }
@@ -144,7 +148,7 @@ export class LayoutService {
     }
     const existing = await this._findOwned(userId, layoutId)
     if (!existing) {
-      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
+      return err(new HttpProblem(404, 'Layout Not Found', 'No layout with this id exists.'))
     }
     const clash = await this._layouts().findOne({
       where: { userId, name, id: Not(layoutId) },
@@ -152,7 +156,7 @@ export class LayoutService {
     })
     if (clash) {
       return err(
-        new HttpProblem(409, "Layout Name Taken", "A layout with this name already exists."),
+        new HttpProblem(409, 'Layout Name Taken', 'A layout with this name already exists.'),
       )
     }
     const now = epochSecondsNow()
@@ -163,7 +167,7 @@ export class LayoutService {
       updatedAt: now,
     })
     if (!row) {
-      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
+      return err(new HttpProblem(404, 'Layout Not Found', 'No layout with this id exists.'))
     }
     return ok(toRecord(row, state))
   }
@@ -171,7 +175,7 @@ export class LayoutService {
   async remove(userId: number, layoutId: number): Promise<Result<void, HttpProblem>> {
     const owned = await this._findOwned(userId, layoutId)
     if (!owned) {
-      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
+      return err(new HttpProblem(404, 'Layout Not Found', 'No layout with this id exists.'))
     }
     // Share links and the published snapshot belong to the layout and
     // die with it: a link whose layout is gone can never resolve, so
@@ -181,7 +185,7 @@ export class LayoutService {
     await this._db.getRepository(LayoutShareEntity).delete({ layoutId })
     const deleted = await this._layouts().delete({ id: layoutId, userId })
     if (!deleted.affected) {
-      return err(new HttpProblem(404, "Layout Not Found", "No layout with this id exists."))
+      return err(new HttpProblem(404, 'Layout Not Found', 'No layout with this id exists.'))
     }
     return ok(undefined)
   }

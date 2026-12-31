@@ -7,6 +7,6 @@
 export class YahooPayloadError extends Error {
   constructor(message: string) {
     super(message)
-    this.name = "YahooPayloadError"
+    this.name = 'YahooPayloadError'
   }
 }

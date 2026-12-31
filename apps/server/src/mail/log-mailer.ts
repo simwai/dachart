@@ -1,6 +1,6 @@
-import { type Mailer } from "./mailer.js"
-import { type OutgoingMail } from "./outgoing-mail.js"
-import { type Result, ok } from "super-result"
+import { type Mailer } from './mailer.js'
+import { type OutgoingMail } from './outgoing-mail.js'
+import { type Result, ok } from 'super-result'
 
 /**
  * The default until SMTP is configured: the message is written to the

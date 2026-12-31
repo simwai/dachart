@@ -1,4 +1,4 @@
-import { type StockScoreValueFormat } from "./api-types.js"
+import { type StockScoreValueFormat } from './api-types.js'
 
 /** One scored check: the input value it ran on, formatted per `format`. */
 export interface StockScoreCheckResult {

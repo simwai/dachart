@@ -8,6 +8,8 @@
 // language-neutral math; every word around them lives in the locales
 // under tester.sternInfo.
 
+import { type SternLegendEntry } from './stern-legend-entry'
+
 export const STERN_FORMULA_STEPS: readonly string[] = [
   String.raw`r_i = \frac{\mathrm{PnL}_i}{K}`,
   String.raw`\sigma_{\mathrm{down}} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} \min(r_i - \mathrm{MAR},\, 0)^2} \cdot \sqrt{365}`,
@@ -21,39 +23,27 @@ export const STERN_FORMULA_STEPS: readonly string[] = [
   String.raw`\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right) \cdot F`,
 ]
 
-export interface SternLegendEntry {
-  /** Locale key under tester.sternInfo.legend. */
-  readonly id: string
-  /** The symbol itself, rendered with KaTeX next to its definition. */
-  readonly tex: string
-}
-
 export const STERN_LEGEND_ENTRIES: readonly SternLegendEntry[] = [
-  { id: "n", tex: String.raw`n` },
-  { id: "pnl", tex: String.raw`\mathrm{PnL}_i` },
-  { id: "r", tex: String.raw`r_i` },
-  { id: "k", tex: String.raw`K` },
-  { id: "mar", tex: String.raw`\mathrm{MAR} = 0` },
-  { id: "sigmaDown", tex: String.raw`\sigma_{\mathrm{down}}` },
-  { id: "cagr", tex: String.raw`\mathrm{CAGR}` },
-  { id: "equity", tex: String.raw`E_t` },
-  { id: "dd", tex: String.raw`\mathrm{DD}_t` },
-  { id: "mdd", tex: String.raw`\mathrm{MDD}` },
-  { id: "ui", tex: String.raw`\mathrm{UI}` },
-  { id: "penalty", tex: String.raw`P` },
-  { id: "lambda", tex: String.raw`\lambda = 1.0` },
-  { id: "mddRef", tex: String.raw`\mathrm{mdd}_{\mathrm{ref}} = 0.10` },
-  { id: "uiRef", tex: String.raw`\mathrm{ui}_{\mathrm{ref}} = 0.04` },
-  { id: "confidence", tex: String.raw`C` },
-  { id: "raw", tex: String.raw`\mathrm{raw}` },
-  { id: "periods", tex: String.raw`365` },
-  { id: "factor", tex: String.raw`F` },
+  { id: 'n', tex: String.raw`n` },
+  { id: 'pnl', tex: String.raw`\mathrm{PnL}_i` },
+  { id: 'r', tex: String.raw`r_i` },
+  { id: 'k', tex: String.raw`K` },
+  { id: 'mar', tex: String.raw`\mathrm{MAR} = 0` },
+  { id: 'sigmaDown', tex: String.raw`\sigma_{\mathrm{down}}` },
+  { id: 'cagr', tex: String.raw`\mathrm{CAGR}` },
+  { id: 'equity', tex: String.raw`E_t` },
+  { id: 'dd', tex: String.raw`\mathrm{DD}_t` },
+  { id: 'mdd', tex: String.raw`\mathrm{MDD}` },
+  { id: 'ui', tex: String.raw`\mathrm{UI}` },
+  { id: 'penalty', tex: String.raw`P` },
+  { id: 'lambda', tex: String.raw`\lambda = 1.0` },
+  { id: 'mddRef', tex: String.raw`\mathrm{mdd}_{\mathrm{ref}} = 0.10` },
+  { id: 'uiRef', tex: String.raw`\mathrm{ui}_{\mathrm{ref}} = 0.04` },
+  { id: 'confidence', tex: String.raw`C` },
+  { id: 'raw', tex: String.raw`\mathrm{raw}` },
+  { id: 'periods', tex: String.raw`365` },
+  { id: 'factor', tex: String.raw`F` },
 ]
 
 /** Locale keys under tester.sternInfo.zero, in display order. */
-export const STERN_ZERO_RULE_KEYS: readonly string[] = [
-  "growth",
-  "downside",
-  "ruin",
-  "finite",
-]
+export const STERN_ZERO_RULE_KEYS: readonly string[] = ['growth', 'downside', 'ruin', 'finite']

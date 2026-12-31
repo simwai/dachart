@@ -1,21 +1,21 @@
 // Drawings are stored as anchors in time/price, never as pixels: anchors
 // convert to pixels at draw time, so a drawing survives pan, zoom, reload
 // and timeframe changes by construction.
-import { z } from "zod"
+import { z } from 'zod'
 
-import { MAX_PANES } from "./layout.js"
+import { MAX_PANES } from './layout.js'
 
-import { type DrawingSet } from "./drawing-set.js"
+import { type DrawingSet } from './drawing-set.js'
 
-import { type SnapCandle } from "./snap-candle.js"
+import { type SnapCandle } from './snap-candle.js'
 
-import { type DrawingView } from "./drawing-view.js"
+import { type DrawingView } from './drawing-view.js'
 
-import { type DrawingHit } from "./drawing-hit.js"
+import { type DrawingHit } from './drawing-hit.js'
 
 export const MAX_DRAWINGS_PER_LAYOUT = 500
 
-export const DEFAULT_DRAWING_COLOR = "#9a8ac6"
+export const DEFAULT_DRAWING_COLOR = '#9a8ac6'
 
 export const FIB_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]
 
@@ -24,22 +24,22 @@ const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
 const MAX_DRAWING_ID_LENGTH = 64
 
 export const drawingKindSchema = z.enum([
-  "trendline",
-  "ray",
-  "extended-line",
-  "horizontal-line",
-  "horizontal-ray",
-  "vertical-line",
-  "parallel-channel",
-  "rectangle",
-  "text",
-  "fib",
-  "position-long",
-  "position-short",
-  "brush",
+  'trendline',
+  'ray',
+  'extended-line',
+  'horizontal-line',
+  'horizontal-ray',
+  'vertical-line',
+  'parallel-channel',
+  'rectangle',
+  'text',
+  'fib',
+  'position-long',
+  'position-short',
+  'brush',
 ])
 
-export const drawingLineStyleSchema = z.enum(["solid", "dashed", "dotted"])
+export const drawingLineStyleSchema = z.enum(['solid', 'dashed', 'dotted'])
 
 export type DrawingLineStyle = z.infer<typeof drawingLineStyleSchema>
 
@@ -104,25 +104,25 @@ export const drawingSchema = z
   .superRefine((drawing, ctx) => {
     // A brush without its points would render as a straight line
     // between its anchors: a different drawing than the one drawn.
-    if (drawing.kind === "brush" && drawing.points === undefined) {
+    if (drawing.kind === 'brush' && drawing.points === undefined) {
       ctx.addIssue({
-        code: "custom",
-        message: "A brush drawing must carry its points.",
-        path: ["points"],
+        code: 'custom',
+        message: 'A brush drawing must carry its points.',
+        path: ['points'],
       })
     }
-    if (drawing.kind === "text" && drawing.text === undefined) {
+    if (drawing.kind === 'text' && drawing.text === undefined) {
       ctx.addIssue({
-        code: "custom",
-        message: "A text drawing must carry its text.",
-        path: ["text"],
+        code: 'custom',
+        message: 'A text drawing must carry its text.',
+        path: ['text'],
       })
     }
-    if (drawing.kind === "parallel-channel" && drawing.channelOffset === undefined) {
+    if (drawing.kind === 'parallel-channel' && drawing.channelOffset === undefined) {
       ctx.addIssue({
-        code: "custom",
-        message: "A parallel channel must carry its channel offset.",
-        path: ["channelOffset"],
+        code: 'custom',
+        message: 'A parallel channel must carry its channel offset.',
+        path: ['channelOffset'],
       })
     }
   })
@@ -138,9 +138,9 @@ export const drawingSetSchema = z
     for (const drawing of set.drawings) {
       if (seen.has(drawing.id)) {
         ctx.addIssue({
-          code: "custom",
-          message: "Drawing ids must be unique within a set.",
-          path: ["drawings"],
+          code: 'custom',
+          message: 'Drawing ids must be unique within a set.',
+          path: ['drawings'],
         })
         return
       }
@@ -195,11 +195,11 @@ export function snapAnchorToOHLC(
   return best === anchor.price ? anchor : { timeMs: anchor.timeMs, price: best }
 }
 
-export type DrawingPart = "anchor-0" | "anchor-1" | "body" | "target" | "stop" | "offset"
+export type DrawingPart = 'anchor-0' | 'anchor-1' | 'body' | 'target' | 'stop' | 'offset'
 
 export type DrawingRenderItem =
   | {
-      readonly kind: "segment"
+      readonly kind: 'segment'
       readonly drawingId: string
       readonly part: DrawingPart
       readonly x1: number
@@ -212,48 +212,48 @@ export type DrawingRenderItem =
       readonly lineStyle: DrawingLineStyle
     }
   | {
-      readonly kind: "polygon"
+      readonly kind: 'polygon'
       readonly drawingId: string
-      readonly part: "body"
+      readonly part: 'body'
       readonly points: readonly Point[]
       /** A complete CSS colour, already alpha-tinted by the builder. */
       readonly fillColor: string
     }
   | {
-      readonly kind: "text-label"
+      readonly kind: 'text-label'
       readonly drawingId: string
-      readonly part: "body"
+      readonly part: 'body'
       readonly x: number
       readonly y: number
       readonly text: string
       readonly color: string
     }
   | {
-      readonly kind: "fib-label"
+      readonly kind: 'fib-label'
       readonly drawingId: string
       readonly x: number
       readonly y: number
       readonly text: string
     }
   | {
-      readonly kind: "handle"
+      readonly kind: 'handle'
       readonly drawingId: string
       readonly part: DrawingPart
       readonly x: number
       readonly y: number
     }
   | {
-      readonly kind: "zone"
+      readonly kind: 'zone'
       readonly drawingId: string
-      readonly part: "body"
+      readonly part: 'body'
       readonly x1: number
       readonly y1: number
       readonly x2: number
       readonly y2: number
-      readonly tone: "profit" | "loss"
+      readonly tone: 'profit' | 'loss'
     }
   | {
-      readonly kind: "position-label"
+      readonly kind: 'position-label'
       readonly drawingId: string
       readonly x: number
       readonly y: number
@@ -367,9 +367,9 @@ export function positionLabelText(drawing: Drawing): string | undefined {
   const risk = Math.abs(stopDistance)
   const rr = risk > 0 ? Math.abs(targetDistance) / risk : 0
   const signed = (distance: number): string =>
-    `${distance >= 0 ? "+" : "−"}${formatPrice(Math.abs(distance))}`
+    `${distance >= 0 ? '+' : '−'}${formatPrice(Math.abs(distance))}`
   const percent = (distance: number): string =>
-    entry !== 0 ? `${signed((distance / entry) * 100)}%` : "—"
+    entry !== 0 ? `${signed((distance / entry) * 100)}%` : '—'
   return `RR ${rr.toFixed(2)} · Target ${signed(targetDistance)} (${percent(targetDistance)}) · Stop ${signed(stopDistance)} (${percent(stopDistance)})`
 }
 
@@ -387,7 +387,7 @@ export function buildDrawingRenderItems(
     selected: boolean,
   ): { widthPx: number; lineStyle: DrawingLineStyle } => ({
     widthPx: drawing.lineWidth ?? (selected ? 2.5 : 1.5),
-    lineStyle: drawing.lineStyle ?? "solid",
+    lineStyle: drawing.lineStyle ?? 'solid',
   })
   for (const drawing of drawings) {
     // Hidden drawings stay stored (the object list can unhide them)
@@ -395,7 +395,7 @@ export function buildDrawingRenderItems(
     if (drawing.hidden === true) {
       continue
     }
-    if (drawing.kind === "brush") {
+    if (drawing.kind === 'brush') {
       // A stroke is a polyline of plain body segments, so hit-testing,
       // selection underlay and body drags treat it like any other
       // line; only its first and last points carry handles.
@@ -428,9 +428,9 @@ export function buildDrawingRenderItems(
           continue
         }
         items.push({
-          kind: "segment",
+          kind: 'segment',
           drawingId: drawing.id,
-          part: "body",
+          part: 'body',
           x1: from.x,
           y1: from.y,
           x2: to.x,
@@ -443,16 +443,16 @@ export function buildDrawingRenderItems(
       }
       if (selected) {
         items.push({
-          kind: "handle",
+          kind: 'handle',
           drawingId: drawing.id,
-          part: "anchor-0",
+          part: 'anchor-0',
           x: head.x,
           y: head.y,
         })
         items.push({
-          kind: "handle",
+          kind: 'handle',
           drawingId: drawing.id,
-          part: "anchor-1",
+          part: 'anchor-1',
           x: tail.x,
           y: tail.y,
         })
@@ -466,7 +466,7 @@ export function buildDrawingRenderItems(
       continue
     }
     const selected = drawing.id === selectedId
-    if (drawing.kind === "position-long" || drawing.kind === "position-short") {
+    if (drawing.kind === 'position-long' || drawing.kind === 'position-short') {
       if (isCulled(p1.x, p2.x, view)) {
         continue
       }
@@ -478,32 +478,32 @@ export function buildDrawingRenderItems(
       // Zones first so the lines and label paint over them.
       if (targetY !== null) {
         items.push({
-          kind: "zone",
+          kind: 'zone',
           drawingId: drawing.id,
-          part: "body",
+          part: 'body',
           x1,
           y1: entryY,
           x2,
           y2: targetY,
-          tone: "profit",
+          tone: 'profit',
         })
       }
       if (stopY !== null) {
         items.push({
-          kind: "zone",
+          kind: 'zone',
           drawingId: drawing.id,
-          part: "body",
+          part: 'body',
           x1,
           y1: entryY,
           x2,
           y2: stopY,
-          tone: "loss",
+          tone: 'loss',
         })
       }
       items.push({
-        kind: "segment",
+        kind: 'segment',
         drawingId: drawing.id,
-        part: "anchor-0",
+        part: 'anchor-0',
         x1,
         y1: entryY,
         x2,
@@ -514,9 +514,9 @@ export function buildDrawingRenderItems(
       })
       if (targetY !== null) {
         items.push({
-          kind: "segment",
+          kind: 'segment',
           drawingId: drawing.id,
-          part: "target",
+          part: 'target',
           x1,
           y1: targetY,
           x2,
@@ -528,9 +528,9 @@ export function buildDrawingRenderItems(
       }
       if (stopY !== null) {
         items.push({
-          kind: "segment",
+          kind: 'segment',
           drawingId: drawing.id,
-          part: "stop",
+          part: 'stop',
           x1,
           y1: stopY,
           x2,
@@ -543,7 +543,7 @@ export function buildDrawingRenderItems(
       const label = positionLabelText(drawing)
       if (label) {
         items.push({
-          kind: "position-label",
+          kind: 'position-label',
           drawingId: drawing.id,
           x: x1 + 4,
           y: entryY - 10,
@@ -551,25 +551,25 @@ export function buildDrawingRenderItems(
         })
       }
       if (selected) {
-        items.push({ kind: "handle", drawingId: drawing.id, part: "anchor-0", x: x1, y: entryY })
-        items.push({ kind: "handle", drawingId: drawing.id, part: "anchor-1", x: x2, y: entryY })
+        items.push({ kind: 'handle', drawingId: drawing.id, part: 'anchor-0', x: x1, y: entryY })
+        items.push({ kind: 'handle', drawingId: drawing.id, part: 'anchor-1', x: x2, y: entryY })
         if (targetY !== null) {
-          items.push({ kind: "handle", drawingId: drawing.id, part: "target", x: x2, y: targetY })
+          items.push({ kind: 'handle', drawingId: drawing.id, part: 'target', x: x2, y: targetY })
         }
         if (stopY !== null) {
-          items.push({ kind: "handle", drawingId: drawing.id, part: "stop", x: x2, y: stopY })
+          items.push({ kind: 'handle', drawingId: drawing.id, part: 'stop', x: x2, y: stopY })
         }
       }
       continue
     }
-    if (drawing.kind === "trendline") {
+    if (drawing.kind === 'trendline') {
       if (isCulled(p1.x, p2.x, view)) {
         continue
       }
       items.push({
-        kind: "segment",
+        kind: 'segment',
         drawingId: drawing.id,
-        part: "body",
+        part: 'body',
         x1: p1.x,
         y1: p1.y,
         x2: p2.x,
@@ -578,15 +578,15 @@ export function buildDrawingRenderItems(
         selected,
         ...styleOf(drawing, selected),
       })
-    } else if (drawing.kind === "ray") {
+    } else if (drawing.kind === 'ray') {
       const end = rayEnd(p1, p2, view)
       if (isCulled(p1.x, end.x, view)) {
         continue
       }
       items.push({
-        kind: "segment",
+        kind: 'segment',
         drawingId: drawing.id,
-        part: "body",
+        part: 'body',
         x1: p1.x,
         y1: p1.y,
         x2: end.x,
@@ -595,16 +595,16 @@ export function buildDrawingRenderItems(
         selected,
         ...styleOf(drawing, selected),
       })
-    } else if (drawing.kind === "extended-line") {
+    } else if (drawing.kind === 'extended-line') {
       const start = rayEnd(p2, p1, view)
       const end = rayEnd(p1, p2, view)
       if (isCulled(start.x, end.x, view)) {
         continue
       }
       items.push({
-        kind: "segment",
+        kind: 'segment',
         drawingId: drawing.id,
-        part: "body",
+        part: 'body',
         x1: start.x,
         y1: start.y,
         x2: end.x,
@@ -613,20 +613,20 @@ export function buildDrawingRenderItems(
         selected,
         ...styleOf(drawing, selected),
       })
-    } else if (drawing.kind === "horizontal-line" || drawing.kind === "horizontal-ray") {
+    } else if (drawing.kind === 'horizontal-line' || drawing.kind === 'horizontal-ray') {
       // Both live at the first anchor's price; the ray additionally
       // starts at its anchor's time instead of spanning the pane.
       if (p1.y < -CULL_MARGIN_PX || p1.y > view.height + CULL_MARGIN_PX) {
         continue
       }
-      const x1 = drawing.kind === "horizontal-line" ? -CULL_MARGIN_PX : p1.x
+      const x1 = drawing.kind === 'horizontal-line' ? -CULL_MARGIN_PX : p1.x
       if (x1 > view.width + CULL_MARGIN_PX) {
         continue
       }
       items.push({
-        kind: "segment",
+        kind: 'segment',
         drawingId: drawing.id,
-        part: "body",
+        part: 'body',
         x1,
         y1: p1.y,
         x2: view.width + CULL_MARGIN_PX,
@@ -637,21 +637,21 @@ export function buildDrawingRenderItems(
       })
       if (selected) {
         items.push({
-          kind: "handle",
+          kind: 'handle',
           drawingId: drawing.id,
-          part: "anchor-0",
+          part: 'anchor-0',
           x: Math.max(0, Math.min(view.width, p1.x)),
           y: p1.y,
         })
       }
-    } else if (drawing.kind === "vertical-line") {
+    } else if (drawing.kind === 'vertical-line') {
       if (p1.x < -CULL_MARGIN_PX || p1.x > view.width + CULL_MARGIN_PX) {
         continue
       }
       items.push({
-        kind: "segment",
+        kind: 'segment',
         drawingId: drawing.id,
-        part: "body",
+        part: 'body',
         x1: p1.x,
         y1: -CULL_MARGIN_PX,
         x2: p1.x,
@@ -662,22 +662,22 @@ export function buildDrawingRenderItems(
       })
       if (selected) {
         items.push({
-          kind: "handle",
+          kind: 'handle',
           drawingId: drawing.id,
-          part: "anchor-0",
+          part: 'anchor-0',
           x: p1.x,
           y: Math.max(0, Math.min(view.height, p1.y)),
         })
       }
-    } else if (drawing.kind === "rectangle") {
+    } else if (drawing.kind === 'rectangle') {
       if (isCulled(p1.x, p2.x, view)) {
         continue
       }
       const corners: readonly Point[] = [p1, { x: p2.x, y: p1.y }, p2, { x: p1.x, y: p2.y }]
       items.push({
-        kind: "polygon",
+        kind: 'polygon',
         drawingId: drawing.id,
-        part: "body",
+        part: 'body',
         points: corners,
         fillColor: hexWithAlpha(drawing.color, 0.14),
       })
@@ -688,9 +688,9 @@ export function buildDrawingRenderItems(
           continue
         }
         items.push({
-          kind: "segment",
+          kind: 'segment',
           drawingId: drawing.id,
-          part: "body",
+          part: 'body',
           x1: from.x,
           y1: from.y,
           x2: to.x,
@@ -700,7 +700,7 @@ export function buildDrawingRenderItems(
           ...styleOf(drawing, selected),
         })
       }
-    } else if (drawing.kind === "parallel-channel") {
+    } else if (drawing.kind === 'parallel-channel') {
       if (isCulled(p1.x, p2.x, view)) {
         continue
       }
@@ -714,9 +714,9 @@ export function buildDrawingRenderItems(
       const q2: Point = { x: p2.x, y: q2y }
       // Fill first so both rails paint over it, like position zones.
       items.push({
-        kind: "polygon",
+        kind: 'polygon',
         drawingId: drawing.id,
-        part: "body",
+        part: 'body',
         points: [p1, p2, q2, q1],
         fillColor: hexWithAlpha(drawing.color, 0.1),
       })
@@ -726,9 +726,9 @@ export function buildDrawingRenderItems(
       ] as const) {
         const [from, to] = rail
         items.push({
-          kind: "segment",
+          kind: 'segment',
           drawingId: drawing.id,
-          part: "body",
+          part: 'body',
           x1: from.x,
           y1: from.y,
           x2: to.x,
@@ -740,28 +740,28 @@ export function buildDrawingRenderItems(
       }
       if (selected) {
         items.push({
-          kind: "handle",
+          kind: 'handle',
           drawingId: drawing.id,
-          part: "offset",
+          part: 'offset',
           x: (q1.x + q2.x) / 2,
           y: (q1.y + q2.y) / 2,
         })
       }
-    } else if (drawing.kind === "text") {
+    } else if (drawing.kind === 'text') {
       items.push({
-        kind: "text-label",
+        kind: 'text-label',
         drawingId: drawing.id,
-        part: "body",
+        part: 'body',
         x: p1.x,
         y: p1.y,
-        text: drawing.text ?? "",
+        text: drawing.text ?? '',
         color: drawing.color,
       })
       if (selected) {
         items.push({
-          kind: "handle",
+          kind: 'handle',
           drawingId: drawing.id,
-          part: "anchor-0",
+          part: 'anchor-0',
           x: p1.x,
           y: p1.y,
         })
@@ -782,9 +782,9 @@ export function buildDrawingRenderItems(
           continue
         }
         items.push({
-          kind: "segment",
+          kind: 'segment',
           drawingId: drawing.id,
-          part: "body",
+          part: 'body',
           x1: p1.x,
           y1: y,
           x2: p2.x,
@@ -795,7 +795,7 @@ export function buildDrawingRenderItems(
         })
         if (view.showFibLabels) {
           items.push({
-            kind: "fib-label",
+            kind: 'fib-label',
             drawingId: drawing.id,
             x: Math.min(p1.x, p2.x),
             y,
@@ -808,24 +808,24 @@ export function buildDrawingRenderItems(
     // single-anchor kinds above emit their own clamped handle, and
     // positions/brush returned earlier with theirs.
     const twoAnchorKind =
-      drawing.kind === "trendline" ||
-      drawing.kind === "ray" ||
-      drawing.kind === "extended-line" ||
-      drawing.kind === "rectangle" ||
-      drawing.kind === "parallel-channel" ||
-      drawing.kind === "fib"
+      drawing.kind === 'trendline' ||
+      drawing.kind === 'ray' ||
+      drawing.kind === 'extended-line' ||
+      drawing.kind === 'rectangle' ||
+      drawing.kind === 'parallel-channel' ||
+      drawing.kind === 'fib'
     if (selected && twoAnchorKind) {
       items.push({
-        kind: "handle",
+        kind: 'handle',
         drawingId: drawing.id,
-        part: "anchor-0",
+        part: 'anchor-0',
         x: p1.x,
         y: p1.y,
       })
       items.push({
-        kind: "handle",
+        kind: 'handle',
         drawingId: drawing.id,
-        part: "anchor-1",
+        part: 'anchor-1',
         x: p2.x,
         y: p2.y,
       })
@@ -868,7 +868,7 @@ export function hitTestDrawingItems(
   tolerance = 1,
 ): DrawingHit | undefined {
   for (const item of items) {
-    if (item.kind === "handle" && Math.hypot(x - item.x, y - item.y) <= HANDLE_HIT_PX * tolerance) {
+    if (item.kind === 'handle' && Math.hypot(x - item.x, y - item.y) <= HANDLE_HIT_PX * tolerance) {
       return { drawingId: item.drawingId, part: item.part }
     }
   }
@@ -877,7 +877,7 @@ export function hitTestDrawingItems(
   // ~7.2 px per glyph plus padding) so the two stay close enough that
   // what looks clickable is clickable.
   for (const item of items) {
-    if (item.kind !== "text-label") {
+    if (item.kind !== 'text-label') {
       continue
     }
     const width = item.text.length * 7.2 + 14
@@ -888,7 +888,7 @@ export function hitTestDrawingItems(
   let best: DrawingHit | undefined
   let bestDistance = BODY_HIT_PX * tolerance
   for (const item of items) {
-    if (item.kind !== "segment") {
+    if (item.kind !== 'segment') {
       continue
     }
     const distance = distanceToSegment(x, y, item.x1, item.y1, item.x2, item.y2)
@@ -903,19 +903,19 @@ export function hitTestDrawingItems(
   // A position's zones are its body: a press anywhere inside the box
   // grabs the whole position, below every line and handle above.
   for (const item of items) {
-    if (item.kind !== "zone") {
+    if (item.kind !== 'zone') {
       continue
     }
     const withinX = x >= Math.min(item.x1, item.x2) && x <= Math.max(item.x1, item.x2)
     const withinY = y >= Math.min(item.y1, item.y2) && y <= Math.max(item.y1, item.y2)
     if (withinX && withinY) {
-      return { drawingId: item.drawingId, part: "body" }
+      return { drawingId: item.drawingId, part: 'body' }
     }
   }
   // Filled shapes (rectangle, channel) grab by their interior too,
   // below their own edges, which the segment pass already covered.
   for (const item of items) {
-    if (item.kind !== "polygon") {
+    if (item.kind !== 'polygon') {
       continue
     }
     if (pointInPolygon(x, y, item.points)) {
@@ -1057,7 +1057,7 @@ export function hitTestDrawingItemsAlongSegment(
   }
   for (const item of items) {
     if (
-      item.kind === "handle" &&
+      item.kind === 'handle' &&
       distanceToSegment(item.x, item.y, x1, y1, x2, y2) <= HANDLE_HIT_PX * tolerance
     ) {
       add(item.drawingId)
@@ -1065,7 +1065,7 @@ export function hitTestDrawingItemsAlongSegment(
   }
   for (const item of items) {
     if (
-      item.kind === "segment" &&
+      item.kind === 'segment' &&
       distanceBetweenSegments(x1, y1, x2, y2, item.x1, item.y1, item.x2, item.y2) <=
         BODY_HIT_PX * tolerance
     ) {
@@ -1073,7 +1073,7 @@ export function hitTestDrawingItemsAlongSegment(
     }
   }
   for (const item of items) {
-    if (item.kind !== "zone") {
+    if (item.kind !== 'zone') {
       continue
     }
     const rx1 = Math.min(item.x1, item.x2)
@@ -1096,7 +1096,7 @@ export function hitTestDrawingItemsAlongSegment(
     }
   }
   for (const item of items) {
-    if (item.kind === "polygon") {
+    if (item.kind === 'polygon') {
       // A wipe across a filled shape's interior or any of its edges
       // erases it, mirroring the zone rule above.
       let distance =
@@ -1117,7 +1117,7 @@ export function hitTestDrawingItemsAlongSegment(
       if (distance <= BODY_HIT_PX * tolerance) {
         add(item.drawingId)
       }
-    } else if (item.kind === "text-label") {
+    } else if (item.kind === 'text-label') {
       const width = item.text.length * 7.2 + 14
       if (
         distanceToSegment(item.x + width / 2, item.y, x1, y1, x2, y2) <=

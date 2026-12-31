@@ -1,8 +1,8 @@
-import { type VisibleTimeRange } from "./visible-time-range.js"
+import { type VisibleTimeRange } from './visible-time-range.js'
 
-import { type TradeJumpTrade } from "./trade-jump-trade.js"
+import { type TradeJumpTrade } from './trade-jump-trade.js'
 
-import { type TradeJumpWindowMs } from "./trade-jump-window-ms.js"
+import { type TradeJumpWindowMs } from './trade-jump-window-ms.js'
 
 /**
  * The widest window a trade jump asks for, in bars. A trade longer

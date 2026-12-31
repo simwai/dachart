@@ -1,8 +1,8 @@
-import { z } from "zod"
+import { z } from 'zod'
 
-import { type SmtpConfig } from "./smtp-config.js"
+import { type SmtpConfig } from './smtp-config.js'
 
-import { type ServerConfig } from "./server-config.js"
+import { type ServerConfig } from './server-config.js'
 
 const MIN_JWT_SECRET_LENGTH = 32
 
@@ -13,11 +13,11 @@ const portSchema = z.number().int().min(1).max(65_535)
 // and is reported with the secret's message below.
 const envSchema = z.object({
   DACHART_JWT_SECRET: z.string().min(MIN_JWT_SECRET_LENGTH),
-  DACHART_DB_URL: z.string().default("file:data/dachart.db"),
-  DACHART_BYBIT_HOSTNAME: z.string().default("bybit.com"),
+  DACHART_DB_URL: z.string().default('file:data/dachart.db'),
+  DACHART_BYBIT_HOSTNAME: z.string().default('bybit.com'),
   // api.binance.com refuses this network's location (HTTP 451); the
   // official public-data host serves the same spot market data.
-  DACHART_BINANCE_HOSTNAME: z.string().default("data-api.binance.vision"),
+  DACHART_BINANCE_HOSTNAME: z.string().default('data-api.binance.vision'),
   HTTPS_PROXY: z.string().optional(),
   https_proxy: z.string().optional(),
   // The public origin share links are built on when set (for example
@@ -38,7 +38,7 @@ const envSchema = z.object({
 function loadDotEnv(): void {
   // Node >= 20.12 loads .env natively, so no dotenv dependency.
   try {
-    process.loadEnvFile(".env")
+    process.loadEnvFile('.env')
   } catch {
     // loadEnvFile throws when .env is absent; absence is legitimate because
     // the process environment is the primary source.
@@ -68,10 +68,10 @@ function readSmtpPort(raw: string | undefined): number {
 }
 
 function readSmtp(env: z.infer<typeof envSchema>): SmtpConfig | undefined {
-  if (env.DACHART_SMTP_HOST === undefined || env.DACHART_SMTP_HOST === "") {
+  if (env.DACHART_SMTP_HOST === undefined || env.DACHART_SMTP_HOST === '') {
     return undefined
   }
-  const port = readSmtpPort(process.env["DACHART_SMTP_PORT"])
+  const port = readSmtpPort(process.env['DACHART_SMTP_PORT'])
   return {
     host: env.DACHART_SMTP_HOST,
     port,
@@ -79,7 +79,7 @@ function readSmtp(env: z.infer<typeof envSchema>): SmtpConfig | undefined {
     password: env.DACHART_SMTP_PASSWORD,
     // Port 465 is implicit TLS by convention; an explicit value wins.
     secure:
-      env.DACHART_SMTP_SECURE !== undefined ? env.DACHART_SMTP_SECURE === "true" : port === 465,
+      env.DACHART_SMTP_SECURE !== undefined ? env.DACHART_SMTP_SECURE === 'true' : port === 465,
   }
 }
 
@@ -92,17 +92,17 @@ export function loadConfig(): ServerConfig {
     )
   }
   return {
-    port: readPort(process.env["DACHART_PORT"]),
+    port: readPort(process.env['DACHART_PORT']),
     jwtSecret: env.data.DACHART_JWT_SECRET,
     dbUrl: env.data.DACHART_DB_URL,
     bybitHostname: env.data.DACHART_BYBIT_HOSTNAME,
     binanceHostname: env.data.DACHART_BINANCE_HOSTNAME,
     httpsProxy: env.data.HTTPS_PROXY ?? env.data.https_proxy,
     publicBaseUrl: env.data.DACHART_PUBLIC_BASE_URL,
-    adminEmails: (env.data.DACHART_ADMIN_EMAILS ?? "")
-      .split(",")
+    adminEmails: (env.data.DACHART_ADMIN_EMAILS ?? '')
+      .split(',')
       .map((entry) => entry.trim().toLowerCase())
-      .filter((entry) => entry !== ""),
+      .filter((entry) => entry !== ''),
     smtp: readSmtp(env.data),
     mailFrom: env.data.DACHART_MAIL_FROM,
   }

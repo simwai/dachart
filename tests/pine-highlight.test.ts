@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from 'vitest'
 
-import { tokenizePine, type TokenSegment } from "../apps/web/src/pine/pine-highlight.js"
+import { tokenizePine } from '../apps/web/src/pine/pine-highlight.js'
+import { type TokenSegment } from '../apps/web/src/pine/token-segment.js'
 
 function kindsOf(source: string): [string, string][] {
   return tokenizePine(source).map((segment) => [segment.text, segment.kind])
@@ -21,39 +22,39 @@ if ta.crossover(fast, slow) and not na
 label = "value 42"
 `
 
-describe("tokenizePine", () => {
-  it("is lossless: segment texts reproduce the source exactly", () => {
+describe('tokenizePine', () => {
+  it('is lossless: segment texts reproduce the source exactly', () => {
     const joined = tokenizePine(SAMPLE)
       .map((segment) => segment.text)
-      .join("")
+      .join('')
     expect(joined).toBe(SAMPLE)
   })
 
-  it("classifies the token kinds the themes colour", () => {
-    expect(kindAt(SAMPLE, "strategy")).toBe("keyword")
-    expect(kindAt(SAMPLE, '"EMA Cross"')).toBe("string")
-    expect(kindAt(SAMPLE, "10000")).toBe("number")
-    expect(kindAt(SAMPLE, "ta")).toBe("builtin")
-    expect(kindAt(SAMPLE, "ema")).toBe("function")
-    expect(kindAt(SAMPLE, "input")).toBe("builtin")
-    expect(kindAt(SAMPLE, "int")).toBe("function") // input.int: member of a namespace call
-    expect(kindAt(SAMPLE, "#FF0000")).toBe("constant")
-    expect(kindAt(SAMPLE, "green")).toBe("constant") // color.green
-    expect(kindAt(SAMPLE, "na")).toBe("constant")
-    expect(kindAt(SAMPLE, "and")).toBe("keyword")
-    expect(kindAt(SAMPLE, "if")).toBe("keyword")
+  it('classifies the token kinds the themes colour', () => {
+    expect(kindAt(SAMPLE, 'strategy')).toBe('keyword')
+    expect(kindAt(SAMPLE, '"EMA Cross"')).toBe('string')
+    expect(kindAt(SAMPLE, '10000')).toBe('number')
+    expect(kindAt(SAMPLE, 'ta')).toBe('builtin')
+    expect(kindAt(SAMPLE, 'ema')).toBe('function')
+    expect(kindAt(SAMPLE, 'input')).toBe('builtin')
+    expect(kindAt(SAMPLE, 'int')).toBe('function') // input.int: member of a namespace call
+    expect(kindAt(SAMPLE, '#FF0000')).toBe('constant')
+    expect(kindAt(SAMPLE, 'green')).toBe('constant') // color.green
+    expect(kindAt(SAMPLE, 'na')).toBe('constant')
+    expect(kindAt(SAMPLE, 'and')).toBe('keyword')
+    expect(kindAt(SAMPLE, 'if')).toBe('keyword')
   })
 
-  it("keeps comment text out of string classification", () => {
+  it('keeps comment text out of string classification', () => {
     const segments: TokenSegment[] = tokenizePine(SAMPLE)
-    const comment = segments.find((segment) => segment.text.includes("a comment"))
-    expect(comment?.kind).toBe("comment")
+    const comment = segments.find((segment) => segment.text.includes('a comment'))
+    expect(comment?.kind).toBe('comment')
   })
 
-  it("does not split a string containing comment markers", () => {
+  it('does not split a string containing comment markers', () => {
     const segments = tokenizePine('x = "a // b" // real comment\n')
-    expect(segments.find((segment) => segment.text === '"a // b"')?.kind).toBe("string")
-    expect(segments.find((segment) => segment.text === "// real comment")?.kind).toBe("comment")
-    expect(kindsOf('x = "a // b"').map(([, kind]) => kind)).not.toContain("comment")
+    expect(segments.find((segment) => segment.text === '"a // b"')?.kind).toBe('string')
+    expect(segments.find((segment) => segment.text === '// real comment')?.kind).toBe('comment')
+    expect(kindsOf('x = "a // b"').map(([, kind]) => kind)).not.toContain('comment')
   })
 })

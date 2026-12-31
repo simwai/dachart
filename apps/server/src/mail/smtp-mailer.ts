@@ -1,9 +1,9 @@
-import { type SmtpConfig } from "../smtp-config.js"
-import { type Mailer } from "./mailer.js"
-import { type OutgoingMail } from "./outgoing-mail.js"
-import { type Socket, connect as netConnect } from "node:net"
-import { type TLSSocket, connect as tlsConnect } from "node:tls"
-import { type Result, err, ok, from } from "super-result"
+import { type SmtpConfig } from '../smtp-config.js'
+import { type Mailer } from './mailer.js'
+import { type OutgoingMail } from './outgoing-mail.js'
+import { type Socket, connect as netConnect } from 'node:net'
+import { type TLSSocket, connect as tlsConnect } from 'node:tls'
+import { type Result, err, ok, from } from 'super-result'
 
 const SMTP_TIMEOUT_MS = 15_000
 
@@ -15,7 +15,7 @@ interface SmtpReply {
 /** Buffered line reader over a socket: SMTP replies are CRLF lines, and a reply ends when its code is followed by a space. */
 class SmtpConnection {
   private _socket: Socket | TLSSocket
-  private _buffer = ""
+  private _buffer = ''
   private _lines: string[] = []
   private _waiters: ((text: string) => void)[] = []
 
@@ -25,13 +25,13 @@ class SmtpConnection {
   }
 
   private _attach(): void {
-    this._socket.setEncoding("utf8")
+    this._socket.setEncoding('utf8')
     this._socket.setTimeout(SMTP_TIMEOUT_MS, () => {
-      this._socket.destroy(new Error("SMTP connection timed out"))
+      this._socket.destroy(new Error('SMTP connection timed out'))
     })
-    this._socket.on("data", (chunk: string) => {
+    this._socket.on('data', (chunk: string) => {
       this._buffer += chunk
-      let index = this._buffer.indexOf("\r\n")
+      let index = this._buffer.indexOf('\r\n')
       while (index >= 0) {
         const line = this._buffer.slice(0, index)
         this._buffer = this._buffer.slice(index + 2)
@@ -44,7 +44,7 @@ class SmtpConnection {
         } else {
           this._lines.push(line)
         }
-        index = this._buffer.indexOf("\r\n")
+        index = this._buffer.indexOf('\r\n')
       }
     })
   }
@@ -52,7 +52,7 @@ class SmtpConnection {
   upgradeToTls(host: string): void {
     const secured = tlsConnect({ socket: this._socket, servername: host })
     this._socket = secured
-    this._buffer = ""
+    this._buffer = ''
     this._lines = []
     this._attach()
   }
@@ -64,7 +64,7 @@ class SmtpConnection {
       lines.push(line)
       const code = Number(line.slice(0, 3))
       // "250-..." continues the reply; "250 ..." ends it.
-      if (!Number.isInteger(code) || line.charAt(3) !== "-") {
+      if (!Number.isInteger(code) || line.charAt(3) !== '-') {
         return { code, lines }
       }
     }
@@ -77,7 +77,7 @@ class SmtpConnection {
       return reply
     }
     if (!expected.includes(reply.value.code)) {
-      return err(new Error(`SMTP command "${command.split(" ")[0]}" answered ${reply.value.code}`))
+      return err(new Error(`SMTP command "${command.split(' ')[0]}" answered ${reply.value.code}`))
     }
     return reply
   }
@@ -95,7 +95,7 @@ class SmtpConnection {
     if (queued !== undefined) {
       return Promise.resolve(queued)
     }
-    const buffered = this._buffer.indexOf("\r\n")
+    const buffered = this._buffer.indexOf('\r\n')
     if (buffered >= 0) {
       const line = this._buffer.slice(0, buffered)
       this._buffer = this._buffer.slice(buffered + 2)
@@ -103,7 +103,7 @@ class SmtpConnection {
     }
     return new Promise((resolve, reject) => {
       this._waiters.push(resolve)
-      this._socket.once("error", reject)
+      this._socket.once('error', reject)
     })
   }
 }
@@ -114,17 +114,17 @@ function openSocket(smtp: SmtpConfig): Promise<Result<Socket | TLSSocket, Error>
       const socket = smtp.secure
         ? tlsConnect({ host: smtp.host, port: smtp.port, servername: smtp.host })
         : netConnect({ host: smtp.host, port: smtp.port })
-      const event = smtp.secure ? "secureConnect" : "connect"
+      const event = smtp.secure ? 'secureConnect' : 'connect'
       socket.once(event, () => {
         resolve(socket)
       })
-      socket.once("error", reject)
+      socket.once('error', reject)
     }),
   )
 }
 
 function base64(value: string): string {
-  return Buffer.from(value, "utf8").toString("base64")
+  return Buffer.from(value, 'utf8').toString('base64')
 }
 
 /**
@@ -175,8 +175,8 @@ export class SmtpMailer implements Mailer {
         return firstEhlo
       }
       let capabilities = firstEhlo.value
-      if (!this._smtp.secure && capabilities.some((line) => line.includes("STARTTLS"))) {
-        const started = await connection.command("STARTTLS", [220])
+      if (!this._smtp.secure && capabilities.some((line) => line.includes('STARTTLS'))) {
+        const started = await connection.command('STARTTLS', [220])
         if (!started.ok) {
           return started
         }
@@ -201,13 +201,13 @@ export class SmtpMailer implements Mailer {
       if (!rcpt.ok) {
         return rcpt
       }
-      const data = await connection.command("DATA", [354])
+      const data = await connection.command('DATA', [354])
       if (!data.ok) {
         return data
       }
       connection.writeRaw(
         `From: ${this._from}\r\nTo: ${mail.to}\r\nSubject: ${mail.subject}\r\n` +
-          `Content-Type: text/plain; charset=utf-8\r\n\r\n${mail.text.replace(/\r?\n/g, "\r\n")}\r\n.\r\n`,
+          `Content-Type: text/plain; charset=utf-8\r\n\r\n${mail.text.replace(/\r?\n/g, '\r\n')}\r\n.\r\n`,
       )
       const accepted = await from(() => connection.readReply())
       if (!accepted.ok) {
@@ -216,7 +216,7 @@ export class SmtpMailer implements Mailer {
       if (accepted.value.code !== 250) {
         return err(new Error(`SMTP message answered ${accepted.value.code}`))
       }
-      const quit = await connection.command("QUIT", [221])
+      const quit = await connection.command('QUIT', [221])
       if (!quit.ok) {
         return quit
       }
@@ -227,7 +227,7 @@ export class SmtpMailer implements Mailer {
   }
 
   private async _ehlo(connection: SmtpConnection): Promise<Result<readonly string[], Error>> {
-    const reply = await connection.command("EHLO dachart.local", [250])
+    const reply = await connection.command('EHLO dachart.local', [250])
     return reply.ok ? ok(reply.value.lines) : reply
   }
 
@@ -235,18 +235,18 @@ export class SmtpMailer implements Mailer {
     connection: SmtpConnection,
     capabilities: readonly string[],
   ): Promise<Result<void, Error>> {
-    const user = this._smtp.user ?? ""
-    const password = this._smtp.password ?? ""
-    const authLine = capabilities.find((line) => line.includes("AUTH")) ?? ""
-    if (authLine.includes("PLAIN")) {
+    const user = this._smtp.user ?? ''
+    const password = this._smtp.password ?? ''
+    const authLine = capabilities.find((line) => line.includes('AUTH')) ?? ''
+    if (authLine.includes('PLAIN')) {
       const plain = await connection.command(
         `AUTH PLAIN ${base64(`\0${user}\0${password}`)}`,
         [235],
       )
       return plain.ok ? ok(undefined) : plain
     }
-    if (authLine.includes("LOGIN")) {
-      const started = await connection.command("AUTH LOGIN", [334])
+    if (authLine.includes('LOGIN')) {
+      const started = await connection.command('AUTH LOGIN', [334])
       if (!started.ok) {
         return started
       }
@@ -257,6 +257,6 @@ export class SmtpMailer implements Mailer {
       const passwordSent = await connection.command(base64(password), [235])
       return passwordSent.ok ? ok(undefined) : passwordSent
     }
-    return err(new Error("SMTP server offers neither AUTH PLAIN nor AUTH LOGIN"))
+    return err(new Error('SMTP server offers neither AUTH PLAIN nor AUTH LOGIN'))
   }
 }

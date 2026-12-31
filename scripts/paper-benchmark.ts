@@ -17,25 +17,26 @@
  * Run: npm run bench:paper
  * Knobs: PAPER_BENCH_INSTANCES, PAPER_BENCH_BARS.
  */
-import { mkdtempSync, rmSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
-import { performance } from "node:perf_hooks"
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { performance } from 'node:perf_hooks'
 
-import { err, ok, type Result } from "super-result"
+import { err, ok, type Result } from 'super-result'
 
-import type { FundingRatePoint } from "../packages/shared/src/api-types.js"
-import { timeframeMs, type Candle } from "../packages/shared/src/candle.js"
-import { HttpProblem } from "../apps/server/src/errors.js"
-import { createPaperDatabase, migratePaperDatabase } from "../apps/server/src/paper/paper-db.js"
-import { PaperInstanceEntity } from "../apps/server/src/paper/paper-entities.js"
-import { PaperEvaluator } from "../apps/server/src/paper/paper-evaluator.js"
-import { runStrategy } from "../apps/server/src/paper/paper-runner.js"
-import { PaperService } from "../apps/server/src/paper/paper-service.js"
+import type { FundingRatePoint } from '../packages/shared/src/api-types.js'
+import { timeframeMs } from '../packages/shared/src/candle-helpers.js'
+import { type Candle } from '../packages/shared/src/candle.js'
+import { HttpProblem } from '../apps/server/src/errors.js'
+import { createPaperDatabase, migratePaperDatabase } from '../apps/server/src/paper/paper-db.js'
+import { PaperInstanceEntity } from '../apps/server/src/paper/paper-entities.js'
+import { PaperEvaluator } from '../apps/server/src/paper/paper-evaluator.js'
+import { runStrategy } from '../apps/server/src/paper/paper-runner.js'
+import { PaperService } from '../apps/server/src/paper/paper-service.js'
 
-const INSTANCE_COUNT = Number(process.env["PAPER_BENCH_INSTANCES"] ?? 200)
-const BAR_COUNT = Number(process.env["PAPER_BENCH_BARS"] ?? 1000)
-const TIMEFRAMES = ["15m", "1h", "4h", "1d"] as const
+const INSTANCE_COUNT = Number(process.env['PAPER_BENCH_INSTANCES'] ?? 200)
+const BAR_COUNT = Number(process.env['PAPER_BENCH_BARS'] ?? 1000)
+const TIMEFRAMES = ['15m', '1h', '4h', '1d'] as const
 const END_MS = 1_700_000_000_000
 
 const EMA_CROSS = `//@version=5
@@ -79,9 +80,9 @@ if ta.crossunder(e1, e2)
 `
 
 const SCRIPTS = [
-  { id: 1, name: "Bench EMA Cross", source: EMA_CROSS },
-  { id: 2, name: "Bench RSI Reversion", source: RSI_REVERSION },
-  { id: 3, name: "Bench Heavy Multi", source: HEAVY },
+  { id: 1, name: 'Bench EMA Cross', source: EMA_CROSS },
+  { id: 2, name: 'Bench RSI Reversion', source: RSI_REVERSION },
+  { id: 3, name: 'Bench Heavy Multi', source: HEAVY },
 ] as const
 
 function fixtureCandles(timeframe: string, bars: number): Candle[] {
@@ -98,9 +99,9 @@ function fixtureCandles(timeframe: string, bars: number): Candle[] {
       low: Math.min(open, close) - 0.4,
       close,
       volume: 1000 + i,
-      symbolId: "BTCUSDT",
+      symbolId: 'BTCUSDT',
       timeframe,
-      source: "bybit",
+      source: 'bybit',
     })
   }
   return candles
@@ -130,7 +131,7 @@ const scriptSource = {
   async getScript(_userId: number, scriptId: number) {
     const script = SCRIPTS.find((entry) => entry.id === scriptId)
     if (script === undefined) {
-      return err(new HttpProblem(404, "Script Not Found", "No script with this id exists."))
+      return err(new HttpProblem(404, 'Script Not Found', 'No script with this id exists.'))
     }
     return ok({ name: script.name, source: script.source })
   },
@@ -143,8 +144,8 @@ function percentile(values: readonly number[], q: number): number {
 }
 
 async function main(): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), "dachart-paper-bench-"))
-  const db = createPaperDatabase(`file:${join(dir, "paper.db")}`)
+  const dir = mkdtempSync(join(tmpdir(), 'dachart-paper-bench-'))
+  const db = createPaperDatabase(`file:${join(dir, 'paper.db')}`)
   await migratePaperDatabase(db)
   try {
     const service = new PaperService(db, scriptSource, {
@@ -160,7 +161,7 @@ async function main(): Promise<void> {
     })
 
     // Pure engine cost per group over the full warmup window.
-    process.stderr.write("== engine run cost (full re-run, warm series)\n")
+    process.stderr.write('== engine run cost (full re-run, warm series)\n')
     const engineRows: { script: string; timeframe: string; mean: number; p95: number }[] = []
     for (const script of SCRIPTS) {
       for (const timeframe of TIMEFRAMES) {
@@ -170,7 +171,7 @@ async function main(): Promise<void> {
           const started = performance.now()
           const run = runStrategy(
             script.source,
-            "BTCUSDT",
+            'BTCUSDT',
             timeframe,
             series,
             {},
@@ -204,8 +205,8 @@ async function main(): Promise<void> {
       const userId = Math.floor(i / 5) + 1
       const created = await service.create(userId, {
         scriptId: String(group.script.id),
-        symbolId: "BTCUSDT",
-        source: "bybit",
+        symbolId: 'BTCUSDT',
+        source: 'bybit',
         timeframe: group.timeframe,
         properties: { initial_capital: 10_000 },
       })
@@ -234,7 +235,7 @@ async function main(): Promise<void> {
     }
     const rssAfterSetup = process.memoryUsage().rss
 
-    process.stderr.write("== evaluation ticks (200-instance fleet, warm cache)\n")
+    process.stderr.write('== evaluation ticks (200-instance fleet, warm cache)\n')
     const tickSamples: number[] = []
     for (let tick = 0; tick < 2; tick += 1) {
       if (tick > 0) {
@@ -275,6 +276,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  process.stderr.write(`benchmark failed: ${error instanceof Error ? error.message : "unknown"}\n`)
+  process.stderr.write(`benchmark failed: ${error instanceof Error ? error.message : 'unknown'}\n`)
   process.exit(1)
 })

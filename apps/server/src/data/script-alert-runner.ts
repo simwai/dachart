@@ -1,15 +1,15 @@
-import { Session } from "openpinescript"
+import { Session } from 'openpinescript'
 
-import { err, from, ok, type Result } from "super-result"
+import { err, from, ok, type Result } from 'super-result'
 
-import type { Candle } from "@dachart/shared/candle.js"
+import type { Candle } from '@dachart/shared/candle.js'
 
-import { toPineTimeframe } from "@dachart/shared/pine.js"
-import { type PineHostData } from "@dachart/shared/pine-host-data-interface.js"
+import { toPineTimeframe } from '@dachart/shared/pine.js'
+import { type PineHostData } from '@dachart/shared/pine-host-data-interface.js'
 
-import { maxBarsBackError, maxBarsBackViolation } from "@dachart/shared/pine-host-data.js"
+import { maxBarsBackError, maxBarsBackViolation } from '@dachart/shared/pine-host-data.js'
 
-import { type ScriptRunOutcome } from "./script-run-outcome.js"
+import { type ScriptRunOutcome } from './script-run-outcome.js'
 
 /**
  * The alert-only read of a Pine run: which alertcondition()s the script
@@ -64,7 +64,7 @@ export class ScriptAlertRunner {
     }
     const compiled = compiledAttempt.value
     const compileErrors = compiled.errors
-      .filter((error) => error.severity === "error")
+      .filter((error) => error.severity === 'error')
       .map((error) => error.message)
     if (compileErrors.length > 0) {
       return ok({ conditions: [], firings: [], errors: compileErrors, warnings: [] })
@@ -114,7 +114,7 @@ export class ScriptAlertRunner {
         timeMs: alert.time,
       })),
       errors: result.errors
-        .filter((error) => error.severity === "error")
+        .filter((error) => error.severity === 'error')
         .map((error) => error.message),
       warnings: result.warnings,
     })

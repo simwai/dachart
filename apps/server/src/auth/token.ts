@@ -1,9 +1,9 @@
-import { SignJWT, jwtVerify } from "jose"
-import { err, from, ok, type Result } from "super-result"
+import { SignJWT, jwtVerify } from 'jose'
+import { err, from, ok, type Result } from 'super-result'
 
 export const ACCESS_TOKEN_TTL_SECONDS = 900
 
-const ALGORITHM = "HS256"
+const ALGORITHM = 'HS256'
 
 function secretKey(secret: string): Uint8Array {
   return new TextEncoder().encode(secret)
@@ -30,7 +30,7 @@ export async function verifyAccessToken(
   }
   const userId = Number(verified.value.payload.sub)
   if (!Number.isInteger(userId) || userId < 1) {
-    return err(new Error("token subject is not a user id"))
+    return err(new Error('token subject is not a user id'))
   }
   return ok(userId)
 }

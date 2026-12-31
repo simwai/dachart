@@ -8,31 +8,31 @@ import {
   PhTag,
   PhWarning,
   PhX,
-} from "@phosphor-icons/vue"
-import { createChart, type IChartApi, type ISeriesApi } from "lightweight-charts"
-import { computed, onMounted, onUnmounted, ref, watch } from "vue"
-import { useI18n } from "vue-i18n"
+} from '@phosphor-icons/vue'
+import { createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { type PineCandle } from "@dachart/shared/pine-candle.js"
-import { type PineSeriesView } from "@dachart/shared/pine-series-view.js"
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from "../chart-theme"
-import { LegendGestureTracker } from "../legend-gesture"
-import { AxisChipsPrimitive } from "../pine/axis-chips-primitive.js"
-import { type AxisChipsStore } from "../pine/axis-chips-store.js"
-import { PlotSeriesManager } from "../pine/plot-series-manager.js"
-import { legendRightOffsetPx, stackMovesRightOffsetPx } from "../pine/legend-layout"
+import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../chart-theme'
+import { LegendGestureTracker } from '../legend-gesture'
+import { AxisChipsPrimitive } from '../pine/axis-chips-primitive.js'
+import { type AxisChipsStore } from '../pine/axis-chips-store.js'
+import { PlotSeriesManager } from '../pine/plot-series-manager.js'
+import { legendRightOffsetPx, stackMovesRightOffsetPx } from '../pine/legend-layout'
 import {
   applyVisibleTimeRange,
   clampVisibleTimeRange,
   readVisibleTimeRange,
-} from "../pine/pane-range"
-import { SettledPaneRange } from "../pine/settled-pane-range.js"
-import { type VisibleTimeRange } from "../pine/visible-time-range.js"
-import { type GraphicsItem } from "../pine/script-graphics"
-import { type GraphicsStore } from "../pine/graphics-store.js"
-import { ScriptGraphicsPrimitive } from "../pine/script-graphics-primitive"
-import type { SeriesScaleAssignment } from "../pine/series-scale"
-import type { StudyLegendValue } from "../pine/study-legend"
+} from '../pine/pane-range'
+import { SettledPaneRange } from '../pine/settled-pane-range.js'
+import { type VisibleTimeRange } from '../pine/visible-time-range.js'
+import { type GraphicsItem } from '../pine/script-graphics'
+import { type GraphicsStore } from '../pine/graphics-store.js'
+import { ScriptGraphicsPrimitive } from '../pine/script-graphics-primitive'
+import type { SeriesScaleAssignment } from '../pine/series-scale-assignment'
+import type { StudyLegendValue } from '../pine/study-legend-value'
 
 interface Props {
   series: readonly PineSeriesView[]
@@ -90,18 +90,18 @@ const emit = defineEmits<{
 // same tracker the main pane's legends use. Presses that start on
 // one of the panel's buttons belong to that button.
 const _gesture = new LegendGestureTracker(() => {
-  emit("settings")
+  emit('settings')
 })
 
 function gestureId(): string {
-  return props.instanceId ?? "sub"
+  return props.instanceId ?? 'sub'
 }
 
 function onGestureDown(event: PointerEvent): void {
   if (event.button !== 0) {
     return
   }
-  if ((event.target as HTMLElement).closest("button")) {
+  if ((event.target as HTMLElement).closest('button')) {
     return
   }
   _gesture.pointerDown(gestureId(), event.clientX, event.clientY)
@@ -137,7 +137,7 @@ const _chipsStore: AxisChipsStore = { chips: [] }
 let _bottomPrimitive: ScriptGraphicsPrimitive | undefined
 let _topPrimitive: ScriptGraphicsPrimitive | undefined
 let _chipsPrimitive: AxisChipsPrimitive | undefined
-let _primitiveHost: ISeriesApi<"Line" | "Histogram" | "Candlestick"> | undefined
+let _primitiveHost: ISeriesApi<'Line' | 'Histogram' | 'Candlestick'> | undefined
 
 function syncPrimitiveHost(): void {
   const host = _manager?.firstRenderSeries()
@@ -198,7 +198,7 @@ function applyAll(): void {
   const result = _manager.setSeries(props.series, props.candles, props.scaleAssignments)
   // The chart only shows the left axis while a series actually
   // uses it; a panel study's plots all sit on the pane's one scale.
-  _chart.applyOptions({ leftPriceScale: { visible: result.scaleIds.has("left") } })
+  _chart.applyOptions({ leftPriceScale: { visible: result.scaleIds.has('left') } })
   _graphicsStore.items = [...(props.graphicsItems ?? []), ...result.markerLabels]
   _graphicsStore.barTimesSec = props.graphicsBarTimes ?? []
   _chipsStore.chips = result.axisChips
@@ -225,8 +225,8 @@ function syncAxisWidth(): void {
   if (!_chart) {
     return
   }
-  _axisWidth.value = _chart.priceScale("right").width()
-  _leftAxisWidth.value = _chart.priceScale("left").width()
+  _axisWidth.value = _chart.priceScale('right').width()
+  _leftAxisWidth.value = _chart.priceScale('left').width()
 }
 
 // A handed window read back off the chart matches it to the
@@ -288,8 +288,8 @@ onMounted(() => {
       : {}),
   })
   _manager = new PlotSeriesManager(_chart, () => undefined, { customAxisChips: true })
-  _bottomPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "bottom")
-  _topPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, "top")
+  _bottomPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, 'bottom')
+  _topPrimitive = new ScriptGraphicsPrimitive(_graphicsStore, 'top')
   _chipsPrimitive = new AxisChipsPrimitive(_chipsStore)
   _chart.timeScale().subscribeVisibleLogicalRangeChange(() => {
     // The stack syncs in time, not bar indices (see pane-range.ts).
@@ -306,7 +306,7 @@ onMounted(() => {
     // through onMainRange). Until the parent has given this pane
     // a window, nothing is reported either (see _parentWindow).
     if (!_applying && _parentWindow && range && !sameWindow(range, _parentWindow)) {
-      emit("rangeChange", range)
+      emit('rangeChange', range)
     }
   })
   applyAll()
@@ -380,7 +380,7 @@ onUnmounted(() => {
         :aria-label="t('chart.pane.studyError')"
       >
         <PhWarning :size="14" aria-hidden="true" />
-        {{ t("chart.pane.studyError") }}
+        {{ t('chart.pane.studyError') }}
       </span>
       <button
         type="button"
@@ -556,13 +556,13 @@ onUnmounted(() => {
 
 @media (max-width: 768px) {
   .stack-move-btn::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: -11px -4px;
   }
 
   .legend-btn::after {
-    content: "";
+    content: '';
     position: absolute;
     inset: -12px -6px;
   }

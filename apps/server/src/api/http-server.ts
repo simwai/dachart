@@ -1,18 +1,18 @@
-import { createServer, type IncomingMessage, type Server } from "node:http"
-import type { Duplex } from "node:stream"
+import { createServer, type IncomingMessage, type Server } from 'node:http'
+import type { Duplex } from 'node:stream'
 
-import { getRequestListener } from "@hono/node-server"
-import { Hono } from "hono"
-import { WebSocketServer } from "ws"
+import { getRequestListener } from '@hono/node-server'
+import { Hono } from 'hono'
+import { WebSocketServer } from 'ws'
 
-import { parseStreamClientMessage } from "@dachart/shared/api-types.js"
-import { verifyAccessToken } from "../auth/token.js"
-import { problemFromUnknown } from "../errors.js"
-import { FixedWindowRateLimiter } from "../rate-limit.js"
-import { notFoundProblem, problemResponse } from "./http-problem.js"
-import { registerRoutes } from "./register-routes.js"
-import { type ApiDependencies } from "./api-dependencies.js"
-import { routes } from "./routes/index.js"
+import { parseStreamClientMessage } from '@dachart/shared/api-types.js'
+import { verifyAccessToken } from '../auth/token.js'
+import { problemFromUnknown } from '../errors.js'
+import { FixedWindowRateLimiter } from '../rate-limit.js'
+import { notFoundProblem, problemResponse } from './http-problem.js'
+import { type ApiDependencies } from './api-dependencies.js'
+import { controllers } from './controllers/index.js'
+import { mountRoutes } from './routing/mount-routes.js'
 
 const MAX_RESET_REQUESTS_PER_IP_PER_HOUR = 10
 // Votes are one per feature per browser, so an honest IP needs a
@@ -28,13 +28,13 @@ function createApp(deps: ApiDependencies): Hono {
   app.onError((error, c) => problemResponse(c, problemFromUnknown(error, c.req.path)))
   app.notFound((c) => problemResponse(c, notFoundProblem(c).toProblem(c.req.path)))
 
-  registerRoutes(
+  mountRoutes(
     app,
     {
       deps,
       limiters: { passwordResetPerIp: resetIpLimiter, roadmapVotesPerIp: roadmapVoteIpLimiter },
     },
-    routes,
+    controllers,
   )
 
   return app
@@ -47,17 +47,17 @@ async function handleStreamUpgrade(
   socket: Duplex,
   head: Buffer,
 ): Promise<void> {
-  const url = new URL(req.url ?? "/", "http://localhost")
-  if (url.pathname !== "/api/v1/stream") {
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  if (url.pathname !== '/api/v1/stream') {
     socket.destroy()
     return
   }
   // The stream relays public market data, so a guest upgrades
   // without a token; a token that is present must still verify --
   // an invalid one is a broken client, not a guest.
-  const token = url.searchParams.get("token")
+  const token = url.searchParams.get('token')
   try {
-    if (token !== null && token !== "") {
+    if (token !== null && token !== '') {
       const verified = await verifyAccessToken(deps.jwtSecret, token)
       if (!verified.ok) {
         socket.destroy()
@@ -65,15 +65,15 @@ async function handleStreamUpgrade(
       }
     }
     streamServer.handleUpgrade(req, socket, head, (ws) => {
-      ws.on("message", (data) => {
+      ws.on('message', (data) => {
         try {
           const message = parseStreamClientMessage(JSON.parse(data.toString()) as unknown)
           if (!message) {
             return
           }
-          if (message.type === "subscribe") {
+          if (message.type === 'subscribe') {
             deps.liveStream.subscribe(ws, message.symbolId, message.timeframe, message.source)
-          } else if (message.type === "unsubscribe") {
+          } else if (message.type === 'unsubscribe') {
             deps.liveStream.unsubscribe(ws, message.symbolId, message.timeframe, message.source)
           }
         } catch {
@@ -91,7 +91,7 @@ export function createApiServer(deps: ApiDependencies): Server {
   const server = createServer(getRequestListener(app.fetch))
 
   const streamServer = new WebSocketServer({ noServer: true })
-  server.on("upgrade", (req, socket, head) => {
+  server.on('upgrade', (req, socket, head) => {
     void handleStreamUpgrade(deps, streamServer, req, socket, head)
   })
 

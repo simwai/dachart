@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest"
-import type { IChartApi } from "lightweight-charts"
+import { describe, expect, it } from 'vitest'
+import type { IChartApi } from 'lightweight-charts'
 
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineSeriesView } from "../packages/shared/src/pine-series-view.js"
-import { PlotSeriesManager } from "../apps/web/src/pine/plot-series-manager.js"
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineSeriesView } from '../packages/shared/src/pine-series-view.js'
+import { PlotSeriesManager } from '../apps/web/src/pine/plot-series-manager.js'
 
 // A recording stand-in for the chart library: the manager only ever
 // calls addSeries / removeSeries and setData on what it created.
@@ -36,13 +36,13 @@ function lineView(id: string, values: readonly number[]): PineSeriesView {
   return {
     id,
     title: id,
-    type: "line",
-    pane: "main",
+    type: 'line',
+    pane: 'main',
     data: values.map((value) => ({ value })),
   }
 }
 
-describe("PlotSeriesManager per-view candle alignment", () => {
+describe('PlotSeriesManager per-view candle alignment', () => {
   // Two instances on one pane whose runs hold different candle
   // arrays: the first applied before a backfill (3 bars), the second
   // after (4 bars, offset by half a step). Every series must align
@@ -54,16 +54,16 @@ describe("PlotSeriesManager per-view candle alignment", () => {
     candle(2_500_000, 22),
     candle(3_500_000, 23),
   ]
-  const viewA = lineView("a", [10, 11, 12])
-  const viewB = lineView("b", [20, 21, 22, 23])
+  const viewA = lineView('a', [10, 11, 12])
+  const viewB = lineView('b', [20, 21, 22, 23])
   const labelB: PineSeriesView = {
-    id: "b-label",
-    title: "B label",
-    type: "marker",
-    pane: "main",
-    style: "labelup",
-    location: "belowbar",
-    text: "Buy",
+    id: 'b-label',
+    title: 'B label',
+    type: 'marker',
+    pane: 'main',
+    style: 'labelup',
+    location: 'belowbar',
+    text: 'Buy',
     data: [null, null, null, { value: 1 }],
   }
 

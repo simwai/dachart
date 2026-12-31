@@ -1,7 +1,7 @@
-import { z } from "zod"
+import { z } from 'zod'
 
-import type { PineInputValue } from "./pine.js"
-import { type PinePropertyView } from "./pine-property-view.js"
+import type { PineInputValue } from './pine.js'
+import { type PinePropertyView } from './pine-property-view.js'
 
 /**
  * The Strategy Tester's property overrides: the `strategy()`
@@ -12,28 +12,28 @@ import { type PinePropertyView } from "./pine-property-view.js"
  * the un-properties run bit for bit.
  */
 export const TESTER_PROPERTY_KEYS = [
-  "initial_capital",
-  "default_qty_type",
-  "default_qty_value",
-  "pyramiding",
-  "commission_type",
-  "commission_value",
-  "slippage",
-  "risk_free_rate",
+  'initial_capital',
+  'default_qty_type',
+  'default_qty_value',
+  'pyramiding',
+  'commission_type',
+  'commission_value',
+  'slippage',
+  'risk_free_rate',
 ] as const
 
 export type TesterPropertyKey = (typeof TESTER_PROPERTY_KEYS)[number]
 
 export const QTY_TYPE_OPTIONS = [
-  "strategy.fixed",
-  "strategy.cash",
-  "strategy.percent_of_equity",
+  'strategy.fixed',
+  'strategy.cash',
+  'strategy.percent_of_equity',
 ] as const
 
 export const COMMISSION_TYPE_OPTIONS = [
-  "commission.percent",
-  "commission.cash_per_contract",
-  "commission.cash_per_order",
+  'commission.percent',
+  'commission.cash_per_contract',
+  'commission.cash_per_order',
 ] as const
 
 // The bounds the dialog enforces per field. They live here, beside
@@ -102,7 +102,7 @@ export function isTesterPropertyKey(key: string): key is TesterPropertyKey {
   return (TESTER_PROPERTY_KEYS as readonly string[]).includes(key)
 }
 
-export type TesterPropertyError = "positive" | "nonNegative" | "integer" | "tooLarge"
+export type TesterPropertyError = 'positive' | 'nonNegative' | 'integer' | 'tooLarge'
 
 /**
  * The one-field check the properties dialog runs while editing. The
@@ -114,45 +114,45 @@ export function validatePropertyValue(
   value: PineInputValue,
   draft: TesterProperties,
 ): TesterPropertyError | undefined {
-  if (key === "default_qty_type" || key === "commission_type") {
+  if (key === 'default_qty_type' || key === 'commission_type') {
     const options: readonly string[] =
-      key === "default_qty_type" ? QTY_TYPE_OPTIONS : COMMISSION_TYPE_OPTIONS
-    return typeof value === "string" && options.includes(value) ? undefined : "positive"
+      key === 'default_qty_type' ? QTY_TYPE_OPTIONS : COMMISSION_TYPE_OPTIONS
+    return typeof value === 'string' && options.includes(value) ? undefined : 'positive'
   }
-  if (typeof value !== "number" || !Number.isFinite(value)) {
-    return key === "initial_capital" || key === "default_qty_value" ? "positive" : "nonNegative"
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return key === 'initial_capital' || key === 'default_qty_value' ? 'positive' : 'nonNegative'
   }
   switch (key) {
-    case "initial_capital":
-      if (value <= 0) return "positive"
-      return value > TESTER_PROPERTY_BOUNDS.initial_capital.max ? "tooLarge" : undefined
-    case "default_qty_value": {
-      if (value <= 0) return "positive"
+    case 'initial_capital':
+      if (value <= 0) return 'positive'
+      return value > TESTER_PROPERTY_BOUNDS.initial_capital.max ? 'tooLarge' : undefined
+    case 'default_qty_value': {
+      if (value <= 0) return 'positive'
       const max =
-        draft.default_qty_type === "strategy.percent_of_equity"
+        draft.default_qty_type === 'strategy.percent_of_equity'
           ? TESTER_PROPERTY_BOUNDS.default_qty_value.percentMax
           : TESTER_PROPERTY_BOUNDS.default_qty_value.max
-      return value > max ? "tooLarge" : undefined
+      return value > max ? 'tooLarge' : undefined
     }
-    case "pyramiding":
-      if (!Number.isInteger(value)) return "integer"
-      if (value < 0) return "nonNegative"
-      return value > TESTER_PROPERTY_BOUNDS.pyramiding.max ? "tooLarge" : undefined
-    case "commission_value": {
-      if (value < 0) return "nonNegative"
+    case 'pyramiding':
+      if (!Number.isInteger(value)) return 'integer'
+      if (value < 0) return 'nonNegative'
+      return value > TESTER_PROPERTY_BOUNDS.pyramiding.max ? 'tooLarge' : undefined
+    case 'commission_value': {
+      if (value < 0) return 'nonNegative'
       const max =
-        draft.commission_type === "commission.percent"
+        draft.commission_type === 'commission.percent'
           ? TESTER_PROPERTY_BOUNDS.commission_value.percentMax
           : TESTER_PROPERTY_BOUNDS.commission_value.max
-      return value > max ? "tooLarge" : undefined
+      return value > max ? 'tooLarge' : undefined
     }
-    case "slippage":
-      if (!Number.isInteger(value)) return "integer"
-      if (value < 0) return "nonNegative"
-      return value > TESTER_PROPERTY_BOUNDS.slippage.max ? "tooLarge" : undefined
-    case "risk_free_rate":
-      if (value < 0) return "nonNegative"
-      return value > TESTER_PROPERTY_BOUNDS.risk_free_rate.max ? "tooLarge" : undefined
+    case 'slippage':
+      if (!Number.isInteger(value)) return 'integer'
+      if (value < 0) return 'nonNegative'
+      return value > TESTER_PROPERTY_BOUNDS.slippage.max ? 'tooLarge' : undefined
+    case 'risk_free_rate':
+      if (value < 0) return 'nonNegative'
+      return value > TESTER_PROPERTY_BOUNDS.risk_free_rate.max ? 'tooLarge' : undefined
   }
 }
 

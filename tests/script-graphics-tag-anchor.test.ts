@@ -1,13 +1,13 @@
-import type { IChartApi, ISeriesApi, SeriesAttachedParameter, Time } from "lightweight-charts"
-import { describe, expect, it } from "vitest"
+import type { IChartApi, ISeriesApi, SeriesAttachedParameter, Time } from 'lightweight-charts'
+import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
-import { type PineTradeView } from "../packages/shared/src/pine-trade-view.js"
-import { ScriptGraphicsPrimitive } from "../apps/web/src/pine/script-graphics-primitive.js"
-import { type GraphicsItem } from "../apps/web/src/pine/script-graphics.js"
-import { type GraphicsStore } from "../apps/web/src/pine/graphics-store.js"
-import { buildTradeMarkers } from "../apps/web/src/pine/trade-markers.js"
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineTradeView } from '../packages/shared/src/pine-trade-view.js'
+import { ScriptGraphicsPrimitive } from '../apps/web/src/pine/script-graphics-primitive.js'
+import { type GraphicsItem } from '../apps/web/src/pine/script-graphics.js'
+import { type GraphicsStore } from '../apps/web/src/pine/graphics-store.js'
+import { buildTradeMarkers } from '../apps/web/src/pine/trade-markers.js'
 
 // The locked-tag rule, pinned at the renderer: a trade tag is
 // centred on its own glyph's bar, always. The geometry below is the
@@ -71,10 +71,10 @@ function fixtureCandles(): PineCandle[] {
 function fixtureResult(): PineRunResult {
   const trades: PineTradeView[] = [
     {
-      id: "long-1",
-      direction: "long",
-      entryId: "Long",
-      exitId: "Out",
+      id: 'long-1',
+      direction: 'long',
+      entryId: 'Long',
+      exitId: 'Out',
       entryTimeMs: T0 + 35 * BAR_MS,
       entryPrice: 320,
       entryBarIndex: 35,
@@ -85,10 +85,10 @@ function fixtureResult(): PineRunResult {
       pnl: 10,
     },
     {
-      id: "short-1",
-      direction: "short",
-      entryId: "Short",
-      exitId: "Out",
+      id: 'short-1',
+      direction: 'short',
+      entryId: 'Short',
+      exitId: 'Out',
       entryTimeMs: T0 + 40 * BAR_MS,
       entryPrice: 336,
       entryBarIndex: 40,
@@ -101,7 +101,7 @@ function fixtureResult(): PineRunResult {
   ]
   return {
     protocolVersion: 1,
-    meta: { kind: "strategy", title: "Fixture", overlay: true },
+    meta: { kind: 'strategy', title: 'Fixture', overlay: true },
     inputs: [],
     properties: [],
     series: [],
@@ -125,7 +125,7 @@ function fixtureResult(): PineRunResult {
 }
 
 interface PaintedPart {
-  readonly kind: "glyph" | "tag"
+  readonly kind: 'glyph' | 'tag'
   readonly centerX: number
 }
 
@@ -134,12 +134,12 @@ interface PaintedPart {
 function recordingContext(painted: PaintedPart[]): CanvasRenderingContext2D {
   let pathStartX: number | undefined
   const ctx = {
-    fillStyle: "",
-    strokeStyle: "",
+    fillStyle: '',
+    strokeStyle: '',
     lineWidth: 1,
-    font: "",
-    textAlign: "left",
-    textBaseline: "alphabetic",
+    font: '',
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
     save: () => {},
     restore: () => {},
     setLineDash: () => {},
@@ -155,18 +155,18 @@ function recordingContext(painted: PaintedPart[]): CanvasRenderingContext2D {
     lineTo: () => {},
     closePath: () => {},
     arc: (x: number) => {
-      painted.push({ kind: "glyph", centerX: x })
+      painted.push({ kind: 'glyph', centerX: x })
     },
     fill: () => {
       if (pathStartX !== undefined) {
-        painted.push({ kind: "glyph", centerX: pathStartX })
+        painted.push({ kind: 'glyph', centerX: pathStartX })
         pathStartX = undefined
       }
     },
     stroke: () => {},
     fillRect: () => {},
     roundRect: (x: number, _y: number, width: number) => {
-      painted.push({ kind: "tag", centerX: x + width / 2 })
+      painted.push({ kind: 'tag', centerX: x + width / 2 })
     },
     fillText: () => {},
   }
@@ -176,7 +176,7 @@ function recordingContext(painted: PaintedPart[]): CanvasRenderingContext2D {
 function drawMarkers(items: readonly GraphicsItem[]): PaintedPart[] {
   const painted: PaintedPart[] = []
   const store: GraphicsStore = { items: [...items], barTimesSec: [] }
-  const primitive = new ScriptGraphicsPrimitive(store, "top")
+  const primitive = new ScriptGraphicsPrimitive(store, 'top')
   const timeScale = {
     timeToCoordinate: (time: Time) => {
       const index = Math.round(((time as number) * 1000 - T0) / BAR_MS)
@@ -185,14 +185,14 @@ function drawMarkers(items: readonly GraphicsItem[]): PaintedPart[] {
   }
   const chart = {
     timeScale: () => timeScale,
-    priceScale: (side: string) => ({ width: () => (side === "right" ? AXIS_WIDTH : 0) }),
+    priceScale: (side: string) => ({ width: () => (side === 'right' ? AXIS_WIDTH : 0) }),
   }
   const series = {
     priceToCoordinate: (price: number) => priceY(price),
   }
   primitive.attached({
     chart: chart as unknown as IChartApi,
-    series: series as unknown as ISeriesApi<"Candlestick">,
+    series: series as unknown as ISeriesApi<'Candlestick'>,
     requestUpdate: () => {},
   } as SeriesAttachedParameter<Time>)
   const view = primitive.paneViews()[0]
@@ -212,7 +212,7 @@ function drawMarkers(items: readonly GraphicsItem[]): PaintedPart[] {
   return painted
 }
 
-describe("trade marker tags at the renderer", () => {
+describe('trade marker tags at the renderer', () => {
   it("centres every tag on its glyph's bar, all four fill kinds, inside the right-edge zone", () => {
     const markers = buildTradeMarkers(fixtureResult(), {
       candles: fixtureCandles(),
@@ -222,19 +222,19 @@ describe("trade marker tags at the renderer", () => {
     // The chart's own mapping (candle-chart's applyTradeMarkers):
     // one item per marker, glyph and tag together.
     const items: GraphicsItem[] = markers.map((marker) => ({
-      kind: "tradeMarker",
+      kind: 'tradeMarker',
       time: Math.floor(marker.timeMs / 1000),
       price: marker.anchorPrice,
       placement: marker.placement,
       shape: marker.shape,
       color: marker.color,
       text: marker.text,
-      textColor: "#ffffff",
+      textColor: '#ffffff',
       sizePx: 10,
     }))
     const painted = drawMarkers(items)
-    const glyphs = painted.filter((part) => part.kind === "glyph")
-    const tags = painted.filter((part) => part.kind === "tag")
+    const glyphs = painted.filter((part) => part.kind === 'glyph')
+    const tags = painted.filter((part) => part.kind === 'tag')
     expect(glyphs).toHaveLength(4)
     expect(tags).toHaveLength(4)
     // Builder order is entry then exit per trade: long in/out on

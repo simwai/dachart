@@ -1,11 +1,11 @@
-import { type Candle } from "@dachart/shared/candle.js"
-import { type Drawing } from "@dachart/shared/drawing.js"
-import { type DrawingTool } from "../stores/drawing-store"
-import { type IChartApi, type ISeriesApi } from "lightweight-charts"
+import { type Candle } from '@dachart/shared/candle.js'
+import { type Drawing } from '@dachart/shared/drawing.js'
+import { type DrawingTool } from '../stores/drawing-store'
+import { type IChartApi, type ISeriesApi } from 'lightweight-charts'
 
 export interface DrawingInteractionHost {
   chart(): IChartApi | undefined
-  series(): ISeriesApi<"Candlestick"> | undefined
+  series(): ISeriesApi<'Candlestick'> | undefined
   container(): HTMLElement | undefined
   candles(): readonly Candle[]
   tool(): DrawingTool

@@ -1,4 +1,4 @@
-import { computed, ref, type ComputedRef, type Ref } from "vue"
+import { computed, ref, type Ref } from 'vue'
 
 import {
   PANEL_MINIMIZE_SLOP_PX,
@@ -6,22 +6,9 @@ import {
   isMinimizedPanelHeight,
   resolvePanelSnap,
   type PanelSnap,
-} from "../pine/bottom-panel-height.js"
+} from '../pine/bottom-panel-height.js'
 
-export interface PanelResize {
-  readonly snap: Ref<PanelSnap>
-  readonly customHeightPx: Ref<number | undefined>
-  readonly minimized: Ref<boolean>
-  readonly dragging: Ref<boolean>
-  readonly isMinimized: ComputedRef<boolean>
-  readonly panelStyle: ComputedRef<{ maxHeight: string } | undefined>
-  readonly onHandlePointerDown: (event: PointerEvent) => void
-  readonly onHandlePointerMove: (event: PointerEvent) => void
-  readonly onHandlePointerUp: () => void
-  readonly onHandleClick: () => void
-  readonly onHandleKeydown: (event: KeyboardEvent) => void
-  readonly onHandleDblClick: () => void
-}
+import { type PanelResize } from './panel-resize'
 
 const PANEL_KEY_STEP_PX = 8
 
@@ -41,7 +28,7 @@ export function usePanelResize(
   handleEl: Ref<HTMLElement | undefined>,
   isPhone: Ref<boolean>,
 ): PanelResize {
-  const snap = ref<PanelSnap>("compact")
+  const snap = ref<PanelSnap>('compact')
   const customHeightPx = ref<number | undefined>(undefined)
   const minimized = ref(false)
   const dragging = ref(false)
@@ -56,7 +43,7 @@ export function usePanelResize(
     | undefined
   let wasDragged = false
 
-  const isMinimized = computed(() => (isPhone.value ? snap.value === "minimized" : minimized.value))
+  const isMinimized = computed(() => (isPhone.value ? snap.value === 'minimized' : minimized.value))
 
   // A user-dragged height on the wider layouts caps the panel
   // inline; the phone's cap comes from its snap classes instead.
@@ -112,7 +99,7 @@ export function usePanelResize(
     // pointer was released.
     if (isMinimized.value && !isMinimizedPanelHeight(next, drag.headerHeightPx)) {
       if (isPhone.value) {
-        snap.value = "compact"
+        snap.value = 'compact'
       } else {
         minimized.value = false
       }
@@ -148,7 +135,7 @@ export function usePanelResize(
     if (!finished.moved) {
       return
     }
-    el.style.maxHeight = ""
+    el.style.maxHeight = ''
     settleDrag(finished.lastHeightPx, finished.headerHeightPx)
     // When the settled height equals the one already bound, Vue
     // sees no style change and would leave the cleared inline
@@ -165,27 +152,27 @@ export function usePanelResize(
       return
     }
     if (isPhone.value) {
-      snap.value = snap.value === "compact" ? "expanded" : "compact"
+      snap.value = snap.value === 'compact' ? 'expanded' : 'compact'
       return
     }
     minimized.value = !minimized.value
   }
 
   function onHandleKeydown(event: KeyboardEvent): void {
-    if (event.key === "Enter" || event.key === " ") {
+    if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       onHandleClick()
       return
     }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
       return
     }
     event.preventDefault()
     if (isPhone.value) {
-      const stops: readonly PanelSnap[] = ["minimized", "compact", "expanded"]
+      const stops: readonly PanelSnap[] = ['minimized', 'compact', 'expanded']
       const at = stops.indexOf(snap.value)
       const next =
-        event.key === "ArrowUp" ? Math.min(stops.length - 1, at + 1) : Math.max(0, at - 1)
+        event.key === 'ArrowUp' ? Math.min(stops.length - 1, at + 1) : Math.max(0, at - 1)
       snap.value = stops[next] ?? snap.value
       return
     }
@@ -200,7 +187,7 @@ export function usePanelResize(
     const current = minimized.value
       ? headerPx + PANEL_MINIMIZE_SLOP_PX
       : el.getBoundingClientRect().height
-    const delta = event.key === "ArrowUp" ? PANEL_KEY_STEP_PX : -PANEL_KEY_STEP_PX
+    const delta = event.key === 'ArrowUp' ? PANEL_KEY_STEP_PX : -PANEL_KEY_STEP_PX
     settleDrag(clampPanelDragHeightPx(current + delta, window.innerHeight, headerPx), headerPx)
   }
 

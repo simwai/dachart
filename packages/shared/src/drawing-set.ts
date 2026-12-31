@@ -1,4 +1,4 @@
-import { type Drawing } from "./drawing.js"
+import { type Drawing } from './drawing.js'
 
 // The public type keeps its readonly array (the web stores hold drawing
 // sets as readonly data); the schema output is assignable to it, and the

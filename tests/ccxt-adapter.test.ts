@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it, vi } from 'vitest'
 
-import { CcxtAdapter, ccxtSymbolHits } from "../apps/server/src/data/ccxt-adapter.js"
+import { CcxtAdapter, ccxtSymbolHits } from '../apps/server/src/data/ccxt-adapter.js'
 
 // The fake exchange replaces the ccxt module itself: the adapter
 // constructs exchanges through the library's registry, so stubbing the
@@ -19,52 +19,52 @@ const stub = vi.hoisted(() => {
 
 function defaultMarkets(): Record<string, Record<string, unknown>> {
   return {
-    "BTC/USDT": {
-      symbol: "BTC/USDT",
-      type: "spot",
-      base: "BTC",
-      quote: "USDT",
-      settle: "USDT",
+    'BTC/USDT': {
+      symbol: 'BTC/USDT',
+      type: 'spot',
+      base: 'BTC',
+      quote: 'USDT',
+      settle: 'USDT',
       active: true,
     },
-    "BTC/USDT:USDT": {
-      symbol: "BTC/USDT:USDT",
-      type: "swap",
-      base: "BTC",
-      quote: "USDT",
-      settle: "USDT",
+    'BTC/USDT:USDT': {
+      symbol: 'BTC/USDT:USDT',
+      type: 'swap',
+      base: 'BTC',
+      quote: 'USDT',
+      settle: 'USDT',
       linear: true,
       active: true,
     },
-    "ETH/USD": {
-      symbol: "ETH/USD",
-      type: "spot",
-      base: "ETH",
-      quote: "USD",
-      settle: "USD",
+    'ETH/USD': {
+      symbol: 'ETH/USD',
+      type: 'spot',
+      base: 'ETH',
+      quote: 'USD',
+      settle: 'USD',
       active: true,
     },
-    "DOGE/EUR": {
-      symbol: "DOGE/EUR",
-      type: "spot",
-      base: "DOGE",
-      quote: "EUR",
-      settle: "EUR",
+    'DOGE/EUR': {
+      symbol: 'DOGE/EUR',
+      type: 'spot',
+      base: 'DOGE',
+      quote: 'EUR',
+      settle: 'EUR',
       active: true,
     },
-    "BTC/USD:BTC": {
-      symbol: "BTC/USD:BTC",
-      type: "swap",
-      base: "BTC",
-      quote: "USD",
-      settle: "BTC",
+    'BTC/USD:BTC': {
+      symbol: 'BTC/USD:BTC',
+      type: 'swap',
+      base: 'BTC',
+      quote: 'USD',
+      settle: 'BTC',
       linear: false,
       active: true,
     },
   }
 }
 
-vi.mock("ccxt", () => {
+vi.mock('ccxt', () => {
   class FakeExchange {
     readonly id: string
     markets: Record<string, Record<string, unknown>> = {}
@@ -96,7 +96,7 @@ vi.mock("ccxt", () => {
     ): Promise<number[][]> {
       this.ohlcvCalls.push({ since, limit })
       const behavior = stub.behaviors.get(this.id)
-      const step = timeframe === "1h" ? 3_600_000 : 86_400_000
+      const step = timeframe === '1h' ? 3_600_000 : 86_400_000
       const start = since ?? 0
       const cap = behavior?.pageCap ?? 1_000
       const count = Math.min(limit ?? cap, cap)
@@ -139,18 +139,18 @@ vi.mock("ccxt", () => {
   }
 
   const rest = {
-    binance: make("binance"),
-    bitget: make("bitget"),
-    gate: make("gate"),
-    bitfinex: make("bitfinex"),
-    kraken: make("kraken"),
-    krakenfutures: make("krakenfutures"),
-    okx: make("okx"),
+    binance: make('binance'),
+    bitget: make('bitget'),
+    gate: make('gate'),
+    bitfinex: make('bitfinex'),
+    kraken: make('kraken'),
+    krakenfutures: make('krakenfutures'),
+    okx: make('okx'),
   }
   return { default: { ...rest, pro: { ...rest } } }
 })
 
-function adapter(exchangeId: "bitget" | "kraken" | "gate" | "krakenfutures"): CcxtAdapter {
+function adapter(exchangeId: 'bitget' | 'kraken' | 'gate' | 'krakenfutures'): CcxtAdapter {
   return new CcxtAdapter({ exchangeId, httpsProxy: undefined, spotApiUrl: undefined })
 }
 
@@ -159,60 +159,60 @@ function adapter(exchangeId: "bitget" | "kraken" | "gate" | "krakenfutures"): Cc
 // deliberately does not serve.
 function krakenFuturesMarkets(): Record<string, Record<string, unknown>> {
   return {
-    "BTC/USD:USD": {
-      symbol: "BTC/USD:USD",
-      type: "swap",
-      base: "BTC",
-      quote: "USD",
-      settle: "USD",
+    'BTC/USD:USD': {
+      symbol: 'BTC/USD:USD',
+      type: 'swap',
+      base: 'BTC',
+      quote: 'USD',
+      settle: 'USD',
       linear: true,
       active: true,
     },
-    "BTC/USD:USD-260327": {
-      symbol: "BTC/USD:USD-260327",
-      type: "future",
-      base: "BTC",
-      quote: "USD",
-      settle: "USD",
+    'BTC/USD:USD-260327': {
+      symbol: 'BTC/USD:USD-260327',
+      type: 'future',
+      base: 'BTC',
+      quote: 'USD',
+      settle: 'USD',
       linear: true,
       active: true,
     },
-    "BTC/USD:BTC": {
-      symbol: "BTC/USD:BTC",
-      type: "swap",
-      base: "BTC",
-      quote: "USD",
-      settle: "BTC",
+    'BTC/USD:BTC': {
+      symbol: 'BTC/USD:BTC',
+      type: 'swap',
+      base: 'BTC',
+      quote: 'USD',
+      settle: 'BTC',
       linear: false,
       active: true,
     },
   }
 }
 
-describe("CcxtAdapter against the MarketDataAdapter contract", () => {
-  it("searches spot and linear perpetual markets with the exchange as source", async () => {
-    const result = await adapter("bitget").searchSymbols("BTC", 10)
+describe('CcxtAdapter against the MarketDataAdapter contract', () => {
+  it('searches spot and linear perpetual markets with the exchange as source', async () => {
+    const result = await adapter('bitget').searchSymbols('BTC', 10)
 
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.value).toEqual([
-        { symbolId: "BTC/USDT", source: "bitget", label: "BTC / USDT · Spot" },
-        { symbolId: "BTC/USDT:USDT", source: "bitget", label: "BTC / USDT · Perpetual" },
+        { symbolId: 'BTC/USDT', source: 'bitget', label: 'BTC / USDT · Spot' },
+        { symbolId: 'BTC/USDT:USDT', source: 'bitget', label: 'BTC / USDT · Perpetual' },
       ])
     }
   })
 
-  it("matches a separator-free query against unified symbols", async () => {
-    const result = await adapter("bitget").searchSymbols("btcusdt", 10)
+  it('matches a separator-free query against unified symbols', async () => {
+    const result = await adapter('bitget').searchSymbols('btcusdt', 10)
 
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.value.map((hit) => hit.symbolId)).toEqual(["BTC/USDT", "BTC/USDT:USDT"])
+      expect(result.value.map((hit) => hit.symbolId)).toEqual(['BTC/USDT', 'BTC/USDT:USDT'])
     }
   })
 
   it("caps search hits at the caller's limit", async () => {
-    const result = await adapter("bitget").searchSymbols("", 1)
+    const result = await adapter('bitget').searchSymbols('', 1)
 
     expect(result.ok).toBe(true)
     if (result.ok) {
@@ -220,49 +220,49 @@ describe("CcxtAdapter against the MarketDataAdapter contract", () => {
     }
   })
 
-  it("pages forward with `since` when an exchange caps bars per call", async () => {
-    stub.behaviors.set("bitget", {
+  it('pages forward with `since` when an exchange caps bars per call', async () => {
+    stub.behaviors.set('bitget', {
       pageCap: 3,
       hasFunding: true,
       hasWatch: true,
       markets: defaultMarkets(),
     })
 
-    const result = await adapter("bitget").fetchCandles("BTC/USDT", "1h", 10)
+    const result = await adapter('bitget').fetchCandles('BTC/USDT', '1h', 10)
 
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.value).toHaveLength(10)
-      expect(result.value[0]?.source).toBe("bitget")
+      expect(result.value[0]?.source).toBe('bitget')
       const times = result.value.map((candle) => candle.timeMs)
       const ascending = [...times].sort((a, b) => a - b)
       expect(times).toEqual(ascending)
     }
-    stub.behaviors.delete("bitget")
+    stub.behaviors.delete('bitget')
   })
 
-  it("rejects a timeframe the contract does not serve", async () => {
-    const result = await adapter("bitget").fetchCandles("BTC/USDT", "7m", 10)
+  it('rejects a timeframe the contract does not serve', async () => {
+    const result = await adapter('bitget').fetchCandles('BTC/USDT', '7m', 10)
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
-      expect(result.error.message).toContain("7m")
+      expect(result.error.message).toContain('7m')
     }
   })
 
-  it("rejects a symbol the exchange does not list", async () => {
-    const result = await adapter("bitget").fetchCandles("XRP/USDT", "1h", 10)
+  it('rejects a symbol the exchange does not list', async () => {
+    const result = await adapter('bitget').fetchCandles('XRP/USDT', '1h', 10)
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
-      expect(result.error.message).toContain("XRP/USDT")
+      expect(result.error.message).toContain('XRP/USDT')
     }
   })
 
-  it("returns funding points for a perpetual market", async () => {
+  it('returns funding points for a perpetual market', async () => {
     const until = Date.now()
-    const result = await adapter("bitget").fetchFundingHistory(
-      "BTC/USDT:USDT",
+    const result = await adapter('bitget').fetchFundingHistory(
+      'BTC/USDT:USDT',
       until - 86_400_000,
       until,
     )
@@ -274,90 +274,90 @@ describe("CcxtAdapter against the MarketDataAdapter contract", () => {
     }
   })
 
-  it("declares funding unsupported for a spot market instead of returning zeroes", async () => {
-    const result = await adapter("bitget").fetchFundingHistory("BTC/USDT", 0, Date.now())
+  it('declares funding unsupported for a spot market instead of returning zeroes', async () => {
+    const result = await adapter('bitget').fetchFundingHistory('BTC/USDT', 0, Date.now())
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
-      expect(result.error.message).toContain("not supplied")
+      expect(result.error.message).toContain('not supplied')
     }
   })
 
-  it("declares funding unsupported when the exchange has no funding feed", async () => {
-    stub.behaviors.set("gate", {
+  it('declares funding unsupported when the exchange has no funding feed', async () => {
+    stub.behaviors.set('gate', {
       pageCap: 1_000,
       hasFunding: false,
       hasWatch: true,
       markets: defaultMarkets(),
     })
 
-    const result = await adapter("gate").fetchFundingHistory("BTC/USDT:USDT", 0, Date.now())
+    const result = await adapter('gate').fetchFundingHistory('BTC/USDT:USDT', 0, Date.now())
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
-      expect(result.error.message).toContain("not supplied")
+      expect(result.error.message).toContain('not supplied')
     }
-    stub.behaviors.delete("gate")
+    stub.behaviors.delete('gate')
   })
 })
 
-describe("CcxtAdapter for Kraken Futures", () => {
-  it("searches only the linear perpetuals of the futures-only catalogue", async () => {
-    stub.behaviors.set("krakenfutures", {
+describe('CcxtAdapter for Kraken Futures', () => {
+  it('searches only the linear perpetuals of the futures-only catalogue', async () => {
+    stub.behaviors.set('krakenfutures', {
       pageCap: 1_000,
       hasFunding: true,
       hasWatch: false,
       markets: krakenFuturesMarkets(),
     })
 
-    const result = await adapter("krakenfutures").searchSymbols("BTC", 10)
+    const result = await adapter('krakenfutures').searchSymbols('BTC', 10)
 
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.value).toEqual([
-        { symbolId: "BTC/USD:USD", source: "krakenfutures", label: "BTC / USD · Perpetual" },
+        { symbolId: 'BTC/USD:USD', source: 'krakenfutures', label: 'BTC / USD · Perpetual' },
       ])
     }
-    stub.behaviors.delete("krakenfutures")
+    stub.behaviors.delete('krakenfutures')
   })
 
-  it("serves perpetual candles under the krakenfutures source", async () => {
-    stub.behaviors.set("krakenfutures", {
+  it('serves perpetual candles under the krakenfutures source', async () => {
+    stub.behaviors.set('krakenfutures', {
       pageCap: 1_000,
       hasFunding: true,
       hasWatch: false,
       markets: krakenFuturesMarkets(),
     })
 
-    const result = await adapter("krakenfutures").fetchCandles("BTC/USD:USD", "1h", 5)
+    const result = await adapter('krakenfutures').fetchCandles('BTC/USD:USD', '1h', 5)
 
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.value).toHaveLength(5)
-      expect(result.value.every((candle) => candle.source === "krakenfutures")).toBe(true)
+      expect(result.value.every((candle) => candle.source === 'krakenfutures')).toBe(true)
     }
-    stub.behaviors.delete("krakenfutures")
+    stub.behaviors.delete('krakenfutures')
   })
 
-  it("rejects dated futures instead of serving them as perpetuals", async () => {
-    stub.behaviors.set("krakenfutures", {
+  it('rejects dated futures instead of serving them as perpetuals', async () => {
+    stub.behaviors.set('krakenfutures', {
       pageCap: 1_000,
       hasFunding: true,
       hasWatch: false,
       markets: krakenFuturesMarkets(),
     })
 
-    const result = await adapter("krakenfutures").fetchCandles("BTC/USD:USD-260327", "1h", 5)
+    const result = await adapter('krakenfutures').fetchCandles('BTC/USD:USD-260327', '1h', 5)
 
     expect(result.ok).toBe(false)
     if (!result.ok) {
-      expect(result.error.message).toContain("future")
+      expect(result.error.message).toContain('future')
     }
-    stub.behaviors.delete("krakenfutures")
+    stub.behaviors.delete('krakenfutures')
   })
 
-  it("returns funding points for a Kraken Futures perpetual", async () => {
-    stub.behaviors.set("krakenfutures", {
+  it('returns funding points for a Kraken Futures perpetual', async () => {
+    stub.behaviors.set('krakenfutures', {
       pageCap: 1_000,
       hasFunding: true,
       hasWatch: false,
@@ -365,8 +365,8 @@ describe("CcxtAdapter for Kraken Futures", () => {
     })
 
     const until = Date.now()
-    const result = await adapter("krakenfutures").fetchFundingHistory(
-      "BTC/USD:USD",
+    const result = await adapter('krakenfutures').fetchFundingHistory(
+      'BTC/USD:USD',
       until - 86_400_000,
       until,
     )
@@ -375,15 +375,15 @@ describe("CcxtAdapter for Kraken Futures", () => {
     if (result.ok) {
       expect(result.value.length).toBeGreaterThan(0)
     }
-    stub.behaviors.delete("krakenfutures")
+    stub.behaviors.delete('krakenfutures')
   })
 })
 
-describe("ccxtSymbolHits", () => {
-  it("keeps only USD/USDT-quoted spot and linear perpetual markets", () => {
-    const hits = ccxtSymbolHits(defaultMarkets(), "kraken")
+describe('ccxtSymbolHits', () => {
+  it('keeps only USD/USDT-quoted spot and linear perpetual markets', () => {
+    const hits = ccxtSymbolHits(defaultMarkets(), 'kraken')
 
-    expect(hits.map((hit) => hit.symbolId)).toEqual(["BTC/USDT", "BTC/USDT:USDT", "ETH/USD"])
-    expect(hits.every((hit) => hit.source === "kraken")).toBe(true)
+    expect(hits.map((hit) => hit.symbolId)).toEqual(['BTC/USDT', 'BTC/USDT:USDT', 'ETH/USD'])
+    expect(hits.every((hit) => hit.source === 'kraken')).toBe(true)
   })
 })

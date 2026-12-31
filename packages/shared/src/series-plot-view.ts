@@ -1,11 +1,11 @@
-import { type candleSourceSchema } from "./candle.js"
+import { type candleSourceSchema } from './candle-schemas.js'
 import {
   type SeriesPlacement,
   type SeriesLine,
   type SeriesBand,
   type SeriesMarker,
-} from "./results.js"
-import { type z } from "zod"
+} from './results.js'
+import { type z } from 'zod'
 
 export interface SeriesPlotView {
   readonly id: string

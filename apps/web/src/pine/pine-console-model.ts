@@ -1,4 +1,4 @@
-import { type PineConsoleEntry } from "./pine-console-entry.js"
+import { type PineConsoleEntry } from './pine-console-entry.js'
 
 export interface PineConsoleModel {
   readonly entries: readonly PineConsoleEntry[]

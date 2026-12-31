@@ -1,6 +1,6 @@
-import { type PackRecommendation } from "./pack-recommendation.js"
-import { type ScriptCatalogueCategory } from "./script-catalogue.js"
-import { type ScriptKind } from "./script-kind"
+import { type PackRecommendation } from './pack-recommendation.js'
+import { type ScriptCatalogueCategory } from './script-catalogue.js'
+import { type ScriptKind } from './script-kind'
 
 export interface ScriptCatalogueEntry {
   readonly key: string

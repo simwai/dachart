@@ -1,4 +1,4 @@
-import { type PineRunRequest } from "./pine-run-request.js"
+import { type PineRunRequest } from './pine-run-request.js'
 
 /** One debug action: a fresh run-to-point over the same request shape. */
 export interface PineDebugRequest {
@@ -11,7 +11,7 @@ export interface PineDebugRequest {
    * after the continue cursor (`fromBar` / `skipHits`), or to the
    * last bar.
    */
-  readonly mode: "bar" | "breakpoint"
+  readonly mode: 'bar' | 'breakpoint'
   /** 0-based target bar for mode "bar"; ignored otherwise. */
   readonly targetBar?: number
   /** 1-based Pine lines carrying breakpoints. */

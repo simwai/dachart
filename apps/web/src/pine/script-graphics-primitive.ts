@@ -4,9 +4,9 @@ import type {
   ISeriesPrimitive,
   SeriesAttachedParameter,
   Time,
-} from "lightweight-charts"
+} from 'lightweight-charts'
 
-import { FONT_FAMILY_BODY } from "../chart-theme"
+import { FONT_FAMILY_BODY } from '../chart-theme'
 import {
   GLYPH_CIRCLE_RADIUS_PX,
   GLYPH_GAP_PX,
@@ -14,24 +14,24 @@ import {
   GLYPH_WIDTH_PX,
   TAG_GAP_PX,
   labelTopAtAnchor,
-} from "./script-graphics.js"
-import { type GraphicsStore } from "./graphics-store.js"
-import { placeMarkerParts, placeTags } from "./tag-collision.js"
-import { type MarkerParts } from "./marker-parts.js"
-import { type TagBox } from "./tag-box.js"
+} from './script-graphics.js'
+import { type GraphicsStore } from './graphics-store.js'
+import { placeMarkerParts, placeTags } from './tag-collision.js'
+import { type MarkerParts } from './marker-parts.js'
+import { type TagBox } from './tag-box.js'
 
 interface PrimitiveOwner {
   readonly store: GraphicsStore
   chart: IChartApiBase<Time> | undefined
-  series: ISeriesApi<"Candlestick"> | undefined
+  series: ISeriesApi<'Candlestick'> | undefined
   requestUpdate: (() => void) | undefined
 }
 
 class GraphicsRenderer {
   private readonly _owner: PrimitiveOwner
-  private readonly _layer: "bottom" | "top"
+  private readonly _layer: 'bottom' | 'top'
 
-  constructor(owner: PrimitiveOwner, layer: "bottom" | "top") {
+  constructor(owner: PrimitiveOwner, layer: 'bottom' | 'top') {
     this._owner = owner
     this._layer = layer
   }
@@ -91,20 +91,20 @@ class GraphicsRenderer {
         paint: (glyphOffsetPx: number, tagOffsetPx: number, showTag: boolean) => void
       }[] = []
       for (const item of store.items) {
-        if (this._layer === "bottom" && item.kind !== "band" && item.kind !== "fill") {
+        if (this._layer === 'bottom' && item.kind !== 'band' && item.kind !== 'fill') {
           continue
         }
-        if (this._layer === "top" && (item.kind === "band" || item.kind === "fill")) {
+        if (this._layer === 'top' && (item.kind === 'band' || item.kind === 'fill')) {
           continue
         }
-        if (item.kind === "band") {
+        if (item.kind === 'band') {
           const x = toX(item.time)
           if (x === null || x < -50 || x > mediaSize.width + 50) {
             continue
           }
           ctx.fillStyle = item.color
           ctx.fillRect(x - pitch / 2, 0, Math.max(pitch, 1), mediaSize.height)
-        } else if (item.kind === "fill") {
+        } else if (item.kind === 'fill') {
           const x = toX(item.time)
           const y1 = toY(item.price1)
           const y2 = toY(item.price2)
@@ -117,7 +117,7 @@ class GraphicsRenderer {
           ctx.moveTo(x, y1)
           ctx.lineTo(x, y2)
           ctx.stroke()
-        } else if (item.kind === "line") {
+        } else if (item.kind === 'line') {
           const x1 = toX(item.time1)
           const y1 = toY(item.price1)
           const x2 = toX(item.time2)
@@ -141,7 +141,7 @@ class GraphicsRenderer {
           }
           ctx.stroke()
           ctx.setLineDash([])
-        } else if (item.kind === "box") {
+        } else if (item.kind === 'box') {
           const y1 = toY(item.price1)
           const y2 = toY(item.price2)
           if (y1 === null || y2 === null) {
@@ -179,7 +179,7 @@ class GraphicsRenderer {
           ctx.strokeStyle = item.border
           ctx.lineWidth = 1
           ctx.strokeRect(left, top, right - left, height)
-        } else if (item.kind === "label") {
+        } else if (item.kind === 'label') {
           if (item.text.length === 0) {
             continue
           }
@@ -191,9 +191,9 @@ class GraphicsRenderer {
           ctx.font = `${item.sizePx}px ${FONT_FAMILY_BODY}`
           const width = ctx.measureText(item.text).width + 8
           const height = item.sizePx + 6
-          const offsetY = item.style.includes("up")
+          const offsetY = item.style.includes('up')
             ? height / 2 + 4
-            : item.style.includes("down")
+            : item.style.includes('down')
               ? -height / 2 - 4
               : 0
           // Locked to the anchor, painted in place like TradingView:
@@ -212,10 +212,10 @@ class GraphicsRenderer {
           ctx.roundRect(left, top, width, height, 3)
           ctx.fill()
           ctx.fillStyle = item.textColor
-          ctx.textAlign = "center"
-          ctx.textBaseline = "middle"
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
           ctx.fillText(item.text, left + width / 2, top + height / 2 + 0.5)
-        } else if (item.kind === "markerLabel") {
+        } else if (item.kind === 'markerLabel') {
           if (item.text.length === 0) {
             continue
           }
@@ -227,9 +227,9 @@ class GraphicsRenderer {
           const width = ctx.measureText(item.text).width + 8
           const height = item.sizePx + 6
           let centerY: number
-          if (item.placement === "top") {
+          if (item.placement === 'top') {
             centerY = height / 2 + 2
-          } else if (item.placement === "bottom") {
+          } else if (item.placement === 'bottom') {
             centerY = mediaSize.height - height / 2 - 2
           } else {
             if (item.price === undefined) {
@@ -241,9 +241,9 @@ class GraphicsRenderer {
             }
             const gap = item.gapPx ?? 4
             centerY =
-              item.placement === "above"
+              item.placement === 'above'
                 ? y - height / 2 - gap
-                : item.placement === "below"
+                : item.placement === 'below'
                   ? y + height / 2 + gap
                   : y
           }
@@ -260,12 +260,12 @@ class GraphicsRenderer {
               ctx.roundRect(left, placedTop, width, height, 3)
               ctx.fill()
               ctx.fillStyle = item.textColor
-              ctx.textAlign = "center"
-              ctx.textBaseline = "middle"
+              ctx.textAlign = 'center'
+              ctx.textBaseline = 'middle'
               ctx.fillText(item.text, left + width / 2, placedTop + height / 2 + 0.5)
             },
           })
-        } else if (item.kind === "tradeGlyph") {
+        } else if (item.kind === 'tradeGlyph') {
           const x = toX(item.time)
           const y = toY(item.price)
           if (x === null || y === null || x < -60 || x > mediaSize.width + 60) {
@@ -273,13 +273,13 @@ class GraphicsRenderer {
           }
           ctx.fillStyle = item.color
           ctx.beginPath()
-          if (item.shape === "circle") {
+          if (item.shape === 'circle') {
             const centerY =
-              item.placement === "above"
+              item.placement === 'above'
                 ? y - GLYPH_GAP_PX - GLYPH_CIRCLE_RADIUS_PX
                 : y + GLYPH_GAP_PX + GLYPH_CIRCLE_RADIUS_PX
             ctx.arc(x, centerY, GLYPH_CIRCLE_RADIUS_PX, 0, Math.PI * 2)
-          } else if (item.shape === "arrowUp") {
+          } else if (item.shape === 'arrowUp') {
             // The tip points at the anchor, the body floats below it.
             const tipY = y + GLYPH_GAP_PX
             ctx.moveTo(x, tipY)
@@ -294,23 +294,23 @@ class GraphicsRenderer {
             ctx.closePath()
           }
           ctx.fill()
-        } else if (item.kind === "tradeMarker") {
+        } else if (item.kind === 'tradeMarker') {
           const x = toX(item.time)
           const anchorY = toY(item.price)
           if (x === null || anchorY === null || x < plotLeft - 40 || x > plotRight + 40) {
             continue
           }
-          const below = item.placement === "below"
+          const below = item.placement === 'below'
           // Glyph geometry, matching the tradeGlyph shapes: an
           // arrow's tip points at the anchor from its own side (an
           // up arrow floats below it, a down arrow above), a circle
           // floats just off the anchor on its placement side.
           let glyphTop: number
           let glyphHeight: number
-          if (item.shape === "circle") {
+          if (item.shape === 'circle') {
             glyphHeight = GLYPH_CIRCLE_RADIUS_PX * 2
             glyphTop = below ? anchorY + GLYPH_GAP_PX : anchorY - GLYPH_GAP_PX - glyphHeight
-          } else if (item.shape === "arrowUp") {
+          } else if (item.shape === 'arrowUp') {
             glyphHeight = GLYPH_HEIGHT_PX
             glyphTop = anchorY + GLYPH_GAP_PX
           } else {
@@ -376,7 +376,7 @@ class GraphicsRenderer {
               const dy = clampShift + glyphOffsetPx
               ctx.fillStyle = item.color
               ctx.beginPath()
-              if (item.shape === "circle") {
+              if (item.shape === 'circle') {
                 ctx.arc(
                   x,
                   glyphTop + dy + GLYPH_CIRCLE_RADIUS_PX,
@@ -384,7 +384,7 @@ class GraphicsRenderer {
                   0,
                   Math.PI * 2,
                 )
-              } else if (item.shape === "arrowUp") {
+              } else if (item.shape === 'arrowUp') {
                 const tipY = glyphTop + dy
                 ctx.moveTo(x, tipY)
                 ctx.lineTo(x - GLYPH_WIDTH_PX / 2, tipY + GLYPH_HEIGHT_PX)
@@ -405,8 +405,8 @@ class GraphicsRenderer {
                 ctx.roundRect(tagLeft, top, tagWidth, tagHeight, 3)
                 ctx.fill()
                 ctx.fillStyle = item.textColor
-                ctx.textAlign = "center"
-                ctx.textBaseline = "middle"
+                ctx.textAlign = 'center'
+                ctx.textBaseline = 'middle'
                 ctx.fillText(item.text, tagLeft + tagWidth / 2, top + tagHeight / 2 + 0.5)
               }
             },
@@ -445,12 +445,12 @@ class GraphicsRenderer {
           .sort(
             (a, b) => Number(a.job.parts.priority === true) - Number(b.job.parts.priority === true),
           )
-        paintOrder.forEach(({ job, index }) => {
+        for (const { job, index } of paintOrder) {
           const placement = placements[index]
           if (placement) {
             job.paint(placement.glyphOffsetPx, placement.tagOffsetPx, placement.tagVisible)
           }
-        })
+        }
       }
       if (tagJobs.length > 0) {
         const placed = placeTags(
@@ -458,12 +458,12 @@ class GraphicsRenderer {
           mediaSize.height,
           markerBoxes,
         )
-        tagJobs.forEach((job, index) => {
+        for (const [index, job] of tagJobs.entries()) {
           const placement = placed[index]
           if (placement?.visible) {
             job.paint(placement.top)
           }
-        })
+        }
       }
       ctx.restore()
     })
@@ -472,14 +472,14 @@ class GraphicsRenderer {
 
 class GraphicsPaneView {
   private readonly _renderer: GraphicsRenderer
-  private readonly _layer: "bottom" | "top"
+  private readonly _layer: 'bottom' | 'top'
 
-  constructor(owner: PrimitiveOwner, layer: "bottom" | "top") {
+  constructor(owner: PrimitiveOwner, layer: 'bottom' | 'top') {
     this._renderer = new GraphicsRenderer(owner, layer)
     this._layer = layer
   }
 
-  zOrder(): "bottom" | "top" {
+  zOrder(): 'bottom' | 'top' {
     return this._layer
   }
 
@@ -494,17 +494,17 @@ class GraphicsPaneView {
  */
 export class ScriptGraphicsPrimitive implements ISeriesPrimitive {
   private readonly _owner: PrimitiveOwner
-  private readonly _layer: "bottom" | "top"
+  private readonly _layer: 'bottom' | 'top'
   private _paneView: GraphicsPaneView | undefined
 
-  constructor(store: GraphicsStore, layer: "bottom" | "top") {
+  constructor(store: GraphicsStore, layer: 'bottom' | 'top') {
     this._owner = { store, chart: undefined, series: undefined, requestUpdate: undefined }
     this._layer = layer
   }
 
   attached(param: SeriesAttachedParameter<Time>): void {
     this._owner.chart = param.chart
-    this._owner.series = param.series as ISeriesApi<"Candlestick">
+    this._owner.series = param.series as ISeriesApi<'Candlestick'>
     this._owner.requestUpdate = param.requestUpdate
     this._paneView = new GraphicsPaneView(this._owner, this._layer)
   }

@@ -1,4 +1,4 @@
-import { type GraphicsItem } from "./script-graphics.js"
+import { type GraphicsItem } from './script-graphics.js'
 
 export interface GraphicsBuild {
   readonly items: readonly GraphicsItem[]

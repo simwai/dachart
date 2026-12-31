@@ -2,29 +2,26 @@
 // caches the loaded market list on the instance, and those lists are
 // the heavy payload the search path depends on, so recreating the
 // instance per call would refetch them every time.
-import ccxt, { type Exchange, type MarketInterface } from "ccxt"
+import ccxt, { type Exchange, type MarketInterface } from 'ccxt'
 
-import { err, from, ok, type Result } from "super-result"
+import { err, from, ok, type Result } from 'super-result'
 
-import type { FundingRatePoint } from "@dachart/shared/api-types.js"
-import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
+import type { FundingRatePoint } from '@dachart/shared/api-types.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
 
-import {
-  CRYPTO_TIMEFRAMES,
-  timeframeMs,
-  type Candle,
-  type CandleSource,
-} from "@dachart/shared/candle.js"
+import { CRYPTO_TIMEFRAMES, timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { type Candle } from '@dachart/shared/candle.js'
+import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import { withRetries } from "./async-helpers.js"
+import { withRetries } from './async-helpers.js'
 
-import type { MarketDataAdapter } from "./market-data-adapter.js"
+import type { MarketDataAdapter } from './market-data-adapter.js'
 
-import { rankSymbolHits } from "./symbol-matching.js"
+import { rankSymbolHits } from './symbol-matching.js'
 
-import { type CcxtCatalogue } from "./ccxt-catalogue.js"
+import { type CcxtCatalogue } from './ccxt-catalogue.js'
 
-import { type CcxtAdapterConfig } from "./ccxt-adapter-config.js"
+import { type CcxtAdapterConfig } from './ccxt-adapter-config.js'
 
 // Exchange classes are looked up by id on the CCXT module at runtime:
 // the library's own export table is the single source of truth for
@@ -40,7 +37,7 @@ function lookupConstructor(
   exchangeId: string,
 ): ExchangeConstructor | undefined {
   const candidate: unknown = moduleTable[exchangeId]
-  return typeof candidate === "function" ? (candidate as ExchangeConstructor) : undefined
+  return typeof candidate === 'function' ? (candidate as ExchangeConstructor) : undefined
 }
 
 export function ccxtRestConstructor(exchangeId: string): ExchangeConstructor | undefined {
@@ -62,7 +59,7 @@ export function undeclaredTimeframeError(
   timeframe: string,
 ): Error | undefined {
   const declared: unknown = (exchange as { timeframes?: unknown }).timeframes
-  if (declared === null || typeof declared !== "object") {
+  if (declared === null || typeof declared !== 'object') {
     return undefined
   }
   const keys = Object.keys(declared as Record<string, unknown>)
@@ -70,7 +67,7 @@ export function undeclaredTimeframeError(
     return undefined
   }
   return new Error(
-    `${exchangeId} does not serve timeframe ${timeframe} (serves ${keys.join(", ")})`,
+    `${exchangeId} does not serve timeframe ${timeframe} (serves ${keys.join(', ')})`,
   )
 }
 
@@ -126,7 +123,7 @@ export function ccxtRowToCandle(
 
 // The app denominates in USD and USDT only: other quote currencies
 // would flood search with near-duplicate pairs for every base asset.
-const SERVED_QUOTES: readonly string[] = ["USDT", "USD"]
+const SERVED_QUOTES: readonly string[] = ['USDT', 'USD']
 
 export function ccxtSymbolHits(
   markets: Readonly<Record<string, MarketInterface>>,
@@ -134,23 +131,23 @@ export function ccxtSymbolHits(
 ): SymbolHit[] {
   const hits: SymbolHit[] = []
   for (const market of Object.values(markets)) {
-    if (market.active === false || typeof market.symbol !== "string") {
+    if (market.active === false || typeof market.symbol !== 'string') {
       continue
     }
-    if (!SERVED_QUOTES.includes(market.quote ?? "")) {
+    if (!SERVED_QUOTES.includes(market.quote ?? '')) {
       continue
     }
-    if (market.type === "spot") {
+    if (market.type === 'spot') {
       hits.push({
         symbolId: market.symbol,
         source,
-        label: `${market.base ?? ""} / ${market.quote ?? ""} · Spot`,
+        label: `${market.base ?? ''} / ${market.quote ?? ''} · Spot`,
       })
-    } else if (market.type === "swap" && market.linear === true && market.settle === market.quote) {
+    } else if (market.type === 'swap' && market.linear === true && market.settle === market.quote) {
       hits.push({
         symbolId: market.symbol,
         source,
-        label: `${market.base ?? ""} / ${market.quote ?? ""} · Perpetual`,
+        label: `${market.base ?? ''} / ${market.quote ?? ''} · Perpetual`,
       })
     }
   }
@@ -165,7 +162,7 @@ async function withCcxtRetries<T>(
     timeoutMs: CALL_TIMEOUT_MS,
     maxAttempts: MAX_ATTEMPTS,
     retryDelayMs: RETRY_DELAY_MS,
-    timeoutLabel: "ccxt",
+    timeoutLabel: 'ccxt',
     errorLabel: exchangeId,
   })
 }
@@ -249,10 +246,10 @@ export class CcxtAdapter implements MarketDataAdapter {
     if (!market.ok) {
       return market
     }
-    if (market.value.type !== "spot" && market.value.type !== "swap") {
+    if (market.value.type !== 'spot' && market.value.type !== 'swap') {
       return err(
         new Error(
-          `${this._config.exchangeId} serves no candles for market type ${market.value.type ?? "unknown"}`,
+          `${this._config.exchangeId} serves no candles for market type ${market.value.type ?? 'unknown'}`,
         ),
       )
     }
@@ -316,10 +313,10 @@ export class CcxtAdapter implements MarketDataAdapter {
     if (!market.ok) {
       return market
     }
-    if (market.value.type !== "spot" && market.value.type !== "swap") {
+    if (market.value.type !== 'spot' && market.value.type !== 'swap') {
       return err(
         new Error(
-          `${this._config.exchangeId} serves no candles for market type ${market.value.type ?? "unknown"}`,
+          `${this._config.exchangeId} serves no candles for market type ${market.value.type ?? 'unknown'}`,
         ),
       )
     }
@@ -379,7 +376,7 @@ export class CcxtAdapter implements MarketDataAdapter {
     if (!market.ok) {
       return market
     }
-    if (market.value.type !== "swap") {
+    if (market.value.type !== 'swap') {
       return err(
         new Error(
           `funding history is not supplied by ${this._config.exchangeId} for ${symbolId}: not a perpetual market`,
@@ -405,7 +402,7 @@ export class CcxtAdapter implements MarketDataAdapter {
       const rows: FundingRatePoint[] = []
       for (const row of fetched.value) {
         const { timestamp, fundingRate } = row
-        if (typeof timestamp !== "number" || typeof fundingRate !== "number") {
+        if (typeof timestamp !== 'number' || typeof fundingRate !== 'number') {
           continue
         }
         if (timestamp < sinceMs || timestamp > untilMs) {
@@ -453,7 +450,7 @@ export class CcxtAdapter implements MarketDataAdapter {
     // it too, or the watch dies on the unreachable futures list.
     if (this._config.spotApiUrl !== undefined) {
       options.urls = { api: { public: this._config.spotApiUrl } }
-      options.options = { fetchMarkets: { types: ["spot"] } }
+      options.options = { fetchMarkets: { types: ['spot'] } }
     }
     const exchange = new constructor(options)
     const loaded = await from(() => exchange.loadProxyModules())
@@ -545,7 +542,7 @@ export class CcxtAdapter implements MarketDataAdapter {
     }
     if (this._config.spotApiUrl !== undefined) {
       options.urls = { api: { public: this._config.spotApiUrl } }
-      options.options = { fetchMarkets: { types: ["spot"] } }
+      options.options = { fetchMarkets: { types: ['spot'] } }
     }
     const exchange = new constructor(options)
     const loaded = await from(() => exchange.loadProxyModules())

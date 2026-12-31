@@ -1,8 +1,8 @@
-import type { ITimeScaleApi, Time, UTCTimestamp } from "lightweight-charts"
+import type { ITimeScaleApi, Time, UTCTimestamp } from 'lightweight-charts'
 
-import { type VisibleTimeRange } from "./visible-time-range.js"
+import { type VisibleTimeRange } from './visible-time-range.js'
 
-type TimeScaleLike = Pick<ITimeScaleApi<Time>, "getVisibleRange" | "setVisibleRange">
+type TimeScaleLike = Pick<ITimeScaleApi<Time>, 'getVisibleRange' | 'setVisibleRange'>
 
 /** The chart's visible window as epoch seconds, or null before it has one. */
 export function readVisibleTimeRange(timeScale: TimeScaleLike): VisibleTimeRange | null {

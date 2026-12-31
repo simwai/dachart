@@ -1,6 +1,6 @@
-import { type WfoSearch } from "./wfo.js"
+import { type WfoSearch } from './wfo.js'
 
-import { type WfoSearchSpace } from "./wfo-search-space.js"
+import { type WfoSearchSpace } from './wfo-search-space.js'
 
 export interface WfoSearchOptions {
   readonly kind: WfoSearch

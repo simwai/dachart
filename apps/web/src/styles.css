@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* All theme values live in these CSS variables; components never hard-code
    them. The Tailwind theme below maps the same variables so utility classes
@@ -16,8 +16,8 @@
   --color-accent: #9a8ac6;
   --color-accent-ink: #17141f;
   --color-danger: #be6a62;
-  --font-body: "Inter", "Onest", "Roboto", system-ui, sans-serif;
-  --font-mono: "Consolas", "Cascadia Code", "Fira Code", monospace;
+  --font-body: 'Inter', 'Onest', 'Roboto', system-ui, sans-serif;
+  --font-mono: 'Consolas', 'Cascadia Code', 'Fira Code', monospace;
   --radius-card: 10px;
   --spacing-unit: 8px;
   /* Some in-app WebViews draw under the system gesture bar while
@@ -109,8 +109,8 @@ button {
   -webkit-user-select: none;
 }
 
-[role="button"],
-[role="tab"] {
+[role='button'],
+[role='tab'] {
   user-select: none;
   -webkit-user-select: none;
 }
@@ -216,7 +216,7 @@ input {
     overflow-x: clip;
   }
 
-  input:not([type="checkbox"]),
+  input:not([type='checkbox']),
   select {
     min-height: 44px;
   }

@@ -1,15 +1,15 @@
-import { ok, type Result } from "super-result"
-import { describe, expect, it } from "vitest"
+import { ok, type Result } from 'super-result'
+import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from "../packages/shared/src/pine-candle.js"
-import { type PineRunRequest } from "../packages/shared/src/pine-run-request.js"
-import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
-import { runPineScript } from "../packages/shared/src/pine-runner.js"
-import { runWalkForward } from "../apps/web/src/pine/wfo-runner.js"
-import { type WfoExecutor } from "../apps/web/src/pine/wfo-executor.js"
-import { type WfoRunContext } from "../apps/web/src/pine/wfo-run-context.js"
-import type { WfoConfig } from "../packages/shared/src/wfo.js"
-import { type WfoRunRecord } from "../packages/shared/src/wfo-run-record.js"
+import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { runPineScript } from '../packages/shared/src/pine-runner.js'
+import { runWalkForward } from '../apps/web/src/pine/wfo-runner.js'
+import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.js'
+import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.js'
+import type { WfoConfig } from '../packages/shared/src/wfo.js'
+import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.js'
 
 // The engineered leak case (spec §7.3 tests 2 and 3). The price path
 // is three steps: 100 (bars 0–99), 110 (bars 100–249), 130 (bars
@@ -49,13 +49,13 @@ function stepCandles(): PineCandle[] {
 
 function leakConfig(gate: boolean): WfoConfig {
   return {
-    mode: "expanding",
-    cadence: "quarter",
+    mode: 'expanding',
+    cadence: 'quarter',
     minTrainMonths: 6,
     minTrainBars: 100,
-    score: "stern",
+    score: 'stern',
     gate,
-    dimensions: [{ inputId: "len", kind: "int", values: [14] }],
+    dimensions: [{ inputId: 'len', kind: 'int', values: [14] }],
     exclusions: [],
     fixedInputs: [],
     booleanPrePass: [],
@@ -67,16 +67,16 @@ function leakConfig(gate: boolean): WfoConfig {
 function leakContext(gate: boolean): WfoRunContext {
   return {
     source: LEAK_SOURCE,
-    symbol: "BTCUSDT",
-    timeframe: "D",
-    appTimeframe: "1d",
+    symbol: 'BTCUSDT',
+    timeframe: 'D',
+    appTimeframe: '1d',
     candles: stepCandles(),
     baseInputs: { len: 14 },
     properties: {},
     config: leakConfig(gate),
     initialCapital: 10_000,
-    strategyTitle: "WFO Leak Fixture",
-    dataSource: "bybit",
+    strategyTitle: 'WFO Leak Fixture',
+    dataSource: 'bybit',
     poolSize: 1,
   }
 }
@@ -101,7 +101,7 @@ async function runLeak(
   return { record: outcome.value, executor }
 }
 
-describe("no-leak construction (spec §7.3.2)", () => {
+describe('no-leak construction (spec §7.3.2)', () => {
   it("never lets the OOS exit into fold 1's train measurement", async () => {
     const { record, executor } = await runLeak(true)
     // The trade exists in the data: the static full-window run sees
@@ -113,7 +113,7 @@ describe("no-leak construction (spec §7.3.2)", () => {
     // measurement is performed for it at all.
     const fold1 = record.folds[0]
     expect(fold1?.trainScore).toBe(0)
-    expect(fold1?.gate).toBe("blocked")
+    expect(fold1?.gate).toBe('blocked')
     expect(fold1?.oos).toBeNull()
     expect(fold1?.trades).toEqual([])
     // Construction proof: fold 1's only candidate run (one
@@ -137,13 +137,13 @@ describe("no-leak construction (spec §7.3.2)", () => {
   }, 60_000)
 })
 
-describe("gate behaviour (spec §7.3.3)", () => {
-  it("keeps the stitched curve at one point per OOS bar across blocked folds", async () => {
+describe('gate behaviour (spec §7.3.3)', () => {
+  it('keeps the stitched curve at one point per OOS bar across blocked folds', async () => {
     const { record } = await runLeak(true)
     // All three folds are gate-blocked here (STERN needs 20 train
     // trades; this fixture has at most one), and the stitch still
     // carries every OOS bar as a flat segment at the capital level.
-    expect(record.folds.every((fold) => fold.gate === "blocked")).toBe(true)
+    expect(record.folds.every((fold) => fold.gate === 'blocked')).toBe(true)
     expect(record.stitchedEquity).toHaveLength(218)
     expect(record.stitchedEquity.every((point) => point.equity === 10_000)).toBe(true)
   }, 60_000)

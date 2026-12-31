@@ -1,7 +1,7 @@
-import { type PaneStudyInstance } from "@dachart/shared/layout.js"
-import { type SubPaneStack } from "../pine/sub-pane-stack.js"
-import { type StackResizePair } from "./stack-resize-pair.js"
-import { type Ref, type ComputedRef } from "vue"
+import { type PaneStudyInstance } from '@dachart/shared/layout.js'
+import { type SubPaneStack } from '../pine/sub-pane-stack.js'
+import { type StackResizePair } from './stack-resize-pair.js'
+import { type Ref, type ComputedRef } from 'vue'
 
 export interface StackLayout<TInstance extends { study: PaneStudyInstance }> {
   readonly sectionEl: Ref<HTMLElement | undefined>
