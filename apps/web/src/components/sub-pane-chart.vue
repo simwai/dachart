@@ -4,6 +4,7 @@ import {
   PhArrowUp,
   PhEye,
   PhEyeSlash,
+  PhSignOut,
   PhSlidersHorizontal,
   PhTag,
   PhWarning,
@@ -69,6 +70,13 @@ interface Props {
   /** The instance's markers state from its layout entry; the pane
    * does the suppressing, this button only reports the flip. */
   markersHidden?: boolean | undefined
+  /** Whether the long-exit-labels toggle renders at all: the same
+   * strategy-only condition as the markers toggle beside it. */
+  showLongExitLabelsToggle?: boolean | undefined
+  /** The instance's long-exit-labels state from its layout entry;
+   * the pane owns the default (off) and the write, this button only
+   * reports the flip. */
+  longExitLabelsShown?: boolean | undefined
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 150 })
@@ -83,6 +91,7 @@ const emit = defineEmits<{
   settings: []
   toggleHidden: []
   toggleMarkers: []
+  toggleLongExitLabels: []
 }>()
 
 // The legend gesture model: a double tap or a long press on the
@@ -407,6 +416,30 @@ onUnmounted(() => {
         @click="emit('toggleMarkers')"
       >
         <PhTag :size="14" aria-hidden="true" :class="{ 'opacity-40': props.markersHidden }" />
+      </button>
+      <button
+        v-if="props.showLongExitLabelsToggle"
+        type="button"
+        class="legend-btn pointer-events-auto"
+        :data-testid="`study-long-exit-labels-sub-${props.instanceId ?? 'sub'}`"
+        :aria-label="
+          props.longExitLabelsShown
+            ? t('chart.pane.hideLongExitLabels')
+            : t('chart.pane.showLongExitLabels')
+        "
+        :aria-pressed="props.longExitLabelsShown === true"
+        :title="
+          props.longExitLabelsShown
+            ? t('chart.pane.hideLongExitLabels')
+            : t('chart.pane.showLongExitLabels')
+        "
+        @click="emit('toggleLongExitLabels')"
+      >
+        <PhSignOut
+          :size="14"
+          aria-hidden="true"
+          :class="{ 'opacity-40': !props.longExitLabelsShown }"
+        />
       </button>
       <button
         type="button"

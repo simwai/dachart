@@ -52,11 +52,13 @@ describe('markers toggle (chart pane)', () => {
     expect(settings).toContain('hideMarkers: entry.hideMarkers')
   })
 
-  it('keeps no label gate: every entry and exit tag prints unconditionally', () => {
+  it('keeps no blanket label gate: the old all-labels opt-in stays out', () => {
     // The order-labels opt-in used to blank every exit tag unless a
     // study setting was switched on, so a tester jump could land on
-    // an unnamed point. Labels are unconditional now; the string
-    // must not come back in the pane or the marker builder.
+    // an unnamed point. That blanket gate must not come back; the
+    // only label gate since 2026-12-31 is the long-exit one below,
+    // which leaves entries and short exits unconditional and keeps
+    // the jumped-to trade's entry tag as its name.
     expect(CHART_PANE).not.toContain('showOrderLabels')
     expect(CHART_PANE).not.toContain('showExitLabels')
   })
@@ -85,5 +87,61 @@ describe('markers toggle (sub-pane)', () => {
 describe('markers toggle (layout entry)', () => {
   it('stores the choice as an optional flag that defaults to visible', () => {
     expect(LAYOUT).toContain('hideMarkers: z.boolean().optional()')
+  })
+})
+
+// Simon's long-exit-labels default (2026-12-31): the "Close Long
+// (…)" tags above the bars are the chart's busiest text, so they
+// start off and the legend carries an opt-in toggle beside the
+// markers toggle. The glyphs stay, and so do the entry tags and the
+// short-exit tags; only this one tag family is gated, and the
+// choice persists in the layout entry like its neighbours.
+
+describe('long-exit labels toggle (chart pane)', () => {
+  it('renders an exit toggle beside the markers toggle, strategies only', () => {
+    expect(CHART_PANE).toContain('study-long-exit-labels-main-')
+    expect(CHART_PANE).toContain(':aria-pressed="isLongExitLabelsShown(inst)"')
+    expect(CHART_PANE).toContain('inst.study.showLongExitLabels === true')
+  })
+
+  it('writes the opt-in into the layout entry, so it persists with the instance', () => {
+    expect(CHART_PANE).toContain('showLongExitLabels: entry.showLongExitLabels !== true')
+    expect(CHART_PANE).toContain('onToggleLongExitLabels(instanceKey(inst.study))')
+  })
+
+  it('hands the opt-in to the marker builder for every instance', () => {
+    expect(CHART_PANE).toContain('showLongExitLabels: isLongExitLabelsShown(inst)')
+  })
+
+  it("carries the opt-in over a settings re-run's rebuilt entry", () => {
+    const settings = readFileSync(
+      join(process.cwd(), 'apps/web/src/composables/use-study-settings.ts'),
+      'utf8',
+    )
+    expect(settings).toContain('entry.showLongExitLabels !== undefined')
+    expect(settings).toContain('showLongExitLabels: entry.showLongExitLabels')
+  })
+})
+
+describe('long-exit labels toggle (sub-pane)', () => {
+  it('renders the exit toggle beside the markers toggle and emits the flip', () => {
+    expect(SUB_PANE).toContain('study-long-exit-labels-sub-')
+    expect(SUB_PANE).toContain('toggleLongExitLabels')
+    expect(SUB_PANE).toContain('@click="emit(\'toggleLongExitLabels\')"')
+    expect(SUB_PANE).toContain('props.showLongExitLabelsToggle')
+  })
+
+  it('is wired to the same layout write in the chart pane', () => {
+    expect(CHART_PANE).toContain(
+      '@toggle-long-exit-labels="onToggleLongExitLabels(instanceKey(inst.study))"',
+    )
+    expect(CHART_PANE).toContain(':long-exit-labels-shown="isLongExitLabelsShown(inst)"')
+    expect(CHART_PANE).toContain(':show-long-exit-labels-toggle="hasTradeMarkers(inst)"')
+  })
+})
+
+describe('long-exit labels toggle (layout entry)', () => {
+  it('stores the opt-in as an optional flag on the instance', () => {
+    expect(LAYOUT).toContain('showLongExitLabels: z.boolean().optional()')
   })
 })

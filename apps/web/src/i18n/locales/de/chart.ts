@@ -67,6 +67,8 @@ export default {
     showStudy: 'Studie einblenden',
     hideMarkers: 'Trade-Marker ausblenden',
     showMarkers: 'Trade-Marker einblenden',
+    hideLongExitLabels: 'Long-Exit-Labels ausblenden',
+    showLongExitLabels: 'Long-Exit-Labels einblenden',
     studySettings: 'Studien-Einstellungen',
     removeStudy: 'Studie entfernen',
     studyFallback: 'Studie',

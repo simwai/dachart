@@ -87,7 +87,7 @@ describe('buildTradeMarkers', () => {
     })
   })
 
-  it("marks a long exit as a mint circle above its bar's high, on the side opposite its entry, naming the close and its P&L", () => {
+  it("marks a long exit as a mint circle above its bar's high, on the side opposite its entry, with its glyph untagged by default", () => {
     const [, exit] = buildTradeMarkers(result([trade({ pnl: 25.5 })]), {
       candles: CANDLES,
     })
@@ -97,24 +97,51 @@ describe('buildTradeMarkers', () => {
       placement: 'above',
       shape: 'circle',
       color: '#abedc6',
-      text: 'Close Long (+25.50)',
+      text: '',
     })
+  })
+
+  it('names the long exit again, with the close and its P&L, when the instance opts its labels in', () => {
+    const [, exit] = buildTradeMarkers(result([trade({ pnl: 25.5 })]), {
+      candles: CANDLES,
+      showLongExitLabels: true,
+    })
+    expect(exit).toMatchObject({ shape: 'circle', text: 'Close Long (+25.50)' })
   })
 
   it('uses the exit id when the strategy names one, and signs a losing P&L', () => {
     const [, exit] = buildTradeMarkers(result([trade({ exitId: 'Stop Loss', pnl: -40 })]), {
       candles: CANDLES,
+      showLongExitLabels: true,
     })
     expect(exit).toMatchObject({ shape: 'circle', text: 'Stop Loss (-40.00)' })
   })
 
-  it('names every exit by default: no trade point is left without its tag', () => {
+  it('leaves the long exit untagged by default, while its entry keeps its tag', () => {
     const [entry, exit] = buildTradeMarkers(result([trade({ entryId: 'Breakout', pnl: 25.5 })]), {
       candles: CANDLES,
     })
     expect(entry?.text).toBe('Breakout')
-    expect(exit?.text).toBe('Close Long (+25.50)')
+    expect(exit?.text).toBe('')
     expect(exit?.shape).toBe('circle')
+  })
+
+  it('keeps the short exit tag by default in the same run whose long exit is untagged', () => {
+    const markers = buildTradeMarkers(
+      result([
+        trade({ id: 'long-1', pnl: 25.5 }),
+        trade({
+          id: 'short-1',
+          direction: 'short',
+          entryTimeMs: 2_000,
+          exitTimeMs: 3_000,
+          pnl: -5,
+        }),
+      ]),
+      { candles: CANDLES },
+    )
+    const exits = markers.filter((marker) => marker.shape === 'circle')
+    expect(exits.map((marker) => marker.text)).toEqual(['', 'Close Short (-5.00)'])
   })
 
   it("compacts the engine's verbose close name", () => {
@@ -194,7 +221,7 @@ describe('buildTradeMarkers', () => {
       shape: 'circle',
       placement: 'above',
       anchorPrice: 118,
-      text: 'Close Long (+10.00)',
+      text: '',
     })
     expect(entry).toMatchObject({
       shape: 'arrowDown',
@@ -217,9 +244,28 @@ describe('buildTradeMarkers', () => {
         pnl: index - 200,
       }),
     )
-    const markers = buildTradeMarkers(result(trades, { size: 1, avgPrice: 100, entryTimeMs: 1 }))
+    const markers = buildTradeMarkers(result(trades, { size: 1, avgPrice: 100, entryTimeMs: 1 }), {
+      showLongExitLabels: true,
+    })
     expect(markers).toHaveLength(400 * 2 + 1)
     expect(markers.every((marker) => marker.text.length > 0)).toBe(true)
+  })
+
+  it('caps nothing by default either: a several-hundred-trade run still marks every long exit glyph, only untagged', () => {
+    const trades: PineTradeView[] = Array.from({ length: 400 }, (_, index) =>
+      trade({
+        id: `t-${index}`,
+        direction: 'long',
+        entryTimeMs: (index * 2 + 1) * 1_000,
+        exitTimeMs: (index * 2 + 2) * 1_000,
+        pnl: index - 200,
+      }),
+    )
+    const markers = buildTradeMarkers(result(trades))
+    expect(markers).toHaveLength(400 * 2)
+    const exits = markers.filter((marker) => marker.shape === 'circle')
+    expect(exits).toHaveLength(400)
+    expect(exits.every((marker) => marker.text === '')).toBe(true)
   })
 
   it('drops the entry tag when the script names the entry with its own label', () => {

@@ -15,6 +15,7 @@ import {
   PhEyeSlash,
   PhMagnifyingGlass,
   PhPencilSimple,
+  PhSignOut,
   PhSlidersHorizontal,
   PhTag,
   PhWarning,
@@ -291,6 +292,26 @@ function onToggleStudyMarkers(instanceId: string): void {
     studies: _studies.value.map((entry) =>
       instanceKey(entry) === instanceId
         ? { ...entry, id: instanceId, hideMarkers: entry.hideMarkers !== true }
+        : { ...entry },
+    ),
+  })
+}
+
+function isLongExitLabelsShown(inst: RenderedStudy): boolean {
+  return inst.study.showLongExitLabels === true
+}
+
+// The long-exit tags are the one tag family that starts off
+// (Simon's call, 2026-12-31): they sit above the bars in a row and
+// bury the plots on a busy chart. The toggle beside the markers
+// toggle writes the opt-in straight into the layout entry, like its
+// neighbours: the choice persists with the instance, needs no
+// re-run, and brings the tags back exactly as they were.
+function onToggleLongExitLabels(instanceId: string): void {
+  layout.updatePane(props.index, {
+    studies: _studies.value.map((entry) =>
+      instanceKey(entry) === instanceId
+        ? { ...entry, id: instanceId, showLongExitLabels: entry.showLongExitLabels !== true }
         : { ...entry },
     ),
   })
@@ -636,6 +657,7 @@ const _tradeMarkers = computed(() =>
         : inst.result
     return buildTradeMarkers(ranged, {
       candles: inst.candles,
+      showLongExitLabels: isLongExitLabelsShown(inst),
     })
   }),
 )
@@ -1190,6 +1212,30 @@ function onIndicatorsOpenEditor(): void {
                   />
                 </button>
                 <button
+                  v-if="hasTradeMarkers(inst)"
+                  type="button"
+                  class="study-long-exit-labels-btn pointer-events-auto shrink-0"
+                  :data-testid="`study-long-exit-labels-main-${instanceKey(inst.study)}`"
+                  :aria-label="
+                    isLongExitLabelsShown(inst)
+                      ? t('chart.pane.hideLongExitLabels')
+                      : t('chart.pane.showLongExitLabels')
+                  "
+                  :aria-pressed="isLongExitLabelsShown(inst)"
+                  :title="
+                    isLongExitLabelsShown(inst)
+                      ? t('chart.pane.hideLongExitLabels')
+                      : t('chart.pane.showLongExitLabels')
+                  "
+                  @click="onToggleLongExitLabels(instanceKey(inst.study))"
+                >
+                  <PhSignOut
+                    :size="14"
+                    aria-hidden="true"
+                    :class="{ 'opacity-40': !isLongExitLabelsShown(inst) }"
+                  />
+                </button>
+                <button
                   type="button"
                   class="study-settings-btn pointer-events-auto shrink-0"
                   data-testid="study-settings-main"
@@ -1346,8 +1392,11 @@ function onIndicatorsOpenEditor(): void {
           :hidden="isEyeHidden(inst)"
           :markers-hidden="isMarkersHidden(inst)"
           :show-markers-toggle="hasTradeMarkers(inst)"
+          :long-exit-labels-shown="isLongExitLabelsShown(inst)"
+          :show-long-exit-labels-toggle="hasTradeMarkers(inst)"
           @toggle-hidden="onToggleStudyHidden(instanceKey(inst.study))"
           @toggle-markers="onToggleStudyMarkers(instanceKey(inst.study))"
+          @toggle-long-exit-labels="onToggleLongExitLabels(instanceKey(inst.study))"
           @range-change="onSubRange(instanceKey(inst.study), $event)"
           @move-up="moveStackKey(instanceKey(inst.study), -1)"
           @move-down="moveStackKey(instanceKey(inst.study), 1)"

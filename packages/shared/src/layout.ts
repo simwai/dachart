@@ -71,6 +71,14 @@ export const paneStudyInstanceSchema = paneStudySchema.extend({
   // explicit true hides, so layouts written before the toggle
   // existed load with their markers showing.
   hideMarkers: z.boolean().optional(),
+  // The long-exit tags on this strategy instance's markers ("Close
+  // Long (…)" above the bars). They are the chart's busiest text, so
+  // they are off unless the reader turns them on (Simon's call,
+  // 2026-12-31) — the opposite default of hideMarkers above: absence
+  // means OFF, and only an explicit true shows them. The long-exit
+  // glyphs themselves, the entry tags and the short-exit tags are
+  // unaffected; this flag governs the one tag family only.
+  showLongExitLabels: z.boolean().optional(),
   // The Strategy Tester window this instance is measured over. It
   // lives on the instance because it is a property of how this
   // strategy is read, not of the pane; absent means the full range.
