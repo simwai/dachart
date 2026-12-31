@@ -59,10 +59,10 @@ function onBlur(): void {
 </script>
 
 <template>
-  <div class="relative w-44 shrink-0 max-[768px]:w-full">
+  <div class="relative w-36 shrink-0">
     <input
       type="text"
-      class="w-full rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg"
+      class="h-8 w-full rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg"
       :value="shownText()"
       :placeholder="props.placeholder"
       :disabled="props.disabled"

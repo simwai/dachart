@@ -794,11 +794,11 @@ async function executeJob(
         await deleteWfoJob(job.jobId)
       }
       _jobs.value = await listWfoJobs()
-      // The runner's own cancelled verdict counts beside the
-      // flag: a cancel landing at the finish boundary settles
-      // the run as cancelled from inside the runner, and the
-      // settle here reads that outcome the same way whichever
-      // step noticed first.
+      // The runner's own cancelled verdict counts beside the flag:
+      // a cancel landing at the finish boundary settles the run as
+      // cancelled from inside the runner, and the settle here must
+      // read that outcome the same way whichever step noticed
+      // first (the production line's reading, kept in the merge).
       const wasCancelled = _cancelFlag.cancelled || outcome.error.kind === 'cancelled'
       if (!wasCancelled) {
         _runError.value =

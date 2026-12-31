@@ -220,4 +220,13 @@ input {
   select {
     min-height: 44px;
   }
+
+  /* The script-input rows are a compact TradingView-style form
+     (32px controls, label left / control right) at every width;
+     the touch floor above would inflate them back into the huge
+     full-width fields it produced in the study settings sheet. */
+  [data-testid='script-inputs'] input:not([type='checkbox']),
+  [data-testid='script-inputs'] select {
+    min-height: 32px;
+  }
 }

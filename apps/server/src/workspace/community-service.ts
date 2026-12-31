@@ -261,6 +261,15 @@ export class CommunityService {
     if (row === null || (row.hidden === 1 && row.userId !== callerId)) {
       return err(notFound())
     }
+    // A public read of the page counts as a view — except the
+    // author's own reads, which include the internal detail calls
+    // after publish, edit and update (they pass the author's id), so
+    // working on your own publication never inflates its count.
+    let views = row.views
+    if (callerId !== row.userId) {
+      await this._publications().increment({ id: publicationId }, 'views', 1)
+      views += 1
+    }
     const summaries = await this._summaries([row], callerId)
     const summary = summaries[0]
     if (summary === undefined) {
@@ -274,12 +283,30 @@ export class CommunityService {
       ...summary,
       scriptId: row.scriptId,
       source: row.source,
+      views,
       versions: versionRows.map((version) => ({
         id: version.id,
         note: version.note,
         createdAt: version.createdAt,
       })),
     })
+  }
+
+  /** The caller's own publication of one of their scripts, if one
+   * exists: how the editor learns whether the script on screen is
+   * already published (and so offers an update instead of a second
+   * publication). Only the owner's own row can match — the lookup is
+   * scoped by user id, never a window into other authors' scripts. */
+  async publicationForScript(
+    userId: number,
+    scriptId: number,
+  ): Promise<PublicationRecord | undefined> {
+    const row = await this._publications().findOne({ where: { scriptId, userId } })
+    if (row === null) {
+      return undefined
+    }
+    const detail = await this.detail(row.id, userId)
+    return detail.ok ? detail.value : undefined
   }
 
   async profile(

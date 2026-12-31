@@ -230,6 +230,38 @@ describe('runner integration', () => {
     expect(result.inputs[2]?.confirm).toBe(true)
   })
 
+  it('untyped v4 input() with a boolean defval surfaces as a bool view, not a 0/1 float', () => {
+    // The Pivot Point SuperTrend free-pack script declares its
+    // Show-* toggles exactly like this; the engine reports them as
+    // type "float" with a boolean default, and the settings sheet
+    // rendered a 0/1 number field until toInputView trusted the
+    // value's own type.
+    const result = runPineScript({
+      protocolVersion: PINE_PROTOCOL_VERSION,
+      source:
+        '//@version=4\nstrategy("t")\nshowx = input(defval = false, title = "Show X")\nshowy = input(defval = true, title = "Show Y")\nlen = input(defval = 2, title = "Len", minval = 1)\nplot(showx or showy ? close : len)\n',
+      symbol: 'BTCUSDT',
+      timeframe: '60',
+      candles: RUN_CANDLES,
+      inputs: {},
+    })
+    expect(result.errors).toEqual([])
+    expect(result.inputs[0]).toMatchObject({
+      title: 'Show X',
+      type: 'bool',
+      defaultValue: false,
+      currentValue: false,
+    })
+    expect(result.inputs[1]).toMatchObject({
+      title: 'Show Y',
+      type: 'bool',
+      defaultValue: true,
+      currentValue: true,
+    })
+    expect(result.inputs[2]).toMatchObject({ title: 'Len', defaultValue: 2 })
+    expect(result.inputs[2]?.type).not.toBe('bool')
+  })
+
   it('B2: the drawings slice keeps the newest objects', () => {
     // 300 lines + 300 labels interleaved on the last bar: the
     // engine's own per-kind caps (500 each) let all 600 through, so

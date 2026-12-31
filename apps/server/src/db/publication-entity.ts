@@ -54,6 +54,13 @@ export class PublicationEntity {
   @Column({ type: 'integer', name: 'hidden' })
   hidden!: number
 
+  /** Public page views of the script page. Unlike boosts and
+   * comments this count is stored, not derived — a view is an event
+   * with no row of its own, so the counter is the record. Only the
+   * public detail read increments it, and never for the author. */
+  @Column({ type: 'integer', name: 'views', default: 0 })
+  views!: number
+
   @Column({ type: 'text', name: 'published_at' })
   publishedAt!: string
 
