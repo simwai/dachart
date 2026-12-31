@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { pineTradeViewSchema, type PineInputValue } from './pine.js'
+import { pineCandleSchema, pineTradeViewSchema, type PineInputValue } from './pine.js'
 
 import { type PineCandle } from './pine-candle.js'
 
@@ -790,6 +790,125 @@ export const wfoRunRecordSchema = z.object({
    * for that run is exhaustive grid, not the requested sampler. */
   exhaustive: z.boolean().optional(),
 })
+
+const wfoCandidateSchema = z.object({
+  varied: z.record(z.string(), pineInputValueSchema),
+  inputs: z.record(z.string(), pineInputValueSchema),
+  tuple: z.array(z.number()),
+})
+
+const wfoScoredCandidateSchema = z.object({
+  candidate: wfoCandidateSchema,
+  // An unscored candidate (undefined Calmar, errored run) is null in
+  // storage; the runner maps it back to undefined on resume.
+  score: z.number().nullable(),
+  closedTrades: z.number(),
+  errored: z.boolean(),
+})
+
+const wfoStitchSegmentSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('measured'),
+    equity: z.array(pineEquityPointSchema),
+    startMs: z.number(),
+    endExclusiveMs: z.number(),
+    barTimes: z.array(z.number()),
+  }),
+  z.object({ kind: z.literal('flat'), barTimes: z.array(z.number()) }),
+])
+
+/** The checkpoint schema: a job's resumable state comes back out of
+ * IndexedDB, where an interrupted write may have left a partial
+ * shape, so reads validate and drop what does not parse. */
+export const wfoJobCheckpointSchema = z.object({
+  probeMs: z.number().nullable(),
+  staticResult: wfoMetricsSummarySchema.nullable(),
+  staticTrades: z.number(),
+  evaluationsDone: z.number(),
+  folds: z.array(wfoFoldRecordSchema),
+  segments: z.array(wfoStitchSegmentSchema),
+  currentFoldIndex: z.number(),
+  currentFoldStage: z.enum(['evaluating', 'evaluated']),
+  currentFoldScored: z.array(wfoScoredCandidateSchema),
+  currentFoldExhaustive: z.boolean(),
+  runExhaustive: z.boolean(),
+})
+
+export const wfoJobContextSchema = z.object({
+  instanceKey: z.string(),
+  source: z.string(),
+  symbol: z.string(),
+  timeframe: z.string(),
+  appTimeframe: z.string(),
+  baseInputs: z.record(z.string(), pineInputValueSchema),
+  properties: z.record(z.string(), pineInputValueSchema),
+  config: wfoConfigSchema,
+  initialCapital: z.number(),
+  strategyTitle: z.string(),
+  dataSource: z.string(),
+  poolSize: z.number(),
+  dataStartMs: z.number(),
+  dataEndMs: z.number(),
+  barCount: z.number(),
+})
+
+/** The stored-job schema, validated on read like the run record's:
+ * a job that does not parse is dropped, never resumed. */
+export const wfoJobRecordSchema = z.object({
+  jobId: z.string(),
+  configHash: z.string(),
+  status: z.enum(['running', 'paused', 'cancelled']),
+  createdAtMs: z.number(),
+  updatedAtMs: z.number(),
+  context: wfoJobContextSchema,
+  candles: z.array(pineCandleSchema),
+})
+
+export const wfoJobProgressSchema = z.object({
+  jobId: z.string(),
+  updatedAtMs: z.number(),
+  elapsedMs: z.number(),
+  foldsCompleted: z.number(),
+  foldsTotal: z.number(),
+  candidatesCompleted: z.number(),
+  candidatesTotal: z.number(),
+  bestScore: z.number().nullable(),
+  checkpoint: wfoJobCheckpointSchema,
+})
+
+/**
+ * The scored candidate as storage carries it: `score: undefined`
+ * (an unscored or errored candidate) is null in the checkpoint,
+ * because undefined does not survive a storage round trip. These
+ * two mappers are the only place that translation happens.
+ */
+export function toStoredScoredCandidate(entry: WfoScoredCandidate): {
+  candidate: WfoCandidate
+  score: number | null
+  closedTrades: number
+  errored: boolean
+} {
+  return {
+    candidate: entry.candidate,
+    score: entry.score ?? null,
+    closedTrades: entry.closedTrades,
+    errored: entry.errored,
+  }
+}
+
+export function fromStoredScoredCandidate(stored: {
+  candidate: WfoCandidate
+  score: number | null
+  closedTrades: number
+  errored: boolean
+}): WfoScoredCandidate {
+  return {
+    candidate: stored.candidate,
+    score: stored.score ?? undefined,
+    closedTrades: stored.closedTrades,
+    errored: stored.errored,
+  }
+}
 
 /** Per-dimension winner distribution across the measured folds. */
 export function winnerDistribution(

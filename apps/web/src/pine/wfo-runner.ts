@@ -52,7 +52,13 @@ import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.js
 
 import { type WfoSpaceAudit } from '@dachart/shared/wfo-space-audit.js'
 
+import { type WfoJobCheckpoint } from '@dachart/shared/wfo-job-checkpoint.js'
+
+import { type WfoMetricsSummary } from '@dachart/shared/wfo-metrics-summary.js'
+
 import { type WfoRunContext } from './wfo-run-context.js'
+
+import { type WfoDurability } from './wfo-durability.js'
 
 import { type WfoRunHooks } from './wfo-run-hooks.js'
 
@@ -157,6 +163,44 @@ interface FoldEvaluation {
   readonly curve: readonly (number | null)[]
   readonly exhaustive: boolean
   readonly aborted: boolean
+  /** A pause request landed: the scored set is complete and
+   * checkpointed as far as it goes, and the search can continue
+   * from it exactly (grid: the unscored rest; sampled: replay). */
+  readonly paused: boolean
+}
+
+/** A run's outcome beside the record-or-error pair: a paused run
+ * produced no record, only the checkpoint it holds at. */
+export type WfoRunOutcome =
+  | Result<WfoRunRecord, WfoRunError>
+  | { readonly kind: 'paused'; readonly checkpoint: WfoJobCheckpoint }
+
+function candidateKey(candidate: WfoCandidate): string {
+  return candidate.tuple.join(',')
+}
+
+/** The best-so-far curve of a scored set, rebuilt the way the
+ * evaluation built it live: enumeration order for a grid (its
+ * completion order is timing noise), proposal order for a sampled
+ * search (its curve is the proposal sequence's property). A
+ * resumed fold rebuilds its curve from the checkpoint with this,
+ * so the rebuilt curve is the live one by construction. */
+function curveFromScored(
+  scored: readonly WfoScoredCandidate[],
+  enumerationOrder: boolean,
+): (number | null)[] {
+  const ordered = enumerationOrder
+    ? [...scored].sort((a, b) => compareTuples(a.candidate.tuple, b.candidate.tuple))
+    : scored
+  const curve: (number | null)[] = []
+  let best: number | undefined
+  for (const entry of ordered) {
+    if (entry.score !== undefined && (best === undefined || entry.score > best)) {
+      best = entry.score
+    }
+    curve.push(best ?? null)
+  }
+  return curve
 }
 
 /**
@@ -166,6 +210,19 @@ interface FoldEvaluation {
  * time, because each proposal is conditioned on the scores before
  * it — that conditioning is the entire point of the sampler, and
  * it is why sampled folds cannot use the parallel path.
+ *
+ * `resumeScored` is a checkpoint's scored set for this fold: a
+ * grid evaluates only the candidates it does not carry, and a
+ * sampled search replays its observations into a fresh searcher
+ * built from the same seed — the searcher is a pure function of
+ * (seed, observations in order), so the replay rebuilds the
+ * identical proposal state and the next proposal is the one the
+ * uninterrupted run would have made. A sequence that does not
+ * replay (the search changed between builds) restarts the fold's
+ * search from scratch rather than continue from an unprovable
+ * state; finished folds are never touched by a restart.
+ * `onScored` fires as each NEW candidate is scored, in the order
+ * the fold's scored list grows; replayed entries do not fire it.
  */
 async function evaluateFold(
   ctx: WfoRunContext,
@@ -181,8 +238,15 @@ async function evaluateFold(
     best: number | undefined,
     bestClosedTrades: number | undefined,
   ) => void,
+  resumeScored: readonly WfoScoredCandidate[] = [],
+  onScored: (entry: WfoScoredCandidate) => void = () => {},
+  pauseRequested: () => boolean = () => false,
   hooks?: WfoRunHooks,
 ): Promise<FoldEvaluation> {
+  // Starts empty: the sampled path's replay records the stored
+  // entries through record() like any new score, and the grid
+  // path seeds its resumed entries explicitly below. Seeding here
+  // as well would count every replayed entry twice.
   const scored: WfoScoredCandidate[] = []
   const curve: (number | null)[] = []
   let best: number | undefined
@@ -205,27 +269,41 @@ async function evaluateFold(
     return { candidate, score, closedTrades, errored: false }
   }
   if (axes.search === 'grid') {
-    await Promise.all(
-      candidates.map(async (candidate) => {
-        hooks?.onTrialStart?.(foldIndex, candidate)
-        const entry = await runCandidate(candidate)
-        scored.push(entry)
-        hooks?.onCandidateScored?.(foldIndex, entry)
-      }),
-    )
+    scored.push(...resumeScored)
+    const resumed = new Set(resumeScored.map((entry) => candidateKey(entry.candidate)))
+    const missing = candidates.filter((candidate) => !resumed.has(candidateKey(candidate)))
+    // The space runs in batches so a pause request has boundaries
+    // inside a grid fold too: a batch in flight finishes and is
+    // checkpointed, then the fold holds with the rest unscored.
+    // Batching changes nothing about the result — a grid fold's
+    // outcome is a property of the scored set, not of timing.
+    const BATCH = 16
+    let paused = false
+    for (let start = 0; start < missing.length; start += BATCH) {
+      if (start > 0 && pauseRequested()) {
+        paused = true
+        break
+      }
+      await Promise.all(
+        missing.slice(start, start + BATCH).map(async (candidate) => {
+          hooks?.onTrialStart?.(foldIndex, candidate)
+          const entry = await runCandidate(candidate)
+          scored.push(entry)
+          onScored(entry)
+          hooks?.onCandidateScored?.(foldIndex, entry)
+        }),
+      )
+    }
     // The curve reads in enumeration order, not completion order:
     // convergence is a property of the proposal sequence, and the
     // pool's finish order is timing noise.
-    let gridBest: number | undefined
-    for (const entry of [...scored].sort((a, b) =>
-      compareTuples(a.candidate.tuple, b.candidate.tuple),
-    )) {
-      if (entry.score !== undefined && (gridBest === undefined || entry.score > gridBest)) {
-        gridBest = entry.score
-      }
-      curve.push(gridBest ?? null)
+    return {
+      scored,
+      curve: curveFromScored(scored, true),
+      exhaustive: true,
+      aborted: false,
+      paused,
     }
-    return { scored, curve, exhaustive: true, aborted: false }
   }
   const searcher = createWfoSearcher({
     kind: axes.search,
@@ -237,10 +315,45 @@ async function evaluateFold(
     budget: axes.budget,
     seed: foldSeed(axes.seed, foldIndex),
   })
+  // Replay before any new proposal: record() rebuilds the scored
+  // list, the curve and the best in stored order while observe()
+  // rebuilds the searcher's conditioned state.
+  for (const stored of resumeScored) {
+    const proposed = searcher.next()
+    if (proposed === undefined || candidateKey(proposed) !== candidateKey(stored.candidate)) {
+      return evaluateFold(
+        ctx,
+        executor,
+        trainCandles,
+        axes,
+        foldIndex,
+        candidates,
+        cancel,
+        noteEvaluation,
+        noteTrial,
+        [],
+        onScored,
+        pauseRequested,
+        hooks,
+      )
+    }
+    record(stored)
+    searcher.observe(stored.candidate, stored.score, stored.closedTrades)
+    noteTrial(scored.length, best, bestClosedTrades)
+  }
   let aborted = false
+  let paused = false
   for (;;) {
     if (cancel.cancelled) {
       aborted = true
+      break
+    }
+    // The pause boundary: the previous evaluation is recorded,
+    // observed and checkpointed, so holding here loses nothing
+    // and the replay on resume proposes the identical next
+    // candidate this loop was about to draw.
+    if (pauseRequested()) {
+      paused = true
       break
     }
     const candidate = searcher.next()
@@ -256,9 +369,10 @@ async function evaluateFold(
     record(entry)
     searcher.observe(candidate, entry.score, entry.closedTrades)
     noteTrial(scored.length, best, bestClosedTrades)
+    onScored(entry)
     hooks?.onCandidateScored?.(foldIndex, entry)
   }
-  return { scored, curve, exhaustive: searcher.exhaustive, aborted }
+  return { scored, curve, exhaustive: searcher.exhaustive, aborted, paused }
 }
 
 export async function runWalkForward(
@@ -267,8 +381,11 @@ export async function runWalkForward(
   onProgress: (progress: WfoProgress) => void,
   cancel: WfoCancelFlag,
   hooks?: WfoRunHooks,
-): Promise<Result<WfoRunRecord, WfoRunError>> {
+  durability?: WfoDurability,
+): Promise<WfoRunOutcome> {
   const startedAt = Date.now()
+  const elapsedBaseMs = durability?.elapsedBaseMs ?? 0
+  const resume = durability?.resume
   const { config, candles } = ctx
   const axes = resolveWfoAxes(config)
   const built = buildFolds(candles, config.cadence, config.minTrainMonths)
@@ -301,7 +418,7 @@ export async function runWalkForward(
     bestScore?: number,
     bestClosedTrades?: number,
   ): void => {
-    const elapsedMs = Date.now() - startedAt
+    const elapsedMs = elapsedBaseMs + (Date.now() - startedAt)
     onProgress({
       phase,
       foldsCompleted,
@@ -320,48 +437,124 @@ export async function runWalkForward(
     })
   }
 
-  // The probe times the defaults candidate over the longest train
-  // window, so the estimate is measured on this device, not promised.
-  const lastFold = folds[folds.length - 1] as WfoFold
-  const probeCandles = candles.filter((candle) => candle.time < lastFold.boundaryMs)
-  report('probe', 0, 0)
-  const probeStart = Date.now()
-  const probe = await executor.run(runRequest(ctx, probeCandles, ctx.baseInputs))
-  if (!probe.ok) {
-    return err({ kind: 'probe-failed', message: probe.error.message })
-  }
-  const probeMs = Date.now() - probeStart
-  if (hasError(probe.value)) {
-    const message = probe.value.errors.find((error) => error.severity === 'error')?.message
-    return err({ kind: 'probe-failed', message: message ?? 'The strategy failed to run.' })
-  }
-  let evaluationsDone = 1
-  report('probe', 0, evaluationsDone, probeMs)
-
-  // The static defaults result: one run over the full window, its own
-  // class beside the walk-forward record, never merged into it.
-  const staticRun = await executor.run(runRequest(ctx, candles, ctx.baseInputs))
-  evaluationsDone += 1
-  if (!staticRun.ok || hasError(staticRun.value)) {
-    const message = !staticRun.ok
-      ? staticRun.error.message
-      : staticRun.value.errors.find((error) => error.severity === 'error')?.message
-    return err({ kind: 'probe-failed', message: message ?? 'The strategy failed to run.' })
-  }
-  const staticMetrics = computeStrategyMetrics(staticRun.value, {
-    timeframe: ctx.appTimeframe,
-    candles,
-  })
-  report('static', 0, evaluationsDone, probeMs)
-
-  const foldRecords: WfoFoldRecord[] = []
-  const segments: WfoStitchSegment[] = []
+  // Resumed state: everything the checkpoint recorded is state
+  // this attempt continues from. The probe timing, the static
+  // defaults result and every finished fold are read, never
+  // re-measured — that is what makes the resumed run's record
+  // equal the uninterrupted run's.
+  let probeMs: number | undefined = resume?.probeMs ?? undefined
+  let staticSummary: WfoMetricsSummary | undefined = resume?.staticResult ?? undefined
+  let staticTradesCount = resume?.staticTrades ?? 0
+  let evaluationsDone = resume?.evaluationsDone ?? 0
+  const foldRecords: WfoFoldRecord[] = [...(resume?.folds ?? [])]
+  const segments: WfoStitchSegment[] = [...(resume?.segments ?? [])]
   const oosCandles: PineCandle[] = []
-  let runExhaustive = false
+  let runExhaustive = resume?.runExhaustive ?? false
+  for (const foldRecord of foldRecords) {
+    oosCandles.push(
+      ...candles.filter(
+        (candle) => candle.time >= foldRecord.oosStartMs && candle.time <= foldRecord.oosEndMs,
+      ),
+    )
+  }
+  const resumeFoldIndex = resume?.currentFoldIndex ?? -1
+  const resumeFoldScored: readonly WfoScoredCandidate[] =
+    resume !== undefined && resume.currentFoldIndex === resume.folds.length
+      ? resume.currentFoldScored
+      : []
+  const resumeFoldStage = resume?.currentFoldStage ?? 'evaluating'
+  const resumeFoldExhaustive = resume?.currentFoldExhaustive ?? false
+
+  let lastCheckpoint: WfoJobCheckpoint | undefined
+  const emitCheckpoint = (
+    currentFoldIndex: number,
+    stage: 'evaluating' | 'evaluated',
+    scored: readonly WfoScoredCandidate[],
+    exhaustive: boolean,
+  ): void => {
+    lastCheckpoint = {
+      probeMs: probeMs ?? null,
+      staticResult: staticSummary ?? null,
+      staticTrades: staticTradesCount,
+      evaluationsDone,
+      folds: [...foldRecords],
+      segments: [...segments],
+      currentFoldIndex,
+      currentFoldStage: stage,
+      currentFoldScored: [...scored],
+      currentFoldExhaustive: exhaustive,
+      runExhaustive,
+    }
+    durability?.onCheckpoint?.(lastCheckpoint)
+  }
+  const pauseOutcome = (): WfoRunOutcome | undefined =>
+    durability?.pauseFlag?.requested === true && lastCheckpoint !== undefined
+      ? { kind: 'paused', checkpoint: lastCheckpoint }
+      : undefined
+
+  if (probeMs === undefined) {
+    // The probe times the defaults candidate over the longest train
+    // window, so the estimate is measured on this device, not promised.
+    const lastFold = folds[folds.length - 1] as WfoFold
+    const probeCandles = candles.filter((candle) => candle.time < lastFold.boundaryMs)
+    report('probe', 0, 0)
+    const probeStart = Date.now()
+    const probe = await executor.run(runRequest(ctx, probeCandles, ctx.baseInputs))
+    if (!probe.ok) {
+      return err({ kind: 'probe-failed', message: probe.error.message })
+    }
+    probeMs = Date.now() - probeStart
+    if (hasError(probe.value)) {
+      const message = probe.value.errors.find((error) => error.severity === 'error')?.message
+      return err({ kind: 'probe-failed', message: message ?? 'The strategy failed to run.' })
+    }
+    evaluationsDone += 1
+    report('probe', 0, evaluationsDone, probeMs)
+    emitCheckpoint(-1, 'evaluating', [], false)
+    const paused = pauseOutcome()
+    if (paused !== undefined) {
+      return paused
+    }
+  }
+
+  if (staticSummary === undefined) {
+    // The static defaults result: one run over the full window, its own
+    // class beside the walk-forward record, never merged into it.
+    const staticRun = await executor.run(runRequest(ctx, candles, ctx.baseInputs))
+    evaluationsDone += 1
+    if (!staticRun.ok || hasError(staticRun.value)) {
+      const message = !staticRun.ok
+        ? staticRun.error.message
+        : staticRun.value.errors.find((error) => error.severity === 'error')?.message
+      return err({ kind: 'probe-failed', message: message ?? 'The strategy failed to run.' })
+    }
+    const staticMetrics = computeStrategyMetrics(staticRun.value, {
+      timeframe: ctx.appTimeframe,
+      candles,
+    })
+    staticSummary = toMetricsSummary(staticMetrics)
+    staticTradesCount = staticMetrics.totalTrades
+    report('static', 0, evaluationsDone, probeMs)
+    emitCheckpoint(-1, 'evaluating', [], false)
+    const paused = pauseOutcome()
+    if (paused !== undefined) {
+      return paused
+    }
+  } else {
+    report('static', foldRecords.length, evaluationsDone, probeMs)
+  }
+  const staticResult = staticSummary
 
   for (const fold of folds) {
+    if (fold.index < foldRecords.length) {
+      continue
+    }
     if (cancel.cancelled) {
       break
+    }
+    const pausedBeforeFold = pauseOutcome()
+    if (pausedBeforeFold !== undefined) {
+      return pausedBeforeFold
     }
     const oosBars = candles.filter(
       (candle) => candle.time >= fold.boundaryMs && candle.time < fold.oosEndExclusiveMs,
@@ -390,26 +583,63 @@ export async function runWalkForward(
       })
       segments.push({ kind: 'flat', barTimes: oosBars.map((candle) => candle.time) })
       report('fold', foldRecords.length, evaluationsDone, probeMs)
+      emitCheckpoint(-1, 'evaluating', [], false)
       continue
     }
 
     const trainCandles = candles.filter((candle) => candle.time < fold.boundaryMs)
-    const evaluation = await evaluateFold(
-      ctx,
-      executor,
-      trainCandles,
-      axes,
-      fold.index,
-      candidates,
-      cancel,
-      () => {
-        evaluationsDone += 1
-      },
-      (trials, best, bestClosedTrades) => {
-        report('fold', foldRecords.length, evaluationsDone, probeMs, trials, best, bestClosedTrades)
-      },
-      hooks,
-    )
+    let evaluation: FoldEvaluation
+    if (
+      fold.index === resumeFoldIndex &&
+      resumeFoldStage === 'evaluated' &&
+      resumeFoldScored.length > 0
+    ) {
+      // The fold's search finished in a previous attempt; only its
+      // out-of-sample run remains. The curve is rebuilt from the
+      // scored set the way the live evaluation built it.
+      evaluation = {
+        scored: [...resumeFoldScored],
+        curve: curveFromScored(resumeFoldScored, axes.search === 'grid'),
+        exhaustive: resumeFoldExhaustive,
+        aborted: false,
+        paused: false,
+      }
+    } else {
+      const foldScored: WfoScoredCandidate[] =
+        fold.index === resumeFoldIndex ? [...resumeFoldScored] : []
+      evaluation = await evaluateFold(
+        ctx,
+        executor,
+        trainCandles,
+        axes,
+        fold.index,
+        candidates,
+        cancel,
+        () => {
+          evaluationsDone += 1
+        },
+        (trials, best, bestClosedTrades) => {
+          report('fold', foldRecords.length, evaluationsDone, probeMs, trials, best, bestClosedTrades)
+        },
+        foldScored,
+        (entry) => {
+          foldScored.push(entry)
+          emitCheckpoint(fold.index, 'evaluating', foldScored, false)
+        },
+        () => durability?.pauseFlag?.requested === true,
+        hooks,
+      )
+      if (evaluation.paused) {
+        emitCheckpoint(fold.index, 'evaluating', evaluation.scored, evaluation.exhaustive)
+        return { kind: 'paused', checkpoint: lastCheckpoint as WfoJobCheckpoint }
+      }
+      if (!evaluation.aborted) {
+        if (axes.search !== 'grid' && evaluation.exhaustive) {
+          runExhaustive = true
+        }
+        emitCheckpoint(fold.index, 'evaluated', evaluation.scored, evaluation.exhaustive)
+      }
+    }
     if (evaluation.aborted) {
       break
     }
@@ -441,6 +671,7 @@ export async function runWalkForward(
       })
       segments.push({ kind: 'flat', barTimes: oosBars.map((candle) => candle.time) })
       report('fold', foldRecords.length, evaluationsDone, probeMs)
+      emitCheckpoint(-1, 'evaluating', [], false)
       continue
     }
 
@@ -466,6 +697,7 @@ export async function runWalkForward(
       })
       segments.push({ kind: 'flat', barTimes: oosBars.map((candle) => candle.time) })
       report('fold', foldRecords.length, evaluationsDone, probeMs)
+      emitCheckpoint(-1, 'evaluating', [], false)
       continue
     }
     const window: TesterRangeWindow = {
@@ -499,6 +731,7 @@ export async function runWalkForward(
       barTimes: oosBars.map((candle) => candle.time),
     })
     report('fold', foldRecords.length, evaluationsDone, probeMs)
+    emitCheckpoint(-1, 'evaluating', [], false)
   }
 
   const stitchedEquity = stitchFolds(segments, ctx.initialCapital)
@@ -537,10 +770,14 @@ export async function runWalkForward(
     stitchedEquity,
     stitchedTrades,
     stitched: toMetricsSummary(stitchedMetrics),
-    staticResult: toMetricsSummary(staticMetrics),
-    staticTrades: staticMetrics.totalTrades,
+    staticResult,
+    staticTrades: staticTradesCount,
     funding: { total: null, foldsCovered: 0, foldsTotal: foldRecords.length },
-    device: { poolSize: ctx.poolSize, probeMs, wallMs: Date.now() - startedAt },
+    device: {
+      poolSize: ctx.poolSize,
+      probeMs: probeMs ?? 0,
+      wallMs: elapsedBaseMs + (Date.now() - startedAt),
+    },
     droppedTail: built.droppedTail,
     ...(runExhaustive ? { exhaustive: true } : {}),
   })
@@ -561,8 +798,11 @@ export async function runSingleWindow(
   onProgress: (progress: WfoProgress) => void,
   cancel: WfoCancelFlag,
   hooks?: WfoRunHooks,
-): Promise<Result<WfoRunRecord, WfoRunError>> {
+  durability?: WfoDurability,
+): Promise<WfoRunOutcome> {
   const startedAt = Date.now()
+  const elapsedBaseMs = durability?.elapsedBaseMs ?? 0
+  const resume = durability?.resume
   const { config, candles } = ctx
   const axes = resolveWfoAxes(config)
   const first = candles[0]
@@ -576,7 +816,7 @@ export async function runSingleWindow(
     return err({ kind: 'space-audit', audit })
   }
   const totalEvaluations = audit.totalEvaluations
-  let evaluationsDone = 0
+  let evaluationsDone = resume?.evaluationsDone ?? 0
   const report = (
     phase: WfoProgress['phase'],
     candidatesCompleted: number,
@@ -585,7 +825,7 @@ export async function runSingleWindow(
     bestScore?: number,
     bestClosedTrades?: number,
   ): void => {
-    const elapsedMs = Date.now() - startedAt
+    const elapsedMs = elapsedBaseMs + (Date.now() - startedAt)
     onProgress({
       phase,
       foldsCompleted: phase === 'stitched' ? 1 : 0,
@@ -604,58 +844,123 @@ export async function runSingleWindow(
     })
   }
 
-  // The probe times the defaults over the full window; for a
-  // single window that run IS the static defaults result (same
-  // window, same inputs), so it is measured once and read as both.
-  report('probe', 0)
-  const probeStart = Date.now()
-  const probe = await executor.run(runRequest(ctx, candles, ctx.baseInputs))
-  evaluationsDone += 1
-  if (!probe.ok) {
-    return err({ kind: 'probe-failed', message: probe.error.message })
+  let probeMs: number | undefined = resume?.probeMs ?? undefined
+  let staticSummary: WfoMetricsSummary | undefined = resume?.staticResult ?? undefined
+  let staticTradesCount = resume?.staticTrades ?? 0
+  let lastCheckpoint: WfoJobCheckpoint | undefined
+  const emitCheckpoint = (
+    stage: 'evaluating' | 'evaluated',
+    scored: readonly WfoScoredCandidate[],
+    exhaustive: boolean,
+  ): void => {
+    lastCheckpoint = {
+      probeMs: probeMs ?? null,
+      staticResult: staticSummary ?? null,
+      staticTrades: staticTradesCount,
+      evaluationsDone,
+      folds: [],
+      segments: [],
+      currentFoldIndex: 0,
+      currentFoldStage: stage,
+      currentFoldScored: [...scored],
+      currentFoldExhaustive: exhaustive,
+      runExhaustive: false,
+    }
+    durability?.onCheckpoint?.(lastCheckpoint)
   }
-  const probeMs = Date.now() - probeStart
-  if (hasError(probe.value)) {
-    const message = probe.value.errors.find((error) => error.severity === 'error')?.message
-    return err({ kind: 'probe-failed', message: message ?? 'The strategy failed to run.' })
+
+  if (staticSummary === undefined) {
+    // The probe times the defaults over the full window; for a
+    // single window that run IS the static defaults result (same
+    // window, same inputs), so it is measured once and read as both.
+    report('probe', 0)
+    const probeStart = Date.now()
+    const probe = await executor.run(runRequest(ctx, candles, ctx.baseInputs))
+    evaluationsDone += 1
+    if (!probe.ok) {
+      return err({ kind: 'probe-failed', message: probe.error.message })
+    }
+    probeMs = Date.now() - probeStart
+    if (hasError(probe.value)) {
+      const message = probe.value.errors.find((error) => error.severity === 'error')?.message
+      return err({ kind: 'probe-failed', message: message ?? 'The strategy failed to run.' })
+    }
+    const staticMetrics = computeStrategyMetrics(probe.value, {
+      timeframe: ctx.appTimeframe,
+      candles,
+    })
+    staticSummary = toMetricsSummary(staticMetrics)
+    staticTradesCount = staticMetrics.totalTrades
+    report('static', evaluationsDone, probeMs)
+    emitCheckpoint('evaluating', [], false)
+    if (durability?.pauseFlag?.requested === true) {
+      return { kind: 'paused', checkpoint: lastCheckpoint as WfoJobCheckpoint }
+    }
+  } else {
+    report('static', evaluationsDone, probeMs)
   }
-  const staticMetrics = computeStrategyMetrics(probe.value, {
-    timeframe: ctx.appTimeframe,
-    candles,
-  })
-  report('static', evaluationsDone, probeMs)
+  const staticResult = staticSummary
 
   const candidates = enumerateCandidates(config.dimensions, ctx.baseInputs, (varied) =>
     candidateExcluded(config.exclusions, varied),
   )
-  const evaluation = await evaluateFold(
-    ctx,
-    executor,
-    candles,
-    axes,
-    0,
-    candidates,
-    cancel,
-    () => {
-      evaluationsDone += 1
-    },
-    (trials, best, bestClosedTrades) => {
-      report('fold', evaluationsDone, probeMs, trials, best, bestClosedTrades)
-    },
-    hooks,
-  )
-  // A cancel that landed during the search — including in its
-  // final moments, as the last candidate scored — ends the run
-  // here. The winner re-run below would be issued to a pool the
-  // cancel has already terminated, and a record built from it is
-  // not the cancel's promise anyway: the caller applies the best
-  // set the search actually found, tracked live through the
-  // hooks, and reports the run as cancelled. Settling here, as an
-  // outcome rather than a step the caller must survive, is what
-  // keeps the finish boundary from stranding the panel
-  // (2026-12-31).
-  if (cancel.cancelled || evaluation.aborted) {
-    return err({ kind: 'cancelled' })
+  let evaluation: FoldEvaluation
+  if (
+    resume !== undefined &&
+    resume.currentFoldStage === 'evaluated' &&
+    resume.currentFoldScored.length > 0
+  ) {
+    evaluation = {
+      scored: [...resume.currentFoldScored],
+      curve: curveFromScored(resume.currentFoldScored, axes.search === 'grid'),
+      exhaustive: resume.currentFoldExhaustive,
+      aborted: false,
+      paused: false,
+    }
+  } else {
+    const foldScored: WfoScoredCandidate[] = [...(resume?.currentFoldScored ?? [])]
+    evaluation = await evaluateFold(
+      ctx,
+      executor,
+      candles,
+      axes,
+      0,
+      candidates,
+      cancel,
+      () => {
+        evaluationsDone += 1
+      },
+      (trials, best, bestClosedTrades) => {
+        report('fold', evaluationsDone, probeMs, trials, best, bestClosedTrades)
+      },
+      foldScored,
+      (entry) => {
+        foldScored.push(entry)
+        emitCheckpoint('evaluating', foldScored, false)
+      },
+      () => durability?.pauseFlag?.requested === true,
+      hooks,
+    )
+    if (evaluation.paused) {
+      emitCheckpoint('evaluating', evaluation.scored, evaluation.exhaustive)
+      return { kind: 'paused', checkpoint: lastCheckpoint as WfoJobCheckpoint }
+    }
+    // A cancel that landed during the search — including in its
+    // final moments, as the last candidate scored — ends the run
+    // here. The winner re-run below would be issued to a pool the
+    // cancel has already terminated, and a record built from it
+    // is not the cancel's promise anyway: the caller applies the
+    // best set the search actually found, tracked live through
+    // the hooks, and reports the run as cancelled. Settling here,
+    // as an outcome rather than a step the caller must survive,
+    // is what keeps the finish boundary from stranding the panel
+    // (2026-12-31).
+    if (cancel.cancelled || evaluation.aborted) {
+      return err({ kind: 'cancelled' })
+    }
+    if (!evaluation.aborted) {
+      emitCheckpoint('evaluated', evaluation.scored, evaluation.exhaustive)
+    }
   }
   const selection = selectWinner(evaluation.scored, config.score, false)
   const best = selection.best
@@ -722,15 +1027,18 @@ export async function runSingleWindow(
     stitchedEquity: winnerRun.value.equity,
     stitchedTrades: winnerRun.value.trades,
     stitched: toMetricsSummary(winnerMetrics),
-    staticResult: toMetricsSummary(staticMetrics),
-    staticTrades: staticMetrics.totalTrades,
+    staticResult,
+    staticTrades: staticTradesCount,
     funding: { total: null, foldsCovered: 0, foldsTotal: 0 },
-    device: { poolSize: ctx.poolSize, probeMs, wallMs: Date.now() - startedAt },
+    device: {
+      poolSize: ctx.poolSize,
+      probeMs: probeMs ?? 0,
+      wallMs: elapsedBaseMs + (Date.now() - startedAt),
+    },
     droppedTail: false,
     ...(axes.search !== 'grid' && evaluation.exhaustive ? { exhaustive: true } : {}),
   })
 }
-
 /**
  * Fill in per-fold funding after the fact, from the same fetched
  * history the tester uses. A fold whose trades are not fully covered

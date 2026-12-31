@@ -350,6 +350,16 @@ export default {
     elapsed: 'Verstrichen {time}',
     remaining: 'noch etwa {time}',
     cancelButton: 'Abbrechen',
+    closeKeepsJob:
+      'Diese Ansicht zu schließen verliert den Lauf nicht: Sein Fortschritt bleibt auf diesem Gerät gespeichert und er wird beim Zurückkehren fortgesetzt.',
+    jobsTitle: 'Läufe auf diesem Gerät',
+    jobRunning: 'läuft',
+    jobPaused: 'pausiert',
+    jobCancelling: 'abgebrochen, wird abgeschlossen',
+    jobBest: 'bester {best}',
+    jobResumeButton: 'Fortsetzen',
+    jobPauseButton: 'Pausieren',
+    jobInstanceBusy: 'Für diese Strategie ist bereits ein Lauf aktiv. Er steht unter „Läufe".',
     closeCancelsRun: 'Diese Ansicht zu schließen bricht den Lauf ab.',
     applyNote:
       'Wenn dieser Lauf endet oder abgebrochen wird, wird die beste gefundene Konfiguration in die Einstellungen dieses Skripts übernommen.',
