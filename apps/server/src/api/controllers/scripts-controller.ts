@@ -117,6 +117,24 @@ export class ScriptsController {
     return ok(jsonResponse(201, view))
   }
 
+  @Get('/api/v1/scripts/:id', { auth: 'user' })
+  async scriptGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
+    const scriptId = route.pathId('id')
+    if (scriptId === undefined) {
+      return err(notFoundProblem(route.context))
+    }
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
+    const result = await ctx.deps.scriptService.getById(userId, scriptId)
+    if (!result.ok) {
+      return result
+    }
+    return ok(jsonResponse(200, scriptToWire(result.value)))
+  }
+
   @Delete('/api/v1/scripts/:id', { auth: 'user' })
   async scriptDelete(
     ctx: RouteContext,
