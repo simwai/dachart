@@ -127,12 +127,12 @@ export function compositePaneCanvases(
   }
   context.fillStyle = background
   context.fillRect(0, 0, geometry.width, geometry.height)
-  canvases.forEach((canvas, index) => {
+  for (const [index, canvas] of canvases.entries()) {
     const offset = geometry.offsets[index]
     if (offset) {
       context.drawImage(canvas, offset.x, offset.y)
     }
-  })
+  }
   // The brand is drawn onto the composite because this path never
   // sees the page's HTML: the in-chart brand element the live page
   // shows (and the MCP render captures) cannot reach a canvas-only

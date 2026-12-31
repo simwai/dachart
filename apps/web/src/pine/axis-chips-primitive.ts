@@ -107,10 +107,10 @@ class AxisChipsRenderer {
       ctx.font = `${CHIP_FONT_PX}px sans-serif`
       ctx.textAlign = "center"
       ctx.textBaseline = "middle"
-      drawable.forEach((chip, index) => {
+      for (const [index, chip] of drawable.entries()) {
         const placement = placed[index]
         if (!placement?.visible) {
-          return
+          continue
         }
         ctx.fillStyle = chip.color
         ctx.beginPath()
@@ -122,7 +122,7 @@ class AxisChipsRenderer {
           left + width / 2,
           placement.top + CHIP_HEIGHT_PX / 2 + 0.5,
         )
-      })
+      }
       ctx.restore()
     })
   }

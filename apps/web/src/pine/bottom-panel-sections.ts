@@ -47,13 +47,13 @@ export function buildPanelSections(
       label: i18n.global.t("results.sections.tester"),
     })
   }
-  tables.forEach((entry, index) => {
+  for (const [index, entry] of tables.entries()) {
     sections.push({
       key: entry.key,
       kind: "tables",
       label: tablesSectionLabel(index, tables.length),
     })
-  })
+  }
   return sections
 }
 

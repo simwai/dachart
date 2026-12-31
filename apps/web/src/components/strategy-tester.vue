@@ -435,9 +435,9 @@ const _fundingByTrade = computed<ReadonlyMap<PineTradeView, number | null>>(() =
   const byTrade = new Map<PineTradeView, number | null>()
   const report = _fundingReport.value
   if (report !== undefined) {
-    _rangedResult.value.trades.forEach((trade, index) => {
+    for (const [index, trade] of _rangedResult.value.trades.entries()) {
       byTrade.set(trade, report.perTrade[index] ?? null)
-    })
+    }
   }
   return byTrade
 })

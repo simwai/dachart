@@ -43,9 +43,9 @@ function applyAll(): void {
     _chart.removeSeries(api)
   }
   _seriesApis = []
-  props.series.forEach((entry, index) => {
+  for (const [index, entry] of props.series.entries()) {
     if (!_chart) {
-      return
+      continue
     }
     const api = _chart.addSeries(LineSeries, {
       color: entry.color ?? FALLBACK_COLORS[index % FALLBACK_COLORS.length] ?? "#9a8ac6",
@@ -64,7 +64,7 @@ function applyAll(): void {
     data.sort((a, b) => (a.time as number) - (b.time as number))
     api.setData(data)
     _seriesApis.push(api)
-  })
+  }
   _chart.timeScale().fitContent()
 }
 

@@ -75,7 +75,11 @@ interface BarLookup {
 // extreme cannot drift away from its bar.
 function barLookup(candles: readonly PineCandle[] | undefined): BarLookup {
   const indexByTime = new Map<number, number>()
-  candles?.forEach((candle, index) => indexByTime.set(candle.time, index))
+  if (candles !== undefined) {
+    for (const [index, candle] of candles.entries()) {
+      indexByTime.set(candle.time, index)
+    }
+  }
   return {
     extremeAt(barIndex, timeMs, side, fallbackPrice) {
       // The engine's bar index is trusted only when its bar is the one
@@ -149,7 +153,11 @@ function entryBarResolver(
   candles: readonly PineCandle[] | undefined,
 ): (barIndex: number | undefined, timeMs: number) => number | undefined {
   const indexByTime = new Map<number, number>()
-  candles?.forEach((candle, index) => indexByTime.set(candle.time, index))
+  if (candles !== undefined) {
+    for (const [index, candle] of candles.entries()) {
+      indexByTime.set(candle.time, index)
+    }
+  }
   return (barIndex, timeMs) => {
     if (barIndex !== undefined && candles?.[barIndex]?.time === timeMs) {
       return barIndex

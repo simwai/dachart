@@ -100,18 +100,18 @@ export function fitGaussianProcess(
   return {
     mean: (point) => {
       let prediction = 0
-      points.forEach((observed, index) => {
+      for (const [index, observed] of points.entries()) {
         prediction += (alpha[index] ?? 0) * matern52(observed, point, lengthScale)
-      })
+      }
       return mean + prediction * sd
     },
     sd: (point) => {
       const cross = points.map((observed) => matern52(observed, point, lengthScale))
       const solved = solveWithFactor(factor, cross)
       let reduction = 0
-      cross.forEach((value, index) => {
+      for (const [index, value] of cross.entries()) {
         reduction += value * (solved[index] ?? 0)
-      })
+      }
       return sd * Math.sqrt(Math.max(0, 1 - reduction))
     },
   }
