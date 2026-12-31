@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { PhArrowLeft, PhFileCsv, PhPlay, PhSteps, PhTrash, PhX } from '@phosphor-icons/vue'
+import { PhArrowLeft, PhFileCsv, PhPause, PhPlay, PhSteps, PhTrash, PhX } from '@phosphor-icons/vue'
 import {
   AreaSeries,
   createChart,
@@ -34,6 +34,7 @@ import {
   WFO_HARD_EVALUATION_LIMIT,
   WFO_MAX_VALUES_PER_DIMENSION,
   winnerDistribution,
+  wfoConfigHash,
   type WfoCadence,
   type WfoConfig,
   type WfoDimension,
@@ -45,6 +46,9 @@ import {
 } from '@dachart/shared/wfo.js'
 import { axesForPreset, presetForAxes, resolveWfoAxes } from '@dachart/shared/wfo-axes-helpers.js'
 import { auditSearchSpace } from '@dachart/shared/wfo-search-audit.js'
+import { type WfoJobCheckpoint } from '@dachart/shared/wfo-job-checkpoint.js'
+import { type WfoJobProgress } from '@dachart/shared/wfo-job-progress.js'
+import { type WfoJobRecord } from '@dachart/shared/wfo-job-record.js'
 import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
 import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
@@ -80,9 +84,21 @@ import {
   runSingleWindow,
   runWalkForward,
 } from '../pine/wfo-runner'
+import { type WfoDurability } from '../pine/wfo-durability.js'
+import { type WfoJobEntry } from '../pine/wfo-job-entry.js'
+import { type WfoPauseFlag } from '../pine/wfo-pause-flag.js'
 import { type WfoProgress } from '../pine/wfo-progress.js'
 import { type WfoRunContext } from '../pine/wfo-run-context.js'
-import { deleteWfoResult, listWfoResults, loadWfoResult, saveWfoResult } from '../pine/wfo-store'
+import {
+  deleteWfoJob,
+  deleteWfoResult,
+  listWfoJobs,
+  listWfoResults,
+  loadWfoResult,
+  saveWfoJob,
+  saveWfoJobProgress,
+  saveWfoResult,
+} from '../pine/wfo-store'
 import { useAuthStore } from '../stores/auth-store'
 
 interface Props {
@@ -102,18 +118,13 @@ interface Props {
   propertiesOverrides?: TesterProperties | undefined
   symbolId?: string | undefined
   candleSource?: CandleSource | undefined
+  /** The layout key of the script instance this panel optimises:
+   * a job stores it, the store admits one active job per instance,
+   * and a returning panel recognises its own instance's job by it. */
+  instanceKey?: string | undefined
   heading?: string | undefined
   initialConfig?: WfoConfig | undefined
   storedSummary?: WfoResultSummary | undefined
-  /**
-   * The tester entry key of the script instance this panel
-   * optimises (pane + instance). It names the instance for the
-   * one-job-per-instance rule and for the apply/preview emits —
-   * the chart view owns the instance, this panel only names it.
-   * Absent (a standalone tester entry) the panel runs as before,
-   * with nothing to apply to and no job to claim.
-   */
-  instanceKey?: string | undefined
   /**
    * The instance's stored input overrides (what it actually runs
    * with). A result's input views report their current values as
@@ -555,8 +566,22 @@ let _activeJob: WfoActiveJob | undefined
  * winner of its own. */
 const _appliedFoldIndex = ref<number | undefined>(undefined)
 const _stored = ref<readonly WfoRunRecord[]>([])
+const _jobs = ref<readonly WfoJobEntry[]>([])
+/** The job this panel is executing right now, if any. A job that
+ * exists only in the store (the page reloaded, the panel was
+ * closed) is dormant: listed, resumable, never silently running. */
+const _activeStoredJob = ref<WfoJobRecord | undefined>(undefined)
 let _pool: WfoPool | undefined
 let _cancelFlag: { cancelled: boolean } | undefined
+let _pauseFlag: WfoPauseFlag | undefined
+
+/** The instance key jobs are stored under: the layout's own key
+ * for this script instance when the tester hands one down, else
+ * the script-and-market identity (the same strategy on the same
+ * market is one optimisation target however it was opened). */
+const _instanceKey = computed(
+  () => props.instanceKey ?? `${props.symbol}|${props.pineTimeframe}|${props.source}`,
+)
 
 /** The one release of the instance claim, shared by the run's
  * settle (the finally in startRun) and the unmount path: both
@@ -598,6 +623,35 @@ function runContext(config: WfoConfig): WfoRunContext {
   }
 }
 
+/** A job's own context, rebuilt from its record: a resumed job
+ * runs on the snapshot it started with — its script, its inputs,
+ * its stored candle window — never on whatever the chart shows
+ * by the time the user comes back. */
+function jobContext(job: WfoJobRecord): WfoRunContext {
+  const context = job.context
+  return {
+    source: context.source,
+    symbol: context.symbol,
+    timeframe: context.timeframe,
+    appTimeframe: context.appTimeframe,
+    candles: job.candles,
+    baseInputs: context.baseInputs,
+    properties: context.properties,
+    config: context.config,
+    initialCapital: context.initialCapital,
+    strategyTitle: context.strategyTitle,
+    dataSource: context.dataSource,
+    poolSize: context.poolSize,
+  }
+}
+
+/** Funding attaches only to a job of this panel's own strategy:
+ * the funding path is built from this panel's symbol, so attaching
+ * it to a foreign job's record would price the wrong market. */
+function jobMatchesPanel(job: WfoJobRecord): boolean {
+  return job.context.instanceKey === _instanceKey.value
+}
+
 async function testBooleanPair(draft: BoolDraft): Promise<void> {
   draft.testing = true
   draft.pairFailed = false
@@ -612,6 +666,218 @@ async function testBooleanPair(draft: BoolDraft): Promise<void> {
   } finally {
     pool.terminate()
     draft.testing = false
+  }
+}
+
+/**
+ * Execute a job: fresh, resumed or winding down, every run goes
+ * through here so the durability wiring exists exactly once. The
+ * job record was written before the first evaluation; each
+ * checkpoint rewrites its progress sidecar (writes are chained —
+ * IndexedDB puts of the same record must not land out of order);
+ * completion converts the job into a stored result and deletes
+ * it, so a run is a job while it is in flight and a result once
+ * it is done, never both.
+ */
+async function executeJob(
+  job: WfoJobRecord,
+  progress: WfoJobProgress | undefined,
+  options: { readonly cancelPreset: boolean; readonly fresh: boolean },
+): Promise<void> {
+  // The session claim and the durable store are two halves of
+  // the one-active-job rule, composed here: the claim (the
+  // optimiser train's registry) guards this session — it also
+  // covers a run whose durable write failed — and the store
+  // enforces the same instanceKey across sessions. A job whose
+  // instance is already claimed in this session never starts
+  // twice.
+  const axes = resolveWfoAxes(job.context.config)
+  const claim = acquireWfoJob({
+    instanceKey: job.context.instanceKey,
+    jobId: `${job.context.instanceKey}#${Date.now()}`,
+    label: t('tester.wfo.jobLabel', {
+      title: job.context.strategyTitle || job.context.symbol,
+      validation: validationLabel(axes.validation),
+      search: searchLabel(axes.search),
+    }),
+    startedAtMs: Date.now(),
+  })
+  if (!claim.ok) {
+    _jobBlockedNote.value = t('tester.wfo.jobBlockedNote', { job: claim.error.label })
+    return
+  }
+  _activeJob = claim.value
+  try {
+    _activeStoredJob.value = job
+    _runError.value = undefined
+    _runInfo.value = undefined
+    _appliedNote.value = undefined
+    _jobBlockedNote.value = undefined
+    // The best-so-far the live stream tracks: seeded from the
+    // checkpoint being resumed (those candidates were applied
+    // live when they were first scored), then tracked through
+    // the scored hook below. The last fold whose winner was
+    // applied is seeded the same way, so a resumed run's settle
+    // note still names the fold the settings carry.
+    _bestSoFar.value = undefined
+    for (const entry of progress?.checkpoint.currentFoldScored ?? []) {
+      _bestSoFar.value = betterScoredCandidate(_bestSoFar.value, entry)
+    }
+    _appliedFoldIndex.value = undefined
+    for (const fold of progress?.checkpoint.folds ?? []) {
+      if (fold.winnerInputs !== null) {
+        _appliedFoldIndex.value = fold.index
+      }
+    }
+    _view.value = 'running'
+    _progress.value = undefined
+    _pool = new WfoPool(job.context.poolSize)
+    _cancelFlag = { cancelled: options.cancelPreset }
+    _pauseFlag = { requested: false }
+    let lastProgress: WfoProgress | undefined
+    let writeChain: Promise<void> = Promise.resolve()
+    const durability: WfoDurability = {
+      resume: progress?.checkpoint,
+      elapsedBaseMs: progress?.elapsedMs ?? 0,
+      pauseFlag: _pauseFlag,
+      onCheckpoint: (checkpoint: WfoJobCheckpoint) => {
+        const entry: WfoJobProgress = {
+          jobId: job.jobId,
+          updatedAtMs: Date.now(),
+          elapsedMs: lastProgress?.elapsedMs ?? progress?.elapsedMs ?? 0,
+          foldsCompleted: lastProgress?.foldsCompleted ?? checkpoint.folds.length,
+          foldsTotal: lastProgress?.foldsTotal ?? 0,
+          candidatesCompleted: lastProgress?.candidatesCompleted ?? checkpoint.evaluationsDone,
+          candidatesTotal: lastProgress?.candidatesTotal ?? 0,
+          bestScore: lastProgress?.bestScore ?? null,
+          checkpoint,
+        }
+        writeChain = writeChain.then(() => saveWfoJobProgress(entry))
+      },
+    }
+    // The optimiser's live hooks: a single-window search previews
+    // each trial on the chart (walk-forward gets none — it takes
+    // too long to watch combinations, Simon 2026-12-31), and the
+    // live-apply stream rides the same hooks (Simon's rule,
+    // 2026-12-31): a single-window search applies every new best
+    // the moment it is scored, a walk-forward run applies each
+    // fold's winner the moment that fold completes — so at any
+    // moment, including at the settle, the instance's settings
+    // already carry the best configuration found so far.
+    const hooks: WfoRunHooks = {
+      onTrialStart: (_foldIndex, candidate) => {
+        if (axes.validation === 'single-window' && jobMatchesPanel(job)) {
+          emit('previewInputs', candidate.inputs)
+        }
+      },
+      onCandidateScored: (_foldIndex, entry) => {
+        const update = liveBestUpdate(_bestSoFar.value, entry)
+        _bestSoFar.value = update.best
+        if (
+          update.isNewBest &&
+          axes.validation === 'single-window' &&
+          jobMatchesPanel(job)
+        ) {
+          emitApply({
+            inputs: entry.candidate.inputs,
+            validation: 'single-window',
+            trigger: 'new_best',
+          })
+        }
+      },
+      onFoldWinner: (foldIndex, inputs) => {
+        if (!jobMatchesPanel(job)) {
+          return
+        }
+        _appliedFoldIndex.value = foldIndex
+        emitApply({ inputs, validation: 'walk-forward', trigger: 'new_best', foldIndex })
+      },
+    }
+    const runner = axes.validation === 'single-window' ? runSingleWindow : runWalkForward
+    const outcome = await runner(
+      jobContext(job),
+      _pool,
+      (next: WfoProgress) => {
+        lastProgress = next
+        _progress.value = next
+      },
+      _cancelFlag,
+      hooks,
+      durability,
+    )
+    await writeChain
+    _pool.terminate()
+    _pool = undefined
+    _activeStoredJob.value = undefined
+    if (!('ok' in outcome)) {
+      // Checkpoint-pause: the job holds at its final checkpoint.
+      await saveWfoJob({ ...job, status: 'paused', updatedAtMs: Date.now() })
+      _jobs.value = await listWfoJobs()
+      _setupTab.value = 'runs'
+      _view.value = 'setup'
+      return
+    }
+    if (!outcome.ok) {
+      _setupTab.value = options.fresh ? 'new' : 'runs'
+      _view.value = 'setup'
+      if (options.fresh) {
+        // A run that failed before it accumulated anything leaves
+        // no job behind; a resumed or winding-down job keeps its
+        // checkpoint — its accumulated folds are not discarded for
+        // an error a later attempt may not hit.
+        await deleteWfoJob(job.jobId)
+      }
+      _jobs.value = await listWfoJobs()
+      // The runner's own cancelled verdict counts beside the
+      // flag: a cancel landing at the finish boundary settles
+      // the run as cancelled from inside the runner, and the
+      // settle here must read that outcome the same way
+      // whichever step noticed first.
+      const wasCancelled = _cancelFlag.cancelled || outcome.error.kind === 'cancelled'
+      if (!wasCancelled) {
+        _runError.value =
+          outcome.error.kind === 'too-short'
+            ? t('tester.wfo.tooShort', {
+                span: outcome.error.spanMonths,
+                min: job.context.config.minTrainMonths,
+                needed: outcome.error.neededMonths,
+              })
+            : outcome.error.kind === 'probe-failed'
+              ? t('tester.wfo.probeFailed', { message: outcome.error.message })
+              : t('tester.wfo.auditNoDimensions')
+      } else if (jobMatchesPanel(job)) {
+        noteCancelledWithoutRecord(job.context.config)
+      }
+      return
+    }
+    let record = outcome.value
+    if (jobMatchesPanel(job)) {
+      record = await attachFunding(record)
+    }
+    _record.value = record
+    await saveWfoResult(record)
+    await deleteWfoJob(job.jobId)
+    _stored.value = await listWfoResults()
+    _jobs.value = await listWfoJobs()
+    emit('resultSummary', {
+      configHash: record.configHash,
+      createdAtMs: record.createdAtMs,
+      foldsMeasured: record.folds.filter((fold) => fold.oos !== null).length,
+      foldsTotal: record.foldsTotal,
+      coverage: record.coverage,
+      stitchedNetProfitPct: record.stitched.netProfitPct,
+      stitchedStern: record.stitched.stern,
+      stitchedCalmar: record.stitched.calmar,
+    })
+    if (jobMatchesPanel(job)) {
+      noteFromRecord(record, _cancelFlag.cancelled ? 'cancelled' : 'finished')
+    }
+    _view.value = 'results'
+  } finally {
+    releaseWfoJob(claim.value.jobId)
+    if (_activeJob?.jobId === claim.value.jobId) {
+      _activeJob = undefined
+    }
   }
 }
 
@@ -696,148 +962,171 @@ function noteCancelledWithoutRecord(config: WfoConfig): void {
       : t('tester.wfo.cancelledNoBest')
 }
 
+/** A plain-data copy of a schema-pure value. The assembled
+ * config carries references into reactive state (a stored
+ * config's exclusions and properties reference are carried
+ * through by reference), and structured storage cannot clone
+ * reactive proxies — a job built from the raw config would be
+ * refused by IndexedDB and silently never become durable. The
+ * JSON round trip is the reliable de-proxying copy for data
+ * that is JSON-shaped by schema, as a WFO config is. */
+function plainData<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
 async function startRun(): Promise<void> {
   const config = assembleConfig()
-  const axes = resolveWfoAxes(config)
-  // One optimisation job per script instance, in either mode:
-  // the job's outcome is applied to the instance's settings, so
-  // a second live job on the same instance would race it. The
-  // claim is this session's half of the rule; the durability
-  // job store enforces the same instanceKey across sessions.
-  if (props.instanceKey !== undefined) {
-    const label = t('tester.wfo.jobLabel', {
-      title: props.heading ?? props.symbol,
-      validation: validationLabel(axes.validation),
-      search: searchLabel(axes.search),
-    })
-    const claim = acquireWfoJob({
-      instanceKey: props.instanceKey,
-      jobId: `${props.instanceKey}#${Date.now()}`,
-      label,
-      startedAtMs: Date.now(),
-    })
-    if (!claim.ok) {
-      _jobBlockedNote.value = t('tester.wfo.jobBlockedNote', { job: claim.error.label })
-      return
-    }
-    _activeJob = claim.value
+  emit('configChange', config)
+  const first = props.candles[0]
+  const last = props.candles[props.candles.length - 1]
+  const configHash = await wfoConfigHash(config, {
+    scriptSource: props.source,
+    symbol: props.symbol,
+    timeframe: props.pineTimeframe,
+    firstBarMs: first?.time ?? 0,
+    lastBarMs: last?.time ?? 0,
+    barCount: props.candles.length,
+  })
+  const now = Date.now()
+  // The job record is the run, written before its first
+  // evaluation: source, inputs and the candle window ride along
+  // as plain copies (props arrive as reactive proxies, which
+  // structured storage cannot clone), so a later visit rebuilds
+  // exactly this run from the record alone.
+  const job: WfoJobRecord = {
+    jobId: configHash,
+    configHash,
+    status: 'running',
+    createdAtMs: now,
+    updatedAtMs: now,
+    context: {
+      instanceKey: _instanceKey.value,
+      source: props.source,
+      symbol: props.symbol,
+      timeframe: props.pineTimeframe,
+      appTimeframe: props.timeframe,
+      baseInputs: { ..._baseInputs.value },
+      properties: toPropertyOverrideRecord(props.propertiesOverrides ?? {}),
+      config: plainData(config),
+      initialCapital: _initialCapital.value,
+      strategyTitle: props.heading ?? '',
+      dataSource: props.candleSource ?? '',
+      poolSize: wfoPoolSize(),
+      dataStartMs: first?.time ?? 0,
+      dataEndMs: last?.time ?? 0,
+      barCount: props.candles.length,
+    },
+    candles: props.candles.map((candle) => ({ ...candle })),
   }
-  _jobBlockedNote.value = undefined
-  try {
-    emit('configChange', config)
-    _runError.value = undefined
-    _runInfo.value = undefined
-    _appliedNote.value = undefined
-    _bestSoFar.value = undefined
-    _appliedFoldIndex.value = undefined
-    _view.value = 'running'
-    _progress.value = undefined
-    const poolSize = wfoPoolSize()
-    _pool = new WfoPool(poolSize)
-    _cancelFlag = { cancelled: false }
-    const runner = axes.validation === 'single-window' ? runSingleWindow : runWalkForward
-    // The preview seam: a single-window search shows each trial
-    // on the chart as it is evaluated (the chart view coalesces
-    // to the latest trial, so a fast search never queues stale
-    // previews). A walk-forward run gets NO preview — it takes
-    // too long to watch combinations (Simon, 2026-12-31).
-    // The live-apply stream rides the same hooks (Simon's rule,
-    // 2026-12-31): a single-window search applies every new best
-    // the moment it is scored, a walk-forward run applies each
-    // fold's winner the moment that fold completes — so at any
-    // moment, including at the settle, the instance's settings
-    // already carry the best configuration found so far.
-    const hooks: WfoRunHooks = {
-      onTrialStart: (_foldIndex, candidate) => {
-        if (axes.validation === 'single-window' && props.instanceKey !== undefined) {
-          emit('previewInputs', candidate.inputs)
-        }
-      },
-      onCandidateScored: (_foldIndex, entry) => {
-        const update = liveBestUpdate(_bestSoFar.value, entry)
-        _bestSoFar.value = update.best
-        if (
-          update.isNewBest &&
-          axes.validation === 'single-window' &&
-          props.instanceKey !== undefined
-        ) {
-          emitApply({
-            inputs: entry.candidate.inputs,
-            validation: 'single-window',
-            trigger: 'new_best',
-          })
-        }
-      },
-      onFoldWinner: (foldIndex, inputs) => {
-        if (props.instanceKey === undefined) {
-          return
-        }
-        _appliedFoldIndex.value = foldIndex
-        emitApply({ inputs, validation: 'walk-forward', trigger: 'new_best', foldIndex })
-      },
-    }
-    const result = await runner(
-      runContext(config),
-      _pool,
-      (progress) => {
-        _progress.value = progress
-      },
-      _cancelFlag,
-      hooks,
-    )
-    _pool.terminate()
-    _pool = undefined
-    // The runner's own cancelled verdict counts beside the flag:
-    // a cancel landing at the finish boundary settles the run as
-    // cancelled from inside the runner, and the settle here must
-    // read that outcome the same way whichever step noticed first.
-    const wasCancelled = _cancelFlag.cancelled || (!result.ok && result.error.kind === 'cancelled')
-    if (!result.ok) {
-      _setupTab.value = 'new'
-      _view.value = 'setup'
-      if (!wasCancelled) {
-        _runError.value =
-          result.error.kind === 'too-short'
-            ? t('tester.wfo.tooShort', {
-                span: result.error.spanMonths,
-                min: config.minTrainMonths,
-                needed: result.error.neededMonths,
-              })
-            : result.error.kind === 'probe-failed'
-              ? t('tester.wfo.probeFailed', { message: result.error.message })
-              : t('tester.wfo.auditNoDimensions')
-      } else {
-        noteCancelledWithoutRecord(config)
-      }
-      return
-    }
-    let record = result.value
-    record = await attachFunding(record)
-    _record.value = record
-    await saveWfoResult(record)
-    _stored.value = await listWfoResults()
-    emit('resultSummary', {
-      configHash: record.configHash,
-      createdAtMs: record.createdAtMs,
-      foldsMeasured: record.folds.filter((fold) => fold.oos !== null).length,
-      foldsTotal: record.foldsTotal,
-      coverage: record.coverage,
-      stitchedNetProfitPct: record.stitched.netProfitPct,
-      stitchedStern: record.stitched.stern,
-      stitchedCalmar: record.stitched.calmar,
-    })
-    noteFromRecord(record, wasCancelled ? 'cancelled' : 'finished')
-    _view.value = 'results'
-  } finally {
-    releaseActiveJob()
+  const saved = await saveWfoJob(job)
+  if (!saved.ok && saved.error.kind === 'instance-busy') {
+    // One active job per instance: the store refused because a
+    // job for this strategy is already active. It is listed under
+    // Runs — that job is the one the user means.
+    _runError.value = t('tester.wfo.jobInstanceBusy')
+    _jobs.value = await listWfoJobs()
+    _setupTab.value = 'runs'
+    _view.value = 'setup'
+    return
   }
+  // A storage failure (saved.error.kind === 'storage-failed')
+  // degrades this run to the old behaviour — it runs, it is just
+  // not durable — instead of refusing a run the user asked for.
+  await executeJob(job, undefined, { cancelPreset: false, fresh: true })
 }
 
 function cancelRun(): void {
+  trackAnalyticsEvent(ANALYTICS_EVENT.jobCancel)
   if (_cancelFlag) {
     _cancelFlag.cancelled = true
   }
   _pool?.terminate()
+  const job = _activeStoredJob.value
+  if (job !== undefined && job.status !== 'cancelled') {
+    // The mark is what survives if the page dies before the
+    // runner returns its cancelled record: the job then waits in
+    // the list as a wind-down to finalise, not as work to resume.
+    void saveWfoJob({ ...job, status: 'cancelled', updatedAtMs: Date.now() })
+  }
+}
+
+function pauseRun(): void {
+  trackAnalyticsEvent(ANALYTICS_EVENT.jobPause)
+  if (_pauseFlag) {
+    _pauseFlag.requested = true
+  }
+}
+
+/** Resume a dormant job from its list row (or, on mount, this
+ * instance's own): a paused job first goes back to 'running',
+ * then the runner continues from its checkpoint. */
+async function resumeJob(entry: WfoJobEntry, automatic: boolean): Promise<void> {
+  if (_activeStoredJob.value !== undefined) {
+    return
+  }
+  if (automatic) {
+    trackAnalyticsEvent(ANALYTICS_EVENT.wfoJobResumed)
+  } else {
+    trackAnalyticsEvent(ANALYTICS_EVENT.jobResume)
+  }
+  let job = entry.job
+  if (job.status === 'paused') {
+    job = { ...job, status: 'running', updatedAtMs: Date.now() }
+    await saveWfoJob(job)
+  }
+  await executeJob(job, entry.progress, { cancelPreset: false, fresh: false })
+}
+
+/** Finalise a cancelled job: re-enter the runner with the cancel
+ * flag set, which stitches the accumulated folds into a cancelled
+ * result record instead of discarding them. */
+async function finaliseJob(entry: WfoJobEntry): Promise<void> {
+  if (_activeStoredJob.value !== undefined) {
+    return
+  }
+  await executeJob(entry.job, entry.progress, { cancelPreset: true, fresh: false })
+}
+
+/** Cancel from the list: the executing job takes the running
+ * view's cancel path; a dormant job is marked cancelled and
+ * finalised on the spot, so its partial result lands in the
+ * stored list like any wind-down. */
+async function cancelJob(entry: WfoJobEntry): Promise<void> {
+  if (_activeStoredJob.value?.jobId === entry.job.jobId) {
+    cancelRun()
+    return
+  }
+  trackAnalyticsEvent(ANALYTICS_EVENT.jobCancel)
+  const job = { ...entry.job, status: 'cancelled' as const, updatedAtMs: Date.now() }
+  await saveWfoJob(job)
+  await finaliseJob({ job, progress: entry.progress })
+}
+
+/** Pause from the list: the executing job pauses at its next
+ * evaluation boundary; a dormant running job simply stops being
+ * resumable-on-sight and waits as 'paused' for an explicit
+ * resume. */
+async function pauseJob(entry: WfoJobEntry): Promise<void> {
+  if (_activeStoredJob.value?.jobId === entry.job.jobId) {
+    pauseRun()
+    return
+  }
+  trackAnalyticsEvent(ANALYTICS_EVENT.jobPause)
+  await saveWfoJob({ ...entry.job, status: 'paused', updatedAtMs: Date.now() })
+  _jobs.value = await listWfoJobs()
+}
+
+function jobStatusLabel(entry: WfoJobEntry): string {
+  return entry.job.status === 'running'
+    ? t('tester.wfo.jobRunning')
+    : entry.job.status === 'paused'
+      ? t('tester.wfo.jobPaused')
+      : t('tester.wfo.jobCancelling')
+}
+
+function jobBestLabel(entry: WfoJobEntry): string {
+  const best = entry.progress?.bestScore
+  return best === null || best === undefined ? t('tester.wfo.notAvailable') : format(best, 1)
 }
 
 async function attachFunding(record: WfoRunRecord): Promise<WfoRunRecord> {
@@ -943,7 +1232,8 @@ const _curves = computed(() =>
 
 onMounted(async () => {
   _stored.value = await listWfoResults()
-  if (_stored.value.length === 0) {
+  _jobs.value = await listWfoJobs()
+  if (_stored.value.length === 0 && _jobs.value.length === 0) {
     _setupTab.value = 'new'
   }
   if (props.storedSummary !== undefined) {
@@ -954,6 +1244,21 @@ onMounted(async () => {
       _record.value = local
       _view.value = 'results'
     }
+  }
+  // This instance's own unfinished business, in the order it must
+  // be settled: a cancelled job is finalised into its partial
+  // result first (it will never run again), then a running job
+  // resumes from its checkpoint. A paused job deliberately does
+  // neither — it waits for its explicit resume in the list.
+  const own = _jobs.value.filter((entry) => entry.job.context.instanceKey === _instanceKey.value)
+  const cancelled = own.find((entry) => entry.job.status === 'cancelled')
+  if (cancelled !== undefined) {
+    await finaliseJob(cancelled)
+    return
+  }
+  const running = own.find((entry) => entry.job.status === 'running')
+  if (running !== undefined) {
+    await resumeJob(running, true)
   }
 })
 
@@ -1574,6 +1879,79 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
           <span class="text-muted">{{ t('tester.wfo.storedNote') }}</span>
         </div>
 
+        <!-- Jobs before results: a run in flight is the thing a
+             returning user is looking for, and its controls (resume,
+             pause, cancel) live on its row, not behind the panel it
+             was started from. -->
+        <div v-if="_jobs.length > 0" class="flex flex-col gap-1" data-testid="wfo-jobs">
+          <span class="text-[12px] font-semibold">{{ t('tester.wfo.jobsTitle') }}</span>
+          <div
+            v-for="entry in _jobs"
+            :key="entry.job.jobId"
+            class="flex flex-col gap-0.5 text-[12px]"
+            data-testid="wfo-job-row"
+          >
+            <span class="text-fg">
+              {{ entry.job.context.strategyTitle }} · {{ entry.job.context.symbol }} ·
+              {{ entry.job.context.appTimeframe }} ·
+              <span class="text-muted">{{ jobStatusLabel(entry) }}</span>
+            </span>
+            <span class="text-[11px] text-muted">
+              {{
+                t('tester.wfo.progressLine', {
+                  done: entry.progress?.foldsCompleted ?? 0,
+                  total: entry.progress?.foldsTotal ?? 0,
+                  candidates: entry.progress?.candidatesCompleted ?? 0,
+                })
+              }}
+              ·
+              {{ t('tester.wfo.jobBest', { best: jobBestLabel(entry) }) }}
+              ·
+              {{
+                t('tester.wfo.elapsed', {
+                  time: formatDuration(entry.progress?.elapsedMs ?? 0),
+                })
+              }}
+            </span>
+            <div class="flex flex-wrap gap-1">
+              <button
+                v-if="entry.job.status !== 'cancelled'"
+                type="button"
+                class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-fg outline-none focus:border-accent disabled:opacity-40"
+                data-testid="wfo-job-resume"
+                :disabled="_activeStoredJob !== undefined"
+                @click="resumeJob(entry, false)"
+              >
+                {{ t('tester.wfo.jobResumeButton') }}
+              </button>
+              <button
+                v-if="entry.job.status === 'running'"
+                type="button"
+                class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted outline-none focus:border-accent disabled:opacity-40"
+                data-testid="wfo-job-pause"
+                :disabled="
+                  _activeStoredJob !== undefined && _activeStoredJob.jobId !== entry.job.jobId
+                "
+                @click="pauseJob(entry)"
+              >
+                {{ t('tester.wfo.jobPauseButton') }}
+              </button>
+              <button
+                v-if="entry.job.status !== 'cancelled'"
+                type="button"
+                class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted outline-none focus:border-accent disabled:opacity-40"
+                data-testid="wfo-job-cancel"
+                :disabled="
+                  _activeStoredJob !== undefined && _activeStoredJob.jobId !== entry.job.jobId
+                "
+                @click="cancelJob(entry)"
+              >
+                {{ t('tester.wfo.cancelButton') }}
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div v-if="_stored.length > 0" class="flex flex-col gap-1">
           <span class="text-[12px] font-semibold">{{ t('tester.wfo.storedTitle') }}</span>
           <div
@@ -1615,7 +1993,7 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
         </div>
 
         <p
-          v-if="_stored.length === 0 && props.storedSummary === undefined"
+          v-if="_stored.length === 0 && _jobs.length === 0 && props.storedSummary === undefined"
           class="text-[12px] text-muted"
           data-testid="wfo-runs-empty"
         >
@@ -1683,7 +2061,16 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
           t('tester.wfo.estimateAbout', { time: formatDuration(_progress.estimatedTotalMs ?? 0) })
         }}
       </p>
-      <div>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="flex min-h-8 items-center gap-1 rounded border border-border px-3 py-1 text-[12px] text-fg outline-none focus:border-accent"
+          data-testid="wfo-pause"
+          @click="pauseRun"
+        >
+          <PhPause :size="14" aria-hidden="true" />
+          <span>{{ t('tester.wfo.jobPauseButton') }}</span>
+        </button>
         <button
           type="button"
           class="flex min-h-8 items-center gap-1 rounded border border-border px-3 py-1 text-[12px] text-fg outline-none focus:border-accent"
@@ -1694,7 +2081,7 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
           <span>{{ t('tester.wfo.cancelButton') }}</span>
         </button>
       </div>
-      <p class="text-[11px] text-muted">{{ t('tester.wfo.closeCancelsRun') }}</p>
+      <p class="text-[11px] text-muted">{{ t('tester.wfo.closeKeepsJob') }}</p>
     </template>
 
     <template v-else-if="_view === 'results' && _record">
