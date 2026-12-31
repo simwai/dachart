@@ -619,7 +619,15 @@ export async function runWalkForward(
           evaluationsDone += 1
         },
         (trials, best, bestClosedTrades) => {
-          report('fold', foldRecords.length, evaluationsDone, probeMs, trials, best, bestClosedTrades)
+          report(
+            'fold',
+            foldRecords.length,
+            evaluationsDone,
+            probeMs,
+            trials,
+            best,
+            bestClosedTrades,
+          )
         },
         foldScored,
         (entry) => {
