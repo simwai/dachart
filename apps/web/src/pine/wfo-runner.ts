@@ -175,16 +175,22 @@ async function evaluateFold(
   candidates: readonly WfoCandidate[],
   cancel: WfoCancelFlag,
   noteEvaluation: () => void,
-  noteTrial: (trials: number, best: number | undefined) => void,
+  noteTrial: (
+    trials: number,
+    best: number | undefined,
+    bestClosedTrades: number | undefined,
+  ) => void,
   hooks?: WfoRunHooks,
 ): Promise<FoldEvaluation> {
   const scored: WfoScoredCandidate[] = []
   const curve: (number | null)[] = []
   let best: number | undefined
+  let bestClosedTrades: number | undefined
   const record = (entry: WfoScoredCandidate): void => {
     scored.push(entry)
     if (entry.score !== undefined && (best === undefined || entry.score > best)) {
       best = entry.score
+      bestClosedTrades = entry.closedTrades
     }
     curve.push(best ?? null)
   }
@@ -248,7 +254,7 @@ async function evaluateFold(
     }
     record(entry)
     searcher.observe(candidate, entry.score, entry.closedTrades)
-    noteTrial(scored.length, best)
+    noteTrial(scored.length, best, bestClosedTrades)
     hooks?.onCandidateScored?.(foldIndex, entry)
   }
   return { scored, curve, exhaustive: searcher.exhaustive, aborted }
@@ -292,6 +298,7 @@ export async function runWalkForward(
     probeMs?: number,
     foldTrials?: number,
     bestScore?: number,
+    bestClosedTrades?: number,
   ): void => {
     const elapsedMs = Date.now() - startedAt
     onProgress({
@@ -308,6 +315,7 @@ export async function runWalkForward(
           : undefined,
       foldTrials,
       bestScore,
+      bestClosedTrades,
     })
   }
 
@@ -396,8 +404,8 @@ export async function runWalkForward(
       () => {
         evaluationsDone += 1
       },
-      (trials, best) => {
-        report('fold', foldRecords.length, evaluationsDone, probeMs, trials, best)
+      (trials, best, bestClosedTrades) => {
+        report('fold', foldRecords.length, evaluationsDone, probeMs, trials, best, bestClosedTrades)
       },
       hooks,
     )
@@ -574,6 +582,7 @@ export async function runSingleWindow(
     probeMs?: number,
     foldTrials?: number,
     bestScore?: number,
+    bestClosedTrades?: number,
   ): void => {
     const elapsedMs = Date.now() - startedAt
     onProgress({
@@ -590,6 +599,7 @@ export async function runSingleWindow(
           : undefined,
       foldTrials,
       bestScore,
+      bestClosedTrades,
     })
   }
 
@@ -628,8 +638,8 @@ export async function runSingleWindow(
     () => {
       evaluationsDone += 1
     },
-    (trials, best) => {
-      report('fold', evaluationsDone, probeMs, trials, best)
+    (trials, best, bestClosedTrades) => {
+      report('fold', evaluationsDone, probeMs, trials, best, bestClosedTrades)
     },
     hooks,
   )

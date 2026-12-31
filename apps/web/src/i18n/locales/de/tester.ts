@@ -298,6 +298,7 @@ export default {
       'Zu viele Auswertungen: {evaluations} (Limit {limit}). Senken Sie vor dem Start das Budget pro Fold.',
     startButtonSingle: 'Optimierung starten',
     progressBest: 'Aktueller Fold: {trials} Versuche · bester Score {best}',
+    progressBestTrades: 'aus {count} geschlossenen Trades',
     candidateLabel: 'Kandidat — gesucht, nicht validiert',
     candidateNote:
       'Ein Fenster, kein Out-of-Sample-Abschnitt: Das zeigt, was die Suche gefunden hat, nicht, was die Parameter auf Daten verdienen, auf denen sie nicht ausgewählt wurden.',

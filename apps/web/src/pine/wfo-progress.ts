@@ -12,4 +12,8 @@ export interface WfoProgress {
    * a grid fold reports neither (its trials land all at once). */
   readonly foldTrials: number | undefined
   readonly bestScore: number | undefined
+  /** Closed trades behind the best score, reported beside it so a
+   * best of exactly 0 reads as what it is — a best whose runs closed
+   * no (or almost no) trades — instead of a suspicious constant. */
+  readonly bestClosedTrades: number | undefined
 }
