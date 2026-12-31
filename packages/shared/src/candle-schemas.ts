@@ -25,8 +25,10 @@ export const candleSchema = z.object({
 
 // CCXT-shaped sources name symbols in unified form ("BTC/USDT" spot,
 // "BTC/USDT:USDT" perpetual), so the pattern admits the separators
-// that form needs alongside the plain ticker shapes.
-export const SYMBOL_ID_PATTERN = /^[A-Z0-9./:]{1,32}$/
+// that form needs alongside the plain ticker shapes. Yahoo adds two
+// more shapes: its continuous futures carry an equals sign ("ES=F")
+// and dashed tickers exist ("BRK-B"), so "=" and "-" are admitted too.
+export const SYMBOL_ID_PATTERN = /^[A-Z0-9./:=-]{1,32}$/
 
 export const symbolRefSchema = z.object({
   symbolId: z.string().regex(SYMBOL_ID_PATTERN),

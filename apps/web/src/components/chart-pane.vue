@@ -26,6 +26,7 @@ import { useI18n } from 'vue-i18n'
 
 import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
 import { sourceDisplayName, timeframeMs } from '@dachart/shared/candle-helpers.js'
+import { isDelayedFeed } from '@dachart/shared/delayed-feed.js'
 import { type Candle } from '@dachart/shared/candle.js'
 import {
   LEGACY_STUDY_ID,
@@ -880,6 +881,15 @@ function onIndicatorsOpenEditor(): void {
           @close="_searchOpen = false"
         />
       </div>
+      <!-- A delayed feed must say so where the symbol is named: the
+           last bar of a delayed future otherwise reads as live. -->
+      <span
+        v-if="isDelayedFeed(props.pane.source, props.pane.symbolId)"
+        class="shrink-0 rounded border border-border bg-surface-muted px-1.5 py-0.5 text-caption whitespace-nowrap text-muted"
+        data-testid="pane-delayed-badge"
+      >
+        {{ t('chart.pane.delayedBadge') }}
+      </span>
       <button
         type="button"
         class="flex h-9 shrink-0 items-center gap-1 rounded-md border border-border bg-surface-muted px-2 text-body whitespace-nowrap text-fg min-[769px]:h-11 min-[1101px]:h-7"
