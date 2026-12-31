@@ -4,9 +4,10 @@
 // a filed script stops compiling in the chart.
 import { describe, expect, it } from "vitest"
 
-import { PINE_PROTOCOL_VERSION, type PineRunResult } from "../src/shared/pine.js"
-import { analyzeScript } from "../src/server/mcp/script-analysis.js"
-import { runPineScript } from "../src/shared/pine-runner.js"
+import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
+import { analyzeScript } from "../apps/server/src/mcp/script-analysis.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
 
 const candles = Array.from({ length: 30 }, (_, index) => ({
   time: (1_700_000_000 + index * 14_400) * 1000,

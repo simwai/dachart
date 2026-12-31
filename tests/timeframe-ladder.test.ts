@@ -7,9 +7,9 @@ import {
   timeframeMenuEntries,
   timeframeMs,
   type Candle,
-} from "../src/shared/candle.js"
-import { toPineTimeframe } from "../src/shared/pine.js"
-import { undeclaredTimeframeError } from "../src/server/data/ccxt-adapter.js"
+} from "../packages/shared/src/candle.js"
+import { toPineTimeframe } from "../packages/shared/src/pine.js"
+import { undeclaredTimeframeError } from "../apps/server/src/data/ccxt-adapter.js"
 import type { Exchange } from "ccxt"
 
 const LADDER = [

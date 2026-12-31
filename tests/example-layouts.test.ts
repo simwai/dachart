@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { parseLayoutState, studiesOfPane } from "../src/shared/layout.js"
-import { EXAMPLE_LAYOUTS } from "../src/web/example-layouts"
-import { EMA_50_200_EXAMPLE, SAMPLE_SCRIPTS } from "../src/web/pine/sample-scripts"
+import { parseLayoutState, studiesOfPane } from "../packages/shared/src/layout.js"
+import { EXAMPLE_LAYOUTS } from "../apps/web/src/example-layouts"
+import { EMA_50_200_EXAMPLE, SAMPLE_SCRIPTS } from "../apps/web/src/pine/sample-scripts"
 
 describe("EMA 50/200 example script", () => {
   it("is offered as a built-in sample", () => {

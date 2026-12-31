@@ -1,7 +1,7 @@
 # DaChart self-host image. Two runtime targets:
 #   app  the API server (also runs the paper service with another command)
 #   web  nginx serving the built web app and proxying /api to the app
-# docker-compose.yml wires them together; see docs/deployment.md.
+# docker-compose.yml wires them together; see docs/dev/04-deployment-and-ops.md.
 
 # The build compiles the native modules (better-sqlite3) from source
 # for this image's libc. A prebuilt binary linked against a different
@@ -14,14 +14,31 @@ RUN apt-get update \
 WORKDIR /app
 # Husky's prepare hook needs a git checkout; the build context has none.
 ENV HUSKY=0
-COPY package.json package-lock.json .npmrc ./
+# corepack runs the pnpm version pinned in package.json, the same one
+# that produced the committed pnpm-lock.yaml.
+RUN corepack enable
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json .npmrc ./
+COPY apps/web/package.json ./apps/web/package.json
+COPY apps/server/package.json ./apps/server/package.json
+COPY packages/shared/package.json ./packages/shared/package.json
 COPY patches ./patches
-RUN npm ci --no-audit --no-fund
+RUN pnpm install --frozen-lockfile
 COPY . .
-RUN npm run build:web && npm run build:server
+RUN pnpm run build:web && pnpm run build:server
 # The runtime keeps the compiled native modules but none of the
 # build toolchain's packages (vite, swc, compilers' JS wrappers).
-RUN npm prune --omit=dev --no-audit --no-fund
+# pnpm's prune is not workspace-aware, so the production tree is
+# installed fresh into a scratch copy of the workspace instead: the
+# manifests and the built shared package go in, the dev deps stay out.
+RUN mkdir -p /runtime/packages/shared \
+  && cp package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc /runtime/ \
+  && mkdir -p /runtime/apps/web /runtime/apps/server \
+  && cp apps/web/package.json /runtime/apps/web/package.json \
+  && cp apps/server/package.json /runtime/apps/server/package.json \
+  && cp packages/shared/package.json /runtime/packages/shared/package.json \
+  && cp -r packages/shared/dist /runtime/packages/shared/dist \
+  && cp -r patches /runtime/patches \
+  && cd /runtime && corepack enable && pnpm install --frozen-lockfile --prod
 
 FROM node:22-bookworm-slim AS app
 ENV NODE_ENV=production
@@ -29,8 +46,9 @@ WORKDIR /app
 # --chown throughout: a build context can carry restrictive file
 # modes from the checkout it was tarred or cloned from, and the
 # server must be able to read its own code as the node user.
-COPY --chown=node:node --from=build /app/package.json ./package.json
-COPY --chown=node:node --from=build /app/node_modules ./node_modules
+COPY --chown=node:node --from=build /runtime/package.json ./package.json
+COPY --chown=node:node --from=build /runtime/node_modules ./node_modules
+COPY --chown=node:node --from=build /runtime/packages ./packages
 COPY --chown=node:node --from=build /app/dist-server ./dist-server
 # The database lives in /app/data; compose mounts the named volume
 # over it, and the directory must exist (and be writable) before the

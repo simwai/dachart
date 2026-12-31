@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest"
 // Boxes, and the strategy entries).
 
 const scriptPicker = readFileSync(
-  new URL("../src/web/components/script-picker.vue", import.meta.url),
+  new URL("../apps/web/src/components/script-picker.vue", import.meta.url),
   "utf8",
 )
 

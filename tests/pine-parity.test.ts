@@ -16,8 +16,10 @@
 
 import { describe, expect, it } from "vitest"
 
-import { PINE_PROTOCOL_VERSION, type PineCandle, type PineRunResult } from "../src/shared/pine.js"
-import { runPineScript } from "../src/shared/pine-runner.js"
+import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
 
 const HOUR_MS = 3_600_000
 const START_MS = Date.UTC(2026, 0, 5, 0, 0, 0)

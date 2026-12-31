@@ -1,10 +1,10 @@
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { Candle } from "../src/shared/candle.js"
-import type { PaneState } from "../src/shared/layout.js"
-import { useMarketStore } from "../src/web/stores/market-store.js"
-import { symbolStreamStatus } from "../src/web/stream-freshness.js"
+import type { Candle } from "../packages/shared/src/candle.js"
+import type { PaneState } from "../packages/shared/src/layout.js"
+import { useMarketStore } from "../apps/web/src/stores/market-store.js"
+import { symbolStreamStatus } from "../apps/web/src/stream-freshness.js"
 
 type Listener = (event: { data: string }) => void
 

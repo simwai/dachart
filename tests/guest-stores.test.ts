@@ -1,9 +1,9 @@
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useLayoutStore } from "../src/web/stores/layout-store.js"
-import { usePineStore } from "../src/web/stores/pine-store.js"
-import { useWatchlistStore } from "../src/web/stores/watchlist-store.js"
+import { useLayoutStore } from "../apps/web/src/stores/layout-store.js"
+import { usePineStore } from "../apps/web/src/stores/pine-store.js"
+import { useWatchlistStore } from "../apps/web/src/stores/watchlist-store.js"
 
 class FakeStorage {
   private _map = new Map<string, string>()

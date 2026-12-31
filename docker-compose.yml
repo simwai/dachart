@@ -1,4 +1,4 @@
-# DaChart self-host stack. Quick start (docs/deployment.md):
+# DaChart self-host stack. Quick start (docs/dev/04-deployment-and-ops.md):
 #   cp .env.example .env   # set DACHART_JWT_SECRET at minimum
 #   docker compose up -d
 # The paper-trading service is opt-in: docker compose --profile paper up -d

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { Candle } from "../src/shared/candle.js"
-import type { PaneState } from "../src/shared/layout.js"
-import type { PineRunRequest, PineRunResult } from "../src/shared/pine.js"
+import type { Candle } from "../packages/shared/src/candle.js"
+import type { PaneState } from "../packages/shared/src/layout.js"
+import { type PineRunRequest } from "../packages/shared/src/pine-run-request.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
 
 // The stores are replaced wholesale: the runner's contract is which
 // runs it issues, with which candles, and what it writes back — the
@@ -19,14 +20,14 @@ const harness = vi.hoisted(() => ({
   appliedError: null as string | null,
 }))
 
-vi.mock("../src/web/stores/market-store", () => ({
+vi.mock("../apps/web/src/stores/market-store", () => ({
   useMarketStore: () => ({
     loadSeries: async (): Promise<void> => {},
     seriesFor: (): readonly Candle[] => harness.candles,
   }),
 }))
 
-vi.mock("../src/web/stores/pine-store", () => ({
+vi.mock("../apps/web/src/stores/pine-store", () => ({
   usePineStore: () => ({
     setTargetPane: (): void => {},
     markRunInstance: (_index: number, instanceId: string): void => {
@@ -74,7 +75,7 @@ vi.mock("../src/web/stores/pine-store", () => ({
   }),
 }))
 
-vi.mock("../src/web/stores/layout-store", () => ({
+vi.mock("../apps/web/src/stores/layout-store", () => ({
   useLayoutStore: () => ({
     panes: harness.panes,
     updatePane: (index: number, patch: Partial<PaneState>): void => {
@@ -83,7 +84,7 @@ vi.mock("../src/web/stores/layout-store", () => ({
   }),
 }))
 
-import { runPaneStudies } from "../src/web/pine/run-pane-studies"
+import { runPaneStudies } from "../apps/web/src/pine/run-pane-studies"
 
 const HOUR = 3_600_000
 const FOUR_HOURS = 4 * HOUR

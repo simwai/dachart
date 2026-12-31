@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  buildTesterStrategyMenu,
-  type TesterStrategyOption,
-} from "../src/web/pine/tester-strategy-menu.js"
+import { buildTesterStrategyMenu } from "../apps/web/src/pine/tester-strategy-menu.js"
+import { type TesterStrategyOption } from "../apps/web/src/pine/tester-strategy-option.js"
 
 const OPTIONS: readonly TesterStrategyOption[] = [
   { key: "0:ema", name: "EMA Cross Strategy" },

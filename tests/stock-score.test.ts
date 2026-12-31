@@ -4,48 +4,47 @@ import type { Server } from "node:http"
 import { err, ok, type Result } from "super-result"
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-import type { StockScoreInputs, StockScoreResponse } from "../src/shared/api-types.js"
-import { computeStockScore, MODEL_VALUE_ASSUMPTIONS } from "../src/shared/stock-score.js"
-import { createApiServer } from "../src/server/api/http-server.js"
-import { AuthService } from "../src/server/auth/auth-service.js"
-import { PasswordResetService } from "../src/server/auth/password-reset-service.js"
-import { createDatabase, migrateDatabase, type Database } from "../src/server/db/client.js"
-import { BybitAdapter } from "../src/server/data/bybit-adapter.js"
-import { CandleStore } from "../src/server/data/candle-store.js"
-import { FundingStore } from "../src/server/data/funding-store.js"
-import { LiveStream } from "../src/server/data/live-stream.js"
-import type { MarketDataAdapter } from "../src/server/data/market-data-adapter.js"
-import { ScriptAlertRunner } from "../src/server/data/script-alert-runner.js"
-import { StockFundamentalsService } from "../src/server/data/stock-fundamentals-service.js"
-import { StockOwnershipService } from "../src/server/data/stock-ownership-service.js"
-import {
-  StockScoreService,
-  type StockScoreSource,
-} from "../src/server/data/stock-score-service.js"
-import { SymbolSearchService } from "../src/server/data/symbol-search-service.js"
-import { YahooAdapter } from "../src/server/data/yahoo-adapter.js"
-import { LogMailer } from "../src/server/mail/mailer.js"
-import { ApiTokenService } from "../src/server/mcp/api-token-service.js"
-import { LayoutManagementService } from "../src/server/mcp/layout-management-service.js"
-import { PendingViewService } from "../src/server/mcp/pending-view-service.js"
-import { ResultService } from "../src/server/mcp/result-service.js"
-import { SeriesPlotService } from "../src/server/mcp/series-plot-service.js"
-import { AlertService } from "../src/server/workspace/alert-service.js"
-import { DrawingService } from "../src/server/workspace/drawing-service.js"
-import { FeedbackService } from "../src/server/workspace/feedback-service.js"
-import { LayoutService } from "../src/server/workspace/layout-service.js"
-import { RoadmapService } from "../src/server/workspace/roadmap-service.js"
-import { ScriptAlertService } from "../src/server/workspace/script-alert-service.js"
-import { ScriptGrantService } from "../src/server/workspace/script-grant-service.js"
-import { ScriptService } from "../src/server/workspace/script-service.js"
-import { ShareService } from "../src/server/workspace/share-service.js"
-import { WatchlistService } from "../src/server/workspace/watchlist-service.js"
+import { type StockScoreInputs } from "../packages/shared/src/stock-score-inputs.js"
+import { type StockScoreResponse } from "../packages/shared/src/stock-score-response.js"
+import { computeStockScore, MODEL_VALUE_ASSUMPTIONS } from "../packages/shared/src/stock-score.js"
+import { createApiServer } from "../apps/server/src/api/http-server.js"
+import { AuthService } from "../apps/server/src/auth/auth-service.js"
+import { PasswordResetService } from "../apps/server/src/auth/password-reset-service.js"
+import { createDatabase, migrateDatabase, type Database } from "../apps/server/src/db/client.js"
+import { BybitAdapter } from "../apps/server/src/data/bybit-adapter.js"
+import { CandleStore } from "../apps/server/src/data/candle-store.js"
+import { FundingStore } from "../apps/server/src/data/funding-store.js"
+import { LiveStream } from "../apps/server/src/data/live-stream.js"
+import type { MarketDataAdapter } from "../apps/server/src/data/market-data-adapter.js"
+import { ScriptAlertRunner } from "../apps/server/src/data/script-alert-runner.js"
+import { StockFundamentalsService } from "../apps/server/src/data/stock-fundamentals-service.js"
+import { StockOwnershipService } from "../apps/server/src/data/stock-ownership-service.js"
+import { StockScoreService } from "../apps/server/src/data/stock-score-service.js"
+import { type StockScoreSource } from "../apps/server/src/data/stock-score-source.js"
+import { SymbolSearchService } from "../apps/server/src/data/symbol-search-service.js"
+import { YahooAdapter } from "../apps/server/src/data/yahoo-adapter.js"
+import { LogMailer } from "../apps/server/src/mail/log-mailer.js"
+import { ApiTokenService } from "../apps/server/src/mcp/api-token-service.js"
+import { LayoutManagementService } from "../apps/server/src/mcp/layout-management-service.js"
+import { PendingViewService } from "../apps/server/src/mcp/pending-view-service.js"
+import { ResultService } from "../apps/server/src/mcp/result-service.js"
+import { SeriesPlotService } from "../apps/server/src/mcp/series-plot-service.js"
+import { AlertService } from "../apps/server/src/workspace/alert-service.js"
+import { DrawingService } from "../apps/server/src/workspace/drawing-service.js"
+import { FeedbackService } from "../apps/server/src/workspace/feedback-service.js"
+import { LayoutService } from "../apps/server/src/workspace/layout-service.js"
+import { RoadmapService } from "../apps/server/src/workspace/roadmap-service.js"
+import { ScriptAlertService } from "../apps/server/src/workspace/script-alert-service.js"
+import { ScriptGrantService } from "../apps/server/src/workspace/script-grant-service.js"
+import { ScriptService } from "../apps/server/src/workspace/script-service.js"
+import { ShareService } from "../apps/server/src/workspace/share-service.js"
+import { WatchlistService } from "../apps/server/src/workspace/watchlist-service.js"
 import {
   formatCheckNumbers,
   formatScoreValue,
   snowflakeAxes,
   snowflakePolygonPoints,
-} from "../src/web/stock-score.js"
+} from "../apps/web/src/stock-score.js"
 
 // Captured live from Yahoo on 2026-12-30 through the app's own
 // yahoo-finance2 client (public market data), pruned to the modules
@@ -158,7 +157,7 @@ describe("YahooAdapter.fetchScoreInputs", () => {
   it("reads a payload without financialData as an ETF-shaped answer", async () => {
     yahooStub.payloads = {
       ...FIXTURES,
-      "SPY": {
+      SPY: {
         quote: { currency: "USD", regularMarketPrice: 600 },
         quoteSummary: { summaryDetail: { dividendYield: 0.013, dividendRate: 7.1 } },
       },
@@ -540,7 +539,11 @@ describe("stock score view model", () => {
     if (result.score === null) {
       throw new Error("AAPL score missing")
     }
-    const axes = snowflakeAxes(result.score.dimensions)
+    const axesResult = snowflakeAxes(result.score.dimensions)
+    if (!axesResult.ok) {
+      throw new Error("AAPL axes missing")
+    }
+    const axes = axesResult.value
     expect(axes.map((axis) => axis.dimension.key)).toEqual([
       "valuation",
       "growth",
@@ -567,9 +570,11 @@ describe("stock score view model", () => {
     if (result.score === null) {
       throw new Error("synthetic score missing")
     }
-    const dividend = snowflakeAxes(result.score.dimensions).find(
-      (axis) => axis.dimension.key === "dividend",
-    )
+    const axesResult = snowflakeAxes(result.score.dimensions)
+    if (!axesResult.ok) {
+      throw new Error("synthetic axes missing")
+    }
+    const dividend = axesResult.value.find((axis) => axis.dimension.key === "dividend")
     expect(dividend?.fill).toBeUndefined()
     expect(dividend?.point).toBeUndefined()
     expect(snowflakePolygonPoints(result.score.dimensions)).toBe("")

@@ -7,8 +7,8 @@ import {
   openedPineFile,
   pineTitleFromFileName,
   readPineFile,
-} from "../src/web/pine/open-file.js"
-import { nextCopyName } from "../src/web/stores/pine-store.js"
+} from "../apps/web/src/pine/open-file.js"
+import { nextCopyName } from "../apps/web/src/stores/pine-store.js"
 
 const SOURCE = '//@version=5\nindicator("Opened")\nplot(close)\n'
 

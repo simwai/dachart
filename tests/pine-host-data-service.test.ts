@@ -7,12 +7,10 @@
 import { err, ok, type Result } from "super-result"
 import { describe, expect, it } from "vitest"
 
-import type { Candle } from "../src/shared/candle.js"
-import {
-  PineHostDataService,
-  type PineHostCandleSource,
-  type PineHostChartContext,
-} from "../src/server/data/pine-host-data.js"
+import type { Candle } from "../packages/shared/src/candle.js"
+import { PineHostDataService } from "../apps/server/src/data/pine-host-data-service.js"
+import { type PineHostCandleSource } from "../apps/server/src/data/pine-host-candle-source.js"
+import { type PineHostChartContext } from "../apps/server/src/data/pine-host-chart-context.js"
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 24 * HOUR_MS

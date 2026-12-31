@@ -7,11 +7,12 @@
 import { beforeAll, describe, expect, it } from "vitest"
 import { ok, type Result } from "super-result"
 
-import { AuthService } from "../src/server/auth/auth-service.js"
-import { PasswordResetService } from "../src/server/auth/password-reset-service.js"
-import { createDatabase, migrateDatabase, type Database } from "../src/server/db/client.js"
-import { PasswordResetTokenEntity } from "../src/server/db/entities.js"
-import type { Mailer, OutgoingMail } from "../src/server/mail/mailer.js"
+import { AuthService } from "../apps/server/src/auth/auth-service.js"
+import { PasswordResetService } from "../apps/server/src/auth/password-reset-service.js"
+import { createDatabase, migrateDatabase, type Database } from "../apps/server/src/db/client.js"
+import { PasswordResetTokenEntity } from "../apps/server/src/db/password-reset-token-entity.js"
+import type { Mailer } from "../apps/server/src/mail/mailer.js"
+import { type OutgoingMail } from "../apps/server/src/mail/outgoing-mail.js"
 
 const EMAIL = "reset@example.com"
 const OLD_PASSWORD = "old-password-1"

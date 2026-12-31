@@ -1,13 +1,14 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { EMA_CROSS_EXAMPLE } from "../src/web/pine/sample-scripts.js"
+import { EMA_CROSS_EXAMPLE } from "../apps/web/src/pine/sample-scripts.js"
+import { parseEditorSession, serializeEditorSession } from "../apps/web/src/pine/editor-session.js"
+import { type PineEditorSession } from "../apps/web/src/pine/pine-editor-session.js"
 import {
-  parseEditorSession,
-  serializeEditorSession,
-  type PineEditorSession,
-} from "../src/web/pine/editor-session.js"
-import { editorLoadForStudy, startingEditorSession, usePineStore } from "../src/web/stores/pine-store.js"
+  editorLoadForStudy,
+  startingEditorSession,
+  usePineStore,
+} from "../apps/web/src/stores/pine-store.js"
 
 class MemoryStorage {
   private readonly _values = new Map<string, string>()

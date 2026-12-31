@@ -3,9 +3,9 @@ import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-const BLOCK = readFileSync(join(process.cwd(), "src/web/components/stock-score-block.vue"), "utf8")
+const BLOCK = readFileSync(join(process.cwd(), "apps/web/src/components/stock-score-block.vue"), "utf8")
 const SNOWFLAKE = readFileSync(
-  join(process.cwd(), "src/web/components/stock-score-snowflake.vue"),
+  join(process.cwd(), "apps/web/src/components/stock-score-snowflake.vue"),
   "utf8",
 )
 

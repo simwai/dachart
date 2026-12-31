@@ -4,8 +4,8 @@ import {
   bybitCandlesForTimeframe,
   nativeBybitTimeframe,
   toUnifiedSymbol,
-} from "../src/server/data/bybit-adapter.js"
-import type { Candle } from "../src/shared/candle.js"
+} from "../apps/server/src/data/bybit-adapter.js"
+import type { Candle } from "../packages/shared/src/candle.js"
 
 describe("toUnifiedSymbol", () => {
   it("maps USDT ids to the USDT-margined perpetual", () => {

@@ -9,7 +9,15 @@ import { join } from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-const SRC_ROOT = join(__dirname, "..", "src")
+// The workspace split the old src/ tree into three package roots; the
+// walk covers all of them, with relative names keeping their area
+// prefix (web/, server/, shared/) so the allowlist below reads the
+// same as before the move.
+const AREA_ROOTS = [
+  { area: "web", root: join(__dirname, "..", "apps", "web", "src") },
+  { area: "server", root: join(__dirname, "..", "apps", "server", "src") },
+  { area: "shared", root: join(__dirname, "..", "packages", "shared", "src") },
+]
 const TRANSFORM_MODULES = ["shared/heikin-ashi", "shared/renko"]
 const ALLOWED_IMPORTER = join("web", "composables", "use-display-series.ts")
 
@@ -29,15 +37,17 @@ function sourceFiles(dir: string): string[] {
 describe("chart-type transforms stay display-only (D3)", () => {
   it("only chart-pane imports the Heikin Ashi / Renko transforms", () => {
     const offenders: string[] = []
-    for (const file of sourceFiles(SRC_ROOT)) {
-      const relative = file.slice(SRC_ROOT.length + 1)
-      if (relative === ALLOWED_IMPORTER) {
-        continue
-      }
-      const text = readFileSync(file, "utf8")
-      for (const moduleName of TRANSFORM_MODULES) {
-        if (text.includes(moduleName)) {
-          offenders.push(`${relative} -> ${moduleName}`)
+    for (const { area, root } of AREA_ROOTS) {
+      for (const file of sourceFiles(root)) {
+        const relative = join(area, file.slice(root.length + 1))
+        if (relative === ALLOWED_IMPORTER) {
+          continue
+        }
+        const text = readFileSync(file, "utf8")
+        for (const moduleName of TRANSFORM_MODULES) {
+          if (text.includes(moduleName)) {
+            offenders.push(`${relative} -> ${moduleName}`)
+          }
         }
       }
     }
@@ -45,7 +55,10 @@ describe("chart-type transforms stay display-only (D3)", () => {
   })
 
   it("pane studies read the raw series, not a display series", () => {
-    const studies = readFileSync(join(SRC_ROOT, "web", "pine", "run-pane-studies.ts"), "utf8")
+    const studies = readFileSync(
+      join(__dirname, "..", "apps", "web", "src", "pine", "run-pane-studies.ts"),
+      "utf8",
+    )
     expect(studies).toContain("market.seriesFor(pane)")
   })
 })

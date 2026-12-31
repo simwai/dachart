@@ -1,20 +1,21 @@
 import { err, ok, type Result } from "super-result"
 import { beforeAll, describe, expect, it } from "vitest"
 
-import type { Candle } from "../src/shared/candle.js"
-import { MAX_ACTIVE_SCRIPT_ALERTS } from "../src/shared/alert.js"
-import { ScriptAlertEvaluator } from "../src/server/data/script-alert-evaluator.js"
-import { ScriptAlertRunner } from "../src/server/data/script-alert-runner.js"
+import type { Candle } from "../packages/shared/src/candle.js"
+import { MAX_ACTIVE_SCRIPT_ALERTS } from "../packages/shared/src/alert.js"
+import { ScriptAlertEvaluator } from "../apps/server/src/data/script-alert-evaluator.js"
+import { ScriptAlertRunner } from "../apps/server/src/data/script-alert-runner.js"
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/entities.js"
-import { ScriptAlertService } from "../src/server/workspace/script-alert-service.js"
-import { ScriptService, type ScriptRecord } from "../src/server/workspace/script-service.js"
-import type { PageRequest } from "../src/server/workspace/pagination.js"
+} from "../apps/server/src/db/client.js"
+import { UserEntity } from "../apps/server/src/db/user-entity.js"
+import { ScriptAlertService } from "../apps/server/src/workspace/script-alert-service.js"
+import { ScriptService } from "../apps/server/src/workspace/script-service.js"
+import { type ScriptRecord } from "../apps/server/src/workspace/script-record.js"
+import { type PageRequest } from "../apps/server/src/workspace/page-request.js"
 
 const HOUR_MS = 3_600_000
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }

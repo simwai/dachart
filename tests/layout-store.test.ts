@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useLayoutStore } from "../src/web/stores/layout-store.js"
+import { useLayoutStore } from "../apps/web/src/stores/layout-store.js"
 
 describe("layout store updatePane", () => {
   beforeEach(() => {

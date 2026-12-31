@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import type { PineDrawingView } from "../src/shared/pine.js"
+import { type PineDrawingView } from "../packages/shared/src/pine-drawing-view.js"
 import {
   buildGraphicsItems,
   labelTopAtAnchor,
   pineTextSizePx,
-} from "../src/web/pine/script-graphics.js"
+} from "../apps/web/src/pine/script-graphics.js"
 
 describe("pineTextSizePx", () => {
   it("maps the Pine size names to small tag sizes", () => {

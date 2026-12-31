@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { PineInputView } from "../src/shared/pine.js"
+import { type PineInputView } from "../packages/shared/src/pine-input-view.js"
 import {
   auditSpace,
   candidateExcluded,
@@ -14,10 +14,10 @@ import {
   linearValues,
   rankCandidates,
   selectWinner,
-  type WfoCandidate,
   type WfoDimension,
-  type WfoScoredCandidate,
-} from "../src/shared/wfo.js"
+} from "../packages/shared/src/wfo.js"
+import { type WfoCandidate } from "../packages/shared/src/wfo-candidate.js"
+import { type WfoScoredCandidate } from "../packages/shared/src/wfo-scored-candidate.js"
 
 function view(partial: Partial<PineInputView> & { title: string }): PineInputView {
   return {
@@ -55,7 +55,9 @@ describe("classifyInputView", () => {
   // kind, not the declared type, decides the lane.
   it("routes a boolean-defaulted input to the boolean lane whatever its projected type", () => {
     expect(
-      classifyInputView(view({ title: "Show Buy/Sell Labels", defaultValue: true, currentValue: true })),
+      classifyInputView(
+        view({ title: "Show Buy/Sell Labels", defaultValue: true, currentValue: true }),
+      ),
     ).toBe("bool")
   })
 
@@ -87,7 +89,9 @@ describe("classifyInputView", () => {
 
   it("keeps genuinely numeric inputs numeric", () => {
     expect(
-      classifyInputView(view({ title: "ATR Factor", type: "float", defaultValue: 3, currentValue: 3 })),
+      classifyInputView(
+        view({ title: "ATR Factor", type: "float", defaultValue: 3, currentValue: 3 }),
+      ),
     ).toBe("float")
     expect(
       classifyInputView(
@@ -98,7 +102,9 @@ describe("classifyInputView", () => {
       classifyInputView(view({ title: "Src", type: "source", defaultValue: 1, currentValue: 1 })),
     ).toBe("fixed")
     expect(
-      classifyInputView(view({ title: "Mode", type: "string", defaultValue: "x", currentValue: "x" })),
+      classifyInputView(
+        view({ title: "Mode", type: "string", defaultValue: "x", currentValue: "x" }),
+      ),
     ).toBe("fixed")
   })
 })
@@ -109,11 +115,13 @@ describe("isPresentationInput", () => {
     expect(isPresentationInput(view({ title: "Resistance Color", defaultValue: 4 }))).toBe(true)
     expect(isPresentationInput(view({ title: "Text Size", defaultValue: 4 }))).toBe(true)
     expect(
-      isPresentationInput(view({ title: "ATR Period", defaultValue: 4, group: "Display Settings" })),
+      isPresentationInput(
+        view({ title: "ATR Period", defaultValue: 4, group: "Display Settings" }),
+      ),
     ).toBe(true)
-    expect(isPresentationInput(view({ title: "ATR Period", defaultValue: 4, group: "Colors" }))).toBe(
-      true,
-    )
+    expect(
+      isPresentationInput(view({ title: "ATR Period", defaultValue: 4, group: "Colors" })),
+    ).toBe(true)
   })
 
   it("leaves trading parameters alone, including width and show-prefixed words", () => {

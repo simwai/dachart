@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  TRADE_JUMP_MAX_BARS,
-  tradeJumpRange,
-  tradeJumpWindowMs,
-  type TradeJumpTrade,
-} from "../src/web/pine/trade-jump"
+import { TRADE_JUMP_MAX_BARS, tradeJumpRange, tradeJumpWindowMs } from "../apps/web/src/pine/trade-jump"
+import { type TradeJumpTrade } from "../apps/web/src/pine/trade-jump-trade.js"
 
 // 1h bars over 400 bars: the set a jump clamps into.
 const BAR_MS = 3_600_000

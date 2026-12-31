@@ -7,7 +7,7 @@ import {
   EDITOR_DOCK_MIN_CHART_HEIGHT_PX,
   EDITOR_DOCK_MIN_HEIGHT_PX,
   editorDockDragMaxPx,
-} from "../src/web/pine/editor-dock-height.js"
+} from "../apps/web/src/pine/editor-dock-height.js"
 
 describe("clampEditorDockHeightPx", () => {
   it("keeps a height inside the bounds untouched", () => {

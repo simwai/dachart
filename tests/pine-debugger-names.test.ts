@@ -10,12 +10,10 @@
 
 import { describe, expect, it } from "vitest"
 
-import {
-  PINE_PROTOCOL_VERSION,
-  type PineCandle,
-  type PineDebugRequest,
-} from "../src/shared/pine.js"
-import { debugPineScript, displayVariableName } from "../src/web/pine/pine-debugger.js"
+import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineDebugRequest } from "../packages/shared/src/pine-debug-request.js"
+import { debugPineScript, displayVariableName } from "../apps/web/src/pine/pine-debugger.js"
 
 function makeCandles(count: number): PineCandle[] {
   const candles: PineCandle[] = []

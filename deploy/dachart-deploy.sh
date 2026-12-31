@@ -45,7 +45,13 @@ info() { echo "==> $1"; }
 check_native() {
   local dir="$1"
   [ -d "$dir" ] || die "release dir not found: $dir"
-  local node_file="$dir/node_modules/better-sqlite3/build/Release/better_sqlite3.node"
+  # The workspace installs with pnpm's hoisted linker, so the flat
+  # dependency tree sits in the root node_modules as it did under npm;
+  # readlink -f covers both a real directory and a store symlink.
+  local bsq
+  bsq=$(readlink -f "$dir/node_modules/better-sqlite3" 2>/dev/null || true)
+  [ -n "$bsq" ] && [ -d "$bsq" ] || die "better-sqlite3 not found under node_modules in $dir"
+  local node_file="$bsq/build/Release/better_sqlite3.node"
   [ -f "$node_file" ] || die "better-sqlite3 binary missing: $node_file"
 
   # The binary's newest required GLIBC symbol must exist on this server
@@ -82,23 +88,35 @@ cmd_build() {
 
   info "copying source -> $rel"
   # Excludes are anchored to the transfer root (leading /): an unanchored
-  # "data" would also drop src/server/data/ and produce a broken release.
+  # "data" would also drop apps/server/src/data/ and produce a broken
+  # release. The workspace adds per-package node_modules and the shared
+  # package's built dist/, which the build below regenerates.
   rsync -a \
-    --exclude=/node_modules --exclude=/.git --exclude=/dist --exclude=/dist-server \
+    --exclude=/node_modules --exclude=/apps/*/node_modules --exclude=/packages/*/node_modules \
+    --exclude=/.git --exclude=/dist --exclude=/dist-server --exclude=/packages/*/dist \
     --exclude=/data --exclude=/.cache --exclude=/.npm \
     "$source_dir"/ "$rel"/ || die "source copy failed"
 
-  info "npm ci (on server 1)"
+  info "pnpm install (on server 1)"
   (
     cd "$rel" || exit 1
-    export HOME="$ROOT" npm_config_cache="$ROOT/.npm"
-    export HUSKY=0
-    npm ci --no-audit --no-fund --unsafe-perm
-  ) || die "npm ci failed"
+    export HOME="$ROOT"
+    export HUSKY=0 CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+    # corepack runs the pnpm version pinned in package.json's
+    # packageManager field, so the server installs with the same pnpm
+    # that produced the committed lockfile. The store lives under the
+    # target root (shared by its releases), and packages are copied out
+    # of it rather than hardlinked: the better-sqlite3 rebuild below
+    # compiles in place, and a copy keeps that inside this release.
+    corepack pnpm install --frozen-lockfile --store-dir "$ROOT/.pnpm-store" \
+      --package-import-method=copy
+  ) || die "pnpm install failed"
 
   info "rebuilding better-sqlite3 from source (gcc-10/g++-10)"
   (
-    cd "$rel/node_modules/better-sqlite3" || exit 1
+    BSQ_DIR=$(readlink -f "$rel/node_modules/better-sqlite3") || exit 1
+    [ -d "$BSQ_DIR" ] || exit 1
+    cd "$BSQ_DIR" || exit 1
     export HOME="$ROOT"
     export CC=gcc-10 CXX=g++-10
     # Remove every prebuilt artifact first so nothing prebuilt can survive;
@@ -112,9 +130,11 @@ cmd_build() {
   info "building web (base /app/) and server"
   (
     cd "$rel" || exit 1
-    export HOME="$ROOT" npm_config_cache="$ROOT/.npm"
-    npm run build:web -- --base=/app/
-    npm run build:server
+    export HOME="$ROOT" COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+    node scripts/generate-routes-index.mjs
+    corepack pnpm --filter @dachart/shared run build
+    corepack pnpm --filter @dachart/server run build
+    corepack pnpm --filter @dachart/web exec vite build --base=/app/
   ) || die "app build failed"
   [ -f "$rel/dist/index.html" ] || die "web build missing: $rel/dist/index.html"
   cmd_check "$rel"
@@ -123,7 +143,7 @@ cmd_build() {
   sudo -n chown -R muse:dachart "$rel"
   find "$rel" -type d -exec chmod 2775 {} +
   find "$rel" -type f -exec chmod 664 {} +
-  find "$rel/node_modules/.bin" -type f -exec chmod 775 {} + 2>/dev/null || true
+  find "$rel" -path "*/node_modules/.bin/*" -type f -exec chmod 775 {} + 2>/dev/null || true
 
   echo "BUILD OK: $release_id ($rel)"
 }

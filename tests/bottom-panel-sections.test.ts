@@ -9,7 +9,7 @@ import {
   serializePanelSelection,
   TESTER_SECTION_KEY,
   TESTER_SECTION_LABEL,
-} from "../src/web/pine/bottom-panel-sections.js"
+} from "../apps/web/src/pine/bottom-panel-sections.js"
 
 const TABLES = [
   { key: "tables:0:alpha", name: "Alpha Dashboard" },

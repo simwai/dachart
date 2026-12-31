@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import type { PineRunResult, PineTradeView } from "../src/shared/pine.js"
-import type { StrategyMetrics } from "../src/shared/strategy-metrics.js"
-import {
-  buildTesterCsv,
-  buildTesterReportLines,
-  testerDisclosureRows,
-  testerExportFilename,
-  type TesterExportContext,
-} from "../src/web/pine/tester-export.js"
-import { buildTesterReportPdf } from "../src/web/pine/tester-report-pdf.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
+import { type PineTradeView } from "../packages/shared/src/pine-trade-view.js"
+import type { StrategyMetrics } from "../packages/shared/src/strategy-metrics.js"
+import { buildTesterCsv, buildTesterReportLines, testerDisclosureRows, testerExportFilename } from "../apps/web/src/pine/tester-export.js"
+import { type TesterExportContext } from "../apps/web/src/pine/tester-export-context.js"
+import { buildTesterReportPdf } from "../apps/web/src/pine/tester-report-pdf.js"
 
 function trade(overrides: Partial<PineTradeView> = {}): PineTradeView {
   return {

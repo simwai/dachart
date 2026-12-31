@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { CcxtAdapter, ccxtSymbolHits } from "../src/server/data/ccxt-adapter.js"
+import { CcxtAdapter, ccxtSymbolHits } from "../apps/server/src/data/ccxt-adapter.js"
 
 // The fake exchange replaces the ccxt module itself: the adapter
 // constructs exchanges through the library's registry, so stubbing the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { contrastRatio, readableTextOn } from "../src/web/pine/label-contrast.js"
+import { contrastRatio, readableTextOn } from "../apps/web/src/pine/label-contrast.js"
 
 // The trade-marker palette from trade-markers.ts (Simon's Pine
 // template colours): every fill must carry its text at AA contrast

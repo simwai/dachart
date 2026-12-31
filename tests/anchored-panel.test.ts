@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { anchoredPanelShiftPx } from "../src/web/pine/anchored-panel.js"
+import { anchoredPanelShiftPx } from "../apps/web/src/pine/anchored-panel.js"
 
 describe("anchoredPanelShiftPx", () => {
   it("leaves a panel that fits where it hangs", () => {

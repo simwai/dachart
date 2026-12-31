@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  MAX_PINE_LOG_ENTRIES,
-  PINE_PROTOCOL_VERSION,
-  type PineCandle,
-  type PineRunResult,
-} from "../src/shared/pine.js"
-import { buildConsoleModel } from "../src/web/pine/pine-console.js"
-import { runPineScript } from "../src/shared/pine-runner.js"
+import { MAX_PINE_LOG_ENTRIES, PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
+import { buildConsoleModel } from "../apps/web/src/pine/pine-console.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
 
 function candles(count: number): PineCandle[] {
   return Array.from({ length: count }, (_, index) => ({

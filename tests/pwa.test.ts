@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
 const manifest = JSON.parse(
-  readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"),
+  readFileSync(new URL("../apps/web/public/manifest.webmanifest", import.meta.url), "utf8"),
 ) as {
   name: string
   start_url: string
@@ -12,8 +12,11 @@ const manifest = JSON.parse(
   background_color: string
   icons: { sizes: string; purpose?: string }[]
 }
-const serviceWorker = readFileSync(new URL("../public/service-worker.js", import.meta.url), "utf8")
-const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8")
+const serviceWorker = readFileSync(
+  new URL("../apps/web/public/service-worker.js", import.meta.url),
+  "utf8",
+)
+const indexHtml = readFileSync(new URL("../apps/web/index.html", import.meta.url), "utf8")
 
 describe("pwa manifest", () => {
   it("is scoped to the /app/ subtree as a standalone app", () => {
