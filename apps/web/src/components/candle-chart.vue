@@ -48,6 +48,7 @@ import type { SeriesScaleAssignment } from '../pine/series-scale-assignment'
 import { type TradeMarker } from '../pine/trade-marker.js'
 import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from '../pine/watermark-insets-helpers'
 import type { DrawingTool } from '../stores/drawing-store'
+import { useTimePlacementStore } from '../stores/time-placement-store'
 
 export type { TradeMarker } from '../pine/trade-marker'
 export type { HoverBar } from './hover-bar'
@@ -864,6 +865,15 @@ onMounted(() => {
   _series.attachPrimitive(_topPrimitive)
   _series.attachPrimitive(_markerLabelPrimitive)
   _series.attachPrimitive(_drawings.primitive)
+  _chart.subscribeClick((param) => {
+    // A click while a time placement is armed belongs to the
+    // placement (input.time click-to-place), not to the drawings:
+    // the clicked bar's open time is the value the input asked for.
+    if (param.time === undefined) {
+      return
+    }
+    useTimePlacementStore().resolveWith((param.time as number) * 1000)
+  })
   _chart.subscribeCrosshairMove((param) => {
     if (!_series) {
       emit('crosshair', undefined)

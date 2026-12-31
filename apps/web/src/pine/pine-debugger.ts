@@ -16,6 +16,7 @@ import { from } from 'super-result'
 
 import { PINE_PROTOCOL_VERSION, type PineInputValue } from '@dachart/shared/pine.js'
 import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.js'
+import { mergedPineSymbolInfo } from '@dachart/shared/derive-pine-symbol-info.js'
 import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.js'
 import { type PineDebugResult } from '@dachart/shared/pine-debug-result.js'
 import { type PineDebugVariableView } from '@dachart/shared/pine-debug-variable-view.js'
@@ -376,7 +377,16 @@ export function debugPineScript(debugRequest: PineDebugRequest): PineDebugResult
   // up its own (chart info, overrides, dataset extent, chart-ahead).
   const ctx = new Context(profile)
   ctx.resolution = request.timeframe
-  ctx.provideSymbolInfo({ symbol: request.symbol })
+  // The same syminfo stub the runner declares, so a debug session
+  // sees the instrument facts the run saw (mintick, type, base
+  // currency) instead of the engine's bare defaults.
+  const priceSample = candles
+    .slice(-200)
+    .flatMap((candle) => [candle.open, candle.high, candle.low, candle.close])
+  ctx.provideSymbolInfo({
+    symbol: request.symbol,
+    ...mergedPineSymbolInfo(request.symbol, priceSample, request.symbolInfo),
+  })
   Object.assign(ctx.userInputs, overrides)
   Object.assign(ctx.propertyOverrides, appliedProps)
   const lastCandle = candles[candles.length - 1]

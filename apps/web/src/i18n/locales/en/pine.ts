@@ -36,6 +36,7 @@ export default {
     pasteOwnScript: 'Paste your own Pine script',
     capNotice: 'Maximum of {max} indicator panes reached',
     drawingsCapped: 'Drawings capped at {max} of {total} objects.',
+    unrenderedKinds: 'Not drawn on the chart: {kinds}.',
     runsOn: 'Runs on',
     runsOnNote: '(active pane, closed bars only)',
     closedCandlesNote:
@@ -72,6 +73,10 @@ export default {
       'Source inputs run with the script’s declared default in this engine version.',
     asScripted: 'As scripted',
     noInputs: 'This script declares no inputs.',
+    symbolPlaceholder: 'Symbol…',
+    placeOnChart: 'Pick on chart',
+    placingOnChart: 'Click a bar on the chart…',
+    cancelPlacement: 'Cancel picking',
   },
   debugger: {
     title: 'Debugger',
