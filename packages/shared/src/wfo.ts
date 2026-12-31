@@ -64,6 +64,37 @@ export const wfoScoreSchema = z.enum(["stern", "calmar"])
 
 export type WfoScoreKind = z.infer<typeof wfoScoreSchema>
 
+/**
+ * The two run axes: validation is the protocol that judges the
+ * found parameters, search is only how candidates are proposed.
+ * They are independent settings, never a mode switch — Bayesian
+ * search inside walk-forward folds is the house standard, and a
+ * single-window run is a search result (a candidate), not a
+ * validation, whatever search produced it.
+ */
+export const wfoValidationSchema = z.enum(["walk-forward", "single-window"])
+
+export type WfoValidation = z.infer<typeof wfoValidationSchema>
+
+export const wfoSearchSchema = z.enum(["bayesian", "grid", "random"])
+
+export type WfoSearch = z.infer<typeof wfoSearchSchema>
+
+/** UI sugar over the two axes: a preset names one axis pairing,
+ * and "custom" names every other pairing. It is stored with the
+ * run so the runs list can show the pairing the user picked
+ * without re-deriving it. */
+export const wfoPresetSchema = z.enum(["quick", "walk-forward-validation", "custom"])
+
+export type WfoPreset = z.infer<typeof wfoPresetSchema>
+
+/** Evaluations a non-grid search may spend per fold (or on the
+ * single window). The hard evaluation limit still bounds the run
+ * as a whole; this budget is what keeps a sampler honest. */
+export const WFO_DEFAULT_SEARCH_BUDGET = 60
+
+export const WFO_DEFAULT_SEARCH_SEED = 42
+
 const pineInputValueSchema = z.union([z.number(), z.string(), z.boolean()])
 
 export const wfoDimensionSchema = z.object({
@@ -164,6 +195,16 @@ export const wfoConfigSchema = z.object({
    * optimises inputs only, never the cost basis. */
   propertiesRef: z.record(z.string(), pineInputValueSchema),
   tieBreakVersion: z.literal(WFO_TIE_BREAK_VERSION),
+  /** The run axes. Optional because stored configs predate them:
+   * an absent validation reads as walk-forward and an absent
+   * search as grid, which is what those runs actually did. */
+  validation: wfoValidationSchema.optional(),
+  search: wfoSearchSchema.optional(),
+  /** Per-fold evaluation budget for non-grid searches. */
+  budget: z.number().int().positive().optional(),
+  /** Sampler seed, stored so a sampled run can be reproduced. */
+  seed: z.number().int().optional(),
+  preset: wfoPresetSchema.optional(),
 })
 
 export type WfoConfig = z.infer<typeof wfoConfigSchema>
@@ -699,6 +740,10 @@ const wfoFoldRecordSchema = z.object({
   oosEndMs: z.number(),
   candidateCount: z.number(),
   candidatesErrored: z.number(),
+  /** Best finite train score after each evaluation, in evaluation
+   * order (null until the first scoreable candidate). The search's
+   * convergence record; grid runs carry it in enumeration order. */
+  curve: z.array(z.number().nullable()).optional(),
   winnerInputs: z.record(z.string(), pineInputValueSchema).nullable(),
   winnerVaried: z.record(z.string(), pineInputValueSchema),
   trainScore: z.number().nullable(),
@@ -740,6 +785,10 @@ export const wfoRunRecordSchema = z.object({
   }),
   device: z.object({ poolSize: z.number(), probeMs: z.number(), wallMs: z.number() }),
   droppedTail: z.boolean(),
+  /** True when a sampled search's space fit inside its budget and
+   * the run enumerated the whole space instead: the honest label
+   * for that run is exhaustive grid, not the requested sampler. */
+  exhaustive: z.boolean().optional(),
 })
 
 /** Per-dimension winner distribution across the measured folds. */
@@ -848,6 +897,14 @@ export async function wfoConfigHash(config: WfoConfig, identity: WfoRunIdentity)
       score: config.score,
       gate: config.gate,
       tieBreakVersion: config.tieBreakVersion,
+      // The axes join the identity only when a config carries them:
+      // canonicalJson drops undefined, so a pre-axes config keeps
+      // the hash its run was stored under.
+      validation: config.validation,
+      search: config.search,
+      budget: config.budget,
+      seed: config.seed,
+      preset: config.preset,
     }),
   )
 }

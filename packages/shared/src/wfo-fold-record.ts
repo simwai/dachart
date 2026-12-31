@@ -11,6 +11,9 @@ export interface WfoFoldRecord {
   readonly oosEndMs: number
   readonly candidateCount: number
   readonly candidatesErrored: number
+  /** Best finite train score after each evaluation, in evaluation
+   * order (null until the first scoreable candidate). */
+  readonly curve?: readonly (number | null)[]
   /** The winner's full input record (all inputs, not only varied). */
   readonly winnerInputs: Readonly<Record<string, PineInputValue>> | null
   readonly winnerVaried: Readonly<Record<string, PineInputValue>>
