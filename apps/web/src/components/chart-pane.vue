@@ -845,6 +845,9 @@ function onIndicatorsOpenEditor(): void {
   >
     <header
       class="pane-header flex min-w-0 items-center gap-1 px-1.5"
+      :class="{
+        'max-[768px]:flex-wrap': isDelayedFeed(props.pane.source, props.pane.symbolId),
+      }"
       :style="{ order: _fixedOrder.header }"
     >
       <slot name="header-lead" />
@@ -887,7 +890,7 @@ function onIndicatorsOpenEditor(): void {
            last bar of a delayed future otherwise reads as live. -->
       <span
         v-if="isDelayedFeed(props.pane.source, props.pane.symbolId)"
-        class="shrink-0 rounded border border-border bg-surface-muted px-1.5 py-0.5 text-caption whitespace-nowrap text-muted"
+        class="shrink-0 rounded border border-border bg-surface-muted px-1.5 py-0.5 text-caption whitespace-nowrap text-muted max-[768px]:order-last"
         data-testid="pane-delayed-badge"
       >
         {{ t('chart.pane.delayedBadge') }}
