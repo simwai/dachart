@@ -77,12 +77,25 @@ function toInputValue(value: unknown): PineInputValue {
 
 export function toInputView(input: InputView): PineInputView {
   const options = (input.options ?? []).map(toInputValue).filter((value) => value !== '')
+  const rawDefault = toInputValue(input.default)
+  const rawCurrent = toInputValue(input.current)
+  // The engine mistypes an untyped v4 input() whose defval is a
+  // boolean: it reports type "float" with a true/false default, so
+  // the settings sheet rendered a 0/1 number field for a switch.
+  // The value's own type is the ground truth for the bool kind, and
+  // a bool view always carries real booleans (never 0/1).
+  const type =
+    input.type === 'bool' || typeof rawDefault === 'boolean' || typeof rawCurrent === 'boolean'
+      ? 'bool'
+      : input.type
+  const asBool = (value: PineInputValue): PineInputValue =>
+    typeof value === 'number' ? value !== 0 : value
   return {
     id: input.id,
     title: input.title,
-    type: input.type,
-    defaultValue: toInputValue(input.default),
-    currentValue: toInputValue(input.current),
+    type,
+    defaultValue: type === 'bool' ? asBool(rawDefault) : rawDefault,
+    currentValue: type === 'bool' ? asBool(rawCurrent) : rawCurrent,
     ...(input.minval !== undefined ? { minval: input.minval } : {}),
     ...(input.maxval !== undefined ? { maxval: input.maxval } : {}),
     ...(input.step !== undefined ? { step: input.step } : {}),

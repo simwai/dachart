@@ -1944,6 +1944,7 @@ function onIndicatorsOpenEditor(): void {
           />
         </div>
         <AppButton
+          class="self-start"
           :icon="PhCode"
           :label="t('chart.studySettings.editInEditor')"
           testid="study-edit-in-editor"
@@ -1957,6 +1958,7 @@ function onIndicatorsOpenEditor(): void {
           {{ t('chart.studySettings.optimiserActive') }}
         </p>
         <AppButton
+          class="self-start"
           :icon="PhArrowCounterClockwise"
           :label="t('chart.studySettings.resetDefaults')"
           :disabled="_settingsOptimiserActive"
