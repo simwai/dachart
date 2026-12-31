@@ -11,6 +11,10 @@ import SymbolInput from './symbol-input.vue'
 interface Props {
   inputs: readonly PineInputView[]
   values: Readonly<Record<string, PineInputValue>>
+  /** Read-only rendering: every field disabled. The settings
+   * sheet uses it while an optimisation job's live preview owns
+   * the instance's settings. */
+  disabled?: boolean
 }
 
 const props = defineProps<Props>()
@@ -185,6 +189,7 @@ function onPlaceOnChart(input: PineInputView): void {
             type="checkbox"
             class="h-4 w-4 shrink-0 accent-(--color-accent)"
             :checked="valueOf(input) === true"
+            :disabled="props.disabled"
             :data-testid="`input-${input.id}`"
             @change="onBool(input, $event)"
           />
@@ -192,6 +197,7 @@ function onPlaceOnChart(input: PineInputView): void {
             v-else-if="input.type === 'resolution'"
             class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
             :value="String(valueOf(input))"
+            :disabled="props.disabled"
             :data-testid="`input-${input.id}`"
             @change="onText(input, $event)"
           >
@@ -203,6 +209,7 @@ function onPlaceOnChart(input: PineInputView): void {
             v-else-if="input.options && input.options.length > 0"
             class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
             :value="String(valueOf(input))"
+            :disabled="props.disabled"
             :data-testid="`input-${input.id}`"
             @change="onText(input, $event)"
           >
@@ -223,6 +230,7 @@ function onPlaceOnChart(input: PineInputView): void {
             v-else-if="input.type === 'symbol'"
             :value="String(valueOf(input))"
             :placeholder="t('pine.inputs.symbolPlaceholder')"
+            :disabled="props.disabled"
             :testid="`input-${input.id}`"
             @change="emit('change', input.id, $event)"
           />
@@ -234,6 +242,7 @@ function onPlaceOnChart(input: PineInputView): void {
               type="color"
               class="h-7 w-9 shrink-0 cursor-pointer rounded-md border border-border bg-surface-muted p-0.5"
               :value="colorPickerValue(input)"
+              :disabled="props.disabled"
               :data-testid="`input-${input.id}-picker`"
               @input="onColorPicker(input, $event)"
             />
@@ -241,6 +250,7 @@ function onPlaceOnChart(input: PineInputView): void {
               type="text"
               class="w-24 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg"
               :value="String(valueOf(input))"
+              :disabled="props.disabled"
               :data-testid="`input-${input.id}`"
               @change="onText(input, $event)"
             />
@@ -253,6 +263,7 @@ function onPlaceOnChart(input: PineInputView): void {
               type="datetime-local"
               class="rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg"
               :value="timeFieldValue(input)"
+              :disabled="props.disabled"
               :data-testid="`input-${input.id}`"
               @change="onTimeField(input, $event)"
             />
@@ -261,6 +272,7 @@ function onPlaceOnChart(input: PineInputView): void {
               type="button"
               class="shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-caption text-fg"
               :data-testid="`input-${input.id}-place`"
+              :disabled="props.disabled"
               @click.prevent="onPlaceOnChart(input)"
             >
               {{
@@ -275,6 +287,7 @@ function onPlaceOnChart(input: PineInputView): void {
             type="number"
             class="numeric w-28 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
             :value="Number(valueOf(input))"
+            :disabled="props.disabled"
             :min="input.minval"
             :max="input.maxval"
             :step="input.step ?? (input.type === 'integer' ? 1 : 'any')"
@@ -286,6 +299,7 @@ function onPlaceOnChart(input: PineInputView): void {
             type="text"
             class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
             :value="String(valueOf(input))"
+            :disabled="props.disabled"
             :data-testid="`input-${input.id}`"
             @change="onText(input, $event)"
           />

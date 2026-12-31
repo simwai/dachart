@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  PhArrowCounterClockwise,
   PhArrowDown,
   PhArrowUp,
   PhArrowsIn,
@@ -531,6 +532,8 @@ const {
   openStudySettings,
   onEditStudyInEditor,
   onStudyInputChange,
+  resetStudyInputsToDefaults,
+  optimiserActive: _settingsOptimiserActive,
 } = useStudySettings({
   pane: () => props.pane,
   paneIndex: props.index,
@@ -1979,9 +1982,24 @@ function onIndicatorsOpenEditor(): void {
           testid="study-edit-in-editor"
           @click="onEditStudyInEditor"
         />
+        <p
+          v-if="_settingsOptimiserActive"
+          class="text-body text-short"
+          data-testid="study-settings-optimiser-active"
+        >
+          {{ t('chart.studySettings.optimiserActive') }}
+        </p>
+        <AppButton
+          :icon="PhArrowCounterClockwise"
+          :label="t('chart.studySettings.resetDefaults')"
+          :disabled="_settingsOptimiserActive"
+          testid="study-settings-reset-defaults"
+          @click="resetStudyInputsToDefaults"
+        />
         <ScriptInputs
           :inputs="pine.inputs"
           :values="pine.inputValues"
+          :disabled="_settingsOptimiserActive"
           @change="onStudyInputChange"
         />
       </section>

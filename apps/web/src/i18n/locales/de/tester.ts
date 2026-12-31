@@ -17,6 +17,7 @@ export default {
   closedCandlesAbout: 'Über das Ausführungsmodell',
   closedCandlesClose: 'Schließen',
   openPosition: 'Offene Position',
+  openPnl: 'Offener P&L',
   long: 'Long',
   short: 'Short',
   exportLabel: 'Tester-Ergebnis exportieren',
@@ -117,9 +118,14 @@ export default {
     avgTrade: 'Ø Trade',
     avgWinningTrade: 'Ø Gewinntrade',
     avgLosingTrade: 'Ø Verlusttrade',
+    avgWinLossRatio: 'Ø Gewinn/Verlust-Verhältnis',
     largestWinningTrade: 'Größter Gewinntrade',
     largestLosingTrade: 'Größter Verlusttrade',
     avgBarsInTrade: 'Ø Bars im Trade',
+    avgBarsInWinningTrades: 'Ø Bars in Gewinnern',
+    avgBarsInLosingTrades: 'Ø Bars in Verlierern',
+    cagr: 'CAGR',
+    outperformance: 'Outperformance vs. Buy & Hold',
     sharpeRatio: 'Sharpe Ratio',
     sortinoRatio: 'Sortino Ratio',
     calmarRatio: 'Calmar Ratio',
@@ -158,11 +164,18 @@ export default {
       'Nettogewinn geteilt durch die Zahl der geschlossenen Trades: das durchschnittliche Ergebnis eines Trades in diesem Lauf.',
     avgWinningTrade: 'Der durchschnittliche Gewinn der Gewinntrades.',
     avgLosingTrade: 'Der durchschnittliche Verlust der Verlusttrades, als negative Zahl.',
+    avgWinLossRatio:
+      'Der durchschnittliche Gewinntrade geteilt durch den durchschnittlichen Verlusttrade. Über 1 ist der durchschnittliche Gewinn größer als der durchschnittliche Verlust.',
     largestWinningTrade:
       'Der einzelne größte Gewinntrade. Liegt er nahe am ganzen Nettogewinn, hängt das Ergebnis an einem Trade.',
     largestLosingTrade: 'Der einzelne größte Verlusttrade.',
     avgBarsInTrade:
       'Wie viele Kerzen ein Trade im Schnitt offen war, von der Einstiegs- bis zur Ausstiegskerze.',
+    avgBarsInWinningTrades: 'Wie viele Kerzen ein Gewinntrade im Schnitt offen war.',
+    avgBarsInLosingTrades: 'Wie viele Kerzen ein Verlusttrade im Schnitt offen war.',
+    cagr: 'Die zusammengesetzte jährliche Wachstumsrate der Equity-Kurve über ihren Zeitraum: das stetige Wachstum pro Jahr, das auf denselben Endwert führt.',
+    outperformance:
+      'Wie weit die Strategie vor einfachem Kaufen und Halten lag, in Prozentpunkten und in Geld. Negativ heißt: Halten wäre besser gewesen.',
     sharpeRatio:
       'Rendite pro Einheit Schwankung der Equity-Kurve, aus den Renditen pro Kerze. Höher heißt: Die Kurve stieg gleichmäßiger. Schwankungen in beide Richtungen zählen dagegen.',
     sortinoRatio:
@@ -221,17 +234,27 @@ export default {
     },
   },
   trades: {
+    number: '#',
     entry: 'Einstieg',
     side: 'Seite',
+    signal: 'Signal',
     entryPrice: 'Einstiegspreis',
     exit: 'Ausstieg',
     exitPrice: 'Ausstiegspreis',
     qty: 'Menge',
     pnl: 'P&L',
+    returnPct: 'Rendite',
+    cumulativePnl: 'Kum. P&L',
+    duration: 'Dauer',
     funding: 'Funding',
     showingLast: 'Anzeige der letzten {max} von {total} Trades.',
     noTrades: 'Keine geschlossenen Trades auf diesen Kerzen.',
     showOnChart: 'Diesen Trade im Chart anzeigen',
+  },
+  split: {
+    title: 'Long/Short-Aufteilung',
+    metric: 'Kennzahl',
+    all: 'Alle',
   },
   chart: {
     entry: 'Einstieg',
@@ -327,6 +350,25 @@ export default {
     remaining: 'noch etwa {time}',
     cancelButton: 'Abbrechen',
     closeCancelsRun: 'Diese Ansicht zu schließen bricht den Lauf ab.',
+    applyNote:
+      'Wenn dieser Lauf endet oder abgebrochen wird, wird die beste gefundene Konfiguration in die Einstellungen dieses Skripts übernommen.',
+    applyOverwriteWarning:
+      'Die Einstellungen dieses Skripts weichen von seinen Standardwerten ab. Wenn dieser Lauf endet oder abgebrochen wird, wird seine beste Konfiguration übernommen und überschreibt deine aktuellen Werte — „Auf Standardwerte zurücksetzen“ in den Einstellungen stellt die deklarierten Werte des Skripts wieder her.',
+    jobBlockedNote:
+      'Für dieses Skript läuft bereits ein Optimierungs-Job: {job}. Ein Job pro Skript — du findest ihn unter dem Tab „Läufe“ und kannst ihn dort abbrechen.',
+    jobLabel: '{title} · {validation} · {search}',
+    appliedSearchBest:
+      'In die Einstellungen dieses Skripts übernommen: die beste Konfiguration der Suche.',
+    appliedSearchBestCancelled:
+      'Abgebrochen — in die Einstellungen dieses Skripts übernommen: die beste bis dahin gefundene Konfiguration.',
+    appliedFinalFold:
+      'In die Einstellungen dieses Skripts übernommen: die Gewinn-Konfiguration des letzten Folds (Fold {fold}), der Gewinner des aktuellen Regimes.',
+    appliedFinalFoldCancelled:
+      'Abgebrochen — in die Einstellungen dieses Skripts übernommen: die Gewinn-Konfiguration des letzten abgeschlossenen Folds (Fold {fold}).',
+    appliedNone:
+      'Keine Konfiguration übernommen: Der letzte Fold hat keinen Gewinner ergeben, die Einstellungen bleiben unverändert.',
+    cancelledNoBest:
+      'Abgebrochen, bevor eine Konfiguration bewertet werden konnte — die Einstellungen bleiben unverändert.',
     headlineNote:
       'Schlagzeile: nur die zusammengesetzte Out-of-Sample-Bilanz. Trainings-Scores wählen die Parameter; sie sind nicht das Ergebnis.',
     stitchedTitle: 'Walk-Forward (zusammengesetzt, Out-of-Sample)',

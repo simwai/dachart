@@ -33,7 +33,10 @@ import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
+import { type WfoApplyRequest } from '../pine/wfo-apply'
 import { computeStrategyMetrics } from '@dachart/shared/strategy-metrics-helpers.js'
+import { type StrategySideMetrics } from '@dachart/shared/strategy-side-metrics.js'
+import { openPositionPnl } from '@dachart/shared/open-position-pnl.js'
 import {
   isTesterPropertyKey,
   propertyByKey,
@@ -131,6 +134,13 @@ interface Props {
   wfoConfig?: WfoConfig | undefined
   /** The headline summary of the instance's last WFO result. */
   wfoResultSummary?: WfoResultSummary | undefined
+  /** The tester entry key of this instance, forwarded to the
+   * optimisation panel for its one-job rule and apply/preview
+   * emits. Absent for a standalone entry (nothing to apply to). */
+  instanceKey?: string | undefined
+  /** The instance's stored input overrides, forwarded to the
+   * optimisation panel for its pre-run overwrite warning. */
+  instanceInputs?: Readonly<Record<string, PineInputValue>> | undefined
 }
 
 const props = defineProps<Props>()
@@ -144,6 +154,8 @@ const emit = defineEmits<{
   tradeSelect: [trade: PineTradeView]
   wfoConfigChange: [config: WfoConfig]
   wfoResultSummaryChange: [summary: WfoResultSummary]
+  wfoApplyInputs: [request: WfoApplyRequest]
+  wfoPreviewInputs: [inputs: Readonly<Record<string, PineInputValue>>]
   wfoOpenChange: [open: boolean]
 }>()
 
@@ -214,15 +226,64 @@ const _rangedResult = computed<PineRunResult>(() =>
   _window.value === undefined ? props.result : filterResultToWindow(props.result, _window.value),
 )
 
+const _windowCandles = computed(() =>
+  _window.value === undefined ? props.candles : candlesInWindow(props.candles, _window.value),
+)
+
 const _metrics = computed(() =>
   computeStrategyMetrics(_rangedResult.value, {
     timeframe: props.timeframe,
-    candles:
-      _window.value === undefined ? props.candles : candlesInWindow(props.candles, _window.value),
+    candles: _windowCandles.value,
   }),
 )
 const _trades = computed(() => _rangedResult.value.trades)
 const _shownTrades = computed(() => _trades.value.slice(-MAX_TRADE_ROWS).reverse())
+
+// The full list's position of every shown trade (its trade number)
+// and the running P&L total at it, keyed by the trade object itself:
+// the shown rows are a reversed slice of the same objects, so
+// identity survives the slice where a row index would not.
+const _tradeNumbers = computed(
+  () => new Map<PineTradeView, number>(_trades.value.map((trade, index) => [trade, index + 1])),
+)
+const _cumulativePnl = computed(() => {
+  const totals = new Map<PineTradeView, number>()
+  let running = 0
+  for (const trade of _trades.value) {
+    running += trade.pnl
+    totals.set(trade, running)
+  }
+  return totals
+})
+
+// A trade's own return: its P&L against the money it tied up at
+// entry (TradingView's per-trade Return definition).
+function tradeReturnPct(trade: PineTradeView): number | undefined {
+  const size = Math.abs(trade.qty * trade.entryPrice)
+  return size > 0 ? (trade.pnl / size) * 100 : undefined
+}
+
+// Duration in bars where the run recorded them (TradingView's
+// reading); the elapsed time is the fallback for runs whose trades
+// carry no bar indices.
+function tradeDuration(trade: PineTradeView): string {
+  if (trade.entryBarIndex !== undefined && trade.exitBarIndex !== undefined) {
+    return String(trade.exitBarIndex - trade.entryBarIndex)
+  }
+  const ms = trade.exitTimeMs - trade.entryTimeMs
+  if (ms < 0) {
+    return '—'
+  }
+  const minutes = Math.round(ms / 60_000)
+  if (minutes < 60) {
+    return `${minutes}m`
+  }
+  const hours = Math.floor(minutes / 60)
+  if (hours < 48) {
+    return `${hours}h ${minutes % 60}m`
+  }
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`
+}
 
 // The trade the user last jumped to from the list: its row stays
 // lit so the list and the chart agree on which trade is being
@@ -239,6 +300,14 @@ function onTradeSelect(trade: PineTradeView): void {
   emit('tradeSelect', trade)
 }
 const _open = computed(() => _rangedResult.value.openPosition)
+
+// The open position marked at the last close of the measured
+// window's bars: the open-profit figure on the position's own row.
+const _openPnl = computed(() =>
+  _open.value === undefined
+    ? undefined
+    : openPositionPnl(_open.value, _windowCandles.value?.[_windowCandles.value.length - 1]?.close),
+)
 
 const _rangeLabel = computed(() =>
   _window.value === undefined
@@ -926,8 +995,25 @@ const _cells = computed<readonly MetricCell[]>(() => {
     {
       label: t('tester.metrics.buyAndHoldReturn'),
       display: pct(m.buyAndHoldReturnPct),
+      subDisplay: m.buyAndHoldProfit === undefined ? undefined : `(${format(m.buyAndHoldProfit)})`,
       info: t('tester.metricInfo.buyAndHoldReturn'),
       tone: toneOf(m.buyAndHoldReturnPct),
+    },
+    {
+      label: t('tester.metrics.cagr'),
+      display: pct(m.cagrPct),
+      info: t('tester.metricInfo.cagr'),
+      tone: toneOf(m.cagrPct),
+      testid: 'tester-cagr',
+    },
+    {
+      label: t('tester.metrics.outperformance'),
+      display: pct(m.outperformancePct),
+      subDisplay:
+        m.outperformanceProfit === undefined ? undefined : `(${format(m.outperformanceProfit)})`,
+      info: t('tester.metricInfo.outperformance'),
+      tone: toneOf(m.outperformancePct),
+      testid: 'tester-outperformance',
     },
     {
       label: t('tester.metrics.totalClosedTrades'),
@@ -969,6 +1055,11 @@ const _cells = computed<readonly MetricCell[]>(() => {
       tone: toneOf(m.avgLosingTrade),
     },
     {
+      label: t('tester.metrics.avgWinLossRatio'),
+      display: m.avgWinLossRatio === undefined ? '—' : format(m.avgWinLossRatio),
+      info: t('tester.metricInfo.avgWinLossRatio'),
+    },
+    {
       label: t('tester.metrics.largestWinningTrade'),
       display: money(m.largestWinningTrade),
       info: t('tester.metricInfo.largestWinningTrade'),
@@ -984,6 +1075,16 @@ const _cells = computed<readonly MetricCell[]>(() => {
       label: t('tester.metrics.avgBarsInTrade'),
       display: m.avgBarsInTrade === undefined ? '—' : format(m.avgBarsInTrade, 1),
       info: t('tester.metricInfo.avgBarsInTrade'),
+    },
+    {
+      label: t('tester.metrics.avgBarsInWinningTrades'),
+      display: m.avgBarsInWinningTrades === undefined ? '—' : format(m.avgBarsInWinningTrades, 1),
+      info: t('tester.metricInfo.avgBarsInWinningTrades'),
+    },
+    {
+      label: t('tester.metrics.avgBarsInLosingTrades'),
+      display: m.avgBarsInLosingTrades === undefined ? '—' : format(m.avgBarsInLosingTrades, 1),
+      info: t('tester.metricInfo.avgBarsInLosingTrades'),
     },
     {
       label: t('tester.metrics.sharpeRatio'),
@@ -1011,6 +1112,74 @@ const _cells = computed<readonly MetricCell[]>(() => {
       testid: 'tester-stern',
       formula: 'stern',
     },
+  ]
+})
+
+interface SplitValue {
+  readonly display: string
+  readonly tone?: 'long' | 'short' | undefined
+}
+
+interface SplitRow {
+  readonly label: string
+  readonly all: SplitValue
+  readonly long: SplitValue
+  readonly short: SplitValue
+}
+
+// The long/short split of the trade-based metrics: the grid's
+// figures recomputed per side, aggregate column first. The
+// equity-curve figures (drawdown, the ratios, CAGR, Buy & Hold)
+// stay out — one equity path has no per-side reading.
+const _splitRows = computed<readonly SplitRow[]>(() => {
+  const m = _metrics.value
+  const row = (
+    label: string,
+    pick: (side: StrategySideMetrics) => number | undefined,
+    render: (value: number | undefined) => string,
+    toned: boolean,
+  ): SplitRow => {
+    const value = (side: StrategySideMetrics): SplitValue => {
+      const picked = pick(side)
+      return { display: render(picked), tone: toned ? toneOf(picked) : undefined }
+    }
+    return { label, all: value(m), long: value(m.long), short: value(m.short) }
+  }
+  const moneyRow = (
+    label: string,
+    pick: (side: StrategySideMetrics) => number | undefined,
+  ): SplitRow => row(label, pick, (value) => money(value), true)
+  const count = (value: number | undefined): string => String(value ?? 0)
+  return [
+    moneyRow(t('tester.metrics.netProfit'), (side) => side.netProfit),
+    moneyRow(t('tester.metrics.grossProfit'), (side) => side.grossProfit),
+    moneyRow(t('tester.metrics.grossLoss'), (side) => side.grossLoss),
+    row(
+      t('tester.metrics.profitFactor'),
+      (side) => side.profitFactor,
+      (value) => (value === undefined ? '—' : format(value)),
+      false,
+    ),
+    row(t('tester.metrics.totalClosedTrades'), (side) => side.totalTrades, count, false),
+    row(
+      t('tester.metrics.percentProfitable'),
+      (side) => side.percentProfitable,
+      (value) => pct(value, 1),
+      false,
+    ),
+    row(t('tester.metrics.winningTrades'), (side) => side.winningTrades, count, false),
+    row(t('tester.metrics.losingTrades'), (side) => side.losingTrades, count, false),
+    moneyRow(t('tester.metrics.avgTrade'), (side) => side.avgTrade),
+    moneyRow(t('tester.metrics.avgWinningTrade'), (side) => side.avgWinningTrade),
+    moneyRow(t('tester.metrics.avgLosingTrade'), (side) => side.avgLosingTrade),
+    moneyRow(t('tester.metrics.largestWinningTrade'), (side) => side.largestWinningTrade),
+    moneyRow(t('tester.metrics.largestLosingTrade'), (side) => side.largestLosingTrade),
+    row(
+      t('tester.metrics.avgBarsInTrade'),
+      (side) => side.avgBarsInTrade,
+      (value) => (value === undefined ? '—' : format(value, 1)),
+      false,
+    ),
   ]
 })
 
@@ -1403,8 +1572,12 @@ onUnmounted(destroyEquityChart)
       :heading="props.heading ?? props.result.meta?.title"
       :initial-config="props.wfoConfig"
       :stored-summary="props.wfoResultSummary"
+      :instance-key="props.instanceKey"
+      :current-inputs="props.instanceInputs"
       @config-change="emit('wfoConfigChange', $event)"
       @result-summary="emit('wfoResultSummaryChange', $event)"
+      @apply-inputs="emit('wfoApplyInputs', $event)"
+      @preview-inputs="emit('wfoPreviewInputs', $event)"
       @close="_wfoOpen = false"
     />
     <!-- On the phone the bottom panel itself is the scroll
@@ -1432,6 +1605,12 @@ onUnmounted(destroyEquityChart)
               {{ format(Math.abs(_open.size), 4) }} @
               {{ format(_open.avgPrice) }}
             </strong>
+            <span v-if="_openPnl !== undefined" data-testid="tester-open-pnl">
+              · {{ t('tester.openPnl') }}
+              <strong class="numeric" :class="_openPnl >= 0 ? 'text-long' : 'text-short'">
+                {{ format(_openPnl) }}
+              </strong>
+            </span>
           </span>
         </p>
         <dl
@@ -1476,22 +1655,69 @@ onUnmounted(destroyEquityChart)
             </dd>
           </div>
         </dl>
+        <div v-if="_trades.length > 0" class="flex flex-col gap-1" data-testid="tester-side-split">
+          <h4 class="flex items-center gap-1 text-label font-semibold">
+            <PhSteps :size="14" aria-hidden="true" />
+            {{ t('tester.split.title') }}
+          </h4>
+          <div class="min-w-0 overflow-x-auto">
+            <table class="w-full min-w-[420px] text-left text-label">
+              <thead>
+                <tr class="text-muted">
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.split.metric') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.split.all') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.long') }}</th>
+                  <th class="py-0.5 font-medium">{{ t('tester.short') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="splitRow in _splitRows"
+                  :key="splitRow.label"
+                  class="border-t border-border"
+                >
+                  <td class="py-0.5 pr-2 text-muted">{{ splitRow.label }}</td>
+                  <td
+                    v-for="(value, sideIndex) in [splitRow.all, splitRow.long, splitRow.short]"
+                    :key="sideIndex"
+                    class="numeric py-0.5"
+                    :class="[
+                      value.tone === 'long'
+                        ? 'text-long'
+                        : value.tone === 'short'
+                          ? 'text-short'
+                          : undefined,
+                      sideIndex < 2 ? 'pr-2' : undefined,
+                    ]"
+                  >
+                    {{ value.display }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
         <div class="flex flex-col gap-1">
           <h4 class="flex items-center gap-1 text-label font-semibold">
             <PhListBullets :size="14" aria-hidden="true" />
             {{ t('tester.tradesTab') }}
           </h4>
           <div class="min-w-0 overflow-x-auto">
-            <table class="w-full min-w-[560px] text-left text-label">
+            <table class="w-full min-w-[900px] text-left text-label">
               <thead>
                 <tr class="text-muted">
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.number') }}</th>
                   <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.entry') }}</th>
                   <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.side') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.signal') }}</th>
                   <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.entryPrice') }}</th>
                   <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.exit') }}</th>
                   <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.exitPrice') }}</th>
                   <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.qty') }}</th>
                   <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.pnl') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.returnPct') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.cumulativePnl') }}</th>
+                  <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.duration') }}</th>
                   <th v-if="props.symbolId !== undefined" class="py-0.5 font-medium">
                     {{ t('tester.trades.funding') }}
                   </th>
@@ -1511,27 +1737,40 @@ onUnmounted(destroyEquityChart)
                   @keydown.enter.prevent="onTradeSelect(trade)"
                   @keydown.space.prevent="onTradeSelect(trade)"
                 >
+                  <td class="numeric py-0.5 pr-2 text-muted">{{ _tradeNumbers.get(trade) }}</td>
                   <td class="numeric py-0.5 pr-2">{{ formatIsoMinute(trade.entryTimeMs) }}</td>
                   <td
                     class="py-0.5 pr-2"
                     :class="trade.direction === 'long' ? 'text-long' : 'text-short'"
                   >
                     {{ trade.direction === 'long' ? t('tester.long') : t('tester.short') }}
-                    <span v-if="trade.entryId" class="text-muted">({{ trade.entryId }})</span>
+                  </td>
+                  <td class="py-0.5 pr-2 text-muted">
+                    {{ trade.entryId ?? trade.exitId ?? '—' }}
                   </td>
                   <td class="numeric py-0.5 pr-2">{{ format(trade.entryPrice) }}</td>
                   <td class="numeric py-0.5 pr-2">{{ formatIsoMinute(trade.exitTimeMs) }}</td>
                   <td class="numeric py-0.5 pr-2">{{ format(trade.exitPrice) }}</td>
                   <td class="numeric py-0.5 pr-2">{{ format(trade.qty, 4) }}</td>
                   <td
-                    class="numeric py-0.5"
-                    :class="[
-                      trade.pnl >= 0 ? 'text-long' : 'text-short',
-                      props.symbolId !== undefined ? 'pr-2' : undefined,
-                    ]"
+                    class="numeric py-0.5 pr-2"
+                    :class="trade.pnl >= 0 ? 'text-long' : 'text-short'"
                   >
                     {{ format(trade.pnl) }}
                   </td>
+                  <td
+                    class="numeric py-0.5 pr-2"
+                    :class="trade.pnl >= 0 ? 'text-long' : 'text-short'"
+                  >
+                    {{ pct(tradeReturnPct(trade)) }}
+                  </td>
+                  <td
+                    class="numeric py-0.5 pr-2"
+                    :class="(_cumulativePnl.get(trade) ?? 0) >= 0 ? 'text-long' : 'text-short'"
+                  >
+                    {{ format(_cumulativePnl.get(trade) ?? trade.pnl) }}
+                  </td>
+                  <td class="numeric py-0.5 pr-2">{{ tradeDuration(trade) }}</td>
                   <td
                     v-if="props.symbolId !== undefined"
                     class="numeric py-0.5"

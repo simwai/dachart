@@ -16,6 +16,7 @@ export default {
   closedCandlesAbout: 'About the execution model',
   closedCandlesClose: 'Close',
   openPosition: 'Open position',
+  openPnl: 'Open P&L',
   long: 'Long',
   short: 'Short',
   exportLabel: 'Export tester result',
@@ -115,9 +116,14 @@ export default {
     avgTrade: 'Avg trade',
     avgWinningTrade: 'Avg winning trade',
     avgLosingTrade: 'Avg losing trade',
+    avgWinLossRatio: 'Avg win/loss ratio',
     largestWinningTrade: 'Largest winning trade',
     largestLosingTrade: 'Largest losing trade',
     avgBarsInTrade: 'Avg bars in trade',
+    avgBarsInWinningTrades: 'Avg bars in winners',
+    avgBarsInLosingTrades: 'Avg bars in losers',
+    cagr: 'CAGR',
+    outperformance: 'Outperformance vs buy & hold',
     sharpeRatio: 'Sharpe ratio',
     sortinoRatio: 'Sortino ratio',
     calmarRatio: 'Calmar ratio',
@@ -156,10 +162,17 @@ export default {
       'Net profit divided by the number of closed trades: the average outcome of one trade in this run.',
     avgWinningTrade: 'The average profit of the winning trades.',
     avgLosingTrade: 'The average loss of the losing trades, shown as a negative number.',
+    avgWinLossRatio:
+      'The average winning trade divided by the average losing trade. Above 1 the average win is bigger than the average loss.',
     largestWinningTrade:
       'The single biggest winning trade. If it comes close to the whole net profit, the result rests on one trade.',
     largestLosingTrade: 'The single biggest losing trade.',
     avgBarsInTrade: 'How many bars a trade stayed open on average, from entry bar to exit bar.',
+    avgBarsInWinningTrades: 'How many bars a winning trade stayed open on average.',
+    avgBarsInLosingTrades: 'How many bars a losing trade stayed open on average.',
+    cagr: "The compound annual growth rate of the run's equity curve over the period it covers: the steady yearly growth that would land on the same end value.",
+    outperformance:
+      'How far the strategy finished ahead of simply buying and holding, in percentage points and in money. Negative means holding would have done better.',
     sharpeRatio:
       'Return per unit of overall equity swing, from the per-bar equity returns. Higher means the curve rose more steadily; swings in both directions count against it.',
     sortinoRatio:
@@ -217,17 +230,27 @@ export default {
     },
   },
   trades: {
+    number: '#',
     entry: 'Entry',
     side: 'Side',
+    signal: 'Signal',
     entryPrice: 'Entry price',
     exit: 'Exit',
     exitPrice: 'Exit price',
     qty: 'Qty',
     pnl: 'P&L',
+    returnPct: 'Return',
+    cumulativePnl: 'Cum. P&L',
+    duration: 'Duration',
     funding: 'Funding',
     showingLast: 'Showing the last {max} of {total} trades.',
     noTrades: 'No closed trades on these bars.',
     showOnChart: 'Show this trade on the chart',
+  },
+  split: {
+    title: 'Long / short split',
+    metric: 'Metric',
+    all: 'All',
   },
   chart: {
     entry: 'Entry',
@@ -322,6 +345,24 @@ export default {
     remaining: 'about {time} left',
     cancelButton: 'Cancel',
     closeCancelsRun: 'Closing this view cancels the run.',
+    applyNote:
+      'When this run finishes or is cancelled, the best configuration it found is applied to this script’s settings.',
+    applyOverwriteWarning:
+      'This script’s settings differ from its defaults. When this run finishes or is cancelled, its best configuration is applied and overwrites your current values — the settings sheet’s “Reset to defaults” restores the script’s declared values.',
+    jobBlockedNote:
+      'An optimisation job is already running for this script: {job}. One job per script — find or cancel it under the Runs tab.',
+    jobLabel: '{title} · {validation} · {search}',
+    appliedSearchBest: 'Applied to this script’s settings: the search’s best configuration.',
+    appliedSearchBestCancelled:
+      'Cancelled — applied to this script’s settings: the best configuration found so far.',
+    appliedFinalFold:
+      'Applied to this script’s settings: the winning configuration of the final fold (fold {fold}), the current regime’s winner.',
+    appliedFinalFoldCancelled:
+      'Cancelled — applied to this script’s settings: the winning configuration of the last completed fold (fold {fold}).',
+    appliedNone:
+      'No configuration applied: the final fold produced no winner, so the settings stay as they were.',
+    cancelledNoBest:
+      'Cancelled before any configuration could be scored — the settings stay as they were.',
     headlineNote:
       'Headline: the stitched out-of-sample record only. Train scores select the parameters; they are not the result.',
     stitchedTitle: 'Walk-forward (stitched out-of-sample)',
