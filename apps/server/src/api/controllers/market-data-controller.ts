@@ -60,8 +60,15 @@ export class MarketDataController {
     }
     const result =
       endMs === undefined
-        ? await ctx.deps.candleStore.cryptoHistory(symbolId, timeframe, limit, source)
-        : await ctx.deps.candleStore.cryptoHistoryBefore(symbolId, timeframe, limit, endMs, source)
+        ? await ctx.deps.candleStore.cryptoHistory(symbolId, timeframe, limit, source, guest.value)
+        : await ctx.deps.candleStore.cryptoHistoryBefore(
+            symbolId,
+            timeframe,
+            limit,
+            endMs,
+            source,
+            guest.value,
+          )
     if (!result.ok) {
       return err(
         new HttpProblem(502, 'Upstream Unavailable', 'The crypto data source did not answer.'),

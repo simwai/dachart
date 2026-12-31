@@ -26,7 +26,11 @@ export class SymbolsController {
     // their match tier), so an unparseable value is ignored rather
     // than failing a search that would otherwise work.
     const preferred = parseCandleSource(c.req.query('source'))
-    const result = await ctx.deps.symbolSearchService.search(query, preferred)
+    const result = await ctx.deps.symbolSearchService.search(
+      query,
+      preferred,
+      optionalUserIdResult.value,
+    )
     if (!result.ok) {
       return err(new HttpProblem(502, 'Upstream Unavailable', 'No symbol source answered.'))
     }

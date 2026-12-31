@@ -91,6 +91,7 @@ export class SymbolSearchService {
   async search(
     query: string,
     preferredSource?: CandleSource,
+    userId?: number,
   ): Promise<Result<readonly SymbolHit[], Error>> {
     const plugins = this._sources.searchablePlugins()
     const searched = await Promise.all(
@@ -100,6 +101,7 @@ export class SymbolSearchService {
           plugin.adapter as MarketDataAdapter,
           query,
           plugin.searchLimit,
+          userId,
         ),
       })),
     )
@@ -158,9 +160,10 @@ export class SymbolSearchService {
     adapter: MarketDataAdapter,
     query: string,
     limit: number,
+    userId?: number,
   ): Promise<Result<readonly SymbolHit[], Error>> {
     const attempted = await withTimeout(
-      adapter.searchSymbols(query, limit),
+      adapter.searchSymbols(query, limit, userId),
       SOURCE_TIMEOUT_MS,
       adapter.source,
     )

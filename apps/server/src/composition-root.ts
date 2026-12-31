@@ -115,14 +115,30 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
   // sources. The wired adapters register as their plugins, and a new
   // source is one more entry here plus its adapter file -- consumers
   // read the registry built from this list, never a hand-kept list of
-  // their own. OANDA registers without an adapter (bring-your-own
-  // token; its client decision is Simon's, see oanda-plugin.ts), so
-  // it reaches the settings surface but stays silent in search and
-  // candles.
+  // their own. OANDA is bring-your-own-token: its credential provider
+  // resolves the connection service lazily (the service is a
+  // container singleton registered below; the provider only runs at
+  // request time) and answers with the requesting user's decrypted
+  // credential, or undefined -- the adapter's silence signal -- for
+  // guests and users who never connected a token.
   const dataSourcePlugins: readonly DataSourcePlugin[] = [
     bybitPlugin(bybit),
     ...ccxtAdapters.map((adapter) => ccxtPlugin(adapter)),
-    createOandaPlugin(),
+    createOandaPlugin({
+      credentialProvider: async (userId) => {
+        if (userId === undefined) {
+          return undefined
+        }
+        const values = await child
+          .resolve(DataSourceConnectionService)
+          .storedCredentialValues(userId, 'oanda')
+        const token = values?.['token']
+        if (values === undefined || token === undefined || token.length === 0) {
+          return undefined
+        }
+        return { token, environment: values['environment'] ?? 'practice' }
+      },
+    }),
     yahooPlugin(yahoo),
   ]
   const dataSourceRegistry = new DataSourceRegistry()

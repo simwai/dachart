@@ -1,79 +1,61 @@
-import { err, from, ok, type Result } from 'super-result'
-import { z } from 'zod'
+import { err, ok, type Result } from 'super-result'
 
 import type { DataSourcePlugin } from './data-source-plugin.js'
+import { OandaAdapter } from './oanda-adapter.js'
+import type { OandaCredential } from './oanda-credential.js'
+import { OandaHttpClient, oandaHost } from './oanda-http-client.js'
+import type { OandaPluginOptions } from './oanda-plugin-options.js'
+import type { OandaV20Client } from './oanda-v20-client.js'
 
-const accountsResponseSchema = z.object({
-  accounts: z.array(z.object({ id: z.string() })),
-})
+export { oandaHost }
 
-// The connection probe: one authenticated read of the account list.
-// This is credential validation, not a data client -- it exists so a
-// user can prove a token works before any candle path depends on it,
-// and it is the only v20 call the platform makes until the client
-// decision lands.
-async function testOandaConnection(
-  values: Readonly<Record<string, string>>,
-): Promise<Result<string, Error>> {
-  const token = values['token']
-  const environment = values['environment'] ?? 'practice'
-  if (token === undefined || token.length === 0) {
-    return err(new Error('No OANDA token is stored.'))
-  }
-  const response = await from(() =>
-    fetch(`https://${oandaHost(environment)}/v3/accounts`, {
-      headers: { Authorization: `Bearer ${token}` },
-    }),
-  )
-  if (!response.ok) {
-    return err(new Error('OANDA could not be reached. Check the connection and try again.'))
-  }
-  if (response.value.status === 401 || response.value.status === 403) {
-    return err(
-      new Error(
-        `OANDA rejected the token for the ${environment} environment. Check the token and that it was created for ${environment}, not the other environment.`,
-      ),
+// The connection probe: one authenticated read of the account list,
+// through the same v20 port the adapter uses. It exists so a user can
+// prove a token works before any candle path depends on it.
+function testOandaConnectionFor(
+  client: OandaV20Client,
+): (values: Readonly<Record<string, string>>) => Promise<Result<string, Error>> {
+  return async (values) => {
+    const token = values['token']
+    const environment = values['environment'] ?? 'practice'
+    if (token === undefined || token.length === 0) {
+      return err(new Error('No OANDA token is stored.'))
+    }
+    const accounts = await client.listAccounts({ token, environment })
+    if (!accounts.ok) {
+      return accounts
+    }
+    const count = accounts.value.length
+    return ok(
+      count === 1
+        ? 'Connected: OANDA accepted the token and returned 1 account.'
+        : `Connected: OANDA accepted the token and returned ${count} accounts.`,
     )
   }
-  if (!response.value.ok) {
-    return err(new Error(`OANDA answered with status ${response.value.status}.`))
-  }
-  const payload = await from(() => response.value.json())
-  if (!payload.ok) {
-    return err(new Error('OANDA answered with an unreadable response.'))
-  }
-  const parsed = accountsResponseSchema.safeParse(payload.value)
-  if (!parsed.success) {
-    return err(new Error('OANDA answered with an unexpected response shape.'))
-  }
-  const count = parsed.data.accounts.length
-  return ok(
-    count === 1
-      ? 'Connected: OANDA accepted the token and returned 1 account.'
-      : `Connected: OANDA accepted the token and returned ${count} accounts.`,
-  )
 }
 
 // The OANDA plugin: the first datasource plugin, and the first
 // bring-your-own-token source. OANDA's data is licensed per account,
 // so there is no shared feed to wire up: each user connects their own
-// v20 personal access token (a free practice account is enough), and
-// the platform stores it encrypted per user.
+// v20 personal access token (a free practice account is enough), the
+// platform stores it encrypted per user, and the adapter resolves the
+// requesting user's credential on every call -- a user without one
+// gets silence, never another account's data.
 //
-// The plugin is registered WITHOUT an adapter today, on purpose. The
-// library survey of 2026-12-31 found no OANDA v20 client that passes
-// the house adoption rules (the official @oanda/v20 is untyped and
-// unmaintained since 2021; the typed community clients are types-only
-// or abandoned), and Simon's ruling is that we do not hand-roll and
-// maintain our own v20 API structure without his explicit exception.
-// Until he decides, the plugin declares its credential so users can
-// connect and test a token, and stays silent in search and candles --
-// a registered source that cannot answer must never degrade the
-// merged results. The adapter, once approved, is one new file plus
-// the `adapter` field below; the candle semantics it must keep
-// (completed candles only, timeframe mapping, mid pricing) are house
-// rules recorded in the job brief, not upstream behaviour.
-export function createOandaPlugin(): DataSourcePlugin {
+// The client question is settled (Simon, 2026-12-31, option B): the
+// library survey found no OANDA v20 client that passes the house
+// adoption rules (the official @oanda/v20 is untyped and unmaintained
+// since 2021; the typed community clients are types-only or
+// abandoned), so the wire is a thin hand-rolled client behind the
+// OandaV20Client port, confined to oanda-http-client.ts. The adapter
+// serves the curated instrument catalogue and mid-price candles for
+// the granularities v20 has natively; the closed-candle rule (only
+// completed bars, verified against the bar's own window) is enforced
+// in the adapter, not trusted to the feed.
+export function createOandaPlugin(options: OandaPluginOptions = {}): DataSourcePlugin {
+  const client = options.client ?? new OandaHttpClient()
+  const credentialProvider =
+    options.credentialProvider ?? (async (): Promise<OandaCredential | undefined> => undefined)
   return {
     source: 'oanda',
     displayName: 'OANDA',
@@ -99,10 +81,7 @@ export function createOandaPlugin(): DataSourcePlugin {
         },
       ],
     },
-    testConnection: testOandaConnection,
+    testConnection: testOandaConnectionFor(client),
+    adapter: new OandaAdapter({ client, credentialProvider }),
   }
-}
-
-export function oandaHost(environment: string): string {
-  return environment === 'live' ? 'api-fxtrade.oanda.com' : 'api-fxpractice.oanda.com'
 }

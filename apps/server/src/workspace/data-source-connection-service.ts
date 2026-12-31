@@ -18,8 +18,9 @@ import { HttpProblem } from '../http-problem.js'
 // service owns the credential lifecycle -- save (encrypt), status
 // (masked), disconnect (delete), test (decrypt and probe) -- and the
 // one rule that shapes all of it: the stored secret is only ever
-// decrypted here, for the probe today and for the source's adapter
-// tomorrow; every read path returns the masked view.
+// decrypted here, for the probe and for the source's adapter via
+// storedCredentialValues; every user-facing read returns the masked
+// view.
 @injectable()
 export class DataSourceConnectionService {
   private readonly _db: Database
@@ -127,6 +128,18 @@ export class DataSourceConnectionService {
         ? { ok: true, message: probed.value }
         : { ok: false, message: probed.error.message },
     )
+  }
+
+  // The one read path a source's adapter may take: the decrypted
+  // field values for this user's connection, or undefined when none
+  // is stored. Callers are adapters resolving the credential their
+  // plugin declared; the values must never reach a response body --
+  // every user-facing read goes through the masked view above.
+  async storedCredentialValues(
+    userId: number,
+    source: CandleSource,
+  ): Promise<Record<string, string> | undefined> {
+    return this._decryptedValues(userId, source)
   }
 
   private _credentialPlugin(source: CandleSource): Result<DataSourcePlugin, HttpProblem> {

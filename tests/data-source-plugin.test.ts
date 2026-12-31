@@ -75,11 +75,19 @@ describe('DataSourceRegistry', () => {
 })
 
 describe('OANDA plugin declaration', () => {
-  it('declares the BYOK credential and no adapter until the client decision lands', () => {
+  it('declares the BYOK credential and an adapter that stays silent without a credential', async () => {
     const oanda = createOandaPlugin()
     expect(oanda.source).toBe('oanda')
     expect(oanda.displayName).toBe('OANDA')
-    expect(oanda.adapter).toBeUndefined()
+    expect(oanda.adapter).toBeDefined()
+    // No credential provider in this composition: the adapter must
+    // answer search with silence and candles with a refusal, never
+    // with data (the option-B adapter behaviour itself is covered in
+    // oanda-adapter.test.ts).
+    const hits = await oanda.adapter?.searchSymbols('XAU', 6, 42)
+    expect(hits?.ok && hits.value).toEqual([])
+    const candles = await oanda.adapter?.fetchCandles('XAU/USD', '1h', 10, 42)
+    expect(candles?.ok).toBe(false)
     const fields = oanda.credential?.fields ?? []
     const environment = fields.find((field) => field.key === 'environment')
     const token = fields.find((field) => field.key === 'token')
