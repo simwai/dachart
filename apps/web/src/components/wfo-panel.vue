@@ -72,6 +72,7 @@ import { WfoPool, wfoPoolSize } from '../pine/wfo-pool'
 import { acquireWfoJob, releaseWfoJob, type WfoActiveJob } from '../pine/wfo-active-jobs'
 import {
   applyTargetForRecord,
+  betterScoredCandidate,
   hasCustomInputValues,
   hasCustomOverrides,
   liveBestUpdate,
