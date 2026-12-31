@@ -138,11 +138,13 @@ const {
   overflowMenuAnchor: _overflowMenuAnchor,
   onOverflowToggle,
   onOverflowChartType,
+  onOverflowReplay,
   onOverflowFullscreen,
   onOverflowScreenshot,
 } = usePaneMenus({
   pane: () => props.pane,
   onChartType,
+  onReplayToggle,
   onScreenshot,
   onToggleFullscreen: () => emit('toggleFullscreen'),
 })
@@ -800,10 +802,10 @@ function onSelectSymbol(hit: SymbolHit): void {
   layout.updatePane(props.index, { symbolId: hit.symbolId, source: hit.source })
 }
 
-// One button walks the replay states for this pane: from off it arms
-// the pick here, a second press while picking here cancels, and
-// while a replay runs it is the exit — the control bar carries the
-// same exit, this one is for the hand already on the pane.
+// The overflow menu's replay row walks the replay states for this
+// pane: from off it arms the pick here, a second pick while picking
+// here cancels, and while a replay runs it is the exit — the control
+// bar carries the same exit, this one is for the hand in the menu.
 function onReplayToggle(): void {
   if (replay.active) {
     replay.exit()
@@ -913,16 +915,6 @@ function onIndicatorsOpenEditor(): void {
         testid="pane-indicators-desktop"
         @click="_indicatorsOpen = true"
       />
-      <AppButton
-        class="max-[768px]:hidden"
-        :icon="PhClockCounterClockwise"
-        :tooltip="t('chart.pane.barReplay')"
-        :active="_replayArmedHere"
-        :aria-pressed="_replayArmedHere"
-        variant="ghost"
-        testid="replay-toggle"
-        @click="onReplayToggle"
-      />
       <span class="flex-1" />
       <!-- The indicators button is the phone strip's accent control:
            it opens the Indicators modal, where scripts are picked
@@ -947,22 +939,6 @@ function onIndicatorsOpenEditor(): void {
         testid="draw-group-toggle"
         @click="_drawRowOpen = !_drawRowOpen"
       />
-      <!-- Replay is a mode with an on/off state, not a menu action: the
-           phone strip carries it as a toggle so the state stays visible
-           without opening the overflow menu. -->
-      <button
-        v-if="_isPhone"
-        type="button"
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted"
-        :class="_replayArmedHere ? 'text-accent' : 'text-fg'"
-        data-testid="replay-toggle-phone"
-        :aria-label="t('chart.pane.barReplay')"
-        :title="t('chart.pane.barReplay')"
-        :aria-pressed="_replayArmedHere"
-        @click="onReplayToggle"
-      >
-        <PhClockCounterClockwise :size="18" aria-hidden="true" />
-      </button>
       <AppButton
         class="max-[768px]:hidden"
         :icon="PhCamera"
@@ -979,6 +955,23 @@ function onIndicatorsOpenEditor(): void {
         testid="pane-fullscreen"
         @click="emit('toggleFullscreen')"
       />
+      <!-- The desktop header opens the same overflow menu as the
+           phone strip: bar replay lives in that menu on both, so the
+           desktop strip needs its own trigger for it. A plain button
+           because the menu anchors to the click's target rect, which
+           AppButton's payload-free click emit cannot carry. -->
+      <button
+        type="button"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-muted hover:text-fg max-[768px]:hidden min-[769px]:h-11 min-[1101px]:h-7 min-[1101px]:w-7"
+        data-testid="pane-overflow-desktop"
+        :aria-label="t('chart.pane.moreActions')"
+        :title="t('chart.pane.moreActions')"
+        aria-haspopup="menu"
+        :aria-expanded="_overflowMenuOpen"
+        @click="onOverflowToggle"
+      >
+        <PhDotsThreeVertical :size="16" aria-hidden="true" />
+      </button>
       <button
         v-if="_isPhone"
         type="button"
@@ -1496,6 +1489,18 @@ function onIndicatorsOpenEditor(): void {
             />
           </div>
         </div>
+        <button
+          type="button"
+          class="timeframe-menu-row"
+          role="menuitemcheckbox"
+          :aria-checked="_replayArmedHere"
+          data-testid="overflow-replay"
+          @click="onOverflowReplay"
+        >
+          <PhClockCounterClockwise :size="14" aria-hidden="true" />
+          <span class="flex-1">{{ t('chart.pane.barReplay') }}</span>
+          <PhCheck v-if="_replayArmedHere" :size="14" aria-hidden="true" />
+        </button>
         <button
           type="button"
           class="timeframe-menu-row"
