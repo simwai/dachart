@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { formatNumber } from '../i18n'
-import { formatIsoMinute } from '../time-format'
+import { formatIsoMinute } from '../utils/format/time-format'
 import type { HoverBar } from './candle-chart.vue'
 
 interface Props {

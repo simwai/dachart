@@ -7,7 +7,7 @@ import {
   type HighLowMode,
   type LastValueMode,
   type TimeFormatId,
-} from '../chart-scale.js'
+} from '../utils/chart/chart-scale.js'
 import type { ScaleSettings } from '../components/candle-chart.vue'
 import { useLayoutStore } from '../stores/layout-store.js'
 import { type ScaleSheet } from './scale-sheet'

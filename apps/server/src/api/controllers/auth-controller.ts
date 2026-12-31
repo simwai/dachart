@@ -5,7 +5,7 @@ import {
   passwordResetRequestSchema,
 } from '@dachart/shared/api-types.js'
 import { validateEmail } from '../../auth/auth-service.js'
-import { HttpProblem } from '../../http-problem.js'
+import { HttpProblem } from '../../http/http-problem.js'
 import { readRefreshCookie, withClearedRefreshCookie, withRefreshCookie } from '../auth-guards.js'
 import { jsonResponse, problemResponse } from '../http-problem.js'
 import { readAuthRequest } from '../request-readers.js'

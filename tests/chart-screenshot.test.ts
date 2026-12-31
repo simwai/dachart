@@ -4,7 +4,7 @@ import {
   brandMarkLayout,
   screenshotFilename,
   stackScreenshotGeometry,
-} from '../apps/web/src/chart-screenshot.js'
+} from '../apps/web/src/utils/chart/chart-screenshot.js'
 
 describe('stackScreenshotGeometry', () => {
   it('stacks canvases top to bottom in input order', () => {

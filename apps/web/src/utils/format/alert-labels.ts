@@ -1,7 +1,7 @@
 import type { AlertCondition } from '@dachart/shared/alert.js'
 import { type AlertView } from '@dachart/shared/alert-view.js'
 import { type ScriptAlertView } from '@dachart/shared/script-alert-view.js'
-import { formatNumber, i18n } from './i18n'
+import { formatNumber, i18n } from '../../i18n'
 
 export function formatAlertLevel(level: number): string {
   return formatNumber(level, { maximumFractionDigits: 8 })

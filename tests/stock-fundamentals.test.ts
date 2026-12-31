@@ -41,7 +41,7 @@ import {
   buildFundamentalsRows,
   fundamentalsApplies,
   rangePosition,
-} from '../apps/web/src/fundamentals.js'
+} from '../apps/web/src/utils/stocks/fundamentals.js'
 
 // The yahoo client is constructed at module load inside the adapter, so
 // the stub has to replace the library module itself, before the import.

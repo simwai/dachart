@@ -47,9 +47,9 @@ import { axesForPreset, presetForAxes, resolveWfoAxes } from '@dachart/shared/wf
 import { auditSearchSpace } from '@dachart/shared/wfo-search-audit.js'
 import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
 import { getJson } from '../api/http-client'
-import { CHART_THEME } from '../chart-theme'
+import { CHART_THEME } from '../utils/chart/chart-theme'
 import { formatNumber } from '../i18n'
-import { formatIsoMinute } from '../time-format'
+import { formatIsoMinute } from '../utils/format/time-format'
 import { downloadTesterExport, testerExportFilename } from '../pine/tester-export'
 import {
   coarsenWfoDraft,

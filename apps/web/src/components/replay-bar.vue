@@ -3,7 +3,7 @@ import { PhPause, PhPlay, PhSkipBack, PhSkipForward, PhX } from '@phosphor-icons
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { formatFullDate, formatTimeLabel, resolveScaleSettings } from '../chart-scale'
+import { formatFullDate, formatTimeLabel, resolveScaleSettings } from '../utils/chart/chart-scale'
 import { barIndexAtOrBefore, barsAfterCutoff, REPLAY_SPEEDS } from '../pine/replay'
 import { useLayoutStore } from '../stores/layout-store'
 import { useMarketStore } from '../stores/market-store'

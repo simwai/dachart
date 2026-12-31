@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { err, ok } from 'super-result'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { HttpProblem } from '../apps/server/src/http-problem.js'
+import { HttpProblem } from '../apps/server/src/http/http-problem.js'
 import {
   createPaperDatabase,
   migratePaperDatabase,

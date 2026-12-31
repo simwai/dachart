@@ -10,11 +10,11 @@ import {
   compositePaneCanvases,
   downloadCanvasPng,
   screenshotFilename,
-} from '../chart-screenshot.js'
+} from '../utils/chart/chart-screenshot.js'
 
-import { type BrandMarkOptions } from '../brand-mark-options.js'
+import { type BrandMarkOptions } from '../utils/chart/brand-mark-options.js'
 
-import { CHART_THEME } from '../chart-theme.js'
+import { CHART_THEME } from '../utils/chart/chart-theme.js'
 
 import { type ScreenshotChartHandle } from './screenshot-chart-handle.js'
 

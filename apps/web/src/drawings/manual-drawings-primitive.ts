@@ -8,7 +8,7 @@ import type {
   Time,
 } from 'lightweight-charts'
 
-import { FONT_FAMILY_BODY } from '../chart-theme'
+import { FONT_FAMILY_BODY } from '../utils/chart/chart-theme'
 
 import { type ManualDrawingStore } from './manual-drawing-store.js'
 

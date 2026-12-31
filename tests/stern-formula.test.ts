@@ -1,6 +1,6 @@
 // STERN is Simon's own score and exists nowhere else, so its dialog
 // must show the full formula, not prose. These guards pin the formula
-// listing (apps/web/src/stern-formula.ts) so it cannot silently regress:
+// listing (apps/web/src/utils/stern/stern-formula.ts) so it cannot silently regress:
 // every step must render in KaTeX, carry its defining fragments in
 // the defined order, have a legend and zero-rule text in both
 // locales, be wired into the tester dialog, and appear verbatim in
@@ -19,7 +19,7 @@ import {
   STERN_FORMULA_STEPS,
   STERN_LEGEND_ENTRIES,
   STERN_ZERO_RULE_KEYS,
-} from '../apps/web/src/stern-formula.js'
+} from '../apps/web/src/utils/stern/stern-formula.js'
 
 function sourceFile(relative: string): string {
   return readFileSync(fileURLToPath(new URL(relative, import.meta.url)), 'utf8')

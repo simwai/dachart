@@ -8,7 +8,7 @@ import {
   snowflakeAxes,
   snowflakeGridPoints,
   snowflakePolygonPoints,
-} from '../stock-score'
+} from '../utils/stocks/stock-score'
 
 interface Props {
   score: StockScoreResult

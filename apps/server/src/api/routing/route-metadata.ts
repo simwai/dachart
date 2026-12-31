@@ -2,7 +2,7 @@ import 'reflect-metadata'
 
 import { type Result } from 'super-result'
 
-import { type HttpProblem } from '../../http-problem.js'
+import { type HttpProblem } from '../../http/http-problem.js'
 import { type RouteContext } from '../route-context.js'
 import { type RouteRequest } from '../route-request.js'
 

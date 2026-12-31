@@ -26,7 +26,7 @@ import { CandleStore } from '../data/candle-store.js'
 import { ScriptAlertRunner } from '../data/script-alert-runner.js'
 import { type ScriptAlertCondition } from '../data/script-alert-condition.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
 import { type Page } from './page.js'

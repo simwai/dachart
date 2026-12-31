@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import type { Result } from 'super-result'
 
-import { type HttpProblem } from '../../http-problem.js'
+import { type HttpProblem } from '../../http/http-problem.js'
 import { type PageRequest } from '../../workspace/page-request.js'
 import { type ApiDependencies } from '../api-dependencies.js'
 import { clientKey, optionalUserId, requireCaller, requireUserId } from '../auth-guards.js'

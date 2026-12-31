@@ -13,7 +13,7 @@ import { DrawingEntity } from '../db/drawing-entity.js'
 
 import { LayoutEntity } from '../db/layout-entity.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 import { type DrawingsRecord } from './drawings-record.js'
 

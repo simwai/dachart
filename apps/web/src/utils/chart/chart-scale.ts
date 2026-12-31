@@ -1,6 +1,6 @@
 import type { PaneScale } from '@dachart/shared/layout.js'
 
-import { intlLocale } from './i18n'
+import { intlLocale } from '../../i18n'
 
 import { type ResolvedScaleSettings } from './resolved-scale-settings.js'
 

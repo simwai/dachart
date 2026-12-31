@@ -2,7 +2,7 @@ import { err, from, ok, type Result } from 'super-result'
 
 import { FONT_FAMILY_BODY } from './chart-theme'
 
-import { pad2 } from './time-format'
+import { pad2 } from '../format/time-format'
 
 import { type CanvasSize } from './canvas-size.js'
 

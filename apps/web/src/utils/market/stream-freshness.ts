@@ -1,4 +1,4 @@
-import type { StreamState } from './stores/market-store'
+import type { StreamState } from '../../stores/market-store'
 
 /**
  * Per-symbol stream freshness. The socket's global state says

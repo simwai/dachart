@@ -5,7 +5,7 @@
 // verbatim (the layout format's ground truth), taken from the sample
 // definition so the two surfaces cannot drift.
 
-import { EMA_50_200_EXAMPLE } from './pine/sample-scripts'
+import { EMA_50_200_EXAMPLE } from '../../pine/sample-scripts'
 import { type ExampleLayout } from './example-layout'
 
 export const EXAMPLE_LAYOUTS: readonly ExampleLayout[] = [

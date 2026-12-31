@@ -14,7 +14,7 @@ import AppButton from '../components/app-button.vue'
 import LineChart, { type LineChartSeries } from '../components/line-chart.vue'
 import ResultChart from '../components/result-chart.vue'
 import { useAuthStore } from '../stores/auth-store'
-import { formatEpochSeconds, formatLocaleTimeMs } from '../time-format'
+import { formatEpochSeconds, formatLocaleTimeMs } from '../utils/format/time-format'
 import { useResultsStore } from '../stores/results-store'
 
 const emit = defineEmits<{ close: []; openMcp: [] }>()

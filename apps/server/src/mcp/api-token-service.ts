@@ -7,7 +7,7 @@ import { type ApiTokenView } from '@dachart/shared/api-token-view.js'
 import { type CreateApiTokenResponse } from '@dachart/shared/create-api-token-response.js'
 import { epochSecondsNow, type Database } from '../db/client.js'
 import { ApiTokenEntity } from '../db/api-token-entity.js'
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 import { generateApiToken, hashApiToken } from './api-token.js'
 
 // A token used seconds ago does not need a fresh timestamp: writing on
