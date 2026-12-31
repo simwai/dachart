@@ -146,6 +146,32 @@ export class CommunityController {
     return ok(jsonResponse(200, body))
   }
 
+  @Get('/api/v1/community/publications/by-script/:scriptId', { auth: 'user' })
+  async publicationByScriptGet(
+    ctx: RouteContext,
+    route: RouteRequest,
+  ): Promise<Result<Response, HttpProblem>> {
+    const scriptId = route.pathId('scriptId')
+    if (scriptId === undefined) {
+      return err(notFoundProblem(route.context))
+    }
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const record = await ctx.deps.communityService.publicationForScript(
+      userIdResult.value,
+      scriptId,
+    )
+    if (record === undefined) {
+      return err(
+        new HttpProblem(404, 'Publication Not Found', 'This script has no publication yet.'),
+      )
+    }
+    const body: PublicationView = publicationToWire(record, userIdResult.value)
+    return ok(jsonResponse(200, body))
+  }
+
   @Patch('/api/v1/community/publications/:id', { auth: 'user', bodyLimit: 65_536 })
   async publicationPatch(
     ctx: RouteContext,
