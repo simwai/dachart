@@ -51,6 +51,7 @@ import { usePaneMenus } from '../composables/use-pane-menus'
 import { runPaneStudies } from '../pine/run-pane-studies'
 import { stackMovesRightOffsetPx } from '../pine/legend-layout'
 import { isNearHistoryEdge } from '../pine/pane-range'
+import { hasPlotCoverageGap } from '../pine/plot-coverage-gap'
 import { type VisibleTimeRange } from '../pine/visible-time-range.js'
 import {
   strategyEntryKey,
@@ -852,6 +853,38 @@ watch(_seriesIdentity, () => {
     )
   }
 })
+
+let _backfillRerunTimer: ReturnType<typeof setTimeout> | undefined
+
+// A backfill page extends the series at its head, but an applied
+// study's run was computed over the series as it stood when the run
+// happened: its plots stop at its run's first bar while the candles
+// run on, so the older history the user just paged in shows bare
+// candles. When the loaded start moves back past an applied run's
+// first bar, re-run the pane's studies over the deeper series.
+// Pages land in bursts while the user scrolls, so the re-run is
+// debounced like the replay re-runs; the runner's generation guard
+// collapses any pass this overtakes. Replay stays out of it — its
+// runs end at the cutoff and its own machinery re-runs them.
+watch(
+  () => _raw.value[0]?.timeMs,
+  (firstMs) => {
+    if (firstMs === undefined || replay.active || _studies.value.length === 0) {
+      return
+    }
+    const starts = _instances.value.map((inst) => inst.candles[0]?.time)
+    if (!hasPlotCoverageGap(starts, firstMs)) {
+      return
+    }
+    if (_backfillRerunTimer) {
+      clearTimeout(_backfillRerunTimer)
+    }
+    _backfillRerunTimer = setTimeout(() => {
+      _backfillRerunTimer = undefined
+      void runPaneStudies(props.index, props.pane, auth.accessToken, undefined)
+    }, 150)
+  },
+)
 
 function onTimeframeSelect(timeframe: string): void {
   _timeframeMenuOpen.value = false
