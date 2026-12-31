@@ -54,6 +54,8 @@ import { type WfoSpaceAudit } from '@dachart/shared/wfo-space-audit.js'
 
 import { type WfoRunContext } from './wfo-run-context.js'
 
+import { type WfoRunHooks } from './wfo-run-hooks.js'
+
 import { type WfoExecutor } from './wfo-executor.js'
 
 import { type WfoProgress } from './wfo-progress.js'
@@ -174,6 +176,7 @@ async function evaluateFold(
   cancel: WfoCancelFlag,
   noteEvaluation: () => void,
   noteTrial: (trials: number, best: number | undefined) => void,
+  hooks?: WfoRunHooks,
 ): Promise<FoldEvaluation> {
   const scored: WfoScoredCandidate[] = []
   const curve: (number | null)[] = []
@@ -197,7 +200,10 @@ async function evaluateFold(
   if (axes.search === 'grid') {
     await Promise.all(
       candidates.map(async (candidate) => {
-        scored.push(await runCandidate(candidate))
+        hooks?.onTrialStart?.(foldIndex, candidate)
+        const entry = await runCandidate(candidate)
+        scored.push(entry)
+        hooks?.onCandidateScored?.(foldIndex, entry)
       }),
     )
     // The curve reads in enumeration order, not completion order:
@@ -234,6 +240,7 @@ async function evaluateFold(
     if (candidate === undefined) {
       break
     }
+    hooks?.onTrialStart?.(foldIndex, candidate)
     const entry = await runCandidate(candidate)
     if (entry.errored && cancel.cancelled) {
       aborted = true
@@ -242,6 +249,7 @@ async function evaluateFold(
     record(entry)
     searcher.observe(candidate, entry.score, entry.closedTrades)
     noteTrial(scored.length, best)
+    hooks?.onCandidateScored?.(foldIndex, entry)
   }
   return { scored, curve, exhaustive: searcher.exhaustive, aborted }
 }
@@ -251,6 +259,7 @@ export async function runWalkForward(
   executor: WfoExecutor,
   onProgress: (progress: WfoProgress) => void,
   cancel: WfoCancelFlag,
+  hooks?: WfoRunHooks,
 ): Promise<Result<WfoRunRecord, WfoRunError>> {
   const startedAt = Date.now()
   const { config, candles } = ctx
@@ -390,6 +399,7 @@ export async function runWalkForward(
       (trials, best) => {
         report('fold', foldRecords.length, evaluationsDone, probeMs, trials, best)
       },
+      hooks,
     )
     if (evaluation.aborted) {
       break
@@ -541,6 +551,7 @@ export async function runSingleWindow(
   executor: WfoExecutor,
   onProgress: (progress: WfoProgress) => void,
   cancel: WfoCancelFlag,
+  hooks?: WfoRunHooks,
 ): Promise<Result<WfoRunRecord, WfoRunError>> {
   const startedAt = Date.now()
   const { config, candles } = ctx
@@ -620,6 +631,7 @@ export async function runSingleWindow(
     (trials, best) => {
       report('fold', evaluationsDone, probeMs, trials, best)
     },
+    hooks,
   )
   const selection = selectWinner(evaluation.scored, config.score, false)
   const best = selection.best

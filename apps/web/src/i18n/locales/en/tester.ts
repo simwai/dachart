@@ -322,6 +322,24 @@ export default {
     remaining: 'about {time} left',
     cancelButton: 'Cancel',
     closeCancelsRun: 'Closing this view cancels the run.',
+    applyNote:
+      'When this run finishes or is cancelled, the best configuration it found is applied to this script’s settings.',
+    applyOverwriteWarning:
+      'This script’s settings differ from its defaults. When this run finishes or is cancelled, its best configuration is applied and overwrites your current values — the settings sheet’s “Reset to defaults” restores the script’s declared values.',
+    jobBlockedNote:
+      'An optimisation job is already running for this script: {job}. One job per script — find or cancel it under the Runs tab.',
+    jobLabel: '{title} · {validation} · {search}',
+    appliedSearchBest: 'Applied to this script’s settings: the search’s best configuration.',
+    appliedSearchBestCancelled:
+      'Cancelled — applied to this script’s settings: the best configuration found so far.',
+    appliedFinalFold:
+      'Applied to this script’s settings: the winning configuration of the final fold (fold {fold}), the current regime’s winner.',
+    appliedFinalFoldCancelled:
+      'Cancelled — applied to this script’s settings: the winning configuration of the last completed fold (fold {fold}).',
+    appliedNone:
+      'No configuration applied: the final fold produced no winner, so the settings stay as they were.',
+    cancelledNoBest:
+      'Cancelled before any configuration could be scored — the settings stay as they were.',
     headlineNote:
       'Headline: the stitched out-of-sample record only. Train scores select the parameters; they are not the result.',
     stitchedTitle: 'Walk-forward (stitched out-of-sample)',

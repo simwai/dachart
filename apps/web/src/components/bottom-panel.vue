@@ -4,9 +4,11 @@ import { from } from 'super-result'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { type PineInputValue } from '@dachart/shared/pine.js'
 import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
 import type { TesterProperties } from '@dachart/shared/tester-properties.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
+import { type WfoApplyRequest } from '../pine/wfo-apply'
 import { DEFAULT_TESTER_RANGE, type TesterRangeSelection } from '@dachart/shared/tester-range.js'
 import {
   buildPanelSections,
@@ -47,6 +49,8 @@ const emit = defineEmits<{
   testerTradeSelect: [key: string, trade: PineTradeView]
   testerWfoConfigChange: [key: string, config: WfoConfig]
   testerWfoResultSummaryChange: [key: string, summary: WfoResultSummary]
+  testerWfoApplyInputs: [key: string, request: WfoApplyRequest]
+  testerWfoPreviewInputs: [key: string, inputs: Readonly<Record<string, PineInputValue>>]
 }>()
 
 function loadSelection(layoutId: string | undefined): PanelSelection {
@@ -315,12 +319,15 @@ function onTabKeydown(event: KeyboardEvent): void {
         :symbol="_activeTester.symbol"
         :wfo-config="_activeTester.standalone ? undefined : _activeTester.wfoConfig"
         :wfo-result-summary="_activeTester.standalone ? undefined : _activeTester.wfoResultSummary"
+        :instance-key="_activeTester.standalone ? undefined : _activeTester.key"
         @range-change="emit('testerRangeChange', _activeTester.key, $event)"
         @properties-change="emit('testerPropertiesChange', _activeTester.key, $event)"
         @trade-select="emit('testerTradeSelect', _activeTester.key, $event)"
         @strategy-change="selectStrategy"
         @wfo-config-change="emit('testerWfoConfigChange', _activeTester.key, $event)"
         @wfo-result-summary-change="emit('testerWfoResultSummaryChange', _activeTester.key, $event)"
+        @wfo-apply-inputs="emit('testerWfoApplyInputs', _activeTester.key, $event)"
+        @wfo-preview-inputs="emit('testerWfoPreviewInputs', _activeTester.key, $event)"
         @wfo-open-change="onTesterWfoOpenChange"
       />
       <!-- Every strategy on the chart is eye-hidden: the tester

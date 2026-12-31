@@ -46,6 +46,8 @@ import {
 import { axesForPreset, presetForAxes, resolveWfoAxes } from '@dachart/shared/wfo-axes-helpers.js'
 import { auditSearchSpace } from '@dachart/shared/wfo-search-audit.js'
 import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
+import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.js'
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
 import { getJson } from '../api/http-client'
 import { CHART_THEME } from '../utils/chart/chart-theme'
 import { formatNumber } from '../i18n'
@@ -63,6 +65,14 @@ import { type WfoDimDraft } from '../pine/wfo-dim-draft.js'
 import { type WfoFitAdjustment } from '../pine/wfo-fit-adjustment.js'
 import { buildWfoCsv, formatWfoValue, wfoDisclosureLines } from '../pine/wfo-export'
 import { WfoPool, wfoPoolSize } from '../pine/wfo-pool'
+import { acquireWfoJob, releaseWfoJob, type WfoActiveJob } from '../pine/wfo-active-jobs'
+import {
+  applyTargetForRecord,
+  betterScoredCandidate,
+  hasCustomInputValues,
+  type WfoApplyRequest,
+} from '../pine/wfo-apply'
+import { type WfoRunHooks } from '../pine/wfo-run-hooks.js'
 import {
   attachWfoFunding,
   runBooleanPair,
@@ -94,6 +104,15 @@ interface Props {
   heading?: string | undefined
   initialConfig?: WfoConfig | undefined
   storedSummary?: WfoResultSummary | undefined
+  /**
+   * The tester entry key of the script instance this panel
+   * optimises (pane + instance). It names the instance for the
+   * one-job-per-instance rule and for the apply/preview emits —
+   * the chart view owns the instance, this panel only names it.
+   * Absent (a standalone tester entry) the panel runs as before,
+   * with nothing to apply to and no job to claim.
+   */
+  instanceKey?: string | undefined
 }
 
 const props = defineProps<Props>()
@@ -101,6 +120,8 @@ const props = defineProps<Props>()
 const emit = defineEmits<{
   configChange: [config: WfoConfig]
   resultSummary: [summary: WfoResultSummary]
+  applyInputs: [request: WfoApplyRequest]
+  previewInputs: [inputs: Readonly<Record<string, PineInputValue>>]
   close: []
 }>()
 
@@ -505,9 +526,27 @@ const _progressPercent = computed(() => {
 })
 const _record = ref<WfoRunRecord | undefined>(undefined)
 const _runError = ref<string | undefined>(undefined)
+/** A plain-language outcome line for the setup view (a cancel
+ * that applied its best-so-far, a blocked start): not an error,
+ * but the user must be able to read what happened. */
+const _runInfo = ref<string | undefined>(undefined)
+const _jobBlockedNote = ref<string | undefined>(undefined)
+/** What the last finished or cancelled run applied, stated on
+ * the results view in the run's own terms. */
+const _appliedNote = ref<string | undefined>(undefined)
+/** The best scored candidate of the running search, tracked from
+ * the runner's hooks: an apply-on-cancel reads it when the run
+ * was cut before it could produce a record. */
+const _bestSoFar = ref<WfoScoredCandidate | undefined>(undefined)
+let _activeJob: WfoActiveJob | undefined
 const _stored = ref<readonly WfoRunRecord[]>([])
 let _pool: WfoPool | undefined
 let _cancelFlag: { cancelled: boolean } | undefined
+
+/** Whether the instance's settings differ from the script's
+ * declared defaults — the setup view warns, before Start, that
+ * the run's apply will overwrite them (Simon's rule). */
+const _hasCustomInputs = computed(() => hasCustomInputValues(props.inputs))
 
 function runContext(config: WfoConfig): WfoRunContext {
   return {
@@ -543,59 +582,178 @@ async function testBooleanPair(draft: BoolDraft): Promise<void> {
   }
 }
 
-async function startRun(): Promise<void> {
-  const config = assembleConfig()
-  emit('configChange', config)
-  _runError.value = undefined
-  _view.value = 'running'
-  _progress.value = undefined
-  const poolSize = wfoPoolSize()
-  _pool = new WfoPool(poolSize)
-  _cancelFlag = { cancelled: false }
-  const runner = config.validation === 'single-window' ? runSingleWindow : runWalkForward
-  const result = await runner(
-    runContext(config),
-    _pool,
-    (progress) => {
-      _progress.value = progress
-    },
-    _cancelFlag,
-  )
-  _pool.terminate()
-  _pool = undefined
-  if (!result.ok) {
-    _setupTab.value = 'new'
-    _view.value = 'setup'
-    if (!_cancelFlag.cancelled) {
-      _runError.value =
-        result.error.kind === 'too-short'
-          ? t('tester.wfo.tooShort', {
-              span: result.error.spanMonths,
-              min: config.minTrainMonths,
-              needed: result.error.neededMonths,
-            })
-          : result.error.kind === 'probe-failed'
-            ? t('tester.wfo.probeFailed', { message: result.error.message })
-            : t('tester.wfo.auditNoDimensions')
-    }
+/**
+ * Hand a configuration to the chart: the emit is the whole
+ * contract (the chart view writes it into the instance's layout
+ * entry and re-runs that instance), and the usage event rides
+ * with it so an apply is never an uncounted action.
+ */
+function emitApply(request: WfoApplyRequest): void {
+  emit('applyInputs', request)
+  trackAnalyticsEvent(ANALYTICS_EVENT.optimiserApply, {
+    validation: request.validation,
+    trigger: request.trigger,
+  })
+}
+
+/** Apply a finished (or fold-boundary-cancelled) record's set:
+ * the search's best for a single window, the final fold's winner
+ * for a walk-forward run. States the outcome on the results view
+ * either way — applied, or why nothing was. */
+function applyFromRecord(record: WfoRunRecord, trigger: 'finished' | 'cancelled'): void {
+  if (props.instanceKey === undefined) {
     return
   }
-  let record = result.value
-  record = await attachFunding(record)
-  _record.value = record
-  await saveWfoResult(record)
-  _stored.value = await listWfoResults()
-  emit('resultSummary', {
-    configHash: record.configHash,
-    createdAtMs: record.createdAtMs,
-    foldsMeasured: record.folds.filter((fold) => fold.oos !== null).length,
-    foldsTotal: record.foldsTotal,
-    coverage: record.coverage,
-    stitchedNetProfitPct: record.stitched.netProfitPct,
-    stitchedStern: record.stitched.stern,
-    stitchedCalmar: record.stitched.calmar,
+  const target = applyTargetForRecord(record)
+  const validation = resolveWfoAxes(record.config).validation
+  if (target === undefined) {
+    _appliedNote.value =
+      validation === 'walk-forward' ? t('tester.wfo.appliedNone') : t('tester.wfo.cancelledNoBest')
+    return
+  }
+  emitApply({
+    inputs: target.inputs,
+    validation,
+    trigger,
+    ...(target.foldIndex !== undefined ? { foldIndex: target.foldIndex } : {}),
   })
-  _view.value = 'results'
+  _appliedNote.value =
+    validation === 'single-window'
+      ? trigger === 'cancelled'
+        ? t('tester.wfo.appliedSearchBestCancelled')
+        : t('tester.wfo.appliedSearchBest')
+      : trigger === 'cancelled'
+        ? t('tester.wfo.appliedFinalFoldCancelled', { fold: (target.foldIndex ?? 0) + 1 })
+        : t('tester.wfo.appliedFinalFold', { fold: (target.foldIndex ?? 0) + 1 })
+}
+
+/** Apply the tracked best-so-far when a cancelled run produced
+ * no record at all (its pool died mid-search): the promise of
+ * the cancel path is that the user keeps the best configuration
+ * the search actually found. */
+function applyBestSoFar(config: WfoConfig): boolean {
+  const best = _bestSoFar.value
+  if (props.instanceKey === undefined || best === undefined) {
+    return false
+  }
+  emitApply({
+    inputs: best.candidate.inputs,
+    validation: resolveWfoAxes(config).validation,
+    trigger: 'cancelled',
+  })
+  _runInfo.value = t('tester.wfo.appliedSearchBestCancelled')
+  return true
+}
+
+async function startRun(): Promise<void> {
+  const config = assembleConfig()
+  const axes = resolveWfoAxes(config)
+  // One optimisation job per script instance, in either mode:
+  // the job's outcome is applied to the instance's settings, so
+  // a second live job on the same instance would race it. The
+  // claim is this session's half of the rule; the durability
+  // job store enforces the same instanceKey across sessions.
+  if (props.instanceKey !== undefined) {
+    const label = t('tester.wfo.jobLabel', {
+      title: props.heading ?? props.symbol,
+      validation: validationLabel(axes.validation),
+      search: searchLabel(axes.search),
+    })
+    const claim = acquireWfoJob({
+      instanceKey: props.instanceKey,
+      jobId: `${props.instanceKey}#${Date.now()}`,
+      label,
+      startedAtMs: Date.now(),
+    })
+    if (!claim.ok) {
+      _jobBlockedNote.value = t('tester.wfo.jobBlockedNote', { job: claim.error.label })
+      return
+    }
+    _activeJob = claim.value
+  }
+  _jobBlockedNote.value = undefined
+  try {
+    emit('configChange', config)
+    _runError.value = undefined
+    _runInfo.value = undefined
+    _appliedNote.value = undefined
+    _bestSoFar.value = undefined
+    _view.value = 'running'
+    _progress.value = undefined
+    const poolSize = wfoPoolSize()
+    _pool = new WfoPool(poolSize)
+    _cancelFlag = { cancelled: false }
+    const runner = axes.validation === 'single-window' ? runSingleWindow : runWalkForward
+    // The preview seam: a single-window search shows each trial
+    // on the chart as it is evaluated (the chart view coalesces
+    // to the latest trial, so a fast search never queues stale
+    // previews). A walk-forward run gets NO preview — it takes
+    // too long to watch combinations (Simon, 2026-12-31); it
+    // applies its final fold's winner when it completes.
+    const hooks: WfoRunHooks = {
+      onTrialStart: (_foldIndex, candidate) => {
+        if (axes.validation === 'single-window' && props.instanceKey !== undefined) {
+          emit('previewInputs', candidate.inputs)
+        }
+      },
+      onCandidateScored: (_foldIndex, entry) => {
+        _bestSoFar.value = betterScoredCandidate(_bestSoFar.value, entry)
+      },
+    }
+    const result = await runner(
+      runContext(config),
+      _pool,
+      (progress) => {
+        _progress.value = progress
+      },
+      _cancelFlag,
+      hooks,
+    )
+    _pool.terminate()
+    _pool = undefined
+    const wasCancelled = _cancelFlag.cancelled
+    if (!result.ok) {
+      _setupTab.value = 'new'
+      _view.value = 'setup'
+      if (!wasCancelled) {
+        _runError.value =
+          result.error.kind === 'too-short'
+            ? t('tester.wfo.tooShort', {
+                span: result.error.spanMonths,
+                min: config.minTrainMonths,
+                needed: result.error.neededMonths,
+              })
+            : result.error.kind === 'probe-failed'
+              ? t('tester.wfo.probeFailed', { message: result.error.message })
+              : t('tester.wfo.auditNoDimensions')
+      } else if (!applyBestSoFar(config)) {
+        _runInfo.value = t('tester.wfo.cancelledNoBest')
+      }
+      return
+    }
+    let record = result.value
+    record = await attachFunding(record)
+    _record.value = record
+    await saveWfoResult(record)
+    _stored.value = await listWfoResults()
+    emit('resultSummary', {
+      configHash: record.configHash,
+      createdAtMs: record.createdAtMs,
+      foldsMeasured: record.folds.filter((fold) => fold.oos !== null).length,
+      foldsTotal: record.foldsTotal,
+      coverage: record.coverage,
+      stitchedNetProfitPct: record.stitched.netProfitPct,
+      stitchedStern: record.stitched.stern,
+      stitchedCalmar: record.stitched.calmar,
+    })
+    applyFromRecord(record, wasCancelled ? 'cancelled' : 'finished')
+    _view.value = 'results'
+  } finally {
+    if (_activeJob !== undefined) {
+      releaseWfoJob(_activeJob.jobId)
+      _activeJob = undefined
+    }
+  }
 }
 
 function cancelRun(): void {
@@ -724,6 +882,10 @@ onMounted(async () => {
 
 onUnmounted(() => {
   _pool?.terminate()
+  if (_activeJob !== undefined) {
+    releaseWfoJob(_activeJob.jobId)
+    _activeJob = undefined
+  }
 })
 
 // ---------------------------------------------------------------------------
@@ -919,6 +1081,12 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
         </p>
         <p v-if="_runError" class="text-[12px] text-short" data-testid="wfo-run-error">
           {{ _runError }}
+        </p>
+        <p v-if="_runInfo" class="text-[12px] text-fg" data-testid="wfo-run-info">
+          {{ _runInfo }}
+        </p>
+        <p v-if="_jobBlockedNote" class="text-[12px] text-short" data-testid="wfo-job-blocked">
+          {{ _jobBlockedNote }}
         </p>
 
         <fieldset class="flex flex-col gap-2">
@@ -1238,6 +1406,17 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
           </p>
           <p v-if="_softWarning" class="text-short">{{ _softWarning }}</p>
           <p v-for="error in _draftErrors" :key="error" class="text-short">{{ error }}</p>
+          <!-- The apply promise, stated before Start (Simon's
+               rule): a run that ends or is cancelled writes its
+               best configuration into the instance's settings.
+               With custom values in place the line names the
+               overwrite and the way back, before it can happen. -->
+          <p v-if="_hasCustomInputs" class="text-short" data-testid="wfo-apply-warning">
+            {{ t('tester.wfo.applyOverwriteWarning') }}
+          </p>
+          <p v-else class="text-muted" data-testid="wfo-apply-note">
+            {{ t('tester.wfo.applyNote') }}
+          </p>
         </div>
 
         <!-- The primary action rides a bar stuck to the sheet's
@@ -1466,6 +1645,9 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
         {{ presetLabel(_recordAxes.preset) }} · {{ validationLabel(_recordAxes.validation) }} ·
         {{ searchLabel(_recordAxes.search) }}
         <template v-if="_record.exhaustive"> · {{ t('tester.wfo.exhaustiveTag') }}</template>
+      </p>
+      <p v-if="_appliedNote" class="text-[12px] text-fg" data-testid="wfo-applied-note">
+        {{ _appliedNote }}
       </p>
 
       <div class="flex flex-col gap-1">

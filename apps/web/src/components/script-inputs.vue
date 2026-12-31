@@ -8,6 +8,10 @@ import { type PineInputView } from '@dachart/shared/pine-input-view.js'
 interface Props {
   inputs: readonly PineInputView[]
   values: Readonly<Record<string, PineInputValue>>
+  /** Read-only rendering: every field disabled. The settings
+   * sheet uses it while an optimisation job's live preview owns
+   * the instance's settings. */
+  disabled?: boolean
 }
 
 const props = defineProps<Props>()
@@ -78,6 +82,7 @@ function isNumberInput(input: PineInputView): boolean {
           type="checkbox"
           class="h-4 w-4 shrink-0 accent-(--color-accent)"
           :checked="valueOf(input) === true"
+          :disabled="props.disabled"
           :data-testid="`input-${input.id}`"
           @change="onBool(input, $event)"
         />
@@ -85,6 +90,7 @@ function isNumberInput(input: PineInputView): boolean {
           v-else-if="input.options && input.options.length > 0"
           class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
           :value="String(valueOf(input))"
+          :disabled="props.disabled"
           :data-testid="`input-${input.id}`"
           @change="onText(input, $event)"
         >
@@ -109,6 +115,7 @@ function isNumberInput(input: PineInputView): boolean {
           :min="input.minval"
           :max="input.maxval"
           :step="input.step ?? (input.type === 'integer' ? 1 : 'any')"
+          :disabled="props.disabled"
           :data-testid="`input-${input.id}`"
           @change="onNumber(input, $event)"
         />
@@ -117,6 +124,7 @@ function isNumberInput(input: PineInputView): boolean {
           type="text"
           class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
           :value="String(valueOf(input))"
+          :disabled="props.disabled"
           :data-testid="`input-${input.id}`"
           @change="onText(input, $event)"
         />

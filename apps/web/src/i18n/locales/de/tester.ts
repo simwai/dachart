@@ -327,6 +327,24 @@ export default {
     remaining: 'noch etwa {time}',
     cancelButton: 'Abbrechen',
     closeCancelsRun: 'Diese Ansicht zu schließen bricht den Lauf ab.',
+    applyNote:
+      'Wenn dieser Lauf endet oder abgebrochen wird, wird die beste gefundene Konfiguration in die Einstellungen dieses Skripts übernommen.',
+    applyOverwriteWarning:
+      'Die Einstellungen dieses Skripts weichen von seinen Standardwerten ab. Wenn dieser Lauf endet oder abgebrochen wird, wird seine beste Konfiguration übernommen und überschreibt deine aktuellen Werte — „Auf Standardwerte zurücksetzen“ in den Einstellungen stellt die deklarierten Werte des Skripts wieder her.',
+    jobBlockedNote:
+      'Für dieses Skript läuft bereits ein Optimierungs-Job: {job}. Ein Job pro Skript — du findest ihn unter dem Tab „Läufe“ und kannst ihn dort abbrechen.',
+    jobLabel: '{title} · {validation} · {search}',
+    appliedSearchBest: 'In die Einstellungen dieses Skripts übernommen: die beste Konfiguration der Suche.',
+    appliedSearchBestCancelled:
+      'Abgebrochen — in die Einstellungen dieses Skripts übernommen: die beste bis dahin gefundene Konfiguration.',
+    appliedFinalFold:
+      'In die Einstellungen dieses Skripts übernommen: die Gewinn-Konfiguration des letzten Folds (Fold {fold}), der Gewinner des aktuellen Regimes.',
+    appliedFinalFoldCancelled:
+      'Abgebrochen — in die Einstellungen dieses Skripts übernommen: die Gewinn-Konfiguration des letzten abgeschlossenen Folds (Fold {fold}).',
+    appliedNone:
+      'Keine Konfiguration übernommen: Der letzte Fold hat keinen Gewinner ergeben, die Einstellungen bleiben unverändert.',
+    cancelledNoBest:
+      'Abgebrochen, bevor eine Konfiguration bewertet werden konnte — die Einstellungen bleiben unverändert.',
     headlineNote:
       'Schlagzeile: nur die zusammengesetzte Out-of-Sample-Bilanz. Trainings-Scores wählen die Parameter; sie sind nicht das Ergebnis.',
     stitchedTitle: 'Walk-Forward (zusammengesetzt, Out-of-Sample)',

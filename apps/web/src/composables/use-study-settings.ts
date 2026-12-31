@@ -17,6 +17,14 @@ import {
   type TesterProperties,
 } from '@dachart/shared/tester-properties.js'
 
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+
+import { strategyEntryKey } from '../pine/active-strategy'
+
+import { activeWfoJobFor } from '../pine/wfo-active-jobs'
+
+import { defaultInputsRecord } from '../pine/wfo-apply'
+
 import { closedRunCandles } from '../pine/replay.js'
 
 import { useAuthStore } from '../stores/auth-store.js'
@@ -146,7 +154,21 @@ export function useStudySettings(options: {
     onEditStudy()
   }
 
+  // While an optimisation job runs on this instance its live
+  // preview owns the settings: a manual edit would be overwritten
+  // by the next trial anyway, so edits (and the reset) are
+  // suspended until the job ends and its apply lands as a normal,
+  // editable settings state.
+  const optimiserActive = computed(
+    () =>
+      settingsStudyId.value !== undefined &&
+      activeWfoJobFor(strategyEntryKey(paneIndex, settingsStudyId.value)) !== undefined,
+  )
+
   function onStudyInputChange(id: string, value: PineInputValue): void {
+    if (optimiserActive.value) {
+      return
+    }
     pine.setInputValue(id, value)
     if (settingsTimer) {
       clearTimeout(settingsTimer)
@@ -154,6 +176,29 @@ export function useStudySettings(options: {
     settingsTimer = setTimeout(() => {
       void rerunStudy()
     }, 450)
+  }
+
+  /**
+   * Reset to the script's declared defaults (TradingView parity):
+   * every input goes back to its declared default value, then the
+   * instance re-runs and writes the defaults into its layout
+   * entry through the same path as a manual edit. The usage event
+   * rides with the button — a control nobody presses is a control
+   * to remove, and this one is counted from day one.
+   */
+  function resetStudyInputsToDefaults(): void {
+    if (optimiserActive.value || settingsStudyId.value === undefined) {
+      return
+    }
+    const defaults = defaultInputsRecord(pine.inputs)
+    for (const [id, value] of Object.entries(defaults)) {
+      pine.setInputValue(id, value)
+    }
+    if (settingsTimer) {
+      clearTimeout(settingsTimer)
+    }
+    trackAnalyticsEvent(ANALYTICS_EVENT.settingsResetDefaults)
+    void rerunStudy()
   }
 
   // A settings change re-runs the instance live and writes the
@@ -208,5 +253,7 @@ export function useStudySettings(options: {
     openStudySettings,
     onEditStudyInEditor,
     onStudyInputChange,
+    resetStudyInputsToDefaults,
+    optimiserActive,
   }
 }

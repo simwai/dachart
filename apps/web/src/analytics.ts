@@ -17,6 +17,8 @@ export const ANALYTICS_EVENT = {
   scriptRun: 'script_run',
   backtestCompleted: 'backtest_completed',
   wfoOpened: 'wfo_opened',
+  optimiserApply: 'optimiser_apply',
+  settingsResetDefaults: 'settings_reset_defaults',
   registerClicked: 'register_clicked',
   shareCreated: 'share_created',
   guestModalShown: 'guest_modal_shown',
