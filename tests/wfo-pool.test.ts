@@ -46,7 +46,8 @@ describe('plainWfoRequest', () => {
 
   it('leaves an absent properties record absent', () => {
     const request = requestWithReactiveCandles()
-    const { properties: _properties, ...withoutProperties } = request
+    const withoutProperties = { ...request }
+    delete withoutProperties.properties
     const plain = plainWfoRequest(withoutProperties)
     expect('properties' in plain).toBe(false)
   })

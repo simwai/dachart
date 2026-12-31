@@ -1,4 +1,4 @@
-import { ManualDrawingsPrimitive } from './manual-drawings-primitive.js'
+import type { ManualDrawingsPrimitive } from './manual-drawings-primitive.js'
 
 import { type ManualDrawingStore } from './manual-drawing-store.js'
 

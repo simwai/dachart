@@ -9,7 +9,6 @@ import { inject, injectable } from 'tsyringe'
 import { NOW_MS, YAHOO_ADAPTER } from '../composition-tokens.js'
 import { ok, type Result } from 'super-result'
 
-import { type StockOwnershipData } from '@dachart/shared/stock-ownership-data.js'
 import { type StockOwnershipResponse } from '@dachart/shared/stock-ownership-response.js'
 
 import { summariseInsiderNet } from '@dachart/shared/stock-ownership.js'

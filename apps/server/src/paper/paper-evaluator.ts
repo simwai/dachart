@@ -1,4 +1,4 @@
-import { from, type Result } from 'super-result'
+import { from } from 'super-result'
 
 import { closedSeries } from '@dachart/shared/alert.js'
 

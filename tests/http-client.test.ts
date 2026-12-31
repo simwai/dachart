@@ -5,6 +5,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
+import type * as HttpClientModule from '../apps/web/src/api/http-client.js'
+
 const responseSchema = z.object({ ok: z.literal(true) })
 
 function stubFetch(): string[] {
@@ -21,9 +23,7 @@ function stubFetch(): string[] {
 
 // The base is read when the module loads, so each case re-imports it
 // under the environment it means to pin.
-async function loadGetJson(): Promise<
-  (typeof import('../apps/web/src/api/http-client.js'))['getJson']
-> {
+async function loadGetJson(): Promise<HttpClientModule['getJson']> {
   vi.resetModules()
   const client = await import('../apps/web/src/api/http-client.js')
   return client.getJson

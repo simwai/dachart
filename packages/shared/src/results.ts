@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import { candleSourceSchema, SYMBOL_ID_PATTERN } from './candle-schemas.js'
 
-import { drawingSchema, type Drawing } from './drawing.js'
+import { drawingSchema } from './drawing.js'
 
 import { chartTypeSchema, MAX_PANES } from './layout.js'
 

@@ -21,13 +21,12 @@ import {
   PhX,
 } from '@phosphor-icons/vue'
 
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
 import { sourceDisplayName, timeframeMs } from '@dachart/shared/candle-helpers.js'
 import { isDelayedFeed } from '@dachart/shared/delayed-feed.js'
-import { type Candle } from '@dachart/shared/candle.js'
 import {
   LEGACY_STUDY_ID,
   studiesOfPane,
@@ -189,7 +188,6 @@ function bindSubChart(id: string, el: unknown): void {
 
 const {
   raw: _raw,
-  renkoBox: _renkoBox,
   renkoBoxDraft: _renkoBoxDraft,
   renkoBoxFocused: _renkoBoxFocused,
   display: _display,
@@ -347,7 +345,6 @@ const {
   admittedPanelInstances: _admittedPanelInstances,
   mainLegendInstances: _mainLegendInstances,
   hasSubPane: _hasSubPane,
-  mainStackOrder: _mainStackOrder,
   mainStackIndex: _mainStackIndex,
   fixedOrder: _fixedOrder,
   legendRight: _legendRight,
@@ -1507,9 +1504,9 @@ function onIndicatorsOpenEditor(): void {
             step="any"
             class="h-7 w-20 rounded border border-border bg-surface-muted px-1.5 text-body text-fg"
             :value="_renkoBoxDraft"
+            data-testid="pane-renko-box-input"
             @focus="_renkoBoxFocused = true"
             @blur="_renkoBoxFocused = false"
-            data-testid="pane-renko-box-input"
             @change="onRenkoBoxChange"
             @input="onRenkoBoxInput"
           />
@@ -1573,9 +1570,9 @@ function onIndicatorsOpenEditor(): void {
               step="any"
               class="h-7 w-20 rounded border border-border bg-surface-muted px-1.5 text-body text-fg"
               :value="_renkoBoxDraft"
+              data-testid="overflow-renko-box-input"
               @focus="_renkoBoxFocused = true"
               @blur="_renkoBoxFocused = false"
-              data-testid="overflow-renko-box-input"
               @change="onRenkoBoxChange"
               @input="onRenkoBoxInput"
             />

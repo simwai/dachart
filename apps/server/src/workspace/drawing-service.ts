@@ -4,7 +4,7 @@ import { err, ok, type Result } from 'super-result'
 
 import type { Repository } from 'typeorm'
 
-import { parseDrawingSet, type Drawing } from '@dachart/shared/drawing.js'
+import { parseDrawingSet } from '@dachart/shared/drawing.js'
 import { type DrawingSet } from '@dachart/shared/drawing-set.js'
 
 import { epochSecondsNow, type Database } from '../db/client.js'

@@ -1,9 +1,8 @@
-import { from, type Result } from 'super-result'
+import { from } from 'super-result'
 
 import { crossedLevel, lastClosedPair } from '@dachart/shared/alert.js'
 
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
 
 import type { AlertService } from '../workspace/alert-service.js'
 

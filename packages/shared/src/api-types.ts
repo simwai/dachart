@@ -5,14 +5,11 @@ import {
   candleSourceSchema,
   SYMBOL_ID_PATTERN,
   symbolRefSchema,
-  type CandleSource,
 } from './candle-schemas.js'
-import { type Candle } from './candle.js'
 
-import { drawingSchema, drawingSetSchema, type Drawing } from './drawing.js'
+import { drawingSchema, drawingSetSchema } from './drawing.js'
 
 import { layoutStateSchema } from './layout.js'
-import { type LayoutState } from './layout-state.js'
 
 import { type ListResponse } from './list-response.js'
 

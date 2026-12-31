@@ -1,4 +1,4 @@
-import { computed, ref, type Component, type ComputedRef, type Ref } from 'vue'
+import { computed, ref, type Component } from 'vue'
 
 import { PhChartBar, PhChartLineUp, PhSquaresFour } from '@phosphor-icons/vue'
 

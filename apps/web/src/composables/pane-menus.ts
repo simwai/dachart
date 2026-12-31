@@ -1,4 +1,3 @@
-import { timeframeMenuEntries } from '@dachart/shared/candle-helpers.js'
 import { type ChartType } from '@dachart/shared/layout.js'
 import { type TimeframeMenuEntry } from '@dachart/shared/timeframe-menu-entry.js'
 import { type ChartTypeOption } from './chart-type-option.js'

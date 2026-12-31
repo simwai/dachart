@@ -8,7 +8,6 @@ import { inject, injectable } from 'tsyringe'
 import { NOW_MS, YAHOO_ADAPTER } from '../composition-tokens.js'
 import { ok, type Result } from 'super-result'
 
-import { type StockFundamentalsData } from '@dachart/shared/stock-fundamentals-data.js'
 import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.js'
 
 import { type StockFundamentalsSource } from './stock-fundamentals-source.js'

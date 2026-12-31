@@ -10,7 +10,7 @@
 // single value is trusted.
 import YahooFinance from 'yahoo-finance2'
 
-import { err, from, ok, type Result } from 'super-result'
+import { err, ok, type Result } from 'super-result'
 
 import { z } from 'zod'
 

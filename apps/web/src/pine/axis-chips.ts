@@ -1,17 +1,5 @@
-import type {
-  IChartApiBase,
-  ISeriesApi,
-  ISeriesPrimitive,
-  SeriesAttachedParameter,
-  Time,
-} from 'lightweight-charts'
-
 import { placeTags } from './tag-collision.js'
 import { type PlacedTag } from './placed-tag.js'
-
-import { type AxisChipsStore } from './axis-chips-store.js'
-
-import { type AxisChipDatum } from './axis-chip-datum.js'
 
 export const CHIP_HEIGHT_PX = 16
 

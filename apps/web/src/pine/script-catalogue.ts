@@ -11,7 +11,7 @@ import { type ScriptView } from '@dachart/shared/script-view.js'
 
 import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from './sample-scripts'
 
-import { scriptKindOf, type ScriptKind } from './script-kind'
+import { scriptKindOf } from './script-kind'
 
 import { type ScriptCatalogueEntry } from './script-catalogue-entry.js'
 
