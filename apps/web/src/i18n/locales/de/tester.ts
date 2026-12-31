@@ -357,7 +357,8 @@ export default {
     jobBlockedNote:
       'Für dieses Skript läuft bereits ein Optimierungs-Job: {job}. Ein Job pro Skript — du findest ihn unter dem Tab „Läufe“ und kannst ihn dort abbrechen.',
     jobLabel: '{title} · {validation} · {search}',
-    appliedSearchBest: 'In die Einstellungen dieses Skripts übernommen: die beste Konfiguration der Suche.',
+    appliedSearchBest:
+      'In die Einstellungen dieses Skripts übernommen: die beste Konfiguration der Suche.',
     appliedSearchBestCancelled:
       'Abgebrochen — in die Einstellungen dieses Skripts übernommen: die beste bis dahin gefundene Konfiguration.',
     appliedFinalFold:
