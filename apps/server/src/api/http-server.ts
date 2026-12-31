@@ -10,9 +10,9 @@ import { verifyAccessToken } from "../auth/token.js"
 import { problemFromUnknown } from "../errors.js"
 import { FixedWindowRateLimiter } from "../rate-limit.js"
 import { notFoundProblem, problemResponse } from "./http-problem.js"
-import { registerRoutes } from "./register-routes.js"
 import { type ApiDependencies } from "./api-dependencies.js"
-import { routes } from "./routes/index.js"
+import { controllers } from "./controllers/index.js"
+import { mountRoutes } from "./routing/mount-routes.js"
 
 const MAX_RESET_REQUESTS_PER_IP_PER_HOUR = 10
 // Votes are one per feature per browser, so an honest IP needs a
@@ -28,13 +28,13 @@ function createApp(deps: ApiDependencies): Hono {
   app.onError((error, c) => problemResponse(c, problemFromUnknown(error, c.req.path)))
   app.notFound((c) => problemResponse(c, notFoundProblem(c).toProblem(c.req.path)))
 
-  registerRoutes(
+  mountRoutes(
     app,
     {
       deps,
       limiters: { passwordResetPerIp: resetIpLimiter, roadmapVotesPerIp: roadmapVoteIpLimiter },
     },
-    routes,
+    controllers,
   )
 
   return app

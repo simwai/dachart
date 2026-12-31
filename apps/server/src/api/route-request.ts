@@ -8,7 +8,7 @@ import { type Result } from "super-result"
  * reader calls a handler makes through it are the same functions the
  * inline handlers called, bound to this request and to the route's
  * declared body limit. Every fallible call returns a Result whose Err
- * the handler passes straight back; the registrar's responder turns it
+ * the handler passes straight back; the mounter's responder turns it
  * into the problem response. */
 export interface RouteRequest {
   readonly context: Context

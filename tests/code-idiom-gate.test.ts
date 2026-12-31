@@ -30,7 +30,7 @@ const THROW_ALLOWLIST: Readonly<Record<string, string>> = {
     "Startup configuration: an invalid environment is unrecoverable at boot, so the process refuses to start.",
   "apps/server/src/paper/load-paper-config.ts":
     "Startup configuration of the paper service: the same boot rule as the main config.",
-  "apps/server/src/api/register-routes.ts":
+  "apps/server/src/api/routing/mount-routes.ts":
     "Boot-time invariant: a duplicate route definition is a programmer error detected once while the app is composed, never a request outcome.",
   "apps/web/src/pine/pine-debugger.ts":
     "HaltSignal is the Pine debugger's internal control-flow signal: raised by its own instrumentation hook and caught by its own run loop in the same module; it never crosses a boundary as an error.",
