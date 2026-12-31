@@ -1,5 +1,6 @@
 import { type ControllerClass } from '../routing/route-table-entry.js'
 import { AlertsController } from './alerts-controller.js'
+import { CommunityController } from './community-controller.js'
 import { ApiTokensController } from './api-tokens-controller.js'
 import { DataSourcesController } from './data-sources-controller.js'
 import { AuthController } from './auth-controller.js'
@@ -42,4 +43,5 @@ export const controllers: readonly ControllerClass[] = [
   SharesController,
   SymbolsController,
   WatchlistController,
+  CommunityController,
 ]
