@@ -9,6 +9,19 @@ const FIAT_CODES: readonly string[] = ['USD', 'EUR', 'JPY', 'GBP', 'CHF', 'AUD',
 const STABLE_QUOTES: readonly string[] = ['USDT', 'USDC', 'BUSD', 'FDUSD', 'DAI']
 
 /**
+ * The fiat a stable quote is a token of, or undefined for any other
+ * code. Hosts keep their currency-rate books in fiat (a USD→EUR
+ * rate), while a stable-quoted chart's accounting currency is the
+ * token itself (USDT) — the two name the same unit of account, so
+ * the runner bridges them when it registers the host's rates. A
+ * rate supplied under the token's own code always wins over the
+ * bridge; the bridge only fills a pair nobody supplied.
+ */
+export function dollarStableAnchor(code: string): string | undefined {
+  return STABLE_QUOTES.includes(code.toUpperCase()) ? 'USD' : undefined
+}
+
+/**
  * The most decimal places any of the given prices needs. A market's
  * tick cannot be finer than the finest step its own tape prints, so
  * this bounds the tick from the data the run already has.
