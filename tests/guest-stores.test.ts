@@ -27,6 +27,8 @@ beforeEach(() => {
   storage.removeItem('dachart.guest.workspace.v1')
   storage.removeItem('dachart.pine.editorSession.v1')
   storage.removeItem('dachart.debug.breakpoints.v1')
+  storage.removeItem('dachart.firstRun.v1')
+  storage.removeItem('dachart.savePrompt.v1')
   vi.stubGlobal('window', { localStorage: storage })
   vi.stubGlobal('localStorage', storage)
   setActivePinia(createPinia())
@@ -50,7 +52,9 @@ describe('guest stores', () => {
   it('persists a guest layout edit across store instances (a reload)', async () => {
     const first = useLayoutStore()
     await first.load(undefined)
-    first.updatePane(0, { timeframe: '4h' })
+    // The first screen starts from the example layout (BTCUSDC 4h),
+    // so the edit moves the pane off the example's own timeframe.
+    first.updatePane(0, { timeframe: '1h' })
     expect(first.saveState).toBe('saving')
     await vi.advanceTimersByTimeAsync(1000)
     expect(first.saveState).toBe('saved')
@@ -60,7 +64,7 @@ describe('guest stores', () => {
     const second = useLayoutStore()
     await second.load(undefined)
     expect(second.activeId).toBe(first.activeId)
-    expect(second.panes[0]?.timeframe).toBe('4h')
+    expect(second.panes[0]?.timeframe).toBe('1h')
     expect(second.layouts).toHaveLength(1)
   })
 

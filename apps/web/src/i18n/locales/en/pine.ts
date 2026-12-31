@@ -33,6 +33,7 @@ export default {
     debug: 'Debug',
     lineLabel: 'Line {line}',
     dropHint: 'Drop a .pine or .txt file to open it as a new script.',
+    pasteOwnScript: 'Paste your own Pine script',
     capNotice: 'Maximum of {max} indicator panes reached',
     drawingsCapped: 'Drawings capped at {max} of {total} objects.',
     runsOn: 'Runs on',

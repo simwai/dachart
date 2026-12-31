@@ -5,4 +5,9 @@ export default {
   logIn: 'Log in',
   signOut: 'Sign out',
   guestNote: 'Guest · your work is saved in this browser',
+  savePromptTitle: 'Saved in this browser only',
+  savePromptBody:
+    'You are working as a guest, so this save lives in this browser. Sign up and your work saves to your account: everything you made as a guest moves into it, and it is there on any device you sign in on.',
+  savePromptSignUp: 'Sign up',
+  savePromptDismiss: 'Not now',
 }

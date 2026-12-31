@@ -33,6 +33,7 @@ export default {
     debug: 'Debugger',
     lineLabel: 'Zeile {line}',
     dropHint: 'Zieh eine .pine- oder .txt-Datei hierher, um sie als neues Skript zu öffnen.',
+    pasteOwnScript: 'Füge dein eigenes Pine-Skript ein',
     capNotice: 'Maximal {max} Indikator-Panes erreicht',
     drawingsCapped: 'Zeichnungen auf {max} von {total} Objekten begrenzt.',
     runsOn: 'Läuft auf',

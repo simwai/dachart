@@ -63,6 +63,7 @@ import ChartPane from '../components/chart-pane.vue'
 import FeedbackDialog from '../components/feedback-dialog.vue'
 import LayoutBar from '../components/layout-bar.vue'
 import PineEditor from '../components/pine-editor.vue'
+import SavePrompt from '../components/save-prompt.vue'
 import TickerRow from '../components/ticker-row.vue'
 import WatchlistPanel from '../components/watchlist-panel.vue'
 import { useFullscreen } from '../composables/use-fullscreen'
@@ -87,6 +88,7 @@ import { useLayoutStore } from '../stores/layout-store'
 import { useMarketStore } from '../stores/market-store'
 import { usePineStore } from '../stores/pine-store'
 import { useReplayStore } from '../stores/replay-store'
+import { useSavePromptStore } from '../stores/save-prompt-store'
 import { useSettingsStore } from '../stores/settings-store'
 import { useWatchlistStore } from '../stores/watchlist-store'
 
@@ -99,6 +101,7 @@ const market = useMarketStore()
 const watchlist = useWatchlistStore()
 const pine = usePineStore()
 const replay = useReplayStore()
+const savePrompt = useSavePromptStore()
 const settings = useSettingsStore()
 const { mode: _layoutMode, isPhone: _isPhone, isDesktop: _isDesktop } = useLayoutMode()
 
@@ -1048,6 +1051,36 @@ function signOut(): void {
   auth.logout()
 }
 
+// The layout autosave is a save like any other: the first time a
+// guest's layout actually persists (to this browser's workspace),
+// the sign-up prompt belongs to that moment, the same as an
+// explicit script save in the editor. Only the completed save
+// counts — entering 'saved' — so a guest who merely looks at the
+// chart is never prompted.
+watch(
+  () => layout.saveState,
+  (state) => {
+    if (state === 'saved' && !auth.isAuthenticated) {
+      savePrompt.noteGuestSave()
+    }
+  },
+)
+
+// Signed in (here or anywhere else): the prompt's reason is gone.
+watch(
+  () => auth.isAuthenticated,
+  (authenticated) => {
+    if (authenticated) {
+      savePrompt.close()
+    }
+  },
+)
+
+function onSavePromptSignup(): void {
+  savePrompt.close()
+  openAuth('register')
+}
+
 // The guest's way into an account: the auth screen mounts over the
 // app entry, and dismissing it lands right back in this workspace.
 function openAuth(mode: 'sign-in' | 'register'): void {
@@ -1348,6 +1381,11 @@ function openAuth(mode: 'sign-in' | 'register'): void {
       @tester-wfo-result-summary-change="onTesterWfoResultSummaryChange"
     />
     <PineEditor v-if="_isDesktop" @applied="onPineRunApplied" />
+    <SavePrompt
+      v-if="savePrompt.visible && !auth.isAuthenticated"
+      @signup="onSavePromptSignup"
+      @dismiss="savePrompt.dismiss()"
+    />
     <ResultsView v-if="_resultsOpen" @close="_resultsOpen = false" @open-mcp="openMcp" />
     <AlertsView
       v-if="_alertsOpen"

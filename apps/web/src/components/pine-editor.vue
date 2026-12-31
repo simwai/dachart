@@ -771,6 +771,13 @@ onUnmounted(() => {
       />
     </header>
 
+    <!-- The one-line invitation the first screen was missing: the
+         editor runs Pine, and this says so where a visitor who
+         opened the editor to look cannot miss it. -->
+    <p class="text-body text-muted" data-testid="paste-own-script-hint">
+      {{ t('pine.editor.pasteOwnScript') }}
+    </p>
+
     <div class="flex items-center gap-1 text-label text-muted" data-testid="closed-candles-note">
       <span>{{ t('pine.editor.closedCandlesShort') }}</span>
       <button

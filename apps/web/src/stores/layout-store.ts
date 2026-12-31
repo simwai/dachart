@@ -18,6 +18,8 @@ import { type LayoutState } from '@dachart/shared/layout-state.js'
 import { deleteJson, getJson, postJson, putJson } from '../api/http-client'
 import { resolveScaleSettings } from '../chart-scale'
 import { type ResolvedScaleSettings } from '../resolved-scale-settings.js'
+import { EXAMPLE_LAYOUTS } from '../example-layouts'
+import { isFirstRun, markFirstRunSeen } from '../first-run'
 import { i18n } from '../i18n'
 import type { ExampleLayout } from '../example-layout'
 import {
@@ -156,6 +158,28 @@ export const useLayoutStore = defineStore('layout', () => {
     _panes.value = defaultLayoutState().panes
   }
 
+  /**
+   * The first screen of a first visit in this browser: the built-in
+   * example layout, with its strategy already applied, so the chart
+   * opens showing what the product does — plots, entry markers and
+   * the strategy tester's results below — instead of two bare price
+   * charts. It lands exactly like a manually loaded example: the
+   * active, unsaved layout, and the first edit saves it as the
+   * visitor's own copy. Only a browser that has never been seeded
+   * (and an account or guest workspace with no saved layout) earns
+   * it; after that the plain default is the seed, so the example
+   * never resurrects itself over a workspace the user emptied.
+   */
+  function _seedFirstRunOrDefault(): void {
+    const example = EXAMPLE_LAYOUTS[0]
+    if (example === undefined || !isFirstRun()) {
+      _seedDefault()
+      return
+    }
+    markFirstRunSeen()
+    loadExample(example)
+  }
+
   async function load(token: string | undefined): Promise<void> {
     _token = token
     _local = token === undefined
@@ -165,8 +189,8 @@ export const useLayoutStore = defineStore('layout', () => {
       if (first) {
         _activate(first)
       } else {
-        // A new guest starts on the default layout; the first edit saves it.
-        _seedDefault()
+        // A new guest starts on the first screen; the first edit saves it.
+        _seedFirstRunOrDefault()
       }
       return
     }
@@ -181,8 +205,8 @@ export const useLayoutStore = defineStore('layout', () => {
     if (first) {
       _activate(first)
     } else {
-      // A new account starts on the default layout; the first edit saves it.
-      _seedDefault()
+      // A new account starts on the first screen; the first edit saves it.
+      _seedFirstRunOrDefault()
     }
   }
 
