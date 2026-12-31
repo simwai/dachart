@@ -21,6 +21,7 @@ import {
   serializePanelSelection,
 } from '../pine/bottom-panel-sections.js'
 import { type PanelSelection } from '../pine/panel-selection.js'
+import { useActiveStrategyStore } from '../stores/active-strategy-store'
 import { useLayoutMode } from '../composables/use-layout-mode.js'
 import { usePanelResize } from '../composables/use-panel-resize.js'
 import { type TesterCoverage } from '../pine/tester-coverage.js'
@@ -64,6 +65,12 @@ function loadSelection(layoutId: string | undefined): PanelSelection {
 
 const _selection = ref<PanelSelection>(loadSelection(props.layoutId))
 
+// The strategy pick is the layout's active strategy and lives in
+// its own store (the chart panes read it too); this panel's record
+// keeps only the open section, plus a mirror of the pick in its
+// legacy field so the record the pick used to live in stays whole.
+const activeStrategy = useActiveStrategyStore()
+
 watch(
   () => props.layoutId,
   (layoutId) => {
@@ -78,7 +85,13 @@ function persistSelection(next: PanelSelection): void {
     return
   }
   void from(() => {
-    window.localStorage.setItem(panelSelectionStorageKey(layoutId), serializePanelSelection(next))
+    window.localStorage.setItem(
+      panelSelectionStorageKey(layoutId),
+      serializePanelSelection({
+        sectionKey: next.sectionKey,
+        strategyKey: activeStrategy.pickFor(layoutId),
+      }),
+    )
   })
 }
 
@@ -88,8 +101,10 @@ const _testers = computed(() =>
 
 // The tester's candidates are the strategies the legend eye left
 // visible (see tester-candidates.ts): eye-hiding is the only way a
-// strategy leaves the tester, and the pick inside the tester never
-// hides anything anywhere.
+// strategy leaves the tester. The pick among them is the chart's
+// one active strategy — it also decides whose labels the chart
+// draws (see active-strategy.ts), but candidacy itself still
+// answers to the eye alone.
 const _visibleTesters = computed(() => _testers.value.filter((tester) => tester.hidden !== true))
 
 // The heading menu's choices are the candidate entries themselves:
@@ -124,7 +139,7 @@ const _activeSection = computed(() =>
 // on the next render, and with none visible there is no active
 // tester and the section renders its empty state.
 const _activeTester = computed(() => {
-  const key = resolveTesterCandidateKey(_testers.value, _selection.value.strategyKey)
+  const key = resolveTesterCandidateKey(_testers.value, activeStrategy.pickFor(props.layoutId))
   return _visibleTesters.value.find((tester) => tester.key === key)
 })
 
@@ -169,11 +184,12 @@ function selectSection(key: string): void {
   persistSelection({ ..._selection.value, sectionKey: key })
 }
 
-// A heading pick is the same stored selection the chart already
-// follows; the panel re-renders from the picked entry's stored
-// run, so switching strategies never re-runs one.
+// A heading pick writes the layout's active strategy in its
+// store; the panel re-renders from the picked entry's stored run
+// and the chart panes re-render whose labels draw, so switching
+// strategies never re-runs one.
 function selectStrategy(key: string): void {
-  persistSelection({ ..._selection.value, strategyKey: key })
+  activeStrategy.setPick(props.layoutId, key)
 }
 
 // The WFO workspace is a long form with its own run state; at the

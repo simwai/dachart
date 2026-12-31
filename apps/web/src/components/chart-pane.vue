@@ -52,7 +52,12 @@ import { runPaneStudies } from '../pine/run-pane-studies'
 import { stackMovesRightOffsetPx } from '../pine/legend-layout'
 import { isNearHistoryEdge } from '../pine/pane-range'
 import { type VisibleTimeRange } from '../pine/visible-time-range.js'
-import { buildGraphicsItems } from '../pine/script-graphics'
+import {
+  strategyEntryKey,
+  strategyLabelsSuppressed,
+  withoutStrategyLabels,
+} from '../pine/active-strategy'
+import { buildGraphicsItems, type GraphicsItem } from '../pine/script-graphics'
 import { useStackLayout } from '../composables/use-stack-layout'
 import { buildLegendValues, firstStudyError } from '../pine/study-legend'
 import { type StudyLegendValue } from '../pine/study-legend-value'
@@ -87,6 +92,12 @@ interface Props {
   index: number
   pane: PaneState
   removable: boolean
+  /** The layout's one active strategy (its tester entry key), as
+   * resolved by the view from the same pick the Strategy Tester
+   * follows: label-class rendering on this pane answers to it.
+   * Absent in renders that never resolved a pick — nothing is
+   * suppressed there. */
+  activeStrategyKey?: string | undefined
   /** Whether the view's pane grid is fullscreen; the header's
    * fullscreen button (beside the screenshot button) shows the
    * state, the view owns the toggle itself. */
@@ -217,13 +228,28 @@ const _instances = computed<readonly RenderedStudy[]>(() =>
  * The legend eye is the one visibility control (Simon's model,
  * 2026-12-30): an eye-hidden instance stays applied — its run,
  * settings and layout entry all survive — but it draws nothing:
- * no plots, no drawings, no markers, no sub-pane. Until then the
- * Strategy Tester's pick blended the unpicked strategies out of
- * the chart; that coupling is gone, so the tester selection now
- * hides nothing here and only the eye decides.
+ * no plots, no drawings, no markers, no sub-pane.
  */
 function isEyeHidden(inst: RenderedStudy): boolean {
   return inst.study.hidden === true
+}
+
+/**
+ * Label suppression is the second, narrower gate (Simon,
+ * 2026-12-31): one strategy is active — the Strategy Tester's
+ * pick, resolved by the view into the key this pane receives —
+ * and a strategy that is not the active one keeps its plots but
+ * draws no labels: no trade markers, no script labels, no legend
+ * row, no last-value tags on the axis. The eye still decides
+ * whether anything of an instance draws at all; this gate only
+ * ever takes the labels off a strategy the eye left visible.
+ */
+function labelsSuppressed(inst: RenderedStudy): boolean {
+  return strategyLabelsSuppressed(
+    strategyEntryKey(props.index, instanceKey(inst.study)),
+    inst.result.meta?.kind,
+    props.activeStrategyKey,
+  )
 }
 
 const _visibleInstances = computed<readonly RenderedStudy[]>(() =>
@@ -350,6 +376,14 @@ const {
   priceAxisWidth: _priceAxisWidth,
 })
 
+// The main legend the user sees: every instance the stack layout
+// seats there, minus the label-suppressed strategies — a strategy
+// that is not the active one has no legend row; picking it in the
+// tester brings its row (and its labels) back.
+const _legendInstances = computed(() =>
+  _mainLegendInstances.value.filter((inst) => !labelsSuppressed(inst)),
+)
+
 const { onScreenshot: _exportScreenshot } = usePaneScreenshot({
   pane: () => props.pane,
   renderedStackKeys: _renderedStackKeys,
@@ -364,7 +398,17 @@ async function onScreenshot(): Promise<void> {
   return _exportScreenshot()
 }
 
-const _mainSeriesAll = computed(() => _visibleInstances.value.flatMap((inst) => mainSeriesOf(inst)))
+const _mainSeriesAll = computed(() =>
+  _visibleInstances.value.flatMap((inst) => {
+    const views = mainSeriesOf(inst)
+    // A label-suppressed strategy keeps its line plots and loses
+    // its marker shapes: a plotshape glyph and its text tag are
+    // labels, not plots.
+    return labelsSuppressed(inst)
+      ? views.filter((view) => view.type !== "marker" && view.type !== "arrow")
+      : views
+  }),
+)
 
 // Scale assignments for the merged main chart, per study: the
 // script's declared scale plus the magnitudes its plots take next to
@@ -382,7 +426,12 @@ const _mainScaleAssignments = computed<ReadonlyMap<PineSeriesView, SeriesScaleAs
     for (const view of views) {
       const assignment = byId.get(view.id)
       if (assignment) {
-        merged.set(view, assignment)
+        // A label-suppressed strategy's plots draw without their
+        // last-value tags: the tags are labels on the price axis.
+        merged.set(
+          view,
+          labelsSuppressed(inst) ? { ...assignment, lastValueVisible: false } : assignment,
+        )
       }
     }
   }
@@ -395,17 +444,21 @@ function subScaleAssignmentsOf(
   const views = subSeriesOf(inst)
   const byId = assignSubPaneScales(views)
   const byView = new Map<PineSeriesView, SeriesScaleAssignment>()
+  const suppressed = labelsSuppressed(inst)
   for (const view of views) {
     const assignment = byId.get(view.id)
     if (assignment) {
-      byView.set(view, assignment)
+      byView.set(view, suppressed ? { ...assignment, lastValueVisible: false } : assignment)
     }
   }
   return byView
 }
 
 const _mainGraphicsItems = computed(() =>
-  _visibleInstances.value.flatMap((inst) => mainGraphicsOf(inst).items),
+  _visibleInstances.value.flatMap((inst) => {
+    const items = mainGraphicsOf(inst).items
+    return labelsSuppressed(inst) ? withoutStrategyLabels(items) : items
+  }),
 )
 
 // All instances ran on this pane's candles, so the first instance's
@@ -576,6 +629,9 @@ const _tradeMarkers = computed(() =>
     if (isMarkersHidden(inst)) {
       return []
     }
+    if (labelsSuppressed(inst)) {
+      return []
+    }
     const resolution = resolveTesterWindow(inst.study.testerRange, testerDataBounds(inst.candles))
     const ranged =
       resolution.status === 'ok'
@@ -593,6 +649,28 @@ const _tradeMarkers = computed(() =>
 // the main chart because they have no sub-pane to sit in.
 function legendValuesOf(inst: RenderedStudy): readonly StudyLegendValue[] {
   return buildLegendValues(inst.result.meta?.overlay ? mainSeriesOf(inst) : subSeriesOf(inst))
+}
+
+// A label-suppressed strategy's sub-pane keeps its pane chrome
+// (the title carries its settings and remove controls) but shows
+// no legend values and no script labels inside the pane.
+function subLegendValuesOf(inst: RenderedStudy): readonly StudyLegendValue[] {
+  return labelsSuppressed(inst) ? [] : legendValuesOf(inst)
+}
+
+function subGraphicsItemsOf(inst: RenderedStudy): readonly GraphicsItem[] {
+  const items = subGraphicsOf(inst).items
+  return labelsSuppressed(inst) ? withoutStrategyLabels(items) : items
+}
+
+// The sub-pane's series follow the main chart's rule: a
+// label-suppressed strategy keeps its line plots there and loses
+// its marker shapes.
+function subSeriesViewsOf(inst: RenderedStudy): readonly PineSeriesView[] {
+  const views = subSeriesOf(inst)
+  return labelsSuppressed(inst)
+    ? views.filter((view) => view.type !== "marker" && view.type !== "arrow")
+    : views
 }
 
 function errorOf(inst: RenderedStudy): string | undefined {
@@ -1037,7 +1115,7 @@ function onIndicatorsOpenEditor(): void {
                 :load-state="_seriesLoadState"
               />
               <div
-                v-for="inst in _mainLegendInstances"
+                v-for="inst in _legendInstances"
                 :key="instanceKey(inst.study)"
                 class="study-legend-row flex w-full items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
                 :class="{ 'opacity-60': isEyeHidden(inst) }"
@@ -1259,13 +1337,13 @@ function onIndicatorsOpenEditor(): void {
           :instance-id="instanceKey(inst.study)"
           :move-up-enabled="stackIndexOf(instanceKey(inst.study)) > 0"
           :move-down-enabled="stackIndexOf(instanceKey(inst.study)) < _stackKeys.length - 1"
-          :series="subSeriesOf(inst)"
+          :series="subSeriesViewsOf(inst)"
           :scale-assignments="subScaleAssignmentsOf(inst)"
           :candles="inst.candles"
-          :graphics-items="subGraphicsOf(inst).items"
+          :graphics-items="subGraphicsItemsOf(inst)"
           :graphics-bar-times="barTimesOf(inst)"
           :title="inst.result.meta?.title ?? inst.study.name"
-          :legend-values="legendValuesOf(inst)"
+          :legend-values="subLegendValuesOf(inst)"
           :error="errorOf(inst)"
           :hidden="isEyeHidden(inst)"
           :markers-hidden="isMarkersHidden(inst)"

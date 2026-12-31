@@ -12,11 +12,13 @@ import { MAX_INDICATOR_PANES, panelStudyCount, studiesOfPane } from '@dachart/sh
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from '@dachart/shared/pine.js'
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+import { useActiveStrategyStore } from '../stores/active-strategy-store'
 import { useAuthStore } from '../stores/auth-store'
 import { useLayoutStore } from '../stores/layout-store'
 import { useMarketStore } from '../stores/market-store'
 import { usePineStore } from '../stores/pine-store'
 import { useReplayStore } from '../stores/replay-store'
+import { strategyEntryKey } from './active-strategy'
 import { closedRunCandles } from './replay'
 
 export interface ScriptToApply {
@@ -101,5 +103,11 @@ export async function applyScriptToPane(
       },
     ],
   })
+  // A freshly applied strategy becomes the layout's active one:
+  // its labels are the ones the chart draws and the tester opens
+  // on it, instead of every strategy labelling the chart at once.
+  if (pine.result?.meta?.kind === 'strategy') {
+    useActiveStrategyStore().setPick(layout.activeId, strategyEntryKey(paneIndex, instanceId))
+  }
   return { kind: 'applied', instanceId }
 }
