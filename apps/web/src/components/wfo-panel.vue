@@ -575,6 +575,11 @@ const _activeStoredJob = ref<WfoJobRecord | undefined>(undefined)
 let _pool: WfoPool | undefined
 let _cancelFlag: { cancelled: boolean } | undefined
 let _pauseFlag: WfoPauseFlag | undefined
+/** Set by the unmount path before it terminates the pool: once
+ * this panel is gone, the execution it started must not settle
+ * its job — the job belongs to the durable store, not to this
+ * component (see the guard in executeJob). */
+let _unmounted = false
 
 /** The instance key jobs are stored under: the layout's own key
  * for this script instance when the tester hands one down, else
@@ -803,6 +808,26 @@ async function executeJob(
       durability,
     )
     await writeChain
+    if (_unmounted) {
+      // The panel unmounted mid-run (the tester subtree remounted
+      // under it — the guest save prompt's appearance does exactly
+      // that — or the user navigated away): the unmount path
+      // already terminated the pool, so the outcome above is the
+      // pool-stopped failure, not a verdict on this run. Nothing
+      // settles here: no result conversion, no deletion, no error
+      // note. The job keeps its last checkpoint and its running
+      // status in the store, and the next mount resumes it from
+      // that checkpoint like any interrupted run — an explicit
+      // user Cancel stays the only termination path, and it needs
+      // no help from here (cancelRun persisted its own cancelled
+      // mark, which the next mount finalises). A pause the user
+      // asked for just before the unmount is honoured, so the job
+      // waits paused instead of resuming unasked.
+      if (_pauseFlag?.requested) {
+        await saveWfoJob({ ...job, status: 'paused', updatedAtMs: Date.now() })
+      }
+      return
+    }
     _pool.terminate()
     _pool = undefined
     _activeStoredJob.value = undefined
@@ -1260,6 +1285,14 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  // Terminating the pool is resource cleanup only — the workers
+  // cannot outlive their panel. It is NOT a job termination: the
+  // flag disarms the in-flight execution's settle (see the guard
+  // in executeJob), so the durable job survives the unmount at
+  // its last checkpoint and the checkpoint/resume path picks it
+  // up on the next mount. Only an explicit user Cancel ends a
+  // job, and that path (cancelRun) runs on the mounted panel.
+  _unmounted = true
   _pool?.terminate()
   releaseActiveJob()
 })
