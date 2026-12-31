@@ -1182,6 +1182,7 @@ function onIndicatorsOpenEditor(): void {
               :selected-drawing-id="drawing.selectedId"
               :pane-index="props.index"
               :pick-mode="replay.picking && replay.paneIndex === props.index"
+              :replay-active="replay.active"
               @bar-pick="onBarPick"
               @crosshair="_hover = $event"
               @axis-width="_priceAxisWidth = $event"
@@ -1955,10 +1956,16 @@ function onIndicatorsOpenEditor(): void {
   -webkit-touch-callout: none;
 }
 
-/* A legend's excess values blend out at the row's right edge, so a
-   value the row cannot fit fades where the buttons begin instead of
-   ending mid-digit against them -- the sub-pane legend's model. */
+/* A legend value is a number, and a number cut mid-digit still
+   reads as data, so the values wrap inside their one-line box: a
+   value the row cannot fit whole drops to the clipped second line
+   and leaves the row, instead of ending part-shown where the
+   buttons begin. A single value wider than the box itself keeps
+   the blend-out fade as its fallback. */
 .study-legend-values {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  max-height: 1lh;
   mask-image: linear-gradient(to right, black calc(100% - 12px), transparent);
 }
 

@@ -113,6 +113,16 @@ interface Props {
   /** Replay pick mode: the next plot click names its bar instead of
    * touching drawings, so arming a replay start cannot draw or drag. */
   pickMode?: boolean | undefined
+  /**
+   * A bar replay is running: the series ends at the replay cutoff,
+   * so the bar countdown — which counts down the live forming bar —
+   * has no present bar to belong to and stays hidden. Parked on the
+   * price axis under the last-value label, it otherwise lands on top
+   * of the axis tick labels for a bar the replay may not even have
+   * reached; the replay bar's readout already names the current
+   * replay bar's time.
+   */
+  replayActive?: boolean | undefined
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 320 })
@@ -413,7 +423,14 @@ function currentBar(): Candle | undefined {
 function updateCountdown(): void {
   const settings = props.scaleSettings
   const bar = currentBar()
-  if (!settings?.countdown || !props.barDurationMs || !bar || !_series || !_chart) {
+  if (
+    !settings?.countdown ||
+    !props.barDurationMs ||
+    !bar ||
+    !_series ||
+    !_chart ||
+    props.replayActive
+  ) {
     _countdownText.value = ""
     return
   }
@@ -925,6 +942,10 @@ watch(
     applyLive(candle)
   },
 )
+
+// Entering or leaving a replay shows or clears the countdown at
+// once, not on the next one-second tick.
+watch(() => props.replayActive, updateCountdown)
 
 watch(() => props.scaleSettings, applyScaleSettings, { deep: true })
 
