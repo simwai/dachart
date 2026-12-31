@@ -74,6 +74,13 @@ function onBool(input: PineInputView, event: Event): void {
   emit('change', input.id, (event.target as HTMLInputElement).checked)
 }
 
+// A stored override can still carry the pre-fix 0/1 spelling of a
+// bool value; both spellings mean the same switch state.
+function boolChecked(input: PineInputView): boolean {
+  const value = valueOf(input)
+  return value === true || value === 1
+}
+
 function isNumberInput(input: PineInputView): boolean {
   return input.type === 'integer' || input.type === 'float'
 }
@@ -163,39 +170,62 @@ function onPlaceOnChart(input: PineInputView): void {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3" data-testid="script-inputs">
-    <div v-for="(group, groupIndex) in _groups" :key="groupIndex" class="flex flex-col gap-1.5">
-      <h4 v-if="group.name" class="text-caption font-semibold tracking-label text-muted uppercase">
+  <!-- TradingView-style compact rows at every width: the label sits
+       on the left, one small control (32px tall) on the right. The
+       rows never stack the control under the label, not even on a
+       phone — the earlier phone layout did exactly that and, with
+       the global 44px touch floor in styles.css, produced the huge
+       full-width fields Simon flagged. That floor is lifted for
+       this component by the [data-testid='script-inputs'] rule in
+       styles.css. -->
+  <div class="flex flex-col" data-testid="script-inputs">
+    <div
+      v-for="(group, groupIndex) in _groups"
+      :key="groupIndex"
+      class="flex flex-col"
+      :class="groupIndex > 0 ? 'mt-2 border-t border-border pt-2' : ''"
+    >
+      <h4
+        v-if="group.name"
+        class="pb-1 text-caption font-semibold tracking-label text-muted uppercase"
+      >
         {{ group.name }}
       </h4>
       <div
         v-for="(row, rowIndex) in group.rows"
         :key="rowIndex"
-        class="flex flex-wrap items-start gap-x-4 gap-y-1.5"
+        class="flex flex-wrap items-center gap-x-4 gap-y-1"
       >
         <label
           v-for="input in row"
           :key="input.id"
-          class="flex items-center justify-between gap-3 text-body max-[768px]:flex-col max-[768px]:items-stretch max-[768px]:gap-1"
-          :class="[
-            input.type === 'bool' ? 'max-[1100px]:min-h-11' : '',
-            row.length > 1 ? 'min-w-40 flex-1' : 'w-full',
-          ]"
+          class="flex min-h-9 items-center gap-2 text-body"
+          :class="row.length > 1 ? 'min-w-0' : 'w-full'"
           :title="input.tooltip"
         >
-          <span class="text-fg">{{ input.title }}</span>
-          <input
+          <span :class="row.length > 1 ? 'text-fg' : 'min-w-0 flex-1 text-fg'">
+            {{ input.title }}
+          </span>
+          <span
             v-if="input.type === 'bool'"
-            type="checkbox"
-            class="h-4 w-4 shrink-0 accent-(--color-accent)"
-            :checked="valueOf(input) === true"
-            :disabled="props.disabled"
-            :data-testid="`input-${input.id}`"
-            @change="onBool(input, $event)"
-          />
+            class="relative inline-flex shrink-0 items-center"
+            :class="props.disabled ? 'opacity-50' : ''"
+          >
+            <input
+              type="checkbox"
+              class="peer h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-fg/25 transition-colors checked:bg-accent disabled:cursor-not-allowed"
+              :checked="boolChecked(input)"
+              :disabled="props.disabled"
+              :data-testid="`input-${input.id}`"
+              @change="onBool(input, $event)"
+            />
+            <span
+              class="pointer-events-none absolute left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4"
+            ></span>
+          </span>
           <select
             v-else-if="input.type === 'resolution'"
-            class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
+            class="h-8 w-28 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg"
             :value="String(valueOf(input))"
             :disabled="props.disabled"
             :data-testid="`input-${input.id}`"
@@ -207,7 +237,7 @@ function onPlaceOnChart(input: PineInputView): void {
           </select>
           <select
             v-else-if="input.options && input.options.length > 0"
-            class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
+            class="h-8 w-32 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg"
             :value="String(valueOf(input))"
             :disabled="props.disabled"
             :data-testid="`input-${input.id}`"
@@ -219,7 +249,7 @@ function onPlaceOnChart(input: PineInputView): void {
           </select>
           <select
             v-else-if="input.type === 'source'"
-            class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-muted max-[768px]:w-full"
+            class="h-8 w-32 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 text-body text-muted"
             disabled
             :title="t('pine.inputs.sourceDefaultNote')"
             :data-testid="`input-${input.id}`"
@@ -234,13 +264,10 @@ function onPlaceOnChart(input: PineInputView): void {
             :testid="`input-${input.id}`"
             @change="emit('change', input.id, $event)"
           />
-          <span
-            v-else-if="input.type === 'color'"
-            class="flex shrink-0 items-center gap-1.5 max-[768px]:w-full"
-          >
+          <span v-else-if="input.type === 'color'" class="flex shrink-0 items-center gap-1.5">
             <input
               type="color"
-              class="h-7 w-9 shrink-0 cursor-pointer rounded-md border border-border bg-surface-muted p-0.5"
+              class="h-8 w-9 shrink-0 cursor-pointer rounded-md border border-border bg-surface-muted p-0.5"
               :value="colorPickerValue(input)"
               :disabled="props.disabled"
               :data-testid="`input-${input.id}-picker`"
@@ -248,20 +275,17 @@ function onPlaceOnChart(input: PineInputView): void {
             />
             <input
               type="text"
-              class="w-24 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg"
+              class="h-8 w-24 rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg"
               :value="String(valueOf(input))"
               :disabled="props.disabled"
               :data-testid="`input-${input.id}`"
               @change="onText(input, $event)"
             />
           </span>
-          <span
-            v-else-if="input.type === 'time'"
-            class="flex shrink-0 items-center gap-1.5 max-[768px]:w-full"
-          >
+          <span v-else-if="input.type === 'time'" class="flex shrink-0 items-center gap-1.5">
             <input
               type="datetime-local"
-              class="rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg"
+              class="h-8 w-44 rounded-md border border-border bg-surface-muted px-1.5 text-body text-fg"
               :value="timeFieldValue(input)"
               :disabled="props.disabled"
               :data-testid="`input-${input.id}`"
@@ -270,7 +294,7 @@ function onPlaceOnChart(input: PineInputView): void {
             <button
               v-if="input.confirm === true"
               type="button"
-              class="shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-caption text-fg"
+              class="h-8 shrink-0 rounded-md border border-border bg-surface-muted px-2 text-caption text-fg"
               :data-testid="`input-${input.id}-place`"
               :disabled="props.disabled"
               @click.prevent="onPlaceOnChart(input)"
@@ -285,7 +309,7 @@ function onPlaceOnChart(input: PineInputView): void {
           <input
             v-else-if="isNumberInput(input)"
             type="number"
-            class="numeric w-28 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
+            class="numeric h-8 w-28 shrink-0 rounded-md border border-border bg-surface-muted px-2 text-right text-body text-fg"
             :value="Number(valueOf(input))"
             :disabled="props.disabled"
             :min="input.minval"
@@ -297,7 +321,7 @@ function onPlaceOnChart(input: PineInputView): void {
           <input
             v-else
             type="text"
-            class="w-44 shrink-0 rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg max-[768px]:w-full"
+            class="h-8 w-32 shrink-0 rounded-md border border-border bg-surface-muted px-2 text-body text-fg"
             :value="String(valueOf(input))"
             :disabled="props.disabled"
             :data-testid="`input-${input.id}`"

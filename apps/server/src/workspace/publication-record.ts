@@ -18,6 +18,7 @@ export interface PublicationRecord {
   readonly editorsPick: boolean
   readonly boosts: number
   readonly comments: number
+  readonly views: number
   readonly boostedByMe: boolean
   readonly versions: readonly PublicationVersionRecord[]
   readonly publishedAt: string

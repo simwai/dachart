@@ -79,6 +79,7 @@ import DocsView from './docs-view.vue'
 import FeedbackInboxView from './feedback-inbox-view.vue'
 import McpView from './mcp-view.vue'
 import ResultsView from './results-view.vue'
+import { applyScriptToPane } from '../pine/apply-study'
 import { closedRunCandles } from '../pine/replay'
 import { runPaneStudies, runSinglePaneStudy } from '../pine/run-pane-studies'
 import { type WfoApplyRequest } from '../pine/wfo-apply'
@@ -778,7 +779,77 @@ onMounted(async () => {
   market.connectStream(token)
   market.syncStreams(layout.panes)
   await restoreStudies(token)
+  await consumePendingScript()
 })
+
+interface PendingScriptHandOff {
+  readonly mode: 'apply' | 'editor'
+  readonly name: string | undefined
+  readonly source: string
+  readonly scriptId: string | undefined
+}
+
+// A library page hands a script over in local storage, with the mode
+// stated: 'apply' (Add to chart) puts it on the active pane with the
+// editor staying closed, 'editor' is the reader's deliberate fork
+// into the Pine editor. The hand-off is consumed once — a later
+// plain visit must not resurrect it — and only after the boot has
+// restored the layout, so an apply lands on real panes.
+function readPendingScript(): PendingScriptHandOff | undefined {
+  try {
+    const pending = window.localStorage.getItem('dachart.pendingScript')
+    if (pending === null) {
+      return undefined
+    }
+    window.localStorage.removeItem('dachart.pendingScript')
+    const parsed = JSON.parse(pending) as {
+      mode?: unknown
+      name?: unknown
+      source?: unknown
+      scriptId?: unknown
+    }
+    if (typeof parsed.source !== 'string' || parsed.source === '') {
+      return undefined
+    }
+    return {
+      // Hand-offs written before modes existed opened the editor;
+      // anything but an explicit 'apply' keeps that reading.
+      mode: parsed.mode === 'apply' ? 'apply' : 'editor',
+      name: typeof parsed.name === 'string' && parsed.name !== '' ? parsed.name : undefined,
+      source: parsed.source,
+      scriptId:
+        typeof parsed.scriptId === 'string' && parsed.scriptId !== '' ? parsed.scriptId : undefined,
+    }
+  } catch {
+    // A malformed or unavailable hand-off never blocks the chart.
+    return undefined
+  }
+}
+
+async function consumePendingScript(): Promise<void> {
+  const handOff = readPendingScript()
+  if (handOff === undefined) {
+    return
+  }
+  if (handOff.mode === 'apply') {
+    const outcome = await applyScriptToPane(_activePane.value, {
+      name: handOff.name ?? t('pine.editor.untitledScript'),
+      source: handOff.source,
+    })
+    if (outcome.kind === 'applied') {
+      return
+    }
+    // An apply that cannot land (the pane cap, a series that failed
+    // to load) must not swallow the reader's intent: fall back to
+    // the editor draft, where the script is at least on screen.
+  }
+  if (handOff.scriptId !== undefined) {
+    pine.selectScript(handOff.scriptId)
+  } else {
+    pine.newDraft(handOff.source, handOff.name)
+  }
+  _pineOpen.value = true
+}
 
 // Drawings and applied studies follow the active layout: a layout
 // switch (or the first save of a fresh layout) attaches the drawing
@@ -973,26 +1044,8 @@ function onDrawingHistoryKeydown(event: KeyboardEvent): void {
 onMounted(() => {
   window.addEventListener('keydown', onReplayKeydown)
   window.addEventListener('keydown', onDrawingHistoryKeydown)
-  // A library script page's Add-to-chart hands its script over in
-  // local storage: load it as an editor draft and open the editor, so
-  // the reader lands one Run away from the chart. The hand-off is
-  // consumed once — a later plain visit must not resurrect it.
-  try {
-    const pending = window.localStorage.getItem('dachart.pendingScript')
-    if (pending !== null) {
-      window.localStorage.removeItem('dachart.pendingScript')
-      const parsed = JSON.parse(pending) as { name?: unknown; source?: unknown }
-      if (typeof parsed.source === 'string' && parsed.source !== '') {
-        pine.newDraft(
-          parsed.source,
-          typeof parsed.name === 'string' && parsed.name !== '' ? parsed.name : undefined,
-        )
-        _pineOpen.value = true
-      }
-    }
-  } catch {
-    // A malformed or unavailable hand-off never blocks the chart.
-  }
+  // The library hand-off is consumed by the boot above
+  // (consumePendingScript), once the layout it applies to exists.
 })
 
 onUnmounted(() => {

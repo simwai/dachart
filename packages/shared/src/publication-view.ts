@@ -17,4 +17,10 @@ export interface PublicationView extends PublicationSummaryView {
   /** Whether the caller is the author (edit/update/delete/report
    * controls key off this, never off a name comparison). */
   readonly mine: boolean
+  /** Public page views of this publication's script page. */
+  readonly views: number
+  /** The author's saved-script id, present only when the caller is
+   * the author: their editor hand-off selects the saved script,
+   * where a reader's fork starts from the published source. */
+  readonly scriptId?: string | undefined
 }

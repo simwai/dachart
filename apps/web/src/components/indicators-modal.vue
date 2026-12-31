@@ -26,7 +26,7 @@ import {
 import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.js'
 import { type ScriptCatalogueGroup } from '../pine/script-catalogue-group.js'
 import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.js'
-import { communityClient } from '../api/community-client'
+import { communityClient, libraryHref } from '../api/community-client'
 import { useAuthStore } from '../stores/auth-store'
 import { useLayoutStore } from '../stores/layout-store'
 import { usePineStore } from '../stores/pine-store'
@@ -206,9 +206,17 @@ async function onAdd(entry: ScriptCatalogueEntry): Promise<void> {
   }
 }
 
-// The row's read-more action: the script opens in the Pine editor,
-// where its source is the full description DaChart can honestly show.
-async function onOpenInEditor(entry: ScriptCatalogueEntry): Promise<void> {
+// The row's read-more action. A community entry's full record is
+// its publication page — description, author, source and discussion
+// live there, not in the editor — so it navigates to the page. Every
+// other entry (own scripts, built-ins, the free pack) opens in the
+// Pine editor, where its source is the full description DaChart can
+// honestly show.
+async function onOpenEntry(entry: ScriptCatalogueEntry): Promise<void> {
+  if (entry.publicationId !== undefined) {
+    window.location.href = libraryHref(`/script/${entry.publicationId}`)
+    return
+  }
   if (entry.scriptId !== undefined) {
     pine.selectScript(entry.scriptId)
   } else {
@@ -419,10 +427,18 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   class="shrink-0 rounded p-1.5 text-muted hover:bg-surface hover:text-fg"
-                  :title="t('chart.indicatorsModal.openInEditor')"
-                  :aria-label="t('chart.indicatorsModal.openInEditor')"
+                  :title="
+                    entry.publicationId !== undefined
+                      ? t('community.openScript')
+                      : t('chart.indicatorsModal.openInEditor')
+                  "
+                  :aria-label="
+                    entry.publicationId !== undefined
+                      ? t('community.openScript')
+                      : t('chart.indicatorsModal.openInEditor')
+                  "
                   :data-testid="`indicators-modal-open-editor-${entry.key}`"
-                  @click="onOpenInEditor(entry)"
+                  @click="onOpenEntry(entry)"
                 >
                   <PhFileText :size="16" aria-hidden="true" />
                 </button>

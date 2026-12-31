@@ -44,6 +44,7 @@ import { RoadmapVotes1798761600000 } from './migrations/1798761600000-RoadmapVot
 import { ScriptKind1798848000000 } from './migrations/1798848000000-ScriptKind.js'
 import { DataSourceCredentials1798934400000 } from './migrations/1798934400000-DataSourceCredentials.js'
 import { Community1799020800000 } from './migrations/1799020800000-Community.js'
+import { PublicationViews1799107200000 } from './migrations/1799107200000-PublicationViews.js'
 
 export type Database = DataSource
 
@@ -96,6 +97,7 @@ const MIGRATIONS = [
   ScriptKind1798848000000,
   DataSourceCredentials1798934400000,
   Community1799020800000,
+  PublicationViews1799107200000,
 ]
 
 export function createDatabase(dbUrl: string): Database {

@@ -66,7 +66,7 @@ function onOpenShipped(entry: ScriptCatalogueEntry): void {
   try {
     window.localStorage.setItem(
       'dachart.pendingScript',
-      JSON.stringify({ name: entry.name, source: entry.source }),
+      JSON.stringify({ mode: 'apply', name: entry.name, source: entry.source }),
     )
   } catch {
     // Storage unavailable: the chart hand-off is a convenience only.
