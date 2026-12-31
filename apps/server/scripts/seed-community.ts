@@ -1,0 +1,282 @@
+/**
+ * Seed the community library with the curated catalogue: the 16
+ * licence-clean free-pack scripts plus the two improved MPL ports,
+ * published under the official DaChart curation account with the real
+ * authors credited and the licence noted on every page.
+ *
+ * STAGING ONLY. This writes real rows into the database named by
+ * DACHART_DB_URL; run it against the staging database to verify the
+ * library end to end. It is idempotent: a title the curator already
+ * published is skipped, so re-running never duplicates the shelf.
+ *
+ * Run: DACHART_DB_URL=/path/to/staging.db pnpm --filter @dachart/server seed:community
+ */
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { createDatabase, epochSecondsNow, migrateDatabase } from '../src/db/client.js'
+import { PublicationEntity } from '../src/db/publication-entity.js'
+import { ScriptEntity } from '../src/db/script-entity.js'
+import { UserEntity } from '../src/db/user-entity.js'
+import { CommunityService } from '../src/workspace/community-service.js'
+import { ScriptService } from '../src/workspace/script-service.js'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
+const FREE_PACK_DIR = join(ROOT, 'apps/web/src/pine/free-pack')
+const PORTS_DIR = join(ROOT, 'apps/web/src/pine/community-ports')
+
+const CURATOR_EMAIL = 'community@dachart.local'
+const MPL = 'Mozilla Public License 2.0'
+const MPL_DEFAULT =
+  'Mozilla Public License 2.0 (TradingView open-source default for header-less publications)'
+
+interface SeedEntry {
+  readonly file: string
+  readonly title: string
+  readonly author: string | undefined
+  /** The publication credits this author as the original author. */
+  readonly originalAuthor: string | undefined
+  readonly licenceNote: string
+  readonly description: string
+  readonly symbols: readonly string[]
+  readonly pick: boolean
+  readonly dir: string
+}
+
+const BTC = ['BINANCE:BTCUSDT'] as const
+const BTC_ETH = ['BINANCE:BTCUSDT', 'BINANCE:ETHUSDT'] as const
+
+function pack(
+  file: string,
+  title: string,
+  author: string,
+  licenceNote: string,
+  description: string,
+  pick = false,
+): SeedEntry {
+  return {
+    file,
+    title,
+    author,
+    originalAuthor: author,
+    licenceNote,
+    description,
+    symbols: BTC_ETH,
+    pick,
+    dir: FREE_PACK_DIR,
+  }
+}
+
+function own(file: string, title: string, description: string): SeedEntry {
+  return {
+    file,
+    title,
+    author: 'DaChart',
+    originalAuthor: undefined,
+    licenceNote: MPL,
+    description,
+    symbols: BTC,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  }
+}
+
+const ENTRIES: readonly SeedEntry[] = [
+  pack(
+    'squeeze-momentum-lazybear.pine',
+    'Squeeze Momentum Indicator',
+    'LazyBear',
+    MPL_DEFAULT,
+    "LazyBear's squeeze momentum: Bollinger Bands inside Keltner Channels mark the squeeze, and the momentum histogram colours the release. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    true,
+  ),
+  pack(
+    'ut-bot-alerts-quantnomad.pine',
+    'UT Bot Alerts',
+    'QuantNomad',
+    MPL_DEFAULT,
+    "QuantNomad's UT Bot: an ATR trailing stop over the price that flips with the trend and marks buys and sells where the stop is crossed. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    true,
+  ),
+  pack(
+    'msb-order-block-emrekb.pine',
+    'Market Structure Break & Order Block',
+    'EmreKb',
+    MPL,
+    "EmreKb's market structure tool: zigzag swings, breaks of structure, and the order blocks they leave behind, drawn on the chart. Published open source under MPL 2.0 as part of the DaChart curated library.",
+  ),
+  pack(
+    'support-resistance-channels-ltb.pine',
+    'Support Resistance Channels',
+    'LonesomeTheBlue',
+    MPL,
+    "LonesomeTheBlue's support and resistance channels, built from pivot clusters. Published open source under MPL 2.0 as part of the DaChart curated library.",
+  ),
+  pack(
+    'high-volume-boxes-chartprime.pine',
+    'Support and Resistance (High Volume Boxes)',
+    'ChartPrime',
+    MPL,
+    "ChartPrime's high-volume boxes: the price zones where volume concentrated, drawn as support and resistance boxes. Published open source under MPL 2.0 as part of the DaChart curated library.",
+  ),
+  pack(
+    'volume-profile-fixed-range-ltb.pine',
+    'Volume Profile / Fixed Range',
+    'LonesomeTheBlue',
+    MPL,
+    "LonesomeTheBlue's fixed-range volume profile: the distribution of traded volume over a chosen range, with its point of control. Published open source under MPL 2.0 as part of the DaChart curated library.",
+  ),
+  pack(
+    'adx-and-di-beikabuoyaji.pine',
+    'ADX and DI',
+    'BeikabuOyaji',
+    MPL,
+    "BeikabuOyaji's ADX and DI reading: trend strength and directional pressure in one panel. Published open source under MPL 2.0 as part of the DaChart curated library.",
+  ),
+  pack(
+    'alphatrend-kivancozbilgic.pine',
+    'AlphaTrend',
+    'KivancOzbilgic',
+    MPL,
+    "KivancOzbilgic's AlphaTrend: a volatility-banded trend line that combines ATR with momentum confirmation. Published open source under MPL 2.0 as part of the DaChart curated library.",
+  ),
+  pack(
+    'supertrend-kivancozbilgic.pine',
+    'SuperTrend',
+    'KivancOzbilgic',
+    MPL,
+    "KivancOzbilgic's SuperTrend: the ATR band trend follower in its widely used form. Published open source under MPL 2.0 as part of the DaChart curated library.",
+  ),
+  pack(
+    'pivot-point-supertrend-ltb.pine',
+    'Pivot Point SuperTrend',
+    'LonesomeTheBlue',
+    MPL,
+    "LonesomeTheBlue's Pivot Point SuperTrend: a SuperTrend whose bands anchor to pivot points instead of raw extremes. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    true,
+  ),
+  pack(
+    'pivot-point-supertrend-strategy-ltb.pine',
+    'Pivot Point SuperTrend Strategy',
+    'LonesomeTheBlue',
+    MPL,
+    "The strategy twin of LonesomeTheBlue's Pivot Point SuperTrend: the same bands, wired to entries and exits so the tester can judge it. Published open source under MPL 2.0 as part of the DaChart curated library.",
+  ),
+  own(
+    'macd-zero-cross-state.pine',
+    'MACD Zero-Cross State',
+    "A DaChart programme reading of the MACD: the histogram state around the zero cross, coded as a state indicator. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
+  ),
+  own(
+    'candlestick-trend-confirmed.pine',
+    'Candlestick Trend Confirmed',
+    "A DaChart programme reading: candlestick patterns counted only when the surrounding trend confirms them. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
+  ),
+  own(
+    'cm-pivot-filtered-break.pine',
+    'Pivot Filtered Break',
+    "A DaChart programme reading in the spirit of ChrisMoody's pivot work: pivot breaks that must pass a filter before they count. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
+  ),
+  own(
+    'hull-suite-state.pine',
+    'Hull Suite State',
+    "A DaChart programme reading of the Hull suite: the Hull moving average family reduced to a trend state. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
+  ),
+  own(
+    'parabolic-sar-state.pine',
+    'Parabolic SAR State',
+    "A DaChart programme reading of the Parabolic SAR: its dots reduced to a long/short state series. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
+  ),
+  {
+    file: 'volume-profile-pivot-levels-chartprime-fixed.pine',
+    title: 'Volume Profile — Pivot Levels (improved edition)',
+    author: 'DaChart',
+    originalAuthor: 'ChartPrime',
+    licenceNote: MPL,
+    description:
+      "An improved edition of ChartPrime's volume-profile pivot levels. The improvement: the original computed each bin's delta from the wrong volume element (the delta array was written outside its bin-range check, reading an unindexed series), so the delta profile did not describe the bins it was drawn for. This edition computes the delta per bin from that bin's own volume. Original by ChartPrime, published open source under MPL 2.0.",
+    symbols: BTC_ETH,
+    pick: true,
+    dir: PORTS_DIR,
+  },
+  {
+    file: 'volume-sentiment-breakout-channels-algoalpha-fixed.pine',
+    title: 'Volume Sentiment — Breakout Channels (improved edition)',
+    author: 'DaChart',
+    originalAuthor: 'AlgoAlpha',
+    licenceNote: MPL,
+    description:
+      "An improved edition of AlgoAlpha's volume-sentiment breakout channels. The improvement: the original's three alertconditions and its breakout markers fired on the forming candle, so an alert could trigger on a channel break that the closed bar took back. In this edition every alert and marker hangs on barstate.isconfirmed-gated copies of the signals. Original by AlgoAlpha, published open source under MPL 2.0.",
+    symbols: BTC_ETH,
+    pick: true,
+    dir: PORTS_DIR,
+  },
+]
+
+async function main(): Promise<void> {
+  const dbUrl = process.env['DACHART_DB_URL']
+  if (dbUrl === undefined || dbUrl === '') {
+    console.error('DACHART_DB_URL is required (the staging database path).')
+    process.exitCode = 1
+    return
+  }
+  const db = createDatabase(dbUrl)
+  await migrateDatabase(db)
+  const users = db.getRepository(UserEntity)
+  let curator = await users.findOne({ where: { email: CURATOR_EMAIL } })
+  if (curator === null) {
+    const now = epochSecondsNow()
+    curator = await users.save({
+      email: CURATOR_EMAIL,
+      passwordHash: 'seeded-account-login-disabled',
+      displayName: 'DaChart',
+      createdAt: now,
+      updatedAt: now,
+    })
+    console.log(`curator created: ${CURATOR_EMAIL} (id ${curator.id})`)
+  }
+  const scripts = new ScriptService(db)
+  const community = new CommunityService(db, [])
+  const publications = db.getRepository(PublicationEntity)
+  let published = 0
+  let skipped = 0
+  for (const entry of ENTRIES) {
+    const source = readFileSync(join(entry.dir, entry.file), 'utf8')
+    const existingScript = await db
+      .getRepository(ScriptEntity)
+      .findOne({ where: { userId: curator.id, name: entry.title } })
+    let scriptId = existingScript?.id
+    if (scriptId === undefined) {
+      const created = await scripts.create(curator.id, entry.title, source)
+      if (!created.ok) {
+        throw new Error(`script create failed for ${entry.title}: ${created.error.title}`)
+      }
+      scriptId = created.value.id
+    }
+    const result = await community.publish(curator.id, {
+      scriptId,
+      title: entry.title,
+      description: entry.description,
+      symbols: entry.symbols,
+      licenceNote: entry.licenceNote,
+      originalAuthor: entry.originalAuthor,
+    })
+    if (!result.ok) {
+      if (result.error.status === 409) {
+        skipped += 1
+        continue
+      }
+      throw new Error(`publish failed for ${entry.title}: ${result.error.title}`)
+    }
+    if (entry.pick) {
+      await publications.update({ id: result.value.id }, { editorsPick: 1 })
+    }
+    published += 1
+    console.log(`published: ${entry.title}`)
+  }
+  console.log(`done: ${published} published, ${skipped} already present`)
+  await db.destroy()
+}
+
+await main()

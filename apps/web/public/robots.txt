@@ -1,0 +1,7 @@
+# The app itself is a workspace, not a document: only the public
+# library surfaces are meant for crawlers.
+User-agent: *
+Allow: /app/library
+Disallow: /app/
+
+Sitemap: https://dachart.investomatico.com/api/v1/community/sitemap.xml

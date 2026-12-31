@@ -1,6 +1,7 @@
 import { type PineCandle } from './pine-candle.js'
 import { type PineHostData } from './pine-host-data-interface.js'
 import { type PineInputValue } from './pine.js'
+import { type PineSymbolInfo } from './pine-symbol-info.js'
 
 export interface PineRunRequest {
   readonly protocolVersion: number
@@ -8,6 +9,12 @@ export interface PineRunRequest {
   readonly symbol: string
   /** Pine timeframe spelling ("60", "D", ...), already mapped. */
   readonly timeframe: string
+  /**
+   * The instrument facts the host knows (`syminfo.*`): mintick,
+   * type, currencies. Absent fields fall back to the derivation in
+   * `derivePineSymbolInfo`, and from there to the engine's defaults.
+   */
+  readonly symbolInfo?: PineSymbolInfo
   readonly candles: readonly PineCandle[]
   /**
    * Host-supplied data for the script's `request.*` calls, fetched by

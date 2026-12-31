@@ -24,6 +24,10 @@ export const ANALYTICS_EVENT = {
   guestModalShown: 'guest_modal_shown',
   guestModalSignupClicked: 'guest_modal_signup_clicked',
   guestModalDismissed: 'guest_modal_dismissed',
+  scriptPublished: 'script_published',
+  scriptBoosted: 'script_boosted',
+  scriptCommented: 'script_commented',
+  libraryOpened: 'library_opened',
 } as const
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENT)[keyof typeof ANALYTICS_EVENT]

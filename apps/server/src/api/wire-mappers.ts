@@ -11,6 +11,13 @@ import { type ScriptAlertView } from '@dachart/shared/script-alert-view.js'
 import { type ScriptView } from '@dachart/shared/script-view.js'
 import { type UserView } from '@dachart/shared/user-view.js'
 import { type WatchlistItemView } from '@dachart/shared/watchlist-item-view.js'
+import { type AuthorProfileView } from '@dachart/shared/author-profile-view.js'
+import { type CommunityReportView } from '@dachart/shared/community-report-view.js'
+import { type PublicationCommentView } from '@dachart/shared/publication-comment-view.js'
+import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.js'
+import { type PublicationView } from '@dachart/shared/publication-view.js'
+import { type SymbolFollowView } from '@dachart/shared/symbol-follow-view.js'
+import { PUBLICATION_EDIT_WINDOW_MINUTES } from '@dachart/shared/community.js'
 import { resolveShareBaseUrl, shareUrlFor } from '@dachart/shared/share.js'
 import { type ShareLinkView } from '@dachart/shared/share-link-view.js'
 import { type AuthRecord } from '../auth/auth-record.js'
@@ -27,6 +34,12 @@ import { type ScriptAlertTriggerRecord } from '../workspace/script-alert-trigger
 import { type ScriptRecord } from '../workspace/script-record.js'
 import { type ShareLinkRecord } from '../workspace/share-link-record.js'
 import { type WatchlistItemRecord } from '../workspace/watchlist-item-record.js'
+import { type AuthorProfileRecord } from '../workspace/author-profile-record.js'
+import { type CommunityReportRecord } from '../workspace/community-report-record.js'
+import { type PublicationCommentRecord } from '../workspace/publication-comment-record.js'
+import { type PublicationRecord } from '../workspace/publication-record.js'
+import { type PublicationSummaryRecord } from '../workspace/publication-summary-record.js'
+import { type SymbolFollowRecord } from '../workspace/symbol-follow-record.js'
 import { type ApiDependencies } from './api-dependencies.js'
 
 export function userToWire(record: UserRecord): UserView {
@@ -139,4 +152,78 @@ export function pageToWire<T, W>(
     data: page.items.map(map),
     nextCursor: page.nextCursor === null ? null : encodeCursor(page.nextCursor),
   }
+}
+
+export function publicationSummaryToWire(record: PublicationSummaryRecord): PublicationSummaryView {
+  return {
+    id: String(record.id),
+    authorId: String(record.authorId),
+    authorName: record.authorName,
+    title: record.title,
+    description: record.description,
+    kind: record.kind,
+    symbols: record.symbols,
+    licenceNote: record.licenceNote,
+    originalAuthor: record.originalAuthor,
+    editorsPick: record.editorsPick,
+    boosts: record.boosts,
+    comments: record.comments,
+    boostedByMe: record.boostedByMe,
+    publishedAt: record.publishedAt,
+    updatedAt: record.updatedAt,
+  }
+}
+
+export function publicationToWire(
+  record: PublicationRecord,
+  callerId: number | undefined,
+): PublicationView {
+  return {
+    ...publicationSummaryToWire(record),
+    source: record.source,
+    versions: record.versions.map((version) => ({
+      id: String(version.id),
+      note: version.note,
+      createdAt: version.createdAt,
+    })),
+    editableUntil: String(Number(record.publishedAt) + PUBLICATION_EDIT_WINDOW_MINUTES * 60),
+    mine: callerId !== undefined && callerId === record.authorId,
+  }
+}
+
+export function publicationCommentToWire(record: PublicationCommentRecord): PublicationCommentView {
+  return {
+    id: String(record.id),
+    publicationId: String(record.publicationId),
+    authorId: String(record.authorId),
+    authorName: record.authorName,
+    body: record.body,
+    createdAt: record.createdAt,
+  }
+}
+
+export function authorProfileToWire(record: AuthorProfileRecord): AuthorProfileView {
+  return {
+    id: String(record.id),
+    name: record.name,
+    memberSince: record.memberSince,
+    scriptCount: record.scriptCount,
+    totalBoosts: record.totalBoosts,
+  }
+}
+
+export function communityReportToWire(record: CommunityReportRecord): CommunityReportView {
+  return {
+    id: String(record.id),
+    publicationId: String(record.publicationId),
+    publicationTitle: record.publicationTitle,
+    reporterId: String(record.reporterId),
+    reporterName: record.reporterName,
+    reason: record.reason,
+    createdAt: record.createdAt,
+  }
+}
+
+export function symbolFollowToWire(record: SymbolFollowRecord): SymbolFollowView {
+  return { id: String(record.id), symbolId: record.symbolId, createdAt: record.createdAt }
 }

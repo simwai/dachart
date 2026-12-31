@@ -237,6 +237,12 @@ export function useStudySettings(options: {
                 // The markers choice is the same kind of chrome
                 // state, so it carries over on the same terms.
                 ...(entry.hideMarkers !== undefined ? { hideMarkers: entry.hideMarkers } : {}),
+                // The long-exit-labels opt-in is chrome state of
+                // the same kind: a re-run must not silently drop a
+                // reader's choice to show the tags.
+                ...(entry.showLongExitLabels !== undefined
+                  ? { showLongExitLabels: entry.showLongExitLabels }
+                  : {}),
                 ...(entry.testerRange !== undefined ? { testerRange: entry.testerRange } : {}),
                 ...(entry.testerProperties !== undefined
                   ? { testerProperties: entry.testerProperties }

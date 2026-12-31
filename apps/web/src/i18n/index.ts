@@ -23,6 +23,7 @@ import stockScoreDe from './locales/de/stock-score'
 import testerDe from './locales/de/tester'
 import toolsDe from './locales/de/tools'
 import watchlistDe from './locales/de/watchlist'
+import communityDe from './locales/de/community'
 import accountEn from './locales/en/account'
 import alertsEn from './locales/en/alerts'
 import authEn from './locales/en/auth'
@@ -41,6 +42,7 @@ import stockScoreEn from './locales/en/stock-score'
 import testerEn from './locales/en/tester'
 import toolsEn from './locales/en/tools'
 import watchlistEn from './locales/en/watchlist'
+import communityEn from './locales/en/community'
 
 export const SUPPORTED_LOCALES = ['en', 'de'] as const
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number]
@@ -91,6 +93,7 @@ export const i18n = createI18n({
       tester: testerEn,
       tools: toolsEn,
       watchlist: watchlistEn,
+      community: communityEn,
     },
     de: {
       account: accountDe,
@@ -111,6 +114,7 @@ export const i18n = createI18n({
       tester: testerDe,
       tools: toolsDe,
       watchlist: watchlistDe,
+      community: communityDe,
     },
   },
 })

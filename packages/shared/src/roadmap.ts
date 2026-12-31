@@ -12,16 +12,6 @@ export type RoadmapFeatureStatus = z.infer<typeof roadmapFeatureStatusSchema>
 // agree. Order is display order: votable entries first, shipped last.
 export const ROADMAP_FEATURES: readonly RoadmapFeature[] = [
   {
-    id: 'walk-forward-analysis',
-    status: 'planned',
-    titleEn: 'Walk-Forward Analysis',
-    titleDe: 'Walk-Forward-Analyse',
-    descriptionEn:
-      'Optimise on past data, then test on data the optimiser never saw — repeated window by window, so you see whether the parameters hold up or were just fitted to history.',
-    descriptionDe:
-      'Auf vergangenen Daten optimieren und dann auf Daten testen, die der Optimierer nie gesehen hat — Fenster für Fenster, damit sichtbar wird, ob die Parameter tragen oder nur an die Historie angepasst waren.',
-  },
-  {
     id: 'monte-carlo-simulation',
     status: 'planned',
     titleEn: 'Monte Carlo Simulation',
@@ -43,23 +33,23 @@ export const ROADMAP_FEATURES: readonly RoadmapFeature[] = [
   },
   {
     id: 'agentic-imports',
-    status: 'planned',
+    status: 'in-progress',
     titleEn: 'Agentic imports — your assistant moves your stuff',
     titleDe: 'Agenten-Importe — dein Assistent zieht dein Zeug um',
     descriptionEn:
-      'Tell your AI assistant to bring your Pine scripts, watchlists and layouts over from the tool you use today — it does the moving, DaChart checks the result.',
+      'Tell your AI assistant to bring your Pine scripts, watchlists and layouts over from the tool you use today — it does the moving through the MCP tools DaChart already provides.',
     descriptionDe:
-      'Sag deinem KI-Assistenten, er soll deine Pine-Skripte, Watchlists und Layouts aus deinem heutigen Tool herüberholen — er macht den Umzug, DaChart prüft das Ergebnis.',
+      'Sag deinem KI-Assistenten, er soll deine Pine-Skripte, Watchlists und Layouts aus deinem heutigen Tool herüberholen — er macht den Umzug über die MCP-Tools von DaChart.',
   },
   {
     id: 'data-source-api',
-    status: 'planned',
+    status: 'in-progress',
     titleEn: 'Data Source API — contribute a market data source',
     titleDe: 'Data-Source-API — eine Marktdaten-Quelle beisteuern',
     descriptionEn:
-      'Connect a market data source DaChart does not have yet, with a simple description file — no DaChart release needed for it to appear.',
+      'Connect a market data source DaChart does not have yet — new sources are contributed as code adapters and arrive with a DaChart release.',
     descriptionDe:
-      'Eine Marktdaten-Quelle anbinden, die DaChart noch nicht hat, per einfacher Beschreibungsdatei — ohne dass es dafür ein DaChart-Release braucht.',
+      'Eine Marktdaten-Quelle anbinden, die DaChart noch nicht hat — neue Quellen werden als Code-Adapter beigesteuert und kommen mit einem DaChart-Release.',
   },
   {
     id: 'chart-events',
@@ -160,6 +150,16 @@ export const ROADMAP_FEATURES: readonly RoadmapFeature[] = [
       'Open the app and chart right away. Your work stays in your browser and moves into your account when you sign up.',
     descriptionDe:
       'App öffnen und sofort loslegen. Deine Arbeit bleibt in deinem Browser und zieht beim Registrieren in dein Konto um.',
+  },
+  {
+    id: 'walk-forward-analysis',
+    status: 'shipped',
+    titleEn: 'Walk-Forward Analysis',
+    titleDe: 'Walk-Forward-Analyse',
+    descriptionEn:
+      'Optimise on past data, then test on data the optimiser never saw — repeated window by window, so you see whether the parameters hold up or were just fitted to history.',
+    descriptionDe:
+      'Auf vergangenen Daten optimieren und dann auf Daten testen, die der Optimierer nie gesehen hat — Fenster für Fenster, damit sichtbar wird, ob die Parameter tragen oder nur an die Historie angepasst waren.',
   },
 ]
 

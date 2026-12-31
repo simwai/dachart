@@ -216,7 +216,7 @@ describe('trade marker tags at the renderer', () => {
   it("centres every tag on its glyph's bar, all four fill kinds, inside the right-edge zone", () => {
     const markers = buildTradeMarkers(fixtureResult(), {
       candles: fixtureCandles(),
-      showExitLabels: true,
+      showLongExitLabels: true,
     })
     expect(markers).toHaveLength(4)
     // The chart's own mapping (candle-chart's applyTradeMarkers):
