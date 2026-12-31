@@ -336,6 +336,18 @@ export async function listWfoJobs(): Promise<readonly WfoJobEntry[]> {
   return attempt.ok ? attempt.value : []
 }
 
+/** Whether a job is still mid-run in the durable store: status
+ * 'running' — executing in some panel, or detached (its panel
+ * unmounted mid-run) and waiting for the resume on the next
+ * mount. A paused job is at rest and a cancelled one is a
+ * wind-down; neither is a run in progress. A store that cannot
+ * be read answers false: this check guards a courtesy (the
+ * guest save prompt's timing), never a run. */
+export async function hasRunningWfoJob(): Promise<boolean> {
+  const jobs = await listWfoJobs()
+  return jobs.some((entry) => entry.job.status === 'running')
+}
+
 export async function deleteWfoJob(jobId: string): Promise<void> {
   const attempt = await from(async () => {
     const db = await openDb()

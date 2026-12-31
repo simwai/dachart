@@ -67,29 +67,40 @@ afterEach(() => {
 // deferral: noted during a run, raised at the settle, never
 // raised for a guest who already dismissed it.
 describe('save prompt deferral while an optimisation job runs', () => {
-  it('shows immediately when no job is active', () => {
+  it('shows when no job is active anywhere', async () => {
     const store = useSavePromptStore()
     store.noteGuestSave()
+    // The durable-store check resolves first (this environment
+    // has no IndexedDB, so the store reads as empty — the same
+    // answer a guest with no jobs gets).
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(store.visible).toBe(true)
   })
 
-  it('holds a save noted mid-run and raises it when the job settles', () => {
+  it('holds a save noted mid-run and raises it when the job settles', async () => {
     const store = useSavePromptStore()
     startJob('pane:study-1')
     store.noteGuestSave()
     expect(store.visible).toBe(false)
     settleJob(acquired[0] as string)
+    // The raise re-checks the durable store first (a released
+    // claim can also mean a detached job); with no IndexedDB in
+    // this environment the store reads as empty, as it does for
+    // a guest whose job truly settled.
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(store.visible).toBe(true)
   })
 
-  it('waits for the last of several running jobs', () => {
+  it('waits for the last of several running jobs', async () => {
     const store = useSavePromptStore()
     startJob('pane:study-1')
     startJob('pane:study-2')
     store.noteGuestSave()
     settleJob(acquired[0] as string)
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(store.visible).toBe(false)
     settleJob(acquired[0] as string)
+    await new Promise((resolve) => setTimeout(resolve, 0))
     expect(store.visible).toBe(true)
   })
 

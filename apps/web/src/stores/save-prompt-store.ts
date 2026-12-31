@@ -3,6 +3,7 @@ import { from } from 'super-result'
 import { computed, ref } from 'vue'
 
 import { activeWfoJobCount, onWfoJobsSettled } from '../pine/wfo-active-jobs'
+import { hasRunningWfoJob } from '../pine/wfo-store'
 
 // The dismissal is a browser fact, kept next to the first-run
 // marker: a guest who waved the prompt away is not asked again on
@@ -27,14 +28,18 @@ function wasDismissed(): boolean {
  * has already completed locally either way.
  *
  * One moment is not a saving moment for the prompt: while an
- * optimisation job is running, the saves landing are the job's own
- * live-apply writes, and the prompt's appearance remounts the
- * tester subtree under the panel — an interruption a working run
- * must never pay for a sign-up nudge. A save noted during a run is
- * held pending instead and raised when the last job settles; the
- * save itself has landed either way, so nothing is lost by
- * waiting, and a guest who dismissed the prompt earlier is never
- * held or raised at all.
+ * optimisation job is running, the saves landing are the job's
+ * own live-apply writes — a sign-up nudge has no business piling
+ * onto a working run. A save noted during a run is held pending
+ * instead and raised when the job settles. "Running" is checked
+ * in both registries: the session claim (a job executing in a
+ * mounted panel) and the durable store (a job whose panel
+ * unmounted mid-run sits there still 'running', detached, until
+ * the next mount resumes it — it holds no session claim, so the
+ * claim alone would call it finished when the user still has a
+ * run in progress). The save itself has landed either way, so
+ * nothing is lost by waiting, and a guest who dismissed the
+ * prompt earlier is never held or raised at all.
  */
 export const useSavePromptStore = defineStore('save-prompt', () => {
   const _visible = ref(false)
@@ -50,22 +55,46 @@ export const useSavePromptStore = defineStore('save-prompt', () => {
       _pending.value = true
       return
     }
-    _visible.value = true
+    // No job is executing in this session — but a detached job
+    // may still be mid-run in the durable store (see the store
+    // doc). That check is a store read, so the prompt's moment
+    // resolves asynchronously: held if a run is in progress,
+    // shown when the read comes back empty.
+    void hasRunningWfoJob().then((running) => {
+      if (running) {
+        _pending.value = true
+        return
+      }
+      if (!_visible.value && !wasDismissed()) {
+        _visible.value = true
+      }
+    })
   }
 
-  // The held prompt's release: the moment the last optimisation
-  // job settles, a save noted during the run gets its moment
-  // after all — unless the guest dismissed the prompt in the
-  // meantime, which stays final. The subscription lives as long
-  // as the store (an app-lifetime singleton), so it is never
-  // unsubscribed.
+  // The held prompt's release: when the session registry empties,
+  // a save noted during a run gets its moment — but an empty
+  // registry is not by itself a settle: a panel that unmounted
+  // mid-run also releases its claim, while its job sits in the
+  // durable store still 'running'. The raise therefore re-checks
+  // the durable store and stays held while a detached run is
+  // unfinished; a true settle deletes (or pauses) the job before
+  // releasing its claim, so the check passes exactly then. A
+  // guest who dismissed the prompt in the meantime is never
+  // raised at all. The subscription lives as long as the store
+  // (an app-lifetime singleton), so it is never unsubscribed.
   onWfoJobsSettled(() => {
-    if (_pending.value) {
+    if (!_pending.value) {
+      return
+    }
+    void hasRunningWfoJob().then((running) => {
+      if (running || !_pending.value) {
+        return
+      }
       _pending.value = false
       if (!wasDismissed()) {
         _visible.value = true
       }
-    }
+    })
   })
 
   function dismiss(): void {
