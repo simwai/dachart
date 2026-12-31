@@ -277,7 +277,7 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
 // label rendering to it (see active-strategy.ts).
 const _activeStrategyKey = computed(() => {
   const testers = _panelEntries.value.filter(
-    (entry): entry is TesterPanelEntry => entry.kind === "tester",
+    (entry): entry is TesterPanelEntry => entry.kind === 'tester',
   )
   return resolveTesterCandidateKey(testers, activeStrategy.pickFor(layout.activeId))
 })

@@ -393,7 +393,7 @@ async function runNow(switchToChart = false): Promise<void> {
   // A freshly applied strategy becomes the layout's active one:
   // its labels are the ones the chart draws and the tester opens
   // on it, instead of every strategy labelling the chart at once.
-  if (pine.result?.meta?.kind === "strategy") {
+  if (pine.result?.meta?.kind === 'strategy') {
     useActiveStrategyStore().setPick(layout.activeId, strategyEntryKey(built.paneIndex, instanceId))
   }
   if (switchToChart) {

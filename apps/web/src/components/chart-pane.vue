@@ -405,7 +405,7 @@ const _mainSeriesAll = computed(() =>
     // its marker shapes: a plotshape glyph and its text tag are
     // labels, not plots.
     return labelsSuppressed(inst)
-      ? views.filter((view) => view.type !== "marker" && view.type !== "arrow")
+      ? views.filter((view) => view.type !== 'marker' && view.type !== 'arrow')
       : views
   }),
 )
@@ -669,7 +669,7 @@ function subGraphicsItemsOf(inst: RenderedStudy): readonly GraphicsItem[] {
 function subSeriesViewsOf(inst: RenderedStudy): readonly PineSeriesView[] {
   const views = subSeriesOf(inst)
   return labelsSuppressed(inst)
-    ? views.filter((view) => view.type !== "marker" && view.type !== "arrow")
+    ? views.filter((view) => view.type !== 'marker' && view.type !== 'arrow')
     : views
 }
 

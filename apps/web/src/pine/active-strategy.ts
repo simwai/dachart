@@ -1,8 +1,8 @@
-import { from } from "super-result"
+import { from } from 'super-result'
 
-import { z } from "zod"
+import { z } from 'zod'
 
-import { type GraphicsItem } from "./script-graphics.js"
+import { type GraphicsItem } from './script-graphics.js'
 
 // One strategy is active at a time (Simon, 2026-12-31): the pick in
 // the Strategy Tester's heading menu IS the activation, and every
@@ -58,7 +58,7 @@ export function strategyLabelsSuppressed(
   kind: string | undefined,
   activeKey: string | undefined,
 ): boolean {
-  return kind === "strategy" && activeKey !== undefined && entryKey !== activeKey
+  return kind === 'strategy' && activeKey !== undefined && entryKey !== activeKey
 }
 
 /**
@@ -67,5 +67,5 @@ export function strategyLabelsSuppressed(
  * and the plotshape marker labels.
  */
 export function withoutStrategyLabels(items: readonly GraphicsItem[]): readonly GraphicsItem[] {
-  return items.filter((item) => item.kind !== "label" && item.kind !== "markerLabel")
+  return items.filter((item) => item.kind !== 'label' && item.kind !== 'markerLabel')
 }

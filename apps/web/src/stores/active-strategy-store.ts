@@ -1,16 +1,16 @@
-import { defineStore } from "pinia"
+import { defineStore } from 'pinia'
 
-import { from } from "super-result"
+import { from } from 'super-result'
 
-import { ref } from "vue"
+import { ref } from 'vue'
 
 import {
   activeStrategyStorageKey,
   parseActiveStrategyPick,
   serializeActiveStrategyPick,
-} from "../pine/active-strategy"
+} from '../pine/active-strategy'
 
-import { panelSelectionStorageKey, parsePanelSelection } from "../pine/bottom-panel-sections"
+import { panelSelectionStorageKey, parsePanelSelection } from '../pine/bottom-panel-sections'
 
 /**
  * The one home of "which strategy is active" (Simon, 2026-12-31):
@@ -27,7 +27,7 @@ import { panelSelectionStorageKey, parsePanelSelection } from "../pine/bottom-pa
  * only has that legacy record adopts its strategy key on first
  * read, so an existing pick survives the move.
  */
-export const useActiveStrategyStore = defineStore("active-strategy", () => {
+export const useActiveStrategyStore = defineStore('active-strategy', () => {
   const _picks = ref<ReadonlyMap<string, string>>(new Map())
   const _loaded = new Set<string>()
   // A layout without an id (a fresh, unsaved one) has nowhere to
