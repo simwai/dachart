@@ -86,7 +86,7 @@ describe('tester follows the eye (bottom panel)', () => {
   it('renders an explicit empty state when every strategy is eye-hidden', () => {
     expect(BOTTOM_PANEL).toContain('allTestersEyeHidden')
     expect(BOTTOM_PANEL).toContain('data-testid="tester-all-hidden"')
-    expect(BOTTOM_PANEL).toContain('t("tester.allHidden")')
+    expect(BOTTOM_PANEL).toContain("t('tester.allHidden')")
   })
 
   it('no longer publishes a selection for the chart to blend by', () => {

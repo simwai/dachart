@@ -38,7 +38,7 @@ describe('pwa manifest', () => {
 
 describe('pwa service worker', () => {
   it('never intercepts api traffic', () => {
-    expect(serviceWorker).toContain('url.pathname.startsWith("/api/")')
+    expect(serviceWorker).toContain("url.pathname.startsWith('/api/')")
   })
 
   it('waits for the next reload instead of swapping code mid-session', () => {

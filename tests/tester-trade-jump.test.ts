@@ -51,7 +51,7 @@ describe('clickable tester trades', () => {
     expect(rowTag).toContain('cursor-pointer')
     expect(rowTag).toContain('_selectedTradeKey === tradeRowKey(trade)')
     expect(TESTER).toContain('tradeSelect: [trade: PineTradeView]')
-    expect(TESTER).toContain('emit("tradeSelect", trade)')
+    expect(TESTER).toContain("emit('tradeSelect', trade)")
   })
 
   it("forwards the pick with the active tester's key", () => {

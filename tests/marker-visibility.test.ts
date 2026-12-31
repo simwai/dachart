@@ -28,7 +28,7 @@ describe('markers toggle (chart pane)', () => {
     expect(CHART_PANE).toContain('study-markers-main-')
     expect(CHART_PANE).toContain('v-if="hasTradeMarkers(inst)"')
     expect(CHART_PANE).toContain(':aria-pressed="isMarkersHidden(inst)"')
-    expect(CHART_PANE).toContain('inst.result.meta?.kind === "strategy"')
+    expect(CHART_PANE).toContain("inst.result.meta?.kind === 'strategy'")
   })
 
   it('writes the markers state into the layout entry, so it persists with the instance', () => {

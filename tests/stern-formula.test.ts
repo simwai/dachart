@@ -84,7 +84,7 @@ describe('STERN formula listing', () => {
   it('is wired into the tester dialog, not just present in a data file', () => {
     const tester = sourceFile('../apps/web/src/components/strategy-tester.vue')
     expect(tester).toContain('SternFormula')
-    expect(tester).toContain('formula: "stern"')
+    expect(tester).toContain("formula: 'stern'")
     const component = sourceFile('../apps/web/src/components/stern-formula.vue')
     expect(component).toContain('renderToString')
     expect(component).toContain('data-testid="tester-stern-formula"')

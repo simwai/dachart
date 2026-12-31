@@ -17,7 +17,7 @@ describe('stock score snowflake', () => {
     expect(BLOCK).toContain('<StockScoreSnowflake v-if="_score" :score="_score" />')
     expect(SNOWFLAKE).toContain('data-testid="stock-score-snowflake"')
     expect(SNOWFLAKE).toContain('<figcaption')
-    expect(SNOWFLAKE).toContain('t("stockScore.aggregate"')
+    expect(SNOWFLAKE).toContain("t('stockScore.aggregate'")
   })
 
   it('uses the approved lilac treatment and labels every axis', () => {
