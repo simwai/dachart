@@ -9,6 +9,7 @@ import { createApiServer } from './api/http-server.js'
 import { createApiContainer, resolveApiDependencies } from './composition-root.js'
 import { loadConfig } from './config.js'
 import { createDatabase, migrateDatabase } from './db/client.js'
+import { logger } from './logger.js'
 import { AlertEvaluator } from './data/alert-evaluator.js'
 import { PineHostDataService } from './data/pine-host-data-service.js'
 import { ScriptAlertEvaluator } from './data/script-alert-evaluator.js'
@@ -41,7 +42,7 @@ async function start(): Promise<void> {
   await new Promise<void>((resolve) => {
     server.listen(config.port, resolve)
   })
-  process.stderr.write(`dachart api listening on port ${config.port}\n`)
+  logger.info(`dachart api listening on port ${config.port}`)
   alertEvaluator.start()
   scriptAlertEvaluator.start()
   // Off the request path on purpose: the first search after a restart
@@ -57,12 +58,12 @@ async function start(): Promise<void> {
     alertEvaluator.stop()
     scriptAlertEvaluator.stop()
     const force = setTimeout(() => {
-      process.stderr.write(`dachart api shutdown timed out after ${signal}\n`)
+      logger.error(`dachart api shutdown timed out after ${signal}`)
       process.exit(1)
     }, SHUTDOWN_TIMEOUT_MS)
     server.close(() => {
       clearTimeout(force)
-      process.stderr.write(`dachart api stopped (${signal})\n`)
+      logger.info(`dachart api stopped (${signal})`)
       process.exit(0)
     })
   }
@@ -76,6 +77,6 @@ async function start(): Promise<void> {
 
 start().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : 'unknown startup failure'
-  process.stderr.write(`dachart api failed to start: ${message}\n`)
+  logger.error(`dachart api failed to start: ${message}`)
   process.exit(1)
 })

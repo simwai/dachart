@@ -95,6 +95,9 @@ importers:
       ccxt:
         specifier: 4.5.98
         version: 4.5.98
+      colorino:
+        specifier: 1.1.2
+        version: 1.1.2
       hono:
         specifier: ^4.13.28
         version: 4.13.28
@@ -159,6 +162,9 @@ importers:
       '@phosphor-icons/vue':
         specifier: ^2.2.1
         version: 2.2.1(vue@3.5.48(typescript@5.9.3))
+      colorino:
+        specifier: 1.1.2
+        version: 1.1.2
       katex:
         specifier: ^0.16.47
         version: 0.16.47
@@ -1771,6 +1777,10 @@ packages:
   colorette@2.0.20:
     resolution: {integrity: sha512-IfEDxwoWIjkeXL1eXcDiow4UbKjhLdq6/EuSVR9GMN7KVH3r9gQ83e73hsz1Nd1T3ijd5xv1wcWRYO+D6kCI2w==}
 
+  colorino@1.1.2:
+    resolution: {integrity: sha512-/oeROBcsBG+RmeFAZ49IUFq6Fxst/oAvItoZJcNDv0l01m/wMwp5LXsSSx5z6fOf68dOWSs9Q9dedWwkS1FXng==}
+    engines: {node: '>=20.0.0', npm: '>=9.6.4'}
+
   commander@6.2.1:
     resolution: {integrity: sha512-U7VdrJFnJgo4xjrHpTzu0yrHPGImdsmD95ZlgYSEajAn2JKzDhDTPG9kBTefmObL2w/ngeZnilk+OV9CG3d7UA==}
     engines: {node: '>= 6'}
@@ -2498,6 +2508,10 @@ packages:
 
   negotiator@1.1.0:
     resolution: {integrity: sha512-NMPBRMJgiQHjbd8phG3Vebdx4kZ1H121rbl5IkMqeOsahptB9BKo/d7oJ3zTXqTgagn2bWlNSXkh0QUGM31RYg==}
+    engines: {node: '>=18'}
+
+  neverthrow@8.2.0:
+    resolution: {integrity: sha512-kOCT/1MCPAxY5iUV3wytNFUMUolzuwd/VF/1KCx7kf6CutrOsTie+84zTGTpgQycjvfLdBBdvBvFLqFD2c0wkQ==}
     engines: {node: '>=18'}
 
   node-addon-api@8.9.2:
@@ -4602,6 +4616,10 @@ snapshots:
 
   colorette@2.0.20: {}
 
+  colorino@1.1.2:
+    dependencies:
+      neverthrow: 8.2.0
+
   commander@6.2.1: {}
 
   commander@8.3.0: {}
@@ -5305,6 +5323,10 @@ snapshots:
   negotiator@1.1.0:
     dependencies:
       content-type: 2.1.0
+
+  neverthrow@8.2.0:
+    optionalDependencies:
+      '@rollup/rollup-linux-x64-gnu': 4.71.1
 
   node-addon-api@8.9.2: {}
 

@@ -13,6 +13,8 @@ import { err, ok, type Result } from 'super-result'
 
 import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
+
+import { logger } from '../logger.js'
 import { withTimeout } from './async-helpers.js'
 import type { CcxtExchangeRegistry } from './ccxt-exchange-registry.js'
 import { DataSourceRegistry } from './data-source-registry.js'
@@ -79,13 +81,13 @@ export class SymbolSearchService {
         const adapter = plugin.adapter as MarketDataAdapter
         const result = await adapter.searchSymbols(WARMUP_QUERY, 1)
         if (!result.ok) {
-          process.stderr.write(
-            `dachart symbol catalogue warm-up failed for ${adapter.source}: ${result.error.message}\n`,
+          logger.error(
+            `dachart symbol catalogue warm-up failed for ${adapter.source}: ${result.error.message}`,
           )
         }
       }),
     )
-    process.stderr.write('dachart symbol catalogues warmed\n')
+    logger.info('dachart symbol catalogues warmed')
   }
 
   async search(
@@ -171,8 +173,8 @@ export class SymbolSearchService {
     if (!result.ok) {
       // A silent source must be visible in the log: from the user's
       // side a degraded result and a complete one look alike.
-      process.stderr.write(
-        `dachart symbol search: source ${adapter.source} unavailable: ${result.error.message}\n`,
+      logger.warn(
+        `dachart symbol search: source ${adapter.source} unavailable: ${result.error.message}`,
       )
     }
     return result
