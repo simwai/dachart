@@ -27,7 +27,7 @@ function sourceFile(relative: string): string {
 
 describe("STERN formula listing", () => {
   it("renders every step in KaTeX without an error marker", () => {
-    expect(STERN_FORMULA_STEPS.length).toBe(9)
+    expect(STERN_FORMULA_STEPS.length).toBe(10)
     for (const step of STERN_FORMULA_STEPS) {
       const html = katex.renderToString(step, { displayMode: true, throwOnError: false })
       expect(html, step).toContain("katex")
@@ -36,7 +36,7 @@ describe("STERN formula listing", () => {
   })
 
   it("carries the defining fragments in the defined order", () => {
-    const [returns, sigma, cagr, equity, drawdown, penalty, confidence, raw, stern] =
+    const [returns, sigma, cagr, equity, drawdown, penalty, confidence, raw, factor, stern] =
       STERN_FORMULA_STEPS
     expect(returns).toContain("r_i = \\frac{\\mathrm{PnL}_i}{K}")
     expect(sigma).toContain("\\sigma_{\\mathrm{down}}")
@@ -53,9 +53,12 @@ describe("STERN formula listing", () => {
     expect(penalty).toContain("\\lambda \\cdot \\frac{\\mathrm{UI}}{0.04}")
     expect(confidence).toContain("e^{-0.1\\,(n - 20)}")
     expect(raw).toContain("\\mathrm{raw} = \\frac{\\mathrm{CAGR}}{\\sigma_{\\mathrm{down}}}")
+    expect(factor).toContain("F = \\min\\left(1,")
+    expect(factor).toContain("\\sqrt{\\frac{n}{20}}")
     expect(stern).toContain("\\operatorname{clamp}")
     expect(stern).toContain("20 \\cdot \\log_{10}(\\mathrm{raw} + 1)")
     expect(stern).toContain("0,\\; 100")
+    expect(stern).toContain("\\right) \\cdot F")
   })
 
   it("has legend and zero-rule text for every entry in both locales", () => {

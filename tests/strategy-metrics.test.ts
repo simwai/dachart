@@ -5,6 +5,7 @@ import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
 import { type PineSummaryView } from "../packages/shared/src/pine-summary-view.js"
 import { type PineTradeView } from "../packages/shared/src/pine-trade-view.js"
 import { computeSternScore, computeStrategyMetrics } from "../packages/shared/src/strategy-metrics.js"
+import { sternTradeFactor } from '../packages/shared/src/stern-trade-factor.js'
 
 function trade(pnl: number, entryBar?: number, exitBar?: number): PineTradeView {
   return {
@@ -257,6 +258,10 @@ describe("computeStrategyMetrics", () => {
 // definition, not to a reading of it. The positive-stream values are
 // unchanged from the earlier unsigned persona version: the signed
 // definition only re-scores the cases that used to collapse to 0.
+// The sub-20 values pin the trade-count factor (decision A,
+// 2026-12-31): they were produced by an independent replica of the
+// same raw computation with the factor applied, a replica that
+// reproduces every >= 20 value above exactly.
 describe("computeSternScore", () => {
   const CAPITAL = 10_000
 
@@ -286,8 +291,52 @@ describe("computeSternScore", () => {
     expect(computeSternScore(forty, CAPITAL)).toBeCloseTo(36.876576308766616, 6)
   })
 
-  it("returns 0 below the 20-trade minimum", () => {
-    expect(computeSternScore(MIXED_25.slice(0, 19), CAPITAL)).toBe(0)
+  it("scores a 19-trade stream at the factor-shrunk value, not 0", () => {
+    // Raw 24.787647793296106 at 19 trades, times sqrt(19/20).
+    expect(computeSternScore(MIXED_25.slice(0, 19), CAPITAL)).toBeCloseTo(24.160010533281486, 6)
+  })
+
+  it("scores a 10-trade stream at half-root weight", () => {
+    // Raw 27.75790328878732 at 10 trades, times sqrt(10/20).
+    expect(computeSternScore(MIXED_25.slice(0, 10), CAPITAL)).toBeCloseTo(19.627801647021883, 6)
+  })
+
+  it("scores a 5-trade stream at half weight", () => {
+    // Raw 42.7835992576306 at 5 trades, times sqrt(5/20) = 0.5.
+    expect(computeSternScore(MIXED_25.slice(0, 5), CAPITAL)).toBeCloseTo(21.3917996288153, 6)
+  })
+
+  it("shrinks a thin losing stream toward 0 by the same factor", () => {
+    // Raw -2.4949697361098395 at 10 trades, times sqrt(10/20): the
+    // sign survives, the magnitude shrinks, exactly as on the
+    // positive side.
+    const losing = [
+      -200, 50, -180, 40, -160, 30, -140, 60, -120, 20, -100, 45, -90, 35, -80, 25, -70, 55, -60,
+      15, -50, 65, -40, 10, -30,
+    ]
+    expect(computeSternScore(losing.slice(0, 10), CAPITAL)).toBeCloseTo(-1.7642100192584786, 6)
+    expect(computeSternScore(losing.slice(0, 19), CAPITAL)).toBeCloseTo(-6.234124158473541, 6)
+  })
+
+  it("returns 0 for a single trade, whose raw score is 0 on both sides", () => {
+    expect(computeSternScore([300], CAPITAL)).toBe(0)
+    expect(computeSternScore([-200], CAPITAL)).toBe(0)
+  })
+
+  it("returns 0 with no trades at all", () => {
+    expect(computeSternScore([], CAPITAL)).toBe(0)
+  })
+
+  it("floors a ruined stream at -100 below 20 trades too", () => {
+    expect(computeSternScore([100, -CAPITAL, 50, -20, 30], CAPITAL)).toBe(-100)
+  })
+
+  it("returns -100 for a non-finite trade below 20 trades too", () => {
+    expect(computeSternScore([100, Number.NaN, 50], CAPITAL)).toBe(-100)
+  })
+
+  it("returns 0 below 20 trades when no trade lost, because downside deviation is zero", () => {
+    expect(computeSternScore(Array.from({ length: 10 }, () => 100), CAPITAL)).toBe(0)
   })
 
   it("returns 0 when no trade lost, because downside deviation is zero", () => {
@@ -352,5 +401,35 @@ describe("computeSternScore", () => {
       ),
     )
     expect(metrics.sternScore).toBeCloseTo(29.83633450057498, 6)
+  })
+})
+
+describe('sternTradeFactor', () => {
+  it('is 0 with no trades, so an empty book scores 0 by construction', () => {
+    expect(sternTradeFactor(0)).toBe(0)
+  })
+
+  it('gives a single trade the square root of a twentieth', () => {
+    expect(sternTradeFactor(1)).toBeCloseTo(0.22360679774997896, 12)
+  })
+
+  it('halves the score at 5 trades', () => {
+    expect(sternTradeFactor(5)).toBe(0.5)
+  })
+
+  it('scales by about 0.71 at 10 trades', () => {
+    expect(sternTradeFactor(10)).toBeCloseTo(0.7071067811865476, 12)
+  })
+
+  it('nearly reaches full weight at 19 trades', () => {
+    expect(sternTradeFactor(19)).toBeCloseTo(0.9746794344808963, 12)
+  })
+
+  it('is exactly 1 at the full-weight count of 20', () => {
+    expect(sternTradeFactor(20)).toBe(1)
+  })
+
+  it('stays 1 far above the full-weight count', () => {
+    expect(sternTradeFactor(100)).toBe(1)
   })
 })

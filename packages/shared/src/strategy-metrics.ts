@@ -8,6 +8,8 @@ import { mean, sum } from "./stats.js"
 
 import { type StrategyMetricsInput } from "./strategy-metrics-input.js"
 
+import { sternTradeFactor } from './stern-trade-factor.js'
+
 // The symbols this app trades run around the clock, so a calendar year
 // of bars is the annualisation basis (the same 365.25-day year the
 // results pipeline uses for its per-month rates).
@@ -116,9 +118,12 @@ function equityCalmar(
 // rank failures against each other: losing runs score below zero in
 // proportion to their worst drawdown, and ruin or corrupt data scores
 // the floor. Every reference parameter keeps its default (mdd_ref
-// 0.10, ui_ref 0.04, lambda 1.0, MAR 0, 365 periods per year, minimum
-// 20 trades); the cases that stay 0 are the ones with too little data
-// to judge, never a fallback to another metric.
+// 0.10, ui_ref 0.04, lambda 1.0, MAR 0, 365 periods per year). Below
+// the full-weight count of 20 trades the finished score is scaled by
+// the trade-count factor (stern-trade-factor.ts) instead of being
+// parked at 0, so a thin run keeps a shrunk version of its verdict;
+// 0 remains only where no score exists at all, never a fallback to
+// another metric.
 const STERN_MDD_REF = 0.1
 
 const STERN_UI_REF = 0.04
@@ -144,9 +149,6 @@ export function computeSternScore(
   // a broken stream from masquerading as a neutral 0 in any ranking.
   if (!returns.every((value) => Number.isFinite(value))) {
     return -100
-  }
-  if (n < STERN_MIN_TRADES) {
-    return 0
   }
   const downsideSquares = returns.map((value) => Math.min(value - STERN_MAR, 0) ** 2)
   const sigmaDownside = Math.sqrt(sum(downsideSquares) / n) * Math.sqrt(STERN_PERIODS_PER_YEAR)
@@ -181,8 +183,13 @@ export function computeSternScore(
   if (cagr <= 0) {
     // A losing run still gets ranked: by its worst drawdown against
     // the reference depth, tempered by confidence so a thin sample
-    // cannot reach the floor on a fluke.
-    return Math.min(Math.max(-(maxDrawdown / STERN_MDD_REF) * confidence * 20, -100), 0)
+    // cannot reach the floor on a fluke. The trade-count factor then
+    // shrinks the result toward 0 below the full-weight count, the
+    // same rule the positive branch applies.
+    return (
+      Math.min(Math.max(-(maxDrawdown / STERN_MDD_REF) * confidence * 20, -100), 0) *
+      sternTradeFactor(n)
+    )
   }
   const ulcerIndex = Math.sqrt(drawdownSquares / n)
   const survivalPenalty =
@@ -191,7 +198,7 @@ export function computeSternScore(
   if (!Number.isFinite(rawScore) || rawScore <= 0) {
     return 0
   }
-  return Math.min(Math.max(Math.log10(rawScore + 1) * 20, 0), 100)
+  return Math.min(Math.max(Math.log10(rawScore + 1) * 20, 0), 100) * sternTradeFactor(n)
 }
 
 function avgBars(trades: readonly PineTradeView[]): number | undefined {
@@ -297,7 +304,11 @@ export interface StrategyMetrics {
   /** False when the timeframe is unknown and the ratios are per-bar. */
   readonly ratiosAnnualised: boolean
   readonly calmarRatio: number | undefined
-  /** Always a number: STERN's signed scale (-100..100) uses 0 for runs too thin to score. */
+  /**
+   * Always a number on STERN's signed scale (-100..100): 0 only where
+   * no score exists at all (no trades, no usable capital); runs below
+   * 20 trades carry their score scaled by the trade-count factor.
+   */
   readonly sternScore: number
   readonly buyAndHoldReturnPct: number | undefined
 }

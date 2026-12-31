@@ -17,7 +17,8 @@ export const STERN_FORMULA_STEPS: readonly string[] = [
   String.raw`P = 1 + \frac{\mathrm{MDD}}{0.10} + \lambda \cdot \frac{\mathrm{UI}}{0.04}`,
   String.raw`C = \frac{1}{1 + e^{-0.1\,(n - 20)}}`,
   String.raw`\mathrm{raw} = \frac{\mathrm{CAGR}}{\sigma_{\mathrm{down}}} \cdot \frac{1}{P} \cdot C`,
-  String.raw`\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right)`,
+  String.raw`F = \min\left(1,\; \sqrt{\frac{n}{20}}\right)`,
+  String.raw`\mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right) \cdot F`,
 ]
 
 export interface SternLegendEntry {
@@ -46,12 +47,11 @@ export const STERN_LEGEND_ENTRIES: readonly SternLegendEntry[] = [
   { id: "confidence", tex: String.raw`C` },
   { id: "raw", tex: String.raw`\mathrm{raw}` },
   { id: "periods", tex: String.raw`365` },
-  { id: "minTrades", tex: String.raw`n \ge 20` },
+  { id: "factor", tex: String.raw`F` },
 ]
 
 /** Locale keys under tester.sternInfo.zero, in display order. */
 export const STERN_ZERO_RULE_KEYS: readonly string[] = [
-  "fewTrades",
   "growth",
   "downside",
   "ruin",
