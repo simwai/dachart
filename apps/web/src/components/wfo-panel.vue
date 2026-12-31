@@ -774,11 +774,7 @@ async function executeJob(
       onCandidateScored: (_foldIndex, entry) => {
         const update = liveBestUpdate(_bestSoFar.value, entry)
         _bestSoFar.value = update.best
-        if (
-          update.isNewBest &&
-          axes.validation === 'single-window' &&
-          jobMatchesPanel(job)
-        ) {
+        if (update.isNewBest && axes.validation === 'single-window' && jobMatchesPanel(job)) {
           emitApply({
             inputs: entry.candidate.inputs,
             validation: 'single-window',
