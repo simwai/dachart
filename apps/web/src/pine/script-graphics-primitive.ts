@@ -445,12 +445,12 @@ class GraphicsRenderer {
           .sort(
             (a, b) => Number(a.job.parts.priority === true) - Number(b.job.parts.priority === true),
           )
-        paintOrder.forEach(({ job, index }) => {
+        for (const { job, index } of paintOrder) {
           const placement = placements[index]
           if (placement) {
             job.paint(placement.glyphOffsetPx, placement.tagOffsetPx, placement.tagVisible)
           }
-        })
+        }
       }
       if (tagJobs.length > 0) {
         const placed = placeTags(
@@ -458,12 +458,12 @@ class GraphicsRenderer {
           mediaSize.height,
           markerBoxes,
         )
-        tagJobs.forEach((job, index) => {
+        for (const [index, job] of tagJobs.entries()) {
           const placement = placed[index]
           if (placement?.visible) {
             job.paint(placement.top)
           }
-        })
+        }
       }
       ctx.restore()
     })

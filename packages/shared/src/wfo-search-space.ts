@@ -59,29 +59,29 @@ export function encodeSearchCandidate(
   candidate: WfoCandidate,
 ): readonly number[] {
   const point: number[] = []
-  space.dimensions.forEach((dimension, index) => {
+  for (const [index, dimension] of space.dimensions.entries()) {
     const valueIndex = candidate.tuple[index] ?? 0
     if (dimension.kind === "categorical") {
-      dimension.values.forEach((_, optionIndex) => {
+      for (const [optionIndex] of dimension.values.entries()) {
         point.push(optionIndex === valueIndex ? 1 : 0)
-      })
-      return
+      }
+      continue
     }
     const values = dimension.values.filter((value): value is number => typeof value === "number")
     const value = dimension.values[valueIndex]
     if (values.length <= 1 || typeof value !== "number") {
       point.push(0)
-      return
+      continue
     }
     const min = Math.min(...values)
     const max = Math.max(...values)
     if (dimension.stepMode === "fibonacci" && min > 0) {
       const span = Math.log(max) - Math.log(min)
       point.push(span > 0 ? (Math.log(value) - Math.log(min)) / span : 0)
-      return
+      continue
     }
     point.push(max > min ? (value - min) / (max - min) : 0)
-  })
+  }
   return point
 }
 

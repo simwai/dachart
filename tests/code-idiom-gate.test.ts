@@ -102,6 +102,45 @@ function throwLines(source: string): number[] {
   return lines
 }
 
+/**
+ * Iteration is for...of (Simon's rule from his perplexity-prompts):
+ * a forEach callback cannot break or skip visibly — its return reads
+ * like a function exit but only ends one iteration — so loops state
+ * their control flow in the open instead of hiding it in a callback.
+ */
+function forEachCallLines(source: string): number[] {
+  const parsed = ts.createSourceFile("gate.ts", source, ts.ScriptTarget.Latest, true)
+  const lines: number[] = []
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      node.expression.name.text === "forEach"
+    ) {
+      lines.push(parsed.getLineAndCharacterOfPosition(node.getStart()).line + 1)
+    }
+    node.forEachChild(visit)
+  }
+  visit(parsed)
+  return lines
+}
+
+/** Script sources with the 0-based line each block starts at in its file, so .vue offenders report true file lines. */
+function scriptSourcesWithLineOffsets(path: string): { source: string; lineOffset: number }[] {
+  const text = readFileSync(path, "utf8")
+  if (!path.endsWith(".vue")) {
+    return [{ source: text, lineOffset: 0 }]
+  }
+  const blocks: { source: string; lineOffset: number }[] = []
+  const pattern = /(<script[^>]*>)([\s\S]*?)<\/script>/g
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index + (match[1] ?? "").length
+    const lineOffset = text.slice(0, start).split("\n").length - 1
+    blocks.push({ source: match[2] ?? "", lineOffset })
+  }
+  return blocks
+}
+
 describe("code idiom gate", () => {
   it("no throw outside the allowlist", () => {
     const offenders: string[] = []
@@ -129,6 +168,19 @@ describe("code idiom gate", () => {
       const names = scriptSources(path).flatMap((source) => exportedDeclarationNames(source))
       if (names.length > 1) {
         offenders.push(`${rel}: ${names.join(", ")}`)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it("no forEach call in sources: iteration is for...of", () => {
+    const offenders: string[] = []
+    for (const path of allSourceFiles()) {
+      const rel = relative(repoRoot, path)
+      for (const { source, lineOffset } of scriptSourcesWithLineOffsets(path)) {
+        for (const line of forEachCallLines(source)) {
+          offenders.push(`${rel}:${lineOffset + line}`)
+        }
       }
     }
     expect(offenders).toEqual([])

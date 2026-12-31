@@ -566,7 +566,7 @@ class ReportLayout {
       [t("results.export.exportedUtc"), formatIsoMinute(this.context.exportedAt.getTime())],
     ]
     const cellWidth = (CONTENT_WIDTH - 32) / meta.length
-    meta.forEach(([label, value], index) => {
+    for (const [index, [label, value]] of meta.entries()) {
       const x = MARGIN + 16 + index * cellWidth
       this.page.text(label.toUpperCase(), x, top + 48, {
         size: 6.8,
@@ -577,7 +577,7 @@ class ReportLayout {
         font: FONT_BOLD,
         size: 9.5,
       })
-    })
+    }
     this.cursor += height + 14
   }
 
@@ -609,7 +609,7 @@ class ReportLayout {
       ],
     ]
     const cellWidth = CONTENT_WIDTH / cells.length
-    cells.forEach(([label, value, color], index) => {
+    for (const [index, [label, value, color]] of cells.entries()) {
       const x = MARGIN + index * cellWidth
       this.page.text(label.toUpperCase(), x, this.cursor + 8, {
         size: 6.8,
@@ -624,7 +624,7 @@ class ReportLayout {
       if (index > 0) {
         this.page.line(x - 12, this.cursor + 2, x - 12, this.cursor + 28, 0.6, HAIRLINE)
       }
-    })
+    }
     this.cursor += 36
     this.page.line(MARGIN, this.cursor, PAGE_WIDTH - MARGIN, this.cursor, 0.6, HAIRLINE)
     this.cursor += 6
@@ -700,7 +700,7 @@ class ReportLayout {
     for (let index = 0; index < rows.length; index += 2) {
       this.ensureSpace(rowHeight)
       const pair = rows.slice(index, index + 2)
-      pair.forEach((row, side) => {
+      for (const [side, row] of pair.entries()) {
         const x = MARGIN + side * (half + 20)
         this.page.text(truncateToWidth(row.label, 8.5, half - 96), x, this.cursor + 10.5, {
           size: 8.5,
@@ -711,7 +711,7 @@ class ReportLayout {
           size: 9,
           align: "right",
         })
-      })
+      }
       this.page.line(
         MARGIN,
         this.cursor + rowHeight,
@@ -748,9 +748,9 @@ class ReportLayout {
         size: 8.5,
         color: MUTED,
       })
-      valueLines.forEach((line, lineIndex) => {
+      for (const [lineIndex, line] of valueLines.entries()) {
         this.page.text(line, valueX, this.cursor + 9.5 + lineIndex * 10.8, { size: 8.5 })
-      })
+      }
       this.cursor += rowHeight
     }
     this.cursor += 6
@@ -783,7 +783,7 @@ class ReportLayout {
     const rowHeight = 13.5
     const drawHeader = (): void => {
       this.page.rect(MARGIN, this.cursor, CONTENT_WIDTH, headerHeight, BAND_FILL)
-      headers.forEach((header, column) => {
+      for (const [column, header] of headers.entries()) {
         const x = starts[column] ?? MARGIN
         const width = widths[column] ?? 0
         const rightAligned = column >= 3
@@ -798,12 +798,12 @@ class ReportLayout {
             align: rightAligned ? "right" : "left",
           },
         )
-      })
+      }
       this.cursor += headerHeight
     }
     this.ensureSpace(headerHeight + rowHeight)
     drawHeader()
-    result.trades.forEach((trade, index) => {
+    for (const [index, trade] of result.trades.entries()) {
       if (this.cursor + rowHeight > BOTTOM_LIMIT) {
         this.newPage()
         drawHeader()
@@ -859,7 +859,7 @@ class ReportLayout {
             ] as const,
           ]
         : cells
-      allCells.forEach(([value, align, color], column) => {
+      for (const [column, [value, align, color]] of allCells.entries()) {
         const x = starts[column] ?? MARGIN
         const width = widths[column] ?? 0
         if (column === 2) {
@@ -871,7 +871,7 @@ class ReportLayout {
             trade.direction === "long" ? LONG : SHORT,
           )
           this.page.text(value, x + 13, this.cursor + 9.8, { size: 8 })
-          return
+          continue
         }
         this.page.text(
           truncateToWidth(value, 8, width - 8),
@@ -879,7 +879,7 @@ class ReportLayout {
           this.cursor + 9.8,
           { size: 8, color },
         )
-      })
+      }
       this.page.line(
         MARGIN,
         this.cursor + rowHeight,
@@ -889,14 +889,14 @@ class ReportLayout {
         HAIRLINE,
       )
       this.cursor += rowHeight
-    })
+    }
     this.cursor += 6
   }
 
   footers(): void {
     const total = this.pages.length
     const left = i18n.global.t("results.export.title")
-    this.pages.forEach((page, index) => {
+    for (const [index, page] of this.pages.entries()) {
       const top = PAGE_HEIGHT - 44
       page.line(MARGIN, top, PAGE_WIDTH - MARGIN, top, 0.6, HAIRLINE)
       page.text(left, MARGIN, top + 13, { size: 7.5, color: MUTED })
@@ -906,7 +906,7 @@ class ReportLayout {
         top + 13,
         { size: 7.5, color: MUTED, align: "right" },
       )
-    })
+    }
   }
 }
 
@@ -949,7 +949,7 @@ export function buildTesterReportPdf(
   objects[3] = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`
   objects[4] = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>`
   objects[5] = `<< /Title (${pdfEscapeText(title)}) /Creator (DaChart) /Producer (DaChart) >>`
-  layout.pages.forEach((page, pageIndex) => {
+  for (const [pageIndex, page] of layout.pages.entries()) {
     const pageId = pageIds[pageIndex] ?? 0
     const contentId = contentIds[pageIndex] ?? 0
     const content = page.ops.join("\n")
@@ -957,7 +957,7 @@ export function buildTesterReportPdf(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
       `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`
     objects[contentId] = content
-  })
+  }
   let pdf = "%PDF-1.4\n"
   const offsets: number[] = [0]
   for (let id = 1; id < nextId; id += 1) {

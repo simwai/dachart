@@ -406,7 +406,7 @@ export function buildTesterCsv(
   const hasFunding = context.fundingByTrade !== undefined
   const columns = testerTradeColumns()
   lines.push(csvRow(hasFunding ? [...columns, t("results.export.columns.funding")] : columns))
-  result.trades.forEach((trade, index) => {
+  for (const [index, trade] of result.trades.entries()) {
     const cells = [
       formatIsoMinute(trade.entryTimeMs),
       formatIsoMinute(trade.exitTimeMs),
@@ -422,7 +422,7 @@ export function buildTesterCsv(
       cells.push(funding === undefined || funding === null ? "" : formatNumber(funding))
     }
     lines.push(csvRow(cells))
-  })
+  }
   return `${lines.join("\n")}\n`
 }
 
@@ -463,7 +463,7 @@ export function buildTesterReportLines(
   if (result.trades.length === 0) {
     lines.push(t("results.export.noClosedTrades"))
   }
-  result.trades.forEach((trade, index) => {
+  for (const [index, trade] of result.trades.entries()) {
     const funding = context.fundingByTrade?.[index]
     const fundingText =
       context.fundingByTrade === undefined
@@ -475,7 +475,7 @@ export function buildTesterReportLines(
         `${formatNumber(trade.entryPrice)} -> ${formatNumber(trade.exitPrice)}  ` +
         `${t("results.export.qty")} ${formatNumber(trade.qty, 4)}  ${t("results.export.pnl")} ${formatNumber(trade.pnl)}${fundingText}`,
     )
-  })
+  }
   return lines
 }
 

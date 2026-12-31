@@ -328,7 +328,7 @@ export function buildFolds(
   const folds: WfoFold[] = []
   let droppedTail = false
   let effectiveEndMs = w1
-  boundaries.forEach((boundary, i) => {
+  for (const [i, boundary] of boundaries.entries()) {
     const isLast = i === boundaries.length - 1
     const oosEndExclusive = isLast ? w1 + 1 : (boundaries[i + 1] as number)
     if (isLast && w1 - boundary + barMs < DAY_MS) {
@@ -336,14 +336,14 @@ export function buildFolds(
       // disclosed as the effective data end instead of faking a fold.
       droppedTail = true
       effectiveEndMs = boundary - 1
-      return
+      continue
     }
     const trainBars = candles.filter((candle) => candle.time >= w0 && candle.time < boundary)
     const oosBars = candles.filter(
       (candle) => candle.time >= boundary && candle.time < oosEndExclusive,
     )
     if (oosBars.length === 0) {
-      return
+      continue
     }
     const nominalEnd = nextCadenceBoundary(boundary, cadence)
     const partial = isLast && w1 - boundary + barMs < (nominalEnd - boundary) / 2
@@ -357,7 +357,7 @@ export function buildFolds(
       oosBarCount: oosBars.length,
       partial,
     })
-  })
+  }
   if (folds.length === 0) {
     const spanMonths = (w1 - w0) / (30.4375 * DAY_MS)
     return {
@@ -564,11 +564,11 @@ export function enumerateCandidates(
       return
     }
     const dimension = dimensions[depth] as WfoDimension
-    dimension.values.forEach((value, valueIndex) => {
+    for (const [valueIndex, value] of dimension.values.entries()) {
       varied[dimension.inputId] = value
       tuple[depth] = valueIndex
       walk(depth + 1)
-    })
+    }
   }
   walk(0)
   return candidates
