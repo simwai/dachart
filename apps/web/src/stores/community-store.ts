@@ -231,8 +231,39 @@ export const useCommunityStore = defineStore('community', () => {
       _error.value = result.error.message
       return false
     }
+    trackAnalyticsEvent(ANALYTICS_EVENT.scriptUpdated)
     _detail.value = result.value
     return true
+  }
+
+  async function editPublication(
+    id: string,
+    body: { title: string; description: string; symbols: string[] },
+  ): Promise<boolean> {
+    const token = _requireToken()
+    if (token === undefined) {
+      return false
+    }
+    const result = await communityClient.edit(token, id, body)
+    if (!result.ok) {
+      _error.value = result.error.message
+      return false
+    }
+    _detail.value = result.value
+    return true
+  }
+
+  /** The signed-in author's own publication of a saved script, or
+   * undefined when the script is not published. A miss here is a
+   * normal state (most scripts are unpublished), never an error the
+   * views should render, so it bypasses the store's error slot. */
+  async function publicationForScript(scriptId: string): Promise<PublicationView | undefined> {
+    const token = _token()
+    if (token === undefined) {
+      return undefined
+    }
+    const result = await communityClient.byScript(token, scriptId)
+    return result.ok ? result.value : undefined
   }
 
   async function loadAuthor(id: string): Promise<void> {
@@ -323,6 +354,8 @@ export const useCommunityStore = defineStore('community', () => {
     hide,
     publish,
     updatePublication,
+    editPublication,
+    publicationForScript,
     loadAuthor,
     search,
     clearSearch,

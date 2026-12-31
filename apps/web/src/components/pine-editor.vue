@@ -10,6 +10,7 @@ import {
   PhPlay,
   PhSlidersHorizontal,
   PhTrash,
+  PhUploadSimple,
   PhX,
 } from '@phosphor-icons/vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -27,7 +28,9 @@ import {
 } from '@dachart/shared/pine.js'
 import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.js'
 import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { type PublicationView } from '@dachart/shared/publication-view.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+import { libraryHref } from '../api/community-client'
 import { useLayoutMode } from '../composables/use-layout-mode'
 import { useScriptFileOps } from '../composables/use-script-file-ops'
 import {
@@ -45,6 +48,8 @@ import { type PineConsoleModel } from '../pine/pine-console-model.js'
 import { strategyEntryKey } from '../pine/active-strategy'
 import { closedRunCandles } from '../pine/replay'
 import { useActiveStrategyStore } from '../stores/active-strategy-store'
+import { useAuthStore } from '../stores/auth-store'
+import { useCommunityStore } from '../stores/community-store'
 import { useLayoutStore } from '../stores/layout-store'
 import { useMarketStore } from '../stores/market-store'
 import { usePineStore } from '../stores/pine-store'
@@ -55,6 +60,7 @@ import CodeEditor from './code-editor.vue'
 import EditorThemePicker from './editor-theme-picker.vue'
 import PineConsole from './pine-console.vue'
 import PineDebugger from './pine-debugger.vue'
+import PublishDialog from './publish-dialog.vue'
 import ScriptInputs from './script-inputs.vue'
 import ScriptPicker from './script-picker.vue'
 
@@ -73,6 +79,8 @@ const market = useMarketStore()
 const pine = usePineStore()
 const replay = useReplayStore()
 const settings = useSettingsStore()
+const auth = useAuthStore()
+const community = useCommunityStore()
 
 const _editor = ref<InstanceType<typeof CodeEditor> | undefined>(undefined)
 const {
@@ -92,6 +100,15 @@ const _cursorLine = ref(pine.editorCursor.line)
 const _cursorCol = ref(pine.editorCursor.col)
 const _inputsOpen = ref(false)
 const _moreOpen = ref(false)
+
+// Publishing from the editor: the dialog binds to the script on
+// screen, captured when it opens — the script id it publishes under
+// and the publication it already has, if any (which switches the
+// dialog to its update mode).
+const _publishOpen = ref(false)
+const _publishScriptId = ref<string | undefined>(undefined)
+const _publishScriptName = ref('')
+const _publishPublication = ref<PublicationView | undefined>(undefined)
 
 // The execution-model disclosure lives behind this dialog; the editor
 // only carries its one-line form, so the full prose cannot eat editor
@@ -304,6 +321,62 @@ function onMenuInputs(): void {
 function onMenuDebug(): void {
   _moreOpen.value = false
   _debugOpen.value = !_debugOpen.value
+}
+
+function onMenuPublish(): void {
+  _moreOpen.value = false
+  void onPublish()
+}
+
+// Publishing binds to a saved script, so an unsaved draft — or
+// unsaved changes to a saved one — is saved first: what publishes is
+// exactly what the author sees, under the id the server knows. A
+// save that fails keeps the dialog shut (the editor's own error
+// line says why) instead of publishing a stale stored version.
+async function onPublish(): Promise<void> {
+  if (!auth.isAuthenticated) {
+    return
+  }
+  if (pine.activeId === undefined || pine.dirty) {
+    await pine.save(auth.accessToken)
+  }
+  const scriptId = pine.activeId
+  if (scriptId === undefined || pine.dirty) {
+    return
+  }
+  _publishPublication.value = await community.publicationForScript(scriptId)
+  _publishScriptId.value = scriptId
+  _publishScriptName.value = pine.name
+  _publishOpen.value = true
+}
+
+async function onPublishSubmit(body: {
+  scriptId: string
+  title: string
+  description: string
+  symbols: string[]
+  licenceNote: string
+  originalAuthor?: string
+}): Promise<void> {
+  const created = await community.publish(body)
+  if (created !== undefined) {
+    _publishOpen.value = false
+    window.location.href = libraryHref(`/script/${created.id}`)
+  }
+}
+
+async function onPublishUpdate(body: {
+  publicationId: string
+  releaseNote: string
+}): Promise<void> {
+  const done = await community.updatePublication(body.publicationId, {
+    source: pine.source,
+    releaseNote: body.releaseNote,
+  })
+  if (done) {
+    _publishOpen.value = false
+    window.location.href = libraryHref(`/script/${body.publicationId}`)
+  }
 }
 
 function scheduleRun(): void {
@@ -662,6 +735,15 @@ onUnmounted(() => {
             @click="onMenuSaveAs"
           />
           <AppButton
+            v-if="auth.isAuthenticated"
+            class="w-full justify-start"
+            :icon="PhUploadSimple"
+            :label="t('community.publishAction')"
+            :disabled="pine.source.trim().length === 0"
+            testid="script-publish"
+            @click="onMenuPublish"
+          />
+          <AppButton
             class="w-full justify-start"
             :icon="PhFilePlus"
             :label="t('pine.editor.newScript')"
@@ -743,6 +825,14 @@ onUnmounted(() => {
         :label="t('pine.editor.saveAsCopy')"
         testid="script-save-as"
         @click="onSaveAs"
+      />
+      <AppButton
+        v-if="auth.isAuthenticated"
+        :icon="PhUploadSimple"
+        :label="t('community.publishAction')"
+        :disabled="pine.source.trim().length === 0"
+        testid="script-publish"
+        @click="onPublish"
       />
       <AppButton
         v-if="pine.activeId !== undefined"
@@ -966,6 +1056,16 @@ onUnmounted(() => {
         </p>
       </div>
     </section>
+
+    <PublishDialog
+      v-if="_publishOpen && _publishScriptId !== undefined"
+      :script-id="_publishScriptId"
+      :script-name="_publishScriptName"
+      :publication="_publishPublication"
+      @close="_publishOpen = false"
+      @publish="onPublishSubmit"
+      @update="onPublishUpdate"
+    />
   </section>
 </template>
 
