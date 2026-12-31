@@ -365,6 +365,42 @@ describe('CommunityService', () => {
     expect(entries.publications.every((entry) => entry.id > 0)).toBe(true)
   })
 
+  it('counts public detail reads as views, never the author\u2019s own', async () => {
+    const publication = await publishOk(
+      community,
+      authorId,
+      await seedScript(scripts, authorId, 'Counted'),
+      'Counted Publication',
+    )
+    // publish() itself reads the detail back as the author: no view.
+    expect(publication.views).toBe(0)
+
+    const firstRead = await community.detail(publication.id, readerId)
+    expect(firstRead.ok).toBe(true)
+    if (firstRead.ok) {
+      expect(firstRead.value.views).toBe(1)
+    }
+    const guestRead = await community.detail(publication.id, undefined)
+    expect(guestRead.ok).toBe(true)
+    if (guestRead.ok) {
+      expect(guestRead.value.views).toBe(2)
+    }
+    const authorRead = await community.detail(publication.id, authorId)
+    expect(authorRead.ok).toBe(true)
+    if (authorRead.ok) {
+      expect(authorRead.value.views).toBe(2)
+    }
+  })
+
+  it('finds the caller\u2019s own publication of a script, and no one else\u2019s', async () => {
+    const scriptId = await seedScript(scripts, authorId, 'Lookup')
+    expect(await community.publicationForScript(authorId, scriptId)).toBeUndefined()
+    const publication = await publishOk(community, authorId, scriptId, 'Lookup Publication')
+    const own = await community.publicationForScript(authorId, scriptId)
+    expect(own?.id).toBe(publication.id)
+    expect(await community.publicationForScript(readerId, scriptId)).toBeUndefined()
+  })
+
   it('removes a publication with its boosts and comments', async () => {
     const publication = await publishOk(
       community,

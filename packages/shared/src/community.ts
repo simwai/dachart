@@ -57,6 +57,8 @@ export const publicationViewSchema = publicationSummaryViewSchema.extend({
   versions: z.array(publicationVersionViewSchema).readonly(),
   editableUntil: z.string(),
   mine: z.boolean(),
+  views: z.number(),
+  scriptId: z.string().optional(),
 })
 
 export const publicationCommentViewSchema = z.object({
