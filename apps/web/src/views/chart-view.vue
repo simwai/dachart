@@ -1706,7 +1706,16 @@ function openAuth(mode: 'sign-in' | 'register'): void {
      the leftover height dead under the last pane. The grid's rows
      share the area the same way its columns already do. The right
      rail keeps its content height beside the stretched grid and
-     scrolls internally once it outgrows the area. */
+     scrolls internally once it outgrows the area.
+     The pane area keeps a floor of its own, though: the fitted
+     shell budgets the rows it knows, and the strategy tester plus
+     the editor dock together can outgrow a short window (a laptop's
+     900px) -- with a zero floor the flex shrank the pane area to
+     nothing and the tester laid itself over the chart, the phone
+     rule ("its content can never push the chart into a strip")
+     broken on the desktop. Past the floor the column overflows
+     into a page scroll instead, so the chart always keeps its
+     stage and the rows below it stay reachable. */
   .chart-view-main {
     height: 100dvh;
     min-height: 100dvh;
@@ -1714,7 +1723,7 @@ function openAuth(mode: 'sign-in' | 'register'): void {
 
   .pane-area {
     flex: 1 1 auto;
-    min-height: 0;
+    min-height: 40dvh;
     align-items: stretch;
   }
 
