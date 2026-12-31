@@ -60,6 +60,8 @@ import { type WfoRunContext } from './wfo-run-context.js'
 
 import { type WfoDurability } from './wfo-durability.js'
 
+import { type WfoRunHooks } from './wfo-run-hooks.js'
+
 import { type WfoExecutor } from './wfo-executor.js'
 
 import { type WfoProgress } from './wfo-progress.js'
@@ -234,6 +236,7 @@ async function evaluateFold(
   resumeScored: readonly WfoScoredCandidate[] = [],
   onScored: (entry: WfoScoredCandidate) => void = () => {},
   pauseRequested: () => boolean = () => false,
+  hooks?: WfoRunHooks,
 ): Promise<FoldEvaluation> {
   // Starts empty: the sampled path's replay records the stored
   // entries through record() like any new score, and the grid
@@ -276,9 +279,11 @@ async function evaluateFold(
       }
       await Promise.all(
         missing.slice(start, start + BATCH).map(async (candidate) => {
+          hooks?.onTrialStart?.(foldIndex, candidate)
           const entry = await runCandidate(candidate)
           scored.push(entry)
           onScored(entry)
+          hooks?.onCandidateScored?.(foldIndex, entry)
         }),
       )
     }
@@ -322,6 +327,7 @@ async function evaluateFold(
         [],
         onScored,
         pauseRequested,
+        hooks,
       )
     }
     record(stored)
@@ -347,6 +353,7 @@ async function evaluateFold(
     if (candidate === undefined) {
       break
     }
+    hooks?.onTrialStart?.(foldIndex, candidate)
     const entry = await runCandidate(candidate)
     if (entry.errored && cancel.cancelled) {
       aborted = true
@@ -356,6 +363,7 @@ async function evaluateFold(
     searcher.observe(candidate, entry.score, entry.closedTrades)
     noteTrial(scored.length, best)
     onScored(entry)
+    hooks?.onCandidateScored?.(foldIndex, entry)
   }
   return { scored, curve, exhaustive: searcher.exhaustive, aborted, paused }
 }
@@ -365,6 +373,7 @@ export async function runWalkForward(
   executor: WfoExecutor,
   onProgress: (progress: WfoProgress) => void,
   cancel: WfoCancelFlag,
+  hooks?: WfoRunHooks,
   durability?: WfoDurability,
 ): Promise<WfoRunOutcome> {
   const startedAt = Date.now()
@@ -609,6 +618,7 @@ export async function runWalkForward(
           emitCheckpoint(fold.index, 'evaluating', foldScored, false)
         },
         () => durability?.pauseFlag?.requested === true,
+        hooks,
       )
       if (evaluation.paused) {
         emitCheckpoint(fold.index, 'evaluating', evaluation.scored, evaluation.exhaustive)
@@ -778,6 +788,7 @@ export async function runSingleWindow(
   executor: WfoExecutor,
   onProgress: (progress: WfoProgress) => void,
   cancel: WfoCancelFlag,
+  hooks?: WfoRunHooks,
   durability?: WfoDurability,
 ): Promise<WfoRunOutcome> {
   const startedAt = Date.now()
@@ -917,6 +928,7 @@ export async function runSingleWindow(
         emitCheckpoint('evaluating', foldScored, false)
       },
       () => durability?.pauseFlag?.requested === true,
+      hooks,
     )
     if (evaluation.paused) {
       emitCheckpoint('evaluating', evaluation.scored, evaluation.exhaustive)

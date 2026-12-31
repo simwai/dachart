@@ -129,6 +129,9 @@ export default {
   studySettings: {
     close: 'Studien-Einstellungen schließen',
     editInEditor: 'Im Pine-Editor bearbeiten',
+    resetDefaults: 'Auf Standardwerte zurücksetzen',
+    optimiserActive:
+      'Für dieses Skript läuft ein Optimierungs-Job — seine Einstellungen sind schreibgeschützt, bis der Job endet oder abgebrochen wird.',
   },
   symbolSearch: {
     aria: 'Symbolsuche',

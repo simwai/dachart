@@ -175,9 +175,16 @@ async function runToCompletion(
   resume?: WfoJobCheckpoint,
 ): Promise<WfoRunRecord> {
   const runner = config.validation === 'single-window' ? runSingleWindow : runWalkForward
-  const outcome = await runner(fixtureContext(config), executor, () => {}, neverCancelled, {
-    resume,
-  })
+  const outcome = await runner(
+    fixtureContext(config),
+    executor,
+    () => {},
+    neverCancelled,
+    undefined,
+    {
+      resume,
+    },
+  )
   if (!('ok' in outcome) || !outcome.ok) {
     throw new Error('expected a completed run')
   }
@@ -196,6 +203,7 @@ async function crashMidRun(
     new CrashingExecutor(crashAfter),
     () => {},
     neverCancelled,
+    undefined,
     {
       onCheckpoint: (checkpoint) => {
         checkpoints.push(checkpoint)
@@ -300,6 +308,7 @@ describe('checkpoint-pause', () => {
       executor,
       () => {},
       neverCancelled,
+      undefined,
       {
         pauseFlag,
         onCheckpoint: (checkpoint) => {

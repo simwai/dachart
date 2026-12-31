@@ -10,6 +10,10 @@ interface Props {
   value: string
   testid?: string | undefined
   placeholder?: string | undefined
+  /** Read-only rendering: the field cannot be edited or opened.
+   * The settings sheet passes it while an optimisation job's live
+   * preview owns the instance's settings. */
+  disabled?: boolean | undefined
 }
 
 const props = defineProps<Props>()
@@ -61,6 +65,7 @@ function onBlur(): void {
       class="w-full rounded-md border border-border bg-surface-muted px-1.5 py-1 text-body text-fg"
       :value="shownText()"
       :placeholder="props.placeholder"
+      :disabled="props.disabled"
       :data-testid="props.testid"
       @input="onType"
       @focus="_open = true"

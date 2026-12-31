@@ -44,6 +44,7 @@ import {
   type TesterProperties,
 } from '@dachart/shared/tester-properties.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
+import { type PineInputValue } from '@dachart/shared/pine.js'
 import {
   gridColumns,
   LEGACY_STUDY_ID,
@@ -79,7 +80,8 @@ import FeedbackInboxView from './feedback-inbox-view.vue'
 import McpView from './mcp-view.vue'
 import ResultsView from './results-view.vue'
 import { closedRunCandles } from '../pine/replay'
-import { runPaneStudies } from '../pine/run-pane-studies'
+import { runPaneStudies, runSinglePaneStudy } from '../pine/run-pane-studies'
+import { type WfoApplyRequest } from '../pine/wfo-apply'
 import { resolveTesterCandidateKey } from '../pine/tester-candidates'
 import { collectTableTabs } from '../pine/table-grid'
 import { testerCoverage, testerLoadTargetMs } from '../pine/tester-full-history'
@@ -258,6 +260,7 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
           symbol: pane.symbolId,
           wfoConfig: study.wfoConfig,
           wfoResultSummary: study.wfoResultSummary,
+          instanceInputs: study.inputs,
         })
       }
     }
@@ -480,6 +483,92 @@ function onTesterWfoConfigChange(key: string, config: WfoConfig): void {
 
 function onTesterWfoResultSummaryChange(key: string, summary: WfoResultSummary): void {
   updateTesterInstance(key, (study) => ({ ...study, wfoResultSummary: summary }))
+}
+
+function parseTesterKey(key: string): { paneIndex: number; instanceId: string } | undefined {
+  const separator = key.indexOf(':')
+  if (separator < 0) {
+    return undefined
+  }
+  const paneIndex = Number(key.slice(0, separator))
+  if (!Number.isInteger(paneIndex) || layout.panes[paneIndex] === undefined) {
+    return undefined
+  }
+  return { paneIndex, instanceId: key.slice(separator + 1) }
+}
+
+/**
+ * An optimisation finished or was cancelled: its best
+ * configuration becomes the instance's actual settings — written
+ * into the layout entry like any manual settings change (so it
+ * persists and survives reload the same way) and re-run, which
+ * also re-measures the tester entry from the applied values.
+ */
+function onTesterWfoApplyInputs(key: string, request: WfoApplyRequest): void {
+  const parsed = parseTesterKey(key)
+  if (parsed === undefined) {
+    return
+  }
+  updateTesterInstance(key, (study) => ({ ...study, inputs: { ...request.inputs } }))
+  const updated = layout.panes[parsed.paneIndex]
+  if (updated) {
+    void runPaneStudies(parsed.paneIndex, updated, auth.accessToken)
+  }
+}
+
+/**
+ * The live preview of a running single-window search: each trial
+ * the panel reports is run on the affected instance only, on a
+ * transient pane copy — the layout is never written, so nothing
+ * about a preview persists. Trials arrive faster than a run
+ * completes, so the drain keeps only the newest pending trial
+ * per instance: the chart always converges to the trial being
+ * evaluated now, never to a queue of stale ones.
+ */
+const _previewLatest = new Map<string, Readonly<Record<string, PineInputValue>>>()
+const _previewDraining = new Set<string>()
+
+function onTesterWfoPreviewInputs(
+  key: string,
+  inputs: Readonly<Record<string, PineInputValue>>,
+): void {
+  _previewLatest.set(key, inputs)
+  if (_previewDraining.has(key)) {
+    return
+  }
+  _previewDraining.add(key)
+  void drainOptimizerPreview(key)
+}
+
+async function drainOptimizerPreview(key: string): Promise<void> {
+  try {
+    for (;;) {
+      const inputs = _previewLatest.get(key)
+      if (inputs === undefined) {
+        return
+      }
+      _previewLatest.delete(key)
+      const parsed = parseTesterKey(key)
+      if (parsed === undefined) {
+        continue
+      }
+      const pane = layout.panes[parsed.paneIndex]
+      if (pane === undefined) {
+        continue
+      }
+      const transient: PaneState = {
+        ...pane,
+        studies: studiesOfPane(pane).map((study) =>
+          studyInstanceId(study) === parsed.instanceId
+            ? { ...study, id: parsed.instanceId, inputs: { ...inputs } }
+            : { ...study },
+        ),
+      }
+      await runSinglePaneStudy(parsed.paneIndex, transient, parsed.instanceId, auth.accessToken)
+    }
+  } finally {
+    _previewDraining.delete(key)
+  }
 }
 
 /**
@@ -1448,6 +1537,8 @@ function openAuth(mode: 'sign-in' | 'register'): void {
       @tester-trade-select="onTesterTradeSelect"
       @tester-wfo-config-change="onTesterWfoConfigChange"
       @tester-wfo-result-summary-change="onTesterWfoResultSummaryChange"
+      @tester-wfo-apply-inputs="onTesterWfoApplyInputs"
+      @tester-wfo-preview-inputs="onTesterWfoPreviewInputs"
     />
     <PineEditor v-if="_isDesktop" @applied="onPineRunApplied" />
     <SavePrompt

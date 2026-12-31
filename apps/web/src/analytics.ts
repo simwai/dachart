@@ -21,6 +21,8 @@ export const ANALYTICS_EVENT = {
   jobCancel: 'job_cancel',
   jobPause: 'job_pause',
   jobResume: 'job_resume',
+  optimiserApply: 'optimiser_apply',
+  settingsResetDefaults: 'settings_reset_defaults',
   registerClicked: 'register_clicked',
   shareCreated: 'share_created',
   guestModalShown: 'guest_modal_shown',

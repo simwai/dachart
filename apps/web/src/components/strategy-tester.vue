@@ -33,6 +33,7 @@ import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
+import { type WfoApplyRequest } from '../pine/wfo-apply'
 import { computeStrategyMetrics } from '@dachart/shared/strategy-metrics-helpers.js'
 import { type StrategySideMetrics } from '@dachart/shared/strategy-side-metrics.js'
 import { openPositionPnl } from '@dachart/shared/open-position-pnl.js'
@@ -133,6 +134,13 @@ interface Props {
   wfoConfig?: WfoConfig | undefined
   /** The headline summary of the instance's last WFO result. */
   wfoResultSummary?: WfoResultSummary | undefined
+  /** The tester entry key of this instance, forwarded to the
+   * optimisation panel for its one-job rule and apply/preview
+   * emits. Absent for a standalone entry (nothing to apply to). */
+  instanceKey?: string | undefined
+  /** The instance's stored input overrides, forwarded to the
+   * optimisation panel for its pre-run overwrite warning. */
+  instanceInputs?: Readonly<Record<string, PineInputValue>> | undefined
 }
 
 const props = defineProps<Props>()
@@ -146,6 +154,8 @@ const emit = defineEmits<{
   tradeSelect: [trade: PineTradeView]
   wfoConfigChange: [config: WfoConfig]
   wfoResultSummaryChange: [summary: WfoResultSummary]
+  wfoApplyInputs: [request: WfoApplyRequest]
+  wfoPreviewInputs: [inputs: Readonly<Record<string, PineInputValue>>]
   wfoOpenChange: [open: boolean]
 }>()
 
@@ -1559,12 +1569,15 @@ onUnmounted(destroyEquityChart)
       :properties-overrides="props.testerProperties"
       :symbol-id="props.symbolId"
       :candle-source="props.source"
-      :instance-key="props.activeStrategyKey"
       :heading="props.heading ?? props.result.meta?.title"
       :initial-config="props.wfoConfig"
       :stored-summary="props.wfoResultSummary"
+      :instance-key="props.instanceKey"
+      :current-inputs="props.instanceInputs"
       @config-change="emit('wfoConfigChange', $event)"
       @result-summary="emit('wfoResultSummaryChange', $event)"
+      @apply-inputs="emit('wfoApplyInputs', $event)"
+      @preview-inputs="emit('wfoPreviewInputs', $event)"
       @close="_wfoOpen = false"
     />
     <!-- On the phone the bottom panel itself is the scroll
