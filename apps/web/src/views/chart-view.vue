@@ -3,6 +3,7 @@ import {
   PhArrowsLeftRight,
   PhBell,
   PhBookOpen,
+  PhBooks,
   PhChartLine,
   PhChartLineUp,
   PhChatText,
@@ -883,6 +884,26 @@ function onDrawingHistoryKeydown(event: KeyboardEvent): void {
 onMounted(() => {
   window.addEventListener('keydown', onReplayKeydown)
   window.addEventListener('keydown', onDrawingHistoryKeydown)
+  // A library script page's Add-to-chart hands its script over in
+  // local storage: load it as an editor draft and open the editor, so
+  // the reader lands one Run away from the chart. The hand-off is
+  // consumed once — a later plain visit must not resurrect it.
+  try {
+    const pending = window.localStorage.getItem('dachart.pendingScript')
+    if (pending !== null) {
+      window.localStorage.removeItem('dachart.pendingScript')
+      const parsed = JSON.parse(pending) as { name?: unknown; source?: unknown }
+      if (typeof parsed.source === 'string' && parsed.source !== '') {
+        pine.newDraft(
+          parsed.source,
+          typeof parsed.name === 'string' && parsed.name !== '' ? parsed.name : undefined,
+        )
+        _pineOpen.value = true
+      }
+    }
+  } catch {
+    // A malformed or unavailable hand-off never blocks the chart.
+  }
 })
 
 onUnmounted(() => {
@@ -913,6 +934,11 @@ function openResults(): void {
   _paperOpen.value = false
   _feedbackInboxOpen.value = false
   _resultsOpen.value = true
+}
+
+function openLibrary(): void {
+  const prefix = window.location.pathname.startsWith('/app/') ? '/app' : ''
+  window.location.href = `${prefix}/library`
 }
 
 function openDocs(): void {
@@ -1189,6 +1215,12 @@ function openAuth(mode: 'sign-in' | 'register'): void {
             testid="docs-button-compact"
             @click="openDocs"
           />
+          <AppButton
+            :icon="PhBooks"
+            :label="t('community.title')"
+            testid="library-button-compact"
+            @click="openLibrary"
+          />
           <!-- No settings detour: the language is picked right in
                this menu, and the editor theme lives in the Pine
                editor's own picker. -->
@@ -1248,6 +1280,13 @@ function openAuth(mode: 'sign-in' | 'register'): void {
         :tooltip="t('chart.header.results')"
         testid="results-button"
         @click="openResults"
+      />
+      <AppButton
+        class="shrink-0 max-[1100px]:hidden"
+        :icon="PhBooks"
+        :tooltip="t('community.open')"
+        testid="library-button"
+        @click="openLibrary"
       />
       <AppButton
         class="shrink-0 max-[1100px]:hidden"

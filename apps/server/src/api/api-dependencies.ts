@@ -17,6 +17,7 @@ import { type DrawingService } from '../workspace/drawing-service.js'
 import { type FeedbackService } from '../workspace/feedback-service.js'
 import { type LayoutService } from '../workspace/layout-service.js'
 import { type RoadmapService } from '../workspace/roadmap-service.js'
+import { type CommunityService } from '../workspace/community-service.js'
 import { type ScriptAlertService } from '../workspace/script-alert-service.js'
 import { type ScriptGrantService } from '../workspace/script-grant-service.js'
 import { type ScriptService } from '../workspace/script-service.js'
@@ -49,6 +50,7 @@ export interface ApiDependencies {
   readonly passwordResetService: PasswordResetService
   readonly feedbackService: FeedbackService
   readonly roadmapService: RoadmapService
+  readonly communityService: CommunityService
   readonly dataSourceConnectionService: DataSourceConnectionService
   readonly publicBaseUrl: string | undefined
   readonly jwtSecret: string

@@ -17,4 +17,9 @@ export interface ScriptCatalogueEntry {
    * linked to its library entry (the editor resolves it through this id). */
   readonly scriptId?: string | undefined
   readonly recommendation?: PackRecommendation | undefined
+  /** Community entries only: the publication behind the row, whose
+   * detail carries the source (the feed ships summaries without it). */
+  readonly publicationId?: string | undefined
+  /** Community entries only: the publication's derived boost count. */
+  readonly boosts?: number | undefined
 }

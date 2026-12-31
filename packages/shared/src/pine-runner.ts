@@ -37,7 +37,7 @@ import { type PinePropertyView } from './pine-property-view.js'
 import { type PineRunRequest } from './pine-run-request.js'
 import { type PineRunResult } from './pine-run-result.js'
 import { type PineSeriesView } from './pine-series-view.js'
-import { mergedPineSymbolInfo } from './derive-pine-symbol-info.js'
+import { dollarStableAnchor, mergedPineSymbolInfo } from './derive-pine-symbol-info.js'
 import { type PineTableCellView } from './pine-table-cell-view.js'
 import { type PineTableView } from './pine-table-view.js'
 import { type PineTradeView } from './pine-trade-view.js'
@@ -545,6 +545,32 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
       rate.to,
       rate.samples.map((sample) => ({ ...sample })),
     )
+  }
+  // A stable-quoted chart accounts in the token (USDT), but hosts
+  // supply their rates in the fiat the token stands for (USD): the
+  // engine looks the conversion up under the chart's own currency,
+  // so without this bridge a supplied USD rate would never match a
+  // USDT chart and the conversion would silently not happen. A rate
+  // supplied under the token's own code wins — the bridge only fills
+  // a pair nobody supplied.
+  const chartCurrency = symbolInfo.currency
+  const anchor = chartCurrency !== undefined ? dollarStableAnchor(chartCurrency) : undefined
+  if (chartCurrency !== undefined && anchor !== undefined && chartCurrency !== anchor) {
+    for (const rate of request.hostData?.currencyRates ?? []) {
+      if (rate.from !== anchor) {
+        continue
+      }
+      const supplied = (request.hostData?.currencyRates ?? []).some(
+        (candidate) => candidate.from === chartCurrency && candidate.to === rate.to,
+      )
+      if (!supplied) {
+        session.provideCurrencyRate(
+          chartCurrency,
+          rate.to,
+          rate.samples.map((sample) => ({ ...sample })),
+        )
+      }
+    }
   }
 
   const compiledAttempt = from(() =>
