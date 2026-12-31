@@ -84,6 +84,7 @@ const SOURCE_DISPLAY_NAMES: Readonly<Partial<Record<CandleSource, string>>> = {
   mercado: 'Mercado Bitcoin',
   cex: 'CEX.IO',
   bitbns: 'Bitbns',
+  databento: 'Databento',
 }
 
 export function sourceDisplayName(source: CandleSource): string {

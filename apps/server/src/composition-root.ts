@@ -24,6 +24,8 @@ import {
 import type { Database } from './db/client.js'
 import { BybitAdapter } from './data/bybit-adapter.js'
 import { CandleStore } from './data/candle-store.js'
+import { HttpDatabentoHistoricalClient } from './data/databento-http-client.js'
+import { createDatabentoPlugin } from './data/databento-plugin.js'
 import { CcxtAdapter } from './data/ccxt-adapter.js'
 import { CcxtExchangeRegistry } from './data/ccxt-exchange-registry.js'
 import type { FundingDataSource } from './data/funding-data-source.js'
@@ -120,8 +122,22 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
   child.registerInstance(YAHOO_ADAPTER, yahoo)
   child.registerInstance(CCXT_ADAPTERS, ccxtAdapters)
   child.registerInstance(CCXT_REGISTRY, registry)
+  // DATABENTO PLUGIN REGISTRATION POINT: until the datasource-plugin
+  // branch lands its plugin list, the Databento plugin joins through
+  // the adapter resolver -- the one registration this branch needs.
+  // When the plugin list exists, registration becomes
+  // `createDatabentoPlugin(...)` as one line in that list and this
+  // fallback goes away. The key provider is deliberately unconnected
+  // here: Databento credentials are per-user and arrive with that
+  // branch's credential layer; until then the source stays silent,
+  // exactly as a not-yet-connected bring-your-own-key source must.
+  const databentoPlugin = createDatabentoPlugin({
+    client: new HttpDatabentoHistoricalClient(),
+    apiKeyProvider: async () => undefined,
+    nowMs: Date.now,
+  })
   child.registerInstance(CANDLE_ADAPTER_RESOLVER, (source: CandleSource) =>
-    registry.adapterFor(source),
+    source === 'databento' ? databentoPlugin.adapter : registry.adapterFor(source),
   )
   child.registerInstance(STREAMING_ADAPTER_RESOLVER, (source: CandleSource) =>
     registry.streamingAdapterFor(source),
