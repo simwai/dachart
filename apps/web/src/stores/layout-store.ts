@@ -7,6 +7,7 @@ import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.js'
 import { STOCK_TIMEFRAME, STOCK_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
 import { type SymbolRef } from '@dachart/shared/candle-schemas.js'
 import {
+  dedupeStudies,
   defaultLayoutState,
   defaultPaneState,
   MAX_PANES,
@@ -137,12 +138,25 @@ export const useLayoutStore = defineStore('layout', () => {
    * works with the instance list (ids resolved), so the next save of
    * the layout writes the list shape and the singular field is gone
    * for good. Lossless -- the one legacy study becomes one instance.
+   *
+   * The same pass reconciles exact duplicates: a pane that carries
+   * one configuration twice (the apply flows stacked it before they
+   * learned to refuse) keeps the first instance and drops the later
+   * twins, so the list the layout holds is the set the chart can
+   * actually show -- the dropped twins drew the survivor's output
+   * and nothing of their own. The next save writes the reconciled
+   * list back, so the stored layout converges too.
    */
   function _normalizePane(pane: PaneState): PaneState {
-    if (pane.study === undefined && pane.studies !== undefined) {
+    const resolved = studiesOfPane(pane)
+    const studies = dedupeStudies(resolved)
+    if (
+      pane.study === undefined &&
+      pane.studies !== undefined &&
+      studies.length === resolved.length
+    ) {
       return pane
     }
-    const studies = studiesOfPane(pane)
     return { ...pane, study: undefined, studies: [...studies] }
   }
 

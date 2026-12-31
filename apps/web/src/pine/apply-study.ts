@@ -8,7 +8,13 @@
 // declared defaults. The run feeds on closed candles only, like every
 // other run in the app.
 
-import { MAX_INDICATOR_PANES, panelStudyCount, studiesOfPane } from '@dachart/shared/layout.js'
+import {
+  findIdenticalStudy,
+  LEGACY_STUDY_ID,
+  MAX_INDICATOR_PANES,
+  panelStudyCount,
+  studiesOfPane,
+} from '@dachart/shared/layout.js'
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from '@dachart/shared/pine.js'
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
@@ -61,7 +67,19 @@ export async function applyScriptToPane(
   if (candles.length === 0) {
     return { kind: 'failed' }
   }
-  const instanceId = crypto.randomUUID()
+  // Applying what the pane already carries at the same settings
+  // refreshes that instance instead of stacking a twin: a duplicate
+  // would draw the very same plots over the first one's and (for a
+  // strategy) earn no legend row of its own, so the chart would
+  // keep showing one study while the layout quietly grows. The run
+  // below therefore targets the existing instance's id, and the
+  // append at the end is skipped for it.
+  const identical = findIdenticalStudy(studiesOfPane(pane), {
+    name: script.name,
+    source: script.source,
+    inputs: {},
+  })
+  const instanceId = identical?.id ?? crypto.randomUUID()
   pine.clearCapRefusal()
   pine.setTargetPane(paneIndex)
   pine.markRunInstance(paneIndex, instanceId)
@@ -77,6 +95,16 @@ export async function applyScriptToPane(
     return { kind: 'failed', message: pine.error }
   }
   const overlay = pine.result?.meta?.overlay === true
+  if (identical !== undefined) {
+    const existingId = identical.id ?? LEGACY_STUDY_ID
+    trackAnalyticsEvent(ANALYTICS_EVENT.scriptRun, {
+      kind: pine.result?.meta?.kind === 'strategy' ? 'strategy' : 'indicator',
+    })
+    if (pine.result?.meta?.kind === 'strategy') {
+      useActiveStrategyStore().setPick(layout.activeId, strategyEntryKey(paneIndex, existingId))
+    }
+    return { kind: 'applied', instanceId: existingId }
+  }
   const existing = studiesOfPane(pane)
   if (!overlay && panelStudyCount(existing) >= MAX_INDICATOR_PANES) {
     // The panel cap refuses the study: it is not applied and not

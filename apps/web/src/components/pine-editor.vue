@@ -17,7 +17,12 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { panelStudyCount, studiesOfPane } from '@dachart/shared/layout.js'
+import {
+  findIdenticalStudy,
+  LEGACY_STUDY_ID,
+  panelStudyCount,
+  studiesOfPane,
+} from '@dachart/shared/layout.js'
 import { toPropertyOverrideRecord } from '@dachart/shared/tester-properties.js'
 import {
   MAX_PINE_LOG_ENTRIES,
@@ -436,10 +441,24 @@ async function runNow(switchToChart = false): Promise<void> {
   if (!pane) {
     return
   }
-  // Every run applies as a NEW study instance on the pane (TradingView
-  // stacks studies; nothing is replaced). The instance id is minted
-  // before the run so the result lands under it directly.
-  const instanceId = crypto.randomUUID()
+  // A run applies as a new study instance on the pane -- unless the
+  // pane already carries this exact configuration (same source, same
+  // inputs, same tester properties): then the run refreshes that
+  // instance instead of stacking a twin the chart cannot show (its
+  // plots would land on the first one's, and a strategy twin earns
+  // no legend row of its own). Editing the script or changing an
+  // input makes the configuration differ, and the run stacks as a
+  // genuinely new instance again. The instance id is settled before
+  // the run so the result lands under it directly.
+  const identical = findIdenticalStudy(studiesOfPane(pane), {
+    name: pine.name,
+    source: built.request.source,
+    inputs: { ...built.request.inputs },
+    ...(pine.sessionTesterProperties !== undefined
+      ? { testerProperties: { ...pine.sessionTesterProperties } }
+      : {}),
+  })
+  const instanceId = identical?.id ?? crypto.randomUUID()
   pine.clearCapRefusal()
   pine.setTargetPane(built.paneIndex)
   pine.markRunInstance(built.paneIndex, instanceId)
@@ -454,6 +473,18 @@ async function runNow(switchToChart = false): Promise<void> {
     kind: pine.result?.meta?.kind === 'strategy' ? 'strategy' : 'indicator',
   })
   const overlay = pine.result?.meta?.overlay === true
+  if (identical !== undefined) {
+    if (pine.result?.meta?.kind === 'strategy') {
+      useActiveStrategyStore().setPick(
+        layout.activeId,
+        strategyEntryKey(built.paneIndex, identical.id ?? LEGACY_STUDY_ID),
+      )
+    }
+    if (switchToChart) {
+      emit('applied')
+    }
+    return
+  }
   const existing = studiesOfPane(pane)
   if (!overlay && panelStudyCount(existing) >= MAX_INDICATOR_PANES) {
     // The panel cap refuses the study: it is not applied and not

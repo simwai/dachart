@@ -171,6 +171,77 @@ export function studiesWithoutInstance(
     .map((study) => ({ ...study }))
 }
 
+/**
+ * A canonical rendering of one JSON-shaped value: object keys
+ * sorted, undefined fields dropped. Two configurations that differ
+ * only in key order or in fields left unset render the same key.
+ */
+function stableValueKey(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'undefined'
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => stableValueKey(entry)).join(',')}]`
+  }
+  const entries = Object.entries(value)
+    .filter(([, entryValue]) => entryValue !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return `{${entries
+    .map(([key, entryValue]) => `${JSON.stringify(key)}:${stableValueKey(entryValue)}`)
+    .join(',')}}`
+}
+
+/**
+ * The configuration identity of one instance: what it runs, not
+ * what it is called or how it is displayed. Two instances with the
+ * same identity are the same study applied twice -- same script
+ * source, same input overrides, same tester properties -- and draw
+ * exactly the same output, so the later one is invisible on the
+ * chart: its plots land on the first one's, and (for strategies)
+ * the active-strategy rule gives only one of them a legend row.
+ * The name and the library link are not part of the identity: the
+ * source is the ground truth, and a renamed copy of the same
+ * script at the same settings is still the same configuration.
+ */
+export function studyIdentityKey(study: PaneStudyInstance): string {
+  return stableValueKey([study.source, study.inputs ?? {}, study.testerProperties ?? null])
+}
+
+/**
+ * The first instance in the list that is the candidate's identical
+ * twin (same configuration identity), or undefined when the pane
+ * carries nothing like it yet.
+ */
+export function findIdenticalStudy(
+  studies: readonly PaneStudyInstance[],
+  candidate: PaneStudyInstance,
+): PaneStudyInstance | undefined {
+  const key = studyIdentityKey(candidate)
+  return studies.find((study) => studyIdentityKey(study) === key)
+}
+
+/**
+ * The instance list with exact duplicates removed, first
+ * occurrence kept: an instance whose configuration identity an
+ * earlier entry already carries goes away, while a twin at
+ * different inputs (or different tester properties) is a different
+ * configuration and stays. The input list is returned unchanged
+ * (same reference) when nothing was dropped.
+ */
+export function dedupeStudies(studies: readonly PaneStudyInstance[]): readonly PaneStudyInstance[] {
+  const seen = new Set<string>()
+  const kept: PaneStudyInstance[] = []
+  for (const study of studies) {
+    const key = studyIdentityKey(study)
+    if (seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    kept.push(study)
+  }
+  return kept.length === studies.length ? studies : kept
+}
+
 // Axis settings from the price/time axis menus and the scale-and-
 // lines sheet, persisted per pane with the layout; every field is
 // optional and defaults to the TradingView-style standard (regular
