@@ -13,4 +13,12 @@ export interface PineInputView {
   readonly options?: readonly PineInputValue[]
   readonly tooltip?: string
   readonly group?: string
+  /** Inputs sharing an `inline` name lay out on one row (layout only). */
+  readonly inline?: string
+  /**
+   * `confirm = true` on the declaration: the value is meant to be
+   * confirmed by pointing at the chart — the time input's
+   * click-to-place arms on this flag.
+   */
+  readonly confirm?: boolean
 }

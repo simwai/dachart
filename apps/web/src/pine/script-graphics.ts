@@ -50,7 +50,28 @@ export type GraphicsItem =
       readonly price2: number
       readonly background: string
       readonly border: string
+      readonly borderWidth: number
+      readonly borderStyle: string
       readonly extendLeft: boolean
+      readonly extendRight: boolean
+      /** The box's text; empty draws the bare box. */
+      readonly text: string
+      readonly textColor: string
+      /** Absent means Pine's `auto`: the primitive fits the box. */
+      readonly textSizePx?: number
+      readonly textHAlign: string
+      readonly textVAlign: string
+      readonly textWrap: boolean
+    }
+  | {
+      // The surface between two lines (a `linefill`) or inside a
+      // closed polyline: a polygon through the given anchors in
+      // order. Zone fills are a script class of their own — S/R
+      // Zones' zones are linefills and nothing else — so the polygon
+      // is a first-class item, not a by-product of the line pass.
+      readonly kind: 'zoneFill'
+      readonly points: readonly { readonly time: number; readonly price: number }[]
+      readonly color: string
       readonly extendRight: boolean
     }
   | { readonly kind: 'band'; readonly time: number; readonly color: string }
@@ -138,6 +159,16 @@ export function pineTextSizePx(size: string | undefined): number {
   return LABEL_SIZE_PX[size ?? 'normal'] ?? 10
 }
 
+// Label text keeps a generous cap: the 48-char cut this replaces
+// truncated multi-line dashboard labels mid-word with no sign of the
+// cut. Past the cap the text is shortened with an ellipsis, so the
+// cut stays visible on the label itself.
+const LABEL_TEXT_MAX = 1000
+
+function capLabelText(text: string): string {
+  return text.length > LABEL_TEXT_MAX ? `${text.slice(0, LABEL_TEXT_MAX)}…` : text
+}
+
 /**
  * The top of a Pine drawing label's box, or null when the label must
  * not paint at all. A script label is locked to its anchor:
@@ -223,42 +254,99 @@ export function buildGraphicsItems(
   const items: GraphicsItem[] = []
   const unrendered = new Set<string>()
 
+  // Line geometry by drawing id, resolved before the main pass: a
+  // linefill names its two lines by id, and the fill can only be
+  // built once both lines' anchors are known.
+  interface LineGeometry {
+    readonly time1: number
+    readonly price1: number
+    readonly time2: number
+    readonly price2: number
+    readonly extendRight: boolean
+  }
+  const lineGeometryById = new Map<string, LineGeometry>()
+  for (const drawing of drawings) {
+    if (drawing.kind !== 'line') {
+      continue
+    }
+    const props = drawing.props
+    const xloc = asString(props['xloc'])
+    const x1 = asNumber(props['x1'])
+    const y1 = asNumber(props['y1'])
+    const x2 = asNumber(props['x2'])
+    const y2 = asNumber(props['y2'])
+    const t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined
+    const t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined
+    if (t1 !== undefined && t2 !== undefined && y1 !== undefined && y2 !== undefined) {
+      const extend = asString(props['extend']) ?? 'none'
+      lineGeometryById.set(String(drawing.id), {
+        time1: t1,
+        price1: y1,
+        time2: t2,
+        price2: y2,
+        extendRight: extend === 'right' || extend === 'both',
+      })
+    }
+  }
+
   for (const drawing of drawings) {
     const props = drawing.props
     const xloc = asString(props['xloc'])
     if (drawing.kind === 'line') {
-      const x1 = asNumber(props['x1'])
-      const y1 = asNumber(props['y1'])
-      const x2 = asNumber(props['x2'])
-      const y2 = asNumber(props['y2'])
-      const t1 = x1 !== undefined ? xToSeconds(x1, xloc, candles) : undefined
-      const t2 = x2 !== undefined ? xToSeconds(x2, xloc, candles) : undefined
-      if (t1 !== undefined && t2 !== undefined && y1 !== undefined && y2 !== undefined) {
+      const geometry = lineGeometryById.get(String(drawing.id))
+      if (geometry) {
         const style = asString(props['style']) ?? 'solid'
-        const extend = asString(props['extend']) ?? 'none'
         items.push({
           kind: 'line',
-          time1: t1,
-          price1: y1,
-          time2: t2,
-          price2: y2,
+          ...geometry,
           color: asString(props['color']) ?? DEFAULT_COLOR,
           width: asNumber(props['width']) ?? 1,
           dashed: style.includes('dashed') || style.includes('dotted'),
-          extendRight: extend === 'right' || extend === 'both',
         })
+      }
+    } else if (drawing.kind === 'linefill') {
+      // The fill is the surface between its two lines: the polygon
+      // walks the first line forward and the second line back. A
+      // fill whose lines are not in this drawing set (they fell off
+      // the cap, the fill survived) cannot be resolved and is
+      // reported with the unrendered kinds instead of dropped.
+      const first = lineGeometryById.get(String(props['line1']))
+      const second = lineGeometryById.get(String(props['line2']))
+      if (first && second) {
+        items.push({
+          kind: 'zoneFill',
+          points: [
+            { time: first.time1, price: first.price1 },
+            { time: first.time2, price: first.price2 },
+            { time: second.time2, price: second.price2 },
+            { time: second.time1, price: second.price1 },
+          ],
+          color: asString(props['color']) ?? DEFAULT_COLOR,
+          extendRight: first.extendRight || second.extendRight,
+        })
+      } else {
+        unrendered.add('linefill')
       }
     } else if (drawing.kind === 'label') {
       const x = asNumber(props['x'])
       const y = asNumber(props['y'])
-      const time = x !== undefined ? xToSeconds(x, xloc, candles) : undefined
+      let time = x !== undefined ? xToSeconds(x, xloc, candles) : undefined
+      // Zone scripts park their labels a few bars past the last bar
+      // (S/R Zones: last index + 15), where no candle time exists.
+      // The label belongs to its price, not to that future bar, so
+      // the anchor clamps to the edge bar — the same stand-in the
+      // box branch uses for an extended side's anchor.
+      if (time === undefined && x !== undefined && xloc !== 'bar_time' && candles.length > 0) {
+        const edge = x < 0 ? candles[0] : candles[candles.length - 1]
+        time = edge ? edge.time / 1000 : undefined
+      }
       if (time !== undefined && y !== undefined) {
         const color = asString(props['color']) ?? DEFAULT_COLOR
         items.push({
           kind: 'label',
           time,
           price: y,
-          text: (asString(props['text']) ?? '').slice(0, 48),
+          text: capLabelText(asString(props['text']) ?? ''),
           color,
           textColor: asString(props['textcolor']) ?? readableTextOn(color),
           style: asString(props['style']) ?? 'label_down',
@@ -286,6 +374,7 @@ export function buildGraphicsItems(
         t2 = (candles[candles.length - 1] as PineCandle).time / 1000
       }
       if (t1 !== undefined && t2 !== undefined && y1 !== undefined && y2 !== undefined) {
+        const textSize = asString(props['text_size'])
         items.push({
           kind: 'box',
           time1: t1,
@@ -294,44 +383,83 @@ export function buildGraphicsItems(
           price2: y2,
           background: asString(props['bgcolor']) ?? asString(props['color']) ?? DEFAULT_COLOR,
           border: asString(props['border_color']) ?? DEFAULT_COLOR,
+          borderWidth: asNumber(props['border_width']) ?? 1,
+          borderStyle: asString(props['border_style']) ?? 'solid',
           extendLeft,
           extendRight,
+          text: asString(props['text']) ?? '',
+          textColor: asString(props['text_color']) ?? '#ffffff',
+          ...(textSize !== undefined && textSize !== 'auto'
+            ? { textSizePx: pineTextSizePx(textSize) }
+            : {}),
+          textHAlign: asString(props['text_halign']) ?? 'center',
+          textVAlign: asString(props['text_valign']) ?? 'center',
+          textWrap: asString(props['text_wrap']) === 'enabled',
         })
       }
     } else if (drawing.kind === 'polyline') {
+      // The engine emits chart.point objects ({index, time, price})
+      // and names the style props line_color / line_width; the old
+      // projection read x/y + color/width, matched nothing, and
+      // every polyline rendered zero segments.
       const parsedPoints = polylinePointsSchema.safeParse(props['points'])
       const points = parsedPoints.success ? parsedPoints.data : []
-      const color = asString(props['color']) ?? DEFAULT_COLOR
-      const width = asNumber(props['width']) ?? 1
-      let prev: { time: number; price: number } | undefined
+      const color = asString(props['line_color']) ?? DEFAULT_COLOR
+      const width = asNumber(props['line_width']) ?? 1
+      const style = asString(props['line_style']) ?? 'solid'
+      const dashed = style.includes('dashed') || style.includes('dotted')
+      const resolved: { time: number; price: number }[] = []
       for (const raw of points) {
         const parsedPoint = polylinePointSchema.safeParse(raw)
         if (!parsedPoint.success) {
           continue
         }
         const point = parsedPoint.data
-        const x = asNumber(point['x'])
-        const y = asNumber(point['y'])
+        const price = asNumber(point['price'])
+        const index = asNumber(point['index'])
+        const epochMs = asNumber(point['time'])
+        // The point's own anchor wins: an index anchors through the
+        // polyline's xloc, a bare time is epoch ms already.
         const time =
-          x !== undefined ? xToSeconds(x, asString(point['xloc']) ?? xloc, candles) : undefined
-        if (time === undefined || y === undefined) {
+          index !== undefined
+            ? xToSeconds(index, xloc, candles)
+            : epochMs !== undefined
+              ? epochMs / 1000
+              : undefined
+        if (time === undefined || price === undefined) {
           continue
         }
-        if (prev) {
-          items.push({
-            kind: 'line',
-            time1: prev.time,
-            price1: prev.price,
-            time2: time,
-            price2: y,
-            color,
-            width,
-            dashed: false,
-            extendRight: false,
-          })
-        }
-        prev = { time, price: y }
+        resolved.push({ time, price })
       }
+      const closed = props['closed'] === true
+      const firstPoint = resolved[0]
+      const segments =
+        closed && firstPoint !== undefined && resolved.length > 2
+          ? [...resolved, firstPoint]
+          : resolved
+      for (let i = 1; i < segments.length; i += 1) {
+        const prev = segments[i - 1] as { time: number; price: number }
+        const next = segments[i] as { time: number; price: number }
+        items.push({
+          kind: 'line',
+          time1: prev.time,
+          price1: prev.price,
+          time2: next.time,
+          price2: next.price,
+          color,
+          width,
+          dashed,
+          extendRight: false,
+        })
+      }
+      const fillColor = asString(props['fill_color'])
+      if (closed && fillColor !== undefined && resolved.length > 2) {
+        items.push({ kind: 'zoneFill', points: resolved, color: fillColor, extendRight: false })
+      }
+    } else if (drawing.kind === 'table') {
+      // Tables render through their own surface (pine-tables), not
+      // this primitive; they are not an unrendered kind.
+      continue
     } else {
       unrendered.add(drawing.kind)
     }

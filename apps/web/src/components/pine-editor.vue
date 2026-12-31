@@ -40,6 +40,7 @@ import { editorTargetSnapshot, shouldRerunForTargetChange } from '../pine/editor
 import { MAX_INDICATOR_PANES } from '../pine/build-sub-pane-stack'
 import { PINE_FILE_ACCEPT } from '../pine/open-file'
 import { buildConsoleModel } from '../pine/pine-console'
+import { buildGraphicsItems } from '../pine/script-graphics'
 import { type PineConsoleModel } from '../pine/pine-console-model.js'
 import { strategyEntryKey } from '../pine/active-strategy'
 import { closedRunCandles } from '../pine/replay'
@@ -128,6 +129,23 @@ const _debugOpen = ref(false)
 let _rerunTimer: ReturnType<typeof setTimeout> | undefined
 
 const _result = computed(() => pine.result)
+
+// Drawing kinds the chart renderer cannot paint, computed with the
+// chart's own projection over the run's candles: a kind that cannot
+// render is disclosed here, never silently dropped (the linefill
+// drop was invisible until the 2026-12-31 sweep found it).
+const _unrenderedKinds = computed<readonly string[]>(() => {
+  const result = _result.value
+  if (!result || result.drawings.length === 0) {
+    return []
+  }
+  const built = buildRequest()
+  if (!built) {
+    return []
+  }
+  return buildGraphicsItems(result.drawings, result.fills, result.series, built.request.candles)
+    .unrenderedKinds
+})
 const _errors = computed(() => _result.value?.errors ?? [])
 
 const EMPTY_CONSOLE_MODEL: PineConsoleModel = {
@@ -884,6 +902,13 @@ onUnmounted(() => {
       {{
         t('pine.editor.drawingsCapped', { max: MAX_SCRIPT_DRAWINGS, total: _result.drawingsTotal })
       }}
+    </p>
+    <p
+      v-if="_unrenderedKinds.length > 0"
+      class="text-label text-muted"
+      data-testid="unrendered-kinds"
+    >
+      {{ t('pine.editor.unrenderedKinds', { kinds: _unrenderedKinds.join(', ') }) }}
     </p>
     <footer
       class="flex items-center gap-x-3 gap-y-1 text-caption text-muted max-[1100px]:flex-wrap"

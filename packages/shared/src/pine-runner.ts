@@ -5,6 +5,7 @@
 // thing on every surface.
 import { Session } from 'openpinescript'
 import type {
+  ChartSettings,
   Compiled,
   Drawing,
   EngineError,
@@ -36,6 +37,7 @@ import { type PinePropertyView } from './pine-property-view.js'
 import { type PineRunRequest } from './pine-run-request.js'
 import { type PineRunResult } from './pine-run-result.js'
 import { type PineSeriesView } from './pine-series-view.js'
+import { mergedPineSymbolInfo } from './derive-pine-symbol-info.js'
 import { type PineTableCellView } from './pine-table-cell-view.js'
 import { type PineTableView } from './pine-table-view.js'
 import { type PineTradeView } from './pine-trade-view.js'
@@ -87,6 +89,8 @@ export function toInputView(input: InputView): PineInputView {
     ...(options.length > 0 ? { options } : {}),
     ...(input.tooltip !== undefined ? { tooltip: input.tooltip } : {}),
     ...(input.group !== undefined ? { group: input.group } : {}),
+    ...(input.inline !== undefined ? { inline: input.inline } : {}),
+    ...(input.confirm !== undefined ? { confirm: input.confirm } : {}),
   }
 }
 
@@ -446,7 +450,11 @@ function projectResult(
     // cheapest part of not shipping them.
     series: lean ? [] : result.series.map(toSeriesView),
     fills: lean ? [] : fills,
-    drawings: lean ? [] : result.drawings.slice(0, MAX_SCRIPT_DRAWINGS).map(toDrawingView),
+    // The newest drawings survive the cap, as on TradingView: a
+    // script that floods early bars with boundary lines and draws
+    // its real objects on the last bar (HALDRO's profile boxes, S/R
+    // Zones' labels) must not have the flood crowd the payload out.
+    drawings: lean ? [] : result.drawings.slice(-MAX_SCRIPT_DRAWINGS).map(toDrawingView),
     drawingsTotal: result.drawings.length,
     drawingsCapped: result.drawings.length > MAX_SCRIPT_DRAWINGS,
     // Tables project from the full drawing list, not the capped one:
@@ -505,7 +513,19 @@ function projectResult(
 export function runPineScript(request: PineRunRequest): PineRunResult {
   const startedAt = Date.now()
   const session = new Session()
-  session.setChart({ symbol: request.symbol, timeframe: request.timeframe })
+  // The syminfo host stub: the engine defaults (mintick 0.01, type
+  // 'stock', empty base currency) are wrong by instrument class, so
+  // the facts are derived from the symbol and the run's own tape,
+  // with the host's explicit facts winning field by field.
+  const priceSample = request.candles
+    .slice(-200)
+    .flatMap((candle) => [candle.open, candle.high, candle.low, candle.close])
+  const symbolInfo = mergedPineSymbolInfo(request.symbol, priceSample, request.symbolInfo)
+  session.setChart({
+    symbol: request.symbol,
+    timeframe: request.timeframe,
+    ...(symbolInfo as Partial<ChartSettings>),
+  })
 
   // Host data goes in before compile: the session keeps the
   // securities and rates and re-applies them to every run context,
