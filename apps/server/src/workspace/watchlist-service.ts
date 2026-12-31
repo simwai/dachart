@@ -10,7 +10,7 @@ import { epochSecondsNow, type Database } from '../db/client.js'
 
 import { WatchlistItemEntity } from '../db/watchlist-item-entity.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
 import { type Page } from './page.js'

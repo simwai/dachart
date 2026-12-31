@@ -6,7 +6,7 @@ import { type StockScoreCheckResult } from '@dachart/shared/stock-score-check-re
 
 import { type StockScoreDimensionResult } from '@dachart/shared/stock-score-dimension-result.js'
 
-import { formatNumber } from './i18n'
+import { formatNumber } from '../../i18n'
 
 import { type FormattedCheckNumbers } from './formatted-check-numbers.js'
 

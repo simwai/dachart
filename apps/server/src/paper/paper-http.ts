@@ -9,11 +9,11 @@ import { err, ok, type Result } from 'super-result'
 
 import { verifyAccessToken } from '../auth/token.js'
 
-import { problemFromUnknown } from '../errors.js'
+import { problemFromUnknown } from '../http/errors.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
-import { type ProblemDetails } from '../problem-details.js'
+import { type ProblemDetails } from '../http/problem-details.js'
 
 import { type PaperHttpDependencies } from './paper-http-dependencies.js'
 

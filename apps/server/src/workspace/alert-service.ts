@@ -10,7 +10,7 @@ import { AlertTriggerEntity } from '../db/alert-trigger-entity.js'
 
 import { PriceAlertEntity } from '../db/price-alert-entity.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
 import { type Page } from './page.js'

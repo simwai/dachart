@@ -23,7 +23,7 @@ import { useI18n } from 'vue-i18n'
 import type { Candle } from '@dachart/shared/candle.js'
 import type { ResultTrade } from '@dachart/shared/results.js'
 import { type SeriesPlotView } from '@dachart/shared/series-plot-view.js'
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../chart-theme'
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../utils/chart/chart-theme'
 
 interface Props {
   candles: readonly Candle[]

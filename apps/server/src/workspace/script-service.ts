@@ -17,7 +17,7 @@ import { ScriptEntity } from '../db/script-entity.js'
 
 import { ScriptGrantEntity } from '../db/script-grant-entity.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
 import { type Page } from './page.js'

@@ -15,7 +15,7 @@ import { LayoutShareEntity } from '../db/layout-share-entity.js'
 
 import { ShareSnapshotEntity } from '../db/share-snapshot-entity.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
 import { type Page } from './page.js'

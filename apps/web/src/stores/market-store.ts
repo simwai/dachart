@@ -10,7 +10,7 @@ import type { PaneState } from '@dachart/shared/layout.js'
 import { apiUrl, getJson } from '../api/http-client'
 import { fetchFullHistory } from '../pine/tester-full-history'
 import { type FullHistoryResult } from '../pine/full-history-result.js'
-import { recordTickAt } from '../stream-freshness'
+import { recordTickAt } from '../utils/market/stream-freshness'
 
 export type StreamState = 'idle' | 'connecting' | 'live' | 'closed'
 

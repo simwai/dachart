@@ -1,4 +1,4 @@
-import { formatDate, formatNumber } from './i18n'
+import { formatDate, formatNumber } from '../../i18n'
 
 // Display formatting for the ownership sections. Every string comes
 // from here so the insider list and the holder rows read the same in

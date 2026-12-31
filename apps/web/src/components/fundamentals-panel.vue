@@ -7,10 +7,14 @@ import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
-import { buildFundamentalsRows, fundamentalsApplies, rangePosition } from '../fundamentals'
+import {
+  buildFundamentalsRows,
+  fundamentalsApplies,
+  rangePosition,
+} from '../utils/stocks/fundamentals'
 import OwnershipSections from './ownership-sections.vue'
 import StockScoreBlock from './stock-score-block.vue'
-import { formatIsoMinute } from '../time-format'
+import { formatIsoMinute } from '../utils/format/time-format'
 import { useAuthStore } from '../stores/auth-store'
 import { useFundamentalsStore } from '../stores/fundamentals-store'
 

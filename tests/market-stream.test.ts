@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Candle } from '../packages/shared/src/candle.js'
 import type { PaneState } from '../packages/shared/src/layout.js'
 import { useMarketStore } from '../apps/web/src/stores/market-store.js'
-import { symbolStreamStatus } from '../apps/web/src/stream-freshness.js'
+import { symbolStreamStatus } from '../apps/web/src/utils/market/stream-freshness.js'
 
 type Listener = (event: { data: string }) => void
 

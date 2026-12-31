@@ -26,7 +26,9 @@ declaration per file.
   This is the house research standard as code; the web panel is a
   shell around it.
 - The stock score engine (`src/stock-score.ts`) and the paper
-  trading wire types (`src/paper.ts`).
+  trading wire types (`src/paper.ts`). (Both paths are in
+  `packages/shared/src`; the web app's own stock helpers live in
+  `apps/web/src/utils/stocks/`.)
 - Alert types and limits (`src/alert.ts`, among them
   `MAX_ACTIVE_SCRIPT_ALERTS = 50`).
 
@@ -40,7 +42,7 @@ The Vue 3 application. All Pine execution is client-side.
 - `src/views/`: one view per surface (chart, alerts, results, MCP
   access, paper, share, feedback inbox, login, password reset, and
   the docs view, which renders `user-guide/user-guide.*.md` through
-  `src/docs-render.ts`).
+  `src/utils/docs/docs-render.ts`).
 - `src/components/`: the chart pane, strategy tester, WFO panel,
   Pine editor, replay bar, fundamentals panel and stock score block.
 - `src/stores/`: one Pinia store per domain (layout, market, pine,
@@ -58,6 +60,11 @@ The Vue 3 application. All Pine execution is client-side.
   first sign-in.
 - `src/analytics.ts`: the Umami usage events, one typed module, the
   single source for event names.
+- `src/utils/`: the app's loose helper modules, grouped by domain —
+  `chart/` (scale, theme, screenshot and pane geometry), `format/`
+  (time and alert labels), `stocks/` (fundamentals, stock score,
+  ownership), `stern/`, `market/`, `browser/`, `docs/` and
+  `examples/`. Pure helpers live here, never in components.
 - `src/i18n/locales/{en,de}/`: one file per area; the parity test
   requires both locales to carry identical keys.
 
@@ -95,8 +102,8 @@ the paper service (`src/paper/paper-main.ts`).
   its own service entry point.
 - `src/mail/`: outgoing mail for password resets (SMTP when
   configured, log lines otherwise).
-- `src/http-problem.ts`, `src/problem-details.ts`: the RFC 7807
-  problem shape every route answers errors with, as a value.
+- `src/http/http-problem.ts`, `src/http/problem-details.ts`: the
+  RFC 7807 problem shape every route answers errors with, as a value.
 
 ## 4. Root
 

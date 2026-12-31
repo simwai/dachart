@@ -25,7 +25,7 @@ import type { Drawing } from '@dachart/shared/drawing.js'
 import { type PineCandle } from '@dachart/shared/pine-candle.js'
 import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
 import brandMarkUrl from '../assets/dachart-mark.svg'
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../chart-theme'
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../utils/chart/chart-theme'
 import {
   formatCountdown,
   formatDayTick,
@@ -33,8 +33,8 @@ import {
   formatTimeLabel,
   lastValueVisibility,
   visibleExtremes,
-} from '../chart-scale'
-import { type ResolvedScaleSettings } from '../resolved-scale-settings.js'
+} from '../utils/chart/chart-scale'
+import { type ResolvedScaleSettings } from '../utils/chart/resolved-scale-settings.js'
 import { createDrawingInteraction } from '../drawings/create-drawing-interaction'
 import { i18n, intlLocale } from '../i18n'
 import { PlotSeriesManager } from '../pine/plot-series-manager.js'

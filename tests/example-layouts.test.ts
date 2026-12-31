@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { parseLayoutState, studiesOfPane } from '../packages/shared/src/layout.js'
-import { EXAMPLE_LAYOUTS } from '../apps/web/src/example-layouts'
+import { EXAMPLE_LAYOUTS } from '../apps/web/src/utils/examples/example-layouts'
 import { EMA_50_200_EXAMPLE, SAMPLE_SCRIPTS } from '../apps/web/src/pine/sample-scripts'
 
 describe('EMA 50/200 example script', () => {

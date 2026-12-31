@@ -3,7 +3,7 @@ import { WFO_ENGINE_VERSION, winnerChanges } from '@dachart/shared/wfo.js'
 import { type WfoMetricsSummary } from '@dachart/shared/wfo-metrics-summary.js'
 import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
 import { formatNumber as formatLocaleNumber, i18n } from '../i18n'
-import { formatIsoMinute } from '../time-format'
+import { formatIsoMinute } from '../utils/format/time-format'
 
 // The walk-forward export keeps the two evidence classes apart and
 // carries the full disclosure, because a WF number talked about away

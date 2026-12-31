@@ -12,7 +12,7 @@ import { Hono } from 'hono'
 import { ok } from 'super-result'
 import { describe, expect, it } from 'vitest'
 
-import { problemFromUnknown } from '../apps/server/src/errors.js'
+import { problemFromUnknown } from '../apps/server/src/http/errors.js'
 import { controllers } from '../apps/server/src/api/controllers/index.js'
 import { problemResponse } from '../apps/server/src/api/http-problem.js'
 import { type RouteContext } from '../apps/server/src/api/route-context.js'

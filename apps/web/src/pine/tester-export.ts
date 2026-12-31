@@ -17,7 +17,7 @@ import type { StrategyMetrics } from '@dachart/shared/strategy-metrics.js'
 
 import { formatNumber as formatLocaleNumber, i18n } from '../i18n'
 
-import { formatIsoMinute, pad2 } from '../time-format'
+import { formatIsoMinute, pad2 } from '../utils/format/time-format'
 
 import { type TesterExportContext } from './tester-export-context.js'
 

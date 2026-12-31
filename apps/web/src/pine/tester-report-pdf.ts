@@ -1,7 +1,7 @@
 import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
 import type { StrategyMetrics } from '@dachart/shared/strategy-metrics.js'
 import { formatNumber as formatLocaleNumber, i18n } from '../i18n'
-import { formatIsoMinute } from '../time-format'
+import { formatIsoMinute } from '../utils/format/time-format'
 import { testerDisclosureRows, testerSummaryRows, testerTradeColumns } from './tester-export.js'
 import { type TesterExportContext } from './tester-export-context.js'
 

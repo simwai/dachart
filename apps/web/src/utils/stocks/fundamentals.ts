@@ -1,6 +1,6 @@
 import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
-import { formatDate, formatNumber } from './i18n'
+import { formatDate, formatNumber } from '../../i18n'
 import { type FundamentalsRow } from './fundamentals-row'
 
 // The block exists only for Yahoo-served symbols: a crypto source

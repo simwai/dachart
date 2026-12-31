@@ -11,7 +11,7 @@ import {
 import { CRYPTO_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
 import { SYMBOL_ID_PATTERN } from '@dachart/shared/candle-schemas.js'
 import { type ScriptAlertConditionsResponse } from '@dachart/shared/script-alert-conditions-response.js'
-import { HttpProblem } from '../../http-problem.js'
+import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse, notFoundProblem } from '../http-problem.js'
 import { readPathId } from '../request-readers.js'
 import { type RouteContext } from '../route-context.js'

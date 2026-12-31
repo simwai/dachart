@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import guideDe from '../../../../user-guide/user-guide.de.md?raw'
 import guideEn from '../../../../user-guide/user-guide.en.md?raw'
 import AppButton from '../components/app-button.vue'
-import { renderGuideMarkdown } from '../docs-render'
+import { renderGuideMarkdown } from '../utils/docs/docs-render'
 
 import 'katex/dist/katex.min.css'
 

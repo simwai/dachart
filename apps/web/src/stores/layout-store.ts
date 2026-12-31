@@ -16,12 +16,12 @@ import {
 } from '@dachart/shared/layout.js'
 import { type LayoutState } from '@dachart/shared/layout-state.js'
 import { deleteJson, getJson, postJson, putJson } from '../api/http-client'
-import { resolveScaleSettings } from '../chart-scale'
-import { type ResolvedScaleSettings } from '../resolved-scale-settings.js'
-import { EXAMPLE_LAYOUTS } from '../example-layouts'
+import { resolveScaleSettings } from '../utils/chart/chart-scale'
+import { type ResolvedScaleSettings } from '../utils/chart/resolved-scale-settings.js'
+import { EXAMPLE_LAYOUTS } from '../utils/examples/example-layouts'
 import { isFirstRun, markFirstRunSeen } from '../first-run'
 import { i18n } from '../i18n'
-import type { ExampleLayout } from '../example-layout'
+import type { ExampleLayout } from '../utils/examples/example-layout'
 import {
   deleteGuestLayout,
   guestTimestamp,

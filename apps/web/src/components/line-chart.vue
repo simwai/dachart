@@ -13,7 +13,7 @@ import {
 } from 'lightweight-charts'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../chart-theme'
+import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../utils/chart/chart-theme'
 
 export interface LineChartSeries {
   readonly name: string

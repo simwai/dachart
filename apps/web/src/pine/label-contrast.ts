@@ -1,4 +1,4 @@
-import { CHART_THEME } from '../chart-theme'
+import { CHART_THEME } from '../utils/chart/chart-theme'
 
 // The two candidate inks for text on a coloured tag: the theme's
 // accent ink (the dark tone styles.css sets on its own light accent

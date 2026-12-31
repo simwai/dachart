@@ -46,7 +46,7 @@ import {
   formatScoreValue,
   snowflakeAxes,
   snowflakePolygonPoints,
-} from '../apps/web/src/stock-score.js'
+} from '../apps/web/src/utils/stocks/stock-score.js'
 
 // Captured live from Yahoo on 2026-12-30 through the app's own
 // yahoo-finance2 client (public market data), pruned to the modules

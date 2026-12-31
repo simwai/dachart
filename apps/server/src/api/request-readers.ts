@@ -15,7 +15,7 @@ import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.js'
 import { SYMBOL_ID_PATTERN, type CandleSource } from '@dachart/shared/candle-schemas.js'
 import { parseCandleSource } from '@dachart/shared/candle-helpers.js'
 import { MAX_PANES } from '@dachart/shared/layout.js'
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 import { type PageRequest } from '../workspace/page-request.js'
 import { MAX_SCRIPT_SOURCE_LENGTH } from '../workspace/script-service.js'
 

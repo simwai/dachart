@@ -24,7 +24,7 @@ import { effectivePropertyViews, type TesterProperties } from '@dachart/shared/t
 
 import { epochSecondsNow } from '../db/client.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 import type { PaperDatabase } from './paper-db.js'
 

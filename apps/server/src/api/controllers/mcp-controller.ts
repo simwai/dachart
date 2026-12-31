@@ -15,7 +15,7 @@ import {
   removeIndicatorRequestSchema,
   setPaneSymbolRequestSchema,
 } from '@dachart/shared/results.js'
-import { HttpProblem } from '../../http-problem.js'
+import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse, notFoundProblem } from '../http-problem.js'
 import {
   MAX_DRAWINGS_BODY_BYTES,

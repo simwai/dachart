@@ -37,7 +37,7 @@ import { type McpLayoutDetailView } from '@dachart/shared/mcp-layout-detail-view
 import { type McpLayoutSummaryView } from '@dachart/shared/mcp-layout-summary-view.js'
 import { type McpPaneView } from '@dachart/shared/mcp-pane-view.js'
 import { type McpStudyView } from '@dachart/shared/mcp-study-view.js'
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 import { LayoutService } from '../workspace/layout-service.js'
 import { type LayoutRecord } from '../workspace/layout-record.js'
 import { type Page } from '../workspace/page.js'

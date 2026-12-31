@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import { type PineConsoleEntry } from '../pine/pine-console-entry.js'
 import { type PineConsoleModel } from '../pine/pine-console-model.js'
-import { formatIsoMinute } from '../time-format'
+import { formatIsoMinute } from '../utils/format/time-format'
 
 interface Props {
   model: PineConsoleModel

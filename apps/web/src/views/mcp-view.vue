@@ -17,7 +17,7 @@ import {
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { copyTextToClipboard } from '../clipboard'
+import { copyTextToClipboard } from '../utils/browser/clipboard'
 import AppButton from '../components/app-button.vue'
 import DataSourcesSection from '../components/data-sources-section.vue'
 import { formatDateTime } from '../i18n'
