@@ -316,11 +316,18 @@ export class CommunityService {
       )
     }
     const rows = await this._publications().find({ where: { hidden: 0 } })
+    // Author names are first-class search entities: a publication
+    // matches when its author's name matches, not only when the
+    // script's own text does — searching an author must surface every
+    // script they published (the LuxAlgo lesson: on TradingView,
+    // searching the author finds none of their own scripts).
+    const names = await this._authorNames(rows.map((row) => row.userId))
     const matched = rows.filter(
       (row) =>
         row.title.toLowerCase().includes(needle) ||
         row.description.toLowerCase().includes(needle) ||
-        (row.originalAuthor !== null && row.originalAuthor.toLowerCase().includes(needle)),
+        (row.originalAuthor !== null && row.originalAuthor.toLowerCase().includes(needle)) ||
+        (names.get(row.userId) ?? '').toLowerCase().includes(needle),
     )
     const summaries = await this._summaries(matched, callerId)
     const users = await this._users().find()
@@ -338,6 +345,23 @@ export class CommunityService {
       publications: [...summaries].sort((a, b) => b.boosts - a.boosts || b.id - a.id).slice(0, 30),
       authors: authors.slice(0, 20),
     })
+  }
+
+  /** The public catalogue for the sitemap: every visible
+   * publication and every author with at least one, so external
+   * search engines can land on script and author pages directly. */
+  async sitemapEntries(): Promise<{
+    readonly publications: readonly { readonly id: number; readonly updatedAt: string }[]
+    readonly authors: readonly number[]
+  }> {
+    const rows = await this._publications().find({
+      where: { hidden: 0 },
+      order: { id: 'ASC' },
+    })
+    return {
+      publications: rows.map((row) => ({ id: row.id, updatedAt: row.updatedAt })),
+      authors: [...new Set(rows.map((row) => row.userId))],
+    }
   }
 
   // ----------------------------------------------------------- boosts

@@ -311,6 +311,60 @@ describe('CommunityService', () => {
     expect(empty.ok).toBe(false)
   })
 
+  it('finds every script of an author by the author name alone', async () => {
+    // Neither title contains the author's name: the match has to come
+    // from the author entity, not the script text (the LuxAlgo case —
+    // an author search that finds none of the author's own scripts
+    // is the failure this guards).
+    await publishOk(
+      community,
+      authorId,
+      await seedScript(scripts, authorId, 'Momentum Plain'),
+      'Momentum Plain',
+    )
+    await publishOk(
+      community,
+      authorId,
+      await seedScript(scripts, authorId, 'Volatility Plain'),
+      'Volatility Plain',
+    )
+    const found = await community.search('ada author', readerId)
+    expect(found.ok).toBe(true)
+    if (found.ok) {
+      const titles = found.value.publications.map((entry) => entry.title)
+      expect(titles).toContain('Momentum Plain')
+      expect(titles).toContain('Volatility Plain')
+      expect(found.value.authors.some((author) => author.id === authorId)).toBe(true)
+    }
+  })
+
+  it('finds ports by their attributed original author', async () => {
+    const scriptId = await seedScript(scripts, authorId, 'Ported VP')
+    const published = await community.publish(authorId, {
+      scriptId,
+      title: 'Volume Profile Port',
+      description: 'A port whose text never names its origin.',
+      symbols: ['BINANCE:BTCUSDT'],
+      licenceNote: 'Mozilla Public License 2.0',
+      originalAuthor: 'ChartPrime',
+    })
+    expect(published.ok).toBe(true)
+    const found = await community.search('chartprime', readerId)
+    expect(found.ok).toBe(true)
+    if (found.ok) {
+      expect(found.value.publications.some((entry) => entry.title === 'Volume Profile Port')).toBe(
+        true,
+      )
+    }
+  })
+
+  it('lists the whole public catalogue for the sitemap', async () => {
+    const entries = await community.sitemapEntries()
+    expect(entries.publications.length).toBeGreaterThanOrEqual(5)
+    expect(entries.authors).toContain(authorId)
+    expect(entries.publications.every((entry) => entry.id > 0)).toBe(true)
+  })
+
   it('removes a publication with its boosts and comments', async () => {
     const publication = await publishOk(
       community,

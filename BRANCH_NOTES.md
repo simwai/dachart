@@ -79,3 +79,20 @@ publishing, chat, DMs, video ideas.
   STAGING ONLY in this task; production seeding is the same command
   against the production database when Simon wants the shelf live
   there too.
+
+## Search & external findability (Simon's LuxAlgo requirement, 31 Dec)
+
+- Server search matches author names as first-class entities: a
+  publication matches when its author's display name matches, so an
+  author search returns the profile AND all of their scripts; ports
+  also match by their attributed originalAuthor. Tested both ways.
+- Library search additionally runs the shipped catalogue (built-in
+  examples + free pack) client-side and shows those matches with an
+  open-in-chart action — the internal indicators are in the index,
+  not only community publications. Seeded publications are ordinary
+  publications, so they are covered by the server search as well.
+- Public script/author pages set document.title and meta/og
+  descriptions naming script + author; the API serves a dynamic
+  sitemap at /api/v1/community/sitemap.xml (index, rules, every
+  public script and author), linked from index.html and from
+  apps/web/public/robots.txt. No login wall on any public page.

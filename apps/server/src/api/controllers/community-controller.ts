@@ -403,6 +403,29 @@ export class CommunityController {
     return ok(jsonResponse(200, body))
   }
 
+  @Get('/api/v1/community/sitemap.xml', { auth: 'public' })
+  async sitemapGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
+    void route
+    const entries = await ctx.deps.communityService.sitemapEntries()
+    const host = route.context.req.header('host') ?? 'dachart.investomatico.com'
+    const proto = route.context.req.header('x-forwarded-proto') ?? 'https'
+    const base = `${proto}://${host}/app/library`
+    const urls: string[] = [`<url><loc>${base}</loc></url>`, `<url><loc>${base}/rules</loc></url>`]
+    for (const publication of entries.publications) {
+      const lastmod = new Date(Number(publication.updatedAt) * 1000).toISOString().slice(0, 10)
+      urls.push(
+        `<url><loc>${base}/script/${publication.id}</loc><lastmod>${lastmod}</lastmod></url>`,
+      )
+    }
+    for (const authorId of entries.authors) {
+      urls.push(`<url><loc>${base}/author/${authorId}</loc></url>`)
+    }
+    const xml =
+      `<?xml version="1.0" encoding="UTF-8"?>\n` +
+      `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`
+    return ok(new Response(xml, { status: 200, headers: { 'content-type': 'application/xml' } }))
+  }
+
   @Get('/api/v1/community/follows', { auth: 'user' })
   async followsGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
     const userIdResult = await route.userId()

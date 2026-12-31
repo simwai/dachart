@@ -60,6 +60,7 @@ const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'get', path: '/api/v1/community/publications/:id/comments', auth: 'public' },
   { method: 'get', path: '/api/v1/community/reports', auth: 'user' },
   { method: 'get', path: '/api/v1/community/search', auth: 'public' },
+  { method: 'get', path: '/api/v1/community/sitemap.xml', auth: 'public' },
   { method: 'get', path: '/api/v1/data-sources', auth: 'user' },
   { method: 'get', path: '/api/v1/feedback', auth: 'user' },
   { method: 'get', path: '/api/v1/fundamentals/stock', auth: 'public' },

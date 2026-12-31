@@ -11,6 +11,8 @@ export default {
   scopeAll: 'Alle Skripte',
   scopeFollowing: 'Gefolgt',
   searchPlaceholder: 'Skripte und Autoren suchen',
+  searchShipped: 'Eingebaut & Free Pack',
+  openInChart: 'Im Chart öffnen',
   searchAuthors: 'Autoren',
   noResults: 'Keine Skripte gefunden.',
   emptyFeed: 'Noch nichts veröffentlicht. Das erste öffentliche Skript erscheint hier.',

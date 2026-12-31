@@ -5,6 +5,7 @@
 // scripts and authors.
 import {
   PhBell,
+  PhChartLine,
   PhClock,
   PhGlobe,
   PhMagnifyingGlass,
@@ -24,6 +25,9 @@ import PublishDialog from '../components/publish-dialog.vue'
 import { useAuthStore } from '../stores/auth-store'
 import { useCommunityStore, type LibraryScope, type LibrarySort } from '../stores/community-store'
 import { usePineStore } from '../stores/pine-store'
+import { searchShippedCatalogue } from '../pine/script-catalogue'
+import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.js'
+import { setPageMeta } from '../utils/page-meta'
 
 const { t } = useI18n()
 const community = useCommunityStore()
@@ -32,8 +36,13 @@ const pine = usePineStore()
 
 const _query = ref('')
 const _publishOpen = ref(false)
+const _shippedResults = ref<readonly ScriptCatalogueEntry[]>([])
 
 onMounted(async () => {
+  setPageMeta(
+    'Script Library — DaChart',
+    'Public open-source Pine scripts on DaChart: community publications, curated ports and the free pack, searchable by script and by author.',
+  )
   trackAnalyticsEvent(ANALYTICS_EVENT.libraryOpened)
   await community.loadFeed()
   if (auth.isAuthenticated) {
@@ -46,9 +55,24 @@ async function onSearch(): Promise<void> {
   const query = _query.value.trim()
   if (query === '') {
     community.clearSearch()
+    _shippedResults.value = []
     return
   }
+  _shippedResults.value = searchShippedCatalogue(query)
   await community.search(query)
+}
+
+function onOpenShipped(entry: ScriptCatalogueEntry): void {
+  try {
+    window.localStorage.setItem(
+      'dachart.pendingScript',
+      JSON.stringify({ name: entry.name, source: entry.source }),
+    )
+  } catch {
+    // Storage unavailable: the chart hand-off is a convenience only.
+  }
+  const prefix = window.location.pathname.startsWith('/app/') ? '/app' : ''
+  window.location.href = `${prefix}/`
 }
 
 async function onPublish(body: {
@@ -117,10 +141,32 @@ async function onPublish(body: {
           :publication="publication"
           @boost="(id) => community.toggleBoost(id)"
         />
+        <div v-if="_shippedResults.length > 0" class="flex flex-col gap-1">
+          <h2 class="text-body font-medium text-muted">{{ t('community.searchShipped') }}</h2>
+          <div
+            v-for="entry in _shippedResults"
+            :key="entry.key"
+            class="flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface p-2.5"
+          >
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-body font-medium">{{ entry.title }}</span>
+              <span v-if="entry.author" class="block truncate text-caption text-muted">
+                {{ entry.author }}
+              </span>
+            </span>
+            <AppButton
+              :icon="PhChartLine"
+              :label="t('community.openInChart')"
+              :testid="`shipped-open-${entry.key}`"
+              @click="onOpenShipped(entry)"
+            />
+          </div>
+        </div>
         <p
           v-if="
             community.searchResults.publications.length === 0 &&
-            community.searchResults.authors.length === 0
+            community.searchResults.authors.length === 0 &&
+            _shippedResults.length === 0
           "
           class="text-body text-muted"
         >

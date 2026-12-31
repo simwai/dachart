@@ -11,6 +11,8 @@ export default {
   scopeAll: 'All scripts',
   scopeFollowing: 'Following',
   searchPlaceholder: 'Search scripts and authors',
+  searchShipped: 'Built-in & free pack',
+  openInChart: 'Open in chart',
   searchAuthors: 'Authors',
   noResults: 'No scripts found.',
   emptyFeed: 'Nothing published yet. The first public script will appear here.',

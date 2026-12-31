@@ -27,6 +27,7 @@ import { formatDate } from '../i18n'
 import { useAuthStore } from '../stores/auth-store'
 import { useCommunityStore } from '../stores/community-store'
 import { usePineStore } from '../stores/pine-store'
+import { setPageMeta } from '../utils/page-meta'
 
 interface Props {
   publicationId: string
@@ -58,6 +59,7 @@ onMounted(async () => {
     return
   }
   _updateSource.value = detail.source
+  setPageMeta(`${detail.title} by ${detail.authorName} — DaChart`, detail.description.slice(0, 300))
   await loadPreview()
 })
 

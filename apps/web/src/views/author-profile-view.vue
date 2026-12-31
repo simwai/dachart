@@ -10,6 +10,7 @@ import LibraryShell from '../components/library-shell.vue'
 import PublicationCard from '../components/publication-card.vue'
 import { formatDate } from '../i18n'
 import { useCommunityStore } from '../stores/community-store'
+import { setPageMeta } from '../utils/page-meta'
 
 interface Props {
   authorId: string
@@ -22,6 +23,13 @@ const community = useCommunityStore()
 
 onMounted(async () => {
   await community.loadAuthor(props.authorId)
+  const page = community.authorPage
+  if (page !== undefined) {
+    setPageMeta(
+      `${page.profile.name} — DaChart script author`,
+      `${page.profile.name} published ${page.profile.scriptCount} public scripts on DaChart (${page.profile.totalBoosts} boosts).`,
+    )
+  }
 })
 
 function dateLabel(epochSeconds: string): string {

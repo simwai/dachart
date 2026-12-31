@@ -112,6 +112,18 @@ export function catalogueGroups(
 }
 
 /**
+ * The shipped catalogue on its own — the built-in examples and the
+ * free pack, without the user's scripts and without community
+ * entries. The library search runs this beside the community search
+ * so the internal indicators are findable from the same box: a search
+ * that only covers newly published community scripts would miss the
+ * scripts DaChart itself ships.
+ */
+export function searchShippedCatalogue(query: string): readonly ScriptCatalogueEntry[] {
+  return filterScriptCatalogue(buildScriptCatalogue([]), query)
+}
+
+/**
  * Search matches the title and the author, case-insensitively; an
  * empty (or whitespace-only) query matches everything. Matching the
  * author matters because the pack is browsed by author as much as by
