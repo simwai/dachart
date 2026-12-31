@@ -3,10 +3,11 @@ import { resolveSelectedKey } from "./bottom-panel-sections.js"
 /**
  * The strategies the Strategy Tester may show: the ones the eye in
  * their chart legend left visible. Eye-hiding is the only thing
- * that takes a strategy out of the tester — the pick inside the
- * tester never hides anything anywhere (it did until 2026-12-30,
- * when Simon replaced the tester-driven blending with the legend
- * eye as the single visibility control).
+ * that takes a strategy out of the tester. The pick inside the
+ * tester is the chart's one active strategy (Simon, 2026-12-31):
+ * it never touches candidacy, but the chart's label rendering
+ * answers to it — a candidate that is not the pick draws no labels
+ * (see active-strategy.ts).
  */
 export interface TesterCandidateEntry {
   readonly key: string

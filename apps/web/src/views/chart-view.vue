@@ -37,7 +37,10 @@ import {
   testerDataBounds,
   type TesterRangeSelection,
 } from "@dachart/shared/tester-range.js"
-import { toPropertyOverrideRecord, type TesterProperties } from "@dachart/shared/tester-properties.js"
+import {
+  toPropertyOverrideRecord,
+  type TesterProperties,
+} from "@dachart/shared/tester-properties.js"
 import type { WfoConfig, WfoResultSummary } from "@dachart/shared/wfo.js"
 import {
   gridColumns,
@@ -73,10 +76,12 @@ import McpView from "./mcp-view.vue"
 import ResultsView from "./results-view.vue"
 import { closedRunCandles } from "../pine/replay"
 import { runPaneStudies } from "../pine/run-pane-studies"
+import { resolveTesterCandidateKey } from "../pine/tester-candidates"
 import { collectTableTabs } from "../pine/table-grid"
 import { testerCoverage, testerLoadTargetMs } from "../pine/tester-full-history"
 import { type FullHistoryResult } from "../pine/full-history-result.js"
 import { type TesterCoverage } from "../pine/tester-coverage.js"
+import { useActiveStrategyStore } from "../stores/active-strategy-store"
 import { useAuthStore } from "../stores/auth-store"
 import { useDrawingStore } from "../stores/drawing-store"
 import { useLayoutStore } from "../stores/layout-store"
@@ -89,6 +94,7 @@ import { useWatchlistStore } from "../stores/watchlist-store"
 const { t } = useI18n()
 
 const auth = useAuthStore()
+const activeStrategy = useActiveStrategyStore()
 const layout = useLayoutStore()
 const drawing = useDrawingStore()
 const market = useMarketStore()
@@ -258,6 +264,18 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
   }))
   const entries: BottomPanelEntry[] = [...testers, ...tables]
   return entries
+})
+
+// The layout's one active strategy, resolved from the same entries
+// and the same stored pick the bottom panel's tester resolves from,
+// so the tester and the chart panes can never name different
+// strategies active. The panes receive the key and answer their
+// label rendering to it (see active-strategy.ts).
+const _activeStrategyKey = computed(() => {
+  const testers = _panelEntries.value.filter(
+    (entry): entry is TesterPanelEntry => entry.kind === "tester",
+  )
+  return resolveTesterCandidateKey(testers, activeStrategy.pickFor(layout.activeId))
 })
 
 interface TesterTarget {
@@ -1282,6 +1300,7 @@ function openAuth(mode: "sign-in" | "register"): void {
           :ref="(el) => bindPaneActions(index, el)"
           :index="index"
           :pane="pane"
+          :active-strategy-key="_activeStrategyKey"
           :removable="layout.panes.length > 1"
           :is-fullscreen="_isChartFullscreen"
           @activate="_activePane = index"
