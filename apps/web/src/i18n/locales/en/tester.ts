@@ -345,6 +345,16 @@ export default {
     elapsed: 'Elapsed {time}',
     remaining: 'about {time} left',
     cancelButton: 'Cancel',
+    closeKeepsJob:
+      'Closing this view does not lose the job: its progress is stored on this device and it resumes when you come back.',
+    jobsTitle: 'Jobs on this device',
+    jobRunning: 'running',
+    jobPaused: 'paused',
+    jobCancelling: 'cancelled, finishing',
+    jobBest: 'best {best}',
+    jobResumeButton: 'Resume',
+    jobPauseButton: 'Pause',
+    jobInstanceBusy: 'A job is already active for this strategy. It is listed under Runs.',
     closeCancelsRun: 'Closing this view cancels the run.',
     applyNote:
       'When this run finishes or is cancelled, the best configuration it found is applied to this script’s settings.',
