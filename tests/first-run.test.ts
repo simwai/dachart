@@ -94,10 +94,14 @@ describe('first screen seeding', () => {
 })
 
 describe('save prompt store', () => {
-  it('shows on a guest save, and a dismissal is remembered across stores', () => {
+  it('shows on a guest save, and a dismissal is remembered across stores', async () => {
     const first = useSavePromptStore()
     expect(first.visible).toBe(false)
     first.noteGuestSave()
+    // The prompt's moment resolves through the durable WFO
+    // store check (a detached optimisation job would hold it);
+    // with no job anywhere it shows as soon as that read lands.
+    await vi.advanceTimersByTimeAsync(1)
     expect(first.visible).toBe(true)
     first.dismiss()
     expect(first.visible).toBe(false)
@@ -105,16 +109,19 @@ describe('save prompt store', () => {
     setActivePinia(createPinia())
     const second = useSavePromptStore()
     second.noteGuestSave()
+    await vi.advanceTimersByTimeAsync(1)
     expect(second.visible).toBe(false)
   })
 
-  it('close hides without remembering, so a later save can prompt again', () => {
+  it('close hides without remembering, so a later save can prompt again', async () => {
     const store = useSavePromptStore()
     store.noteGuestSave()
+    await vi.advanceTimersByTimeAsync(1)
     expect(store.visible).toBe(true)
     store.close()
     expect(store.visible).toBe(false)
     store.noteGuestSave()
+    await vi.advanceTimersByTimeAsync(1)
     expect(store.visible).toBe(true)
   })
 })
