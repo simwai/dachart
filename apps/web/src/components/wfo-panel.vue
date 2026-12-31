@@ -547,9 +547,24 @@ const _appliedNote = ref<string | undefined>(undefined)
  * was cut before it could produce a record. */
 const _bestSoFar = ref<WfoScoredCandidate | undefined>(undefined)
 let _activeJob: WfoActiveJob | undefined
+/** Whether the current run's apply has already been emitted:
+ * the settle is shared by the finish and cancel paths, and
+ * whichever of them completes second must not apply twice. */
+let _applySettled = false
 const _stored = ref<readonly WfoRunRecord[]>([])
 let _pool: WfoPool | undefined
 let _cancelFlag: { cancelled: boolean } | undefined
+
+/** The one release of the instance claim, shared by the run's
+ * settle (the finally in startRun) and the unmount path: both
+ * read the same field and clear it, so a second call is a no-op
+ * and neither path can resurrect or strand the claim. */
+function releaseActiveJob(): void {
+  if (_activeJob !== undefined) {
+    releaseWfoJob(_activeJob.jobId)
+    _activeJob = undefined
+  }
+}
 
 /** Whether the instance's settings differ from the script's
  * declared defaults — the setup view warns, before Start, that
@@ -604,6 +619,10 @@ async function testBooleanPair(draft: BoolDraft): Promise<void> {
  * with it so an apply is never an uncounted action.
  */
 function emitApply(request: WfoApplyRequest): void {
+  if (_applySettled) {
+    return
+  }
+  _applySettled = true
   emit('applyInputs', request)
   trackAnalyticsEvent(ANALYTICS_EVENT.optimiserApply, {
     validation: request.validation,
@@ -693,6 +712,7 @@ async function startRun(): Promise<void> {
     _runInfo.value = undefined
     _appliedNote.value = undefined
     _bestSoFar.value = undefined
+    _applySettled = false
     _view.value = 'running'
     _progress.value = undefined
     const poolSize = wfoPoolSize()
@@ -726,7 +746,11 @@ async function startRun(): Promise<void> {
     )
     _pool.terminate()
     _pool = undefined
-    const wasCancelled = _cancelFlag.cancelled
+    // The runner's own cancelled verdict counts beside the flag:
+    // a cancel landing at the finish boundary settles the run as
+    // cancelled from inside the runner, and the settle here must
+    // read that outcome the same way whichever step noticed first.
+    const wasCancelled = _cancelFlag.cancelled || (!result.ok && result.error.kind === 'cancelled')
     if (!result.ok) {
       _setupTab.value = 'new'
       _view.value = 'setup'
@@ -764,10 +788,7 @@ async function startRun(): Promise<void> {
     applyFromRecord(record, wasCancelled ? 'cancelled' : 'finished')
     _view.value = 'results'
   } finally {
-    if (_activeJob !== undefined) {
-      releaseWfoJob(_activeJob.jobId)
-      _activeJob = undefined
-    }
+    releaseActiveJob()
   }
 }
 
@@ -897,10 +918,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   _pool?.terminate()
-  if (_activeJob !== undefined) {
-    releaseWfoJob(_activeJob.jobId)
-    _activeJob = undefined
-  }
+  releaseActiveJob()
 })
 
 // ---------------------------------------------------------------------------

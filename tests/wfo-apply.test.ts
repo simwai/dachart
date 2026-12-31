@@ -238,6 +238,58 @@ describe('best-so-far tracking (apply on cancel)', () => {
     expect(trialsStarted).toBeGreaterThanOrEqual(2)
   }, 120_000)
 
+  it('a cancel landing as the final candidate scores settles with the search best tracked', async () => {
+    // The finish boundary: every candidate has been evaluated and
+    // the cancel lands in the same window — the runner's next step
+    // is the winner re-run, and the pool it would go to is already
+    // terminated. The run must still settle (as an error the
+    // panel's cancel path reads), and the tracked best-so-far must
+    // be exactly the winner a finished run would have applied, so
+    // the cancel applies the search's real best, not a subset's.
+    const config: WfoConfig = { ...baseConfig, validation: 'single-window', search: 'grid' }
+    const plain = await runSingleWindow(
+      fixtureContext(config),
+      new InProcessExecutor(),
+      () => {},
+      neverCancelled,
+    )
+    expect(plain.ok).toBe(true)
+
+    const flag: WfoCancelFlag = { cancelled: false }
+    const executor: WfoExecutor = {
+      async run(request: PineRunRequest): Promise<Result<PineRunResult, Error>> {
+        // Pool-faithful: once the cancel has landed, any run the
+        // runner still issues fails the way a terminated pool's
+        // would — it can never produce the winner re-run's result.
+        if (flag.cancelled) {
+          return err(new Error('pool stopped'))
+        }
+        return ok(runPineScript(request))
+      },
+    }
+    let best: WfoScoredCandidate | undefined
+    let scoredCount = 0
+    const hooks: WfoRunHooks = {
+      onCandidateScored: (_foldIndex, entry) => {
+        best = betterScoredCandidate(best, entry)
+        scoredCount += 1
+        // The grid space holds exactly three candidates (the
+        // exclusion drops the fourth); the cancel lands as the
+        // last of them is scored.
+        if (scoredCount >= 3) {
+          flag.cancelled = true
+        }
+      },
+    }
+    const outcome = await runSingleWindow(fixtureContext(config), executor, () => {}, flag, hooks)
+    expect(outcome.ok).toBe(false)
+    expect(scoredCount).toBe(3)
+    expect(best?.score).toBeDefined()
+    if (plain.ok) {
+      expect(best?.candidate.inputs).toEqual(plain.value.folds[0]?.winnerInputs)
+    }
+  }, 120_000)
+
   it('hooks do not change the search: same evaluations, same winner', async () => {
     const config: WfoConfig = { ...baseConfig, validation: 'single-window', search: 'grid' }
     const plainExecutor = new InProcessExecutor()

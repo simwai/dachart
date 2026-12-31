@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { isReactive, reactive } from 'vue'
 
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
 import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
-import { plainWfoRequest } from '../apps/web/src/pine/wfo-pool.js'
+import { plainWfoRequest, WfoPool } from '../apps/web/src/pine/wfo-pool.js'
 
 function requestWithReactiveCandles(): PineRunRequest {
   const candles = reactive([
@@ -50,5 +50,61 @@ describe('plainWfoRequest', () => {
     delete withoutProperties.properties
     const plain = plainWfoRequest(withoutProperties)
     expect('properties' in plain).toBe(false)
+  })
+})
+
+/** A worker that never answers: every run handed to it stays in
+ * flight until the pool itself settles it. */
+class SilentWorker {
+  static instances: SilentWorker[] = []
+
+  terminated = false
+
+  constructor() {
+    SilentWorker.instances.push(this)
+  }
+
+  addEventListener(): void {}
+
+  postMessage(): void {}
+
+  terminate(): void {
+    this.terminated = true
+  }
+}
+
+describe('WfoPool termination', () => {
+  it('a run handed over after terminate fails instead of queueing forever', async () => {
+    // Regression (2026-12-31): cancelRun terminates the pool, but
+    // the single-window runner issues its winner re-run AFTER the
+    // search loop — at the finish boundary that run landed in a
+    // pool whose workers were already gone, its promise never
+    // settled, and the panel's settle (registry release, applied
+    // note) never ran: the instance stayed locked until a reload.
+    vi.stubGlobal('Worker', SilentWorker)
+    try {
+      const pool = new WfoPool(1)
+      const request = plainWfoRequest(requestWithReactiveCandles())
+      const inFlight = pool.run(request)
+      pool.terminate()
+      // The in-flight run fails on terminate, as before.
+      const inFlightResult = await inFlight
+      expect(inFlightResult.ok).toBe(false)
+      // A run handed over after terminate must fail the same way,
+      // not queue behind workers that no longer exist.
+      const late = pool.run(request)
+      const outcome = await Promise.race([
+        late.then((result) => ({ settled: true as const, result })),
+        new Promise<{ settled: false }>((resolve) =>
+          setTimeout(() => resolve({ settled: false }), 250),
+        ),
+      ])
+      expect(outcome.settled).toBe(true)
+      if (outcome.settled) {
+        expect(outcome.result.ok).toBe(false)
+      }
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
