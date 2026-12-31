@@ -125,6 +125,46 @@ function forEachCallLines(source: string): number[] {
   return lines
 }
 
+/**
+ * The console allowlist (Simon's rule, 2026-12-31): logging goes
+ * through colorino, never raw console calls, so output carries one
+ * format and one level filter. The server imports colorino directly;
+ * the web app reaches it through its logger wrapper, whose plain
+ * fallback delegate is the one place a console call may survive.
+ */
+const CONSOLE_ALLOWLIST: Readonly<Record<string, string>> = {
+  'apps/web/src/logger.ts':
+    'The web logger wrapper: its fallback delegate writes through console until the real colorino instance loads in the browser (and stays in charge where that import cannot run).',
+}
+
+const CONSOLE_METHODS: ReadonlySet<string> = new Set([
+  'log',
+  'info',
+  'warn',
+  'error',
+  'debug',
+  'trace',
+])
+
+function consoleCallLines(source: string): number[] {
+  const parsed = ts.createSourceFile('gate.ts', source, ts.ScriptTarget.Latest, true)
+  const lines: number[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const accessed = node.expression.expression
+      const onConsole =
+        (ts.isIdentifier(accessed) && accessed.text === 'console') ||
+        (ts.isPropertyAccessExpression(accessed) && accessed.name.text === 'console')
+      if (onConsole && CONSOLE_METHODS.has(node.expression.name.text)) {
+        lines.push(parsed.getLineAndCharacterOfPosition(node.getStart()).line + 1)
+      }
+    }
+    node.forEachChild(visit)
+  }
+  visit(parsed)
+  return lines
+}
+
 /** Script sources with the 0-based line each block starts at in its file, so .vue offenders report true file lines. */
 function scriptSourcesWithLineOffsets(path: string): { source: string; lineOffset: number }[] {
   const text = readFileSync(path, 'utf8')
@@ -184,6 +224,32 @@ describe('code idiom gate', () => {
       }
     }
     expect(offenders).toEqual([])
+  })
+
+  it('no raw console.* calls in sources: logging goes through colorino', () => {
+    const offenders: string[] = []
+    for (const path of allSourceFiles()) {
+      const rel = relative(repoRoot, path)
+      if (rel in CONSOLE_ALLOWLIST) {
+        continue
+      }
+      for (const { source, lineOffset } of scriptSourcesWithLineOffsets(path)) {
+        for (const line of consoleCallLines(source)) {
+          offenders.push(`${rel}:${lineOffset + line}`)
+        }
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('the console allowlist names only files that still call console', () => {
+    // Same stale-entry guard as the throw allowlist: when the wrapper
+    // loses its last console call, its entry has to go too.
+    for (const rel of Object.keys(CONSOLE_ALLOWLIST)) {
+      const path = join(repoRoot, rel)
+      const found = scriptSources(path).flatMap((source) => consoleCallLines(source))
+      expect(found.length, `${rel} is allowlisted but no longer calls console`).toBeGreaterThan(0)
+    }
   })
 
   it('the allowlist names only files that still throw', () => {

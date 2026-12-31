@@ -16,6 +16,8 @@ import ccxt from 'ccxt'
 
 import type { Result } from 'super-result'
 
+import { logger } from '../logger.js'
+
 import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
 
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
@@ -223,9 +225,9 @@ export class CcxtExchangeRegistry {
     })
     await Promise.all(workers)
     const stats = this.stats()
-    process.stderr.write(
+    logger.info(
       `dachart exchange catalogues: ${stats.loadedCatalogues}/${stats.knownExchanges} loaded, ` +
-        `${stats.catalogueHits} symbols, ${stats.failedCatalogues} failed\n`,
+        `${stats.catalogueHits} symbols, ${stats.failedCatalogues} failed`,
     )
   }
 
@@ -233,9 +235,7 @@ export class CcxtExchangeRegistry {
     const result = await this._loadCatalogue(exchangeId)
     if (!result.ok) {
       this._failed.add(exchangeId)
-      process.stderr.write(
-        `dachart exchange catalogue failed for ${exchangeId}: ${result.error.message}\n`,
-      )
+      logger.error(`dachart exchange catalogue failed for ${exchangeId}: ${result.error.message}`)
       return
     }
     this._failed.delete(exchangeId)

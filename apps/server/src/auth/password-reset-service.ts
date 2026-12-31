@@ -7,6 +7,7 @@ import { epochSecondsNow, type Database } from '../db/client.js'
 import { PasswordResetTokenEntity } from '../db/password-reset-token-entity.js'
 import { UserEntity } from '../db/user-entity.js'
 import { HttpProblem } from '../http-problem.js'
+import { logger } from '../logger.js'
 import type { Mailer } from '../mail/mailer.js'
 import { generateSecretToken, hashSecretToken } from '../secret-token.js'
 import { FixedWindowRateLimiter } from '../rate-limit.js'
@@ -93,9 +94,7 @@ export class PasswordResetService {
         `If this was not you, ignore this mail -- your password stays unchanged.`,
     })
     if (!sent.ok) {
-      process.stderr.write(
-        `dachart password reset mail failed for user ${user.id}: ${sent.error.message}\n`,
-      )
+      logger.error(`dachart password reset mail failed for user ${user.id}: ${sent.error.message}`)
     }
   }
 

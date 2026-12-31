@@ -1,5 +1,7 @@
 import { from } from 'super-result'
 
+import { logger } from '../logger.js'
+
 import { SCRIPT_ALERT_HISTORY_LIMIT, closedSeries } from '@dachart/shared/alert.js'
 
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
@@ -185,6 +187,6 @@ export class ScriptAlertEvaluator {
   }
 
   private _log(message: string): void {
-    process.stderr.write(`script alert evaluator: ${message}\n`)
+    logger.info(`script alert evaluator: ${message}`)
   }
 }
