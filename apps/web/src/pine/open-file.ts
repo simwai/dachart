@@ -2,17 +2,14 @@ import { err, from, ok, type Result } from "super-result"
 
 import { i18n } from "../i18n"
 
+import { type OpenedPineFile } from "./opened-pine-file"
+
 // A local Pine file is an editor draft, not a library script: it only
 // becomes one when the user saves, so the cap mirrors what a hand-written
 // script needs while keeping a stray binary or log file out of the editor.
 export const MAX_PINE_FILE_BYTES = 512 * 1024
 
 export const PINE_FILE_ACCEPT = ".pine,.txt"
-
-export interface OpenedPineFile {
-  readonly title: string
-  readonly source: string
-}
 
 const MAX_SCRIPT_NAME_LENGTH = 60
 

@@ -1,4 +1,4 @@
-import { timeframeMs } from "./candle.js"
+import { timeframeMs } from "./candle-helpers.js"
 
 import type { EquityPoint, GateVariants, ResultMetrics, ResultTrade } from "./results.js"
 

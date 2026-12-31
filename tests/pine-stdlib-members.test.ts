@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 
 import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
 import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
-import { analyzeScript } from "../apps/server/src/mcp/script-analysis.js"
+import { analyzeScript } from "../apps/server/src/mcp/analyze-script.js"
 import { runPineScript } from "../packages/shared/src/pine-runner.js"
 
 const candles = Array.from({ length: 30 }, (_, index) => ({

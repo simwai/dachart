@@ -3,13 +3,9 @@ import { from } from "super-result"
 import { computed, ref } from "vue"
 
 import { candleSeriesResponseSchema, parseStreamServerMessage } from "@dachart/shared/api-types.js"
-import {
-  parseCandleSource,
-  streamKey,
-  timeframeMs,
-  type Candle,
-  type CandleSource,
-} from "@dachart/shared/candle.js"
+import { parseCandleSource, streamKey, timeframeMs } from "@dachart/shared/candle-helpers.js"
+import { type Candle } from "@dachart/shared/candle.js"
+import { type CandleSource } from "@dachart/shared/candle-schemas.js"
 import type { PaneState } from "@dachart/shared/layout.js"
 import { apiUrl, getJson } from "../api/http-client"
 import { fetchFullHistory } from "../pine/tester-full-history"

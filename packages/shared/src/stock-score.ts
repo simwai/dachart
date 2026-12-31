@@ -8,6 +8,7 @@
 // the simplified DCF stands beside the score with its assumptions in
 // a named config object -- it is never counted into the total and
 // never called a fair value.
+
 import type {
   AnalystConsensusLabel,
   StockScoreDimensionKey,
@@ -19,6 +20,7 @@ import { type StockScoreCheckResult } from "./stock-score-check-result.js"
 import { type StockScoreDimensionResult } from "./stock-score-dimension-result.js"
 import { type StockScoreInputs } from "./stock-score-inputs.js"
 import { type StockScoreResult } from "./stock-score-result.js"
+import { type StockScoreComputation } from "./stock-score-computation.js"
 
 /** The opinion count below which the consensus is too thin to show. */
 export const ANALYST_MIN_OPINIONS = 5
@@ -432,12 +434,6 @@ function computeModelValue(inputs: StockScoreInputs): ModelValueResult | null {
     valuePerShare,
     difference: price !== null && price > 0 ? valuePerShare / price - 1 : null,
   }
-}
-
-export interface StockScoreComputation {
-  readonly score: StockScoreResult | null
-  readonly analyst: AnalystConsensusResult | null
-  readonly modelValue: ModelValueResult | null
 }
 
 export function computeStockScore(inputs: StockScoreInputs): StockScoreComputation {

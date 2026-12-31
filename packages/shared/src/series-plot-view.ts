@@ -1,4 +1,4 @@
-import { type candleSourceSchema } from "./candle.js"
+import { type candleSourceSchema } from "./candle-schemas.js"
 import {
   type SeriesPlacement,
   type SeriesLine,

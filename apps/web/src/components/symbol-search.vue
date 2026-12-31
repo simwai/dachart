@@ -4,7 +4,7 @@ import { nextTick, onMounted, ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
 
 import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import { sourceDisplayName } from "@dachart/shared/candle.js"
+import { sourceDisplayName } from "@dachart/shared/candle-helpers.js"
 import { useSymbolSearch } from "../composables/use-symbol-search"
 import { useAuthStore } from "../stores/auth-store"
 import AppButton from "./app-button.vue"

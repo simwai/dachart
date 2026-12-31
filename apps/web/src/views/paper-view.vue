@@ -15,7 +15,8 @@ import {
 import { computed, onMounted, onUnmounted, ref } from "vue"
 import { useI18n } from "vue-i18n"
 
-import { FUNDING_SOURCES, type CandleSource } from "@dachart/shared/candle.js"
+import { FUNDING_SOURCES } from "@dachart/shared/candle-helpers.js"
+import { type CandleSource } from "@dachart/shared/candle-schemas.js"
 import { PAPER_TIMEFRAMES, type PaperInstanceView } from "@dachart/shared/paper.js"
 import AppButton from "../components/app-button.vue"
 import { formatDateTime, formatNumber } from "../i18n"

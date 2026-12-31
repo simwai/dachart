@@ -8,7 +8,7 @@ import {
   closedSeries,
 } from "@dachart/shared/alert.js"
 
-import { timeframeMs } from "@dachart/shared/candle.js"
+import { timeframeMs } from "@dachart/shared/candle-helpers.js"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
 

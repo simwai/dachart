@@ -5,9 +5,9 @@
 // continues where it stopped on the next sign-in instead of creating
 // duplicates. Only when everything is across are the local copies
 // cleared -- until then the browser stays the source of truth.
+
 import { from } from "super-result"
 import { z } from "zod"
-
 import {
   drawingsResponseSchema,
   layoutViewSchema,
@@ -18,16 +18,14 @@ import {
 } from "@dachart/shared/api-types.js"
 import { type SaveDrawingsRequest } from "@dachart/shared/save-drawings-request.js"
 import { type SaveLayoutRequest } from "@dachart/shared/save-layout-request.js"
-import type { LayoutState } from "@dachart/shared/layout.js"
+import type { LayoutState } from "@dachart/shared/layout-state.js"
 import { getJson, postJson, putJson } from "../api/http-client"
-import { clearGuestWorkspace, guestWorkspaceHasWork, loadGuestWorkspace } from "./guest-workspace"
-
-export interface GuestImportProgress {
-  readonly scriptIds: Readonly<Record<string, string>>
-  readonly layoutIds: Readonly<Record<string, string>>
-  readonly drawingsLayoutIds: readonly string[]
-  readonly watchlistImported: boolean
-}
+import {
+  clearGuestWorkspace,
+  guestWorkspaceHasWork,
+  loadGuestWorkspace,
+} from "./guest-workspace-helpers"
+import { type GuestImportProgress } from "./guest-import-progress"
 
 const PROGRESS_KEY = "dachart.guest.import.v1"
 

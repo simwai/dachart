@@ -31,8 +31,8 @@ import { type VisibleTimeRange } from "../pine/visible-time-range.js"
 import { type GraphicsItem } from "../pine/script-graphics"
 import { type GraphicsStore } from "../pine/graphics-store.js"
 import { ScriptGraphicsPrimitive } from "../pine/script-graphics-primitive"
-import type { SeriesScaleAssignment } from "../pine/series-scale"
-import type { StudyLegendValue } from "../pine/study-legend"
+import type { SeriesScaleAssignment } from "../pine/series-scale-assignment"
+import type { StudyLegendValue } from "../pine/study-legend-value"
 
 interface Props {
   series: readonly PineSeriesView[]

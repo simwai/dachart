@@ -1,6 +1,7 @@
 import { type StockFundamentalsResponse } from "@dachart/shared/stock-fundamentals-response.js"
-import type { CandleSource } from "@dachart/shared/candle.js"
+import type { CandleSource } from "@dachart/shared/candle-schemas.js"
 import { formatDate, formatNumber } from "./i18n"
+import { type FundamentalsRow } from "./fundamentals-row"
 
 // The block exists only for Yahoo-served symbols: a crypto source
 // has no fundamentals to show, and rendering an empty card would
@@ -11,12 +12,6 @@ export function fundamentalsApplies(source: CandleSource | undefined): boolean {
 
 export type FundamentalsRowKey =
   "marketCap" | "trailingPe" | "epsTtm" | "dividendYield" | "range52Week" | "nextEarnings"
-
-export interface FundamentalsRow {
-  readonly key: FundamentalsRowKey
-  /** The formatted value, or undefined when the source named none (the row renders a dash). */
-  readonly value: string | undefined
-}
 
 function twoDecimals(value: number): string {
   return formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })

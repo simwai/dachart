@@ -10,7 +10,7 @@ import { type WfoCancelFlag } from "../apps/web/src/pine/wfo-cancel-flag.js"
 import { type WfoExecutor } from "../apps/web/src/pine/wfo-executor.js"
 import { type WfoRunContext } from "../apps/web/src/pine/wfo-run-context.js"
 import { type WfoConfig } from "../packages/shared/src/wfo.js"
-import { resolveWfoAxes } from "../packages/shared/src/wfo-axes.js"
+import { resolveWfoAxes } from "../packages/shared/src/wfo-axes-helpers.js"
 
 // Same fixture as wfo-run.test.ts (EMA cross, 400 daily bars): the
 // space fast {9, 21} × slow {21, 34} with fast >= slow excluded

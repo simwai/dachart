@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { defaultLayoutState, type LayoutState } from "../packages/shared/src/layout.js"
-import { importGuestWorkspace, remapLayoutScriptIds } from "../apps/web/src/guest/guest-migration.js"
+import { defaultLayoutState } from "../packages/shared/src/layout.js"
+import { type LayoutState } from "../packages/shared/src/layout-state.js"
+import {
+  importGuestWorkspace,
+  remapLayoutScriptIds,
+} from "../apps/web/src/guest/guest-migration.js"
 import {
   loadGuestWorkspace,
   saveGuestWorkspace,
-  type GuestWorkspace,
-} from "../apps/web/src/guest/guest-workspace.js"
+} from "../apps/web/src/guest/guest-workspace-helpers.js"
+import { type GuestWorkspace } from "../apps/web/src/guest/guest-workspace.js"
 
 class FakeStorage {
   private _map = new Map<string, string>()

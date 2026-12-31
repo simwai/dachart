@@ -2,7 +2,9 @@ import { from, type Result } from "super-result"
 
 import { closedSeries } from "@dachart/shared/alert.js"
 
-import { timeframeMs, type Candle, type CandleSource } from "@dachart/shared/candle.js"
+import { timeframeMs } from "@dachart/shared/candle-helpers.js"
+import { type Candle } from "@dachart/shared/candle.js"
+import { type CandleSource } from "@dachart/shared/candle-schemas.js"
 
 import type { PineInputValue } from "@dachart/shared/pine.js"
 import { type PineRunResult } from "@dachart/shared/pine-run-result.js"

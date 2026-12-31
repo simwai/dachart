@@ -21,10 +21,10 @@ import {
   panelStudyCount,
   studiesOfPane,
   studiesWithoutInstance,
-  type LayoutState,
   type PaneState,
   type PaneStudyInstance,
 } from "@dachart/shared/layout.js"
+import { type LayoutState } from "@dachart/shared/layout-state.js"
 import type {
   AddIndicatorRequest,
   CreateMcpLayoutRequest,
@@ -43,7 +43,8 @@ import { type Page } from "../workspace/page.js"
 import { type PageRequest } from "../workspace/page-request.js"
 import type { ScriptService } from "../workspace/script-service.js"
 import { type ScriptRecord } from "../workspace/script-record.js"
-import { analyzeScript, type ScriptAnalysis } from "./script-analysis.js"
+import { analyzeScript } from "./analyze-script.js"
+import { type ScriptAnalysis } from "./script-analysis.js"
 
 export class LayoutManagementService {
   private readonly _layouts: LayoutService

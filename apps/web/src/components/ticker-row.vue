@@ -14,7 +14,7 @@ import { ref } from "vue"
 import { useI18n } from "vue-i18n"
 
 import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import { sourceDisplayName } from "@dachart/shared/candle.js"
+import { sourceDisplayName } from "@dachart/shared/candle-helpers.js"
 import { MAX_PANES } from "@dachart/shared/layout.js"
 import { useLayoutStore } from "../stores/layout-store"
 import { activeIndexAfterRemove } from "../ticker-row"

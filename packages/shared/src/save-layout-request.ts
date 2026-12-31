@@ -1,4 +1,4 @@
-import { type LayoutState } from "./layout.js"
+import { type LayoutState } from "./layout-state.js"
 
 // The public type keeps the readonly layout state (see LayoutState); the
 // schema output is assignable to it, and the API reader is type-checked

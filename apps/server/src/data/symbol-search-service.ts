@@ -4,7 +4,7 @@
 import { err, from, ok, type Result } from "super-result"
 
 import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
-import type { CandleSource } from "@dachart/shared/candle.js"
+import type { CandleSource } from "@dachart/shared/candle-schemas.js"
 import { withTimeout } from "./async-helpers.js"
 import type { CcxtExchangeRegistry } from "./ccxt-exchange-registry.js"
 import type { MarketDataAdapter } from "./market-data-adapter.js"

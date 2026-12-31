@@ -1,13 +1,7 @@
-import { computed, onMounted, onUnmounted, ref, type ComputedRef, type Ref } from "vue"
+import { computed, onMounted, onUnmounted, ref } from "vue"
+import { type LayoutModeState } from "./layout-mode-state"
 
 export type LayoutMode = "phone" | "compact" | "desktop"
-
-export interface LayoutModeState {
-  readonly mode: Ref<LayoutMode>
-  readonly isPhone: ComputedRef<boolean>
-  readonly isCompact: ComputedRef<boolean>
-  readonly isDesktop: ComputedRef<boolean>
-}
 
 const PHONE_QUERY = "(max-width: 768px)"
 const COMPACT_QUERY = "(max-width: 1100px)"

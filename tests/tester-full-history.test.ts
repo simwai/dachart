@@ -4,7 +4,7 @@ import type { Candle } from "../packages/shared/src/candle.js"
 import { PINE_PROTOCOL_VERSION } from "../packages/shared/src/pine.js"
 import { type PineCandle } from "../packages/shared/src/pine-candle.js"
 import { runPineScript } from "../packages/shared/src/pine-runner.js"
-import { computeStrategyMetrics } from "../packages/shared/src/strategy-metrics.js"
+import { computeStrategyMetrics } from "../packages/shared/src/strategy-metrics-helpers.js"
 import {
   fetchFullHistory,
   testerCoverage,

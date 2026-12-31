@@ -1,11 +1,11 @@
 import type { Context } from "hono"
 import { err, ok, type Result } from "super-result"
-
 import { REFRESH_TOKEN_TTL_SECONDS } from "../auth/refresh-token.js"
 import { verifyAccessToken } from "../auth/token.js"
 import { HttpProblem } from "../http-problem.js"
 import { isApiToken } from "../mcp/api-token.js"
 import { type ApiDependencies } from "./api-dependencies.js"
+import { type CallerIdentity } from "./caller-identity.js"
 
 // The refresh cookie is scoped to the auth routes: it rides along only
 // where it is used, never on data requests.
@@ -92,12 +92,6 @@ export async function requireUserId(
     return err(new HttpProblem(401, "Invalid Token", "The access token is invalid or expired."))
   }
   return ok(verified.value)
-}
-
-export interface CallerIdentity {
-  readonly userId: number
-  /** True when the caller authenticated with an MCP API token, not a session. */
-  readonly viaApiToken: boolean
 }
 
 // Read and MCP write routes accept either credential: the browser's

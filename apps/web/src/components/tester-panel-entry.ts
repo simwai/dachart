@@ -1,4 +1,4 @@
-import type { CandleSource } from "@dachart/shared/candle.js"
+import type { CandleSource } from "@dachart/shared/candle-schemas.js"
 import { type PineCandle } from "@dachart/shared/pine-candle.js"
 import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
 import type { TesterProperties } from "@dachart/shared/tester-properties.js"

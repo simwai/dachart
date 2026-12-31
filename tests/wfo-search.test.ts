@@ -7,15 +7,19 @@ import {
   type WfoDimension,
 } from "../packages/shared/src/wfo.js"
 import { type WfoRunRecord } from "../packages/shared/src/wfo-run-record.js"
-import { createSeededRng } from "../packages/shared/src/wfo-rng.js"
+import { createSeededRng } from "../packages/shared/src/create-seeded-rng.js"
 import { createWfoSearcher } from "../packages/shared/src/wfo-search.js"
 import { type WfoSearcher } from "../packages/shared/src/wfo-searcher.js"
 import {
   encodeSearchCandidate,
   searchCandidateKey,
-  type WfoSearchSpace,
-} from "../packages/shared/src/wfo-search-space.js"
-import { axesForPreset, presetForAxes, resolveWfoAxes } from "../packages/shared/src/wfo-axes.js"
+} from "../packages/shared/src/wfo-search-space-helpers.js"
+import { type WfoSearchSpace } from "../packages/shared/src/wfo-search-space.js"
+import {
+  axesForPreset,
+  presetForAxes,
+  resolveWfoAxes,
+} from "../packages/shared/src/wfo-axes-helpers.js"
 import { auditSearchSpace } from "../packages/shared/src/wfo-search-audit.js"
 
 function numericSpace(xValues: number[], yValues: number[]): WfoSearchSpace {

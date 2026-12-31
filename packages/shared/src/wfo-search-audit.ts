@@ -7,7 +7,7 @@ import {
 
 import { type WfoSpaceAudit } from "./wfo-space-audit.js"
 
-import { resolveWfoAxes } from "./wfo-axes.js"
+import { resolveWfoAxes } from "./wfo-axes-helpers.js"
 
 /**
  * The audit for a sampled search. auditSpace prices a run at the

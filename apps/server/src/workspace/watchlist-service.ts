@@ -2,7 +2,7 @@ import { err, ok, type Result } from "super-result"
 
 import { MoreThan, type FindOptionsWhere, type Repository } from "typeorm"
 
-import type { SymbolRef } from "@dachart/shared/candle.js"
+import type { SymbolRef } from "@dachart/shared/candle-schemas.js"
 
 import { epochSecondsNow, type Database } from "../db/client.js"
 

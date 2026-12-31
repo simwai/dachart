@@ -6,8 +6,11 @@
 
 import { beforeAll, describe, expect, it } from "vitest"
 
-import type { LayoutState } from "../packages/shared/src/layout.js"
-import { resolveShareBaseUrl, type PublishShareSnapshotRequest } from "../packages/shared/src/share.js"
+import type { LayoutState } from "../packages/shared/src/layout-state.js"
+import {
+  resolveShareBaseUrl,
+  type PublishShareSnapshotRequest,
+} from "../packages/shared/src/share.js"
 import {
   createDatabase,
   epochSecondsNow,

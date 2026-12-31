@@ -6,8 +6,8 @@ import {
   STOCK_TIMEFRAMES,
   timeframeMenuEntries,
   timeframeMs,
-  type Candle,
-} from "../packages/shared/src/candle.js"
+} from "../packages/shared/src/candle-helpers.js"
+import { type Candle } from "../packages/shared/src/candle.js"
 import { toPineTimeframe } from "../packages/shared/src/pine.js"
 import { undeclaredTimeframeError } from "../apps/server/src/data/ccxt-adapter.js"
 import type { Exchange } from "ccxt"

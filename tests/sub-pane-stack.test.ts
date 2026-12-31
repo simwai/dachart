@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import { MAX_INDICATOR_PANES, buildSubPaneStack } from "../apps/web/src/pine/sub-pane-stack.js"
+import {
+  MAX_INDICATOR_PANES,
+  buildSubPaneStack,
+} from "../apps/web/src/pine/build-sub-pane-stack.js"
 
 describe("buildSubPaneStack", () => {
   it("admits an empty stack", () => {

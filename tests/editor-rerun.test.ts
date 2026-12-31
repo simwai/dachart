@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 import {
   editorTargetSnapshot,
   shouldRerunForTargetChange,
-  type EditorTargetSnapshot,
 } from "../apps/web/src/pine/editor-rerun.js"
+import { type EditorTargetSnapshot } from "../apps/web/src/pine/editor-target-snapshot.js"
 
 const ETH = { source: "bybit", symbolId: "ETHUSDT", timeframe: "1m" }
 const AAPL = { source: "yahoo", symbolId: "AAPL", timeframe: "1d" }

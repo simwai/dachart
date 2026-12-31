@@ -1,6 +1,6 @@
 import { err, ok } from "super-result"
 
-import { parseCandleSource } from "@dachart/shared/candle.js"
+import { parseCandleSource } from "@dachart/shared/candle-helpers.js"
 import { type CandleSeriesResponse } from "@dachart/shared/candle-series-response.js"
 import { shareTokenSchema } from "@dachart/shared/share.js"
 import { HttpProblem } from "../../http-problem.js"

@@ -5,7 +5,7 @@
 // without them is not comparable to any other number in this workspace.
 import { z } from "zod"
 
-import { candleSourceSchema, SYMBOL_ID_PATTERN } from "./candle.js"
+import { candleSourceSchema, SYMBOL_ID_PATTERN } from "./candle-schemas.js"
 
 import { drawingSchema, type Drawing } from "./drawing.js"
 

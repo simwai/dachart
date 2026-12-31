@@ -1,4 +1,5 @@
-import { type CandleSource, type Candle } from "@dachart/shared/candle.js"
+import { type CandleSource } from "@dachart/shared/candle-schemas.js"
+import { type Candle } from "@dachart/shared/candle.js"
 import { type Result } from "super-result"
 
 /** The slice of the candle store the host-data service reads through. */

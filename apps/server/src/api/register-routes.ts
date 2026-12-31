@@ -2,13 +2,8 @@ import type { Context, Hono } from "hono"
 import type { Result } from "super-result"
 
 import { type HttpProblem } from "../http-problem.js"
-import {
-  clientKey,
-  optionalUserId,
-  requireCaller,
-  requireUserId,
-  type CallerIdentity,
-} from "./auth-guards.js"
+import { clientKey, optionalUserId, requireCaller, requireUserId } from "./auth-guards.js"
+import { type CallerIdentity } from "./caller-identity.js"
 import { resultResponse } from "./http-problem.js"
 import { MAX_BODY_BYTES, readJsonBody, readPageRequest, readPathId } from "./request-readers.js"
 import type { RouteContext } from "./route-context.js"

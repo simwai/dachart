@@ -4,28 +4,29 @@ import { computed, ref } from "vue"
 import { layoutListResponseSchema, layoutViewSchema } from "@dachart/shared/api-types.js"
 import { type LayoutView } from "@dachart/shared/layout-view.js"
 import { type SaveLayoutRequest } from "@dachart/shared/save-layout-request.js"
-import { STOCK_TIMEFRAME, STOCK_TIMEFRAMES, type SymbolRef } from "@dachart/shared/candle.js"
+import { STOCK_TIMEFRAME, STOCK_TIMEFRAMES } from "@dachart/shared/candle-helpers.js"
+import { type SymbolRef } from "@dachart/shared/candle-schemas.js"
 import {
   defaultLayoutState,
   defaultPaneState,
   MAX_PANES,
   studiesOfPane,
-  type LayoutState,
   type PaneScale,
   type PaneState,
 } from "@dachart/shared/layout.js"
+import { type LayoutState } from "@dachart/shared/layout-state.js"
 import { deleteJson, getJson, postJson, putJson } from "../api/http-client"
 import { resolveScaleSettings } from "../chart-scale"
 import { type ResolvedScaleSettings } from "../resolved-scale-settings.js"
 import { i18n } from "../i18n"
-import type { ExampleLayout } from "../example-layouts"
+import type { ExampleLayout } from "../example-layout"
 import {
   deleteGuestLayout,
   guestTimestamp,
   loadGuestWorkspace,
   newGuestId,
   upsertGuestLayout,
-} from "../guest/guest-workspace"
+} from "../guest/guest-workspace-helpers"
 
 export type SaveState = "idle" | "saving" | "saved" | "error"
 

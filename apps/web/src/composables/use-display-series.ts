@@ -1,25 +1,22 @@
-import { computed, ref, watch, type ComputedRef, type Ref } from "vue"
+import { computed, ref, watch, type Ref } from "vue"
 
 import type { Candle } from "@dachart/shared/candle.js"
+
 import type { PaneState } from "@dachart/shared/layout.js"
-import { useMarketStore, type SeriesLoadState } from "../stores/market-store.js"
+
+import { useMarketStore } from "../stores/market-store.js"
+
 import { useReplayStore } from "../stores/replay-store.js"
+
 import type { HoverBar } from "../components/candle-chart.vue"
+
 import { truncateCandles } from "../pine/replay.js"
+
 import { toHeikinAshi } from "@dachart/shared/heikin-ashi.js"
+
 import { buildRenkoBricks, defaultRenkoBoxSize } from "@dachart/shared/renko.js"
 
-export interface DisplaySeries {
-  readonly raw: ComputedRef<readonly Candle[]>
-  readonly rawLive: ComputedRef<Candle | undefined>
-  readonly renkoBox: ComputedRef<number>
-  readonly renkoBoxDraft: Ref<string>
-  readonly renkoBoxFocused: Ref<boolean>
-  readonly display: ComputedRef<readonly Candle[]>
-  readonly displayLive: ComputedRef<Candle | undefined>
-  readonly seriesLoadState: ComputedRef<SeriesLoadState>
-  readonly windowBar: ComputedRef<HoverBar | undefined>
-}
+import { type DisplaySeries } from "./display-series"
 
 export function useDisplaySeries(options: {
   pane: () => PaneState

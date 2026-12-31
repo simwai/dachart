@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { checkSanity, timeframeMs, type Candle } from "../packages/shared/src/candle.js"
+import { checkSanity, timeframeMs } from "../packages/shared/src/candle-helpers.js"
+import { type Candle } from "../packages/shared/src/candle.js"
 
 function candle(timeMs: number, close: number): Candle {
   return {

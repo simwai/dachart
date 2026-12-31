@@ -11,7 +11,7 @@ import { useI18n } from "vue-i18n"
 import { PhCaretDown } from "@phosphor-icons/vue"
 
 import { type StockScoreDimensionResult } from "@dachart/shared/stock-score-dimension-result.js"
-import type { CandleSource } from "@dachart/shared/candle.js"
+import type { CandleSource } from "@dachart/shared/candle-schemas.js"
 import { MODEL_VALUE_ASSUMPTIONS } from "@dachart/shared/stock-score.js"
 import { fundamentalsApplies } from "../fundamentals"
 import { dimensionFill, formatCheckNumbers, formatScoreValue } from "../stock-score"

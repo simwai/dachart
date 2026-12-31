@@ -18,13 +18,14 @@ import { type FundingDataSource } from "../data/funding-data-source.js"
 import { PineHostDataService } from "../data/pine-host-data-service.js"
 import { YahooAdapter } from "../data/yahoo-adapter.js"
 import { ScriptService } from "../workspace/script-service.js"
-import { loadPaperConfig } from "./paper-config.js"
+import { loadPaperConfig } from "./load-paper-config.js"
 import { createPaperDatabase, migratePaperDatabase } from "./paper-db.js"
 import { PaperEvaluator } from "./paper-evaluator.js"
 import { createPaperApp } from "./paper-http.js"
 import { PaperService } from "./paper-service.js"
 import { closedSeries } from "@dachart/shared/alert.js"
-import { timeframeMs, type CandleSource } from "@dachart/shared/candle.js"
+import { timeframeMs } from "@dachart/shared/candle-helpers.js"
+import { type CandleSource } from "@dachart/shared/candle-schemas.js"
 
 const SHUTDOWN_TIMEOUT_MS = 5_000
 

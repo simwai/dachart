@@ -10,8 +10,8 @@ import {
   testerRangeDraftCommit,
   testerRangeDraftError,
   testerRangeDraftSelection,
-  type TesterRangeDraft,
-} from "../apps/web/src/pine/tester-range-draft.js"
+} from "../apps/web/src/pine/tester-range-draft-helpers.js"
+import { type TesterRangeDraft } from "../apps/web/src/pine/tester-range-draft.js"
 
 const MESSAGES: TesterRangeMessages = {
   pickBothDates: "pick both",

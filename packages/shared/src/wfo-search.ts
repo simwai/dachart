@@ -2,7 +2,8 @@ import { type WfoCandidate } from "./wfo-candidate.js"
 
 import { expectedImprovement, fitGaussianProcess } from "./wfo-gp.js"
 
-import { createSeededRng, type WfoRng } from "./wfo-rng.js"
+import { createSeededRng } from "./create-seeded-rng.js"
+import { type WfoRng } from "./wfo-rng.js"
 
 import { type WfoSearchOptions } from "./wfo-search-options.js"
 
@@ -15,8 +16,8 @@ import {
   randomSearchCandidate,
   searchCandidateKey,
   searchSpaceSize,
-  type WfoSearchSpace,
-} from "./wfo-search-space.js"
+} from "./wfo-search-space-helpers.js"
+import { type WfoSearchSpace } from "./wfo-search-space.js"
 
 /** Random points evaluated before the surrogate takes over: a GP
  * fitted on fewer points than this is mostly prior, so the first

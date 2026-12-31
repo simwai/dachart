@@ -14,7 +14,7 @@ import { type PineRunRequest } from "@dachart/shared/pine-run-request.js"
 
 import { type PineRunResult } from "@dachart/shared/pine-run-result.js"
 
-import { computeStrategyMetrics } from "@dachart/shared/strategy-metrics.js"
+import { computeStrategyMetrics } from "@dachart/shared/strategy-metrics-helpers.js"
 
 import { filterResultToWindow } from "@dachart/shared/tester-range.js"
 
@@ -39,7 +39,8 @@ import { type WfoFold } from "@dachart/shared/wfo-fold.js"
 
 import { type WfoFoldRecord } from "@dachart/shared/wfo-fold-record.js"
 
-import { resolveWfoAxes, type WfoAxes } from "@dachart/shared/wfo-axes.js"
+import { resolveWfoAxes } from "@dachart/shared/wfo-axes-helpers.js"
+import { type WfoAxes } from "@dachart/shared/wfo-axes.js"
 
 import { auditSearchSpace } from "@dachart/shared/wfo-search-audit.js"
 

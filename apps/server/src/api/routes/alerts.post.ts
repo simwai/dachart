@@ -1,7 +1,7 @@
 import { err, ok } from "super-result"
 
 import { createAlertRequestSchema } from "@dachart/shared/api-types.js"
-import { CRYPTO_TIMEFRAMES } from "@dachart/shared/candle.js"
+import { CRYPTO_TIMEFRAMES } from "@dachart/shared/candle-helpers.js"
 import { HttpProblem } from "../../http-problem.js"
 import { jsonResponse } from "../http-problem.js"
 import { type RouteDefinition } from "../route-definition.js"

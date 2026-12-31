@@ -1,6 +1,6 @@
 import { type HttpProblem } from "../http-problem.js"
 import { type PageRequest } from "../workspace/page-request.js"
-import { type CallerIdentity } from "./auth-guards.js"
+import { type CallerIdentity } from "./caller-identity.js"
 import { type Context } from "hono"
 import { type Result } from "super-result"
 

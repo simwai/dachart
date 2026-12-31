@@ -4,15 +4,9 @@
 // sample script fills the editor draft. The study source is embedded
 // verbatim (the layout format's ground truth), taken from the sample
 // definition so the two surfaces cannot drift.
-import type { LayoutState } from "@dachart/shared/layout"
-import { EMA_50_200_EXAMPLE } from "./pine/sample-scripts"
 
-export interface ExampleLayout {
-  readonly id: string
-  readonly name: string
-  readonly note: string
-  readonly state: LayoutState
-}
+import { EMA_50_200_EXAMPLE } from "./pine/sample-scripts"
+import { type ExampleLayout } from "./example-layout"
 
 export const EXAMPLE_LAYOUTS: readonly ExampleLayout[] = [
   {
