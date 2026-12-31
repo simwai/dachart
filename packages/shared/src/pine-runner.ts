@@ -635,11 +635,22 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
   }
 
   // Overrides apply by engine input id; unknown ids are dropped rather
-  // than handed to the engine.
-  const knownIds = new Set(compiled.inputs.map((input) => input.id))
+  // than handed to the engine. Source inputs are dropped too: their
+  // value is a series, the input view can only report a scalar
+  // projection of it, and the engine has no host override for them —
+  // a numeric override constant-folds the series (a string nulls it),
+  // so the scripted default is the only correct value. The chart's
+  // own override builder has always skipped them for this reason;
+  // enforcing it here, at the one funnel every run passes through,
+  // keeps batch consumers (walk-forward above all, which materialises
+  // the full input record) from silently running every candidate on
+  // a constant series.
+  const overridableIds = new Set(
+    compiled.inputs.filter((input) => input.type !== 'source').map((input) => input.id),
+  )
   const overrides: Record<string, PineInputValue> = {}
   for (const [id, value] of Object.entries(request.inputs)) {
-    if (knownIds.has(id)) {
+    if (overridableIds.has(id)) {
       overrides[id] = value
     }
   }

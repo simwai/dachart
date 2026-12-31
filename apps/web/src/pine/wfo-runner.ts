@@ -66,6 +66,7 @@ export type WfoRunError =
   | { readonly kind: 'too-short'; readonly spanMonths: number; readonly neededMonths: number }
   | { readonly kind: 'space-audit'; readonly audit: WfoSpaceAudit }
   | { readonly kind: 'probe-failed'; readonly message: string }
+  | { readonly kind: 'cancelled' }
 
 function runRequest(
   ctx: WfoRunContext,
@@ -175,16 +176,22 @@ async function evaluateFold(
   candidates: readonly WfoCandidate[],
   cancel: WfoCancelFlag,
   noteEvaluation: () => void,
-  noteTrial: (trials: number, best: number | undefined) => void,
+  noteTrial: (
+    trials: number,
+    best: number | undefined,
+    bestClosedTrades: number | undefined,
+  ) => void,
   hooks?: WfoRunHooks,
 ): Promise<FoldEvaluation> {
   const scored: WfoScoredCandidate[] = []
   const curve: (number | null)[] = []
   let best: number | undefined
+  let bestClosedTrades: number | undefined
   const record = (entry: WfoScoredCandidate): void => {
     scored.push(entry)
     if (entry.score !== undefined && (best === undefined || entry.score > best)) {
       best = entry.score
+      bestClosedTrades = entry.closedTrades
     }
     curve.push(best ?? null)
   }
@@ -248,7 +255,7 @@ async function evaluateFold(
     }
     record(entry)
     searcher.observe(candidate, entry.score, entry.closedTrades)
-    noteTrial(scored.length, best)
+    noteTrial(scored.length, best, bestClosedTrades)
     hooks?.onCandidateScored?.(foldIndex, entry)
   }
   return { scored, curve, exhaustive: searcher.exhaustive, aborted }
@@ -292,6 +299,7 @@ export async function runWalkForward(
     probeMs?: number,
     foldTrials?: number,
     bestScore?: number,
+    bestClosedTrades?: number,
   ): void => {
     const elapsedMs = Date.now() - startedAt
     onProgress({
@@ -308,6 +316,7 @@ export async function runWalkForward(
           : undefined,
       foldTrials,
       bestScore,
+      bestClosedTrades,
     })
   }
 
@@ -396,8 +405,8 @@ export async function runWalkForward(
       () => {
         evaluationsDone += 1
       },
-      (trials, best) => {
-        report('fold', foldRecords.length, evaluationsDone, probeMs, trials, best)
+      (trials, best, bestClosedTrades) => {
+        report('fold', foldRecords.length, evaluationsDone, probeMs, trials, best, bestClosedTrades)
       },
       hooks,
     )
@@ -574,6 +583,7 @@ export async function runSingleWindow(
     probeMs?: number,
     foldTrials?: number,
     bestScore?: number,
+    bestClosedTrades?: number,
   ): void => {
     const elapsedMs = Date.now() - startedAt
     onProgress({
@@ -590,6 +600,7 @@ export async function runSingleWindow(
           : undefined,
       foldTrials,
       bestScore,
+      bestClosedTrades,
     })
   }
 
@@ -628,11 +639,24 @@ export async function runSingleWindow(
     () => {
       evaluationsDone += 1
     },
-    (trials, best) => {
-      report('fold', evaluationsDone, probeMs, trials, best)
+    (trials, best, bestClosedTrades) => {
+      report('fold', evaluationsDone, probeMs, trials, best, bestClosedTrades)
     },
     hooks,
   )
+  // A cancel that landed during the search — including in its
+  // final moments, as the last candidate scored — ends the run
+  // here. The winner re-run below would be issued to a pool the
+  // cancel has already terminated, and a record built from it is
+  // not the cancel's promise anyway: the caller applies the best
+  // set the search actually found, tracked live through the
+  // hooks, and reports the run as cancelled. Settling here, as an
+  // outcome rather than a step the caller must survive, is what
+  // keeps the finish boundary from stranding the panel
+  // (2026-12-31).
+  if (cancel.cancelled || evaluation.aborted) {
+    return err({ kind: 'cancelled' })
+  }
   const selection = selectWinner(evaluation.scored, config.score, false)
   const best = selection.best
   if (selection.outcome === 'failed' || best === undefined) {
