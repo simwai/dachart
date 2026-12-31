@@ -115,7 +115,7 @@ async function onPublish(body: {
       />
       <AppButton
         :icon="PhMagnifyingGlass"
-        :label="t('community.searchPlaceholder')"
+        :tooltip="t('community.searchPlaceholder')"
         type="submit"
         testid="library-search-submit"
       />

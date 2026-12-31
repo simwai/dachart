@@ -71,7 +71,7 @@ async function loadPreview(): Promise<void> {
   const symbol = detail.symbols[0] ?? 'BINANCE:BTCUSDT'
   const params = new URLSearchParams({
     symbolId: symbol,
-    timeframe: '1D',
+    timeframe: '1d',
     source: 'bybit',
     limit: '300',
   })
