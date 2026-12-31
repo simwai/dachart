@@ -10,4 +10,10 @@ export default {
     'You are working as a guest, so this save lives in this browser. Sign up and your work saves to your account: everything you made as a guest moves into it, and it is there on any device you sign in on.',
   savePromptSignUp: 'Sign up',
   savePromptDismiss: 'Not now',
+  guestModalTitle: 'Save your work',
+  guestModalBody:
+    'You are working as a guest, so your layouts and scripts live in this browser only. A free account keeps them across devices and unlocks price alerts.',
+  guestModalSignUp: 'Create free account',
+  guestModalDismiss: 'Not now',
+  guestModalClose: 'Close',
 }

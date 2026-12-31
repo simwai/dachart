@@ -19,6 +19,9 @@ export const ANALYTICS_EVENT = {
   wfoOpened: 'wfo_opened',
   registerClicked: 'register_clicked',
   shareCreated: 'share_created',
+  guestModalShown: 'guest_modal_shown',
+  guestModalSignupClicked: 'guest_modal_signup_clicked',
+  guestModalDismissed: 'guest_modal_dismissed',
 } as const
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENT)[keyof typeof ANALYTICS_EVENT]

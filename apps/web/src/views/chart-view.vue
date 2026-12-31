@@ -63,6 +63,7 @@ import ChartPane from '../components/chart-pane.vue'
 import FeedbackDialog from '../components/feedback-dialog.vue'
 import LayoutBar from '../components/layout-bar.vue'
 import PineEditor from '../components/pine-editor.vue'
+import GuestSignupModal from '../components/guest-signup-modal.vue'
 import SavePrompt from '../components/save-prompt.vue'
 import TickerRow from '../components/ticker-row.vue'
 import WatchlistPanel from '../components/watchlist-panel.vue'
@@ -90,6 +91,7 @@ import { useLayoutStore } from '../stores/layout-store'
 import { useMarketStore } from '../stores/market-store'
 import { usePineStore } from '../stores/pine-store'
 import { useReplayStore } from '../stores/replay-store'
+import { useGuestSignupModalStore } from '../stores/guest-signup-modal-store'
 import { useSavePromptStore } from '../stores/save-prompt-store'
 import { useSettingsStore } from '../stores/settings-store'
 import { useWatchlistStore } from '../stores/watchlist-store'
@@ -105,6 +107,7 @@ const watchlist = useWatchlistStore()
 const pine = usePineStore()
 const replay = useReplayStore()
 const savePrompt = useSavePromptStore()
+const guestSignupModal = useGuestSignupModalStore()
 const settings = useSettingsStore()
 const { mode: _layoutMode, isPhone: _isPhone, isDesktop: _isDesktop } = useLayoutMode()
 
@@ -372,6 +375,11 @@ async function ensureTesterFullRun(target: TesterTarget): Promise<void> {
   trackAnalyticsEvent(ANALYTICS_EVENT.backtestCompleted, {
     trades: backtestTradesBucket(outcome.value.trades.length),
   })
+  // The same completion is the guest modal's trigger: a finished run
+  // with a stored result is a real backtest, so the count lives here
+  // and nowhere else (not on the analytics call, which can be blocked
+  // without the run being any less finished).
+  guestSignupModal.noteBacktestCompleted(auth.isAuthenticated)
 }
 
 function backtestTradesBucket(trades: number): string {
@@ -1081,18 +1089,24 @@ watch(
   },
 )
 
-// Signed in (here or anywhere else): the prompt's reason is gone.
+// Signed in (here or anywhere else): the prompts' reason is gone.
 watch(
   () => auth.isAuthenticated,
   (authenticated) => {
     if (authenticated) {
       savePrompt.close()
+      guestSignupModal.close()
     }
   },
 )
 
 function onSavePromptSignup(): void {
   savePrompt.close()
+  openAuth('register')
+}
+
+function onGuestSignupModalSignup(): void {
+  guestSignupModal.signup()
   openAuth('register')
 }
 
@@ -1401,6 +1415,11 @@ function openAuth(mode: 'sign-in' | 'register'): void {
       v-if="savePrompt.visible && !auth.isAuthenticated"
       @signup="onSavePromptSignup"
       @dismiss="savePrompt.dismiss()"
+    />
+    <GuestSignupModal
+      v-if="guestSignupModal.visible && !auth.isAuthenticated"
+      @signup="onGuestSignupModalSignup"
+      @dismiss="guestSignupModal.dismiss()"
     />
     <ResultsView v-if="_resultsOpen" @close="_resultsOpen = false" @open-mcp="openMcp" />
     <AlertsView
