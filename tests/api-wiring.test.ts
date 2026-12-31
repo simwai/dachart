@@ -91,7 +91,7 @@ describe("api composition root", () => {
     }
     expect(child.resolve(ScriptAlertRunner)).toBeInstanceOf(ScriptAlertRunner)
 
-    const deps = resolveApiDependencies(child)
+    const deps = resolveApiDependencies(child, testConfig())
     expect(deps.authService).toBe(child.resolve(AuthService))
     expect(deps.passwordResetService).toBe(child.resolve(PasswordResetService))
     expect(deps.candleStore).toBe(child.resolve(CandleStore))
@@ -118,6 +118,20 @@ describe("api composition root", () => {
     expect(deps.watchlistService).toBe(child.resolve(WatchlistService))
     expect(deps.jwtSecret).toBe("wiring-test-secret")
     expect(deps.publicBaseUrl).toBe("http://localhost")
+    await db.destroy()
+  })
+
+  it("assembles the surface when publicBaseUrl is not configured", async () => {
+    // Regression: an undefined publicBaseUrl registered as a container
+    // instance made tsyringe refuse the resolution ("TypeInfo not known
+    // for undefined") and the API would not start in any environment
+    // without DACHART_PUBLIC_BASE_URL.
+    const db = createDatabase("file::memory:?cache=shared")
+    await migrateDatabase(db)
+    const config = { ...testConfig(), publicBaseUrl: undefined }
+    const deps = resolveApiDependencies(createApiContainer(db, config), config)
+    expect(deps.publicBaseUrl).toBeUndefined()
+    expect(deps.authService).toBeInstanceOf(AuthService)
     await db.destroy()
   })
 })

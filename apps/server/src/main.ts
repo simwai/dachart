@@ -26,7 +26,7 @@ async function start(): Promise<void> {
   await migrateDatabase(db)
 
   const apiContainer = createApiContainer(db, config)
-  const deps = resolveApiDependencies(apiContainer)
+  const deps = resolveApiDependencies(apiContainer, config)
   const scriptAlertRunner = apiContainer.resolve(ScriptAlertRunner)
   const alertEvaluator = new AlertEvaluator(deps.alertService, deps.candleStore)
   const scriptAlertEvaluator = new ScriptAlertEvaluator(

@@ -37,4 +37,3 @@ export const FUNDING_SOURCES: InjectionToken<
   Readonly<Partial<Record<CandleSource, FundingDataSource>>>
 > = "FundingSources"
 export const NOW_MS: InjectionToken<() => number> = "NowMs"
-export const PUBLIC_BASE_URL: InjectionToken<string | undefined> = "PublicBaseUrl"

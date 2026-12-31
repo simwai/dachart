@@ -18,7 +18,6 @@ import {
   JWT_SECRET,
   MAILER,
   NOW_MS,
-  PUBLIC_BASE_URL,
   STREAMING_ADAPTER_RESOLVER,
   YAHOO_ADAPTER,
 } from "./composition-tokens.js"
@@ -116,7 +115,6 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
   child.registerInstance(DATABASE, db)
   child.registerInstance(JWT_SECRET, config.jwtSecret)
   child.registerInstance(ADMIN_EMAILS, config.adminEmails)
-  child.registerInstance(PUBLIC_BASE_URL, config.publicBaseUrl)
   child.registerInstance(MAILER, createMailer(config))
   child.registerInstance(BYBIT_ADAPTER, bybit)
   child.registerInstance(YAHOO_ADAPTER, yahoo)
@@ -162,8 +160,14 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
 
 // ApiDependencies stays the typed surface the API layer consumes; this
 // is the one place it is assembled, by resolving the singletons the
-// container built.
-export function resolveApiDependencies(child: DependencyContainer): ApiDependencies {
+// container built. publicBaseUrl bypasses the container on purpose: it
+// is legitimately undefined (share links then fall back to the request
+// origin), and tsyringe treats an undefined registered instance as no
+// registration and refuses to resolve it.
+export function resolveApiDependencies(
+  child: DependencyContainer,
+  config: ServerConfig,
+): ApiDependencies {
   return {
     authService: child.resolve(AuthService),
     candleStore: child.resolve(CandleStore),
@@ -189,7 +193,7 @@ export function resolveApiDependencies(child: DependencyContainer): ApiDependenc
     shareService: child.resolve(ShareService),
     watchlistService: child.resolve(WatchlistService),
     passwordResetService: child.resolve(PasswordResetService),
-    publicBaseUrl: child.resolve(PUBLIC_BASE_URL),
+    publicBaseUrl: config.publicBaseUrl,
     jwtSecret: child.resolve(JWT_SECRET),
   }
 }
