@@ -195,7 +195,7 @@ function entryMarker(trade: PineTradeView, named: boolean, bars: BarLookup): Tra
 // side -- the next entry of a reversal -- is the marker unit placer's
 // problem: it stacks whole units outward, so a stacked entry and exit
 // stay legible.
-function exitMarker(trade: PineTradeView, bars: BarLookup): TradeMarker {
+function exitMarker(trade: PineTradeView, bars: BarLookup, showLongLabel: boolean): TradeMarker {
   const label = compactExitLabel(trade.exitId, trade.direction)
   const long = trade.direction === 'long'
   const placement = long ? 'above' : 'below'
@@ -205,7 +205,12 @@ function exitMarker(trade: PineTradeView, bars: BarLookup): TradeMarker {
     placement,
     shape: 'circle',
     color: long ? LONG_EXIT_COLOR : SHORT_EXIT_COLOR,
-    text: `${label} (${formatPnl(trade.pnl)})`,
+    // A long exit keeps its glyph but not its tag unless the
+    // instance opts the tags in: they sit above the bars in a row
+    // and bury the plots on a busy chart (Simon's call, 2026-12-31).
+    // The trade's entry tag still names the trade, so no point a
+    // tester jump can land on is left without a name nearby.
+    text: long && !showLongLabel ? '' : `${label} (${formatPnl(trade.pnl)})`,
   }
 }
 
@@ -216,13 +221,14 @@ function exitMarker(trade: PineTradeView, bars: BarLookup): TradeMarker {
  * (an up arrow under the bar's low for a long entry, a down arrow
  * over its high for a short entry) and exits on the opposite side (a
  * circle over the bar's high for the long exit, under its low for
- * the short exit). Non-strategy runs have no fills to mark. Every
- * marker carries its text unconditionally: a tester jump lands on a
- * trade's bar, and that bar must never be nameless — the only way a
- * strategy's points lose their labels is the per-instance toggle
- * that removes the markers wholesale. An entry the script names
- * with its own label keeps its arrow but not its tag: one entry,
- * one name.
+ * the short exit). Non-strategy runs have no fills to mark. Entry
+ * and short-exit markers carry their text unconditionally: a tester
+ * jump lands on a trade's bar, and that bar must never be nameless.
+ * The one exception is the long exit's own tag, off unless the
+ * instance opts it in (see exitMarker) — and the per-instance
+ * toggle that removes the markers wholesale. An entry the script
+ * names with its own label keeps its arrow but not its tag: one
+ * entry, one name.
  */
 export function buildTradeMarkers(
   result: PineRunResult,
@@ -259,7 +265,7 @@ export function buildTradeMarkersFromParts(
       trade.direction,
     )
     markers.push(entryMarker(trade, named, bars))
-    markers.push(exitMarker(trade, bars))
+    markers.push(exitMarker(trade, bars, options?.showLongExitLabels === true))
   }
   const open = openPosition
   if (open?.entryTimeMs !== undefined) {

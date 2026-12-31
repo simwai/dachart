@@ -67,6 +67,8 @@ export default {
     showStudy: 'Show study',
     hideMarkers: 'Hide trade markers',
     showMarkers: 'Show trade markers',
+    hideLongExitLabels: 'Hide long exit labels',
+    showLongExitLabels: 'Show long exit labels',
     studySettings: 'Study settings',
     removeStudy: 'Remove study',
     studyFallback: 'Study',
