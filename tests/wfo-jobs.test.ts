@@ -15,7 +15,7 @@ import {
 import { type WfoJobCheckpoint } from '../packages/shared/src/wfo-job-checkpoint.js'
 import { type WfoJobRecord } from '../packages/shared/src/wfo-job-record.js'
 import { runSingleWindow, runWalkForward } from '../apps/web/src/pine/wfo-runner.js'
-import { activeJobConflict } from '../apps/web/src/pine/wfo-store.js'
+import { activeJobConflict, saveWfoJob } from '../apps/web/src/pine/wfo-store.js'
 import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.js'
 import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.js'
 import { type WfoPauseFlag } from '../apps/web/src/pine/wfo-pause-flag.js'
@@ -374,6 +374,20 @@ describe('job store rules', () => {
       context: { ...job({}).context, instanceKey: 'pane:study-2' },
     })
     expect(activeJobConflict([existing], other)).toBeUndefined()
+  })
+
+  it('surfaces a storage failure instead of reporting a save that never landed', async () => {
+    // The test environment has no IndexedDB, so the write fails —
+    // and the failure must reach the caller. A save that reports
+    // success while nothing was stored is the exact defect that
+    // made runs vanish on reload: the panel ran them, the store
+    // had quietly refused the record (a reactive proxy from props
+    // is not structured-cloneable), and nothing was durable.
+    const result = await saveWfoJob(job({}))
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error.kind).toBe('storage-failed')
+    }
   })
 
   it('validates a well-formed job and progress record and rejects foreign shapes', () => {

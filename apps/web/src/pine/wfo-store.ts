@@ -150,12 +150,13 @@ export async function deleteWfoResult(configHash: string): Promise<void> {
 // ---------------------------------------------------------------------------
 // Jobs: the durable record of a run in flight
 
-/** Why a job write was refused: another job is already active for
- * the same script instance. */
-export interface WfoJobConflict {
-  readonly kind: 'instance-busy'
-  readonly activeJobId: string
-}
+/** Why a job write was refused: another job is already active
+ * for the same script instance, or the write itself failed (a
+ * record structured storage cannot clone, a full quota) — the
+ * caller decides what each refusal means for the run. */
+export type WfoJobConflict =
+  | { readonly kind: 'instance-busy'; readonly activeJobId: string }
+  | { readonly kind: 'storage-failed' }
 
 /**
  * The one-active-job rule, as a pure check the store runs on every
@@ -242,10 +243,9 @@ export async function saveWfoJob(job: WfoJobRecord): Promise<Result<void, WfoJob
   if (conflict !== undefined) {
     return err(conflict)
   }
-  // Storage stays a convenience even here: a failed write means
-  // the job is not durable, never that the run must not start —
-  // the one-active rule is enforced again at the panel's layer.
-  void attempt
+  if (!attempt.ok) {
+    return err({ kind: 'storage-failed' })
+  }
   return ok(undefined)
 }
 

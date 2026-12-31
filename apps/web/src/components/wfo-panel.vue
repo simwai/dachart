@@ -721,6 +721,18 @@ async function executeJob(
   _view.value = 'results'
 }
 
+/** A plain-data copy of a schema-pure value. The assembled
+ * config carries references into reactive state (a stored
+ * config's exclusions and properties reference are carried
+ * through by reference), and structured storage cannot clone
+ * reactive proxies — a job built from the raw config would be
+ * refused by IndexedDB and silently never become durable. The
+ * JSON round trip is the reliable de-proxying copy for data
+ * that is JSON-shaped by schema, as a WFO config is. */
+function plainData<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
 async function startRun(): Promise<void> {
   const config = assembleConfig()
   emit('configChange', config)
@@ -754,7 +766,7 @@ async function startRun(): Promise<void> {
       appTimeframe: props.timeframe,
       baseInputs: { ..._baseInputs.value },
       properties: toPropertyOverrideRecord(props.propertiesOverrides ?? {}),
-      config,
+      config: plainData(config),
       initialCapital: _initialCapital.value,
       strategyTitle: props.heading ?? '',
       dataSource: props.candleSource ?? '',
@@ -766,7 +778,7 @@ async function startRun(): Promise<void> {
     candles: props.candles.map((candle) => ({ ...candle })),
   }
   const saved = await saveWfoJob(job)
-  if (!saved.ok) {
+  if (!saved.ok && saved.error.kind === 'instance-busy') {
     // One active job per instance: the store refused because a
     // job for this strategy is already active. It is listed under
     // Runs — that job is the one the user means.
@@ -776,6 +788,9 @@ async function startRun(): Promise<void> {
     _view.value = 'setup'
     return
   }
+  // A storage failure (saved.error.kind === 'storage-failed')
+  // degrades this run to the old behaviour — it runs, it is just
+  // not durable — instead of refusing a run the user asked for.
   await executeJob(job, undefined, { cancelPreset: false, fresh: true })
 }
 
