@@ -15,6 +15,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
+    setupFiles: ["tests/setup.ts"],
     environment: "node",
     // The VM reports 4 CPUs but its quota is 1.5, so the default worker
     // count oversubscribes the box ~2.7x and stretches CPU-bound tests

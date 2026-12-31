@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 import type { Repository } from "typeorm"
 
@@ -23,10 +25,11 @@ function toView(row: ApiTokenEntity): ApiTokenView {
   }
 }
 
+@injectable()
 export class ApiTokenService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 

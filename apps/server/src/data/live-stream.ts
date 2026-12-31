@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { BYBIT_ADAPTER, CCXT_ADAPTERS, STREAMING_ADAPTER_RESOLVER } from "../composition-tokens.js"
 import type { WebSocket } from "ws"
 
 import type { StreamServerMessage } from "@dachart/shared/api-types.js"
@@ -18,6 +20,7 @@ interface RunningStream {
   running: boolean
 }
 
+@injectable()
 export class LiveStream {
   private readonly _bybit: BybitAdapter
   private readonly _ccxt: Map<CandleSource, CcxtAdapter>
@@ -27,12 +30,13 @@ export class LiveStream {
   private readonly _socketKeys = new Map<WebSocket, Set<string>>()
 
   constructor(
-    bybit: BybitAdapter,
-    ccxtAdapters: readonly CcxtAdapter[] = [],
+    @inject(BYBIT_ADAPTER) bybit: BybitAdapter,
+    @inject(CCXT_ADAPTERS) ccxtAdapters: readonly CcxtAdapter[] = [],
     // Resolves streaming adapters beyond the explicitly wired venues —
     // the exchange registry's on-demand adapters. An exchange without
     // a CCXT pro class resolves to undefined and keeps the honest
     // "not available" answer below.
+    @inject(STREAMING_ADAPTER_RESOLVER)
     streamingResolver?: (source: CandleSource) => CcxtAdapter | undefined,
   ) {
     this._bybit = bybit

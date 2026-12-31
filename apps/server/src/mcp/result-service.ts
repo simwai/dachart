@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 import { LessThan, type FindOptionsWhere, type Repository } from "typeorm"
 import { z } from "zod"
@@ -70,10 +72,11 @@ function toDetail(row: ResultPackageEntity): ResultDetailView {
   }
 }
 
+@injectable()
 export class ResultService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 

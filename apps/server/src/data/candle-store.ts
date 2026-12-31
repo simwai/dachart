@@ -1,3 +1,11 @@
+import { inject, injectable } from "tsyringe"
+import {
+  BYBIT_ADAPTER,
+  CANDLE_ADAPTER_RESOLVER,
+  CCXT_ADAPTERS,
+  DATABASE,
+  YAHOO_ADAPTER,
+} from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 
 import { LessThanOrEqual, type Repository } from "typeorm"
@@ -44,6 +52,7 @@ function rowToCandle(row: CandleEntity): Candle {
   }
 }
 
+@injectable()
 export class CandleStore {
   private readonly _db: Database
   private readonly _crypto: ReadonlyMap<CandleSource, MarketDataAdapter>
@@ -52,12 +61,13 @@ export class CandleStore {
     ((source: CandleSource) => MarketDataAdapter | undefined) | undefined
 
   constructor(
-    db: Database,
-    bybit: MarketDataAdapter,
-    yahoo: MarketDataAdapter,
-    ccxtAdapters: readonly MarketDataAdapter[] = [],
+    @inject(DATABASE) db: Database,
+    @inject(BYBIT_ADAPTER) bybit: MarketDataAdapter,
+    @inject(YAHOO_ADAPTER) yahoo: MarketDataAdapter,
+    @inject(CCXT_ADAPTERS) ccxtAdapters: readonly MarketDataAdapter[] = [],
     // Resolves sources beyond the explicitly wired adapters — the
     // exchange registry's on-demand adapters for the CCXT long tail.
+    @inject(CANDLE_ADAPTER_RESOLVER)
     adapterResolver?: (source: CandleSource) => MarketDataAdapter | undefined,
   ) {
     this._db = db

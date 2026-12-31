@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 import { QueryFailedError, type Repository } from "typeorm"
 
@@ -15,10 +17,11 @@ function isUniqueViolation(error: unknown): boolean {
   )
 }
 
+@injectable()
 export class RoadmapService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 

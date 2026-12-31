@@ -1,0 +1,195 @@
+import "reflect-metadata"
+
+import { container, type DependencyContainer } from "tsyringe"
+
+import type { CandleSource } from "@dachart/shared/candle-schemas.js"
+
+import type { ApiDependencies } from "./api/api-dependencies.js"
+import { AuthService } from "./auth/auth-service.js"
+import { PasswordResetService } from "./auth/password-reset-service.js"
+import {
+  ADMIN_EMAILS,
+  BYBIT_ADAPTER,
+  CANDLE_ADAPTER_RESOLVER,
+  CCXT_ADAPTERS,
+  CCXT_REGISTRY,
+  DATABASE,
+  FUNDING_SOURCES,
+  JWT_SECRET,
+  MAILER,
+  NOW_MS,
+  PUBLIC_BASE_URL,
+  STREAMING_ADAPTER_RESOLVER,
+  YAHOO_ADAPTER,
+} from "./composition-tokens.js"
+import type { Database } from "./db/client.js"
+import { BybitAdapter } from "./data/bybit-adapter.js"
+import { CandleStore } from "./data/candle-store.js"
+import { CcxtAdapter } from "./data/ccxt-adapter.js"
+import { CcxtExchangeRegistry } from "./data/ccxt-exchange-registry.js"
+import type { FundingDataSource } from "./data/funding-data-source.js"
+import { FundingStore } from "./data/funding-store.js"
+import { LiveStream } from "./data/live-stream.js"
+import { ScriptAlertRunner } from "./data/script-alert-runner.js"
+import { StockFundamentalsService } from "./data/stock-fundamentals-service.js"
+import { StockOwnershipService } from "./data/stock-ownership-service.js"
+import { StockScoreService } from "./data/stock-score-service.js"
+import { SymbolSearchService } from "./data/symbol-search-service.js"
+import { YahooAdapter } from "./data/yahoo-adapter.js"
+import { createMailer } from "./mail/create-mailer.js"
+import { ApiTokenService } from "./mcp/api-token-service.js"
+import { LayoutManagementService } from "./mcp/layout-management-service.js"
+import { PendingViewService } from "./mcp/pending-view-service.js"
+import { ResultService } from "./mcp/result-service.js"
+import { SeriesPlotService } from "./mcp/series-plot-service.js"
+import type { ServerConfig } from "./server-config.js"
+import { AlertService } from "./workspace/alert-service.js"
+import { DrawingService } from "./workspace/drawing-service.js"
+import { FeedbackService } from "./workspace/feedback-service.js"
+import { LayoutService } from "./workspace/layout-service.js"
+import { RoadmapService } from "./workspace/roadmap-service.js"
+import { ScriptAlertService } from "./workspace/script-alert-service.js"
+import { ScriptGrantService } from "./workspace/script-grant-service.js"
+import { ScriptService } from "./workspace/script-service.js"
+import { ShareService } from "./workspace/share-service.js"
+import { WatchlistService } from "./workspace/watchlist-service.js"
+
+// The composition root: the one place that knows how the service graph
+// is built. Configuration-derived values and the market-data adapters
+// (option objects, arrays and resolver closures — nothing a container
+// can infer) are constructed here and registered as instances; the
+// services themselves are registered as singletons and constructed by
+// the container from their @inject declarations. A child container is
+// used so repeated composition (tests) never leaks registrations into
+// the global one.
+export function createApiContainer(db: Database, config: ServerConfig): DependencyContainer {
+  const child = container.createChildContainer()
+
+  const bybit = new BybitAdapter({
+    hostname: config.bybitHostname,
+    httpsProxy: config.httpsProxy,
+  })
+  const yahoo = new YahooAdapter()
+  // The pinned CCXT venues Simon named (2026-12-26): wired explicitly
+  // because they serve streaming and funding on top of search and
+  // candles. Binance is confined to its spot public-data host because
+  // the main host refuses this location; its perpetuals stay honestly
+  // unserved until that changes. Every other CCXT exchange is the
+  // registry's: searchable once its market list loads without keys,
+  // and chartable through an on-demand adapter (Simon's call,
+  // 2026-12-28: everything CCXT has should be supported).
+  const pinnedExchangeIds: readonly string[] = [
+    "binance",
+    "bitget",
+    "gate",
+    "bitfinex",
+    "kraken",
+    "krakenfutures",
+    "okx",
+  ]
+  const ccxtAdapters = pinnedExchangeIds.map(
+    (exchangeId) =>
+      new CcxtAdapter({
+        exchangeId,
+        httpsProxy: config.httpsProxy,
+        spotApiUrl:
+          exchangeId === "binance" ? `https://${config.binanceHostname}/api/v3` : undefined,
+      }),
+  )
+  const registry = new CcxtExchangeRegistry({
+    httpsProxy: config.httpsProxy,
+    pinnedAdapters: ccxtAdapters,
+  })
+  // The unified Kraken exchange and Binance are absent here on purpose:
+  // unified Kraken serves no perpetuals, and Binance perpetuals are
+  // unreachable from this location, so neither has funding to supply.
+  // Kraken Futures is a separate source and registers below like the
+  // other perpetual venues.
+  const fundingSources: Partial<Record<CandleSource, FundingDataSource>> = { bybit }
+  for (const exchangeId of ["bitget", "gate", "bitfinex", "krakenfutures", "okx"] as const) {
+    const adapter = registry.adapterFor(exchangeId)
+    if (adapter !== undefined) {
+      fundingSources[exchangeId] = adapter
+    }
+  }
+
+  child.registerInstance(DATABASE, db)
+  child.registerInstance(JWT_SECRET, config.jwtSecret)
+  child.registerInstance(ADMIN_EMAILS, config.adminEmails)
+  child.registerInstance(PUBLIC_BASE_URL, config.publicBaseUrl)
+  child.registerInstance(MAILER, createMailer(config))
+  child.registerInstance(BYBIT_ADAPTER, bybit)
+  child.registerInstance(YAHOO_ADAPTER, yahoo)
+  child.registerInstance(CCXT_ADAPTERS, ccxtAdapters)
+  child.registerInstance(CCXT_REGISTRY, registry)
+  child.registerInstance(CANDLE_ADAPTER_RESOLVER, (source: CandleSource) =>
+    registry.adapterFor(source),
+  )
+  child.registerInstance(STREAMING_ADAPTER_RESOLVER, (source: CandleSource) =>
+    registry.streamingAdapterFor(source),
+  )
+  child.registerInstance(FUNDING_SOURCES, fundingSources)
+  child.registerInstance(NOW_MS, Date.now)
+  child.registerInstance(ScriptAlertRunner, new ScriptAlertRunner())
+
+  child.registerSingleton(AuthService)
+  child.registerSingleton(PasswordResetService)
+  child.registerSingleton(CandleStore)
+  child.registerSingleton(FundingStore)
+  child.registerSingleton(LiveStream)
+  child.registerSingleton(StockFundamentalsService)
+  child.registerSingleton(StockOwnershipService)
+  child.registerSingleton(StockScoreService)
+  child.registerSingleton(SymbolSearchService)
+  child.registerSingleton(ApiTokenService)
+  child.registerSingleton(LayoutManagementService)
+  child.registerSingleton(PendingViewService)
+  child.registerSingleton(ResultService)
+  child.registerSingleton(SeriesPlotService)
+  child.registerSingleton(AlertService)
+  child.registerSingleton(DrawingService)
+  child.registerSingleton(FeedbackService)
+  child.registerSingleton(LayoutService)
+  child.registerSingleton(RoadmapService)
+  child.registerSingleton(ScriptAlertService)
+  child.registerSingleton(ScriptGrantService)
+  child.registerSingleton(ScriptService)
+  child.registerSingleton(ShareService)
+  child.registerSingleton(WatchlistService)
+
+  return child
+}
+
+// ApiDependencies stays the typed surface the API layer consumes; this
+// is the one place it is assembled, by resolving the singletons the
+// container built.
+export function resolveApiDependencies(child: DependencyContainer): ApiDependencies {
+  return {
+    authService: child.resolve(AuthService),
+    candleStore: child.resolve(CandleStore),
+    fundingStore: child.resolve(FundingStore),
+    liveStream: child.resolve(LiveStream),
+    stockFundamentalsService: child.resolve(StockFundamentalsService),
+    stockOwnershipService: child.resolve(StockOwnershipService),
+    stockScoreService: child.resolve(StockScoreService),
+    symbolSearchService: child.resolve(SymbolSearchService),
+    apiTokenService: child.resolve(ApiTokenService),
+    layoutManagementService: child.resolve(LayoutManagementService),
+    pendingViewService: child.resolve(PendingViewService),
+    resultService: child.resolve(ResultService),
+    seriesPlotService: child.resolve(SeriesPlotService),
+    alertService: child.resolve(AlertService),
+    drawingService: child.resolve(DrawingService),
+    feedbackService: child.resolve(FeedbackService),
+    layoutService: child.resolve(LayoutService),
+    roadmapService: child.resolve(RoadmapService),
+    scriptAlertService: child.resolve(ScriptAlertService),
+    scriptGrantService: child.resolve(ScriptGrantService),
+    scriptService: child.resolve(ScriptService),
+    shareService: child.resolve(ShareService),
+    watchlistService: child.resolve(WatchlistService),
+    passwordResetService: child.resolve(PasswordResetService),
+    publicBaseUrl: child.resolve(PUBLIC_BASE_URL),
+    jwtSecret: child.resolve(JWT_SECRET),
+  }
+}

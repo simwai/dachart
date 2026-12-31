@@ -1,6 +1,13 @@
 // One source failing degrades the result to the other sources' hits;
 // only every source failing is an error, so a single exchange outage
 // never hides the remaining symbols.
+import { inject, injectable } from "tsyringe"
+import {
+  BYBIT_ADAPTER,
+  CCXT_ADAPTERS,
+  CCXT_REGISTRY,
+  YAHOO_ADAPTER,
+} from "../composition-tokens.js"
 import { err, from, ok, type Result } from "super-result"
 
 import { type SymbolHit } from "@dachart/shared/symbol-hit.js"
@@ -26,6 +33,7 @@ const YAHOO_SEARCH_LIMIT = 6
 const SOURCE_TIMEOUT_MS = 4_000
 const WARMUP_QUERY = "BTC"
 
+@injectable()
 export class SymbolSearchService {
   private readonly _bybit: MarketDataAdapter
   private readonly _yahoo: MarketDataAdapter
@@ -33,10 +41,10 @@ export class SymbolSearchService {
   private readonly _registry: CcxtExchangeRegistry | undefined
 
   constructor(
-    bybit: MarketDataAdapter,
-    yahoo: MarketDataAdapter,
-    ccxtAdapters: readonly MarketDataAdapter[] = [],
-    registry?: CcxtExchangeRegistry,
+    @inject(BYBIT_ADAPTER) bybit: MarketDataAdapter,
+    @inject(YAHOO_ADAPTER) yahoo: MarketDataAdapter,
+    @inject(CCXT_ADAPTERS) ccxtAdapters: readonly MarketDataAdapter[] = [],
+    @inject(CCXT_REGISTRY) registry?: CcxtExchangeRegistry,
   ) {
     this._bybit = bybit
     this._yahoo = yahoo

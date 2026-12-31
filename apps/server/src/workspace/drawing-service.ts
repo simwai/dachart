@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 
 import type { Repository } from "typeorm"
@@ -27,10 +29,11 @@ function toRecord(layoutId: number, set: DrawingSet): DrawingsRecord {
   return { layoutId, drawings: set.drawings }
 }
 
+@injectable()
 export class DrawingService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 

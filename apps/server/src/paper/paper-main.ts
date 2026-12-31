@@ -3,6 +3,8 @@
 // trading without ever taking the chart API down with it. Startup
 // order mirrors the API's — configuration validates before any side
 // effect, and both databases migrate before traffic is accepted.
+import "reflect-metadata"
+
 import { serve } from "@hono/node-server"
 import { mkdirSync } from "node:fs"
 import { dirname } from "node:path"

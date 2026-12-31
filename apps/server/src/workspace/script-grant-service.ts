@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 import { IsNull, type Repository } from "typeorm"
 
@@ -27,10 +29,11 @@ function toView(row: ScriptGrantEntity, granteeEmail: string): ScriptGrantView {
  * asks it first, and the share path never asks at all — an anonymous
  * visitor holds no account, so no grant can ever apply to one.
  */
+@injectable()
 export class ScriptGrantService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 

@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 
 import { LessThan, type FindOptionsWhere, type Repository } from "typeorm"
@@ -28,10 +30,11 @@ function toCategory(raw: string): FeedbackCategory {
   return raw === "bug" || raw === "idea" ? raw : "other"
 }
 
+@injectable()
 export class FeedbackService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 

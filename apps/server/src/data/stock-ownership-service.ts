@@ -5,6 +5,8 @@
 // cached. The service also owns the two reductions the panel prints:
 // the listed transactions stop at the ten most recent, while the
 // six-month net read counts the full returned set.
+import { inject, injectable } from "tsyringe"
+import { NOW_MS, YAHOO_ADAPTER } from "../composition-tokens.js"
 import { ok, type Result } from "super-result"
 
 import { type StockOwnershipData } from "@dachart/shared/stock-ownership-data.js"
@@ -18,13 +20,17 @@ const CACHE_TTL_MS = 15 * 60 * 1000
 
 const LISTED_TRANSACTIONS = 10
 
+@injectable()
 export class StockOwnershipService {
   private readonly _source: StockOwnershipSource
   private readonly _nowMs: () => number
   private readonly _cache = new Map<string, StockOwnershipResponse>()
   private readonly _inFlight = new Map<string, Promise<Result<StockOwnershipResponse, Error>>>()
 
-  constructor(source: StockOwnershipSource, nowMs: () => number = Date.now) {
+  constructor(
+    @inject(YAHOO_ADAPTER) source: StockOwnershipSource,
+    @inject(NOW_MS) nowMs: () => number = Date.now,
+  ) {
     this._source = source
     this._nowMs = nowMs
   }

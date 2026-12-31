@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { ADMIN_EMAILS, DATABASE, JWT_SECRET } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 
 import type { Repository } from "typeorm"
@@ -58,12 +60,17 @@ function invalidRefreshProblem(): HttpProblem {
   return new HttpProblem(401, "Invalid Refresh Token", "The refresh session is not valid.")
 }
 
+@injectable()
 export class AuthService {
   private readonly _db: Database
   private readonly _jwtSecret: string
   private readonly _adminEmails: ReadonlySet<string>
 
-  constructor(db: Database, jwtSecret: string, adminEmails: readonly string[] = []) {
+  constructor(
+    @inject(DATABASE) db: Database,
+    @inject(JWT_SECRET) jwtSecret: string,
+    @inject(ADMIN_EMAILS) adminEmails: readonly string[] = [],
+  ) {
     this._db = db
     this._jwtSecret = jwtSecret
     this._adminEmails = new Set(adminEmails.map((email) => email.toLowerCase()))

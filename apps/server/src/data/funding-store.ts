@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE, FUNDING_SOURCES } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 
 import { Between, type Repository } from "typeorm"
@@ -17,6 +19,7 @@ interface VerifiedSpan {
   untilMs: number
 }
 
+@injectable()
 export class FundingStore {
   private readonly _db: Database
   private readonly _sources: Readonly<Partial<Record<CandleSource, FundingDataSource>>>
@@ -25,7 +28,11 @@ export class FundingStore {
   // verified span never needs a refetch -- only the parts outside it do.
   private readonly _verified = new Map<string, VerifiedSpan>()
 
-  constructor(db: Database, sources: Readonly<Partial<Record<CandleSource, FundingDataSource>>>) {
+  constructor(
+    @inject(DATABASE) db: Database,
+    @inject(FUNDING_SOURCES)
+    sources: Readonly<Partial<Record<CandleSource, FundingDataSource>>>,
+  ) {
     this._db = db
     this._sources = sources
   }

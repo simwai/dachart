@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 
 import { LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
@@ -52,10 +54,11 @@ function validateName(name: string): HttpProblem | undefined {
   return undefined
 }
 
+@injectable()
 export class LayoutService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 

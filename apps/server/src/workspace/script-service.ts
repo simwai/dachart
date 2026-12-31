@@ -1,5 +1,7 @@
 // The source is stored verbatim: syntax and runtime validation is the Pine
 // engine's job, surfaced in the editor, not this service's.
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 
 import { In, LessThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
@@ -55,10 +57,11 @@ function validate(name: string, source: string): HttpProblem | undefined {
   return undefined
 }
 
+@injectable()
 export class ScriptService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 

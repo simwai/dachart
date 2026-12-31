@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE, MAILER } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 import { IsNull, type Repository } from "typeorm"
 
@@ -8,7 +10,7 @@ import { HttpProblem } from "../http-problem.js"
 import type { Mailer } from "../mail/mailer.js"
 import { generateSecretToken, hashSecretToken } from "../secret-token.js"
 import { FixedWindowRateLimiter } from "../rate-limit.js"
-import { validatePassword, type AuthService } from "./auth-service.js"
+import { AuthService, validatePassword } from "./auth-service.js"
 import { hashPassword } from "./password.js"
 
 // One hour is long enough to notice the mail and short enough that a
@@ -28,13 +30,18 @@ function invalidResetProblem(): HttpProblem {
   )
 }
 
+@injectable()
 export class PasswordResetService {
   private readonly _db: Database
   private readonly _authService: AuthService
   private readonly _mailer: Mailer
   private readonly _emailLimiter = new FixedWindowRateLimiter(MAX_REQUESTS_PER_EMAIL_PER_HOUR, 3600)
 
-  constructor(db: Database, authService: AuthService, mailer: Mailer) {
+  constructor(
+    @inject(DATABASE) db: Database,
+    @inject(AuthService) authService: AuthService,
+    @inject(MAILER) mailer: Mailer,
+  ) {
     this._db = db
     this._authService = authService
     this._mailer = mailer

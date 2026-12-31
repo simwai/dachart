@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 
 import { In, MoreThan, Not, type FindOptionsWhere, type Repository } from "typeorm"
@@ -20,7 +22,8 @@ import { ScriptEntity } from "../db/script-entity.js"
 
 import { type AlertCandleSource } from "../data/alert-candle-source.js"
 
-import type { ScriptAlertRunner } from "../data/script-alert-runner.js"
+import { CandleStore } from "../data/candle-store.js"
+import { ScriptAlertRunner } from "../data/script-alert-runner.js"
 import { type ScriptAlertCondition } from "../data/script-alert-condition.js"
 
 import { HttpProblem } from "../http-problem.js"
@@ -29,7 +32,7 @@ import { cutPage } from "./pagination.js"
 import { type Page } from "./page.js"
 import { type PageRequest } from "./page-request.js"
 
-import type { ScriptService } from "./script-service.js"
+import { ScriptService } from "./script-service.js"
 
 import { type ScriptAlertTriggerRecord } from "./script-alert-trigger-record.js"
 
@@ -61,6 +64,7 @@ function toTriggerRecord(row: ScriptAlertTriggerEntity): ScriptAlertTriggerRecor
   }
 }
 
+@injectable()
 export class ScriptAlertService {
   private readonly _db: Database
   private readonly _scripts: ScriptService
@@ -68,10 +72,10 @@ export class ScriptAlertService {
   private readonly _candles: AlertCandleSource
 
   constructor(
-    db: Database,
-    scripts: ScriptService,
-    runner: ScriptAlertRunner,
-    candles: AlertCandleSource,
+    @inject(DATABASE) db: Database,
+    @inject(ScriptService) scripts: ScriptService,
+    @inject(ScriptAlertRunner) runner: ScriptAlertRunner,
+    @inject(CandleStore) candles: AlertCandleSource,
   ) {
     this._db = db
     this._scripts = scripts

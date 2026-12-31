@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 
 import { IsNull, type Repository } from "typeorm"
@@ -25,7 +27,7 @@ import { ShareSnapshotEntity } from "../db/share-snapshot-entity.js"
 
 import { HttpProblem } from "../http-problem.js"
 
-import type { LayoutService } from "./layout-service.js"
+import { LayoutService } from "./layout-service.js"
 
 import { generateShareToken, hashShareToken, isShareToken } from "./share-token.js"
 
@@ -116,11 +118,12 @@ function snapshotMismatch(
   return undefined
 }
 
+@injectable()
 export class ShareService {
   private readonly _db: Database
   private readonly _layouts: LayoutService
 
-  constructor(db: Database, layouts: LayoutService) {
+  constructor(@inject(DATABASE) db: Database, @inject(LayoutService) layouts: LayoutService) {
     this._db = db
     this._layouts = layouts
   }

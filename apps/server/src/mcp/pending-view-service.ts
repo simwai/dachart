@@ -1,3 +1,5 @@
+import { inject, injectable } from "tsyringe"
+import { DATABASE } from "../composition-tokens.js"
 import { err, ok, type Result } from "super-result"
 import { IsNull, type Repository } from "typeorm"
 
@@ -10,10 +12,11 @@ import { HttpProblem } from "../http-problem.js"
 // An open-chart intent is a queue of one: only the newest unconsumed
 // intent matters, because opening a chart is about where the user should
 // look now, not a history of where an agent once wanted them to look.
+@injectable()
 export class PendingViewService {
   private readonly _db: Database
 
-  constructor(db: Database) {
+  constructor(@inject(DATABASE) db: Database) {
     this._db = db
   }
 

@@ -10,6 +10,7 @@
 // with a fresh id, and a study is removed by that instance id. The
 // panel cap matches the UI's: at most MAX_INDICATOR_PANES non-overlay
 // studies per pane.
+import { inject, injectable } from "tsyringe"
 import { randomUUID } from "node:crypto"
 
 import { err, ok, type Result } from "super-result"
@@ -37,20 +38,24 @@ import { type McpLayoutSummaryView } from "@dachart/shared/mcp-layout-summary-vi
 import { type McpPaneView } from "@dachart/shared/mcp-pane-view.js"
 import { type McpStudyView } from "@dachart/shared/mcp-study-view.js"
 import { HttpProblem } from "../http-problem.js"
-import type { LayoutService } from "../workspace/layout-service.js"
+import { LayoutService } from "../workspace/layout-service.js"
 import { type LayoutRecord } from "../workspace/layout-record.js"
 import { type Page } from "../workspace/page.js"
 import { type PageRequest } from "../workspace/page-request.js"
-import type { ScriptService } from "../workspace/script-service.js"
+import { ScriptService } from "../workspace/script-service.js"
 import { type ScriptRecord } from "../workspace/script-record.js"
 import { analyzeScript } from "./analyze-script.js"
 import { type ScriptAnalysis } from "./script-analysis.js"
 
+@injectable()
 export class LayoutManagementService {
   private readonly _layouts: LayoutService
   private readonly _scripts: ScriptService
 
-  constructor(layouts: LayoutService, scripts: ScriptService) {
+  constructor(
+    @inject(LayoutService) layouts: LayoutService,
+    @inject(ScriptService) scripts: ScriptService,
+  ) {
     this._layouts = layouts
     this._scripts = scripts
   }
