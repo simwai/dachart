@@ -70,6 +70,7 @@ const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'get', path: '/api/v1/script-alerts/:id/triggers', auth: 'caller' },
   { method: 'get', path: '/api/v1/script-alerts/conditions', auth: 'user' },
   { method: 'get', path: '/api/v1/scripts', auth: 'caller' },
+  { method: 'get', path: '/api/v1/scripts/:id', auth: 'user' },
   { method: 'get', path: '/api/v1/scripts/:id/access', auth: 'caller' },
   { method: 'get', path: '/api/v1/scripts/:id/grants', auth: 'user' },
   { method: 'get', path: '/api/v1/series-plots', auth: 'caller' },

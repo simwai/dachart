@@ -345,6 +345,7 @@ export const symbolSearchResponseSchema = z.object({
 export const scriptViewSchema = z.object({
   id: z.string(),
   name: z.string(),
+  kind: z.enum(['indicator', 'strategy']).optional(),
   source: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),

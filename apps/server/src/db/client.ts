@@ -35,6 +35,7 @@ import { LayoutShares1798502400000 } from './migrations/1798502400000-LayoutShar
 import { AuthFeedback1798588800000 } from './migrations/1798588800000-AuthFeedback.js'
 import { ScriptAlerts1798675200000 } from './migrations/1798675200000-ScriptAlerts.js'
 import { RoadmapVotes1798761600000 } from './migrations/1798761600000-RoadmapVotes.js'
+import { ScriptKind1798848000000 } from './migrations/1798848000000-ScriptKind.js'
 import { DataSourceCredentials1798934400000 } from './migrations/1798934400000-DataSourceCredentials.js'
 
 export type Database = DataSource
@@ -79,6 +80,7 @@ const MIGRATIONS = [
   AuthFeedback1798588800000,
   ScriptAlerts1798675200000,
   RoadmapVotes1798761600000,
+  ScriptKind1798848000000,
   DataSourceCredentials1798934400000,
 ]
 

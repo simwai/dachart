@@ -3,6 +3,7 @@
 import { inject, injectable } from 'tsyringe'
 import { DATABASE } from '../composition-tokens.js'
 import { err, ok, type Result } from 'super-result'
+import { scriptKindOf, type ScriptKind } from '@dachart/shared/script-kind.js'
 
 import { In, LessThan, Not, type FindOptionsWhere, type Repository } from 'typeorm'
 
@@ -29,10 +30,21 @@ const MAX_NAME_LENGTH = 60
 /** Corpus scripts run to ~200 KB; the cap leaves generous headroom. */
 export const MAX_SCRIPT_SOURCE_LENGTH = 1_000_000
 
+// The stored kind is written from the source's declaration on every
+// save; rows saved before the column existed carry none, so the read
+// falls back to the same derivation instead of a data migration.
+function kindOf(row: ScriptEntity): ScriptKind | undefined {
+  if (row.kind === 'indicator' || row.kind === 'strategy') {
+    return row.kind
+  }
+  return scriptKindOf(row.source)
+}
+
 function toRecord(row: ScriptEntity): ScriptRecord {
   return {
     id: row.id,
     name: row.name,
+    kind: kindOf(row),
     source: row.source,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -114,6 +126,7 @@ export class ScriptService {
     const row = await this._scripts().save({
       userId,
       name,
+      kind: scriptKindOf(source) ?? null,
       source,
       createdAt: now,
       updatedAt: now,
@@ -148,7 +161,13 @@ export class ScriptService {
       )
     }
     const now = epochSecondsNow()
-    const row = await this._scripts().save({ ...existing, name, source, updatedAt: now })
+    const row = await this._scripts().save({
+      ...existing,
+      name,
+      kind: scriptKindOf(source) ?? null,
+      source,
+      updatedAt: now,
+    })
     if (!row) {
       return err(new HttpProblem(404, 'Script Not Found', 'No script with this id exists.'))
     }
