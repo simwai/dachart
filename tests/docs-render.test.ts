@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import guideDe from "../docs/user-guide.de.md?raw"
-import guideEn from "../docs/user-guide.en.md?raw"
-import { renderGuideMarkdown } from "../src/web/docs-render"
+import guideDe from "../user-guide/user-guide.de.md?raw"
+import guideEn from "../user-guide/user-guide.en.md?raw"
+import { renderGuideMarkdown } from "../apps/web/src/docs-render"
 
 describe("renderGuideMarkdown", () => {
   it("renders headings, paragraphs and lists", () => {

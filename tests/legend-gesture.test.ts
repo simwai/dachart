@@ -4,7 +4,7 @@ import {
   LEGEND_DOUBLE_TAP_MS,
   LEGEND_LONG_PRESS_MS,
   LegendGestureTracker,
-} from "../src/web/legend-gesture.js"
+} from "../apps/web/src/legend-gesture.js"
 
 describe("LegendGestureTracker", () => {
   let opened: string[]

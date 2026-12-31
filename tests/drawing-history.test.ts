@@ -1,13 +1,13 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
-import type { Drawing } from "../src/shared/drawing.js"
+import type { Drawing } from "../packages/shared/src/drawing.js"
 import {
   createDrawingHistory,
   MAX_DRAWING_HISTORY_STEPS,
   type DrawingHistory,
-} from "../src/web/drawings/drawing-history.js"
-import { useDrawingStore } from "../src/web/stores/drawing-store.js"
+} from "../apps/web/src/drawings/drawing-history.js"
+import { useDrawingStore } from "../apps/web/src/stores/drawing-store.js"
 
 function line(id: string, paneIndex = 0, price = 100): Drawing {
   return {

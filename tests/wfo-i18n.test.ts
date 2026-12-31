@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs"
 
 import { describe, expect, it } from "vitest"
 
-import deTester from "../src/web/i18n/locales/de/tester"
-import enTester from "../src/web/i18n/locales/en/tester"
+import deTester from "../apps/web/src/i18n/locales/de/tester"
+import enTester from "../apps/web/src/i18n/locales/en/tester"
 
 // Every tester.wfo.* key the panel and the export reference must
 // resolve in both locales: a missing key renders as the raw key in
@@ -23,7 +23,7 @@ function flatten(value: unknown, prefix: string, out: Set<string>): void {
 
 function usedWfoKeys(): string[] {
   const keys = new Set<string>()
-  for (const path of ["src/web/components/wfo-panel.vue", "src/web/pine/wfo-export.ts"]) {
+  for (const path of ["apps/web/src/components/wfo-panel.vue", "apps/web/src/pine/wfo-export.ts"]) {
     const raw = readFileSync(path, "utf8")
     // Template-literal keys like `tester.wfo.cadence.${cadence}` are
     // covered by asserting one concrete member of the group; the raw

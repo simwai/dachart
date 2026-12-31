@@ -13,9 +13,9 @@ import { describe, expect, it } from "vitest"
 // the marker filter disappears, and if the suppression ever leaks
 // into the run or the tester.
 
-const CHART_PANE = readFileSync(join(process.cwd(), "src/web/components/chart-pane.vue"), "utf8")
-const SUB_PANE = readFileSync(join(process.cwd(), "src/web/components/sub-pane-chart.vue"), "utf8")
-const LAYOUT = readFileSync(join(process.cwd(), "src/shared/layout.ts"), "utf8")
+const CHART_PANE = readFileSync(join(process.cwd(), "apps/web/src/components/chart-pane.vue"), "utf8")
+const SUB_PANE = readFileSync(join(process.cwd(), "apps/web/src/components/sub-pane-chart.vue"), "utf8")
+const LAYOUT = readFileSync(join(process.cwd(), "packages/shared/src/layout.ts"), "utf8")
 
 describe("markers toggle (chart pane)", () => {
   it("renders a tag toggle beside the eye in the main legend, strategies only", () => {
@@ -39,7 +39,7 @@ describe("markers toggle (chart pane)", () => {
     // The re-run lives in the pane's study-settings composable since
     // the chart-pane split; the carry-over is pinned there.
     const settings = readFileSync(
-      join(process.cwd(), "src/web/composables/use-study-settings.ts"),
+      join(process.cwd(), "apps/web/src/composables/use-study-settings.ts"),
       "utf8",
     )
     expect(settings).toContain("entry.hideMarkers !== undefined")

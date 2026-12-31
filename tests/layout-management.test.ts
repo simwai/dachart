@@ -7,18 +7,18 @@
 
 import { beforeAll, describe, expect, it } from "vitest"
 
-import { parseLayoutState } from "../src/shared/layout.js"
+import { parseLayoutState } from "../packages/shared/src/layout.js"
 import {
   createDatabase,
   epochSecondsNow,
   migrateDatabase,
   type Database,
-} from "../src/server/db/client.js"
-import { UserEntity } from "../src/server/db/entities.js"
-import { LayoutManagementService } from "../src/server/mcp/layout-management-service.js"
-import { LayoutService } from "../src/server/workspace/layout-service.js"
-import type { PageRequest } from "../src/server/workspace/pagination.js"
-import { ScriptService } from "../src/server/workspace/script-service.js"
+} from "../apps/server/src/db/client.js"
+import { UserEntity } from "../apps/server/src/db/user-entity.js"
+import { LayoutManagementService } from "../apps/server/src/mcp/layout-management-service.js"
+import { LayoutService } from "../apps/server/src/workspace/layout-service.js"
+import { type PageRequest } from "../apps/server/src/workspace/page-request.js"
+import { ScriptService } from "../apps/server/src/workspace/script-service.js"
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
 
@@ -86,7 +86,7 @@ async function createLayout(userId: number, name: string): Promise<string> {
     panes: [{ symbolId: "BTCUSDT", source: "bybit", timeframe: "4h", chartType: "candles" }],
   })
   if (!created.ok) {
-    throw new Error(`layout fixture failed: ${created.error.message}`)
+    throw new Error(`layout fixture failed: ${created.error.detail}`)
   }
   return created.value.id
 }
@@ -296,7 +296,7 @@ describe("addIndicator", () => {
     expect(seventh.ok).toBe(false)
     if (!seventh.ok) {
       expect(seventh.error.status).toBe(400)
-      expect(seventh.error.message).toContain("Maximum of 6 indicator panes reached")
+      expect(seventh.error.detail).toContain("Maximum of 6 indicator panes reached")
     }
     const overlay = await management.addIndicator(userA, {
       layoutId,
@@ -320,7 +320,7 @@ describe("addIndicator", () => {
     expect(applied.ok).toBe(false)
     if (!applied.ok) {
       expect(applied.error.title).toBe("Unknown Input")
-      expect(applied.error.message).toContain("input_0")
+      expect(applied.error.detail).toContain("input_0")
     }
   })
 

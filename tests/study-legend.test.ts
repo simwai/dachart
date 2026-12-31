@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import type { PinePoint, PineRunResult, PineSeriesView } from "../src/shared/pine.js"
-import { buildLegendValues, firstStudyError } from "../src/web/pine/study-legend.js"
+import type { PinePoint } from "../packages/shared/src/pine.js"
+import { type PineRunResult } from "../packages/shared/src/pine-run-result.js"
+import { type PineSeriesView } from "../packages/shared/src/pine-series-view.js"
+import { buildLegendValues, firstStudyError } from "../apps/web/src/pine/study-legend.js"
 
 function series(overrides: Partial<PineSeriesView> = {}): PineSeriesView {
   return {

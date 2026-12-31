@@ -5,14 +5,14 @@
 
 import { describe, expect, it } from "vitest"
 
-import type { ScriptView } from "../src/shared/api-types.js"
-import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from "../src/web/pine/sample-scripts.js"
+import { type ScriptView } from "../packages/shared/src/script-view.js"
+import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from "../apps/web/src/pine/sample-scripts.js"
 import {
   buildScriptCatalogue,
   catalogueGroups,
   filterScriptCatalogue,
   splitAuthorBracket,
-} from "../src/web/pine/script-catalogue.js"
+} from "../apps/web/src/pine/script-catalogue.js"
 
 function savedScript(partial: Partial<ScriptView>): ScriptView {
   return {

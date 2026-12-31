@@ -14,9 +14,9 @@ import {
   parseDrawingSet,
   snapAnchorToOHLC,
   type Drawing,
-  type DrawingView,
-  type SnapCandle,
-} from "../src/shared/drawing.js"
+} from "../packages/shared/src/drawing.js"
+import { type DrawingView } from "../packages/shared/src/drawing-view.js"
+import { type SnapCandle } from "../packages/shared/src/snap-candle.js"
 
 const T0 = 1_699_996_400 // epoch seconds; view origin
 const A1_MS = 1_699_996_760_000 // T0 + 360 s

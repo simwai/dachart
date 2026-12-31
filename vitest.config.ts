@@ -1,6 +1,18 @@
+import { fileURLToPath } from "node:url"
+
 import { defineConfig } from "vitest/config"
 
 export default defineConfig({
+  resolve: {
+    alias: [
+      {
+        // Tests run the package sources directly; the built dist/ of
+        // @dachart/shared exists for the Node runtime, not for tests.
+        find: /^@dachart\/shared\/(.+)\.js$/,
+        replacement: fileURLToPath(new URL("./packages/shared/src/$1.ts", import.meta.url)),
+      },
+    ],
+  },
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "node",

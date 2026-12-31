@@ -1,0 +1,11 @@
+{
+  "isModule": true,
+  "jsc": {
+    "keepClassNames": true,
+    "parser": { "decorators": true, "syntax": "typescript", "tsx": false },
+    "target": "es2022",
+    "transform": { "decoratorMetadata": true, "legacyDecorator": true }
+  },
+  "module": { "strict": false, "strictMode": false, "type": "es6" },
+  "sourceMaps": false
+}

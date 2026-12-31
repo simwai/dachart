@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { copyTextToClipboard, type ClipboardWriters } from "../src/web/clipboard.js"
+import { copyTextToClipboard, type ClipboardWriters } from "../apps/web/src/clipboard.js"
 
 const TOKEN = "dct_test_token_value"
 

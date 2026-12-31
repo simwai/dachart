@@ -5,7 +5,7 @@ import {
   TICK_RECORD_MIN_INTERVAL_MS,
   recordTickAt,
   symbolStreamStatus,
-} from "../src/web/stream-freshness.js"
+} from "../apps/web/src/stream-freshness.js"
 
 const BTC_KEY = "BTCUSDT|4h"
 const ETH_KEY = "ETHUSDT|4h"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { splitValueSegments } from "../src/web/pine/chart-series.js"
+import { splitValueSegments } from "../apps/web/src/pine/chart-series.js"
 
 interface Point {
   readonly time: number

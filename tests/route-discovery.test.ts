@@ -5,13 +5,15 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { Hono } from "hono"
 import { describe, expect, it } from "vitest"
 
-import { problemFromUnknown } from "../src/server/errors.js"
-import { problemResponse } from "../src/server/api/http-problem.js"
-import { registerRoutes } from "../src/server/api/register-routes.js"
-import type { RouteDefinition } from "../src/server/api/route-context.js"
-import { routes } from "../src/server/api/routes/index.js"
+import { ok } from "super-result"
 
-const apiDir = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "server", "api")
+import { problemFromUnknown } from "../apps/server/src/errors.js"
+import { problemResponse } from "../apps/server/src/api/http-problem.js"
+import { registerRoutes } from "../apps/server/src/api/register-routes.js"
+import { type RouteDefinition } from "../apps/server/src/api/route-definition.js"
+import { routes } from "../apps/server/src/api/routes/index.js"
+
+const apiDir = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "server", "src", "api")
 const routesDir = join(apiDir, "routes")
 
 async function routeFilesOnDisk(): Promise<RouteDefinition[]> {
@@ -43,7 +45,7 @@ describe("route discovery", () => {
       method: "get",
       path: "/api/v1/health",
       auth: "public",
-      handler: () => new Response("ok"),
+      handler: () => ok(new Response("ok")),
     }
     expect(() => registerRoutes(new Hono(), {} as never, [definition, definition])).toThrow(
       "Duplicate route definition",
@@ -57,13 +59,13 @@ describe("route discovery", () => {
         method: "get",
         path: "/probe/:id",
         auth: "public",
-        handler: () => new Response("by-id"),
+        handler: () => ok(new Response("by-id")),
       },
       {
         method: "get",
         path: "/probe/conditions",
         auth: "public",
-        handler: () => new Response("conditions"),
+        handler: () => ok(new Response("conditions")),
       },
     ]
     registerRoutes(app, {} as never, definitions)
@@ -71,7 +73,7 @@ describe("route discovery", () => {
     expect(await response.text()).toBe("conditions")
   })
 
-  it("the facade guard answers through the app's problem boundary", async () => {
+  it("the facade guard answers through the registrar's problem responder", async () => {
     const app = new Hono()
     app.onError((error, c) => problemResponse(c, problemFromUnknown(error, c.req.path)))
     registerRoutes(app, { deps: { jwtSecret: "test-secret" } } as never, [
@@ -80,8 +82,11 @@ describe("route discovery", () => {
         path: "/guarded",
         auth: "user",
         handler: async (_ctx, route) => {
-          await route.userId()
-          return new Response("never reached")
+          const userId = await route.userId()
+          if (!userId.ok) {
+            return userId
+          }
+          return ok(new Response("never reached"))
         },
       },
     ])

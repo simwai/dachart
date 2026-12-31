@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { parseLayoutState } from "../src/shared/layout.js"
+import { parseLayoutState } from "../packages/shared/src/layout.js"
 import {
   formatCountdown,
   formatDayTick,
@@ -9,7 +9,7 @@ import {
   lastValueVisibility,
   resolveScaleSettings,
   visibleExtremes,
-} from "../src/web/chart-scale.js"
+} from "../apps/web/src/chart-scale.js"
 
 // 1997-09-29 was a Monday; mid-day UTC keeps every zone on that date.
 const MONDAY = new Date(Date.UTC(1997, 8, 29, 12, 0, 0))

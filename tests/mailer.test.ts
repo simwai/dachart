@@ -8,7 +8,8 @@ import { createServer, type Socket } from "node:net"
 
 import { describe, expect, it } from "vitest"
 
-import { envelopeAddress, SmtpMailer } from "../src/server/mail/mailer.js"
+import { envelopeAddress } from "../apps/server/src/mail/smtp-mailer.js"
+import { SmtpMailer } from "../apps/server/src/mail/smtp-mailer.js"
 
 describe("envelopeAddress", () => {
   it("extracts the address from a display-name From", () => {
@@ -74,7 +75,13 @@ describe("SmtpMailer against a fake server", () => {
     }
     try {
       const mailer = new SmtpMailer(
-        { host: "127.0.0.1", port: address.port, user: undefined, password: undefined, secure: false },
+        {
+          host: "127.0.0.1",
+          port: address.port,
+          user: undefined,
+          password: undefined,
+          secure: false,
+        },
         "DaChart <no-reply@investomatico.com>",
       )
       const sent = await mailer.send({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { fullscreenBelongsTo } from "../src/web/composables/use-fullscreen.js"
+import { fullscreenBelongsTo } from "../apps/web/src/composables/use-fullscreen.js"
 
 describe("fullscreenBelongsTo", () => {
   const target = { id: "pane-grid" } as unknown as Element

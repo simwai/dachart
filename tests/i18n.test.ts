@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { i18n } from "../src/web/i18n"
+import { i18n } from "../apps/web/src/i18n"
 
 // The parity guard Simon asked for: the German UI must never silently
 // fall back to English because a key exists in one locale only. Every

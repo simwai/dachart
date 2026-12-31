@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
 import type { IChartApi } from "lightweight-charts"
 
-import type { PineCandle, PineSeriesView } from "../src/shared/pine.js"
-import { PlotSeriesManager } from "../src/web/pine/chart-series.js"
+import { type PineCandle } from "../packages/shared/src/pine-candle.js"
+import { type PineSeriesView } from "../packages/shared/src/pine-series-view.js"
+import { PlotSeriesManager } from "../apps/web/src/pine/plot-series-manager.js"
 
 // A recording stand-in for the chart library: the manager only ever
 // calls addSeries / removeSeries and setData on what it created.

@@ -8,11 +8,11 @@ import { describe, expect, it } from "vitest"
 // trade row click jumps the owning pane's chart to the trade.
 // The wiring is a source property of the four components, pinned
 // here the way the other layout contracts are.
-const CHART_VIEW = readFileSync(join(process.cwd(), "src/web/views/chart-view.vue"), "utf8")
-const CHART_PANE = readFileSync(join(process.cwd(), "src/web/components/chart-pane.vue"), "utf8")
-const TESTER = readFileSync(join(process.cwd(), "src/web/components/strategy-tester.vue"), "utf8")
+const CHART_VIEW = readFileSync(join(process.cwd(), "apps/web/src/views/chart-view.vue"), "utf8")
+const CHART_PANE = readFileSync(join(process.cwd(), "apps/web/src/components/chart-pane.vue"), "utf8")
+const TESTER = readFileSync(join(process.cwd(), "apps/web/src/components/strategy-tester.vue"), "utf8")
 const BOTTOM_PANEL = readFileSync(
-  join(process.cwd(), "src/web/components/bottom-panel.vue"),
+  join(process.cwd(), "apps/web/src/components/bottom-panel.vue"),
   "utf8",
 )
 

@@ -3,8 +3,8 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { runPineScript } from "../src/shared/pine-runner.js"
-import { buildGraphicsItems } from "../src/web/pine/script-graphics.js"
+import { runPineScript } from "../packages/shared/src/pine-runner.js"
+import { buildGraphicsItems } from "../apps/web/src/pine/script-graphics.js"
 
 // Regression: Support Resistance Channels anchors every channel box
 // one bar past the last bar with extend.both. The graphics layer
@@ -13,7 +13,7 @@ import { buildGraphicsItems } from "../src/web/pine/script-graphics.js"
 describe("SRC through the app graphics layer", () => {
   it("keeps all six channel boxes", async () => {
     const source = readFileSync(
-      new URL("../src/web/pine/free-pack/support-resistance-channels-ltb.pine", import.meta.url),
+      new URL("../apps/web/src/pine/free-pack/support-resistance-channels-ltb.pine", import.meta.url),
       "utf8",
     )
     const lines = readFileSync(

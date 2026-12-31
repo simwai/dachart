@@ -5,7 +5,7 @@ import {
   resolveTesterCandidateKey,
   testerCandidateKeys,
   type TesterCandidateEntry,
-} from "../src/web/pine/tester-candidates.js"
+} from "../apps/web/src/pine/tester-candidates.js"
 
 const ENTRIES: readonly TesterCandidateEntry[] = [
   { key: "0:strat-a" },

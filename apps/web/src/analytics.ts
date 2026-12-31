@@ -1,0 +1,91 @@
+import { from } from "super-result"
+
+// Anonymous usage events for the self-hosted Umami instance whose
+// pageview tag rides in index.html. The events carry counts and
+// categories only -- never a symbol, a script source or anything that
+// identifies a user -- and they exist so feature usage (a finished
+// backtest, an opened walk-forward panel) is visible at all: a
+// pageview-only setup cannot tell a visitor who ran a strategy from
+// one who bounced off the chart.
+
+interface UmamiTracker {
+  track: (name: string, data?: Readonly<Record<string, string | number>>) => void
+}
+
+export const ANALYTICS_EVENT = {
+  appOpened: "app_opened",
+  scriptRun: "script_run",
+  backtestCompleted: "backtest_completed",
+  wfoOpened: "wfo_opened",
+  registerClicked: "register_clicked",
+  shareCreated: "share_created",
+} as const
+
+export type AnalyticsEventName = (typeof ANALYTICS_EVENT)[keyof typeof ANALYTICS_EVENT]
+
+interface QueuedEvent {
+  readonly name: AnalyticsEventName
+  readonly data: Readonly<Record<string, string | number>> | undefined
+}
+
+const _queue: QueuedEvent[] = []
+let _flushTimer: number | undefined
+let _flushAttempts = 0
+
+// The tracker script loads async and is a prime blocker target, so an
+// event fired during boot can precede window.umami by seconds -- or
+// it never arrives at all. Events queue until the tracker shows up;
+// the retry gives up after roughly ten seconds and drops the queue,
+// because a blocked tracker means the visitor opted out of being
+// counted, not that the app should buffer forever.
+const FLUSH_INTERVAL_MS = 250
+const FLUSH_MAX_ATTEMPTS = 40
+
+function _tracker(): UmamiTracker | undefined {
+  // lib.dom has no Umami global; the cast states the exact shape the
+  // helper relies on instead of trusting an ambient declaration.
+  return (window as unknown as { umami?: UmamiTracker }).umami
+}
+
+function _flush(): void {
+  const tracker = _tracker()
+  if (tracker === undefined) {
+    return
+  }
+  while (_queue.length > 0) {
+    const event = _queue.shift()
+    if (event === undefined) {
+      break
+    }
+    // A throwing tracker must never surface in the feature that fired
+    // the event, so each send is wrapped and its failure dropped.
+    from(() => tracker.track(event.name, event.data))
+  }
+}
+
+function _scheduleFlush(): void {
+  if (_flushTimer !== undefined) {
+    return
+  }
+  _flushTimer = window.setInterval(() => {
+    _flushAttempts += 1
+    _flush()
+    if (_queue.length === 0 || _flushAttempts >= FLUSH_MAX_ATTEMPTS) {
+      window.clearInterval(_flushTimer)
+      _flushTimer = undefined
+      _flushAttempts = 0
+      _queue.length = 0
+    }
+  }, FLUSH_INTERVAL_MS)
+}
+
+export function trackAnalyticsEvent(
+  name: AnalyticsEventName,
+  data?: Readonly<Record<string, string | number>>,
+): void {
+  _queue.push({ name, data })
+  _flush()
+  if (_queue.length > 0) {
+    _scheduleFlush()
+  }
+}

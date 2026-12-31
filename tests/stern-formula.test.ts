@@ -1,6 +1,6 @@
 // STERN is Simon's own score and exists nowhere else, so its dialog
 // must show the full formula, not prose. These guards pin the formula
-// listing (src/web/stern-formula.ts) so it cannot silently regress:
+// listing (apps/web/src/stern-formula.ts) so it cannot silently regress:
 // every step must render in KaTeX, carry its defining fragments in
 // the defined order, have a legend and zero-rule text in both
 // locales, be wired into the tester dialog, and appear verbatim in
@@ -11,15 +11,15 @@ import { fileURLToPath } from "node:url"
 import katex from "katex"
 import { describe, expect, it } from "vitest"
 
-import guideDe from "../docs/user-guide.de.md?raw"
-import guideEn from "../docs/user-guide.en.md?raw"
-import de from "../src/web/i18n/locales/de/tester.js"
-import en from "../src/web/i18n/locales/en/tester.js"
+import guideDe from "../user-guide/user-guide.de.md?raw"
+import guideEn from "../user-guide/user-guide.en.md?raw"
+import de from "../apps/web/src/i18n/locales/de/tester.js"
+import en from "../apps/web/src/i18n/locales/en/tester.js"
 import {
   STERN_FORMULA_STEPS,
   STERN_LEGEND_ENTRIES,
   STERN_ZERO_RULE_KEYS,
-} from "../src/web/stern-formula.js"
+} from "../apps/web/src/stern-formula.js"
 
 function sourceFile(relative: string): string {
   return readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8")
@@ -27,7 +27,7 @@ function sourceFile(relative: string): string {
 
 describe("STERN formula listing", () => {
   it("renders every step in KaTeX without an error marker", () => {
-    expect(STERN_FORMULA_STEPS.length).toBe(9)
+    expect(STERN_FORMULA_STEPS.length).toBe(10)
     for (const step of STERN_FORMULA_STEPS) {
       const html = katex.renderToString(step, { displayMode: true, throwOnError: false })
       expect(html, step).toContain("katex")
@@ -36,7 +36,7 @@ describe("STERN formula listing", () => {
   })
 
   it("carries the defining fragments in the defined order", () => {
-    const [returns, sigma, cagr, equity, drawdown, penalty, confidence, raw, stern] =
+    const [returns, sigma, cagr, equity, drawdown, penalty, confidence, raw, factor, stern] =
       STERN_FORMULA_STEPS
     expect(returns).toContain("r_i = \\frac{\\mathrm{PnL}_i}{K}")
     expect(sigma).toContain("\\sigma_{\\mathrm{down}}")
@@ -53,9 +53,12 @@ describe("STERN formula listing", () => {
     expect(penalty).toContain("\\lambda \\cdot \\frac{\\mathrm{UI}}{0.04}")
     expect(confidence).toContain("e^{-0.1\\,(n - 20)}")
     expect(raw).toContain("\\mathrm{raw} = \\frac{\\mathrm{CAGR}}{\\sigma_{\\mathrm{down}}}")
+    expect(factor).toContain("F = \\min\\left(1,")
+    expect(factor).toContain("\\sqrt{\\frac{n}{20}}")
     expect(stern).toContain("\\operatorname{clamp}")
     expect(stern).toContain("20 \\cdot \\log_{10}(\\mathrm{raw} + 1)")
     expect(stern).toContain("0,\\; 100")
+    expect(stern).toContain("\\right) \\cdot F")
   })
 
   it("has legend and zero-rule text for every entry in both locales", () => {
@@ -79,10 +82,10 @@ describe("STERN formula listing", () => {
   })
 
   it("is wired into the tester dialog, not just present in a data file", () => {
-    const tester = sourceFile("../src/web/components/strategy-tester.vue")
+    const tester = sourceFile("../apps/web/src/components/strategy-tester.vue")
     expect(tester).toContain("SternFormula")
     expect(tester).toContain('formula: "stern"')
-    const component = sourceFile("../src/web/components/stern-formula.vue")
+    const component = sourceFile("../apps/web/src/components/stern-formula.vue")
     expect(component).toContain("renderToString")
     expect(component).toContain('data-testid="tester-stern-formula"')
   })

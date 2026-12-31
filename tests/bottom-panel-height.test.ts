@@ -6,7 +6,7 @@ import {
   isMinimizedPanelHeight,
   panelSnapHeightPx,
   resolvePanelSnap,
-} from "../src/web/pine/bottom-panel-height.js"
+} from "../apps/web/src/pine/bottom-panel-height.js"
 
 // A phone viewport and the panel's handle bar, the two measurements
 // every decision below is made from.

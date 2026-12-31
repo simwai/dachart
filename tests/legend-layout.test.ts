@@ -6,7 +6,7 @@ import {
   STACK_MOVE_CLUSTER_WIDTH_PX,
   legendRightOffsetPx,
   stackMovesRightOffsetPx,
-} from "../src/web/pine/legend-layout.js"
+} from "../apps/web/src/pine/legend-layout.js"
 
 const AXIS_WIDTHS = [0, 1, 40, 56, 64, 90, 120, 137]
 
