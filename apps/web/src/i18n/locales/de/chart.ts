@@ -132,6 +132,11 @@ export default {
     resetDefaults: 'Auf Standardwerte zurücksetzen',
     optimiserActive:
       'Für dieses Skript läuft ein Optimierungs-Job — seine Einstellungen sind schreibgeschützt, bis der Job endet oder abgebrochen wird.',
+    loadLastOptimisation: 'Letzte Optimierung laden',
+    paramSetFromRun: 'Aus Optimierung',
+    paramSetNamed: 'Set „{name}"',
+    paramSetScore: '{scoreKind} {score}',
+    paramSetModified: '· geändert',
   },
   symbolSearch: {
     aria: 'Symbolsuche',

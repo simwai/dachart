@@ -132,6 +132,11 @@ export default {
     resetDefaults: 'Reset to defaults',
     optimiserActive:
       'An optimisation job is running for this script — its settings are read-only until the job finishes or is cancelled.',
+    loadLastOptimisation: 'Load last optimisation',
+    paramSetFromRun: 'From optimisation',
+    paramSetNamed: 'Set “{name}”',
+    paramSetScore: '{scoreKind} {score}',
+    paramSetModified: '· modified',
   },
   symbolSearch: {
     aria: 'Symbol search',

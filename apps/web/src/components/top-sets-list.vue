@@ -17,6 +17,7 @@ const props = defineProps<Props>()
 const emit = defineEmits<{
   select: [trial: WfoPersistedTrial]
   applyTrial: [trial: WfoPersistedTrial]
+  saveSet: [trial: WfoPersistedTrial]
 }>()
 const { t } = useI18n()
 const settings = useSettingsStore()
@@ -86,15 +87,26 @@ function select(trial: WfoPersistedTrial): void {
             <td class="px-1 py-0.5">{{ trial.metrics?.closedTrades ?? '—' }}</td>
             <td class="px-1 py-0.5">{{ formatNullable(trial.metrics?.profitFactor ?? null) }}</td>
             <td class="px-1 py-0.5">
-              <button
-                type="button"
-                class="min-h-7 rounded border border-border px-2 py-0.5 text-[11px] text-fg outline-none focus:border-accent disabled:opacity-40"
-                :disabled="running"
-                data-testid="top-sets-apply"
-                @click.stop="emit('applyTrial', trial)"
-              >
-                {{ t('tester.wfo.optimiser.applyTrial') }}
-              </button>
+              <div class="flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  class="min-h-7 rounded border border-border px-2 py-0.5 text-[11px] text-fg outline-none focus:border-accent disabled:opacity-40"
+                  :disabled="running"
+                  data-testid="top-sets-apply"
+                  @click.stop="emit('applyTrial', trial)"
+                >
+                  {{ t('tester.wfo.optimiser.applyTrial') }}
+                </button>
+                <button
+                  type="button"
+                  class="min-h-7 rounded border border-border px-2 py-0.5 text-[11px] text-muted outline-none focus:border-accent disabled:opacity-40"
+                  :disabled="running"
+                  data-testid="top-sets-save"
+                  @click.stop="emit('saveSet', trial)"
+                >
+                  {{ t('tester.wfo.paramSets.saveAsSet') }}
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>

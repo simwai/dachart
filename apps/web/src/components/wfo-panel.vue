@@ -102,7 +102,17 @@ import {
   saveWfoResult,
 } from '../pine/wfo-store'
 import { useAuthStore } from '../stores/auth-store'
+import { useParamSetsStore } from '../stores/param-sets-store'
 import { useSettingsStore } from '../stores/settings-store'
+import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.js'
+import { type ParamSetView } from '@dachart/shared/param-set-view.js'
+import { sha256Hex } from '@dachart/shared/wfo.js'
+import {
+  appliedFromRun,
+  appliedFromSet,
+  namedSetRequestFromTrial,
+  paramRunFromRecord,
+} from '../pine/param-set-history'
 import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.js'
 import { reconstructTrialInputs, toPersistedTrialList } from '../pine/wfo-trial-retention'
 import DensityToggle from './density-toggle.vue'
@@ -157,6 +167,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const auth = useAuthStore()
+const paramSets = useParamSetsStore()
 const settings = useSettingsStore()
 
 function format(value: number, digits = 2): string {
@@ -957,6 +968,13 @@ async function executeJob(
     }
     _record.value = record
     await saveWfoResult(record)
+    // The winner joins the account's run history, so the stand
+    // survives this device; a cancelled or winner-less run stores
+    // nothing (paramRunFromRecord decides).
+    const runRequest = paramRunFromRecord(record)
+    if (runRequest !== undefined) {
+      void paramSets.recordRun(runRequest)
+    }
     await deleteWfoJob(job.jobId)
     _stored.value = await listWfoResults()
     _jobs.value = await listWfoJobs()
@@ -997,6 +1015,134 @@ function emitApply(request: WfoApplyRequest): void {
     validation: request.validation,
     trigger: request.trigger,
   })
+}
+
+// ── Parameter sets: the account's run history and named sets ────
+//
+// The script's identity is its source hash — the same key the
+// history is stored under — resolved once on mount. The history
+// itself lives in the param-sets store (account state); this
+// panel only reads it for its script and feeds finished runs up.
+
+const _scriptKey = ref<string | undefined>(undefined)
+
+const _historyRuns = computed<readonly ParamSetRunView[]>(() =>
+  _scriptKey.value === undefined ? [] : (paramSets.forScript(_scriptKey.value)?.runs ?? []),
+)
+
+const _namedSets = computed<readonly ParamSetView[]>(() =>
+  _scriptKey.value === undefined ? [] : (paramSets.forScript(_scriptKey.value)?.sets ?? []),
+)
+
+/** One history entry's origin line: run kind, symbol, timeframe,
+ * score and the run's date — the label the mockups fix. */
+function paramSetOriginLine(entry: {
+  symbol: string
+  timeframe: string
+  scoreKind: 'stern' | 'calmar'
+  score: number | null
+  closedTrades: number | null
+  runAtMs: number
+}): string {
+  const parts = [entry.symbol, entry.timeframe]
+  if (entry.score !== null) {
+    parts.push(
+      `${entry.scoreKind.toUpperCase()} ${formatNumber(entry.score, { maximumFractionDigits: 1 })}`,
+    )
+  }
+  if (entry.closedTrades !== null) {
+    parts.push(t('tester.wfo.paramSets.tradesSuffix', { count: entry.closedTrades }))
+  }
+  parts.push(formatIsoMinute(entry.runAtMs))
+  return parts.join(' · ')
+}
+
+/**
+ * Apply a stored set to the chart's script: the same emit the
+ * live stream uses, so the chart writes it into the instance and
+ * re-runs exactly like a fresh winner — plus the applied mark,
+ * so the settings sheet can show where the stand came from.
+ */
+function applyParamSet(entry: ParamSetRunView | ParamSetView, kind: 'run' | 'named'): void {
+  const isRun = 'runType' in entry
+  const validation: WfoValidation =
+    isRun && entry.runType === 'walk-forward' ? 'walk-forward' : 'single-window'
+  emitApply({ inputs: entry.inputs, validation, trigger: 'new_best' })
+  if (props.instanceKey !== undefined) {
+    paramSets.markApplied(props.instanceKey, isRun ? appliedFromRun(entry) : appliedFromSet(entry))
+  }
+  trackAnalyticsEvent(ANALYTICS_EVENT.paramSetApplied, { source: kind })
+}
+
+// "Save as set": the name form's draft, opened from a top-sets
+// row of the record on screen; the save writes through the store
+// and the set joins the named list above the history.
+const _saveSetDraft = ref<{ trial: WfoPersistedTrial; name: string } | undefined>(undefined)
+const _saveSetFailed = ref(false)
+
+function startSaveSet(trial: WfoPersistedTrial): void {
+  _saveSetFailed.value = false
+  _saveSetDraft.value = { trial, name: '' }
+}
+
+function cancelSaveSet(): void {
+  _saveSetDraft.value = undefined
+}
+
+async function confirmSaveSet(): Promise<void> {
+  const draft = _saveSetDraft.value
+  const record = _record.value
+  if (draft === undefined || record === undefined || draft.name.trim().length === 0) {
+    return
+  }
+  const request = namedSetRequestFromTrial(record, draft.trial, draft.name.trim())
+  if (request === undefined) {
+    _saveSetFailed.value = true
+    return
+  }
+  const saved = await paramSets.saveNamed(request)
+  if (!saved) {
+    _saveSetFailed.value = true
+    return
+  }
+  trackAnalyticsEvent(ANALYTICS_EVENT.paramSetSaved)
+  _saveSetDraft.value = undefined
+}
+
+// Rename and delete for named sets, inline in the list: the
+// rename form replaces the row's label while it is open.
+const _renamingSetId = ref<string | undefined>(undefined)
+const _renameDraft = ref('')
+
+function startRenameSet(entry: ParamSetView): void {
+  _renamingSetId.value = entry.id
+  _renameDraft.value = entry.name
+}
+
+function cancelRenameSet(): void {
+  _renamingSetId.value = undefined
+}
+
+async function confirmRenameSet(entry: ParamSetView): Promise<void> {
+  const name = _renameDraft.value.trim()
+  if (name.length === 0 || _scriptKey.value === undefined) {
+    return
+  }
+  const renamed = await paramSets.renameSet(_scriptKey.value, entry.id, name)
+  if (renamed) {
+    trackAnalyticsEvent(ANALYTICS_EVENT.paramSetRenamed)
+    _renamingSetId.value = undefined
+  }
+}
+
+async function deleteNamedSet(entry: ParamSetView): Promise<void> {
+  if (_scriptKey.value === undefined) {
+    return
+  }
+  const deleted = await paramSets.deleteSet(_scriptKey.value, entry.id)
+  if (deleted) {
+    trackAnalyticsEvent(ANALYTICS_EVENT.paramSetDeleted)
+  }
 }
 
 /** Whether the record on screen is a single-window (quick search)
@@ -1455,6 +1601,20 @@ const _curves = computed(() =>
 onMounted(async () => {
   _stored.value = await listWfoResults()
   _jobs.value = await listWfoJobs()
+  // The account's parameter-set history for this script: load it,
+  // then backfill the completed runs this device already holds —
+  // the upload is idempotent per run, so a second device or a
+  // second mount adds nothing twice.
+  _scriptKey.value = await sha256Hex(props.source)
+  void paramSets.load(_scriptKey.value)
+  for (const stored of _stored.value) {
+    if (stored.scriptSourceHash === _scriptKey.value) {
+      const request = paramRunFromRecord(stored)
+      if (request !== undefined) {
+        void paramSets.recordRun(request)
+      }
+    }
+  }
   if (props.storedSummary !== undefined) {
     const local = _stored.value.find(
       (entry) => entry.configHash === props.storedSummary?.configHash,
@@ -2265,6 +2425,110 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
           </div>
         </div>
 
+        <div
+          v-if="_namedSets.length > 0"
+          class="flex flex-col gap-1"
+          data-testid="wfo-param-sets-named"
+        >
+          <span class="text-[12px] font-semibold">{{ t('tester.wfo.paramSets.namedTitle') }}</span>
+          <div
+            v-for="entry in _namedSets"
+            :key="entry.id"
+            class="flex flex-col gap-0.5 text-[12px]"
+            data-testid="wfo-param-set-row"
+          >
+            <div class="flex flex-wrap items-center gap-2">
+              <span v-if="_renamingSetId !== entry.id" class="text-fg">{{ entry.name }}</span>
+              <template v-else>
+                <input
+                  v-model="_renameDraft"
+                  type="text"
+                  maxlength="60"
+                  class="min-h-7 rounded border border-border bg-transparent px-2 py-0.5 text-[12px] text-fg outline-none focus:border-accent"
+                  data-testid="wfo-param-set-rename-input"
+                />
+                <button
+                  type="button"
+                  class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-fg outline-none focus:border-accent"
+                  data-testid="wfo-param-set-rename-save"
+                  @click="confirmRenameSet(entry)"
+                >
+                  {{ t('tester.wfo.paramSets.save') }}
+                </button>
+                <button
+                  type="button"
+                  class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted outline-none focus:border-accent"
+                  @click="cancelRenameSet"
+                >
+                  {{ t('tester.wfo.paramSets.cancel') }}
+                </button>
+              </template>
+              <button
+                type="button"
+                class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-fg outline-none focus:border-accent"
+                data-testid="wfo-param-set-apply"
+                @click="applyParamSet(entry, 'named')"
+              >
+                {{ t('tester.wfo.paramSets.apply') }}
+              </button>
+              <button
+                v-if="_renamingSetId !== entry.id"
+                type="button"
+                class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted outline-none focus:border-accent"
+                data-testid="wfo-param-set-rename"
+                @click="startRenameSet(entry)"
+              >
+                {{ t('tester.wfo.paramSets.rename') }}
+              </button>
+              <button
+                type="button"
+                class="flex min-h-7 items-center rounded border border-border px-1.5 text-muted outline-none focus:border-accent"
+                :aria-label="t('tester.wfo.paramSets.delete')"
+                data-testid="wfo-param-set-delete"
+                @click="deleteNamedSet(entry)"
+              >
+                <PhTrash :size="12" aria-hidden="true" />
+              </button>
+            </div>
+            <span class="text-[11px] text-muted">{{ paramSetOriginLine(entry) }}</span>
+          </div>
+        </div>
+
+        <div
+          v-if="_historyRuns.length > 0"
+          class="flex flex-col gap-1"
+          data-testid="wfo-param-sets-history"
+        >
+          <span class="text-[12px] font-semibold">{{
+            t('tester.wfo.paramSets.historyTitle')
+          }}</span>
+          <div
+            v-for="entry in _historyRuns"
+            :key="entry.id"
+            class="flex flex-col gap-0.5 text-[12px]"
+            data-testid="wfo-param-set-row"
+          >
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-fg">
+                {{
+                  entry.runType === 'walk-forward'
+                    ? t('tester.wfo.paramSets.runTypeWalkForward')
+                    : t('tester.wfo.paramSets.runTypeOptimisation')
+                }}
+              </span>
+              <button
+                type="button"
+                class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-fg outline-none focus:border-accent"
+                data-testid="wfo-param-set-apply"
+                @click="applyParamSet(entry, 'run')"
+              >
+                {{ t('tester.wfo.paramSets.apply') }}
+              </button>
+            </div>
+            <span class="text-[11px] text-muted">{{ paramSetOriginLine(entry) }}</span>
+          </div>
+        </div>
+
         <div v-if="_stored.length > 0" class="flex flex-col gap-1">
           <span class="text-[12px] font-semibold">{{ t('tester.wfo.storedTitle') }}</span>
           <div
@@ -2499,7 +2763,44 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
           :tested-done="_record.folds[0]?.candidateCount ?? 0"
           :tested-total="_record.folds[0]?.candidateCount ?? 0"
           @apply-trial="applyTrialFromMap"
+          @save-set="startSaveSet"
         />
+        <div
+          v-if="_saveSetDraft !== undefined"
+          class="mt-2 flex flex-col gap-1"
+          data-testid="wfo-param-set-save-form"
+        >
+          <span class="text-[12px] font-semibold">{{ t('tester.wfo.paramSets.saveAsSet') }}</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              v-model="_saveSetDraft.name"
+              type="text"
+              maxlength="60"
+              class="min-h-7 rounded border border-border bg-transparent px-2 py-0.5 text-[12px] text-fg outline-none focus:border-accent"
+              :placeholder="t('tester.wfo.paramSets.saveNamePlaceholder')"
+              data-testid="wfo-param-set-save-name"
+            />
+            <button
+              type="button"
+              class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-fg outline-none focus:border-accent disabled:opacity-40"
+              data-testid="wfo-param-set-save-confirm"
+              :disabled="_saveSetDraft.name.trim().length === 0"
+              @click="confirmSaveSet"
+            >
+              {{ t('tester.wfo.paramSets.save') }}
+            </button>
+            <button
+              type="button"
+              class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted outline-none focus:border-accent"
+              @click="cancelSaveSet"
+            >
+              {{ t('tester.wfo.paramSets.cancel') }}
+            </button>
+          </div>
+          <span v-if="_saveSetFailed" class="text-[11px] text-short">
+            {{ t('tester.wfo.paramSets.saveFailed') }}
+          </span>
+        </div>
         <div
           v-else
           class="rounded-md border border-border p-3 text-[12px] text-muted"

@@ -38,6 +38,18 @@ export const ANALYTICS_EVENT = {
   scriptBoosted: 'script_boosted',
   scriptCommented: 'script_commented',
   libraryOpened: 'library_opened',
+  /** A parameter set from the account history or a named set was
+   * applied to the chart's script from the optimiser's run list. */
+  paramSetApplied: 'param_set_applied',
+  /** A top candidate was kept as a named parameter set. */
+  paramSetSaved: 'param_set_saved',
+  /** The settings sheet's load-last button applied the newest
+   * stored winner for the script. */
+  paramLastOptLoaded: 'param_last_opt_loaded',
+  /** A named parameter set was deleted. */
+  paramSetDeleted: 'param_set_deleted',
+  /** A named parameter set was renamed. */
+  paramSetRenamed: 'param_set_renamed',
 } as const
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENT)[keyof typeof ANALYTICS_EVENT]

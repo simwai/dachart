@@ -25,7 +25,10 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const emit = defineEmits<{ applyTrial: [trial: WfoPersistedTrial] }>()
+const emit = defineEmits<{
+  applyTrial: [trial: WfoPersistedTrial]
+  saveSet: [trial: WfoPersistedTrial]
+}>()
 const { t } = useI18n()
 
 const _pair = defaultAxisPair(props.dimensions)
@@ -292,6 +295,7 @@ function onSelectTrial(trial: WfoPersistedTrial): void {
           :running="running"
           @select="onSelectTrial"
           @apply-trial="emit('applyTrial', $event)"
+          @save-set="emit('saveSet', $event)"
         />
       </div>
     </div>

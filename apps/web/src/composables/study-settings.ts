@@ -19,4 +19,20 @@ export interface StudySettings {
    * its manual settings edits are suspended for the run's live
    * preview, so the sheet renders read-only. */
   readonly optimiserActive: ComputedRef<boolean>
+  /** Signed in: parameter sets live on the account, so the
+   * load-last button only shows for a signed-in session. */
+  readonly paramSetSignedIn: ComputedRef<boolean>
+  /** The account holds at least one stored winner for the open
+   * script and no optimisation is running: the load-last button
+   * can do something. */
+  readonly paramSetLoadAvailable: ComputedRef<boolean>
+  /** Apply the newest stored winner for the open script in one
+   * tap: its values land in the sheet and the instance re-runs. */
+  readonly loadLastOptimisation: () => void
+  /** The origin label of the parameter set standing on the open
+   * instance because it was applied, when one stands. */
+  readonly appliedParamSetLabel: ComputedRef<string | undefined>
+  /** The applied set no longer matches the live values: the
+   * user changed a value by hand after applying it. */
+  readonly appliedParamSetModified: ComputedRef<boolean>
 }

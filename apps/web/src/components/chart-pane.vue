@@ -11,6 +11,7 @@ import {
   PhCheck,
   PhClockCounterClockwise,
   PhCode,
+  PhDownloadSimple,
   PhDotsThreeVertical,
   PhEye,
   PhEyeSlash,
@@ -534,6 +535,11 @@ const {
   onStudyInputChange,
   resetStudyInputsToDefaults,
   optimiserActive: _settingsOptimiserActive,
+  paramSetSignedIn: _paramSetSignedIn,
+  paramSetLoadAvailable: _paramSetLoadAvailable,
+  loadLastOptimisation,
+  appliedParamSetLabel: _appliedParamSetLabel,
+  appliedParamSetModified: _appliedParamSetModified,
 } = useStudySettings({
   pane: () => props.pane,
   paneIndex: props.index,
@@ -1990,14 +1996,35 @@ function onIndicatorsOpenEditor(): void {
         >
           {{ t('chart.studySettings.optimiserActive') }}
         </p>
-        <AppButton
-          class="self-start"
-          :icon="PhArrowCounterClockwise"
-          :label="t('chart.studySettings.resetDefaults')"
-          :disabled="_settingsOptimiserActive"
-          testid="study-settings-reset-defaults"
-          @click="resetStudyInputsToDefaults"
-        />
+        <p
+          v-if="_appliedParamSetLabel !== undefined"
+          class="text-body text-short"
+          data-testid="study-settings-param-set-label"
+        >
+          {{ _appliedParamSetLabel
+          }}<span v-if="_appliedParamSetModified" data-testid="study-settings-param-set-modified">{{
+            ' ' + t('chart.studySettings.paramSetModified')
+          }}</span>
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <AppButton
+            class="self-start"
+            :icon="PhArrowCounterClockwise"
+            :label="t('chart.studySettings.resetDefaults')"
+            :disabled="_settingsOptimiserActive"
+            testid="study-settings-reset-defaults"
+            @click="resetStudyInputsToDefaults"
+          />
+          <AppButton
+            v-if="_paramSetSignedIn"
+            class="self-start"
+            :icon="PhDownloadSimple"
+            :label="t('chart.studySettings.loadLastOptimisation')"
+            :disabled="!_paramSetLoadAvailable"
+            testid="study-settings-load-last-optimisation"
+            @click="loadLastOptimisation"
+          />
+        </div>
         <ScriptInputs
           :inputs="pine.inputs"
           :values="pine.inputValues"
