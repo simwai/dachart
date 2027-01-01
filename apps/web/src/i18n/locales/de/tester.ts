@@ -270,6 +270,38 @@ export default {
     metric: 'Kennzahl',
     all: 'Alle',
   },
+  monteCarlo: {
+    title: 'Monte-Carlo-Simulation',
+    methodLabel: 'Methode',
+    method: {
+      permutation: 'Nur neu ordnen',
+      bootstrap: 'Neu ziehen (Bootstrap)',
+    },
+    methodHelp:
+      'Nur neu ordnen behält exakt die Trades, die passiert sind, und ändert nur ihre Reihenfolge: das reine Reihenfolge-Risiko. Neu ziehen zieht die Reihenfolge mit Zurücklegen: Dabei kann der schlimmste Trade doppelt kommen und der beste ganz fehlen, das breitere Bild.',
+    pathsLabel: 'Simulationen',
+    ruinLabel: 'Ruin-Linie',
+    ruinOption: '−{pct} % des Startkapitals',
+    runButton: 'Simulation starten',
+    reshuffleButton: 'Neu mischen',
+    tooFewTrades:
+      'Monte Carlo braucht mindestens {min} geschlossene Trades, um etwas auszusagen; dieses Ergebnis hat {count}.',
+    blockedNote:
+      'Für diesen Lauf nicht verfügbar: Sein aufgezeichnetes Kapital erreicht null oder weniger, damit lassen sich die Trade-Grössen im Verhältnis zum Konto nicht ehrlich lesen.',
+    medianFinal: 'Endkapital, Median',
+    badCaseFinal: 'Endkapital, schlechter Fall (5. Perzentil)',
+    bestCaseFinal: 'Endkapital, guter Fall (95. Perzentil)',
+    recordedFinal: 'Endkapital, tatsächlich erreicht',
+    maxDrawdownMedian: 'Max. Drawdown, Median',
+    maxDrawdownP90: 'Max. Drawdown, schlechter Fall (p90)',
+    ruinProbability: 'Ruin-Wahrscheinlichkeit',
+    ruinDefinition:
+      'Ruin heisst: Das Kapital berührt an irgendeinem Punkt −{pct} % des Startkapitals. Die Linie ist statisch auf das Startkapital bezogen, so wie Prop-Verlustlimits geschrieben sind, und im Chart gestrichelt eingezeichnet.',
+    note: 'Die Simulation mischt nur die Trades neu, die tatsächlich passiert sind. Sie zeigt Reihenfolge-Effekte: keine neuen Marktdaten und keine Vorhersage. Jeder Trade behält die Grösse, die er im Verhältnis zum Konto hatte, als er geschlossen wurde.',
+    fanLabel: 'Fächer-Chart der simulierten Kapitalverläufe',
+    ruinLineLabel: 'Ruin-Linie',
+    seedLine: '{paths} Simulationen · Seed {seed}',
+  },
   chart: {
     entry: 'Einstieg',
     entryWithR: 'Einstieg {r}R',

@@ -266,6 +266,38 @@ export default {
     metric: 'Metric',
     all: 'All',
   },
+  monteCarlo: {
+    title: 'Monte Carlo simulation',
+    methodLabel: 'Method',
+    method: {
+      permutation: 'Reorder only',
+      bootstrap: 'Resample (bootstrap)',
+    },
+    methodHelp:
+      'Reorder only keeps exactly the trades that happened and changes just their sequence: pure ordering risk. Resample draws the sequence with replacement, so the worst trade can land twice and the best one not at all: the wider picture.',
+    pathsLabel: 'Simulations',
+    ruinLabel: 'Ruin line',
+    ruinOption: '−{pct}% of starting equity',
+    runButton: 'Run simulation',
+    reshuffleButton: 'New shuffle',
+    tooFewTrades:
+      'Monte Carlo needs at least {min} closed trades to say anything; this result has {count}.',
+    blockedNote:
+      'Not available for this run: its recorded equity reaches zero or below, so the trades’ sizes relative to the account cannot be read honestly.',
+    medianFinal: 'Final equity, median',
+    badCaseFinal: 'Final equity, bad case (5th percentile)',
+    bestCaseFinal: 'Final equity, good case (95th percentile)',
+    recordedFinal: 'Final equity, as recorded',
+    maxDrawdownMedian: 'Max drawdown, median',
+    maxDrawdownP90: 'Max drawdown, bad case (p90)',
+    ruinProbability: 'Risk of ruin',
+    ruinDefinition:
+      'Ruin means the equity touches −{pct}% of the starting equity at any point. The line is static on the starting equity, the way prop loss limits are written, and is drawn dashed in the chart.',
+    note: 'The simulation reshuffles only the trades that actually happened. It shows order effects: no new market data and no forecast. Each trade keeps the size it had relative to the account when it closed.',
+    fanLabel: 'Fan chart of the simulated equity paths',
+    ruinLineLabel: 'Ruin line',
+    seedLine: '{paths} simulations · seed {seed}',
+  },
   chart: {
     entry: 'Entry',
     entryWithR: 'Entry {r}R',

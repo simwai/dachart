@@ -17,6 +17,7 @@ export const ANALYTICS_EVENT = {
   scriptRun: 'script_run',
   backtestCompleted: 'backtest_completed',
   wfoOpened: 'wfo_opened',
+  monteCarloRun: 'monte_carlo_run',
   wfoJobResumed: 'wfo_job_resumed',
   jobCancel: 'job_cancel',
   jobPause: 'job_pause',

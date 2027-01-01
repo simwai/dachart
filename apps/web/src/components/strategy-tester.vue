@@ -9,6 +9,7 @@ import {
   PhGearSix,
   PhInfo,
   PhListBullets,
+  PhShuffle,
   PhSteps,
   PhX,
 } from '@phosphor-icons/vue'
@@ -19,7 +20,7 @@ import {
   type ISeriesApi,
   type UTCTimestamp,
 } from 'lightweight-charts'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { fundingHistoryResponseSchema, type FundingRatePoint } from '@dachart/shared/api-types.js'
@@ -38,6 +39,9 @@ import { computeStrategyMetrics } from '@dachart/shared/strategy-metrics-helpers
 import { type StrategySideMetrics } from '@dachart/shared/strategy-side-metrics.js'
 import { openPositionPnl } from '@dachart/shared/open-position-pnl.js'
 import { computeTradeExcursions } from '@dachart/shared/trade-excursions.js'
+import { runMonteCarlo } from '@dachart/shared/monte-carlo.js'
+import { type MonteCarloMethod } from '@dachart/shared/monte-carlo-method.js'
+import { type MonteCarloResult } from '@dachart/shared/monte-carlo-result.js'
 import {
   isTesterPropertyKey,
   propertyByKey,
@@ -81,6 +85,8 @@ import { buildTesterReportPdf } from '../pine/tester-report-pdf'
 import { useAuthStore } from '../stores/auth-store'
 import { useSettingsStore } from '../stores/settings-store'
 import DensityToggle from './density-toggle.vue'
+import FieldHelp from './field-help.vue'
+import MonteCarloFanChart from './monte-carlo-fan-chart.vue'
 import SternFormula from './stern-formula.vue'
 import WfoPanel from './wfo-panel.vue'
 
@@ -311,6 +317,139 @@ function tradeDuration(trade: PineTradeView): string {
   }
   return `${Math.floor(hours / 24)}d ${hours % 24}h`
 }
+
+// Monte Carlo over the shown result's closed trades: the risk
+// layer of research job 445 as a tester surface. It runs only on
+// the run button, never as a computed: the simulation is paths ×
+// trades of plain-array work, and a reactive trigger would rerun
+// it on every unrelated render. The seed names the shuffle, so a
+// shown result can be replayed exactly; the reshuffle button is
+// the deliberate step to the next shuffle.
+const MC_MIN_TRADES = 10
+const MC_SEED_BASE = 445
+const _mcMethod = ref<MonteCarloMethod>('permutation')
+const _mcPaths = ref(1000)
+const _mcRuinPct = ref(25)
+const _mcSeed = ref(MC_SEED_BASE)
+const _mcResult = shallowRef<MonteCarloResult | undefined>(undefined)
+const _mcBlocked = ref(false)
+
+// A new result (or a new range over it) retires a shown
+// simulation: it described another trade list, so it goes away
+// instead of quietly describing trades no longer on screen.
+watch(_trades, () => {
+  _mcResult.value = undefined
+  _mcBlocked.value = false
+})
+
+// The chart's ruin line belongs to the shown result, not to the
+// current select state: it uses the run's own ruin percent, so
+// moving the select afterwards never redraws a result the user
+// is still reading.
+const _mcRuinFloor = computed(() => {
+  const result = _mcResult.value
+  const start = _rangedResult.value.equity[0]?.equity
+  if (result === undefined || start === undefined) {
+    return undefined
+  }
+  return start * (1 - result.ruinDrawdownPct / 100)
+})
+
+function runMonteCarloNow(reshuffle: boolean): void {
+  const start = _rangedResult.value.equity[0]?.equity
+  const trades = _trades.value
+  if (start === undefined || start <= 0 || trades.length < MC_MIN_TRADES) {
+    return
+  }
+  if (reshuffle) {
+    _mcSeed.value += 1
+  }
+  // The fractions snapshot happens here, once, in the click
+  // handler: each trade's P&L against the equity it closed
+  // against, walked in the recorded order over plain values. The
+  // simulation then runs over plain arrays only, never over the
+  // reactive trade list — the fold-freeze lesson.
+  const fractions: number[] = []
+  let equity = start
+  for (const trade of trades) {
+    if (equity <= 0) {
+      // The recorded account was already gone before this trade:
+      // there is no honest base for its size, so the surface says
+      // so instead of simulating on a guessed one.
+      _mcBlocked.value = true
+      _mcResult.value = undefined
+      return
+    }
+    fractions.push(trade.pnl / equity)
+    equity += trade.pnl
+  }
+  _mcBlocked.value = false
+  _mcResult.value = runMonteCarlo({
+    returns: fractions,
+    startEquity: start,
+    paths: _mcPaths.value,
+    method: _mcMethod.value,
+    seed: _mcSeed.value,
+    ruinDrawdownPct: _mcRuinPct.value,
+  })
+  trackAnalyticsEvent(ANALYTICS_EVENT.monteCarloRun, {
+    method: _mcMethod.value,
+    paths: _mcPaths.value,
+  })
+}
+
+const _mcCells = computed(() => {
+  const result = _mcResult.value
+  const start = _rangedResult.value.equity[0]?.equity
+  if (result === undefined || start === undefined || start <= 0) {
+    return []
+  }
+  const change = (value: number): string => pct((value / start - 1) * 100)
+  return [
+    {
+      label: t('tester.monteCarlo.medianFinal'),
+      display: format(result.finalMedian),
+      subDisplay: change(result.finalMedian),
+      testid: 'tester-mc-median',
+    },
+    {
+      label: t('tester.monteCarlo.badCaseFinal'),
+      display: format(result.finalP5),
+      subDisplay: change(result.finalP5),
+      testid: 'tester-mc-bad-case',
+    },
+    {
+      label: t('tester.monteCarlo.bestCaseFinal'),
+      display: format(result.finalP95),
+      subDisplay: change(result.finalP95),
+      testid: 'tester-mc-best-case',
+    },
+    {
+      label: t('tester.monteCarlo.recordedFinal'),
+      display: format(result.finalRecorded),
+      subDisplay: change(result.finalRecorded),
+      testid: 'tester-mc-recorded',
+    },
+    {
+      label: t('tester.monteCarlo.maxDrawdownMedian'),
+      display: pct(result.maxDrawdownMedianPct),
+      subDisplay: undefined,
+      testid: 'tester-mc-dd-median',
+    },
+    {
+      label: t('tester.monteCarlo.maxDrawdownP90'),
+      display: pct(result.maxDrawdownP90Pct),
+      subDisplay: undefined,
+      testid: 'tester-mc-dd-p90',
+    },
+    {
+      label: t('tester.monteCarlo.ruinProbability'),
+      display: pct(result.ruinProbabilityPct),
+      subDisplay: undefined,
+      testid: 'tester-mc-ruin',
+    },
+  ]
+})
 
 // The trade the user last jumped to from the list: its row stays
 // lit so the list and the chart agree on which trade is being
@@ -1726,6 +1865,145 @@ onUnmounted(destroyEquityChart)
               </tbody>
             </table>
           </div>
+        </div>
+        <div v-if="_trades.length > 0" class="flex flex-col gap-1" data-testid="tester-monte-carlo">
+          <h4 class="flex items-center gap-1 text-label font-semibold">
+            <PhShuffle :size="14" aria-hidden="true" />
+            {{ t('tester.monteCarlo.title') }}
+          </h4>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="flex items-center gap-1 text-[12px] text-muted">
+              {{ t('tester.monteCarlo.methodLabel') }}
+              <FieldHelp
+                field="monte_carlo_method"
+                :label="t('tester.monteCarlo.methodLabel')"
+                :text="t('tester.monteCarlo.methodHelp')"
+              />
+            </span>
+            <div class="flex overflow-hidden rounded-md border border-border" role="group">
+              <button
+                type="button"
+                class="h-8 px-2 text-[13px]"
+                :class="
+                  _mcMethod === 'permutation'
+                    ? 'bg-surface-muted font-semibold text-fg'
+                    : 'text-muted hover:text-fg'
+                "
+                data-testid="tester-mc-method-permutation"
+                @click="_mcMethod = 'permutation'"
+              >
+                {{ t('tester.monteCarlo.method.permutation') }}
+              </button>
+              <button
+                type="button"
+                class="h-8 px-2 text-[13px]"
+                :class="
+                  _mcMethod === 'bootstrap'
+                    ? 'bg-surface-muted font-semibold text-fg'
+                    : 'text-muted hover:text-fg'
+                "
+                data-testid="tester-mc-method-bootstrap"
+                @click="_mcMethod = 'bootstrap'"
+              >
+                {{ t('tester.monteCarlo.method.bootstrap') }}
+              </button>
+            </div>
+            <label class="flex items-center gap-1 text-[12px] text-muted">
+              {{ t('tester.monteCarlo.pathsLabel') }}
+              <select
+                v-model.number="_mcPaths"
+                class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
+                data-testid="tester-mc-paths"
+              >
+                <option :value="200">200</option>
+                <option :value="1000">1,000</option>
+                <option :value="5000">5,000</option>
+              </select>
+            </label>
+            <label class="flex items-center gap-1 text-[12px] text-muted">
+              {{ t('tester.monteCarlo.ruinLabel') }}
+              <select
+                v-model.number="_mcRuinPct"
+                class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
+                data-testid="tester-mc-ruin-pct"
+              >
+                <option v-for="option in [10, 25, 50]" :key="option" :value="option">
+                  {{ t('tester.monteCarlo.ruinOption', { pct: option }) }}
+                </option>
+              </select>
+            </label>
+            <button
+              type="button"
+              class="h-8 rounded-md border border-border bg-surface-muted px-2.5 text-[13px] font-semibold text-fg disabled:opacity-50"
+              :disabled="_trades.length < MC_MIN_TRADES"
+              data-testid="tester-mc-run"
+              @click="runMonteCarloNow(false)"
+            >
+              {{ t('tester.monteCarlo.runButton') }}
+            </button>
+            <button
+              v-if="_mcResult !== undefined"
+              type="button"
+              class="h-8 rounded-md border border-border px-2.5 text-[13px] text-muted hover:text-fg"
+              data-testid="tester-mc-reshuffle"
+              @click="runMonteCarloNow(true)"
+            >
+              {{ t('tester.monteCarlo.reshuffleButton') }}
+            </button>
+          </div>
+          <p
+            v-if="_trades.length < MC_MIN_TRADES"
+            class="text-caption text-muted"
+            data-testid="tester-mc-too-few"
+          >
+            {{ t('tester.monteCarlo.tooFewTrades', { min: MC_MIN_TRADES, count: _trades.length }) }}
+          </p>
+          <p v-else-if="_mcBlocked" class="text-caption text-muted" data-testid="tester-mc-blocked">
+            {{ t('tester.monteCarlo.blockedNote') }}
+          </p>
+          <template v-if="_mcResult !== undefined">
+            <MonteCarloFanChart
+              :bands="_mcResult.bands"
+              :recorded-path="_mcResult.recordedPath"
+              :ruin-floor="_mcRuinFloor"
+              :ruin-label="t('tester.monteCarlo.ruinLineLabel')"
+              :chart-label="t('tester.monteCarlo.fanLabel')"
+            />
+            <dl class="grid grid-cols-3 gap-1.5 min-[769px]:grid-cols-4 min-[769px]:gap-2">
+              <div
+                v-for="cell in _mcCells"
+                :key="cell.label"
+                class="flex min-w-0 flex-col gap-0.5 rounded border border-border px-2 py-1.5 min-[769px]:py-1"
+              >
+                <dt class="truncate text-caption text-muted" :title="cell.label">
+                  {{ cell.label }}
+                </dt>
+                <dd
+                  class="numeric text-label font-semibold min-[769px]:text-body"
+                  :data-testid="cell.testid"
+                >
+                  <span class="block wrap-anywhere">{{ cell.display }}</span>
+                  <span
+                    v-if="cell.subDisplay !== undefined"
+                    class="block text-caption font-medium wrap-anywhere min-[769px]:text-label"
+                    data-testid="tester-mc-subvalue"
+                    >{{ cell.subDisplay }}</span
+                  >
+                </dd>
+              </div>
+            </dl>
+            <p class="text-caption text-muted" data-testid="tester-mc-seed">
+              {{
+                t('tester.monteCarlo.seedLine', {
+                  paths: _mcResult.paths,
+                  seed: _mcResult.seed,
+                })
+              }}
+              ·
+              {{ t('tester.monteCarlo.ruinDefinition', { pct: _mcResult.ruinDrawdownPct }) }}
+            </p>
+          </template>
+          <p class="text-caption text-muted">{{ t('tester.monteCarlo.note') }}</p>
         </div>
         <div class="flex flex-col gap-1">
           <div class="flex flex-wrap items-center justify-between gap-2">
