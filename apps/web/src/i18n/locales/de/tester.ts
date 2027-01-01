@@ -281,6 +281,23 @@ export default {
     on: 'an',
     off: 'aus',
     settingsTitle: 'Lauf-Einstellungen',
+    helpButtonLabel: 'Erklärung anzeigen: {label}',
+    help: {
+      cadence:
+        'So oft werden die Parameter neu gewählt: Die Historie wird in Abschnitte geteilt, die besten Einstellungen werden auf den bisherigen Daten gesucht und dann im nächsten, noch ungesehenen Abschnitt ehrlich getestet. Ein kürzerer Takt wählt öfter neu, braucht aber mehr Rechenzeit.',
+      minTrain:
+        'So viele Monate Historie müssen mindestens vorliegen, bevor der erste Testabschnitt starten darf. Mit zu wenig Trainingsdaten wäre die Auswahl der besten Parameter eher Zufall als Erkenntnis.',
+      score:
+        'Nach dieser Kennzahl werden die Parameter im Training gerankt: Gewinner eines Abschnitts ist die Einstellung mit dem besten Score. STERN bestraft wenige Trades, Calmar setzt den Gewinn ins Verhältnis zum grössten Rücksetzer.',
+      validation:
+        'Walk-Forward testet jede Einstellung auf Daten, die bei ihrer Auswahl noch nicht bekannt waren. Das ist der ehrliche Test. Ein Einzelfenster optimiert und bewertet auf denselben Daten; sein Ergebnis sieht fast immer besser aus, als es ist.',
+      search:
+        'So sucht der Optimierer im Parameterraum: Bayes probiert gezielt dort, wo gute Werte wahrscheinlich sind. Raster testet jede Kombination durch, Zufall zieht Stichproben.',
+      budget:
+        'So viele Parameter-Kombinationen darf die Suche pro Abschnitt (Fold) ausprobieren. Mehr Auswertungen finden eher bessere Werte, dauern aber länger.',
+      seed: 'Startwert für die Zufallsteile der Suche. Mit demselben Seed zieht die Suche dieselben Stichproben, der Lauf ist also wiederholbar; ein anderer Seed ergibt eine andere Stichprobe.',
+      step: 'In diesen Schritten probiert der Optimierer die Werte zwischen Min und Max. Fibonacci-Schritte werden zu den grossen Werten hin gröber; das spart Auswertungen bei langen Zeiträumen.',
+    },
     cadenceLabel: 'Neuwahl-Takt',
     cadence: { week: '1 Woche', month: '1 Monat', quarter: '3 Monate' },
     minTrainLabel: 'Mindest-Training (Monate)',

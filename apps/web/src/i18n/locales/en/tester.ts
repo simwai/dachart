@@ -277,6 +277,23 @@ export default {
     on: 'on',
     off: 'off',
     settingsTitle: 'Run settings',
+    helpButtonLabel: 'Show explanation: {label}',
+    help: {
+      cadence:
+        'How often the parameters are re-selected: history is split into sections, the best settings are picked from the data so far and then honestly tested on the next, still unseen section. A shorter cadence re-selects more often but needs more computing time.',
+      minTrain:
+        'How many months of history must exist before the first test section may start. With too little training data, picking the "best" parameters would be guesswork rather than evidence.',
+      score:
+        'The metric that ranks parameters during training: the winner of a section is the setting with the best score. STERN penalises few trades; Calmar relates profit to the largest drawdown.',
+      validation:
+        'Walk-forward tests every setting on data that was not yet known when it was selected. That is the honest test. A single window optimises and scores on the same data; its result almost always looks better than it is.',
+      search:
+        'How the optimiser explores the parameter space: Bayesian search tries where good values are likely. Grid tests every combination, Random draws samples.',
+      budget:
+        'How many parameter combinations the search may try per section (fold). More evaluations are more likely to find better values, but take longer.',
+      seed: 'Starting value for the random parts of the search. The same seed draws the same samples, so a run can be repeated; a different seed gives a different sample.',
+      step: 'The steps in which the optimiser tries the values between min and max. Fibonacci steps grow coarser towards the large values; that saves evaluations on long periods.',
+    },
     cadenceLabel: 'Reselection cadence',
     cadence: { week: '1 week', month: '1 month', quarter: '3 months' },
     minTrainLabel: 'Minimum training (months)',

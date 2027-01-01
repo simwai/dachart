@@ -106,6 +106,7 @@ import { useSettingsStore } from '../stores/settings-store'
 import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.js'
 import { reconstructTrialInputs, toPersistedTrialList } from '../pine/wfo-trial-retention'
 import DensityToggle from './density-toggle.vue'
+import FieldHelp from './field-help.vue'
 import OptimiserBestCard from './optimiser-best-card.vue'
 import OptimiserJobsColumn from './optimiser-jobs-column.vue'
 import OptimiserViewToggle from './optimiser-view-toggle.vue'
@@ -1655,6 +1656,11 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
           <div class="flex flex-wrap items-center gap-2">
             <label class="flex items-center gap-1 text-[12px] text-muted">
               {{ t('tester.wfo.cadenceLabel') }}
+              <FieldHelp
+                field="cadence"
+                :label="t('tester.wfo.cadenceLabel')"
+                :text="t('tester.wfo.help.cadence')"
+              />
               <select
                 v-model="_cadence"
                 class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
@@ -1667,6 +1673,11 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
             </label>
             <label class="flex items-center gap-1 text-[12px] text-muted">
               {{ t('tester.wfo.minTrainLabel') }}
+              <FieldHelp
+                field="min_train"
+                :label="t('tester.wfo.minTrainLabel')"
+                :text="t('tester.wfo.help.minTrain')"
+              />
               <input
                 v-model.number="_minTrainMonths"
                 type="number"
@@ -1678,6 +1689,11 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
             </label>
             <label class="flex items-center gap-1 text-[12px] text-muted">
               {{ t('tester.wfo.scoreLabel') }}
+              <FieldHelp
+                field="score"
+                :label="t('tester.wfo.scoreLabel')"
+                :text="t('tester.wfo.help.score')"
+              />
               <select
                 v-model="_score"
                 class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
@@ -1741,6 +1757,11 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
           <div class="flex flex-wrap items-center gap-2">
             <label class="flex items-center gap-1 text-[12px] text-muted">
               {{ t('tester.wfo.validationLabel') }}
+              <FieldHelp
+                field="validation"
+                :label="t('tester.wfo.validationLabel')"
+                :text="t('tester.wfo.help.validation')"
+              />
               <select
                 v-model="_validation"
                 class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
@@ -1752,6 +1773,11 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
             </label>
             <label class="flex items-center gap-1 text-[12px] text-muted">
               {{ t('tester.wfo.searchLabel') }}
+              <FieldHelp
+                field="search"
+                :label="t('tester.wfo.searchLabel')"
+                :text="t('tester.wfo.help.search')"
+              />
               <select
                 v-model="_search"
                 class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
@@ -1764,6 +1790,11 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
             </label>
             <label v-if="_search !== 'grid'" class="flex items-center gap-1 text-[12px] text-muted">
               {{ t('tester.wfo.budgetLabel') }}
+              <FieldHelp
+                field="budget"
+                :label="t('tester.wfo.budgetLabel')"
+                :text="t('tester.wfo.help.budget')"
+              />
               <input
                 v-model.number="_budget"
                 type="number"
@@ -1775,6 +1806,11 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
             </label>
             <label v-if="_search !== 'grid'" class="flex items-center gap-1 text-[12px] text-muted">
               {{ t('tester.wfo.seedLabel') }}
+              <FieldHelp
+                field="seed"
+                :label="t('tester.wfo.seedLabel')"
+                :text="t('tester.wfo.help.seed')"
+              />
               <input
                 v-model.number="_seed"
                 type="number"
@@ -1820,14 +1856,20 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
                   class="h-7 w-20 rounded border border-border bg-surface px-1 text-fg"
                 />
               </label>
-              <select
-                v-if="draft.input.type === 'integer'"
-                v-model="draft.stepMode"
-                class="h-7 rounded border border-border bg-surface px-1 text-fg"
-              >
-                <option value="linear">{{ t('tester.wfo.stepLinear') }}</option>
-                <option value="fibonacci">{{ t('tester.wfo.stepFibonacci') }}</option>
-              </select>
+              <span v-if="draft.input.type === 'integer'" class="flex items-center gap-1">
+                <select
+                  v-model="draft.stepMode"
+                  class="h-7 rounded border border-border bg-surface px-1 text-fg"
+                >
+                  <option value="linear">{{ t('tester.wfo.stepLinear') }}</option>
+                  <option value="fibonacci">{{ t('tester.wfo.stepFibonacci') }}</option>
+                </select>
+                <FieldHelp
+                  field="step"
+                  :label="t('tester.wfo.stepLabel')"
+                  :text="t('tester.wfo.help.step')"
+                />
+              </span>
               <label v-if="draft.stepMode === 'linear'" class="flex items-center gap-1">
                 {{ t('tester.wfo.stepLabel') }}
                 <input

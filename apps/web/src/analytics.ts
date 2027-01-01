@@ -24,6 +24,7 @@ export const ANALYTICS_EVENT = {
   optimiserApply: 'optimiser_apply',
   densityChanged: 'density_changed',
   optimiserViewChanged: 'optimiser_view_changed',
+  optimiserFieldHelpOpened: 'optimiser_field_help_opened',
   settingsResetDefaults: 'settings_reset_defaults',
   registerClicked: 'register_clicked',
   shareCreated: 'share_created',
