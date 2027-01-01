@@ -541,12 +541,14 @@ const _view = ref<PanelView>('setup')
 
 type SetupTab = 'runs' | 'new'
 /**
- * Runs is the landing tab: a returning user opens this panel to
- * re-read a finished run, not to configure a new one, so the stored
- * list must not sit under the whole form. onMounted drops the tab
- * to "new" when this device holds no stored runs yet.
+ * "New" is the landing tab: entering this panel means starting
+ * work, so the new-run form is the entry state and the stored
+ * runs wait one click away under "Runs" (Simon's decision,
+ * 2027-01-01 — landing on the stored list cost an extra click
+ * on every entry). Only the initial state is pinned here;
+ * in-session tab switches behave as before.
  */
-const _setupTab = ref<SetupTab>('runs')
+const _setupTab = ref<SetupTab>('new')
 const _progress = ref<WfoProgress | undefined>(undefined)
 const _progressPercent = computed(() => {
   const progress = _progress.value
@@ -1403,9 +1405,6 @@ const _curves = computed(() =>
 onMounted(async () => {
   _stored.value = await listWfoResults()
   _jobs.value = await listWfoJobs()
-  if (_stored.value.length === 0 && _jobs.value.length === 0) {
-    _setupTab.value = 'new'
-  }
   if (props.storedSummary !== undefined) {
     const local = _stored.value.find(
       (entry) => entry.configHash === props.storedSummary?.configHash,

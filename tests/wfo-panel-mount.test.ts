@@ -22,6 +22,7 @@ const SAVE_PROMPT = readFileSync(
   join(process.cwd(), 'apps/web/src/components/save-prompt.vue'),
   'utf8',
 )
+const PANEL = readFileSync(join(process.cwd(), 'apps/web/src/components/wfo-panel.vue'), 'utf8')
 
 describe('WFO open keeps both panel sides mounted (2027-01-01)', () => {
   it('mounts the WFO panel lazily and only toggles its visibility afterwards', () => {
@@ -46,5 +47,26 @@ describe('WFO open keeps both panel sides mounted (2027-01-01)', () => {
 describe('guest save prompt stays off the phone tab bar (2027-01-01)', () => {
   it('floats above the tab bar reserve on a phone', () => {
     expect(SAVE_PROMPT).toContain('max-[768px]:bottom-[calc(var(--phone-tab-bar-reserve)+0.5rem)]')
+  })
+})
+
+// The setup view's landing tab (Simon's decision, 2027-01-01):
+// the panel used to open on the stored-runs list whenever this
+// device held any, so starting a new run always cost an extra
+// click on "Neu" first. Entering the panel means starting work,
+// so the initial tab is "new" unconditionally — the stored list
+// stays one click away and in-session switching is untouched.
+describe('WFO setup lands on the new-run form (2027-01-01)', () => {
+  it('initialises the setup tab to "new" even when stored runs exist', () => {
+    expect(PANEL).toContain("const _setupTab = ref<SetupTab>('new')")
+  })
+
+  it('no longer picks the entry tab from what this device has stored', () => {
+    expect(PANEL).not.toContain('_stored.value.length === 0 && _jobs.value.length === 0')
+  })
+
+  it('keeps both in-session tab switches wired', () => {
+    expect(PANEL).toContain(`@click="_setupTab = 'runs'"`)
+    expect(PANEL).toContain(`@click="_setupTab = 'new'"`)
   })
 })
