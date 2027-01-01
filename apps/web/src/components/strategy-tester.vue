@@ -194,7 +194,14 @@ const _window = computed(() =>
 // panel, the same instance, but the batch procedure owns the body
 // while it is open. Its data window is the tester's resolved range,
 // so a WFO run measures exactly the window the tester is showing.
+// Neither side unmounts on the switch: tearing the tester body
+// down and rebuilding it on every toggle blocked the main thread
+// for seconds on a slow phone, so both stay mounted and the
+// switch only flips which one is visible. The WFO side mounts
+// lazily at its first open, because most tester views never open
+// it and its form has no reason to tax every tester render.
 const _wfoOpen = ref(false)
+const _wfoMounted = ref(false)
 const _wfoCandles = computed<readonly PineCandle[]>(() => {
   if (props.candles === undefined) {
     return []
@@ -204,20 +211,14 @@ const _wfoCandles = computed<readonly PineCandle[]>(() => {
     : (candlesInWindow(props.candles, _window.value) ?? [])
 })
 
-// The WFO mode replaces the tester body, which unmounts the equity
-// chart's container; coming back must rebuild the chart on the fresh
-// node instead of leaving it bound to the detached one.
 watch(_wfoOpen, (open) => {
   emit('wfoOpenChange', open)
   if (open) {
+    _wfoMounted.value = true
     // Counted at the toggle, not inside the panel, so the count
     // survives panel restructures: opening walk-forward at all is
     // the usage signal, independent of what the panel shows.
     trackAnalyticsEvent(ANALYTICS_EVENT.wfoOpened)
-  }
-  if (!open) {
-    destroyEquityChart()
-    void nextTick(syncEquityChart)
   }
 })
 
@@ -1562,7 +1563,8 @@ onUnmounted(destroyEquityChart)
       </div>
     </header>
     <WfoPanel
-      v-if="_wfoOpen && props.scriptSource !== undefined"
+      v-if="_wfoMounted && props.scriptSource !== undefined"
+      v-show="_wfoOpen"
       :source="props.scriptSource"
       :symbol="props.symbol ?? props.symbolId ?? ''"
       :timeframe="props.timeframe ?? ''"
@@ -1590,7 +1592,7 @@ onUnmounted(destroyEquityChart)
          below only governs the wider layouts, where the panel is
          in the page flow. -->
     <div
-      v-if="!_wfoOpen"
+      v-show="!_wfoOpen"
       class="overflow-y-auto max-[768px]:overflow-visible min-[769px]:max-h-[52vh]"
     >
       <div class="flex flex-col gap-1.5 min-[769px]:gap-3">
