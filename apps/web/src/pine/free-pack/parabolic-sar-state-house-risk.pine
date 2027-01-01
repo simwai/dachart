@@ -1,0 +1,169 @@
+// Parabolic SAR State — House Risk Edition. DaChart's own edition of
+// the programme's Parabolic SAR State reading (shipped next to this
+// file as parabolic-sar-state.pine): the entry reading is unchanged —
+// ChrisMoody's Parabolic SAR script (TradingView), the standard
+// Parabolic SAR at the vendor defaults (start 0.02, increment 0.02,
+// max 0.20); the entry rule is the programme's reading (SAR-side
+// state: long while close is above the SAR, short while below),
+// tested in the programme's bit-exact batch 3 (2026-12-11), HIGH
+// fidelity. The SAR is only the entry state signal here; it is not
+// treated as an additional hidden stop. What changes in this edition
+// is only the exit geometry and the position sizing.
+//
+// Exits: the programme's house geometry. The stop distance D is the
+// Hann-window ATR(14) x 2.0 of the signal bar, as in the shipped
+// example edition, but the levels are anchored on the actual fill:
+// when the entry fills at the next bar's open, the stop starts at
+// fill -/+ D and the target at fill +/- D x 1.25. From the fill on,
+// the stop trails monotonically behind the most favourable close at
+// the same initial distance D (no separate arming trigger, the target
+// never moves), and an exit fires when a bar closes through its level
+// (close-cross) — DaChart's closed-candle model. The position size is
+// computed from the risk: qty = equity x risk% / D, capped at the
+// notional the equity covers (no leverage) — a wider stop therefore
+// risks the same share of equity as a narrow one, until the stop is
+// so tight that the cap binds and the trade risks less than the set
+// percentage. Trade paths differ from the shipped example
+// edition for all of these reasons; neither edition's paths are a
+// performance claim.
+//@version=5
+strategy("Parabolic SAR State — House Risk Edition", overlay=true,
+     initial_capital=10000, default_qty_type=strategy.fixed,
+     default_qty_value=1, pyramiding=0, process_orders_on_close=false)
+
+// ---------- signal: close vs Parabolic SAR state ----------
+sarStart = input.float(0.02, "SAR start")
+sarInc = input.float(0.02, "SAR increment")
+sarMax = input.float(0.20, "SAR max")
+sar = ta.sar(sarStart, sarInc, sarMax)
+longState = close > sar
+shortState = close < sar
+longSignal = longState and not longState[1]
+shortSignal = shortState and not shortState[1]
+plot(sar, "Parabolic SAR", style=plot.style_circles, color=longState ? color.new(color.teal, 0) : color.new(color.maroon, 0))
+
+// ---------- risk management: house geometry ----------
+grpR = "Risk management — house geometry"
+atrLengthInput = input.int(14, "ATR length (Hann window)", minval=1, group=grpR)
+atrMultiplierInput = input.float(2.0, "Stop distance (x ATR)", minval=0.1, step=0.1, group=grpR)
+riskRewardRatioInput = input.float(1.25, "Target (x stop distance)", minval=1.0, step=0.05, group=grpR)
+riskPercentInput = input.float(1.0, "Risk per trade (% of equity)", minval=0.1, maxval=10.0, step=0.1, group=grpR)
+
+// The bounds are declared on the inputs and enforced again here, so a
+// value that reaches the script by any route is clamped to the same
+// bounds: the target never drops below 1R and the risk stays inside
+// its band.
+atrLength = math.max(atrLengthInput, 1)
+atrMultiplier = math.max(atrMultiplierInput, 0.1)
+riskRewardRatio = math.max(riskRewardRatioInput, 1.0)
+riskPercent = math.min(math.max(riskPercentInput, 0.1), 10.0)
+
+// The Hann-window ATR is the SlTp library's ATR (simwai, Stop Loss &
+// Take Profit Algorithms, CC BY-NC-SA 4.0), inlined as in the shipped
+// editions: a DaChart script is self-contained, so the library cannot
+// be imported.
+calculateHannWindow(float _series, float _hannWindowLength) =>
+    sum = 0.0, coef = 0.0
+    for i = 1 to _hannWindowLength
+        cosine = 1 - math.cos(2 * math.pi * i / (_hannWindowLength + 1))
+        sum := sum + (cosine * nz(_series[i - 1]))
+        coef := coef + cosine
+    coef != 0 ? sum / coef : 0
+
+calculateAtr(float length, float _close, float _high, float _low) =>
+    float tr = math.max(math.max(_high - _low, math.abs(_high - nz(_close[1]))), math.abs(_low - nz(_close[1])))
+    calculateHannWindow(tr, length)
+
+// Wilder ATR only as the warmup guard, as in the shipped versions:
+// no entry is captured until an ATR(14) exists.
+warmAtr = ta.atr(atrLength)
+
+// The stop distance is computed at global scope on every bar, the
+// same way the shipped editions call their library unconditionally:
+// a windowed series function has to run on every bar or its history
+// window misaligns. The capture block reads this bar's value, which
+// is the signal bar's distance by construction.
+signalDist = atrMultiplier * calculateAtr(atrLength, close, high, low)
+
+var int tDir = 0
+var int pendDir = 0
+var int pendBar = na
+var float pendDist = na
+var float tradeDist = na
+var float stopLevel = na
+var float targetLevel = na
+var float extremeClose = na
+
+// The pending entry filled at this bar's open: anchor the levels on
+// the actual fill price (strategy.position_avg_price is the fill
+// under the next-bar-open model), not on the signal bar's close.
+if pendDir != 0 and bar_index == pendBar + 1
+    tDir := pendDir
+    pendDir := 0
+    tradeDist := pendDist
+    float fillPrice = strategy.position_avg_price
+    extremeClose := close
+    if tDir == 1
+        stopLevel := fillPrice - tradeDist
+        targetLevel := fillPrice + tradeDist * riskRewardRatio
+    else if tDir == -1
+        stopLevel := fillPrice + tradeDist
+        targetLevel := fillPrice - tradeDist * riskRewardRatio
+
+// Signal capture on the confirmed bar only. The entry order is issued
+// here with its risk-sized quantity and fills at the next bar's open;
+// signals arriving while a trade is open (or an entry is pending) are
+// ignored, exactly as in the shipped edition.
+if tDir == 0 and pendDir == 0 and barstate.isconfirmed and not na(warmAtr) and (longSignal or shortSignal)
+    float dist = signalDist
+    float qty = dist > 0 ? (strategy.equity * riskPercent / 100.0) / dist : 0.0
+    qty := math.min(qty, strategy.equity / close)
+    qty := math.floor(qty * 1000000) / 1000000
+    if qty > 0
+        pendDir := longSignal ? 1 : -1
+        pendBar := bar_index
+        pendDist := dist
+        if pendDir == 1
+            strategy.entry("Long", strategy.long, qty=qty)
+        if pendDir == -1
+            strategy.entry("Short", strategy.short, qty=qty)
+
+// Trailing ratchet: the stop follows the most favourable close since
+// the fill at the trade's initial distance, in the trade's favour
+// only. It runs before the exit check, and because the ratcheted stop
+// always sits a full distance behind the best close, the ratchet
+// itself can never trigger the exit on the bar it moves.
+if barstate.isconfirmed and tDir != 0 and not na(stopLevel)
+    if tDir == 1
+        extremeClose := math.max(extremeClose, close)
+        stopLevel := math.max(stopLevel, extremeClose - tradeDist)
+    else if tDir == -1
+        extremeClose := math.min(extremeClose, close)
+        stopLevel := math.min(stopLevel, extremeClose + tradeDist)
+
+plot(tDir != 0 ? stopLevel : na, "House stop", color=color.new(color.red, 0), style=plot.style_linebr)
+plot(tDir != 0 ? targetLevel : na, "House target", color=color.new(color.green, 0), style=plot.style_linebr)
+
+// Close-cross exits: a level counts as hit when a bar closes through
+// it. The comparison is direct (not a cross of the level series)
+// because the stop itself moves; the first close beyond the level is
+// the hit either way.
+string exitReason = ""
+if barstate.isconfirmed and tDir != 0 and not na(stopLevel)
+    if tDir == 1 and close < stopLevel
+        exitReason := "SL"
+    else if tDir == 1 and close > targetLevel
+        exitReason := "TP"
+    else if tDir == -1 and close > stopLevel
+        exitReason := "SL"
+    else if tDir == -1 and close < targetLevel
+        exitReason := "TP"
+    if exitReason != ""
+        if tDir == 1
+            strategy.close("Long", comment="House Risk " + exitReason, immediately=true)
+        if tDir == -1
+            strategy.close("Short", comment="House Risk " + exitReason, immediately=true)
+        tDir := 0
+        stopLevel := na
+        targetLevel := na
+        extremeClose := na

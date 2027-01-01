@@ -82,6 +82,7 @@ export function buildScriptCatalogue(
       kind: scriptKindOf(script.source),
       source: script.source,
       recommendation: script.recommendation,
+      riskNote: script.riskNote,
     }
   })
   const communityEntries: ScriptCatalogueEntry[] = community.map((publication) => ({

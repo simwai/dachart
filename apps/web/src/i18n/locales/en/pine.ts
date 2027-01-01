@@ -16,6 +16,12 @@ export default {
     recTimeframes: 'Timeframes',
     recParameters: 'Defaults',
     noRecommendation: 'No recommendation in the original',
+    riskNoteIndicator: 'Indicator: no orders, no risk management',
+    riskNoteSignalIndicator: 'Signal indicator: no orders, no risk management',
+    riskNoteNoHardRisk: 'No stop loss, no take profit, no trailing stop',
+    riskNoteExampleRisk: 'Example exits: fixed stop and target, no trailing stop, full-equity size',
+    riskNoteHouseRisk:
+      'House risk: fill-anchored stop and target, trailing stop, risk-based sizing',
     openFileInput: 'Open a Pine script file',
     running: 'Running…',
     run: 'Run',
