@@ -1178,7 +1178,7 @@ function onIndicatorsOpenEditor(): void {
               <div
                 v-for="inst in _legendInstances"
                 :key="instanceKey(inst.study)"
-                class="study-legend-row flex w-full items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
+                class="study-legend-row flex w-full flex-wrap items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
                 :class="{ 'opacity-60': isEyeHidden(inst) }"
                 data-testid="study-legend-main"
               >

@@ -381,7 +381,7 @@ onUnmounted(() => {
     <div ref="container" class="sub-pane-chart" />
     <div
       v-if="props.title !== undefined"
-      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
+      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex flex-wrap items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
       :class="{ 'opacity-60': props.hidden }"
       :style="{
         right: `${legendRightOffsetPx(_axisWidth, _arrowsVisible)}px`,
