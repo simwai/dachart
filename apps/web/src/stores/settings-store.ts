@@ -18,15 +18,19 @@ import {
 } from '../pine/editor-dock-height'
 import { DEFAULT_EDITOR_THEME_ID, EDITOR_THEMES, editorThemeById } from '../pine/editor-themes'
 import { type EditorTheme } from '../pine/editor-theme.js'
+import { DEFAULT_OPTIMISER_VIEW, OPTIMISER_VIEWS, type OptimiserView } from '../optimiser-view'
 import { DEFAULT_TABLE_DENSITY, TABLE_DENSITIES, type TableDensity } from '../table-density'
 
 const STORAGE_KEY = 'dachart.settings.editorTheme'
 const EDITOR_DOCK_HEIGHT_STORAGE_KEY = 'dachart.settings.editorDockHeight'
 const TABLE_DENSITY_STORAGE_KEY = 'dachart.settings.tableDensity'
+const OPTIMISER_VIEW_STORAGE_KEY = 'dachart.settings.optimiserView'
 
 const editorThemeIdSchema = z.enum(EDITOR_THEMES.map((theme) => theme.id))
 
 const tableDensitySchema = z.enum(TABLE_DENSITIES)
+
+const optimiserViewSchema = z.enum(OPTIMISER_VIEWS)
 
 const languageSchema = z.enum(['en', 'de'])
 
@@ -75,10 +79,23 @@ function loadTableDensity(): TableDensity {
   return DEFAULT_TABLE_DENSITY
 }
 
+function loadOptimiserView(): OptimiserView {
+  // Storage unavailable (private mode): fall through to the default.
+  const stored = from(() => window.localStorage.getItem(OPTIMISER_VIEW_STORAGE_KEY))
+  if (stored.ok) {
+    const parsed = optimiserViewSchema.safeParse(stored.value)
+    if (parsed.success) {
+      return parsed.data
+    }
+  }
+  return DEFAULT_OPTIMISER_VIEW
+}
+
 export const useSettingsStore = defineStore('settings', () => {
   const _editorThemeId = ref<string>(loadThemeId())
   const _editorDockHeightPx = ref<number>(loadEditorDockHeightPx())
   const _tableDensity = ref<TableDensity>(loadTableDensity())
+  const _optimiserView = ref<OptimiserView>(loadOptimiserView())
   // The i18n module resolved the initial locale at boot (stored choice
   // or browser language); the store mirrors it so the Settings sheet
   // binds to the same value the translator renders with.
@@ -88,6 +105,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const editorThemeId = computed(() => _editorThemeId.value)
   const editorDockHeightPx = computed(() => _editorDockHeightPx.value)
   const tableDensity = computed(() => _tableDensity.value)
+  const optimiserView = computed(() => _optimiserView.value)
   const language = computed(() => _language.value)
 
   function setEditorTheme(id: string): void {
@@ -127,6 +145,19 @@ export const useSettingsStore = defineStore('settings', () => {
     trackAnalyticsEvent(ANALYTICS_EVENT.densityChanged, { density: parsed.data })
   }
 
+  function setOptimiserView(value: string): void {
+    const parsed = optimiserViewSchema.safeParse(value)
+    if (!parsed.success || parsed.data === _optimiserView.value) {
+      return
+    }
+    _optimiserView.value = parsed.data
+    // The choice still applies for this session.
+    void from(() => {
+      window.localStorage.setItem(OPTIMISER_VIEW_STORAGE_KEY, parsed.data)
+    })
+    trackAnalyticsEvent(ANALYTICS_EVENT.optimiserViewChanged, { view: parsed.data })
+  }
+
   function setLanguage(value: string): void {
     const parsed = languageSchema.safeParse(value)
     if (!parsed.success || !isAppLocale(parsed.data)) {
@@ -146,6 +177,8 @@ export const useSettingsStore = defineStore('settings', () => {
     setEditorDockHeightPx,
     tableDensity,
     setTableDensity,
+    optimiserView,
+    setOptimiserView,
     language,
     setLanguage,
   }
