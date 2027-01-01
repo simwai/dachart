@@ -33,6 +33,7 @@ import { type PineErrorView } from './pine-error-view.js'
 import { type PineFillView } from './pine-fill-view.js'
 import { type PineInputView } from './pine-input-view.js'
 import { type PineLogView } from './pine-log-view.js'
+import { type PreparedPineRun } from './pine-prepared-run.js'
 import { type PinePropertyView } from './pine-property-view.js'
 import { type PineRunRequest } from './pine-run-request.js'
 import { type PineRunResult } from './pine-run-result.js'
@@ -520,11 +521,17 @@ function projectResult(
 }
 
 /**
- * Run one script over the given candles. Never throws for script-level
- * problems: compile and runtime failures come back as error views.
+ * Everything a run needs before it can execute, done once: the
+ * session, the chart setup from the derived symbol facts, the host
+ * data and the compile. Split from the execution so a batch consumer
+ * can prepare once and execute per candidate (pine-session-runner.ts)
+ * without a second copy of this setup — the copy is how the
+ * prototype of that runner first produced fills rounded to the
+ * engine's default mintick: it set the chart without the derived
+ * symbol info, and only the one shared setup keeps that from
+ * recurring.
  */
-export function runPineScript(request: PineRunRequest): PineRunResult {
-  const startedAt = Date.now()
+export function preparePineRun(request: PineRunRequest): PreparedPineRun {
   const session = new Session()
   // The syminfo host stub: the engine defaults (mintick 0.01, type
   // 'stock', empty base currency) are wrong by instrument class, so
@@ -592,6 +599,75 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
     }),
   )
   if (!compiledAttempt.ok) {
+    return { kind: 'parse-failure', error: compiledAttempt.error }
+  }
+  const compiled: Compiled = compiledAttempt.value
+
+  const { applied, views } = appliedProperties(compiled, request.properties)
+
+  if (compiled.errors.some((error) => error.severity === 'error')) {
+    return { kind: 'compile-errors', compiled, propertyViews: views }
+  }
+
+  // The max_bars_back floor: the engine's stub would let a constant
+  // read past a declared buffer return values TradingView refuses
+  // (RE10143), so the run is refused here instead — the static subset
+  // the app can prove without touching the engine.
+  const violation = maxBarsBackViolation(request.source)
+  if (violation !== undefined) {
+    return { kind: 'max-bars-back', compiled, propertyViews: views, violation }
+  }
+
+  // The inputs a request may override and the defaults a batch
+  // execution re-seeds from: every non-source input. Source inputs
+  // are excluded from both — their value is a series, the input view
+  // can only report a scalar projection of it, and the engine has no
+  // host override for them (a numeric override constant-folds the
+  // series, a string nulls it), so the scripted default is the only
+  // correct value.
+  const overridableIds = new Set<string>()
+  const inputDefaults: Record<string, PineInputValue> = {}
+  for (const input of compiled.inputs) {
+    if (input.type === 'source') {
+      continue
+    }
+    overridableIds.add(input.id)
+    const parsed = inputValueSchema.safeParse(input.default)
+    if (parsed.success) {
+      inputDefaults[input.id] = parsed.data
+    }
+  }
+  return {
+    kind: 'ready',
+    session,
+    compiled,
+    propertyViews: views,
+    appliedProperties: applied,
+    overridableIds,
+    inputDefaults,
+  }
+}
+
+/**
+ * Execute a prepared run against one request. `startedAt` is the
+ * caller's clock start (the single-run path starts it before the
+ * prepare, so its elapsed time still covers the compile).
+ *
+ * `resetInputs` is the batch contract: a session that already ran
+ * keeps its input values, so a reused session is re-seeded with
+ * every input's default before the request's overrides go on —
+ * without it, a candidate that omits an input would inherit the
+ * previous candidate's value for it. A fresh session starts at the
+ * defaults already, so the single-run path passes false and keeps
+ * its original setInputs behaviour.
+ */
+export function executePineRun(
+  prepared: PreparedPineRun,
+  request: PineRunRequest,
+  startedAt: number,
+  resetInputs: boolean,
+): PineRunResult {
+  if (prepared.kind === 'parse-failure') {
     return {
       protocolVersion: PINE_PROTOCOL_VERSION,
       meta: undefined,
@@ -607,7 +683,7 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
       openPosition: undefined,
       summary: undefined,
       equity: [],
-      errors: [exceptionError('parse', compiledAttempt.error)],
+      errors: [exceptionError('parse', prepared.error)],
       warnings: [],
       logs: [],
       logsTotal: 0,
@@ -616,56 +692,41 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
       elapsedMs: Date.now() - startedAt,
     }
   }
-  const compiled: Compiled = compiledAttempt.value
-
-  const { applied, views } = appliedProperties(compiled, request.properties)
-
-  if (compiled.errors.some((error) => error.severity === 'error')) {
-    return emptyResult(compiled, startedAt, views)
+  if (prepared.kind === 'compile-errors') {
+    return emptyResult(prepared.compiled, startedAt, prepared.propertyViews)
   }
-
-  // The max_bars_back floor: the engine's stub would let a constant
-  // read past a declared buffer return values TradingView refuses
-  // (RE10143), so the run is refused here instead — the static subset
-  // the app can prove without touching the engine.
-  const violation = maxBarsBackViolation(request.source)
-  if (violation !== undefined) {
-    const base = emptyResult(compiled, startedAt, views)
-    return { ...base, errors: [...base.errors, maxBarsBackError(violation)] }
+  if (prepared.kind === 'max-bars-back') {
+    const base = emptyResult(prepared.compiled, startedAt, prepared.propertyViews)
+    return { ...base, errors: [...base.errors, maxBarsBackError(prepared.violation)] }
   }
 
   // Overrides apply by engine input id; unknown ids are dropped rather
-  // than handed to the engine. Source inputs are dropped too: their
-  // value is a series, the input view can only report a scalar
-  // projection of it, and the engine has no host override for them —
-  // a numeric override constant-folds the series (a string nulls it),
-  // so the scripted default is the only correct value. The chart's
-  // own override builder has always skipped them for this reason;
-  // enforcing it here, at the one funnel every run passes through,
-  // keeps batch consumers (walk-forward above all, which materialises
-  // the full input record) from silently running every candidate on
-  // a constant series.
-  const overridableIds = new Set(
-    compiled.inputs.filter((input) => input.type !== 'source').map((input) => input.id),
-  )
+  // than handed to the engine, and source inputs are dropped too (see
+  // preparePineRun for why). The chart's own override builder has
+  // always skipped them for this reason; enforcing it here, at the one
+  // funnel every run passes through, keeps batch consumers
+  // (walk-forward above all, which materialises the full input record)
+  // from silently running every candidate on a constant series.
   const overrides: Record<string, PineInputValue> = {}
   for (const [id, value] of Object.entries(request.inputs)) {
-    if (overridableIds.has(id)) {
+    if (prepared.overridableIds.has(id)) {
       overrides[id] = value
     }
   }
-  if (Object.keys(overrides).length > 0) {
-    session.setInputs(overrides)
+  if (resetInputs) {
+    prepared.session.setInputs({ ...prepared.inputDefaults, ...overrides })
+  } else if (Object.keys(overrides).length > 0) {
+    prepared.session.setInputs(overrides)
   }
 
   // Properties must be set before the run: the engine seeds the
   // account from them at declaration, so there is no post-hoc fix-up.
-  if (Object.keys(applied).length > 0) {
-    session.setProperties({ ...applied })
+  if (Object.keys(prepared.appliedProperties).length > 0) {
+    prepared.session.setProperties({ ...prepared.appliedProperties })
   }
 
   const runAttempt = from(() =>
-    session.runHistory(
+    prepared.session.runHistory(
       request.candles.map((candle) => ({
         time: candle.time,
         open: candle.open,
@@ -677,8 +738,23 @@ export function runPineScript(request: PineRunRequest): PineRunResult {
     ),
   )
   if (!runAttempt.ok) {
-    const base = emptyResult(compiled, startedAt, views)
+    const base = emptyResult(prepared.compiled, startedAt, prepared.propertyViews)
     return { ...base, errors: [...base.errors, exceptionError('runtime', runAttempt.error)] }
   }
-  return projectResult(compiled, runAttempt.value, startedAt, views, request.lean === true)
+  return projectResult(
+    prepared.compiled,
+    runAttempt.value,
+    startedAt,
+    prepared.propertyViews,
+    request.lean === true,
+  )
+}
+
+/**
+ * Run one script over the given candles. Never throws for script-level
+ * problems: compile and runtime failures come back as error views.
+ */
+export function runPineScript(request: PineRunRequest): PineRunResult {
+  const startedAt = Date.now()
+  return executePineRun(preparePineRun(request), request, startedAt, false)
 }
