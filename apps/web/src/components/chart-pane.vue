@@ -1983,13 +1983,26 @@ function onIndicatorsOpenEditor(): void {
             @click="_settingsOpen = false"
           />
         </div>
-        <AppButton
-          class="self-start"
-          :icon="PhCode"
-          :label="t('chart.studySettings.editInEditor')"
-          testid="study-edit-in-editor"
-          @click="onEditStudyInEditor"
-        />
+        <!-- The sheet's two primary actions share one row at every
+             width: stacked, each cost a line of inputs and read as
+             its own unrelated group. -->
+        <div class="flex items-stretch gap-2">
+          <AppButton
+            class="min-w-0 flex-1"
+            :icon="PhCode"
+            :label="t('chart.studySettings.editInEditor')"
+            testid="study-edit-in-editor"
+            @click="onEditStudyInEditor"
+          />
+          <AppButton
+            class="min-w-0 flex-1"
+            :icon="PhArrowCounterClockwise"
+            :label="t('chart.studySettings.resetDefaults')"
+            :disabled="_settingsOptimiserActive"
+            testid="study-settings-reset-defaults"
+            @click="resetStudyInputsToDefaults"
+          />
+        </div>
         <p
           v-if="_settingsOptimiserActive"
           class="text-body text-short"
@@ -2007,25 +2020,15 @@ function onIndicatorsOpenEditor(): void {
             ' ' + t('chart.studySettings.paramSetModified')
           }}</span>
         </p>
-        <div class="flex flex-wrap items-center gap-2">
-          <AppButton
-            class="self-start"
-            :icon="PhArrowCounterClockwise"
-            :label="t('chart.studySettings.resetDefaults')"
-            :disabled="_settingsOptimiserActive"
-            testid="study-settings-reset-defaults"
-            @click="resetStudyInputsToDefaults"
-          />
-          <AppButton
-            v-if="_paramSetSignedIn"
-            class="self-start"
-            :icon="PhDownloadSimple"
-            :label="t('chart.studySettings.loadLastOptimisation')"
-            :disabled="!_paramSetLoadAvailable"
-            testid="study-settings-load-last-optimisation"
-            @click="loadLastOptimisation"
-          />
-        </div>
+        <AppButton
+          v-if="_paramSetSignedIn"
+          class="self-start"
+          :icon="PhDownloadSimple"
+          :label="t('chart.studySettings.loadLastOptimisation')"
+          :disabled="!_paramSetLoadAvailable"
+          testid="study-settings-load-last-optimisation"
+          @click="loadLastOptimisation"
+        />
         <ScriptInputs
           :inputs="pine.inputs"
           :values="pine.inputValues"
