@@ -1585,7 +1585,7 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
          the way out of a running job's view) stays reachable at
          any scroll depth, instead of scrolling away with the form. -->
     <header
-      class="sticky top-0 z-10 -mx-3 flex items-center gap-2 border-b border-border bg-surface px-3 py-1.5"
+      class="sticky top-0 z-10 -mx-3 flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-1.5"
     >
       <button
         type="button"
