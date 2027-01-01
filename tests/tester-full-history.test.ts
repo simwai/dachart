@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Candle } from '../packages/shared/src/candle.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import { computeStrategyMetrics } from '../packages/shared/src/strategy-metrics-helpers.js'
 import {
@@ -12,8 +12,8 @@ import {
   testerLoadTargetMs,
   type FetchHistoryPage,
 } from '../apps/web/src/pine/tester-full-history.js'
-import { type FullHistoryOptions } from '../apps/web/src/pine/full-history-options.js'
-import { type FullHistoryResult } from '../apps/web/src/pine/full-history-result.js'
+import { type FullHistoryOptions } from '../apps/web/src/pine/full-history-options.interface.js'
+import { type FullHistoryResult } from '../apps/web/src/pine/full-history-result.interface.js'
 
 const STEP_MS = 3_600_000 // 1h bars
 const PAGE = 1_000

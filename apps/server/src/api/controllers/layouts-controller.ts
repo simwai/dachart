@@ -1,8 +1,8 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
 import { type LayoutListResponse } from '@dachart/shared/api-types.js'
-import { type DrawingsResponse } from '@dachart/shared/drawings-response.js'
-import { type ShareLinkView } from '@dachart/shared/share-link-view.js'
+import { type DrawingsResponse } from '@dachart/shared/drawings-response.interface.js'
+import { type ShareLinkView } from '@dachart/shared/share-link-view.interface.js'
 import { publishShareSnapshotRequestSchema } from '@dachart/shared/share.js'
 import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse, notFoundProblem } from '../http-problem.js'
@@ -13,8 +13,8 @@ import {
   readSaveDrawingsRequest,
   readSaveLayoutRequest,
 } from '../request-readers.js'
-import { type RouteContext } from '../route-context.js'
-import { type RouteRequest } from '../route-request.js'
+import { type RouteContext } from '../route-context.interface.js'
+import { type RouteRequest } from '../route-request.interface.js'
 import { Delete } from '../routing/delete.js'
 import { Get } from '../routing/get.js'
 import { Post } from '../routing/post.js'

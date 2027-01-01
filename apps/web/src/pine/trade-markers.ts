@@ -1,16 +1,16 @@
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 
-import { type PineDrawingView } from '@dachart/shared/pine-drawing-view.js'
+import { type PineDrawingView } from '@dachart/shared/pine-drawing-view.interface.js'
 
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
-import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.interface.js'
 
 import { formatNumber, i18n } from '../i18n'
 
-import { type TradeMarker } from './trade-marker.js'
+import { type TradeMarker } from './trade-marker.interface.js'
 
-import { type TradeMarkerOptions } from './trade-marker-options.js'
+import { type TradeMarkerOptions } from './trade-marker-options.interface.js'
 
 // The marker palette of Simon's Pine strategy template (Octopus),
 // in these colours.

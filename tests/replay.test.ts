@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Candle } from '../packages/shared/src/candle.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import type { Drawing } from '../packages/shared/src/drawing.js'
 import type { PaneState } from '../packages/shared/src/layout.js'
 import {

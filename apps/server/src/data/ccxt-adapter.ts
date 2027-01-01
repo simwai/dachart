@@ -7,21 +7,21 @@ import ccxt, { type Exchange, type MarketInterface } from 'ccxt'
 import { err, from, ok, type Result } from 'super-result'
 
 import type { FundingRatePoint } from '@dachart/shared/api-types.js'
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 import { CRYPTO_TIMEFRAMES, timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { withRetries } from './async-helpers.js'
 
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 
 import { rankSymbolHits } from './symbol-matching.js'
 
-import { type CcxtCatalogue } from './ccxt-catalogue.js'
+import { type CcxtCatalogue } from './ccxt-catalogue.interface.js'
 
-import { type CcxtAdapterConfig } from './ccxt-adapter-config.js'
+import { type CcxtAdapterConfig } from './ccxt-adapter-config.interface.js'
 
 // Exchange classes are looked up by id on the CCXT module at runtime:
 // the library's own export table is the single source of truth for

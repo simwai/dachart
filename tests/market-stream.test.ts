@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Candle } from '../packages/shared/src/candle.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import type { PaneState } from '../packages/shared/src/layout.js'
 import { useMarketStore } from '../apps/web/src/stores/market-store.js'
 import { symbolStreamStatus } from '../apps/web/src/utils/market/stream-freshness.js'

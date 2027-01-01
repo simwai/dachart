@@ -25,7 +25,7 @@ import {
   EDITOR_THEMES,
   editorThemeById,
 } from '../pine/editor-themes'
-import { type EditorTheme } from '../pine/editor-theme.js'
+import { type EditorTheme } from '../pine/editor-theme.interface.js'
 import { DEFAULT_OPTIMISER_VIEW, OPTIMISER_VIEWS, type OptimiserView } from '../optimiser-view'
 import { DEFAULT_TABLE_DENSITY, TABLE_DENSITIES, type TableDensity } from '../table-density'
 import { setActiveChartTheme } from '../utils/chart/chart-theme'

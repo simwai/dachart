@@ -1,9 +1,9 @@
 import { ok, type Result } from 'super-result'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import type { Candle } from '../packages/shared/src/candle.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import type { CandleSource } from '../packages/shared/src/candle-schemas.js'
-import { type SymbolHit } from '../packages/shared/src/symbol-hit.js'
+import { type SymbolHit } from '../packages/shared/src/symbol-hit.interface.js'
 import { createDatabase, migrateDatabase, type Database } from '../apps/server/src/db/client.js'
 import { CandleStore } from '../apps/server/src/data/candle-store.js'
 import {
@@ -11,9 +11,9 @@ import {
   decryptCredential,
   encryptCredential,
 } from '../apps/server/src/data/credential-cipher.js'
-import type { DataSourcePlugin } from '../apps/server/src/data/data-source-plugin.js'
+import type { DataSourcePlugin } from '../apps/server/src/data/data-source-plugin.interface.js'
 import { DataSourceRegistry } from '../apps/server/src/data/data-source-registry.js'
-import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.js'
+import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.interface.js'
 import {
   OANDA_INSTRUMENTS,
   oandaInstrument,

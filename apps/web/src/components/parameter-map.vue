@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { type WfoDimension } from '@dachart/shared/wfo.js'
-import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.js'
+import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
 import { formatNumber } from '../i18n'
 import {
   buildParameterMap,

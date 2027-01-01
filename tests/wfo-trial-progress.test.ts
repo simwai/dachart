@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { ok, type Result } from 'super-result'
 import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import {
   wfoJobProgressSchema,
@@ -14,10 +14,10 @@ import {
   type WfoJobCheckpoint,
 } from '../packages/shared/src/wfo.js'
 import { runSingleWindow, runWalkForward } from '../apps/web/src/pine/wfo-runner.js'
-import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.js'
-import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.js'
-import { type WfoProgress } from '../apps/web/src/pine/wfo-progress.js'
-import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.js'
+import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.interface.js'
+import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.interface.js'
+import { type WfoProgress } from '../apps/web/src/pine/wfo-progress.interface.js'
+import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.interface.js'
 
 // Trial progress (Simon's complaint, 2027-01-01): a running job
 // showed folds and evaluation counts but never where the current

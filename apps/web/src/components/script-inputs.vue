@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { PineInputValue } from '@dachart/shared/pine.js'
-import { type PineInputView } from '@dachart/shared/pine-input-view.js'
+import { type PineInputView } from '@dachart/shared/pine-input-view.interface.js'
 
 import { useTimePlacementStore } from '../stores/time-placement-store'
 import SymbolInput from './symbol-input.vue'

@@ -33,9 +33,9 @@ import utBotAlertsSource from './free-pack/ut-bot-alerts-quantnomad.pine?raw'
 
 import volumeProfileFixedRangeSource from './free-pack/volume-profile-fixed-range-ltb.pine?raw'
 
-import { type SampleScript } from './sample-script.js'
+import { type SampleScript } from './sample-script.interface.js'
 
-import { type FreePackScript } from './free-pack-script.js'
+import { type FreePackScript } from './free-pack-script.interface.js'
 
 /**
  * The built-in example strategy every user starts from. Kept as a

@@ -1,13 +1,13 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
 import { CRYPTO_TIMEFRAMES, STOCK_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
-import { type CandleSeriesResponse } from '@dachart/shared/candle-series-response.js'
-import { type FundingHistoryResponse } from '@dachart/shared/funding-history-response.js'
+import { type CandleSeriesResponse } from '@dachart/shared/candle-series-response.interface.js'
+import { type FundingHistoryResponse } from '@dachart/shared/funding-history-response.interface.js'
 import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse } from '../http-problem.js'
 import { readCryptoSource, readFundingRange, readSymbolId } from '../request-readers.js'
-import { type RouteContext } from '../route-context.js'
-import { type RouteRequest } from '../route-request.js'
+import { type RouteContext } from '../route-context.interface.js'
+import { type RouteRequest } from '../route-request.interface.js'
 import { Get } from '../routing/get.js'
 
 export class MarketDataController {

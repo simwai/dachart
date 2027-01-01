@@ -1,9 +1,9 @@
 import { type PineInputValue } from '@dachart/shared/pine.js'
-import { type PineInputView } from '@dachart/shared/pine-input-view.js'
+import { type PineInputView } from '@dachart/shared/pine-input-view.interface.js'
 import { resolveWfoAxes } from '@dachart/shared/wfo-axes-helpers.js'
 import { type WfoValidation } from '@dachart/shared/wfo.js'
-import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
-import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.js'
+import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
+import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.interface.js'
 
 /**
  * What an optimisation hands to the chart to apply: the full

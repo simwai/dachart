@@ -1,7 +1,7 @@
 // Ordering is by id because it is stable: a row's position never changes
 // when another row is created, updated or deleted.
 
-import { type Page } from './page.js'
+import { type Page } from './page.interface.js'
 
 /**
  * Cut a page out of `rows`, which were fetched in page order with one row

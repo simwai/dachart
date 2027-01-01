@@ -1,4 +1,4 @@
-import { type PineSymbolInfo } from './pine-symbol-info.js'
+import { type PineSymbolInfo } from './pine-symbol-info.interface.js'
 
 // The fiat codes the forex rule recognises: a six-letter symbol made
 // of two of these is a forex pair (EURUSD, USDJPY), never a stock.

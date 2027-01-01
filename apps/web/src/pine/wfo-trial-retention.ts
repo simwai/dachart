@@ -1,6 +1,6 @@
 import { type PineInputValue } from '@dachart/shared/pine.js'
-import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.js'
-import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.js'
+import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
+import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.interface.js'
 
 // A results store caps at a handful of records, so an unbounded
 // trial list would crowd out the records themselves; above the cap

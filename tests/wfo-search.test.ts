@@ -6,15 +6,15 @@ import {
   type WfoConfig,
   type WfoDimension,
 } from '../packages/shared/src/wfo.js'
-import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.js'
+import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.interface.js'
 import { createSeededRng } from '../packages/shared/src/create-seeded-rng.js'
 import { createWfoSearcher } from '../packages/shared/src/wfo-search.js'
-import { type WfoSearcher } from '../packages/shared/src/wfo-searcher.js'
+import { type WfoSearcher } from '../packages/shared/src/wfo-searcher.interface.js'
 import {
   encodeSearchCandidate,
   searchCandidateKey,
 } from '../packages/shared/src/wfo-search-space-helpers.js'
-import { type WfoSearchSpace } from '../packages/shared/src/wfo-search-space.js'
+import { type WfoSearchSpace } from '../packages/shared/src/wfo-search-space.interface.js'
 import {
   axesForPreset,
   presetForAxes,

@@ -13,9 +13,9 @@ import { problemFromUnknown } from '../http/errors.js'
 
 import { HttpProblem } from '../http/http-problem.js'
 
-import { type ProblemDetails } from '../http/problem-details.js'
+import { type ProblemDetails } from '../http/problem-details.interface.js'
 
-import { type PaperHttpDependencies } from './paper-http-dependencies.js'
+import { type PaperHttpDependencies } from './paper-http-dependencies.interface.js'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

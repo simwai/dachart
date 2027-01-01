@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { type RoadmapFeature } from './roadmap-feature.js'
+import { type RoadmapFeature } from './roadmap-feature.interface.js'
 
 export const roadmapFeatureStatusSchema = z.enum(['planned', 'in-progress', 'shipped'])
 

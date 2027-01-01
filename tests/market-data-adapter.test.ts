@@ -1,14 +1,14 @@
 import { err, ok, type Result } from 'super-result'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type SymbolHit } from '../packages/shared/src/symbol-hit.js'
-import type { Candle } from '../packages/shared/src/candle.js'
+import { type SymbolHit } from '../packages/shared/src/symbol-hit.interface.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import type { CandleSource } from '../packages/shared/src/candle-schemas.js'
 import { createDatabase, migrateDatabase, type Database } from '../apps/server/src/db/client.js'
 import { CandleStore } from '../apps/server/src/data/candle-store.js'
 import { FundingStore } from '../apps/server/src/data/funding-store.js'
-import { type FundingDataSource } from '../apps/server/src/data/funding-data-source.js'
-import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.js'
+import { type FundingDataSource } from '../apps/server/src/data/funding-data-source.interface.js'
+import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.interface.js'
 import { SymbolSearchService } from '../apps/server/src/data/symbol-search-service.js'
 import { YahooAdapter } from '../apps/server/src/data/yahoo-adapter.js'
 

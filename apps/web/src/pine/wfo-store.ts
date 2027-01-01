@@ -7,11 +7,11 @@ import {
   wfoJobRecordSchema,
   wfoRunRecordSchema,
 } from '@dachart/shared/wfo.js'
-import { type WfoJobProgress } from '@dachart/shared/wfo-job-progress.js'
-import { type WfoJobRecord } from '@dachart/shared/wfo-job-record.js'
-import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
+import { type WfoJobProgress } from '@dachart/shared/wfo-job-progress.interface.js'
+import { type WfoJobRecord } from '@dachart/shared/wfo-job-record.interface.js'
+import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
 
-import { type WfoJobEntry } from './wfo-job-entry.js'
+import { type WfoJobEntry } from './wfo-job-entry.interface.js'
 
 /**
  * Walk-forward results live in IndexedDB on this device, keyed by

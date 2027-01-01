@@ -1,18 +1,18 @@
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 import {
   appTimeframeForPine,
   appSymbolForRequest,
   hostSeriesLimit,
   completedBarsOnly,
 } from '@dachart/shared/pine-host-data.js'
-import { type MissingSecurityRequest } from '@dachart/shared/missing-security-request.js'
-import { type PineHostData } from '@dachart/shared/pine-host-data-interface.js'
-import { type PineHostSecurity } from '@dachart/shared/pine-host-security.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type MissingSecurityRequest } from '@dachart/shared/missing-security-request.interface.js'
+import { type PineHostData } from '@dachart/shared/pine-host-data-interface.interface.js'
+import { type PineHostSecurity } from '@dachart/shared/pine-host-security.interface.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 import { CRYPTO_PAIR_SUFFIXES } from './pine-host-data.js'
-import { type PineHostCandleSource } from './pine-host-candle-source.js'
-import { type PineHostChartContext } from './pine-host-chart-context.js'
+import { type PineHostCandleSource } from './pine-host-candle-source.interface.js'
+import { type PineHostChartContext } from './pine-host-chart-context.interface.js'
 import { from } from 'super-result'
 
 function looksLikeCryptoPair(appSymbol: string): boolean {

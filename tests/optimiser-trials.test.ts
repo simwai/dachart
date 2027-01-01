@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { wfoRunRecordSchema, type WfoConfig } from '../packages/shared/src/wfo.js'
-import { type WfoMetricsSummary } from '../packages/shared/src/wfo-metrics-summary.js'
-import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.js'
-import { type WfoScoredCandidate } from '../packages/shared/src/wfo-scored-candidate.js'
+import { type WfoMetricsSummary } from '../packages/shared/src/wfo-metrics-summary.interface.js'
+import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.interface.js'
+import { type WfoScoredCandidate } from '../packages/shared/src/wfo-scored-candidate.interface.js'
 import { reconstructTrialInputs, toPersistedTrials } from '../apps/web/src/pine/wfo-trial-retention'
 
 const metrics: WfoMetricsSummary = {

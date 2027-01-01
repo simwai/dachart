@@ -12,7 +12,7 @@
 // merged list's cap otherwise fills with cross-exchange fuzzy copies
 // of crypto pairs and the one name hit — contributed last by the
 // remote name source — is sliced off before it can surface.
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 export type SymbolMatchTier = 0 | 1 | 2 | 3
 

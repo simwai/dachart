@@ -8,7 +8,7 @@
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type InsiderTransaction } from '@dachart/shared/insider-transaction.js'
+import { type InsiderTransaction } from '@dachart/shared/insider-transaction.interface.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 import { fundamentalsApplies } from '../utils/stocks/fundamentals'
 import {

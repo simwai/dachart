@@ -4,8 +4,8 @@ import { REFRESH_TOKEN_TTL_SECONDS } from '../auth/refresh-token.js'
 import { verifyAccessToken } from '../auth/token.js'
 import { HttpProblem } from '../http/http-problem.js'
 import { isApiToken } from '../mcp/api-token.js'
-import { type ApiDependencies } from './api-dependencies.js'
-import { type CallerIdentity } from './caller-identity.js'
+import { type ApiDependencies } from './api-dependencies.interface.js'
+import { type CallerIdentity } from './caller-identity.interface.js'
 
 // The refresh cookie is scoped to the auth routes: it rides along only
 // where it is used, never on data requests.

@@ -2,31 +2,31 @@ import { z } from 'zod'
 
 import { pineCandleSchema, pineTradeViewSchema, type PineInputValue } from './pine.js'
 
-import { type PineCandle } from './pine-candle.js'
+import { type PineCandle } from './pine-candle.interface.js'
 
-import { type PineEquityPoint } from './pine-equity-point.js'
+import { type PineEquityPoint } from './pine-equity-point.interface.js'
 
-import { type PineInputView } from './pine-input-view.js'
+import { type PineInputView } from './pine-input-view.interface.js'
 
-import type { StrategyMetrics } from './strategy-metrics.js'
+import type { StrategyMetrics } from './strategy-metrics.interface.js'
 
-import { type WfoFold } from './wfo-fold.js'
+import { type WfoFold } from './wfo-fold.interface.js'
 
-import { type LinearValues } from './linear-values.js'
+import { type LinearValues } from './linear-values.interface.js'
 
-import { type WfoSpaceAudit } from './wfo-space-audit.js'
+import { type WfoSpaceAudit } from './wfo-space-audit.interface.js'
 
-import { type WfoCandidate } from './wfo-candidate.js'
+import { type WfoCandidate } from './wfo-candidate.interface.js'
 
-import { type WfoScoredCandidate } from './wfo-scored-candidate.js'
+import { type WfoScoredCandidate } from './wfo-scored-candidate.interface.js'
 
-import { type WfoSelection } from './wfo-selection.js'
+import { type WfoSelection } from './wfo-selection.interface.js'
 
-import { type WfoMetricsSummary } from './wfo-metrics-summary.js'
+import { type WfoMetricsSummary } from './wfo-metrics-summary.interface.js'
 
-import { type WfoFoldRecord } from './wfo-fold-record.js'
+import { type WfoFoldRecord } from './wfo-fold-record.interface.js'
 
-import { type WfoRunIdentity } from './wfo-run-identity.js'
+import { type WfoRunIdentity } from './wfo-run-identity.interface.js'
 
 // Walk-forward optimisation, Phase 1 (expanding only). This module is
 // the methodology core: fold construction, space audit, deterministic

@@ -8,7 +8,7 @@ import { usePineStore } from '../stores/pine-store'
 
 import { useSavePromptStore } from '../stores/save-prompt-store'
 
-import { type ScriptFileOps } from './script-file-ops'
+import { type ScriptFileOps } from './script-file-ops.interface'
 
 /**
  * The editor's file operations: opening a script from disk (picker

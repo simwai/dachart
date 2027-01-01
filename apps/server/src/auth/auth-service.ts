@@ -22,9 +22,9 @@ import {
 
 import { ACCESS_TOKEN_TTL_SECONDS, issueAccessToken } from './token.js'
 
-import { type UserRecord } from './user-record.js'
+import { type UserRecord } from './user-record.interface.js'
 
-import { type SessionRecord } from './session-record.js'
+import { type SessionRecord } from './session-record.interface.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 

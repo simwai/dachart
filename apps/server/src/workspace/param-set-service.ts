@@ -14,8 +14,8 @@ import { ParamSetEntity } from '../db/param-set-entity.js'
 
 import { HttpProblem } from '../http/http-problem.js'
 
-import { type ParamSetRecord } from './param-set-record.js'
-import { type ParamSetRunRecord } from './param-set-run-record.js'
+import { type ParamSetRecord } from './param-set-record.interface.js'
+import { type ParamSetRunRecord } from './param-set-run-record.interface.js'
 
 /** How many runs per script the automatic history keeps. Older
  * winners fall out silently: the history is a working stand, not

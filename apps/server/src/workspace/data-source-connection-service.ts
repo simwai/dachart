@@ -3,12 +3,12 @@ import { DATABASE, DATA_SOURCE_REGISTRY, JWT_SECRET } from '../composition-token
 import { err, ok, type Result } from 'super-result'
 import type { Repository } from 'typeorm'
 
-import type { DataSourceTestResultView } from '@dachart/shared/data-source-test-result-view.js'
-import type { DataSourceView } from '@dachart/shared/data-source-view.js'
+import type { DataSourceTestResultView } from '@dachart/shared/data-source-test-result-view.interface.js'
+import type { DataSourceView } from '@dachart/shared/data-source-view.interface.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { credentialHint, decryptCredential, encryptCredential } from '../data/credential-cipher.js'
-import type { DataSourcePlugin } from '../data/data-source-plugin.js'
+import type { DataSourcePlugin } from '../data/data-source-plugin.interface.js'
 import type { DataSourceRegistry } from '../data/data-source-registry.js'
 import { epochSecondsNow, type Database } from '../db/client.js'
 import { DataSourceCredentialEntity } from '../db/data-source-credential-entity.js'

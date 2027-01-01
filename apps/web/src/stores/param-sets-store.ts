@@ -5,10 +5,10 @@ import { type SaveNamedParamSetRequest } from '@dachart/shared/save-named-param-
 import { type SaveParamRunRequest } from '@dachart/shared/save-param-run-request.js'
 
 import { paramSetsClient } from '../api/param-sets-client.js'
-import { type AppliedParamSet } from '../pine/applied-param-set.js'
+import { type AppliedParamSet } from '../pine/applied-param-set.interface.js'
 
 import { useAuthStore } from './auth-store.js'
-import { type ScriptParamSets } from './script-param-sets.js'
+import { type ScriptParamSets } from './script-param-sets.interface.js'
 
 /** The client mirror of the server's per-script run retention. */
 const RUN_HISTORY_LIMIT = 20

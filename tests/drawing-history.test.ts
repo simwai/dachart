@@ -6,7 +6,7 @@ import {
   createDrawingHistory,
   MAX_DRAWING_HISTORY_STEPS,
 } from '../apps/web/src/drawings/create-drawing-history.js'
-import { type DrawingHistory } from '../apps/web/src/drawings/drawing-history.js'
+import { type DrawingHistory } from '../apps/web/src/drawings/drawing-history.interface.js'
 import { useDrawingStore } from '../apps/web/src/stores/drawing-store.js'
 
 function line(id: string, paneIndex = 0, price = 100): Drawing {

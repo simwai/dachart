@@ -6,7 +6,7 @@
 // definition so the two surfaces cannot drift.
 
 import { EMA_50_200_EXAMPLE } from '../../pine/sample-scripts'
-import { type ExampleLayout } from './example-layout'
+import { type ExampleLayout } from './example-layout.interface'
 
 export const EXAMPLE_LAYOUTS: readonly ExampleLayout[] = [
   {

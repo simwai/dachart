@@ -1,10 +1,10 @@
 import type { Context, Hono } from 'hono'
 
 import { resultResponse } from '../http-problem.js'
-import { type RouteContext } from '../route-context.js'
+import { type RouteContext } from '../route-context.interface.js'
 import { buildRouteRequest } from './build-route-request.js'
 import { type RouteHandler } from './route-metadata.js'
-import { type ControllerClass, type RouteTableEntry } from './route-table-entry.js'
+import { type ControllerClass, type RouteTableEntry } from './route-table-entry.interface.js'
 import { scanControllers } from './scan-controllers.js'
 
 // Mount order decides between a literal segment and a parameter

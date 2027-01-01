@@ -1,8 +1,8 @@
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
-import { type PineConsoleModel } from './pine-console-model.js'
+import { type PineConsoleModel } from './pine-console-model.interface.js'
 
-import { type PineConsoleEntry } from './pine-console-entry.js'
+import { type PineConsoleEntry } from './pine-console-entry.interface.js'
 
 export type PineConsoleKind = 'compile' | 'runtime' | 'log'
 

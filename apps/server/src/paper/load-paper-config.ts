@@ -10,7 +10,7 @@ import {
 
 import { loadConfig } from '../config.js'
 
-import { type PaperConfig } from './paper-config.js'
+import { type PaperConfig } from './paper-config.interface.js'
 
 const DEFAULT_PAPER_PORT = 8791
 const DEFAULT_TICK_MS = 30_000

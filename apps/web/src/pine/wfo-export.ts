@@ -1,7 +1,7 @@
 import type { PineInputValue } from '@dachart/shared/pine.js'
 import { WFO_ENGINE_VERSION, winnerChanges } from '@dachart/shared/wfo.js'
-import { type WfoMetricsSummary } from '@dachart/shared/wfo-metrics-summary.js'
-import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
+import { type WfoMetricsSummary } from '@dachart/shared/wfo-metrics-summary.interface.js'
+import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
 import { formatNumber as formatLocaleNumber, i18n } from '../i18n'
 import { formatIsoMinute } from '../utils/format/time-format'
 

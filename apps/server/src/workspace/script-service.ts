@@ -20,10 +20,10 @@ import { ScriptGrantEntity } from '../db/script-grant-entity.js'
 import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
-import { type Page } from './page.js'
-import { type PageRequest } from './page-request.js'
+import { type Page } from './page.interface.js'
+import { type PageRequest } from './page-request.interface.js'
 
-import { type ScriptRecord } from './script-record.js'
+import { type ScriptRecord } from './script-record.interface.js'
 
 const MAX_NAME_LENGTH = 60
 

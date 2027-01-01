@@ -1,14 +1,14 @@
-import type { Candle } from '@dachart/shared/candle.js'
+import type { Candle } from '@dachart/shared/candle.interface.js'
 
 import { resolveTesterWindow, type TesterRangeSelection } from '@dachart/shared/tester-range.js'
 
-import { type TesterRangeWindow } from '@dachart/shared/tester-range-window.js'
+import { type TesterRangeWindow } from '@dachart/shared/tester-range-window.interface.js'
 
-import { type FullHistoryOptions } from './full-history-options.js'
+import { type FullHistoryOptions } from './full-history-options.interface.js'
 
-import { type FullHistoryResult } from './full-history-result.js'
+import { type FullHistoryResult } from './full-history-result.interface.js'
 
-import { type TesterCoverage } from './tester-coverage.js'
+import { type TesterCoverage } from './tester-coverage.interface.js'
 
 /**
  * The Strategy Tester's own history loading. A tester run must not

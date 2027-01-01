@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 import { stockScoreResponseSchema } from '@dachart/shared/api-types.js'
-import { type StockScoreResponse } from '@dachart/shared/stock-score-response.js'
+import { type StockScoreResponse } from '@dachart/shared/stock-score-response.interface.js'
 import { getJson } from '../api/http-client'
 
 // The fundamentals store's pattern, kept separate because the score

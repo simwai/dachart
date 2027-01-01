@@ -13,9 +13,9 @@ import { z } from 'zod'
 
 import type { InputOverrideValue } from '@dachart/shared/results.js'
 
-import { type DeclaredInputView } from '@dachart/shared/declared-input-view.js'
+import { type DeclaredInputView } from '@dachart/shared/declared-input-view.interface.js'
 
-import { type ScriptAnalysis } from './script-analysis.js'
+import { type ScriptAnalysis } from './script-analysis.interface.js'
 
 const inputValueSchema = z.union([z.number(), z.string(), z.boolean()])
 

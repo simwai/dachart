@@ -12,7 +12,7 @@ import { epochSecondsNow, type Database } from '../db/client.js'
 
 import { FundingRateEntity } from '../db/funding-rate-entity.js'
 
-import { type FundingDataSource } from './funding-data-source.js'
+import { type FundingDataSource } from './funding-data-source.interface.js'
 
 interface VerifiedSpan {
   sinceMs: number

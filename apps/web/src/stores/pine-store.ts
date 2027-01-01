@@ -10,19 +10,19 @@ import {
   type SaveScriptRequest,
 } from '@dachart/shared/api-types.js'
 
-import { type ScriptView } from '@dachart/shared/script-view.js'
+import { type ScriptView } from '@dachart/shared/script-view.interface.js'
 
 import type { PineInputValue } from '@dachart/shared/pine.js'
 
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 
-import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.js'
+import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.interface.js'
 
-import { type PineInputView } from '@dachart/shared/pine-input-view.js'
+import { type PineInputView } from '@dachart/shared/pine-input-view.interface.js'
 
-import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
 
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
 import type { TesterProperties } from '@dachart/shared/tester-properties.js'
 
@@ -44,9 +44,9 @@ import {
   serializeEditorSession,
 } from '../pine/editor-session'
 
-import { type PineEditorCursor } from '../pine/pine-editor-cursor.js'
+import { type PineEditorCursor } from '../pine/pine-editor-cursor.interface.js'
 
-import { type PineEditorSession } from '../pine/pine-editor-session.js'
+import { type PineEditorSession } from '../pine/pine-editor-session.interface.js'
 
 import { PineClient } from '../pine/pine-client'
 
@@ -58,9 +58,9 @@ import { EMA_CROSS_EXAMPLE } from '../pine/sample-scripts'
 
 import { useAuthStore } from './auth-store'
 
-import { type PineStudyEditorSource } from './pine-study-editor-source.js'
+import { type PineStudyEditorSource } from './pine-study-editor-source.interface.js'
 
-import { type AppliedStudy } from './applied-study.js'
+import { type AppliedStudy } from './applied-study.interface.js'
 
 export type PineRunStatus = 'idle' | 'running' | 'done' | 'failed'
 

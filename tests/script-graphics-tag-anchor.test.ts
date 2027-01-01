@@ -1,12 +1,12 @@
 import type { IChartApi, ISeriesApi, SeriesAttachedParameter, Time } from 'lightweight-charts'
 import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
-import { type PineTradeView } from '../packages/shared/src/pine-trade-view.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
+import { type PineTradeView } from '../packages/shared/src/pine-trade-view.interface.js'
 import { ScriptGraphicsPrimitive } from '../apps/web/src/pine/script-graphics-primitive.js'
 import { type GraphicsItem } from '../apps/web/src/pine/script-graphics.js'
-import { type GraphicsStore } from '../apps/web/src/pine/graphics-store.js'
+import { type GraphicsStore } from '../apps/web/src/pine/graphics-store.interface.js'
 import { buildTradeMarkers } from '../apps/web/src/pine/trade-markers.js'
 
 // The locked-tag rule, pinned at the renderer: a trade tag is

@@ -1,9 +1,9 @@
 import { ok, type Result } from 'super-result'
 import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import {
   fromStoredScoredCandidate,
@@ -12,15 +12,15 @@ import {
   wfoJobRecordSchema,
   type WfoConfig,
 } from '../packages/shared/src/wfo.js'
-import { type WfoJobCheckpoint } from '../packages/shared/src/wfo-job-checkpoint.js'
-import { type WfoJobRecord } from '../packages/shared/src/wfo-job-record.js'
+import { type WfoJobCheckpoint } from '../packages/shared/src/wfo-job-checkpoint.interface.js'
+import { type WfoJobRecord } from '../packages/shared/src/wfo-job-record.interface.js'
 import { runSingleWindow, runWalkForward } from '../apps/web/src/pine/wfo-runner.js'
 import { activeJobConflict, saveWfoJob } from '../apps/web/src/pine/wfo-store.js'
-import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.js'
-import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.js'
-import { type WfoPauseFlag } from '../apps/web/src/pine/wfo-pause-flag.js'
-import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.js'
-import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.js'
+import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.interface.js'
+import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.interface.js'
+import { type WfoPauseFlag } from '../apps/web/src/pine/wfo-pause-flag.interface.js'
+import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.interface.js'
+import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.interface.js'
 
 // The durability contract, proven on the WFO-FIX-1 fixture (same
 // source, candles and space as wfo-run.test.ts): a run whose page

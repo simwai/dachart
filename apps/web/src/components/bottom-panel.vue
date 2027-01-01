@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { type PineInputValue } from '@dachart/shared/pine.js'
-import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.interface.js'
 import type { TesterProperties } from '@dachart/shared/tester-properties.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
 import { type WfoApplyRequest } from '../pine/wfo-apply'
@@ -18,16 +18,16 @@ import {
   resolveSelectedKey,
   serializePanelSelection,
 } from '../pine/bottom-panel-sections.js'
-import { type PanelSelection } from '../pine/panel-selection.js'
+import { type PanelSelection } from '../pine/panel-selection.interface.js'
 import { useActiveStrategyStore } from '../stores/active-strategy-store'
 import { useLayoutMode } from '../composables/use-layout-mode.js'
 import { usePanelResize } from '../composables/use-panel-resize.js'
 import { allTestersEyeHidden, resolveTesterCandidateKey } from '../pine/tester-candidates.js'
-import type { TablesPanelEntry } from './tables-panel-entry.js'
-import type { TesterPanelEntry } from './tester-panel-entry.js'
+import type { TablesPanelEntry } from './tables-panel-entry.interface.js'
+import type { TesterPanelEntry } from './tester-panel-entry.interface.js'
 import PineTables from './pine-tables.vue'
-export type { TablesPanelEntry } from './tables-panel-entry'
-export type { TesterPanelEntry } from './tester-panel-entry'
+export type { TablesPanelEntry } from './tables-panel-entry.interface'
+export type { TesterPanelEntry } from './tester-panel-entry.interface'
 import StrategyTester from './strategy-tester.vue'
 
 export type BottomPanelEntry = TesterPanelEntry | TablesPanelEntry

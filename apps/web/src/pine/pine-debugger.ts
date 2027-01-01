@@ -15,13 +15,13 @@ import type { CompileResult, Compiled } from 'openpinescript'
 import { from } from 'super-result'
 
 import { PINE_PROTOCOL_VERSION, type PineInputValue } from '@dachart/shared/pine.js'
-import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.js'
+import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.interface.js'
 import { mergedPineSymbolInfo } from '@dachart/shared/derive-pine-symbol-info.js'
-import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.js'
-import { type PineDebugResult } from '@dachart/shared/pine-debug-result.js'
-import { type PineDebugVariableView } from '@dachart/shared/pine-debug-variable-view.js'
-import { type PineErrorView } from '@dachart/shared/pine-error-view.js'
-import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
+import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.interface.js'
+import { type PineDebugResult } from '@dachart/shared/pine-debug-result.interface.js'
+import { type PineDebugVariableView } from '@dachart/shared/pine-debug-variable-view.interface.js'
+import { type PineErrorView } from '@dachart/shared/pine-error-view.interface.js'
+import { type PinePropertyView } from '@dachart/shared/pine-property-view.interface.js'
 import {
   appliedProperties,
   exceptionError,

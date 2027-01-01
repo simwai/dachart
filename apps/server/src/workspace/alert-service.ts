@@ -13,14 +13,14 @@ import { PriceAlertEntity } from '../db/price-alert-entity.js'
 import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
-import { type Page } from './page.js'
-import { type PageRequest } from './page-request.js'
+import { type Page } from './page.interface.js'
+import { type PageRequest } from './page-request.interface.js'
 
-import { type PriceAlertRecord } from './price-alert-record.js'
+import { type PriceAlertRecord } from './price-alert-record.interface.js'
 
-import { type AlertTriggerRecord } from './alert-trigger-record.js'
+import { type AlertTriggerRecord } from './alert-trigger-record.interface.js'
 
-import { type NewAlert } from './new-alert.js'
+import { type NewAlert } from './new-alert.interface.js'
 
 function toRecord(row: PriceAlertEntity): PriceAlertRecord {
   return {

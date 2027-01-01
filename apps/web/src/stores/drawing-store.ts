@@ -2,11 +2,11 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { drawingsResponseSchema } from '@dachart/shared/api-types.js'
-import { type SaveDrawingsRequest } from '@dachart/shared/save-drawings-request.js'
+import { type SaveDrawingsRequest } from '@dachart/shared/save-drawings-request.interface.js'
 import type { Drawing } from '@dachart/shared/drawing.js'
 import { getJson, putJson } from '../api/http-client'
 import { createDrawingHistory } from '../drawings/create-drawing-history'
-import { type DrawingHistory } from '../drawings/drawing-history'
+import { type DrawingHistory } from '../drawings/drawing-history.interface'
 import { guestDrawingsFor, setGuestDrawings } from '../guest/guest-workspace-helpers'
 import { SAVE_DEBOUNCE_MS, type SaveState } from './layout-store'
 

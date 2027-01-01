@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 import { useSymbolSearch } from '../composables/use-symbol-search'
 import { useAuthStore } from '../stores/auth-store'

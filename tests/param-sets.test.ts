@@ -25,9 +25,9 @@ import {
   saveParamRunRequestSchema,
   type SaveParamRunRequest,
 } from '../packages/shared/src/save-param-run-request.js'
-import { type PineInputView } from '../packages/shared/src/pine-input-view.js'
-import { type WfoPersistedTrial } from '../packages/shared/src/wfo-persisted-trial.js'
-import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.js'
+import { type PineInputView } from '../packages/shared/src/pine-input-view.interface.js'
+import { type WfoPersistedTrial } from '../packages/shared/src/wfo-persisted-trial.interface.js'
+import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.interface.js'
 import {
   appTimeframeForPine,
   namedSetRequestFromTrial,

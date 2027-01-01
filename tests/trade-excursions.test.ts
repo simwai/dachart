@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineTradeView } from '../packages/shared/src/pine-trade-view.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineTradeView } from '../packages/shared/src/pine-trade-view.interface.js'
 import { computeTradeExcursions, tradeExcursion } from '../packages/shared/src/trade-excursions.js'
-import { type TradeExcursionInput } from '../packages/shared/src/trade-excursion-input.js'
+import { type TradeExcursionInput } from '../packages/shared/src/trade-excursion-input.interface.js'
 
 function candle(time: number, high: number, low: number): PineCandle {
   return { time, open: low, high, low, close: high, volume: 1 }

@@ -15,12 +15,12 @@ import { UserEntity } from '../db/user-entity.js'
 import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
-import { type Page } from './page.js'
-import { type PageRequest } from './page-request.js'
+import { type Page } from './page.interface.js'
+import { type PageRequest } from './page-request.interface.js'
 
-import { type SubmitFeedbackInput } from './submit-feedback-input.js'
+import { type SubmitFeedbackInput } from './submit-feedback-input.interface.js'
 
-import { type FeedbackRecord } from './feedback-record.js'
+import { type FeedbackRecord } from './feedback-record.interface.js'
 
 export const MAX_FEEDBACK_MESSAGE_LENGTH = 4000
 

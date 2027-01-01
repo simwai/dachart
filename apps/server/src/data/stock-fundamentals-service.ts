@@ -8,9 +8,9 @@ import { inject, injectable } from 'tsyringe'
 import { NOW_MS, YAHOO_ADAPTER } from '../composition-tokens.js'
 import { ok, type Result } from 'super-result'
 
-import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.js'
+import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.interface.js'
 
-import { type StockFundamentalsSource } from './stock-fundamentals-source.js'
+import { type StockFundamentalsSource } from './stock-fundamentals-source.interface.js'
 
 const CACHE_TTL_MS = 15 * 60 * 1000
 

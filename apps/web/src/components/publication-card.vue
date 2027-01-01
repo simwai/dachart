@@ -6,7 +6,7 @@
 import { PhChatCircle, PhSparkle } from '@phosphor-icons/vue'
 import { useI18n } from 'vue-i18n'
 
-import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.js'
+import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.interface.js'
 import { libraryHref } from '../api/community-client'
 import BoostButton from './boost-button.vue'
 

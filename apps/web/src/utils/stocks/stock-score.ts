@@ -2,17 +2,17 @@ import { err, ok, type Result } from 'super-result'
 
 import type { StockScoreDimensionKey, StockScoreValueFormat } from '@dachart/shared/api-types.js'
 
-import { type StockScoreCheckResult } from '@dachart/shared/stock-score-check-result.js'
+import { type StockScoreCheckResult } from '@dachart/shared/stock-score-check-result.interface.js'
 
-import { type StockScoreDimensionResult } from '@dachart/shared/stock-score-dimension-result.js'
+import { type StockScoreDimensionResult } from '@dachart/shared/stock-score-dimension-result.interface.js'
 
 import { formatNumber } from '../../i18n'
 
-import { type FormattedCheckNumbers } from './formatted-check-numbers.js'
+import { type FormattedCheckNumbers } from './formatted-check-numbers.interface.js'
 
-import { type SnowflakePoint } from './snowflake-point.js'
+import { type SnowflakePoint } from './snowflake-point.interface.js'
 
-import { type SnowflakeAxis } from './snowflake-axis.js'
+import { type SnowflakeAxis } from './snowflake-axis.interface.js'
 
 // Number formatting for the score block's printed checks. The engine
 // ships raw values with a format tag; every string the panel prints

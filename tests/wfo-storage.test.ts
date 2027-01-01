@@ -7,7 +7,7 @@ import {
   type WfoConfig,
   type WfoResultSummary,
 } from '../packages/shared/src/wfo.js'
-import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.js'
+import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.interface.js'
 
 const config: WfoConfig = {
   mode: 'expanding',

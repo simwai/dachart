@@ -1,4 +1,4 @@
-import { type EditorTheme } from './editor-theme.js'
+import { type EditorTheme } from './editor-theme.interface.js'
 
 // Each theme is its real published palette, mapped onto the tokenizer's
 // token kinds -- do not hand-tweak individual values. A theme restyles

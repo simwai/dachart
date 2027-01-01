@@ -1,7 +1,7 @@
-import type { Candle } from '@dachart/shared/candle.js'
+import type { Candle } from '@dachart/shared/candle.interface.js'
 import type { Drawing } from '@dachart/shared/drawing.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type ReplaySpeed } from './replay-speed'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type ReplaySpeed } from './replay-speed.interface'
 
 /**
  * The candle window a Pine run may see: closed bars only, and — while

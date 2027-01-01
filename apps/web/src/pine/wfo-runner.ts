@@ -4,21 +4,21 @@ import type { FundingRatePoint } from '@dachart/shared/api-types.js'
 
 import { computeFundingReport } from '@dachart/shared/funding.js'
 
-import { type FundingRange } from '@dachart/shared/funding-range.js'
+import { type FundingRange } from '@dachart/shared/funding-range.interface.js'
 
 import { PINE_PROTOCOL_VERSION, type PineInputValue } from '@dachart/shared/pine.js'
 
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 
-import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
 
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
 import { computeStrategyMetrics } from '@dachart/shared/strategy-metrics-helpers.js'
 
 import { filterResultToWindow } from '@dachart/shared/tester-range.js'
 
-import { type TesterRangeWindow } from '@dachart/shared/tester-range-window.js'
+import { type TesterRangeWindow } from '@dachart/shared/tester-range-window.interface.js'
 
 import {
   auditSpace,
@@ -33,41 +33,41 @@ import {
   type WfoStitchSegment,
 } from '@dachart/shared/wfo.js'
 
-import { type WfoCandidate } from '@dachart/shared/wfo-candidate.js'
+import { type WfoCandidate } from '@dachart/shared/wfo-candidate.interface.js'
 
-import { type WfoFold } from '@dachart/shared/wfo-fold.js'
+import { type WfoFold } from '@dachart/shared/wfo-fold.interface.js'
 
-import { type WfoFoldRecord } from '@dachart/shared/wfo-fold-record.js'
+import { type WfoFoldRecord } from '@dachart/shared/wfo-fold-record.interface.js'
 
 import { resolveWfoAxes } from '@dachart/shared/wfo-axes-helpers.js'
-import { type WfoAxes } from '@dachart/shared/wfo-axes.js'
+import { type WfoAxes } from '@dachart/shared/wfo-axes.interface.js'
 
 import { auditSearchSpace } from '@dachart/shared/wfo-search-audit.js'
 
 import { createWfoSearcher } from '@dachart/shared/wfo-search.js'
 
-import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
+import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
 
-import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.js'
+import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.interface.js'
 
-import { type WfoSpaceAudit } from '@dachart/shared/wfo-space-audit.js'
+import { type WfoSpaceAudit } from '@dachart/shared/wfo-space-audit.interface.js'
 
-import { type WfoJobCheckpoint } from '@dachart/shared/wfo-job-checkpoint.js'
+import { type WfoJobCheckpoint } from '@dachart/shared/wfo-job-checkpoint.interface.js'
 
-import { type WfoMetricsSummary } from '@dachart/shared/wfo-metrics-summary.js'
-import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.js'
+import { type WfoMetricsSummary } from '@dachart/shared/wfo-metrics-summary.interface.js'
+import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
 
-import { type WfoRunContext } from './wfo-run-context.js'
+import { type WfoRunContext } from './wfo-run-context.interface.js'
 
-import { type WfoDurability } from './wfo-durability.js'
+import { type WfoDurability } from './wfo-durability.interface.js'
 
-import { type WfoRunHooks } from './wfo-run-hooks.js'
+import { type WfoRunHooks } from './wfo-run-hooks.interface.js'
 
-import { type WfoExecutor } from './wfo-executor.js'
+import { type WfoExecutor } from './wfo-executor.interface.js'
 
-import { type WfoProgress } from './wfo-progress.js'
+import { type WfoProgress } from './wfo-progress.interface.js'
 
-import { type WfoCancelFlag } from './wfo-cancel-flag.js'
+import { type WfoCancelFlag } from './wfo-cancel-flag.interface.js'
 import { toPersistedTrials } from './wfo-trial-retention.js'
 
 export type WfoRunError =

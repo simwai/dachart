@@ -6,7 +6,7 @@ import { timeframeMenuEntries } from '@dachart/shared/candle-helpers.js'
 
 import { CHART_TYPES, type ChartType, type PaneState } from '@dachart/shared/layout.js'
 
-import { type PaneMenus } from './pane-menus.js'
+import { type PaneMenus } from './pane-menus.interface.js'
 
 export function usePaneMenus(options: {
   pane: () => PaneState

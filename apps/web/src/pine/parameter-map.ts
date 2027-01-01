@@ -1,6 +1,6 @@
 import { type PineInputValue } from '@dachart/shared/pine.js'
 import { type WfoDimension } from '@dachart/shared/wfo.js'
-import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.js'
+import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
 
 // Pure model for the parameter map: no DOM, no Vue, so the
 // aggregation rules (best per cell, never an average; untested

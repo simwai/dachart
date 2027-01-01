@@ -4,9 +4,9 @@ import {
   type TesterRangeResolution,
   type TesterRangeSelection,
 } from '@dachart/shared/tester-range.js'
-import { type TesterDataBounds } from '@dachart/shared/tester-data-bounds.js'
-import { type TesterRangeMessages } from '@dachart/shared/tester-range-messages.js'
-import { type TesterRangeDraft } from './tester-range-draft'
+import { type TesterDataBounds } from '@dachart/shared/tester-data-bounds.interface.js'
+import { type TesterRangeMessages } from '@dachart/shared/tester-range-messages.interface.js'
+import { type TesterRangeDraft } from './tester-range-draft.interface'
 
 export const EMPTY_TESTER_RANGE_DRAFT: TesterRangeDraft = { open: false, from: '', to: '' }
 

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.js'
+import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
 import { formatNumber } from '../i18n'
 import { rankTrials } from '../pine/parameter-map.js'
 import { useSettingsStore } from '../stores/settings-store'

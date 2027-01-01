@@ -1,10 +1,10 @@
 import { createSeededRng } from './create-seeded-rng.js'
 
-import { type MonteCarloBandPoint } from './monte-carlo-band-point.js'
+import { type MonteCarloBandPoint } from './monte-carlo-band-point.interface.js'
 
-import { type MonteCarloInput } from './monte-carlo-input.js'
+import { type MonteCarloInput } from './monte-carlo-input.interface.js'
 
-import { type MonteCarloResult } from './monte-carlo-result.js'
+import { type MonteCarloResult } from './monte-carlo-result.interface.js'
 
 // The fan chart never needs one band point per trade: past a few
 // hundred trades the eye reads sampled steps just as well, and

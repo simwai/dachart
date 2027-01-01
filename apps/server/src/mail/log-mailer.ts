@@ -1,5 +1,5 @@
-import { type Mailer } from './mailer.js'
-import { type OutgoingMail } from './outgoing-mail.js'
+import { type Mailer } from './mailer.interface.js'
+import { type OutgoingMail } from './outgoing-mail.interface.js'
 import { type Result, ok } from 'super-result'
 
 import { logger } from '../logger.js'

@@ -3,13 +3,13 @@
 // result survives structured clone unchanged.
 import { z } from 'zod'
 
-import { type PineRunRequest } from './pine-run-request.js'
+import { type PineRunRequest } from './pine-run-request.interface.js'
 
-import { type PineDebugRequest } from './pine-debug-request.js'
+import { type PineDebugRequest } from './pine-debug-request.interface.js'
 
-import { type PineRunResult } from './pine-run-result.js'
+import { type PineRunResult } from './pine-run-result.interface.js'
 
-import { type PineDebugResult } from './pine-debug-result.js'
+import { type PineDebugResult } from './pine-debug-result.interface.js'
 
 export const PINE_PROTOCOL_VERSION = 1
 

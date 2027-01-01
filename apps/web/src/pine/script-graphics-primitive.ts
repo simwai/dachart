@@ -15,10 +15,10 @@ import {
   TAG_GAP_PX,
   labelTopAtAnchor,
 } from './script-graphics.js'
-import { type GraphicsStore } from './graphics-store.js'
+import { type GraphicsStore } from './graphics-store.interface.js'
 import { placeMarkerParts, placeTags } from './tag-collision.js'
-import { type MarkerParts } from './marker-parts.js'
-import { type TagBox } from './tag-box.js'
+import { type MarkerParts } from './marker-parts.interface.js'
+import { type TagBox } from './tag-box.interface.js'
 
 /** Greedy word wrap for box text the script marked wrappable. */
 function wrapTextLines(

@@ -13,7 +13,7 @@ import {
   type PineInputValue,
 } from '@dachart/shared/pine.js'
 
-import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
 
 import {
   toPropertyOverrideRecord,
@@ -46,7 +46,7 @@ import { usePineStore } from '../stores/pine-store.js'
 
 import { useReplayStore } from '../stores/replay-store.js'
 
-import { type StudySettings } from './study-settings'
+import { type StudySettings } from './study-settings.interface'
 
 export function useStudySettings(options: {
   pane: () => PaneState

@@ -1,7 +1,7 @@
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import type { DataSourcePlugin } from './data-source-plugin.js'
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { DataSourcePlugin } from './data-source-plugin.interface.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 
 // The registry is the single enumeration of the datasource plugins:
 // consumers ask it what exists instead of carrying their own adapter

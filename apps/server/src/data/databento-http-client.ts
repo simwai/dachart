@@ -1,9 +1,9 @@
 import { err, from, ok, type Result } from 'super-result'
 import { z } from 'zod'
 
-import type { DatabentoHistoricalClient } from './databento-historical-client.js'
-import type { DatabentoOhlcvBar } from './databento-ohlcv-bar.js'
-import type { DatabentoRangeRequest } from './databento-range-request.js'
+import type { DatabentoHistoricalClient } from './databento-historical-client.interface.js'
+import type { DatabentoOhlcvBar } from './databento-ohlcv-bar.interface.js'
+import type { DatabentoRangeRequest } from './databento-range-request.interface.js'
 import { DATABENTO_DATASET } from './databento-instruments.js'
 
 // The one file that knows Databento's wire format: the Historical

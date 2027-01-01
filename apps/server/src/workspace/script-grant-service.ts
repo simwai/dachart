@@ -4,7 +4,7 @@ import { err, ok, type Result } from 'super-result'
 import { IsNull, type Repository } from 'typeorm'
 
 import type { ScriptAccessLevel, ScriptGrantLevel } from '@dachart/shared/share.js'
-import { type ScriptGrantView } from '@dachart/shared/script-grant-view.js'
+import { type ScriptGrantView } from '@dachart/shared/script-grant-view.interface.js'
 import { epochSecondsNow, type Database } from '../db/client.js'
 import { ScriptEntity } from '../db/script-entity.js'
 import { ScriptGrantEntity } from '../db/script-grant-entity.js'

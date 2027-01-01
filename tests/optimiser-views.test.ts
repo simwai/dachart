@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { type WfoDimension } from '../packages/shared/src/wfo.js'
-import { type WfoPersistedTrial } from '../packages/shared/src/wfo-persisted-trial.js'
+import { type WfoPersistedTrial } from '../packages/shared/src/wfo-persisted-trial.interface.js'
 import {
   buildParameterMap,
   createTrialBatcher,

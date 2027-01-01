@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { type Candle } from '../packages/shared/src/candle.js'
+import { type Candle } from '../packages/shared/src/candle.interface.js'
 import { derivePineSymbolInfo } from '../packages/shared/src/derive-pine-symbol-info.js'
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineDrawingView } from '../packages/shared/src/pine-drawing-view.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineDrawingView } from '../packages/shared/src/pine-drawing-view.interface.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import { buildGraphicsItems } from '../apps/web/src/pine/script-graphics.js'
 

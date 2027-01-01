@@ -1,5 +1,5 @@
-import { type TesterRangeLabelText } from '@dachart/shared/tester-range-label-text.js'
-import { type TesterRangeMessages } from '@dachart/shared/tester-range-messages.js'
+import { type TesterRangeLabelText } from '@dachart/shared/tester-range-label-text.interface.js'
+import { type TesterRangeMessages } from '@dachart/shared/tester-range-messages.interface.js'
 import { i18n, intlLocale } from './index'
 
 // Builds the range label's text from the active locale at call time,

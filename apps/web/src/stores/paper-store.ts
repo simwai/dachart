@@ -13,7 +13,7 @@ import {
 } from '@dachart/shared/paper.js'
 import { deleteJson, getJson, getText, patchJson, postJson } from '../api/http-client'
 import { downloadTesterExport } from '../pine/tester-export'
-import { type PaperScriptOption } from './paper-script-option'
+import { type PaperScriptOption } from './paper-script-option.interface'
 
 export const usePaperStore = defineStore('paper', () => {
   const _instances = ref<readonly PaperInstanceView[]>([])

@@ -1,14 +1,14 @@
 import { z } from 'zod'
 
-import { type AuthorProfileView } from './author-profile-view.js'
-import { type BoostToggleResponse } from './boost-toggle-response.js'
-import { type CommunitySearchResponse } from './community-search-response.js'
-import { type ListResponse } from './list-response.js'
-import { type PublicationCommentView } from './publication-comment-view.js'
-import { type PublicationSummaryView } from './publication-summary-view.js'
-import { type PublicationVersionView } from './publication-version-view.js'
-import { type PublicationView } from './publication-view.js'
-import { type SymbolFollowView } from './symbol-follow-view.js'
+import { type AuthorProfileView } from './author-profile-view.interface.js'
+import { type BoostToggleResponse } from './boost-toggle-response.interface.js'
+import { type CommunitySearchResponse } from './community-search-response.interface.js'
+import { type ListResponse } from './list-response.interface.js'
+import { type PublicationCommentView } from './publication-comment-view.interface.js'
+import { type PublicationSummaryView } from './publication-summary-view.interface.js'
+import { type PublicationVersionView } from './publication-version-view.interface.js'
+import { type PublicationView } from './publication-view.interface.js'
+import { type SymbolFollowView } from './symbol-follow-view.interface.js'
 
 // The community wire contract. Publications are public and open-source
 // in v1 — the two TradingView axes (privacy, visibility) exist in the

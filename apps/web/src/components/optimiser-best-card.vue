@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type PineEquityPoint } from '@dachart/shared/pine-equity-point.js'
-import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.js'
+import { type PineEquityPoint } from '@dachart/shared/pine-equity-point.interface.js'
+import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.interface.js'
 import { formatNumber } from '../i18n'
 
 interface Props {

@@ -3,11 +3,11 @@ import { from } from 'super-result'
 import { closedSeries } from '@dachart/shared/alert.js'
 
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import type { PineInputValue } from '@dachart/shared/pine.js'
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
 import type { PaperPosition } from '@dachart/shared/paper.js'
 
@@ -17,9 +17,9 @@ import { type PineHostDataService } from '../data/pine-host-data-service.js'
 
 import { PaperExecutionAdapter } from './paper-execution-adapter.js'
 
-import { type OrderIntent } from './order-intent.js'
+import { type OrderIntent } from './order-intent.interface.js'
 
-import { type PaperLedgerView } from './paper-ledger-view.js'
+import { type PaperLedgerView } from './paper-ledger-view.interface.js'
 
 import { type PaperInstanceEntity } from './paper-instance-entity.js'
 
@@ -27,21 +27,21 @@ import { runStrategyWithHostData } from './paper-runner.js'
 
 import { groupKeyOf, type PaperService } from './paper-service.js'
 
-import { type BookedEvent } from './booked-event.js'
+import { type BookedEvent } from './booked-event.interface.js'
 
-import { type BookedFunding } from './booked-funding.js'
+import { type BookedFunding } from './booked-funding.interface.js'
 
-import { type BookedPosition } from './booked-position.js'
+import { type BookedPosition } from './booked-position.interface.js'
 
-import { type BookedTrade } from './booked-trade.js'
+import { type BookedTrade } from './booked-trade.interface.js'
 
-import { type EvaluationBooking } from './evaluation-booking.js'
+import { type EvaluationBooking } from './evaluation-booking.interface.js'
 
-import { type PaperCandleSource } from './paper-candle-source.js'
+import { type PaperCandleSource } from './paper-candle-source.interface.js'
 
-import { type PaperFundingSource } from './paper-funding-source.js'
+import { type PaperFundingSource } from './paper-funding-source.interface.js'
 
-import { type PaperEvaluatorConfig } from './paper-evaluator-config.js'
+import { type PaperEvaluatorConfig } from './paper-evaluator-config.interface.js'
 
 const MAX_CONCURRENT_GROUPS = 2
 

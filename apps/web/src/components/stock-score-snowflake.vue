@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type StockScoreResult } from '@dachart/shared/stock-score-result.js'
+import { type StockScoreResult } from '@dachart/shared/stock-score-result.interface.js'
 import {
   SNOWFLAKE_CENTER,
   snowflakeAxes,

@@ -1,4 +1,4 @@
-import { type ProblemDetails } from './problem-details.js'
+import { type ProblemDetails } from './problem-details.interface.js'
 
 /**
  * An HTTP failure as a value, not an exception: services, guards and

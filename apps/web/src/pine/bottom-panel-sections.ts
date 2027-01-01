@@ -4,9 +4,9 @@ import { z } from 'zod'
 
 import { i18n } from '../i18n'
 
-import { type PanelSection } from './panel-section.js'
+import { type PanelSection } from './panel-section.interface.js'
 
-import { type PanelSelection } from './panel-selection.js'
+import { type PanelSelection } from './panel-selection.interface.js'
 
 /**
  * The one section every strategy tester on the layout shares.

@@ -1,15 +1,15 @@
 import { err, ok, type Result } from 'super-result'
 
 import { resampleCandles, timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 import { withRetries } from './async-helpers.js'
-import type { DatabentoAdapterConfig } from './databento-adapter-config.js'
-import type { DatabentoOhlcvBar } from './databento-ohlcv-bar.js'
+import type { DatabentoAdapterConfig } from './databento-adapter-config.interface.js'
+import type { DatabentoOhlcvBar } from './databento-ohlcv-bar.interface.js'
 import { databentoContinuousSymbol, DATABENTO_INSTRUMENTS } from './databento-instruments.js'
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 import { rankSymbolHits } from './symbol-matching.js'
 
 const CALL_TIMEOUT_MS = 30_000

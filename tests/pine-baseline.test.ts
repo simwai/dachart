@@ -24,7 +24,7 @@ import type { RenderSeries, SimResult } from 'openpinescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { PINE_PROTOCOL_VERSION, type PinePoint } from '../packages/shared/src/pine.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 
 const CORPUS_ROOT =

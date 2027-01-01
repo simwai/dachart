@@ -12,7 +12,7 @@ import { err, ok, type Result } from 'super-result'
 import { LessThanOrEqual, type Repository } from 'typeorm'
 
 import { parseCandleSource, STOCK_TIMEFRAMES, timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { epochSecondsNow, type Database } from '../db/client.js'
@@ -20,8 +20,8 @@ import { epochSecondsNow, type Database } from '../db/client.js'
 import { CandleEntity } from '../db/candle-entity.js'
 
 import { DataSourceRegistry } from './data-source-registry.js'
-import type { DataSourcePlugin } from './data-source-plugin.js'
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { DataSourcePlugin } from './data-source-plugin.interface.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 import { bybitPlugin, ccxtPlugin, yahooPlugin } from './wired-data-source-plugins.js'
 
 const STOCK_FRESH_MS = 24 * 60 * 60 * 1000

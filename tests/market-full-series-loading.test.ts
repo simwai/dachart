@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { ok } from 'super-result'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Candle } from '../packages/shared/src/candle.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import type { PaneState } from '../packages/shared/src/layout.js'
 import { useMarketStore } from '../apps/web/src/stores/market-store.js'
 

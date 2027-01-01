@@ -15,8 +15,8 @@ import {
 } from 'lightweight-charts'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 
-import type { Candle } from '@dachart/shared/candle.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import type { Candle } from '@dachart/shared/candle.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 import { useSettingsStore } from '../stores/settings-store'
 import {
   applyCandleSeriesTheme,

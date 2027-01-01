@@ -13,7 +13,7 @@ import { PhUploadSimple, PhX } from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type PublicationView } from '@dachart/shared/publication-view.js'
+import { type PublicationView } from '@dachart/shared/publication-view.interface.js'
 import { usePineStore } from '../stores/pine-store'
 import AppButton from './app-button.vue'
 

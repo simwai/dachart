@@ -1,10 +1,10 @@
-import { type PineCandle } from './pine-candle.js'
+import { type PineCandle } from './pine-candle.interface.js'
 
-import { type PineTradeView } from './pine-trade-view.js'
+import { type PineTradeView } from './pine-trade-view.interface.js'
 
-import { type TradeExcursionInput } from './trade-excursion-input.js'
+import { type TradeExcursionInput } from './trade-excursion-input.interface.js'
 
-import { type TradeExcursion } from './trade-excursion.js'
+import { type TradeExcursion } from './trade-excursion.interface.js'
 
 function barIndexByTime(candles: readonly PineCandle[]): Map<number, number> {
   const indexByTime = new Map<number, number>()

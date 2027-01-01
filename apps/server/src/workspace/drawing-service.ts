@@ -5,7 +5,7 @@ import { err, ok, type Result } from 'super-result'
 import type { Repository } from 'typeorm'
 
 import { parseDrawingSet } from '@dachart/shared/drawing.js'
-import { type DrawingSet } from '@dachart/shared/drawing-set.js'
+import { type DrawingSet } from '@dachart/shared/drawing-set.interface.js'
 
 import { epochSecondsNow, type Database } from '../db/client.js'
 
@@ -15,7 +15,7 @@ import { LayoutEntity } from '../db/layout-entity.js'
 
 import { HttpProblem } from '../http/http-problem.js'
 
-import { type DrawingsRecord } from './drawings-record.js'
+import { type DrawingsRecord } from './drawings-record.interface.js'
 
 function decodeSet(row: DrawingEntity): DrawingSet {
   try {

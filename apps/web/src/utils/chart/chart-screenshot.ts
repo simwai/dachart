@@ -4,13 +4,13 @@ import { FONT_FAMILY_BODY } from './chart-theme'
 
 import { pad2 } from '../format/time-format'
 
-import { type CanvasSize } from './canvas-size.js'
+import { type CanvasSize } from './canvas-size.interface.js'
 
-import { type StackGeometry } from './stack-geometry.js'
+import { type StackGeometry } from './stack-geometry.interface.js'
 
-import { type BrandMarkOptions } from './brand-mark-options.js'
+import { type BrandMarkOptions } from './brand-mark-options.interface.js'
 
-import { type BrandMarkLayout } from './brand-mark-layout.js'
+import { type BrandMarkLayout } from './brand-mark-layout.interface.js'
 
 // Every chart in a pane shares the window's pixel ratio, so the
 // canvases Lightweight Charts hands back already agree on scale and

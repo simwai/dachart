@@ -3,9 +3,9 @@
 //
 // `plot(style=circles/cross)` renders as a thin line: Lightweight Charts
 // has no per-point glyph plot. The values are exact; only the glyph differs.
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 
 const FALLBACK_COLORS: readonly string[] = [
   '#9a8ac6',

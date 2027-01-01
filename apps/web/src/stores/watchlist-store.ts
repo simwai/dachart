@@ -6,7 +6,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { watchlistItemViewSchema, watchlistResponseSchema } from '@dachart/shared/api-types.js'
-import { type WatchlistItemView } from '@dachart/shared/watchlist-item-view.js'
+import { type WatchlistItemView } from '@dachart/shared/watchlist-item-view.interface.js'
 import type { SymbolRef } from '@dachart/shared/candle-schemas.js'
 import { deleteJson, getJson, postJson } from '../api/http-client'
 import {

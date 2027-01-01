@@ -26,23 +26,23 @@ import { useI18n } from 'vue-i18n'
 
 import { fundingHistoryResponseSchema, type FundingRatePoint } from '@dachart/shared/api-types.js'
 import { computeFundingReport } from '@dachart/shared/funding.js'
-import { type FundingRange } from '@dachart/shared/funding-range.js'
-import { type FundingReport } from '@dachart/shared/funding-report.js'
+import { type FundingRange } from '@dachart/shared/funding-range.interface.js'
+import { type FundingReport } from '@dachart/shared/funding-report.interface.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 import { toPineTimeframe, type PineInputValue } from '@dachart/shared/pine.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
-import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PinePropertyView } from '@dachart/shared/pine-property-view.interface.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.interface.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
 import { type WfoApplyRequest } from '../pine/wfo-apply'
 import { computeStrategyMetrics } from '@dachart/shared/strategy-metrics-helpers.js'
-import { type StrategySideMetrics } from '@dachart/shared/strategy-side-metrics.js'
+import { type StrategySideMetrics } from '@dachart/shared/strategy-side-metrics.interface.js'
 import { openPositionPnl } from '@dachart/shared/open-position-pnl.js'
 import { computeTradeExcursions } from '@dachart/shared/trade-excursions.js'
 import { runMonteCarlo } from '@dachart/shared/monte-carlo.js'
-import { type MonteCarloMethod } from '@dachart/shared/monte-carlo-method.js'
-import { type MonteCarloResult } from '@dachart/shared/monte-carlo-result.js'
+import { type MonteCarloMethod } from '@dachart/shared/monte-carlo-method.type.js'
+import { type MonteCarloResult } from '@dachart/shared/monte-carlo-result.interface.js'
 import {
   isTesterPropertyKey,
   propertyByKey,
@@ -73,8 +73,8 @@ import {
   chartThemeFor,
 } from '../utils/chart/chart-theme'
 import { buildTesterCsv, downloadTesterExport, testerExportFilename } from '../pine/tester-export'
-import { type TesterExportContext } from '../pine/tester-export-context.js'
-import { type TesterCoverage } from '../pine/tester-coverage.js'
+import { type TesterExportContext } from '../pine/tester-export-context.interface.js'
+import { type TesterCoverage } from '../pine/tester-coverage.interface.js'
 import {
   closeTesterRangeDraft,
   EMPTY_TESTER_RANGE_DRAFT,
@@ -84,9 +84,9 @@ import {
   testerRangeDraftCommit,
   testerRangeDraftError,
 } from '../pine/tester-range-draft-helpers'
-import { type TesterRangeDraft } from '../pine/tester-range-draft'
+import { type TesterRangeDraft } from '../pine/tester-range-draft.interface'
 import { buildTesterStrategyMenu } from '../pine/tester-strategy-menu'
-import { type TesterStrategyOption } from '../pine/tester-strategy-option.js'
+import { type TesterStrategyOption } from '../pine/tester-strategy-option.interface.js'
 import { buildTesterReportPdf } from '../pine/tester-report-pdf'
 import { useAuthStore } from '../stores/auth-store'
 import { useSettingsStore } from '../stores/settings-store'

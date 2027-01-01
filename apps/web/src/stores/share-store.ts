@@ -7,7 +7,7 @@ import {
   shareLinkViewSchema,
   type PublishShareSnapshotRequest,
 } from '@dachart/shared/share.js'
-import { type ShareLinkView } from '@dachart/shared/share-link-view.js'
+import { type ShareLinkView } from '@dachart/shared/share-link-view.interface.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
 import { deleteJson, getJson, postJson, putJson } from '../api/http-client'
 import { buildShareSnapshot } from '../pine/share-snapshot'

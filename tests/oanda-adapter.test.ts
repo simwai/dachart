@@ -2,11 +2,11 @@ import { err, ok, type Result } from 'super-result'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { OandaAdapter } from '../apps/server/src/data/oanda-adapter.js'
-import type { OandaCandleRequest } from '../apps/server/src/data/oanda-candle-request.js'
-import type { OandaCredential } from '../apps/server/src/data/oanda-credential.js'
+import type { OandaCandleRequest } from '../apps/server/src/data/oanda-candle-request.interface.js'
+import type { OandaCredential } from '../apps/server/src/data/oanda-credential.interface.js'
 import { OandaHttpClient } from '../apps/server/src/data/oanda-http-client.js'
-import type { OandaRawCandle } from '../apps/server/src/data/oanda-raw-candle.js'
-import type { OandaV20Client } from '../apps/server/src/data/oanda-v20-client.js'
+import type { OandaRawCandle } from '../apps/server/src/data/oanda-raw-candle.interface.js'
+import type { OandaV20Client } from '../apps/server/src/data/oanda-v20-client.interface.js'
 
 // 2026-12-31 12:00 UTC: the fixed "now" every closed-candle decision
 // in this file is made against.

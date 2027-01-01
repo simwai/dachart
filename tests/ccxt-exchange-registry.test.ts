@@ -1,9 +1,9 @@
 import { err, ok, type Result } from 'super-result'
 import { describe, expect, it, vi } from 'vitest'
 
-import { type SymbolHit } from '../packages/shared/src/symbol-hit.js'
+import { type SymbolHit } from '../packages/shared/src/symbol-hit.interface.js'
 import { CcxtAdapter } from '../apps/server/src/data/ccxt-adapter.js'
-import { type CcxtCatalogue } from '../apps/server/src/data/ccxt-catalogue.js'
+import { type CcxtCatalogue } from '../apps/server/src/data/ccxt-catalogue.interface.js'
 import { CcxtExchangeRegistry } from '../apps/server/src/data/ccxt-exchange-registry.js'
 
 function hit(source: string, symbolId: string): SymbolHit {

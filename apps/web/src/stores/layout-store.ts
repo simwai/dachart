@@ -2,8 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { layoutListResponseSchema, layoutViewSchema } from '@dachart/shared/api-types.js'
-import { type LayoutView } from '@dachart/shared/layout-view.js'
-import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.js'
+import { type LayoutView } from '@dachart/shared/layout-view.interface.js'
+import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.interface.js'
 import { STOCK_TIMEFRAME, STOCK_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
 import { type SymbolRef } from '@dachart/shared/candle-schemas.js'
 import {
@@ -15,14 +15,14 @@ import {
   type PaneScale,
   type PaneState,
 } from '@dachart/shared/layout.js'
-import { type LayoutState } from '@dachart/shared/layout-state.js'
+import { type LayoutState } from '@dachart/shared/layout-state.interface.js'
 import { deleteJson, getJson, postJson, putJson } from '../api/http-client'
 import { resolveScaleSettings } from '../utils/chart/chart-scale'
-import { type ResolvedScaleSettings } from '../utils/chart/resolved-scale-settings.js'
+import { type ResolvedScaleSettings } from '../utils/chart/resolved-scale-settings.interface.js'
 import { EXAMPLE_LAYOUTS } from '../utils/examples/example-layouts'
 import { isFirstRun, markFirstRunSeen } from '../first-run'
 import { i18n } from '../i18n'
-import type { ExampleLayout } from '../utils/examples/example-layout'
+import type { ExampleLayout } from '../utils/examples/example-layout.interface'
 import {
   deleteGuestLayout,
   guestTimestamp,

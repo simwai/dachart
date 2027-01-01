@@ -6,9 +6,9 @@
 import { describe, expect, it } from 'vitest'
 
 import type { PaneState } from '../packages/shared/src/layout.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 import { buildShareSnapshot } from '../apps/web/src/pine/share-snapshot.js'
-import { type AppliedStudy } from '../apps/web/src/stores/applied-study.js'
+import { type AppliedStudy } from '../apps/web/src/stores/applied-study.interface.js'
 
 const SOURCE =
   '//@version=5\nindicator("Ace", overlay=true, scale=scale.left)\nsecretLength = 34\nplot(close)\n'

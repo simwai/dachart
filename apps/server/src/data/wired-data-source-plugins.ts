@@ -1,5 +1,5 @@
-import type { DataSourcePlugin } from './data-source-plugin.js'
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { DataSourcePlugin } from './data-source-plugin.interface.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 
 // Descriptors for the sources that were wired before the plugin API
 // existed. They live in one place because three consumers build a

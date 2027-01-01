@@ -5,7 +5,7 @@ import { onMounted, onUnmounted } from 'vue'
 import { z } from 'zod'
 
 import { pendingViewViewSchema } from '@dachart/shared/results.js'
-import { type PendingViewView } from '@dachart/shared/pending-view-view.js'
+import { type PendingViewView } from '@dachart/shared/pending-view-view.interface.js'
 import { getJson, postJson } from '../api/http-client'
 
 const POLL_INTERVAL_MS = 4_000

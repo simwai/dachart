@@ -1,10 +1,10 @@
 import { err, from, ok, type Result } from 'super-result'
 import { z } from 'zod'
 
-import type { OandaCandleRequest } from './oanda-candle-request.js'
-import type { OandaCredential } from './oanda-credential.js'
-import type { OandaRawCandle } from './oanda-raw-candle.js'
-import type { OandaV20Client } from './oanda-v20-client.js'
+import type { OandaCandleRequest } from './oanda-candle-request.interface.js'
+import type { OandaCredential } from './oanda-credential.interface.js'
+import type { OandaRawCandle } from './oanda-raw-candle.interface.js'
+import type { OandaV20Client } from './oanda-v20-client.interface.js'
 
 // The one file that knows OANDA's wire format: the v20 hosts, the
 // bearer auth, the query parameters and the response shapes. It is

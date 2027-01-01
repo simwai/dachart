@@ -1,7 +1,7 @@
 import { err, ok, type Result } from 'super-result'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import type { Candle } from '../packages/shared/src/candle.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import { MAX_ACTIVE_SCRIPT_ALERTS } from '../packages/shared/src/alert.js'
 import { ScriptAlertEvaluator } from '../apps/server/src/data/script-alert-evaluator.js'
 import { ScriptAlertRunner } from '../apps/server/src/data/script-alert-runner.js'
@@ -14,8 +14,8 @@ import {
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
 import { ScriptAlertService } from '../apps/server/src/workspace/script-alert-service.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'
-import { type ScriptRecord } from '../apps/server/src/workspace/script-record.js'
-import { type PageRequest } from '../apps/server/src/workspace/page-request.js'
+import { type ScriptRecord } from '../apps/server/src/workspace/script-record.interface.js'
+import { type PageRequest } from '../apps/server/src/workspace/page-request.interface.js'
 
 const HOUR_MS = 3_600_000
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }

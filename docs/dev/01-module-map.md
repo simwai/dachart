@@ -12,13 +12,13 @@ exactly once, as a Zod schema plus its inferred type, one exported
 declaration per file.
 
 - The frozen candle format and the timeframe ladder
-  (`src/candle.ts`), the Heikin Ashi and Renko transforms
+  (`src/candle.interface.ts`), the Heikin Ashi and Renko transforms
   (`src/heikin-ashi.ts`, `src/renko.ts`).
 - The layout, drawing and share-snapshot formats (`src/layout.ts`,
   `src/drawing.ts`, `src/share.ts`).
 - The Pine run wire types the web worker and any server-side runner
   exchange (`src/pine-*.ts`, `src/pine.ts`).
-- Strategy metrics: `src/strategy-metrics.ts` computes the tester
+- Strategy metrics: `src/strategy-metrics.interface.ts` computes the tester
   metric set, including Calmar and the signed STERN
   (`computeSternScore`, with the trade-count factor).
 - The walk-forward methodology core (`src/wfo*.ts`): fold
@@ -73,8 +73,8 @@ The Vue 3 application. All Pine execution is client-side.
 Two processes from one package: the API server (`src/main.ts`) and
 the paper service (`src/paper/paper-main.ts`).
 
-- `src/config.ts`, `src/server-config.ts`, `src/smtp-config.ts`,
-  `src/paper/paper-config.ts`: Zod-validated environment
+- `src/config.ts`, `src/server-config.interface.ts`, `src/smtp-config.interface.ts`,
+  `src/paper/paper-config.interface.ts`: Zod-validated environment
   configuration. Startup validates before any side effect; an
   invalid environment refuses to start and names the setting.
 - `src/api/`: Hono routes as decorator-carrying controller classes
@@ -102,7 +102,7 @@ the paper service (`src/paper/paper-main.ts`).
   its own service entry point.
 - `src/mail/`: outgoing mail for password resets (SMTP when
   configured, log lines otherwise).
-- `src/http/http-problem.ts`, `src/http/problem-details.ts`: the
+- `src/http/http-problem.ts`, `src/http/problem-details.interface.ts`: the
   RFC 7807 problem shape every route answers errors with, as a value.
 
 ## 4. Root

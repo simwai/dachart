@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { isReactive, reactive } from 'vue'
 
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
-import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.interface.js'
 import { plainWfoRequest, WfoPool } from '../apps/web/src/pine/wfo-pool.js'
 
 function requestWithReactiveCandles(): PineRunRequest {

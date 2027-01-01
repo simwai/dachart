@@ -2,7 +2,7 @@ import { err, from, ok, type Result } from 'super-result'
 
 import { i18n } from '../i18n'
 
-import { type OpenedPineFile } from './opened-pine-file'
+import { type OpenedPineFile } from './opened-pine-file.interface'
 
 // A local Pine file is an editor draft, not a library script: it only
 // becomes one when the user saves, so the cap mirrors what a hand-written

@@ -12,7 +12,7 @@ import {
   resetStackSplit,
   transferStackHeight,
 } from '../apps/web/src/pine/stack-heights.js'
-import { type StackHeightDefaults } from '../apps/web/src/pine/stack-height-defaults.js'
+import { type StackHeightDefaults } from '../apps/web/src/pine/stack-height-defaults.interface.js'
 
 const DEFAULTS: StackHeightDefaults = { main: 340, sub: 150 }
 

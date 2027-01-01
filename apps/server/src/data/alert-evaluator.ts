@@ -6,9 +6,9 @@ import { timeframeMs } from '@dachart/shared/candle-helpers.js'
 
 import type { AlertService } from '../workspace/alert-service.js'
 
-import { type PriceAlertRecord } from '../workspace/price-alert-record.js'
+import { type PriceAlertRecord } from '../workspace/price-alert-record.interface.js'
 
-import { type AlertCandleSource } from './alert-candle-source.js'
+import { type AlertCandleSource } from './alert-candle-source.interface.js'
 
 const POLL_INTERVAL_MS = 60_000
 

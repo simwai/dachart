@@ -4,17 +4,17 @@
 
 import { z } from 'zod'
 
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 
-import { type PineDrawingView } from '@dachart/shared/pine-drawing-view.js'
+import { type PineDrawingView } from '@dachart/shared/pine-drawing-view.interface.js'
 
-import { type PineFillView } from '@dachart/shared/pine-fill-view.js'
+import { type PineFillView } from '@dachart/shared/pine-fill-view.interface.js'
 
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 
 import { readableTextOn } from './label-contrast.js'
 
-import { type GraphicsBuild } from './graphics-build.js'
+import { type GraphicsBuild } from './graphics-build.interface.js'
 
 const polylinePointsSchema = z.array(z.unknown())
 

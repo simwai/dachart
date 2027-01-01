@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { placeMarkerParts, placeTags } from '../apps/web/src/pine/tag-collision.js'
-import { type MarkerParts } from '../apps/web/src/pine/marker-parts.js'
-import { type TagBox } from '../apps/web/src/pine/tag-box.js'
+import { type MarkerParts } from '../apps/web/src/pine/marker-parts.interface.js'
+import { type TagBox } from '../apps/web/src/pine/tag-box.interface.js'
 
 function box(left: number, top: number, width = 60, height = 16): TagBox {
   return { left, top, width, height }

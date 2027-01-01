@@ -1,11 +1,11 @@
 import { err, ok, type Result } from 'super-result'
 
-import type { DataSourcePlugin } from './data-source-plugin.js'
+import type { DataSourcePlugin } from './data-source-plugin.interface.js'
 import { OandaAdapter } from './oanda-adapter.js'
-import type { OandaCredential } from './oanda-credential.js'
+import type { OandaCredential } from './oanda-credential.interface.js'
 import { OandaHttpClient, oandaHost } from './oanda-http-client.js'
-import type { OandaPluginOptions } from './oanda-plugin-options.js'
-import type { OandaV20Client } from './oanda-v20-client.js'
+import type { OandaPluginOptions } from './oanda-plugin-options.interface.js'
+import type { OandaV20Client } from './oanda-v20-client.interface.js'
 
 export { oandaHost }
 

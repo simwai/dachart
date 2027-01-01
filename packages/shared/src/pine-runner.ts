@@ -28,20 +28,20 @@ import {
   type PineInputValue,
   type PinePoint,
 } from './pine.js'
-import { type PineDrawingView } from './pine-drawing-view.js'
-import { type PineErrorView } from './pine-error-view.js'
-import { type PineFillView } from './pine-fill-view.js'
-import { type PineInputView } from './pine-input-view.js'
-import { type PineLogView } from './pine-log-view.js'
-import { type PreparedPineRun } from './pine-prepared-run.js'
-import { type PinePropertyView } from './pine-property-view.js'
-import { type PineRunRequest } from './pine-run-request.js'
-import { type PineRunResult } from './pine-run-result.js'
-import { type PineSeriesView } from './pine-series-view.js'
+import { type PineDrawingView } from './pine-drawing-view.interface.js'
+import { type PineErrorView } from './pine-error-view.interface.js'
+import { type PineFillView } from './pine-fill-view.interface.js'
+import { type PineInputView } from './pine-input-view.interface.js'
+import { type PineLogView } from './pine-log-view.interface.js'
+import { type PreparedPineRun } from './pine-prepared-run.type.js'
+import { type PinePropertyView } from './pine-property-view.interface.js'
+import { type PineRunRequest } from './pine-run-request.interface.js'
+import { type PineRunResult } from './pine-run-result.interface.js'
+import { type PineSeriesView } from './pine-series-view.interface.js'
 import { dollarStableAnchor, mergedPineSymbolInfo } from './derive-pine-symbol-info.js'
-import { type PineTableCellView } from './pine-table-cell-view.js'
-import { type PineTableView } from './pine-table-view.js'
-import { type PineTradeView } from './pine-trade-view.js'
+import { type PineTableCellView } from './pine-table-cell-view.interface.js'
+import { type PineTableView } from './pine-table-view.interface.js'
+import { type PineTradeView } from './pine-trade-view.interface.js'
 import {
   maxBarsBackError,
   maxBarsBackViolation,

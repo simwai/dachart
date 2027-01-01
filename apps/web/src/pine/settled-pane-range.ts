@@ -1,4 +1,4 @@
-import { type VisibleTimeRange } from './visible-time-range.js'
+import { type VisibleTimeRange } from './visible-time-range.interface.js'
 
 /**
  * The window a sub-pane last settled on — always one the parent's

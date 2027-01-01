@@ -7,7 +7,7 @@ import {
   type readVisibleTimeRange,
 } from '../apps/web/src/pine/pane-range.js'
 import { SettledPaneRange } from '../apps/web/src/pine/settled-pane-range.js'
-import { type VisibleTimeRange } from '../apps/web/src/pine/visible-time-range.js'
+import { type VisibleTimeRange } from '../apps/web/src/pine/visible-time-range.interface.js'
 
 type TimeScaleLike = Parameters<typeof readVisibleTimeRange>[0]
 

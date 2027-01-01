@@ -1,9 +1,9 @@
-import { type PineCandle } from './pine-candle.js'
-import { type PreparedPineRun } from './pine-prepared-run.js'
-import { type PineRunRequest } from './pine-run-request.js'
-import { type PineRunResult } from './pine-run-result.js'
+import { type PineCandle } from './pine-candle.interface.js'
+import { type PreparedPineRun } from './pine-prepared-run.type.js'
+import { type PineRunRequest } from './pine-run-request.interface.js'
+import { type PineRunResult } from './pine-run-result.interface.js'
 import { executePineRun, preparePineRun } from './pine-runner.js'
-import { type PineSessionRunner } from './pine-session-runner-interface.js'
+import { type PineSessionRunner } from './pine-session-runner-interface.interface.js'
 
 interface CachedSession {
   readonly key: string

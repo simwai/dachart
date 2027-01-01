@@ -2,9 +2,9 @@ import type { PaneScale } from '@dachart/shared/layout.js'
 
 import { intlLocale } from '../../i18n'
 
-import { type ResolvedScaleSettings } from './resolved-scale-settings.js'
+import { type ResolvedScaleSettings } from './resolved-scale-settings.interface.js'
 
-import { type PriceExtremes } from './price-extremes.js'
+import { type PriceExtremes } from './price-extremes.interface.js'
 
 export type LastValueMode = 'value-line' | 'value' | 'line' | 'hidden'
 

@@ -27,7 +27,7 @@ import {
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 import { sourceDisplayName, timeframeMs } from '@dachart/shared/candle-helpers.js'
 import { isDelayedFeed } from '@dachart/shared/delayed-feed.js'
 import {
@@ -38,9 +38,9 @@ import {
   type PaneState,
   type PaneStudyInstance,
 } from '@dachart/shared/layout.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 import { useLayoutMode } from '../composables/use-layout-mode'
 import { LegendGestureTracker } from '../utils/chart/legend-gesture'
 import type { AxisMenuRequest } from './candle-chart.vue'
@@ -54,7 +54,7 @@ import { runPaneStudies } from '../pine/run-pane-studies'
 import { stackMovesRightOffsetPx } from '../pine/legend-layout'
 import { isNearHistoryEdge } from '../pine/pane-range'
 import { hasPlotCoverageGap } from '../pine/plot-coverage-gap'
-import { type VisibleTimeRange } from '../pine/visible-time-range.js'
+import { type VisibleTimeRange } from '../pine/visible-time-range.interface.js'
 import {
   strategyEntryKey,
   strategyLabelsSuppressed,
@@ -63,9 +63,9 @@ import {
 import { buildGraphicsItems, type GraphicsItem } from '../pine/script-graphics'
 import { useStackLayout } from '../composables/use-stack-layout'
 import { buildLegendValues, firstStudyError } from '../pine/study-legend'
-import { type StudyLegendValue } from '../pine/study-legend-value'
+import { type StudyLegendValue } from '../pine/study-legend-value.interface'
 import { assignMainPaneScales, assignSubPaneScales, parseDeclaredScale } from '../pine/series-scale'
-import { type SeriesScaleAssignment } from '../pine/series-scale-assignment'
+import { type SeriesScaleAssignment } from '../pine/series-scale-assignment.interface'
 import { MAX_INDICATOR_PANES } from '../pine/build-sub-pane-stack'
 import { tradeJumpRange, tradeJumpWindowMs } from '../pine/trade-jump'
 import { buildTradeMarkers } from '../pine/trade-markers'

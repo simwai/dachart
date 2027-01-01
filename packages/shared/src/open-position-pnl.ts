@@ -1,4 +1,4 @@
-import { type PineOpenPositionView } from './pine-open-position-view.js'
+import { type PineOpenPositionView } from './pine-open-position-view.interface.js'
 
 // The unrealised result of the still-open position, marked at the
 // last bar's close: signed size times the distance from the average

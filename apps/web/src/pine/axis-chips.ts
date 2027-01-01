@@ -1,5 +1,5 @@
 import { placeTags } from './tag-collision.js'
-import { type PlacedTag } from './placed-tag.js'
+import { type PlacedTag } from './placed-tag.interface.js'
 
 export const CHIP_HEIGHT_PX = 16
 

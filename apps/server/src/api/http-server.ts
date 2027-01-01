@@ -10,7 +10,7 @@ import { verifyAccessToken } from '../auth/token.js'
 import { problemFromUnknown } from '../http/errors.js'
 import { FixedWindowRateLimiter } from '../http/rate-limit.js'
 import { notFoundProblem, problemResponse } from './http-problem.js'
-import { type ApiDependencies } from './api-dependencies.js'
+import { type ApiDependencies } from './api-dependencies.interface.js'
 import { controllers } from './controllers/index.js'
 import { mountRoutes } from './routing/mount-routes.js'
 

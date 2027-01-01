@@ -10,12 +10,12 @@
 import { from, type Result } from 'super-result'
 
 import { candleSeriesResponseSchema } from '@dachart/shared/api-types.js'
-import { type CandleSeriesResponse } from '@dachart/shared/candle-series-response.js'
+import { type CandleSeriesResponse } from '@dachart/shared/candle-series-response.interface.js'
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
-import { type PineHostData } from '@dachart/shared/pine-host-data-interface.js'
-import { type PineHostSecurity } from '@dachart/shared/pine-host-security.js'
-import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
+import { type PineHostData } from '@dachart/shared/pine-host-data-interface.interface.js'
+import { type PineHostSecurity } from '@dachart/shared/pine-host-security.interface.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
 import {
   appSymbolForRequest,
   appTimeframeForPine,

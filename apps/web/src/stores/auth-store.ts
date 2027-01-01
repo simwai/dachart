@@ -10,8 +10,8 @@ import {
   passwordResetAcceptedSchema,
   passwordResetConfirmedSchema,
 } from '@dachart/shared/api-types.js'
-import { type AuthResponse } from '@dachart/shared/auth-response.js'
-import { type UserView } from '@dachart/shared/user-view.js'
+import { type AuthResponse } from '@dachart/shared/auth-response.interface.js'
+import { type UserView } from '@dachart/shared/user-view.interface.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
 import { postJson, postNoContent, setUnauthorizedHandler } from '../api/http-client'
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { type PineInputView } from '../packages/shared/src/pine-input-view.js'
+import { type PineInputView } from '../packages/shared/src/pine-input-view.interface.js'
 import {
   auditSpace,
   WFO_HARD_EVALUATION_LIMIT,
@@ -13,7 +13,7 @@ import {
   wfoDimensionsFromDrafts,
   wfoDraftValues,
 } from '../apps/web/src/pine/wfo-draft.js'
-import { type WfoDimDraft } from '../apps/web/src/pine/wfo-dim-draft.js'
+import { type WfoDimDraft } from '../apps/web/src/pine/wfo-dim-draft.interface.js'
 
 function intInput(
   id: string,

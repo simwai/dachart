@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from '../pine/sample-scripts'
-import { type FreePackScript } from '../pine/free-pack-script.js'
+import { type FreePackScript } from '../pine/free-pack-script.interface.js'
 import { scriptKindOf, type ScriptKind } from '../pine/script-kind'
 import { usePineStore } from '../stores/pine-store'
 

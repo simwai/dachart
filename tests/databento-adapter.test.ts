@@ -6,9 +6,9 @@ import {
   databentoSchemaFor,
   nativeDatabentoTimeframe,
 } from '../apps/server/src/data/databento-adapter.js'
-import type { DatabentoHistoricalClient } from '../apps/server/src/data/databento-historical-client.js'
-import type { DatabentoOhlcvBar } from '../apps/server/src/data/databento-ohlcv-bar.js'
-import type { DatabentoRangeRequest } from '../apps/server/src/data/databento-range-request.js'
+import type { DatabentoHistoricalClient } from '../apps/server/src/data/databento-historical-client.interface.js'
+import type { DatabentoOhlcvBar } from '../apps/server/src/data/databento-ohlcv-bar.interface.js'
+import type { DatabentoRangeRequest } from '../apps/server/src/data/databento-range-request.interface.js'
 import {
   fixedPointPriceToNumber,
   HttpDatabentoHistoricalClient,

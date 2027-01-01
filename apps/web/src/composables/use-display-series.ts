@@ -1,6 +1,6 @@
 import { computed, ref, watch, type Ref } from 'vue'
 
-import type { Candle } from '@dachart/shared/candle.js'
+import type { Candle } from '@dachart/shared/candle.interface.js'
 
 import type { PaneState } from '@dachart/shared/layout.js'
 
@@ -16,7 +16,7 @@ import { toHeikinAshi } from '@dachart/shared/heikin-ashi.js'
 
 import { buildRenkoBricks, defaultRenkoBoxSize } from '@dachart/shared/renko.js'
 
-import { type DisplaySeries } from './display-series'
+import { type DisplaySeries } from './display-series.interface'
 
 export function useDisplaySeries(options: {
   pane: () => PaneState

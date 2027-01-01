@@ -8,19 +8,19 @@ import ccxt, { type Exchange } from 'ccxt'
 import { err, from, ok, type Result } from 'super-result'
 
 import type { FundingRatePoint } from '@dachart/shared/api-types.js'
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 import { resampleCandles, timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { withRetries } from './async-helpers.js'
 
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 
 import { rankSymbolHits } from './symbol-matching.js'
 
-import { type BybitAdapterConfig } from './bybit-adapter-config.js'
+import { type BybitAdapterConfig } from './bybit-adapter-config.interface.js'
 
 const FUNDING_PAGE_LIMIT = 200
 

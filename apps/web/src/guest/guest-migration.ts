@@ -16,16 +16,16 @@ import {
   watchlistResponseSchema,
   type SaveScriptRequest,
 } from '@dachart/shared/api-types.js'
-import { type SaveDrawingsRequest } from '@dachart/shared/save-drawings-request.js'
-import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.js'
-import type { LayoutState } from '@dachart/shared/layout-state.js'
+import { type SaveDrawingsRequest } from '@dachart/shared/save-drawings-request.interface.js'
+import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.interface.js'
+import type { LayoutState } from '@dachart/shared/layout-state.interface.js'
 import { getJson, postJson, putJson } from '../api/http-client'
 import {
   clearGuestWorkspace,
   guestWorkspaceHasWork,
   loadGuestWorkspace,
 } from './guest-workspace-helpers'
-import { type GuestImportProgress } from './guest-import-progress'
+import { type GuestImportProgress } from './guest-import-progress.interface'
 
 const PROGRESS_KEY = 'dachart.guest.import.v1'
 

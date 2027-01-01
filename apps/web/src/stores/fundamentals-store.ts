@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 import { stockFundamentalsResponseSchema } from '@dachart/shared/api-types.js'
-import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.js'
+import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.interface.js'
 import { getJson } from '../api/http-client'
 
 // One entry per symbol for the session: the server already caches a

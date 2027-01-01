@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { type PineInputView } from '../packages/shared/src/pine-input-view.js'
+import { type PineInputView } from '../packages/shared/src/pine-input-view.interface.js'
 import { wfoConfigHash, type WfoConfig } from '../packages/shared/src/wfo.js'
 import { proposeWfoDraft, wfoDimensionsFromDrafts } from '../apps/web/src/pine/wfo-draft.js'
 

@@ -13,11 +13,11 @@ import { useI18n } from 'vue-i18n'
 
 import { fundingHistoryResponseSchema, type FundingRatePoint } from '@dachart/shared/api-types.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
-import { type FundingRange } from '@dachart/shared/funding-range.js'
+import { type FundingRange } from '@dachart/shared/funding-range.interface.js'
 import type { PineInputValue } from '@dachart/shared/pine.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineInputView } from '@dachart/shared/pine-input-view.js'
-import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineInputView } from '@dachart/shared/pine-input-view.interface.js'
+import { type PinePropertyView } from '@dachart/shared/pine-property-view.interface.js'
 import {
   isTesterPropertyKey,
   toPropertyOverrideRecord,
@@ -47,11 +47,11 @@ import {
 } from '@dachart/shared/wfo.js'
 import { axesForPreset, presetForAxes, resolveWfoAxes } from '@dachart/shared/wfo-axes-helpers.js'
 import { auditSearchSpace } from '@dachart/shared/wfo-search-audit.js'
-import { type WfoJobCheckpoint } from '@dachart/shared/wfo-job-checkpoint.js'
-import { type WfoJobProgress } from '@dachart/shared/wfo-job-progress.js'
-import { type WfoJobRecord } from '@dachart/shared/wfo-job-record.js'
-import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
-import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.js'
+import { type WfoJobCheckpoint } from '@dachart/shared/wfo-job-checkpoint.interface.js'
+import { type WfoJobProgress } from '@dachart/shared/wfo-job-progress.interface.js'
+import { type WfoJobRecord } from '@dachart/shared/wfo-job-record.interface.js'
+import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
+import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.interface.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
 import { getJson } from '../api/http-client'
 import { applyChartTheme, chartThemeFor } from '../utils/chart/chart-theme'
@@ -66,8 +66,8 @@ import {
   wfoDimensionsFromDrafts,
   wfoDraftValues,
 } from '../pine/wfo-draft'
-import { type WfoDimDraft } from '../pine/wfo-dim-draft.js'
-import { type WfoFitAdjustment } from '../pine/wfo-fit-adjustment.js'
+import { type WfoDimDraft } from '../pine/wfo-dim-draft.interface.js'
+import { type WfoFitAdjustment } from '../pine/wfo-fit-adjustment.interface.js'
 import { buildWfoCsv, formatWfoValue, wfoDisclosureLines } from '../pine/wfo-export'
 import { WfoPool, wfoPoolSize } from '../pine/wfo-pool'
 import { acquireWfoJob, releaseWfoJob, type WfoActiveJob } from '../pine/wfo-active-jobs'
@@ -79,18 +79,18 @@ import {
   liveBestUpdate,
   type WfoApplyRequest,
 } from '../pine/wfo-apply'
-import { type WfoRunHooks } from '../pine/wfo-run-hooks.js'
+import { type WfoRunHooks } from '../pine/wfo-run-hooks.interface.js'
 import {
   attachWfoFunding,
   runBooleanPair,
   runSingleWindow,
   runWalkForward,
 } from '../pine/wfo-runner'
-import { type WfoDurability } from '../pine/wfo-durability.js'
-import { type WfoJobEntry } from '../pine/wfo-job-entry.js'
-import { type WfoPauseFlag } from '../pine/wfo-pause-flag.js'
-import { type WfoProgress } from '../pine/wfo-progress.js'
-import { type WfoRunContext } from '../pine/wfo-run-context.js'
+import { type WfoDurability } from '../pine/wfo-durability.interface.js'
+import { type WfoJobEntry } from '../pine/wfo-job-entry.interface.js'
+import { type WfoPauseFlag } from '../pine/wfo-pause-flag.interface.js'
+import { type WfoProgress } from '../pine/wfo-progress.interface.js'
+import { type WfoRunContext } from '../pine/wfo-run-context.interface.js'
 import {
   deleteWfoJob,
   deleteWfoResult,
@@ -104,8 +104,8 @@ import {
 import { useAuthStore } from '../stores/auth-store'
 import { useParamSetsStore } from '../stores/param-sets-store'
 import { useSettingsStore } from '../stores/settings-store'
-import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.js'
-import { type ParamSetView } from '@dachart/shared/param-set-view.js'
+import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.interface.js'
+import { type ParamSetView } from '@dachart/shared/param-set-view.interface.js'
 import { sha256Hex } from '@dachart/shared/wfo.js'
 import {
   appliedFromRun,
@@ -113,7 +113,7 @@ import {
   namedSetRequestFromTrial,
   paramRunFromRecord,
 } from '../pine/param-set-history'
-import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.js'
+import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
 import { reconstructTrialInputs, toPersistedTrialList } from '../pine/wfo-trial-retention'
 import DensityToggle from './density-toggle.vue'
 import FieldHelp from './field-help.vue'

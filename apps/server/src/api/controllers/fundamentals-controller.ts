@@ -1,13 +1,13 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
-import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.js'
-import { type StockOwnershipResponse } from '@dachart/shared/stock-ownership-response.js'
-import { type StockScoreResponse } from '@dachart/shared/stock-score-response.js'
+import { type StockFundamentalsResponse } from '@dachart/shared/stock-fundamentals-response.interface.js'
+import { type StockOwnershipResponse } from '@dachart/shared/stock-ownership-response.interface.js'
+import { type StockScoreResponse } from '@dachart/shared/stock-score-response.interface.js'
 import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse } from '../http-problem.js'
 import { readSymbolId } from '../request-readers.js'
-import { type RouteContext } from '../route-context.js'
-import { type RouteRequest } from '../route-request.js'
+import { type RouteContext } from '../route-context.interface.js'
+import { type RouteRequest } from '../route-request.interface.js'
 import { Get } from '../routing/get.js'
 
 export class FundamentalsController {

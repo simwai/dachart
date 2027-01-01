@@ -5,13 +5,13 @@ import { z } from 'zod'
 
 import { MAX_PANES } from './layout.js'
 
-import { type DrawingSet } from './drawing-set.js'
+import { type DrawingSet } from './drawing-set.interface.js'
 
-import { type SnapCandle } from './snap-candle.js'
+import { type SnapCandle } from './snap-candle.interface.js'
 
-import { type DrawingView } from './drawing-view.js'
+import { type DrawingView } from './drawing-view.interface.js'
 
-import { type DrawingHit } from './drawing-hit.js'
+import { type DrawingHit } from './drawing-hit.interface.js'
 
 export const MAX_DRAWINGS_PER_LAYOUT = 500
 

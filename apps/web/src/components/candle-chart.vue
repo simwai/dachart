@@ -20,10 +20,10 @@ import {
 } from 'lightweight-charts'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
-import type { Candle } from '@dachart/shared/candle.js'
+import type { Candle } from '@dachart/shared/candle.interface.js'
 import type { Drawing } from '@dachart/shared/drawing.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 import brandMarkUrl from '../assets/dachart-mark.svg'
 import {
   applyCandleSeriesTheme,
@@ -40,28 +40,28 @@ import {
   lastValueVisibility,
   visibleExtremes,
 } from '../utils/chart/chart-scale'
-import { type ResolvedScaleSettings } from '../utils/chart/resolved-scale-settings.js'
+import { type ResolvedScaleSettings } from '../utils/chart/resolved-scale-settings.interface.js'
 import { createDrawingInteraction } from '../drawings/create-drawing-interaction'
 import { i18n, intlLocale } from '../i18n'
 import { PlotSeriesManager } from '../pine/plot-series-manager.js'
 import { readableTextOn } from '../pine/label-contrast'
 import { applyVisibleTimeRange, readVisibleTimeRange } from '../pine/pane-range'
-import { type VisibleTimeRange } from '../pine/visible-time-range.js'
+import { type VisibleTimeRange } from '../pine/visible-time-range.interface.js'
 import { pineTextSizePx, type GraphicsItem } from '../pine/script-graphics'
-import { type GraphicsStore } from '../pine/graphics-store.js'
+import { type GraphicsStore } from '../pine/graphics-store.interface.js'
 import { ScriptGraphicsPrimitive } from '../pine/script-graphics-primitive'
-import type { SeriesScaleAssignment } from '../pine/series-scale-assignment'
-import { type TradeMarker } from '../pine/trade-marker.js'
+import type { SeriesScaleAssignment } from '../pine/series-scale-assignment.interface'
+import { type TradeMarker } from '../pine/trade-marker.interface.js'
 import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from '../pine/watermark-insets-helpers'
 import type { DrawingTool } from '../stores/drawing-store'
 import { useSettingsStore } from '../stores/settings-store'
 import { useTimePlacementStore } from '../stores/time-placement-store'
 
-export type { TradeMarker } from '../pine/trade-marker'
-export type { HoverBar } from './hover-bar'
-export type { AxisMenuRequest } from './axis-menu-request'
-import type { AxisMenuRequest } from './axis-menu-request.js'
-import type { HoverBar } from './hover-bar.js'
+export type { TradeMarker } from '../pine/trade-marker.interface'
+export type { HoverBar } from './hover-bar.interface'
+export type { AxisMenuRequest } from './axis-menu-request.interface'
+import type { AxisMenuRequest } from './axis-menu-request.interface.js'
+import type { HoverBar } from './hover-bar.interface.js'
 
 /** Resolved axis settings for one pane (defaults applied by the parent). */
 export type ScaleSettings = ResolvedScaleSettings

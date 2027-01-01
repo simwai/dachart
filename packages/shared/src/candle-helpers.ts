@@ -5,11 +5,11 @@ import {
   type SymbolRef,
 } from './candle-schemas.js'
 
-import { type Candle } from './candle.js'
+import { type Candle } from './candle.interface.js'
 
-import { type SanityReport } from './sanity-report.js'
+import { type SanityReport } from './sanity-report.interface.js'
 
-import { type TimeframeMenuEntry } from './timeframe-menu-entry.js'
+import { type TimeframeMenuEntry } from './timeframe-menu-entry.interface.js'
 
 // Yahoo is the only non-crypto source: every other source serves the
 // crypto timeframes and routes through the crypto candle endpoint.

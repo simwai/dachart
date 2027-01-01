@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type WfoJobEntry } from '../pine/wfo-job-entry.js'
+import { type WfoJobEntry } from '../pine/wfo-job-entry.interface.js'
 
 interface Props {
   entries: readonly WfoJobEntry[]

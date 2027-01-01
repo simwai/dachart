@@ -9,8 +9,8 @@ import { computed, ref } from 'vue'
 import { z } from 'zod'
 
 import { dataSourceTestResultViewSchema, dataSourceViewSchema } from '@dachart/shared/results.js'
-import type { DataSourceTestResultView } from '@dachart/shared/data-source-test-result-view.js'
-import type { DataSourceView } from '@dachart/shared/data-source-view.js'
+import type { DataSourceTestResultView } from '@dachart/shared/data-source-test-result-view.interface.js'
+import type { DataSourceView } from '@dachart/shared/data-source-view.interface.js'
 import { deleteJson, getJson, postJson, putJson } from '../api/http-client'
 
 const dataSourceListSchema = z.array(dataSourceViewSchema)

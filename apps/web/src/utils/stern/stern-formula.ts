@@ -8,7 +8,7 @@
 // language-neutral math; every word around them lives in the locales
 // under tester.sternInfo.
 
-import { type SternLegendEntry } from './stern-legend-entry'
+import { type SternLegendEntry } from './stern-legend-entry.interface'
 
 export const STERN_FORMULA_STEPS: readonly string[] = [
   String.raw`r_i = \frac{\mathrm{PnL}_i}{K}`,

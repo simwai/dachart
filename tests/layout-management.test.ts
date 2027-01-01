@@ -17,7 +17,7 @@ import {
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
 import { LayoutManagementService } from '../apps/server/src/mcp/layout-management-service.js'
 import { LayoutService } from '../apps/server/src/workspace/layout-service.js'
-import { type PageRequest } from '../apps/server/src/workspace/page-request.js'
+import { type PageRequest } from '../apps/server/src/workspace/page-request.interface.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }

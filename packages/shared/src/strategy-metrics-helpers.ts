@@ -1,16 +1,16 @@
 import { timeframeMs } from './candle-helpers.js'
 
-import { type PineRunResult } from './pine-run-result.js'
+import { type PineRunResult } from './pine-run-result.interface.js'
 
-import { type PineTradeView } from './pine-trade-view.js'
+import { type PineTradeView } from './pine-trade-view.interface.js'
 
 import { mean, sum } from './stats.js'
 
-import { type StrategyMetricsInput } from './strategy-metrics-input.js'
+import { type StrategyMetricsInput } from './strategy-metrics-input.interface.js'
 
-import { type StrategyMetrics } from './strategy-metrics.js'
+import { type StrategyMetrics } from './strategy-metrics.interface.js'
 
-import { type StrategySideMetrics } from './strategy-side-metrics.js'
+import { type StrategySideMetrics } from './strategy-side-metrics.interface.js'
 
 import { sternTradeFactor } from './stern-trade-factor.js'
 

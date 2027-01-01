@@ -26,7 +26,7 @@ import { useAuthStore } from '../stores/auth-store'
 import { useCommunityStore, type LibraryScope, type LibrarySort } from '../stores/community-store'
 import { usePineStore } from '../stores/pine-store'
 import { searchShippedCatalogue } from '../pine/script-catalogue'
-import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.js'
+import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.interface.js'
 import { setPageMeta } from '../utils/page-meta'
 
 const { t } = useI18n()

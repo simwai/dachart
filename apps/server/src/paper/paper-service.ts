@@ -42,15 +42,15 @@ import { PaperTradeEntity } from './paper-trade-entity.js'
 
 import { inspectScript } from './paper-runner.js'
 
-import { type PaperScriptSource } from './paper-script-source.js'
+import { type PaperScriptSource } from './paper-script-source.interface.js'
 
-import { type PaperLimits } from './paper-limits.js'
+import { type PaperLimits } from './paper-limits.interface.js'
 
-import { type PaperStartMarkProvider } from './paper-start-mark-provider.js'
+import { type PaperStartMarkProvider } from './paper-start-mark-provider.interface.js'
 
-import { type BookedPosition } from './booked-position.js'
+import { type BookedPosition } from './booked-position.interface.js'
 
-import { type EvaluationBooking } from './evaluation-booking.js'
+import { type EvaluationBooking } from './evaluation-booking.interface.js'
 
 const EVENT_RING_LIMIT = 500
 

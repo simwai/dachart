@@ -4,11 +4,11 @@ import type { EquityPoint, GateVariants, ResultMetrics, ResultTrade } from './re
 
 import { mean, sum } from './stats.js'
 
-import { type OutlierStats } from './outlier-stats.js'
+import { type OutlierStats } from './outlier-stats.interface.js'
 
-import { type CostFragility } from './cost-fragility.js'
+import { type CostFragility } from './cost-fragility.interface.js'
 
-import { type RunSpan } from './run-span.js'
+import { type RunSpan } from './run-span.interface.js'
 
 const MS_PER_MONTH = (365.25 / 12) * 86_400_000
 

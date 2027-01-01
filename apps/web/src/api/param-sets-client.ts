@@ -3,9 +3,9 @@ import {
   paramSetViewSchema,
   paramSetsResponseSchema,
 } from '@dachart/shared/api-types.js'
-import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.js'
-import { type ParamSetView } from '@dachart/shared/param-set-view.js'
-import { type ParamSetsResponse } from '@dachart/shared/param-sets-response.js'
+import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.interface.js'
+import { type ParamSetView } from '@dachart/shared/param-set-view.interface.js'
+import { type ParamSetsResponse } from '@dachart/shared/param-sets-response.interface.js'
 import { type RenameParamSetRequest } from '@dachart/shared/rename-param-set-request.js'
 import { type SaveNamedParamSetRequest } from '@dachart/shared/save-named-param-set-request.js'
 import { type SaveParamRunRequest } from '@dachart/shared/save-param-run-request.js'

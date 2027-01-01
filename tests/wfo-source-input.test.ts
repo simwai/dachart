@@ -4,19 +4,19 @@ import { ok, type Result } from 'super-result'
 import { describe, expect, it } from 'vitest'
 
 import { PINE_PROTOCOL_VERSION, type PineInputValue } from '../packages/shared/src/pine.js'
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import {
   computeStrategyMetrics,
   computeSternScore,
 } from '../packages/shared/src/strategy-metrics-helpers.js'
 import { runSingleWindow } from '../apps/web/src/pine/wfo-runner.js'
-import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.js'
-import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.js'
-import { type WfoProgress } from '../apps/web/src/pine/wfo-progress.js'
-import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.js'
+import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.interface.js'
+import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.interface.js'
+import { type WfoProgress } from '../apps/web/src/pine/wfo-progress.interface.js'
+import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.interface.js'
 import { type WfoConfig } from '../packages/shared/src/wfo.js'
 
 // Regression suite for the 2026-12-31 production defect Simon

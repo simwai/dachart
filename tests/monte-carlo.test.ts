@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { percentileOfSorted, runMonteCarlo } from '../packages/shared/src/monte-carlo.js'
-import { type MonteCarloInput } from '../packages/shared/src/monte-carlo-input.js'
+import { type MonteCarloInput } from '../packages/shared/src/monte-carlo-input.interface.js'
 
 function input(overrides: Partial<MonteCarloInput> = {}): MonteCarloInput {
   return {

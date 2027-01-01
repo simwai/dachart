@@ -14,22 +14,22 @@ import { err, ok, type Result } from 'super-result'
 
 import { z } from 'zod'
 
-import { type InsiderTransaction } from '@dachart/shared/insider-transaction.js'
-import { type InstitutionalHolder } from '@dachart/shared/institutional-holder.js'
-import { type StockFundamentalsData } from '@dachart/shared/stock-fundamentals-data.js'
-import { type StockOwnershipData } from '@dachart/shared/stock-ownership-data.js'
-import { type StockScoreInputs } from '@dachart/shared/stock-score-inputs.js'
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type InsiderTransaction } from '@dachart/shared/insider-transaction.interface.js'
+import { type InstitutionalHolder } from '@dachart/shared/institutional-holder.interface.js'
+import { type StockFundamentalsData } from '@dachart/shared/stock-fundamentals-data.interface.js'
+import { type StockOwnershipData } from '@dachart/shared/stock-ownership-data.interface.js'
+import { type StockScoreInputs } from '@dachart/shared/stock-score-inputs.interface.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 import { resampleCandles, STOCK_TIMEFRAMES, timeframeMs } from '@dachart/shared/candle-helpers.js'
 import { SYMBOL_ID_PATTERN, type CandleSource } from '@dachart/shared/candle-schemas.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 
 import { withRetries } from './async-helpers.js'
 
 import { YahooPayloadError } from './yahoo-payload-error.js'
 
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 
 // v4's published types declare the default export as the instance type, but
 // at runtime it is the class and the library requires instantiation (its own

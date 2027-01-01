@@ -12,11 +12,11 @@ import {
   scriptViewSchema,
   watchlistItemViewSchema,
 } from '@dachart/shared/api-types.js'
-import { type LayoutView } from '@dachart/shared/layout-view.js'
-import { type ScriptView } from '@dachart/shared/script-view.js'
-import { type WatchlistItemView } from '@dachart/shared/watchlist-item-view.js'
+import { type LayoutView } from '@dachart/shared/layout-view.interface.js'
+import { type ScriptView } from '@dachart/shared/script-view.interface.js'
+import { type WatchlistItemView } from '@dachart/shared/watchlist-item-view.interface.js'
 import { drawingSchema, type Drawing } from '@dachart/shared/drawing.js'
-import { type GuestWorkspace } from './guest-workspace'
+import { type GuestWorkspace } from './guest-workspace.interface'
 
 const STORAGE_KEY = 'dachart.guest.workspace.v1'
 

@@ -7,7 +7,7 @@ import type {
   PublishedStudy,
   PublishShareSnapshotRequest,
 } from '@dachart/shared/share.js'
-import { type AppliedStudy } from '../stores/applied-study.js'
+import { type AppliedStudy } from '../stores/applied-study.interface.js'
 import { parseDeclaredScale, type DeclaredScale } from './series-scale.js'
 
 /**

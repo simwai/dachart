@@ -10,8 +10,8 @@ import {
   type AuthRequest,
   type SaveScriptRequest,
 } from '@dachart/shared/api-types.js'
-import { type SaveDrawingsRequest } from '@dachart/shared/save-drawings-request.js'
-import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.js'
+import { type SaveDrawingsRequest } from '@dachart/shared/save-drawings-request.interface.js'
+import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.interface.js'
 import {
   saveNamedParamSetRequestSchema,
   type SaveNamedParamSetRequest,
@@ -28,7 +28,7 @@ import { SYMBOL_ID_PATTERN, type CandleSource } from '@dachart/shared/candle-sch
 import { parseCandleSource } from '@dachart/shared/candle-helpers.js'
 import { MAX_PANES } from '@dachart/shared/layout.js'
 import { HttpProblem } from '../http/http-problem.js'
-import { type PageRequest } from '../workspace/page-request.js'
+import { type PageRequest } from '../workspace/page-request.interface.js'
 import { MAX_SCRIPT_SOURCE_LENGTH } from '../workspace/script-service.js'
 
 export const MAX_BODY_BYTES = 16_384

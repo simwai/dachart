@@ -2,12 +2,12 @@ import type { Context } from 'hono'
 import type { Result } from 'super-result'
 
 import { type HttpProblem } from '../../http/http-problem.js'
-import { type PageRequest } from '../../workspace/page-request.js'
-import { type ApiDependencies } from '../api-dependencies.js'
+import { type PageRequest } from '../../workspace/page-request.interface.js'
+import { type ApiDependencies } from '../api-dependencies.interface.js'
 import { clientKey, optionalUserId, requireCaller, requireUserId } from '../auth-guards.js'
-import { type CallerIdentity } from '../caller-identity.js'
+import { type CallerIdentity } from '../caller-identity.interface.js'
 import { MAX_BODY_BYTES, readJsonBody, readPageRequest, readPathId } from '../request-readers.js'
-import { type RouteRequest } from '../route-request.js'
+import { type RouteRequest } from '../route-request.interface.js'
 import { type RouteMetadata } from './route-metadata.js'
 
 // The per-request facade, bound to this request and to the route's

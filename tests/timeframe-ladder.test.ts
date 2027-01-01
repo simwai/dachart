@@ -7,7 +7,7 @@ import {
   timeframeMenuEntries,
   timeframeMs,
 } from '../packages/shared/src/candle-helpers.js'
-import { type Candle } from '../packages/shared/src/candle.js'
+import { type Candle } from '../packages/shared/src/candle.interface.js'
 import { toPineTimeframe } from '../packages/shared/src/pine.js'
 import { undeclaredTimeframeError } from '../apps/server/src/data/ccxt-adapter.js'
 import type { Exchange } from 'ccxt'

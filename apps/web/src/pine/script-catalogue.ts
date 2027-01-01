@@ -6,16 +6,16 @@
 // states both; a group with no entries is not returned at all, so the
 // modal never renders an empty category.
 
-import { type ScriptView } from '@dachart/shared/script-view.js'
-import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.js'
+import { type ScriptView } from '@dachart/shared/script-view.interface.js'
+import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.interface.js'
 
 import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from './sample-scripts'
 
 import { scriptKindOf } from './script-kind'
 
-import { type ScriptCatalogueEntry } from './script-catalogue-entry.js'
+import { type ScriptCatalogueEntry } from './script-catalogue-entry.interface.js'
 
-import { type ScriptCatalogueGroup } from './script-catalogue-group.js'
+import { type ScriptCatalogueGroup } from './script-catalogue-group.interface.js'
 
 export type ScriptCatalogueCategory = 'mine' | 'builtin' | 'free-pack' | 'community'
 

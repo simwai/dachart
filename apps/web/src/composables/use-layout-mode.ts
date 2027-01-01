@@ -1,5 +1,5 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { type LayoutModeState } from './layout-mode-state'
+import { type LayoutModeState } from './layout-mode-state.interface'
 
 export type LayoutMode = 'phone' | 'compact' | 'desktop'
 

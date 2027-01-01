@@ -1,7 +1,7 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
-import { type AuthorProfileView } from '@dachart/shared/author-profile-view.js'
-import { type BoostToggleResponse } from '@dachart/shared/boost-toggle-response.js'
+import { type AuthorProfileView } from '@dachart/shared/author-profile-view.interface.js'
+import { type BoostToggleResponse } from '@dachart/shared/boost-toggle-response.interface.js'
 import {
   createCommentRequestSchema,
   createReportRequestSchema,
@@ -13,15 +13,15 @@ import {
   type PublicationFeedResponse,
   type SymbolFollowListResponse,
 } from '@dachart/shared/community.js'
-import { type CommunityReportView } from '@dachart/shared/community-report-view.js'
-import { type CommunitySearchResponse } from '@dachart/shared/community-search-response.js'
-import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.js'
-import { type PublicationView } from '@dachart/shared/publication-view.js'
-import { type SymbolFollowView } from '@dachart/shared/symbol-follow-view.js'
+import { type CommunityReportView } from '@dachart/shared/community-report-view.interface.js'
+import { type CommunitySearchResponse } from '@dachart/shared/community-search-response.interface.js'
+import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.interface.js'
+import { type PublicationView } from '@dachart/shared/publication-view.interface.js'
+import { type SymbolFollowView } from '@dachart/shared/symbol-follow-view.interface.js'
 import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse, notFoundProblem } from '../http-problem.js'
-import { type RouteContext } from '../route-context.js'
-import { type RouteRequest } from '../route-request.js'
+import { type RouteContext } from '../route-context.interface.js'
+import { type RouteRequest } from '../route-request.interface.js'
 import { Delete } from '../routing/delete.js'
 import { Get } from '../routing/get.js'
 import { Patch } from '../routing/patch.js'
@@ -35,7 +35,7 @@ import {
   publicationToWire,
   symbolFollowToWire,
 } from '../wire-mappers.js'
-import { type FeedSort } from '../../workspace/feed-request.js'
+import { type FeedSort } from '../../workspace/feed-request.interface.js'
 
 // The community surface. Reading is public — the library is the
 // shop window, and a guest who cannot read it will never become the

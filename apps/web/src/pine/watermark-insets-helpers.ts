@@ -27,7 +27,7 @@
  * parks the mark visibly off the plot's bottom edge on another.
  */
 
-import { type WatermarkInsets } from './watermark-insets'
+import { type WatermarkInsets } from './watermark-insets.interface'
 
 /** The gap between the mark and the plot edge it parks against. */
 export const WATERMARK_GAP_PX = 8

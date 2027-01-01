@@ -1,10 +1,10 @@
 import { err, ok, type Result } from 'super-result'
 
 import type { PineWorkerResponse } from '@dachart/shared/pine.js'
-import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.js'
-import { type PineDebugResult } from '@dachart/shared/pine-debug-result.js'
-import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.interface.js'
+import { type PineDebugResult } from '@dachart/shared/pine-debug-result.interface.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
 interface PendingRun {
   readonly resolve: (result: Result<PineRunResult, Error>) => void

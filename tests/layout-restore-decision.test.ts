@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { defaultLayoutState, type PaneState } from '../packages/shared/src/layout.js'
-import { type GuestWorkspace } from '../apps/web/src/guest/guest-workspace.js'
+import { type GuestWorkspace } from '../apps/web/src/guest/guest-workspace.interface.js'
 import { saveGuestWorkspace } from '../apps/web/src/guest/guest-workspace-helpers.js'
 import { shouldRestoreStudies } from '../apps/web/src/layout-restore-decision.js'
 import { useLayoutStore } from '../apps/web/src/stores/layout-store.js'

@@ -10,7 +10,7 @@ import type {
 
 import { FONT_FAMILY_BODY } from '../utils/chart/chart-theme'
 
-import { type ManualDrawingStore } from './manual-drawing-store.js'
+import { type ManualDrawingStore } from './manual-drawing-store.interface.js'
 
 const SELECTED_UNDERLAY_COLOR = 'rgba(232, 230, 240, 0.55)'
 

@@ -9,7 +9,7 @@ import { testerRangeSelectionSchema } from './tester-range.js'
 
 import { wfoConfigSchema, wfoResultSummarySchema } from './wfo.js'
 
-import { type LayoutState } from './layout-state.js'
+import { type LayoutState } from './layout-state.interface.js'
 
 export const MAX_PANES = 4
 

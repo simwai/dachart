@@ -23,9 +23,9 @@ import {
   filterScriptCatalogue,
   type ScriptCatalogueCategory,
 } from '../pine/script-catalogue'
-import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.js'
-import { type ScriptCatalogueGroup } from '../pine/script-catalogue-group.js'
-import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.js'
+import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.interface.js'
+import { type ScriptCatalogueGroup } from '../pine/script-catalogue-group.interface.js'
+import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.interface.js'
 import { communityClient, libraryHref } from '../api/community-client'
 import { useAuthStore } from '../stores/auth-store'
 import { useLayoutStore } from '../stores/layout-store'

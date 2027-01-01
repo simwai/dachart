@@ -12,13 +12,13 @@ import {
   screenshotFilename,
 } from '../utils/chart/chart-screenshot.js'
 
-import { type BrandMarkOptions } from '../utils/chart/brand-mark-options.js'
+import { type BrandMarkOptions } from '../utils/chart/brand-mark-options.interface.js'
 
 import { activeChartTheme } from '../utils/chart/chart-theme.js'
 
-import { type ScreenshotChartHandle } from './screenshot-chart-handle.js'
+import { type ScreenshotChartHandle } from './screenshot-chart-handle.interface.js'
 
-import { type PaneScreenshot } from './pane-screenshot.js'
+import { type PaneScreenshot } from './pane-screenshot.interface.js'
 
 export function usePaneScreenshot(options: {
   pane: () => PaneState

@@ -1,8 +1,8 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
-import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.js'
-import { type ParamSetView } from '@dachart/shared/param-set-view.js'
-import { type ParamSetsResponse } from '@dachart/shared/param-sets-response.js'
+import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.interface.js'
+import { type ParamSetView } from '@dachart/shared/param-set-view.interface.js'
+import { type ParamSetsResponse } from '@dachart/shared/param-sets-response.interface.js'
 import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse, notFoundProblem } from '../http-problem.js'
 import {
@@ -11,8 +11,8 @@ import {
   readSaveNamedParamSetRequest,
   readSaveParamRunRequest,
 } from '../request-readers.js'
-import { type RouteContext } from '../route-context.js'
-import { type RouteRequest } from '../route-request.js'
+import { type RouteContext } from '../route-context.interface.js'
+import { type RouteRequest } from '../route-request.interface.js'
 import { Delete } from '../routing/delete.js'
 import { Get } from '../routing/get.js'
 import { Patch } from '../routing/patch.js'

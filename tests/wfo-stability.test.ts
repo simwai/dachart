@@ -3,22 +3,22 @@ import { join } from 'node:path'
 import { ok, type Result } from 'super-result'
 import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import { runWalkForward } from '../apps/web/src/pine/wfo-runner.js'
-import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.js'
-import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.js'
-import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.js'
+import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.interface.js'
+import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.interface.js'
+import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.interface.js'
 import {
   winnerDistribution,
   type WfoConfig,
   type WfoDimension,
 } from '../packages/shared/src/wfo.js'
-import { type WfoFoldRecord } from '../packages/shared/src/wfo-fold-record.js'
-import { type WfoMetricsSummary } from '../packages/shared/src/wfo-metrics-summary.js'
-import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.js'
+import { type WfoFoldRecord } from '../packages/shared/src/wfo-fold-record.interface.js'
+import { type WfoMetricsSummary } from '../packages/shared/src/wfo-metrics-summary.interface.js'
+import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.interface.js'
 
 // The empty stability section (Simon, staging, 2027-01-01): a
 // completed run whose folds were all gate-blocked showed

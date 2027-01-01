@@ -14,8 +14,8 @@ import { createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 import { useSettingsStore } from '../stores/settings-store'
 import {
   applyChartTheme,
@@ -25,7 +25,7 @@ import {
 } from '../utils/chart/chart-theme'
 import { LegendGestureTracker } from '../utils/chart/legend-gesture'
 import { AxisChipsPrimitive } from '../pine/axis-chips-primitive.js'
-import { type AxisChipsStore } from '../pine/axis-chips-store.js'
+import { type AxisChipsStore } from '../pine/axis-chips-store.interface.js'
 import { PlotSeriesManager } from '../pine/plot-series-manager.js'
 import { legendRightOffsetPx, stackMovesRightOffsetPx } from '../pine/legend-layout'
 import {
@@ -34,12 +34,12 @@ import {
   readVisibleTimeRange,
 } from '../pine/pane-range'
 import { SettledPaneRange } from '../pine/settled-pane-range.js'
-import { type VisibleTimeRange } from '../pine/visible-time-range.js'
+import { type VisibleTimeRange } from '../pine/visible-time-range.interface.js'
 import { type GraphicsItem } from '../pine/script-graphics'
-import { type GraphicsStore } from '../pine/graphics-store.js'
+import { type GraphicsStore } from '../pine/graphics-store.interface.js'
 import { ScriptGraphicsPrimitive } from '../pine/script-graphics-primitive'
-import type { SeriesScaleAssignment } from '../pine/series-scale-assignment'
-import type { StudyLegendValue } from '../pine/study-legend-value'
+import type { SeriesScaleAssignment } from '../pine/series-scale-assignment.interface'
+import type { StudyLegendValue } from '../pine/study-legend-value.interface'
 
 interface Props {
   series: readonly PineSeriesView[]

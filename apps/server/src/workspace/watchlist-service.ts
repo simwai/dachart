@@ -13,10 +13,10 @@ import { WatchlistItemEntity } from '../db/watchlist-item-entity.js'
 import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
-import { type Page } from './page.js'
-import { type PageRequest } from './page-request.js'
+import { type Page } from './page.interface.js'
+import { type PageRequest } from './page-request.interface.js'
 
-import { type WatchlistItemRecord } from './watchlist-item-record.js'
+import { type WatchlistItemRecord } from './watchlist-item-record.interface.js'
 
 function toRecord(row: WatchlistItemEntity): WatchlistItemRecord {
   return {

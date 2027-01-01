@@ -23,9 +23,9 @@ import { requiredLibraries } from 'openpinescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineDebugRequest } from '../packages/shared/src/pine-debug-request.js'
-import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineDebugRequest } from '../packages/shared/src/pine-debug-request.interface.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.interface.js'
 import { breakpointLineKinds, debugPineScript } from '../apps/web/src/pine/pine-debugger.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 

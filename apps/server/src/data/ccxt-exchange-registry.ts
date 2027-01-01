@@ -18,20 +18,20 @@ import type { Result } from 'super-result'
 
 import { logger } from '../logger.js'
 
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { CcxtAdapter, ccxtProConstructor, loadCcxtCatalogue } from './ccxt-adapter.js'
-import { type CcxtCatalogue } from './ccxt-catalogue.js'
+import { type CcxtCatalogue } from './ccxt-catalogue.interface.js'
 
 import { rankSymbolHits } from './symbol-matching.js'
 
-import { type CcxtExchangeRegistryConfig } from './ccxt-exchange-registry-config.js'
+import { type CcxtExchangeRegistryConfig } from './ccxt-exchange-registry-config.interface.js'
 
-import { type ExchangeCatalogueGroup } from './exchange-catalogue-group.js'
+import { type ExchangeCatalogueGroup } from './exchange-catalogue-group.interface.js'
 
-import { type ExchangeCatalogueStats } from './exchange-catalogue-stats.js'
+import { type ExchangeCatalogueStats } from './exchange-catalogue-stats.interface.js'
 
 // Warm-up and search order for the venues users ask for first; every
 // other exchange follows in CCXT's own enumeration order.

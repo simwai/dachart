@@ -7,7 +7,7 @@ import { IsNull, type Repository } from 'typeorm'
 import { parseDrawingSet, type Drawing } from '@dachart/shared/drawing.js'
 
 import { LEGACY_STUDY_ID, parseLayoutState, studiesOfPane } from '@dachart/shared/layout.js'
-import { type LayoutState } from '@dachart/shared/layout-state.js'
+import { type LayoutState } from '@dachart/shared/layout-state.interface.js'
 
 import {
   publishShareSnapshotRequestSchema,
@@ -31,13 +31,13 @@ import { LayoutService } from './layout-service.js'
 
 import { generateShareToken, hashShareToken, isShareToken } from './share-token.js'
 
-import { type ShareLinkRecord } from './share-link-record.js'
+import { type ShareLinkRecord } from './share-link-record.interface.js'
 
-import { type CreatedShare } from './created-share.js'
+import { type CreatedShare } from './created-share.interface.js'
 
-import { type ResolvedShare } from './resolved-share.js'
+import { type ResolvedShare } from './resolved-share.interface.js'
 
-import { type SharePaneRef } from './share-pane-ref.js'
+import { type SharePaneRef } from './share-pane-ref.interface.js'
 
 function toLinkRecord(row: LayoutShareEntity): ShareLinkRecord {
   return { id: row.id, layoutId: row.layoutId, createdAt: row.createdAt, revokedAt: row.revokedAt }

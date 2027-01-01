@@ -9,7 +9,7 @@ import {
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { DataSourceView } from '@dachart/shared/data-source-view.js'
+import type { DataSourceView } from '@dachart/shared/data-source-view.interface.js'
 import AppButton from '../components/app-button.vue'
 import { useAuthStore } from '../stores/auth-store'
 import { useDataSourceStore } from '../stores/data-source-store'

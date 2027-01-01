@@ -7,7 +7,7 @@ import { PhChatCircle, PhPaperPlaneRight } from '@phosphor-icons/vue'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type PublicationCommentView } from '@dachart/shared/publication-comment-view.js'
+import { type PublicationCommentView } from '@dachart/shared/publication-comment-view.interface.js'
 import { libraryHref } from '../api/community-client'
 import { formatDateTime } from '../i18n'
 import { useAuthStore } from '../stores/auth-store'

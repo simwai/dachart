@@ -1,8 +1,8 @@
 import { err, ok, type Result } from 'super-result'
 
 import { DatabentoAdapter } from './databento-adapter.js'
-import type { DatabentoAdapterConfig } from './databento-adapter-config.js'
-import type { DataSourcePlugin } from './data-source-plugin.js'
+import type { DatabentoAdapterConfig } from './databento-adapter-config.interface.js'
+import type { DataSourcePlugin } from './data-source-plugin.interface.js'
 import { DATABENTO_DATASET } from './databento-instruments.js'
 
 // Databento is a bring-your-own-key source with a licensing edge the

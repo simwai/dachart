@@ -20,7 +20,7 @@ import { ApiTokenService } from '../apps/server/src/mcp/api-token-service.js'
 import { PendingViewService } from '../apps/server/src/mcp/pending-view-service.js'
 import { ResultService } from '../apps/server/src/mcp/result-service.js'
 import { SeriesPlotService } from '../apps/server/src/mcp/series-plot-service.js'
-import { type PageRequest } from '../apps/server/src/workspace/page-request.js'
+import { type PageRequest } from '../apps/server/src/workspace/page-request.interface.js'
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
 

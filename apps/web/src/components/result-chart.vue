@@ -20,9 +20,9 @@ import {
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { Candle } from '@dachart/shared/candle.js'
+import type { Candle } from '@dachart/shared/candle.interface.js'
 import type { ResultTrade } from '@dachart/shared/results.js'
-import { type SeriesPlotView } from '@dachart/shared/series-plot-view.js'
+import { type SeriesPlotView } from '@dachart/shared/series-plot-view.interface.js'
 import { useSettingsStore } from '../stores/settings-store'
 import {
   applyCandleSeriesTheme,

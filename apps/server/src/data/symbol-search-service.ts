@@ -11,15 +11,15 @@ import {
 } from '../composition-tokens.js'
 import { err, ok, type Result } from 'super-result'
 
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { logger } from '../logger.js'
 import { withTimeout } from './async-helpers.js'
 import type { CcxtExchangeRegistry } from './ccxt-exchange-registry.js'
 import { DataSourceRegistry } from './data-source-registry.js'
-import type { DataSourcePlugin } from './data-source-plugin.js'
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { DataSourcePlugin } from './data-source-plugin.interface.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 import { sortSymbolHits } from './symbol-matching.js'
 import { bybitPlugin, ccxtPlugin, yahooPlugin } from './wired-data-source-plugins.js'
 

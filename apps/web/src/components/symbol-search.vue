@@ -3,7 +3,7 @@ import { PhChartLine, PhCurrencyBtc, PhMagnifyingGlass, PhX } from '@phosphor-ic
 import { nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 import { sourceDisplayName } from '@dachart/shared/candle-helpers.js'
 import { useSymbolSearch } from '../composables/use-symbol-search'
 import { useAuthStore } from '../stores/auth-store'

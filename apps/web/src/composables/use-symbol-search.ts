@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 
 import { symbolSearchResponseSchema } from '@dachart/shared/api-types.js'
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 import { getJson } from '../api/http-client'
 
 const DEBOUNCE_MS = 250

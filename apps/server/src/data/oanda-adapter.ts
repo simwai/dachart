@@ -1,11 +1,11 @@
 import { err, ok, type Result } from 'super-result'
 
-import type { Candle } from '@dachart/shared/candle.js'
-import type { SymbolHit } from '@dachart/shared/symbol-hit.js'
+import type { Candle } from '@dachart/shared/candle.interface.js'
+import type { SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
-import type { MarketDataAdapter } from './market-data-adapter.js'
-import type { OandaAdapterConfig } from './oanda-adapter-config.js'
-import type { OandaCredential } from './oanda-credential.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
+import type { OandaAdapterConfig } from './oanda-adapter-config.interface.js'
+import type { OandaCredential } from './oanda-credential.interface.js'
 import { oandaGranularityForTimeframe, oandaWindowEndMs } from './oanda-granularity.js'
 import {
   OANDA_INSTRUMENTS,
@@ -13,7 +13,7 @@ import {
   oandaLabel,
   oandaSymbolId,
 } from './oanda-instruments.js'
-import type { OandaRawCandle } from './oanda-raw-candle.js'
+import type { OandaRawCandle } from './oanda-raw-candle.interface.js'
 import { rankSymbolHits } from './symbol-matching.js'
 
 const DEFAULT_LIMIT = 500

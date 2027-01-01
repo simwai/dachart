@@ -8,7 +8,7 @@ import {
   type PanelSnap,
 } from '../pine/bottom-panel-height.js'
 
-import { type PanelResize } from './panel-resize'
+import { type PanelResize } from './panel-resize.interface'
 
 const PANEL_KEY_STEP_PX = 8
 

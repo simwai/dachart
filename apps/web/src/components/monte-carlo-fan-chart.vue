@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { type MonteCarloBandPoint } from '@dachart/shared/monte-carlo-band-point.js'
+import { type MonteCarloBandPoint } from '@dachart/shared/monte-carlo-band-point.interface.js'
 import { formatNumber } from '../i18n'
 
 interface Props {

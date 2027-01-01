@@ -11,35 +11,35 @@ import { drawingSchema, drawingSetSchema } from './drawing.js'
 
 import { layoutStateSchema } from './layout.js'
 
-import { type ListResponse } from './list-response.js'
+import { type ListResponse } from './list-response.interface.js'
 
-import { type FeedbackView } from './feedback-view.js'
+import { type FeedbackView } from './feedback-view.interface.js'
 
-import { type StreamSubscribeMessage } from './stream-subscribe-message.js'
+import { type StreamSubscribeMessage } from './stream-subscribe-message.interface.js'
 
-import { type StreamUnsubscribeMessage } from './stream-unsubscribe-message.js'
+import { type StreamUnsubscribeMessage } from './stream-unsubscribe-message.interface.js'
 
-import { type LayoutView } from './layout-view.js'
+import { type LayoutView } from './layout-view.interface.js'
 
-import { type WatchlistItemView } from './watchlist-item-view.js'
+import { type WatchlistItemView } from './watchlist-item-view.interface.js'
 
 import { paramSetInputsSchema } from './param-set-inputs.js'
 
 import { paramSetRunTypeSchema } from './param-set-run-type.js'
 
-import { type ScriptView } from './script-view.js'
+import { type ScriptView } from './script-view.interface.js'
 
-import { type StreamCandleMessage } from './stream-candle-message.js'
+import { type StreamCandleMessage } from './stream-candle-message.interface.js'
 
-import { type StreamErrorMessage } from './stream-error-message.js'
+import { type StreamErrorMessage } from './stream-error-message.interface.js'
 
-import { type AlertView } from './alert-view.js'
+import { type AlertView } from './alert-view.interface.js'
 
-import { type AlertTriggerView } from './alert-trigger-view.js'
+import { type AlertTriggerView } from './alert-trigger-view.interface.js'
 
-import { type ScriptAlertView } from './script-alert-view.js'
+import { type ScriptAlertView } from './script-alert-view.interface.js'
 
-import { type ScriptAlertTriggerView } from './script-alert-trigger-view.js'
+import { type ScriptAlertTriggerView } from './script-alert-trigger-view.interface.js'
 
 export const authRequestSchema = z.object({
   email: z.string(),

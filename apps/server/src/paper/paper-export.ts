@@ -1,6 +1,6 @@
 import type { PaperInstanceView } from '@dachart/shared/paper.js'
 
-import { type PaperExportInput } from './paper-export-input.js'
+import { type PaperExportInput } from './paper-export-input.interface.js'
 
 function csvCell(value: string): string {
   return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
