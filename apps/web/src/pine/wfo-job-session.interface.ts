@@ -92,9 +92,12 @@ export interface WfoJobSession {
   cancelFlag: { cancelled: boolean } | undefined
   pauseFlag: WfoPauseFlag | undefined
   activeClaim: WfoActiveJob | undefined
-  /** Set when the owning UI went away: a detached execution keeps
-   * its durable job (checkpointing continues) but writes no result
-   * and deletes no job, and releases its claim. */
-  detached: boolean
+  /** Bumped when the owning UI goes away. An execution captures
+   * the mark at entry; a changed mark at the settle means THIS
+   * execution was detached — it keeps its durable job
+   * (checkpointing continues) but writes no result and deletes
+   * no job. A counter, not a flag: a remount's new execution
+   * must not re-arm the detached execution's settle. */
+  detachMark: number
   liveFlushTimer: ReturnType<typeof setTimeout> | undefined
 }

@@ -29,6 +29,7 @@ import { type WfoFitAdjustment } from './wfo-fit-adjustment.interface.js'
 import { type WfoJobSession } from './wfo-job-session.interface.js'
 import { type WfoJobSessionDraft } from './wfo-job-session-draft.type.js'
 import { type WfoJobSessionHooks } from './wfo-job-session-hooks.interface.js'
+import { type WfoPauseFlag } from './wfo-pause-flag.interface.js'
 import { WfoPool } from './wfo-pool'
 import { type WfoProgress } from './wfo-progress.interface.js'
 import { type WfoRunContext } from './wfo-run-context.interface.js'
@@ -135,7 +136,7 @@ export function createWfoJobSession(
     cancelFlag: undefined,
     pauseFlag: undefined,
     activeClaim: undefined,
-    detached: false,
+    detachMark: 0,
     liveFlushTimer: undefined,
   }
   return session
@@ -213,7 +214,7 @@ export function resetWfoJobSessions(): void {
  */
 export function detachAllWfoJobSessions(): void {
   for (const session of _sessions.values()) {
-    session.detached = true
+    session.detachMark += 1
     session.pool?.terminate()
     if (session.liveFlushTimer !== undefined) {
       clearTimeout(session.liveFlushTimer)
@@ -402,10 +403,10 @@ export async function executeWfoJob(
     return
   }
   session.activeClaim = claim.value
-  // A fresh execution re-arms the session: the detach flag
-  // belongs to the execution that was detached, not to the
-  // session's future runs.
-  session.detached = false
+  // The detach mark this execution answers to: if the owning UI
+  // goes away while it runs, detachAllWfoJobSessions bumps the
+  // mark and the settle below stands down (see the guard there).
+  const detachMark = session.detachMark
   const t = hooks.translate
   // Live applies route by the job's own tester entry key, so a
   // background job writes its own instance's settings and never
@@ -441,14 +442,21 @@ export async function executeWfoJob(
     session.view.value = 'running'
     session.progress.value = undefined
     session.pool = new WfoPool(job.context.poolSize)
-    session.cancelFlag = { cancelled: options.cancelPreset }
-    session.pauseFlag = { requested: false }
+    // This execution's own flags: the session fields point at
+    // them while this execution is the session's latest, but the
+    // execution reads its own objects — a newer execution of the
+    // same session (a remount's resume) replaces the fields, and
+    // its flags are not this execution's verdict.
+    const cancelFlag = { cancelled: options.cancelPreset }
+    const pauseFlag: WfoPauseFlag = { requested: false }
+    session.cancelFlag = cancelFlag
+    session.pauseFlag = pauseFlag
     let lastProgress: WfoProgress | undefined
     let writeChain: Promise<void> = Promise.resolve()
     const durability: WfoDurability = {
       resume: progress?.checkpoint,
       elapsedBaseMs: progress?.elapsedMs ?? 0,
-      pauseFlag: session.pauseFlag,
+      pauseFlag,
       onCheckpoint: (checkpoint: WfoJobCheckpoint) => {
         const entry: WfoJobProgress = {
           jobId: job.jobId,
@@ -513,12 +521,12 @@ export async function executeWfoJob(
         lastProgress = next
         session.progress.value = next
       },
-      session.cancelFlag,
+      cancelFlag,
       runHooks,
       durability,
     )
     await writeChain
-    if (session.detached) {
+    if (session.detachMark !== detachMark) {
       // The owning UI went away mid-run (the tester subtree
       // remounted under it — the guest save prompt's appearance
       // does exactly that — or the user navigated away): the
@@ -533,9 +541,23 @@ export async function executeWfoJob(
       // cancel path persisted its own cancelled mark, which the
       // next mount finalises). A pause the user asked for just
       // before the detach is honoured, so the job waits paused
-      // instead of resuming unasked.
-      if (session.pauseFlag?.requested) {
+      // instead of resuming unasked. The session's execution
+      // state is cleared either way: this execution is over, and
+      // a stale executing mark would block the next mount's
+      // resume (its guard reads the same field). The clears are
+      // guarded by the claim identity, so a NEWER execution of
+      // the same session (a remount that already resumed the
+      // job) keeps its own state untouched.
+      if (session.activeClaim === undefined || session.activeClaim.jobId === claim.value.jobId) {
+        session.activeStoredJob.value = undefined
+        session.pool = undefined
+      }
+      if (pauseFlag.requested) {
         await saveWfoJob({ ...job, status: 'paused', updatedAtMs: Date.now() })
+        if (session.activeClaim === undefined || session.activeClaim.jobId === claim.value.jobId) {
+          session.setupTab.value = 'runs'
+          session.view.value = 'setup'
+        }
       }
       return
     }
@@ -566,7 +588,7 @@ export async function executeWfoJob(
       // the run as cancelled from inside the runner, and the
       // settle here must read that outcome the same way
       // whichever step noticed first.
-      const wasCancelled = session.cancelFlag.cancelled || outcome.error.kind === 'cancelled'
+      const wasCancelled = cancelFlag.cancelled || outcome.error.kind === 'cancelled'
       if (!wasCancelled) {
         session.runError.value =
           outcome.error.kind === 'too-short'
@@ -606,7 +628,7 @@ export async function executeWfoJob(
         stitchedCalmar: record.stitched.calmar,
       })
     }
-    noteFromRecord(session, hooks, record, session.cancelFlag.cancelled ? 'cancelled' : 'finished')
+    noteFromRecord(session, hooks, record, cancelFlag.cancelled ? 'cancelled' : 'finished')
     session.view.value = 'results'
   } finally {
     releaseWfoJob(claim.value.jobId)

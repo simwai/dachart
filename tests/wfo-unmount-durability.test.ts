@@ -13,8 +13,10 @@ import { describe, expect, it } from 'vitest'
 // path is an explicit user Cancel. These assertions pin the
 // wiring that makes it so: the unmount path detaches every
 // session and deletes nothing, and the execution's detach guard
-// stands before every settle write that could convert or delete
-// the job. The execution lives in the sessions module since the
+// (a per-execution mark, so a remount's new execution cannot
+// re-arm the detached one's settle) stands before every settle
+// write that could convert or delete the job. The execution
+// lives in the sessions module since the
 // per-instance session refactor (2027-01-01), so the contract is
 // pinned across both files: the panel's unmount hook and the
 // module's detach + execute functions.
@@ -53,7 +55,7 @@ describe('wfo panel unmount durability', () => {
       'export function detachAllWfoJobSessions(',
       '/** The session claim for a job',
     )
-    expect(detach).toContain('session.detached = true')
+    expect(detach).toContain('session.detachMark += 1')
     expect(detach).toContain('session.pool?.terminate()')
     expect(detach).not.toContain('deleteWfoJob')
     expect(detach).not.toContain('saveWfoJob')
@@ -62,7 +64,7 @@ describe('wfo panel unmount durability', () => {
 
   it('the detach guard stands before every settle write in the execution', () => {
     const execute = section(sessionsSource, 'export async function executeWfoJob(', '\n}\n')
-    const guard = execute.indexOf('if (session.detached)')
+    const guard = execute.indexOf('if (session.detachMark !== detachMark)')
     expect(guard, 'detach guard not found in executeWfoJob').toBeGreaterThanOrEqual(0)
     // The pause-branch conversion, the fresh-run failure deletion
     // and the success conversion all sit behind the guard: a
