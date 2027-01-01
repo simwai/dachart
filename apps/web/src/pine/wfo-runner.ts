@@ -55,6 +55,7 @@ import { type WfoSpaceAudit } from '@dachart/shared/wfo-space-audit.js'
 import { type WfoJobCheckpoint } from '@dachart/shared/wfo-job-checkpoint.js'
 
 import { type WfoMetricsSummary } from '@dachart/shared/wfo-metrics-summary.js'
+import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.js'
 
 import { type WfoRunContext } from './wfo-run-context.js'
 
@@ -67,6 +68,7 @@ import { type WfoExecutor } from './wfo-executor.js'
 import { type WfoProgress } from './wfo-progress.js'
 
 import { type WfoCancelFlag } from './wfo-cancel-flag.js'
+import { toPersistedTrials } from './wfo-trial-retention.js'
 
 export type WfoRunError =
   | { readonly kind: 'too-short'; readonly spanMonths: number; readonly neededMonths: number }
@@ -102,11 +104,13 @@ function scoreOf(
 ): {
   score: number | undefined
   closedTrades: number
+  metrics: WfoMetricsSummary
 } {
   const metrics = computeStrategyMetrics(result, { timeframe: ctx.appTimeframe, candles })
   return {
     score: ctx.config.score === 'stern' ? metrics.sternScore : metrics.calmarRatio,
     closedTrades: metrics.totalTrades,
+    metrics: toMetricsSummary(metrics),
   }
 }
 
@@ -174,6 +178,19 @@ interface FoldEvaluation {
 export type WfoRunOutcome =
   | Result<WfoRunRecord, WfoRunError>
   | { readonly kind: 'paused'; readonly checkpoint: WfoJobCheckpoint }
+
+// The fold record's trial fields, spread at record build: the
+// truncated flag is only present when truncation actually happened,
+// so an untruncated record reads exactly like a pre-retention one.
+function trialFields(scored: readonly WfoScoredCandidate[]): {
+  trials: readonly WfoPersistedTrial[]
+  trialsTruncated?: boolean
+} {
+  const persisted = toPersistedTrials(scored)
+  return persisted.truncated
+    ? { trials: persisted.trials, trialsTruncated: true }
+    : { trials: persisted.trials }
+}
 
 function candidateKey(candidate: WfoCandidate): string {
   return candidate.tuple.join(',')
@@ -263,10 +280,10 @@ async function evaluateFold(
     const run = await executor.run(runRequest(ctx, trainCandles, candidate.inputs))
     noteEvaluation()
     if (!run.ok || hasError(run.value)) {
-      return { candidate, score: undefined, closedTrades: 0, errored: true }
+      return { candidate, score: undefined, closedTrades: 0, errored: true, metrics: null }
     }
-    const { score, closedTrades } = scoreOf(run.value, ctx, trainCandles)
-    return { candidate, score, closedTrades, errored: false }
+    const { score, closedTrades, metrics } = scoreOf(run.value, ctx, trainCandles)
+    return { candidate, score, closedTrades, errored: false, metrics }
   }
   if (axes.search === 'grid') {
     scored.push(...resumeScored)
@@ -664,6 +681,7 @@ export async function runWalkForward(
         candidateCount: scored.length,
         candidatesErrored: errored,
         curve: evaluation.curve,
+        ...trialFields(scored),
         winnerInputs: best?.candidate.inputs ?? null,
         winnerVaried: best?.candidate.varied ?? {},
         trainScore: best?.score ?? null,
@@ -703,6 +721,7 @@ export async function runWalkForward(
         candidateCount: scored.length,
         candidatesErrored: errored,
         curve: evaluation.curve,
+        ...trialFields(scored),
         winnerInputs: best.candidate.inputs,
         winnerVaried: best.candidate.varied,
         trainScore: best.score ?? null,
@@ -734,6 +753,7 @@ export async function runWalkForward(
       candidateCount: scored.length,
       candidatesErrored: errored,
       curve: evaluation.curve,
+      ...trialFields(scored),
       winnerInputs: best.candidate.inputs,
       winnerVaried: best.candidate.varied,
       trainScore: best.score ?? null,
@@ -788,6 +808,7 @@ export async function runWalkForward(
     dataEndMs: built.effectiveEndMs,
     barCount: candles.length,
     config,
+    baseInputs: ctx.baseInputs,
     coverage: cancel.cancelled ? 'cancelled' : 'complete',
     foldsTotal: folds.length,
     folds: foldRecords,
@@ -1015,6 +1036,7 @@ export async function runSingleWindow(
     candidateCount: evaluation.scored.length,
     candidatesErrored: errored,
     curve: evaluation.curve,
+    ...trialFields(evaluation.scored),
     winnerInputs: best.candidate.inputs,
     winnerVaried: best.candidate.varied,
     trainScore: best.score ?? null,
@@ -1045,6 +1067,7 @@ export async function runSingleWindow(
     dataEndMs: last.time,
     barCount: candles.length,
     config,
+    baseInputs: ctx.baseInputs,
     coverage: cancel.cancelled || evaluation.aborted ? 'cancelled' : 'complete',
     foldsTotal: 1,
     folds: [foldRecord],

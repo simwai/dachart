@@ -1,6 +1,7 @@
 import { type PineTradeView } from './pine-trade-view.js'
 import { type PineInputValue } from './pine.js'
 import { type WfoMetricsSummary } from './wfo-metrics-summary.js'
+import { type WfoPersistedTrial } from './wfo-persisted-trial.js'
 import { type WfoFoldGate } from './wfo.js'
 
 export interface WfoFoldRecord {
@@ -24,4 +25,11 @@ export interface WfoFoldRecord {
   readonly funding: number | null
   readonly trades: readonly PineTradeView[]
   readonly partial: boolean
+  // Optional because records stored before trial retention existed
+  // carry no trials; their map view shows the empty state instead
+  // of a backfill that was never measured.
+  readonly trials?: readonly WfoPersistedTrial[]
+  // True when the fold scored more trials than the persistence cap
+  // and only the top trials by score were stored.
+  readonly trialsTruncated?: boolean
 }

@@ -1,4 +1,5 @@
 import { type PineEquityPoint } from './pine-equity-point.js'
+import { type PineInputValue } from './pine.js'
 import { type PineTradeView } from './pine-trade-view.js'
 import { type WfoFoldRecord } from './wfo-fold-record.js'
 import { type WfoMetricsSummary } from './wfo-metrics-summary.js'
@@ -16,6 +17,11 @@ export interface WfoRunRecord {
   readonly dataEndMs: number
   readonly barCount: number
   readonly config: WfoConfig
+  // The run's un-varied inputs, stored once so any persisted trial's
+  // full input record can be rebuilt as {...baseInputs, ...varied}
+  // without duplicating it per trial. Optional for records stored
+  // before trial retention existed.
+  readonly baseInputs?: Readonly<Record<string, PineInputValue>>
   readonly coverage: 'complete' | 'cancelled'
   readonly foldsTotal: number
   readonly folds: readonly WfoFoldRecord[]

@@ -732,6 +732,13 @@ const wfoMetricsSummarySchema = z.object({
   calmar: z.number().nullable(),
 })
 
+const wfoPersistedTrialSchema = z.object({
+  varied: z.record(z.string(), pineInputValueSchema),
+  tuple: z.array(z.number()),
+  score: z.number().nullable(),
+  metrics: wfoMetricsSummarySchema.nullable(),
+})
+
 const wfoFoldRecordSchema = z.object({
   index: z.number(),
   trainStartMs: z.number(),
@@ -752,6 +759,8 @@ const wfoFoldRecordSchema = z.object({
   funding: z.number().nullable(),
   trades: z.array(pineTradeViewSchema),
   partial: z.boolean(),
+  trials: z.array(wfoPersistedTrialSchema).optional(),
+  trialsTruncated: z.boolean().optional(),
 })
 
 const pineEquityPointSchema = z.object({ timeMs: z.number(), equity: z.number() })
@@ -770,6 +779,7 @@ export const wfoRunRecordSchema = z.object({
   dataEndMs: z.number(),
   barCount: z.number(),
   config: wfoConfigSchema,
+  baseInputs: z.record(z.string(), pineInputValueSchema).optional(),
   coverage: z.enum(['complete', 'cancelled']),
   foldsTotal: z.number(),
   folds: z.array(wfoFoldRecordSchema),
@@ -804,6 +814,7 @@ const wfoScoredCandidateSchema = z.object({
   score: z.number().nullable(),
   closedTrades: z.number(),
   errored: z.boolean(),
+  metrics: wfoMetricsSummarySchema.nullable().optional(),
 })
 
 const wfoStitchSegmentSchema = z.discriminatedUnion('kind', [
@@ -887,12 +898,17 @@ export function toStoredScoredCandidate(entry: WfoScoredCandidate): {
   score: number | null
   closedTrades: number
   errored: boolean
+  metrics?: WfoMetricsSummary | null
 } {
   return {
     candidate: entry.candidate,
     score: entry.score ?? null,
     closedTrades: entry.closedTrades,
     errored: entry.errored,
+    // Only candidates scored since metrics retention carry the key;
+    // adding it to older in-memory candidates would change their
+    // shape on a storage round trip.
+    ...(entry.metrics === undefined ? {} : { metrics: entry.metrics }),
   }
 }
 
@@ -901,12 +917,17 @@ export function fromStoredScoredCandidate(stored: {
   score: number | null
   closedTrades: number
   errored: boolean
+  metrics?: WfoMetricsSummary | null | undefined
 }): WfoScoredCandidate {
   return {
     candidate: stored.candidate,
     score: stored.score ?? undefined,
     closedTrades: stored.closedTrades,
     errored: stored.errored,
+    // A checkpoint written before metrics were retained has no
+    // metrics key at all; inventing null for it would change the
+    // candidate's shape on resume.
+    ...(stored.metrics === undefined ? {} : { metrics: stored.metrics }),
   }
 }
 
