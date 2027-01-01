@@ -3,11 +3,17 @@
 
 import adxAndDiSource from './free-pack/adx-and-di-beikabuoyaji.pine?raw'
 
+import ajmaStateHouseRiskSource from './free-pack/ajma-state-house-risk.pine?raw'
+
 import alphaTrendSource from './free-pack/alphatrend-kivancozbilgic.pine?raw'
 
 import candlestickTrendConfirmedSource from './free-pack/candlestick-trend-confirmed.pine?raw'
 
+import cdfFollowHouseRiskSource from './free-pack/cdf-follow-house-risk.pine?raw'
+
 import cmPivotFilteredBreakSource from './free-pack/cm-pivot-filtered-break.pine?raw'
+
+import coralStateHouseRiskSource from './free-pack/coral-state-house-risk.pine?raw'
 
 import highVolumeBoxesSource from './free-pack/high-volume-boxes-chartprime.pine?raw'
 
@@ -32,6 +38,8 @@ import supportResistanceChannelsSource from './free-pack/support-resistance-chan
 import utBotAlertsSource from './free-pack/ut-bot-alerts-quantnomad.pine?raw'
 
 import volumeProfileFixedRangeSource from './free-pack/volume-profile-fixed-range-ltb.pine?raw'
+
+import wvfUpFollowHouseRiskSource from './free-pack/wvf-up-follow-house-risk.pine?raw'
 
 import { type SampleScript } from './sample-script.interface.js'
 
@@ -320,6 +328,67 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     recommendation: {
       parameters:
         'SAR Start 0.02 · Increment 0.02 · Max 0.20 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop',
+    },
+  },
+  {
+    id: 'pack-ajma-state-house-risk',
+    name: 'AJMA State — House Risk Edition',
+    source: ajmaStateHouseRiskSource,
+    // Programme near-miss edition (research job 335, filed Tier 2):
+    // state-follow on the contSwitch latch of Loxx's ATR-Adaptive
+    // JMA at the author's defaults, with the house risk geometry
+    // (fill-anchored stop/target, trailing stop, risk sizing). The
+    // file's header carries the evidence and its reservations
+    // (short-led, MA-state cluster). No symbol/timeframe
+    // recommendation recorded.
+    recommendation: {
+      parameters: 'Period 14 · Jurik Phase 0 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-coral-state-house-risk',
+    name: 'Coral Trend State — House Risk Edition',
+    source: coralStateHouseRiskSource,
+    // Programme near-miss edition (research job 346, filed Tier 2):
+    // slope-sign state-follow on LazyBear's Coral Trend line at the
+    // author's defaults, with the house risk geometry. The file's
+    // header carries the evidence and its reservations (short-led,
+    // MA-state cluster). No symbol/timeframe recommendation
+    // recorded.
+    recommendation: {
+      parameters:
+        'Smoothing Period 21 · Constant D 0.4 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-cdf-follow-house-risk',
+    name: 'CDF Follow — House Risk Edition',
+    source: cdfFollowHouseRiskSource,
+    // Programme near-miss edition (research job 348, filed Tier 2):
+    // zone state-follow on Kocurekc's t-CDF series at the author's
+    // defaults, with the house risk geometry. The file's header
+    // carries the evidence and its reservations (short-led,
+    // MA-state cluster). No symbol/timeframe recommendation
+    // recorded.
+    recommendation: {
+      parameters:
+        'Look Back 5 · Sample 5/88 · Range 0.20 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-wvf-up-follow-house-risk',
+    name: 'VIX Fix Up-Follow (Short) — House Risk Edition',
+    source: wvfUpFollowHouseRiskSource,
+    // Programme near-miss edition (research job 345, filed Tier 2):
+    // short-only follow of Capissimo's Williams VIX Fix UP-leg
+    // capitulation signals (variant 1) at the author's defaults,
+    // with the house risk geometry. The file's header carries the
+    // evidence and its reservations (short-only counter-author
+    // reading, most recent year negative). No symbol/timeframe
+    // recommendation recorded.
+    recommendation: {
+      parameters:
+        'Period 22 · Bands 20 · Mult 2.0 · Percentile 0.85 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
     },
   },
 ]

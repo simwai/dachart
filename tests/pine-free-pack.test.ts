@@ -63,6 +63,10 @@ const EXPECTED: Readonly<Record<string, { series: number; drawings: number }>> =
   'pack-pivot-filtered-break': { series: 2, drawings: 0 },
   'pack-hull-suite-state': { series: 1, drawings: 0 },
   'pack-parabolic-sar-state': { series: 1, drawings: 0 },
+  'pack-ajma-state-house-risk': { series: 3, drawings: 0 },
+  'pack-coral-state-house-risk': { series: 3, drawings: 0 },
+  'pack-cdf-follow-house-risk': { series: 5, drawings: 0 },
+  'pack-wvf-up-follow-house-risk': { series: 3, drawings: 0 },
 }
 
 // The pack's strategies — the five programme readings plus the one
@@ -81,6 +85,20 @@ const STRATEGY_EXPECTED: Readonly<Record<string, { trades: number; openPosition:
   'pack-pivot-filtered-break': { trades: 10, openPosition: false },
   'pack-hull-suite-state': { trades: 37, openPosition: false },
   'pack-parabolic-sar-state': { trades: 60, openPosition: true },
+  // The four near-miss editions (added 2027-01-01, research jobs
+  // 335/346/348/345, all filed Tier 2): the programme's tested
+  // readings of Loxx's ATR-Adaptive JMA, LazyBear's Coral Trend,
+  // Kocurekc's CDF and Capissimo's VIX Fix UP leg, each with the
+  // house risk geometry (fill-anchored stop/target, trailing stop,
+  // 1% risk sizing). Their counts were verified against the coded
+  // geometry when they were built: every entry fills at the next
+  // bar's open, every exit fills at the exit bar's close
+  // (close-cross), the VIX Fix edition's trades are all short, and
+  // the three state readings trade both sides, short-led as filed.
+  'pack-ajma-state-house-risk': { trades: 120, openPosition: true },
+  'pack-coral-state-house-risk': { trades: 114, openPosition: true },
+  'pack-cdf-follow-house-risk': { trades: 98, openPosition: true },
+  'pack-wvf-up-follow-house-risk': { trades: 88, openPosition: false },
 }
 
 describe('free pack scripts run clean through the app runner', () => {
@@ -93,13 +111,15 @@ describe('free pack scripts run clean through the app runner', () => {
   })
 
   // Simon removed the two ChrisMoody author ports on 2026-12-30
-  // ("die sind halt echt sauschlecht"); the pack stays at 16 and
-  // neither id comes back without his word. A layout that still
-  // references one of them keeps working from its stored source —
-  // the session test pins that degradation.
+  // ("die sind halt echt sauschlecht"); neither id comes back
+  // without his word. The pack was 16 after the removal; the four
+  // near-miss strategy editions added on 2027-01-01 bring it to 20.
+  // A layout that still references one of the removed ports keeps
+  // working from its stored source — the session test pins that
+  // degradation.
   it('the removed ChrisMoody ports stay out of the pack', () => {
     const ids = FREE_PACK_SCRIPTS.map((script) => script.id)
-    expect(ids).toHaveLength(16)
+    expect(ids).toHaveLength(20)
     expect(ids).not.toContain('pack-macd-custom-mtf')
     expect(ids).not.toContain('pack-cm-ultimate-ma-mtf-v4')
   })
@@ -188,6 +208,10 @@ const EXPECTED_KIND: Readonly<Record<string, ScriptKind>> = {
   'pack-pivot-filtered-break': 'strategy',
   'pack-hull-suite-state': 'strategy',
   'pack-parabolic-sar-state': 'strategy',
+  'pack-ajma-state-house-risk': 'strategy',
+  'pack-coral-state-house-risk': 'strategy',
+  'pack-cdf-follow-house-risk': 'strategy',
+  'pack-wvf-up-follow-house-risk': 'strategy',
 }
 
 const EXPECTED_PARAMETERS: Readonly<Record<string, string>> = {
@@ -210,6 +234,14 @@ const EXPECTED_PARAMETERS: Readonly<Record<string, string>> = {
   'pack-hull-suite-state': 'Mode HMA · Length 55 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop',
   'pack-parabolic-sar-state':
     'SAR Start 0.02 · Increment 0.02 · Max 0.20 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop',
+  'pack-ajma-state-house-risk':
+    'Period 14 · Jurik Phase 0 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+  'pack-coral-state-house-risk':
+    'Smoothing Period 21 · Constant D 0.4 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+  'pack-cdf-follow-house-risk':
+    'Look Back 5 · Sample 5/88 · Range 0.20 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+  'pack-wvf-up-follow-house-risk':
+    'Period 22 · Bands 20 · Mult 2.0 · Percentile 0.85 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
 }
 
 const PERFORMANCE_LANGUAGE =

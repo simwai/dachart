@@ -1,8 +1,10 @@
 /**
  * Seed the community library with the curated catalogue: the 16
- * licence-clean free-pack scripts plus the two improved MPL ports,
- * published under the official DaChart curation account with the real
- * authors credited and the licence noted on every page.
+ * licence-clean free-pack scripts, the two improved MPL ports and
+ * the four near-miss strategy editions (research jobs 335/346/348/
+ * 345, filed Tier 2), published under the official DaChart curation
+ * account with the real authors credited and the licence noted on
+ * every page.
  *
  * STAGING ONLY. This writes real rows into the database named by
  * DACHART_DB_URL; run it against the staging database to verify the
@@ -188,6 +190,54 @@ const ENTRIES: readonly SeedEntry[] = [
     'Parabolic SAR State',
     "A DaChart programme reading of the Parabolic SAR: its dots reduced to a long/short state series. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
   ),
+  {
+    file: 'ajma-state-house-risk.pine',
+    title: 'AJMA State — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'Loxx',
+    licenceNote: MPL,
+    description:
+      "A DaChart strategy edition of the research programme's state reading of Loxx's ATR-Adaptive JMA: long while the filter's coded trend latch is up, short while it is down. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 335) with stated reservations: the measured book is short-led and belongs to the MA-state cluster. A research result is not a promise of future performance. Original indicator by Loxx, published open source under MPL 2.0.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'coral-state-house-risk.pine',
+    title: 'Coral Trend State — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'LazyBear',
+    licenceNote: MPL,
+    description:
+      "A DaChart strategy edition of the research programme's state reading of LazyBear's Coral Trend: long while the Coral line rises, short while it falls. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 346) with stated reservations: the measured book is short-led and correlates with the MA-state cluster. A research result is not a promise of future performance. Original indicator by LazyBear, published open source under MPL 2.0.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'cdf-follow-house-risk.pine',
+    title: 'CDF Follow — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'Kocurekc',
+    licenceNote: MPL,
+    description:
+      "A DaChart strategy edition of the research programme's follow reading of Kocurekc's Cumulative Distribution Function: long in the upper significance zone of the t-CDF series, short in the lower zone, flat between. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 348) with stated reservations: the measured book is short-led and belongs to the MA-state cluster. A research result is not a promise of future performance. Original study by Kocurekc, published open source under MPL 2.0.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'wvf-up-follow-house-risk.pine',
+    title: 'VIX Fix Up-Follow (Short) — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'Capissimo',
+    licenceNote: MPL_DEFAULT,
+    description:
+      "A DaChart strategy edition of the research programme's follow reading of Capissimo's Combo Williams VIX Fix: short-only, opening a short on the UP leg's capitulation signals (formula variant 1) — the continuation reading, against the author's bottom-fishing intent, whose own reading the programme measured as dead. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 345) with stated reservations: short-only, and the most recent measured year is negative. A research result is not a promise of future performance. Original indicator by Capissimo, published open source under MPL 2.0.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
   {
     file: 'volume-profile-pivot-levels-chartprime-fixed.pine',
     title: 'Volume Profile — Pivot Levels (improved edition)',
