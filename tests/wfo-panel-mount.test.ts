@@ -23,6 +23,10 @@ const SAVE_PROMPT = readFileSync(
   'utf8',
 )
 const PANEL = readFileSync(join(process.cwd(), 'apps/web/src/components/wfo-panel.vue'), 'utf8')
+const SESSIONS = readFileSync(
+  join(process.cwd(), 'apps/web/src/pine/wfo-job-sessions.ts'),
+  'utf8',
+)
 
 describe('WFO open keeps both panel sides mounted (2027-01-01)', () => {
   it('mounts the WFO panel lazily and only toggles its visibility afterwards', () => {
@@ -56,9 +60,11 @@ describe('guest save prompt stays off the phone tab bar (2027-01-01)', () => {
 // click on "Neu" first. Entering the panel means starting work,
 // so the initial tab is "new" unconditionally — the stored list
 // stays one click away and in-session switching is untouched.
+// The tab state now lives in the per-instance session (the
+// session factory is the initialiser the assertion pins).
 describe('WFO setup lands on the new-run form (2027-01-01)', () => {
   it('initialises the setup tab to "new" even when stored runs exist', () => {
-    expect(PANEL).toContain("const _setupTab = ref<SetupTab>('new')")
+    expect(SESSIONS).toContain("setupTab: ref<'runs' | 'new'>('new')")
   })
 
   it('no longer picks the entry tab from what this device has stored', () => {

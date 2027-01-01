@@ -11,26 +11,36 @@ import { describe, expect, it } from 'vitest'
 // fresh job was deleted, the Runs list stood empty) must leave
 // the job to the checkpoint/resume path. The only termination
 // path is an explicit user Cancel. These assertions pin the
-// wiring that makes it so: the unmount path arms the detach flag
-// and deletes nothing, and executeJob's detach guard stands
-// before every settle write that could convert or delete the job.
+// wiring that makes it so: the unmount path detaches every
+// session and deletes nothing, and the execution's detach guard
+// (a per-execution mark, so a remount's new execution cannot
+// re-arm the detached one's settle) stands before every settle
+// write that could convert or delete the job. The execution
+// lives in the sessions module since the
+// per-instance session refactor (2027-01-01), so the contract is
+// pinned across both files: the panel's unmount hook and the
+// module's detach + execute functions.
 const panelSource = readFileSync(
   fileURLToPath(new URL('../apps/web/src/components/wfo-panel.vue', import.meta.url)),
   'utf8',
 )
+const sessionsSource = readFileSync(
+  fileURLToPath(new URL('../apps/web/src/pine/wfo-job-sessions.ts', import.meta.url)),
+  'utf8',
+)
 
-function section(from: string, to: string): string {
-  const start = panelSource.indexOf(from)
+function section(source: string, from: string, to: string): string {
+  const start = source.indexOf(from)
   expect(start, `section start not found: ${from}`).toBeGreaterThanOrEqual(0)
-  const end = panelSource.indexOf(to, start)
+  const end = source.indexOf(to, start)
   expect(end, `section end not found: ${to}`).toBeGreaterThan(start)
-  return panelSource.slice(start, end)
+  return source.slice(start, end)
 }
 
 describe('wfo panel unmount durability', () => {
-  it('the unmount path arms the detach flag and never touches the job store', () => {
-    const unmount = section('onUnmounted(() => {', '})')
-    expect(unmount).toContain('_unmounted = true')
+  it('the unmount path detaches the sessions and never touches the job store', () => {
+    const unmount = section(panelSource, 'onUnmounted(() => {', '})')
+    expect(unmount).toContain('detachAllWfoJobSessions()')
     // Resource cleanup and the session-claim release are all an
     // unmount may do; converting or deleting the durable job here
     // is the defect this file exists to keep out.
@@ -39,43 +49,66 @@ describe('wfo panel unmount durability', () => {
     expect(unmount).not.toContain('saveWfoResult')
   })
 
-  it('the detach guard stands before every settle write in executeJob', () => {
-    const execute = section('async function executeJob(', '/**\n * Hand a configuration')
-    const guard = execute.indexOf('if (_unmounted)')
-    expect(guard, 'detach guard not found in executeJob').toBeGreaterThanOrEqual(0)
+  it('the detach itself arms the flag, stops the pools and writes nothing', () => {
+    const detach = section(
+      sessionsSource,
+      'export function detachAllWfoJobSessions(',
+      '/** The session claim for a job',
+    )
+    expect(detach).toContain('session.detachMark += 1')
+    expect(detach).toContain('session.pool?.terminate()')
+    expect(detach).not.toContain('deleteWfoJob')
+    expect(detach).not.toContain('saveWfoJob')
+    expect(detach).not.toContain('saveWfoResult')
+  })
+
+  it('the detach guard stands before every settle write in the execution', () => {
+    const execute = section(sessionsSource, 'export async function executeWfoJob(', '\n}\n')
+    const guard = execute.indexOf('if (session.detachMark !== detachMark)')
+    expect(guard, 'detach guard not found in executeWfoJob').toBeGreaterThanOrEqual(0)
     // The pause-branch conversion, the fresh-run failure deletion
-    // and the success conversion all sit behind the guard: an
-    // unmounted execution returns before any of them can run.
+    // and the success conversion all sit behind the guard: a
+    // detached execution returns before any of them can run.
     for (const settleWrite of ['await saveWfoResult(record)', 'await deleteWfoJob(job.jobId)']) {
       const at = execute.indexOf(settleWrite)
-      expect(at, `${settleWrite} not found in executeJob`).toBeGreaterThan(guard)
+      expect(at, `${settleWrite} not found in executeWfoJob`).toBeGreaterThan(guard)
     }
     const pauseConversion = execute.indexOf("status: 'paused'")
     expect(pauseConversion).toBeGreaterThan(guard)
   })
 
-  it('the only job deletions in the panel are the two settle paths behind the guard', () => {
-    const deletions = panelSource.match(/deleteWfoJob\(/g) ?? []
+  it('the only job deletions are the two settle paths behind the guard', () => {
+    const panelDeletions = panelSource.match(/deleteWfoJob\(/g) ?? []
+    const sessionDeletions = sessionsSource.match(/deleteWfoJob\(/g) ?? []
     // Success conversion and the fresh-failure path — nowhere
-    // else in the panel may a job record be deleted.
-    expect(deletions.length).toBe(2)
+    // else may a job record be deleted.
+    expect(panelDeletions.length).toBe(0)
+    expect(sessionDeletions.length).toBe(2)
   })
 
   it('startRun holds the session claim before its first layout write', () => {
-    const start = section('async function startRun(): Promise<void> {', 'function cancelRun()')
-    const claim = start.indexOf('claimForJob(job)')
+    const start = section(
+      panelSource,
+      'async function startRun(): Promise<void> {',
+      'function cancelSessionRun(',
+    )
+    const claim = start.indexOf('buildWfoJobClaim(job, jobClaimLabel(job))')
     const write = start.indexOf("emit('configChange', config)")
     expect(claim, 'startRun does not take the claim').toBeGreaterThanOrEqual(0)
     expect(write, 'startRun does not write its config').toBeGreaterThan(claim)
-    // …and executeJob runs on that claim instead of a second one.
+    // …and the execution runs on that claim instead of a second one.
     expect(start).toContain('claim: preClaim.ok ? preClaim.value : undefined')
   })
 
   it('an explicit cancel persists its own mark, independent of the settle', () => {
-    const cancel = section('function cancelRun(): void {', 'function pauseRun()')
-    // The cancelled status is written by cancelRun itself, so a
-    // panel that unmounts right after a cancel leaves a job the
-    // next mount finalises instead of resuming.
+    const cancel = section(
+      panelSource,
+      'function cancelSessionRun(session: WfoJobSession): void {',
+      'function cancelRun(',
+    )
+    // The cancelled status is written by the cancel path itself,
+    // so a panel that unmounts right after a cancel leaves a job
+    // the next mount finalises instead of resuming.
     expect(cancel).toContain("status: 'cancelled'")
     expect(cancel).toContain('saveWfoJob')
   })

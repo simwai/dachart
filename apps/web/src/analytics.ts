@@ -23,6 +23,10 @@ export const ANALYTICS_EVENT = {
   jobPause: 'job_pause',
   jobResume: 'job_resume',
   optimiserApply: 'optimiser_apply',
+  /** The best card's new-job button was tapped on a settled,
+   * already-applied result: the entry point that replaced the
+   * redundant apply button at that spot. */
+  optimiserNewJob: 'optimiser_new_job',
   wfoPresetApplied: 'wfo_preset_applied',
   densityChanged: 'density_changed',
   /** The app colour theme was switched; the payload names the theme

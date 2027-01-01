@@ -462,8 +462,8 @@ async function runNow(switchToChart = false): Promise<void> {
   pine.clearCapRefusal()
   pine.setTargetPane(built.paneIndex)
   pine.markRunInstance(built.paneIndex, instanceId)
-  await pine.run(built.request)
-  if (pine.status !== 'done') {
+  await pine.runEditor(built.request)
+  if (pine.editorStatus !== 'done') {
     return
   }
   // A finished editor run counts even when the panel cap below refuses
@@ -594,7 +594,7 @@ watch(
 
 function onInputChange(id: string, value: PineInputValue): void {
   pine.setInputValue(id, value)
-  if (pine.status === 'done' || pine.status === 'failed') {
+  if (pine.editorStatus === 'done' || pine.editorStatus === 'failed') {
     scheduleRun()
   }
 }
@@ -635,7 +635,7 @@ watch(_targetSnapshot, (next, previous) => {
   if (!shouldRerunForTargetChange(previous, next)) {
     return
   }
-  if (pine.status === 'done' || pine.status === 'failed') {
+  if (pine.editorStatus === 'done' || pine.editorStatus === 'failed') {
     scheduleRun()
   }
 })
@@ -698,9 +698,9 @@ onUnmounted(() => {
       />
       <AppButton
         :icon="PhPlay"
-        :label="pine.status === 'running' ? t('pine.editor.running') : t('pine.editor.run')"
+        :label="pine.editorStatus === 'running' ? t('pine.editor.running') : t('pine.editor.run')"
         variant="primary"
-        :disabled="pine.status === 'running' || pine.source.trim().length === 0"
+        :disabled="pine.editorStatus === 'running' || pine.source.trim().length === 0"
         testid="script-run"
         @click="onRunClick"
       />
@@ -902,9 +902,9 @@ onUnmounted(() => {
       />
       <AppButton
         :icon="PhPlay"
-        :label="pine.status === 'running' ? t('pine.editor.running') : t('pine.editor.run')"
+        :label="pine.editorStatus === 'running' ? t('pine.editor.running') : t('pine.editor.run')"
         variant="primary"
-        :disabled="pine.status === 'running' || pine.source.trim().length === 0"
+        :disabled="pine.editorStatus === 'running' || pine.source.trim().length === 0"
         testid="script-run"
         @click="onRunClick"
       />

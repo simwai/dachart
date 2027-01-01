@@ -1178,12 +1178,13 @@ function onIndicatorsOpenEditor(): void {
               <div
                 v-for="inst in _legendInstances"
                 :key="instanceKey(inst.study)"
-                class="study-legend-row flex w-full items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
+                class="study-legend-row flex w-full flex-wrap items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
                 :class="{ 'opacity-60': isEyeHidden(inst) }"
                 data-testid="study-legend-main"
               >
                 <span
-                  class="pointer-events-auto max-w-[45%] min-w-0 shrink-0 cursor-pointer truncate"
+                  class="pointer-events-auto min-w-0 shrink cursor-pointer truncate"
+                  :title="inst.result.meta?.title ?? inst.study.name"
                   :data-testid="`study-legend-name-${instanceKey(inst.study)}`"
                   @pointerdown="onLegendPressDown($event, instanceKey(inst.study))"
                   @pointermove="onLegendPressMove"

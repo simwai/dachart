@@ -554,6 +554,7 @@ export default {
       equityLabel: 'Equity — best set',
       applied: 'Applied ✓',
       applyButton: 'Apply best set',
+      newJobButton: 'Start new optimisation',
       winningParams: 'Winning parameters',
       jobsTitle: 'Jobs',
       thisInstanceJob: 'This strategy',

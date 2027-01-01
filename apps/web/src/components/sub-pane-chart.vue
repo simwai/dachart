@@ -381,7 +381,7 @@ onUnmounted(() => {
     <div ref="container" class="sub-pane-chart" />
     <div
       v-if="props.title !== undefined"
-      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
+      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex flex-wrap items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
       :class="{ 'opacity-60': props.hidden }"
       :style="{
         right: `${legendRightOffsetPx(_axisWidth, _arrowsVisible)}px`,
@@ -389,7 +389,7 @@ onUnmounted(() => {
       }"
       data-testid="study-legend-sub"
     >
-      <span class="max-w-[45%] min-w-0 shrink-0 truncate">{{ props.title }}</span>
+      <span class="min-w-0 shrink truncate" :title="props.title">{{ props.title }}</span>
       <span class="sub-pane-legend-values">
         <span
           v-for="value in props.legendValues ?? []"
@@ -542,7 +542,7 @@ onUnmounted(() => {
    buttons begin instead of ending mid-digit against them. */
 .sub-pane-legend-values {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-width: 0;
   align-items: center;
   gap: 4px;

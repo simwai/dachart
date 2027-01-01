@@ -15,25 +15,37 @@ import blackmanStateHouseRiskSource from './free-pack/blackman-state-house-risk.
 
 import candlestickTrendConfirmedSource from './free-pack/candlestick-trend-confirmed.pine?raw'
 
+import candlestickTrendConfirmedHouseRiskSource from './free-pack/candlestick-trend-confirmed-house-risk.pine?raw'
+
 import cdfFollowHouseRiskSource from './free-pack/cdf-follow-house-risk.pine?raw'
 
 import cmPivotFilteredBreakSource from './free-pack/cm-pivot-filtered-break.pine?raw'
 
 import coralStateHouseRiskSource from './free-pack/coral-state-house-risk.pine?raw'
 
+import pivotFilteredBreakHouseRiskSource from './free-pack/pivot-filtered-break-house-risk.pine?raw'
+
 import highVolumeBoxesSource from './free-pack/high-volume-boxes-chartprime.pine?raw'
 
 import hullSuiteStateSource from './free-pack/hull-suite-state.pine?raw'
 
+import hullSuiteStateHouseRiskSource from './free-pack/hull-suite-state-house-risk.pine?raw'
+
 import macdZeroCrossStateSource from './free-pack/macd-zero-cross-state.pine?raw'
+
+import macdZeroCrossStateHouseRiskSource from './free-pack/macd-zero-cross-state-house-risk.pine?raw'
 
 import msbOrderBlockSource from './free-pack/msb-order-block-emrekb.pine?raw'
 
 import parabolicSarStateSource from './free-pack/parabolic-sar-state.pine?raw'
 
+import parabolicSarStateHouseRiskSource from './free-pack/parabolic-sar-state-house-risk.pine?raw'
+
 import pivotPointSupertrendSource from './free-pack/pivot-point-supertrend-ltb.pine?raw'
 
 import pivotPointSupertrendStrategySource from './free-pack/pivot-point-supertrend-strategy-ltb.pine?raw'
+
+import pivotPointSupertrendStrategyHouseRiskSource from './free-pack/pivot-point-supertrend-strategy-house-risk.pine?raw'
 
 import squeezeMomentumSource from './free-pack/squeeze-momentum-lazybear.pine?raw'
 
@@ -155,6 +167,7 @@ bgcolor(fast > slow ? color.new(#5ca89d, 92) : color.new(#c58b93, 92), title="Tr
 export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   {
     id: 'pack-squeeze-momentum',
+    riskNote: 'indicator',
     name: 'Squeeze Momentum Indicator [LazyBear]',
     source: squeezeMomentumSource,
     // Shipped input defaults: BB Length 20, BB MultFactor 2.0,
@@ -166,6 +179,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-ut-bot-alerts',
+    riskNote: 'signal-indicator',
     name: 'UT Bot Alerts [QuantNomad]',
     source: utBotAlertsSource,
     // Shipped input defaults: Key Value 1, ATR Period 10 (Heikin
@@ -177,6 +191,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-msb-order-block',
+    riskNote: 'signal-indicator',
     name: 'Market Structure Break & Order Block [EmreKb]',
     source: msbOrderBlockSource,
     // Shipped input defaults: ZigZag Length 9, Fib Factor 0.33.
@@ -187,6 +202,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-sr-channels',
+    riskNote: 'signal-indicator',
     name: 'Support Resistance Channels [LonesomeTheBlue]',
     source: supportResistanceChannelsSource,
     // Shipped input defaults: Pivot Period 10, Maximum Channel
@@ -198,6 +214,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-high-volume-boxes',
+    riskNote: 'indicator',
     name: 'Support and Resistance (High Volume Boxes) [ChartPrime]',
     source: highVolumeBoxesSource,
     // Shipped input defaults: Lookback Period 20, Delta Volume
@@ -209,6 +226,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-volume-profile-fixed-range',
+    riskNote: 'indicator',
     name: 'Volume Profile / Fixed Range [LonesomeTheBlue]',
     source: volumeProfileFixedRangeSource,
     // Shipped input defaults: Number of Bars 150, Row Size 24,
@@ -220,6 +238,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-adx-di',
+    riskNote: 'indicator',
     name: 'ADX and DI [BeikabuOyaji]',
     source: adxAndDiSource,
     // Shipped input defaults (the v4 inputs carry no titles):
@@ -231,6 +250,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-alphatrend',
+    riskNote: 'signal-indicator',
     name: 'AlphaTrend [KivancOzbilgic]',
     source: alphaTrendSource,
     // Shipped input defaults: Multiplier 1, Common Period 14. The
@@ -242,6 +262,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-supertrend',
+    riskNote: 'signal-indicator',
     name: 'SuperTrend [KivancOzbilgic]',
     source: supertrendSource,
     // Shipped input defaults: ATR Period 10, ATR Multiplier 3.0.
@@ -253,6 +274,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-pivot-point-supertrend',
+    riskNote: 'signal-indicator',
     name: 'Pivot Point SuperTrend [LonesomeTheBlue]',
     source: pivotPointSupertrendSource,
     // Shipped input defaults: Pivot Point Period 2, ATR Factor 3,
@@ -263,6 +285,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-pivot-point-supertrend-strategy',
+    riskNote: 'no-hard-risk',
     name: '[Order] Pivot Point SuperTrend strategy [LonesomeTheBlue]',
     source: pivotPointSupertrendStrategySource,
     // The strategy twin of the Pivot Point SuperTrend indicator
@@ -275,7 +298,22 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     },
   },
   {
+    id: 'pack-pivot-point-supertrend-strategy-house-risk',
+    riskNote: 'house-risk',
+    name: 'Pivot Point SuperTrend Strategy — House Risk Edition',
+    source: pivotPointSupertrendStrategyHouseRiskSource,
+    // DaChart's own edition of the author's strategy above: same
+    // construction and entry flips, with the house risk geometry
+    // (fill-anchored Hann-ATR stop and 1.25x target, trailing stop,
+    // 1% risk sizing) the author's version does not have.
+    recommendation: {
+      parameters:
+        'Pivot Point Period 2 · ATR Factor 3 · ATR Period 10 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+    },
+  },
+  {
     id: 'pack-macd-zero-cross-state',
+    riskNote: 'example-risk',
     name: 'MACD Zero-Cross State',
     source: macdZeroCrossStateSource,
     // Programme reading; shipped defaults per the file's inputs and
@@ -287,7 +325,21 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     },
   },
   {
+    id: 'pack-macd-zero-cross-state-house-risk',
+    riskNote: 'house-risk',
+    name: 'MACD Zero-Cross State — House Risk Edition',
+    source: macdZeroCrossStateHouseRiskSource,
+    // DaChart's own edition of the programme reading above: same
+    // entries, house risk geometry (fill-anchored stop/target,
+    // trailing stop, 1% risk sizing) instead of the example exits.
+    recommendation: {
+      parameters:
+        'Fast 12 · Slow 26 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+    },
+  },
+  {
     id: 'pack-candlestick-trend-confirmed',
+    riskNote: 'example-risk',
     name: 'Candlestick Trend Confirmed',
     source: candlestickTrendConfirmedSource,
     // Programme reading; shipped defaults per the file's inputs and
@@ -300,7 +352,21 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     },
   },
   {
+    id: 'pack-candlestick-trend-confirmed-house-risk',
+    riskNote: 'house-risk',
+    name: 'Candlestick Trend Confirmed — House Risk Edition',
+    source: candlestickTrendConfirmedHouseRiskSource,
+    // DaChart's own edition of the programme reading above: same
+    // entries, house risk geometry (fill-anchored stop/target,
+    // trailing stop, 1% risk sizing) instead of the example exits.
+    recommendation: {
+      parameters:
+        'Hull Confirmation 20 · MACD 12/26/9 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+    },
+  },
+  {
     id: 'pack-pivot-filtered-break',
+    riskNote: 'example-risk',
     name: 'Pivot Filtered Break',
     source: cmPivotFilteredBreakSource,
     // Programme reading; shipped defaults per the file's inputs and
@@ -312,7 +378,21 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     },
   },
   {
+    id: 'pack-pivot-filtered-break-house-risk',
+    riskNote: 'house-risk',
+    name: 'Pivot Filtered Break — House Risk Edition',
+    source: pivotFilteredBreakHouseRiskSource,
+    // DaChart's own edition of the programme reading above: same
+    // entries, house risk geometry (fill-anchored stop/target,
+    // trailing stop, 1% risk sizing) instead of the example exits.
+    recommendation: {
+      parameters:
+        'Mode Break · Monthly Pivots · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+    },
+  },
+  {
     id: 'pack-hull-suite-state',
+    riskNote: 'example-risk',
     name: 'Hull Suite State',
     source: hullSuiteStateSource,
     // Programme reading; shipped defaults per the file's inputs and
@@ -324,7 +404,21 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     },
   },
   {
+    id: 'pack-hull-suite-state-house-risk',
+    riskNote: 'house-risk',
+    name: 'Hull Suite State — House Risk Edition',
+    source: hullSuiteStateHouseRiskSource,
+    // DaChart's own edition of the programme reading above: same
+    // entries, house risk geometry (fill-anchored stop/target,
+    // trailing stop, 1% risk sizing) instead of the example exits.
+    recommendation: {
+      parameters:
+        'Mode HMA · Length 55 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+    },
+  },
+  {
     id: 'pack-parabolic-sar-state',
+    riskNote: 'example-risk',
     name: 'Parabolic SAR State',
     source: parabolicSarStateSource,
     // Programme reading; shipped defaults per the file's inputs and
@@ -337,7 +431,21 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     },
   },
   {
+    id: 'pack-parabolic-sar-state-house-risk',
+    riskNote: 'house-risk',
+    name: 'Parabolic SAR State — House Risk Edition',
+    source: parabolicSarStateHouseRiskSource,
+    // DaChart's own edition of the programme reading above: same
+    // entries, house risk geometry (fill-anchored stop/target,
+    // trailing stop, 1% risk sizing) instead of the example exits.
+    recommendation: {
+      parameters:
+        'SAR Start 0.02 · Increment 0.02 · Max 0.20 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+    },
+  },
+  {
     id: 'pack-ajma-state-house-risk',
+    riskNote: 'house-risk',
     name: 'AJMA State — House Risk Edition',
     source: ajmaStateHouseRiskSource,
     // Programme near-miss edition (research job 335, filed Tier 2):
@@ -353,6 +461,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-coral-state-house-risk',
+    riskNote: 'house-risk',
     name: 'Coral Trend State — House Risk Edition',
     source: coralStateHouseRiskSource,
     // Programme near-miss edition (research job 346, filed Tier 2):
@@ -368,6 +477,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-cdf-follow-house-risk',
+    riskNote: 'house-risk',
     name: 'CDF Follow — House Risk Edition',
     source: cdfFollowHouseRiskSource,
     // Programme near-miss edition (research job 348, filed Tier 2):
@@ -383,6 +493,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-wvf-up-follow-house-risk',
+    riskNote: 'house-risk',
     name: 'VIX Fix Up-Follow (Short) — House Risk Edition',
     source: wvfUpFollowHouseRiskSource,
     // Programme near-miss edition (research job 345, filed Tier 2):
@@ -399,6 +510,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-blackman-state-house-risk',
+    riskNote: 'house-risk',
     name: 'Blackman Filter State — House Risk Edition',
     source: blackmanStateHouseRiskSource,
     // Programme near-miss edition (research job 340, filed Tier 2),
@@ -416,6 +528,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-asc-state-lag3-house-risk',
+    riskNote: 'house-risk',
     name: 'Slow Candlestick RSI State (Lag 3) — House Risk Edition',
     source: ascStateLag3HouseRiskSource,
     // Programme near-miss edition (research job 334, filed Tier 2),
@@ -434,6 +547,7 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
   },
   {
     id: 'pack-alac-break2-house-risk',
+    riskNote: 'house-risk',
     name: 'ALAC Break 2 — House Risk Edition',
     source: alacBreak2HouseRiskSource,
     // Programme near-miss edition (research job 338, filed Tier 2),

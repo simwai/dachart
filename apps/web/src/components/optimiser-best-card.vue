@@ -13,10 +13,18 @@ interface Props {
   equity: readonly PineEquityPoint[]
   settled: boolean
   running: boolean
+  /** The shown winner already stands in the instance's settings
+   * (a run's winner is applied live while the run runs, so a
+   * settled run needs no apply step). At the apply button's spot
+   * the card then offers the next action instead: starting a new
+   * optimisation job. A winner that is NOT applied (a stored
+   * record opened from the list) keeps the apply button — that
+   * path's one genuine manual apply. */
+  applied?: boolean
 }
 
 const props = defineProps<Props>()
-const emit = defineEmits<{ applyBest: [] }>()
+const emit = defineEmits<{ applyBest: []; newJob: [] }>()
 const { t } = useI18n()
 
 function format(value: number, digits = 2): string {
@@ -111,7 +119,16 @@ const _variedLabel = computed(() => {
         </span>
       </div>
       <button
-        v-if="settled && !running"
+        v-if="settled && !running && applied"
+        type="button"
+        class="flex min-h-8 items-center justify-center rounded border border-accent bg-accent px-3 py-1 text-[12px] text-fg outline-none focus:border-accent"
+        data-testid="optimiser-new-job"
+        @click="emit('newJob')"
+      >
+        {{ t('tester.wfo.optimiser.newJobButton') }}
+      </button>
+      <button
+        v-else-if="settled && !running"
         type="button"
         class="flex min-h-8 items-center justify-center rounded border border-accent bg-accent px-3 py-1 text-[12px] text-fg outline-none focus:border-accent"
         data-testid="optimiser-apply-best"

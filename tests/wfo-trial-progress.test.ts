@@ -249,6 +249,7 @@ describe('trial readout in the job progress sidecar', () => {
 // and a bar, fed by the live progress in the panel and by the
 // progress sidecar in the job rows.
 const PANEL = readFileSync(join(process.cwd(), 'apps/web/src/components/wfo-panel.vue'), 'utf8')
+const SESSIONS = readFileSync(join(process.cwd(), 'apps/web/src/pine/wfo-job-sessions.ts'), 'utf8')
 const JOBS_COLUMN = readFileSync(
   join(process.cwd(), 'apps/web/src/components/optimiser-jobs-column.vue'),
   'utf8',
@@ -261,9 +262,11 @@ describe('trial readout rendering', () => {
     expect(PANEL).toContain('tester.wfo.trialOnly')
     expect(PANEL).toContain('trialLabel(_progress.foldTrials, _progress.foldTrialsTotal)')
     // The sidecar the job rows read is written from the same
-    // live progress, trial fields included.
-    expect(PANEL).toContain('foldTrials: lastProgress?.foldTrials ?? null')
-    expect(PANEL).toContain('foldTrialsTotal: lastProgress?.foldTrialsTotal ?? null')
+    // live progress, trial fields included — by the execution,
+    // which lives in the sessions module since the per-instance
+    // session refactor (2027-01-01).
+    expect(SESSIONS).toContain('foldTrials: lastProgress?.foldTrials ?? null')
+    expect(SESSIONS).toContain('foldTrialsTotal: lastProgress?.foldTrialsTotal ?? null')
   })
 
   it('shows Trial X of Y and a trial bar on the job rows', () => {
