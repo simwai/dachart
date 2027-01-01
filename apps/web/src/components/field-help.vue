@@ -103,12 +103,13 @@ function _hide(): void {
   document.removeEventListener('scroll', _onDocumentScroll, true)
 }
 
-function _toggle(): void {
-  if (_open.value) {
-    _hide()
-  } else {
-    _show()
-  }
+// There is deliberately no toggle: a tap fires focus and synthetic
+// hover before the click, so a toggling click would close the bubble
+// the same tap just opened. Opening is idempotent from every source
+// (tap, hover, focus); closing belongs to tap-away, blur, mouseleave,
+// Escape and scroll.
+function _openFromInteraction(): void {
+  _show()
 }
 
 onUnmounted(() => {
@@ -129,7 +130,7 @@ onUnmounted(() => {
     :aria-expanded="_open"
     :aria-describedby="_open ? _bubbleId : undefined"
     :data-testid="`field-help-${props.field}`"
-    @click.stop.prevent="_toggle"
+    @click.stop.prevent="_openFromInteraction"
     @mouseenter="_show"
     @mouseleave="_hide"
     @focus="_show"
