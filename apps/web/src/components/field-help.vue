@@ -103,13 +103,30 @@ function _hide(): void {
   document.removeEventListener('scroll', _onDocumentScroll, true)
 }
 
-// There is deliberately no toggle: a tap fires focus and synthetic
-// hover before the click, so a toggling click would close the bubble
-// the same tap just opened. Opening is idempotent from every source
-// (tap, hover, focus); closing belongs to tap-away, blur, mouseleave,
-// Escape and scroll.
-function _openFromInteraction(): void {
-  _show()
+function _toggle(): void {
+  if (_open.value) {
+    _hide()
+  } else {
+    _show()
+  }
+}
+
+// Hover opens only for non-touch pointers: a tap fires pointerenter
+// and pointerleave around the click (emulated browsers move the
+// virtual mouse away right after a tap), so touch hover events would
+// close the bubble the same tap just opened. Touch and keyboard go
+// through the click toggle instead; focus alone never opens, because
+// the following Enter/Space click would instantly close it again.
+function _onPointerEnter(event: PointerEvent): void {
+  if (event.pointerType !== 'touch') {
+    _show()
+  }
+}
+
+function _onPointerLeave(event: PointerEvent): void {
+  if (event.pointerType !== 'touch') {
+    _hide()
+  }
 }
 
 onUnmounted(() => {
@@ -130,10 +147,9 @@ onUnmounted(() => {
     :aria-expanded="_open"
     :aria-describedby="_open ? _bubbleId : undefined"
     :data-testid="`field-help-${props.field}`"
-    @click.stop.prevent="_openFromInteraction"
-    @mouseenter="_show"
-    @mouseleave="_hide"
-    @focus="_show"
+    @click.stop.prevent="_toggle"
+    @pointerenter="_onPointerEnter"
+    @pointerleave="_onPointerLeave"
     @blur="_hide"
   >
     <PhQuestion :size="12" aria-hidden="true" />
