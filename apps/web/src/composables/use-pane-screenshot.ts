@@ -14,7 +14,7 @@ import {
 
 import { type BrandMarkOptions } from '../utils/chart/brand-mark-options.js'
 
-import { CHART_THEME } from '../utils/chart/chart-theme.js'
+import { activeChartTheme } from '../utils/chart/chart-theme.js'
 
 import { type ScreenshotChartHandle } from './screenshot-chart-handle.js'
 
@@ -78,12 +78,12 @@ export function usePaneScreenshot(options: {
         brand = {
           mainIndex,
           pixelRatio: window.devicePixelRatio || 1,
-          textColor: CHART_THEME.text,
+          textColor: activeChartTheme().text,
           markImage: mark.value,
         }
       }
     }
-    const composite = compositePaneCanvases(canvases, CHART_THEME.background, brand)
+    const composite = compositePaneCanvases(canvases, activeChartTheme().background, brand)
     if (!composite) {
       return
     }

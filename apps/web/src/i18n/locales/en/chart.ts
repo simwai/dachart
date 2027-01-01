@@ -11,6 +11,8 @@ export default {
     feedbackInbox: 'Feedback inbox',
     moreActions: 'More actions',
     openPineEditor: 'Open Pine editor',
+    themeLight: 'Light theme',
+    themeDark: 'Dark theme',
   },
   fullscreen: {
     enter: 'Fullscreen',

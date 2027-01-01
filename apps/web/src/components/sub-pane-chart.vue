@@ -16,7 +16,13 @@ import { useI18n } from 'vue-i18n'
 
 import { type PineCandle } from '@dachart/shared/pine-candle.js'
 import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../utils/chart/chart-theme'
+import { useSettingsStore } from '../stores/settings-store'
+import {
+  applyChartTheme,
+  CHART_FONT_FAMILY,
+  CHART_FONT_SIZE_PX,
+  chartThemeFor,
+} from '../utils/chart/chart-theme'
 import { LegendGestureTracker } from '../utils/chart/legend-gesture'
 import { AxisChipsPrimitive } from '../pine/axis-chips-primitive.js'
 import { type AxisChipsStore } from '../pine/axis-chips-store.js'
@@ -82,6 +88,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), { height: 150 })
 
 const { t } = useI18n()
+const settings = useSettingsStore()
 
 const emit = defineEmits<{
   rangeChange: [range: VisibleTimeRange | null]
@@ -268,23 +275,24 @@ onMounted(() => {
   if (!container.value) {
     return
   }
+  const chartTheme = chartThemeFor(settings.appTheme)
   _chart = createChart(container.value, {
     width: container.value.clientWidth,
     height: props.height,
     layout: {
-      background: { color: CHART_THEME.background },
-      textColor: CHART_THEME.text,
+      background: { color: chartTheme.background },
+      textColor: chartTheme.text,
       fontFamily: CHART_FONT_FAMILY,
       fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
-      vertLines: { color: CHART_THEME.grid },
-      horzLines: { color: CHART_THEME.grid },
+      vertLines: { color: chartTheme.grid },
+      horzLines: { color: chartTheme.grid },
     },
     crosshair: {
-      vertLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
-      horzLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
+      vertLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
+      horzLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
     },
     // One shared time axis per stack: with the axis hidden, the main
     // chart's axis governs and the range sync keeps the panel aligned.
@@ -332,6 +340,17 @@ onMounted(() => {
 watch(() => [props.series, props.candles, props.graphicsItems, props.scaleAssignments], applyAll, {
   deep: false,
 })
+
+// The chart widget is an external system the theme state syncs into;
+// the studies' own plot colours come from their scripts and stay.
+watch(
+  () => settings.appTheme,
+  (theme) => {
+    if (_chart) {
+      applyChartTheme(_chart, chartThemeFor(theme))
+    }
+  },
+)
 
 onUnmounted(() => {
   _gesture.dispose()

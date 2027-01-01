@@ -199,10 +199,11 @@ function levelClass(entry: PineConsoleEntry): string {
 </template>
 
 <style scoped>
-/* Catppuccin Mocha yellow: the palette carries no warning token, and
-   amber is the one console colour beside the danger token -- errors
-   red, warnings amber, everything else in the normal text colours. */
+/* Amber is the one console colour beside the danger token -- errors
+   red, warnings amber, everything else in the normal text colours.
+   The warning token carries the theme split (Mocha yellow on dark,
+   a darkened amber on light), so the rule just names the token. */
 .console-warning {
-  color: #f9e2af;
+  color: var(--color-warning);
 }
 </style>

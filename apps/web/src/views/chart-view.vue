@@ -14,12 +14,14 @@ import {
   PhFolderOpen,
   PhGlobe,
   PhListBullets,
+  PhMoon,
   PhPlugsConnected,
   PhPlus,
   PhSignIn,
   PhSignOut,
   PhSlidersHorizontal,
   PhStack,
+  PhSun,
   PhTrash,
   PhTray,
   PhUserPlus,
@@ -1102,6 +1104,14 @@ function onLayoutSwitcherSelect(index: number): void {
   _layoutSwitcherOpen.value = false
 }
 
+// The theme toggle names its target, not its state: the sun in the
+// dark theme offers the light one, the moon in the light theme the
+// way back. One handler serves the toolbar button, the compact menu
+// row and the phone sheet row.
+function toggleAppTheme(): void {
+  settings.setAppTheme(settings.appTheme === 'dark' ? 'light' : 'dark')
+}
+
 function openResults(): void {
   _actionsOpen.value = false
   _sheetOpen.value = false
@@ -1416,6 +1426,16 @@ function openAuth(mode: 'sign-in' | 'register'): void {
             </select>
           </label>
           <AppButton
+            :icon="settings.appTheme === 'dark' ? PhSun : PhMoon"
+            :label="
+              settings.appTheme === 'dark'
+                ? t('chart.header.themeLight')
+                : t('chart.header.themeDark')
+            "
+            testid="theme-toggle-compact"
+            @click="toggleAppTheme"
+          />
+          <AppButton
             :icon="PhChatText"
             :label="t('chart.header.feedback')"
             testid="feedback-button-compact"
@@ -1499,6 +1519,15 @@ function openAuth(mode: 'sign-in' | 'register'): void {
         <option value="en">English</option>
         <option value="de">Deutsch</option>
       </select>
+      <AppButton
+        class="shrink-0 max-[1100px]:hidden"
+        :icon="settings.appTheme === 'dark' ? PhSun : PhMoon"
+        :tooltip="
+          settings.appTheme === 'dark' ? t('chart.header.themeLight') : t('chart.header.themeDark')
+        "
+        testid="theme-toggle"
+        @click="toggleAppTheme"
+      />
       <AppButton
         class="shrink-0 max-[1100px]:hidden"
         :icon="PhChatText"
@@ -1834,6 +1863,20 @@ function openAuth(mode: 'sign-in' | 'register'): void {
             <option value="de">Deutsch</option>
           </select>
         </div>
+        <button
+          type="button"
+          class="sheet-row"
+          data-testid="sheet-theme-toggle"
+          @click="toggleAppTheme"
+        >
+          <PhSun v-if="settings.appTheme === 'dark'" :size="18" aria-hidden="true" />
+          <PhMoon v-else :size="18" aria-hidden="true" />
+          {{
+            settings.appTheme === 'dark'
+              ? t('chart.header.themeLight')
+              : t('chart.header.themeDark')
+          }}
+        </button>
         <button type="button" class="sheet-row" data-testid="sheet-feedback" @click="openFeedback">
           <PhChatText :size="18" aria-hidden="true" />
           {{ t('chart.header.feedback') }}

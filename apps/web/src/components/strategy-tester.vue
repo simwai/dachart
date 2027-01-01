@@ -66,7 +66,12 @@ import { getJson } from '../api/http-client'
 import { formatNumber } from '../i18n'
 import { testerRangeLabelText, testerRangeMessages } from '../i18n/tester-range-label'
 import { formatIsoMinute } from '../utils/format/time-format'
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../utils/chart/chart-theme'
+import {
+  applyChartTheme,
+  CHART_FONT_FAMILY,
+  CHART_FONT_SIZE_PX,
+  chartThemeFor,
+} from '../utils/chart/chart-theme'
 import { buildTesterCsv, downloadTesterExport, testerExportFilename } from '../pine/tester-export'
 import { type TesterExportContext } from '../pine/tester-export-context.js'
 import { type TesterCoverage } from '../pine/tester-coverage.js'
@@ -1372,10 +1377,11 @@ function applyEquity(): void {
   }
   // The equity curve is the overview's headline visual, so it gets
   // the filled area treatment the eye reads as a chart, not a trace.
+  const chartTheme = chartThemeFor(settings.appTheme)
   const line = _chart.addSeries(AreaSeries, {
-    lineColor: CHART_THEME.crosshair,
-    topColor: 'rgba(154, 138, 198, 0.28)',
-    bottomColor: 'rgba(154, 138, 198, 0.02)',
+    lineColor: chartTheme.crosshair,
+    topColor: chartTheme.areaTop,
+    bottomColor: chartTheme.areaBottom,
     lineWidth: 1,
     priceLineVisible: false,
     lastValueVisible: true,
@@ -1412,19 +1418,20 @@ function syncEquityChart(): void {
   if (_chart) {
     return
   }
+  const chartTheme = chartThemeFor(settings.appTheme)
   _chart = createChart(container.value, {
     height: container.value.clientHeight || 240,
     width: container.value.clientWidth,
     layout: {
-      background: { color: CHART_THEME.background },
-      textColor: CHART_THEME.text,
+      background: { color: chartTheme.background },
+      textColor: chartTheme.text,
       fontFamily: CHART_FONT_FAMILY,
       fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
-      vertLines: { color: CHART_THEME.grid },
-      horzLines: { color: CHART_THEME.grid },
+      vertLines: { color: chartTheme.grid },
+      horzLines: { color: chartTheme.grid },
     },
     timeScale: { timeVisible: true, secondsVisible: false },
   })
@@ -1447,6 +1454,20 @@ function syncEquityChart(): void {
 onMounted(syncEquityChart)
 
 watch(_rangedResult, applyEquity)
+
+// The chart widget is an external system the theme state syncs into:
+// applyEquity rebuilds the area series, whose fill colours are the
+// theme's, beside the chrome colours applyChartTheme sets.
+watch(
+  () => settings.appTheme,
+  (theme) => {
+    if (!_chart) {
+      return
+    }
+    applyChartTheme(_chart, chartThemeFor(theme))
+    applyEquity()
+  },
+)
 
 onUnmounted(destroyEquityChart)
 </script>

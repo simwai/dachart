@@ -11,6 +11,8 @@ export default {
     feedbackInbox: 'Feedback-Posteingang',
     moreActions: 'Weitere Aktionen',
     openPineEditor: 'Pine-Editor öffnen',
+    themeLight: 'Helles Design',
+    themeDark: 'Dunkles Design',
   },
   fullscreen: {
     enter: 'Vollbild',

@@ -25,6 +25,23 @@
       data-website-id="%VITE_UMAMI_WEBSITE_ID%"
       data-host-url="/assets"
     ></script>
+    <!-- The stored app theme goes on the document root before the
+         first paint, so a returning light-theme user never flashes
+         the dark brand theme while the bundle loads. Dark is the
+         default and the fallback for anything unreadable; the
+         settings store re-applies the same value once it boots. -->
+    <script>
+      try {
+        var storedTheme = window.localStorage.getItem('dachart.settings.appTheme')
+        var appTheme = storedTheme === 'light' ? 'light' : 'dark'
+        document.documentElement.dataset.theme = appTheme
+        if (appTheme === 'light') {
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#e6e9ef')
+        }
+      } catch (ignored) {
+        document.documentElement.dataset.theme = 'dark'
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

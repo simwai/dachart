@@ -54,7 +54,7 @@ import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.js'
 import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
 import { getJson } from '../api/http-client'
-import { CHART_THEME } from '../utils/chart/chart-theme'
+import { applyChartTheme, chartThemeFor } from '../utils/chart/chart-theme'
 import { formatNumber } from '../i18n'
 import { formatIsoMinute } from '../utils/format/time-format'
 import { downloadTesterExport, testerExportFilename } from '../pine/tester-export'
@@ -1670,10 +1670,11 @@ function applyEquity(): void {
     _chart.removeSeries(_equitySeries)
     _equitySeries = undefined
   }
+  const chartTheme = chartThemeFor(settings.appTheme)
   const line = _chart.addSeries(AreaSeries, {
-    lineColor: CHART_THEME.crosshair,
-    topColor: 'rgba(154, 138, 198, 0.28)',
-    bottomColor: 'rgba(154, 138, 198, 0.02)',
+    lineColor: chartTheme.crosshair,
+    topColor: chartTheme.areaTop,
+    bottomColor: chartTheme.areaBottom,
     lineWidth: 1,
     priceLineVisible: false,
     lastValueVisible: true,
@@ -1702,16 +1703,17 @@ function syncChart(): void {
   if (_chart) {
     return
   }
+  const chartTheme = chartThemeFor(settings.appTheme)
   _chart = createChart(_chartContainer.value, {
     height: _chartContainer.value.clientHeight || 200,
     width: _chartContainer.value.clientWidth,
     layout: {
-      background: { color: CHART_THEME.background },
-      textColor: CHART_THEME.text,
+      background: { color: chartTheme.background },
+      textColor: chartTheme.text,
       fontFamily: "Consolas, 'Cascadia Code', monospace",
       attributionLogo: false,
     },
-    grid: { vertLines: { color: CHART_THEME.grid }, horzLines: { color: CHART_THEME.grid } },
+    grid: { vertLines: { color: chartTheme.grid }, horzLines: { color: chartTheme.grid } },
     timeScale: { timeVisible: true, secondsVisible: false },
   })
   applyEquity()
@@ -1731,6 +1733,20 @@ watch(_record, () => {
     applyEquity()
   })
 })
+
+// The chart widget is an external system the theme state syncs into:
+// applyEquity rebuilds the area series, whose fill colours are the
+// theme's, beside the chrome colours applyChartTheme sets.
+watch(
+  () => settings.appTheme,
+  (theme) => {
+    if (!_chart) {
+      return
+    }
+    applyChartTheme(_chart, chartThemeFor(theme))
+    applyEquity()
+  },
+)
 watch(_view, () => {
   void nextTick(syncChart)
 })

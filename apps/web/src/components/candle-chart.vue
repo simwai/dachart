@@ -25,7 +25,13 @@ import type { Drawing } from '@dachart/shared/drawing.js'
 import { type PineCandle } from '@dachart/shared/pine-candle.js'
 import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
 import brandMarkUrl from '../assets/dachart-mark.svg'
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../utils/chart/chart-theme'
+import {
+  applyCandleSeriesTheme,
+  applyChartTheme,
+  CHART_FONT_FAMILY,
+  CHART_FONT_SIZE_PX,
+  chartThemeFor,
+} from '../utils/chart/chart-theme'
 import {
   formatCountdown,
   formatDayTick,
@@ -48,6 +54,7 @@ import type { SeriesScaleAssignment } from '../pine/series-scale-assignment'
 import { type TradeMarker } from '../pine/trade-marker.js'
 import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from '../pine/watermark-insets-helpers'
 import type { DrawingTool } from '../stores/drawing-store'
+import { useSettingsStore } from '../stores/settings-store'
 import { useTimePlacementStore } from '../stores/time-placement-store'
 
 export type { TradeMarker } from '../pine/trade-marker'
@@ -149,6 +156,7 @@ const emit = defineEmits<{
 }>()
 
 const container = ref<HTMLDivElement | undefined>(undefined)
+const settings = useSettingsStore()
 let _chart: IChartApi | undefined
 let _series: ISeriesApi<'Candlestick'> | undefined
 let _resizeObserver: ResizeObserver | undefined
@@ -495,7 +503,7 @@ function applyExtremeLines(): void {
     return
   }
   const options = {
-    color: CHART_THEME.text,
+    color: chartThemeFor(settings.appTheme).text,
     lineWidth: EXTREME_LINE_WIDTH,
     lineStyle: LineStyle.Dashed,
     lineVisible: true,
@@ -819,6 +827,7 @@ onMounted(() => {
   if (!container.value) {
     return
   }
+  const chartTheme = chartThemeFor(settings.appTheme)
   _chart = createChart(container.value, {
     width: container.value.clientWidth,
     // In fill and grow mode the flex column has already sized the
@@ -829,19 +838,19 @@ onMounted(() => {
         ? container.value.clientHeight || props.height
         : props.height,
     layout: {
-      background: { color: CHART_THEME.background },
-      textColor: CHART_THEME.text,
+      background: { color: chartTheme.background },
+      textColor: chartTheme.text,
       fontFamily: CHART_FONT_FAMILY,
       fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
-      vertLines: { color: CHART_THEME.grid },
-      horzLines: { color: CHART_THEME.grid },
+      vertLines: { color: chartTheme.grid },
+      horzLines: { color: chartTheme.grid },
     },
     crosshair: {
-      vertLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
-      horzLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
+      vertLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
+      horzLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
     },
     timeScale: { timeVisible: true, secondsVisible: false },
   })
@@ -851,10 +860,10 @@ onMounted(() => {
       ? container.value.clientHeight || props.height
       : props.height
   _series = _chart.addSeries(CandlestickSeries, {
-    upColor: CHART_THEME.up,
-    downColor: CHART_THEME.down,
-    wickUpColor: CHART_THEME.up,
-    wickDownColor: CHART_THEME.down,
+    upColor: chartTheme.up,
+    downColor: chartTheme.down,
+    wickUpColor: chartTheme.up,
+    wickDownColor: chartTheme.down,
     borderVisible: false,
   })
   _manager = new PlotSeriesManager(_chart, () => _series)
@@ -974,6 +983,24 @@ watch(
 watch(() => [props.graphicsItems, props.graphicsBarTimes], applyGraphics, { deep: false })
 watch(() => [props.tradeMarkers, props.focusedTrade], applyTradeMarkers, { deep: false })
 watch(() => props.debugBarTimeMs, applyDebugMarker, { deep: false })
+
+// The chart widget is an external system the theme state syncs into:
+// a switch repaints the live chart (chrome, candles, extreme lines)
+// in place instead of remounting it and losing the user's window.
+watch(
+  () => settings.appTheme,
+  (theme) => {
+    if (!_chart) {
+      return
+    }
+    const chartTheme = chartThemeFor(theme)
+    applyChartTheme(_chart, chartTheme)
+    if (_series) {
+      applyCandleSeriesTheme(_series, chartTheme)
+    }
+    applyExtremeLines()
+  },
+)
 
 onUnmounted(() => {
   cancelPress()

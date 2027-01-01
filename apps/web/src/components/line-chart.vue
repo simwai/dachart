@@ -13,7 +13,13 @@ import {
 } from 'lightweight-charts'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../utils/chart/chart-theme'
+import { useSettingsStore } from '../stores/settings-store'
+import {
+  applyChartTheme,
+  CHART_FONT_FAMILY,
+  CHART_FONT_SIZE_PX,
+  chartThemeFor,
+} from '../utils/chart/chart-theme'
 
 export interface LineChartSeries {
   readonly name: string
@@ -31,6 +37,7 @@ const props = withDefaults(defineProps<Props>(), { height: 180 })
 const FALLBACK_COLORS: readonly string[] = ['#9a8ac6', '#5ca89d', '#c58b93', '#7d9fc4', '#c4a97d']
 
 const container = ref<HTMLDivElement | undefined>(undefined)
+const settings = useSettingsStore()
 let _chart: IChartApi | undefined
 let _seriesApis: ISeriesApi<'Line'>[] = []
 let _resizeObserver: ResizeObserver | undefined
@@ -72,23 +79,24 @@ onMounted(() => {
   if (!container.value) {
     return
   }
+  const chartTheme = chartThemeFor(settings.appTheme)
   _chart = createChart(container.value, {
     width: container.value.clientWidth,
     height: props.height,
     layout: {
-      background: { color: CHART_THEME.background },
-      textColor: CHART_THEME.text,
+      background: { color: chartTheme.background },
+      textColor: chartTheme.text,
       fontFamily: CHART_FONT_FAMILY,
       fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
-      vertLines: { color: CHART_THEME.grid },
-      horzLines: { color: CHART_THEME.grid },
+      vertLines: { color: chartTheme.grid },
+      horzLines: { color: chartTheme.grid },
     },
     crosshair: {
-      vertLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
-      horzLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
+      vertLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
+      horzLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
     },
     timeScale: { timeVisible: true, secondsVisible: false },
   })
@@ -103,6 +111,16 @@ onMounted(() => {
 })
 
 watch(() => props.series, applyAll, { deep: false })
+
+// The chart widget is an external system the theme state syncs into.
+watch(
+  () => settings.appTheme,
+  (theme) => {
+    if (_chart) {
+      applyChartTheme(_chart, chartThemeFor(theme))
+    }
+  },
+)
 
 onUnmounted(() => {
   _resizeObserver?.disconnect()

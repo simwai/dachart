@@ -2,9 +2,16 @@
 
 /* All theme values live in these CSS variables; components never hard-code
    them. The Tailwind theme below maps the same variables so utility classes
-   and scoped styles share one source of truth. */
+   and scoped styles share one source of truth.
+   Two token sets share the names: the dark set on :root (the brand
+   default, also what a page without a data-theme attribute gets) and
+   the light set under [data-theme='light']. The boot script in
+   index.html and the settings store set the attribute; every colour
+   token the dark set defines must exist in the light set too -- the
+   token-completeness test (tests/app-theme.test.ts) is the net. */
 
 :root {
+  color-scheme: dark;
   --color-bg: #0b0c0e;
   --color-surface: #121316;
   --color-surface-muted: #1a1b1f;
@@ -16,6 +23,10 @@
   --color-accent: #9a8ac6;
   --color-accent-ink: #17141f;
   --color-danger: #be6a62;
+  --color-warning: #f9e2af;
+  /* The stock-score snowflake's approved lilac: its own colour, not
+     the accent -- the two violets differ on purpose. */
+  --color-snowflake: #a78bfa;
   --font-body: 'Inter', 'Onest', 'Roboto', system-ui, sans-serif;
   --font-mono: 'Consolas', 'Cascadia Code', 'Fira Code', monospace;
   --radius-card: 10px;
@@ -29,6 +40,42 @@
   /* The fixed phone tab bar is 50px of buttons plus its 1px top
      border; full-screen phone views reserve exactly this height. */
   --phone-tab-bar-reserve: calc(51px + var(--safe-area-inset-bottom));
+}
+
+/* The light theme: Catppuccin Latte (Mocha's official light pair)
+   supplies the neutral ladder -- base, mantle and surface0 are its
+   surface, surface-muted and border -- while the house colours are
+   the dark set's own hues darkened until they hold their contrast
+   on the near-white ground: the desaturated violet accent, the
+   teal long and dusty-rose short, and the warning amber. The
+   theme-independent tokens (fonts, radius, layout) repeat with
+   their dark values on purpose: both sets name exactly the same
+   tokens, which the app-theme test pins, so a token added to one
+   set without the other fails the suite instead of silently
+   falling through. */
+[data-theme='light'] {
+  color-scheme: light;
+  --font-body: 'Inter', 'Onest', 'Roboto', system-ui, sans-serif;
+  --font-mono: 'Consolas', 'Cascadia Code', 'Fira Code', monospace;
+  --radius-card: 10px;
+  --spacing-unit: 8px;
+  --safe-area-inset-bottom: max(env(safe-area-inset-bottom), 12px);
+  --phone-tab-bar-reserve: calc(51px + var(--safe-area-inset-bottom));
+  --color-bg: #e6e9ef;
+  --color-surface: #eff1f5;
+  --color-surface-muted: #e3e6ed;
+  --color-border: #ccd0da;
+  --color-text: #4c4f69;
+  --color-muted: #6c6f85;
+  --color-long: #2e7d6e;
+  --color-short: #a9505c;
+  --color-accent: #7161a8;
+  --color-accent-ink: #f7f5fc;
+  --color-danger: #ae3d30;
+  --color-warning: #9a6b00;
+  /* The snowflake lilac darkened to the light accent's depth: the
+     pale original would wash out on the near-white ground. */
+  --color-snowflake: #7161a8;
 }
 
 /* The type scale. Every text size in the app is one of these five
@@ -73,6 +120,7 @@
   --color-accent: var(--color-accent);
   --color-accent-ink: var(--color-accent-ink);
   --color-danger: var(--color-danger);
+  --color-warning: var(--color-warning);
   --font-sans: var(--font-body);
   --font-mono: var(--font-mono);
   --radius-card: var(--radius-card);

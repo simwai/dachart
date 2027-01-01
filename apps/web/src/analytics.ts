@@ -25,6 +25,10 @@ export const ANALYTICS_EVENT = {
   optimiserApply: 'optimiser_apply',
   wfoPresetApplied: 'wfo_preset_applied',
   densityChanged: 'density_changed',
+  /** The app colour theme was switched; the payload names the theme
+   * switched to, so the split shows whether anyone leaves the dark
+   * default at all. */
+  themeChanged: 'theme_changed',
   optimiserViewChanged: 'optimiser_view_changed',
   optimiserFieldHelpOpened: 'optimiser_field_help_opened',
   settingsResetDefaults: 'settings_reset_defaults',

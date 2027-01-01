@@ -23,7 +23,14 @@ import { useI18n } from 'vue-i18n'
 import type { Candle } from '@dachart/shared/candle.js'
 import type { ResultTrade } from '@dachart/shared/results.js'
 import { type SeriesPlotView } from '@dachart/shared/series-plot-view.js'
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../utils/chart/chart-theme'
+import { useSettingsStore } from '../stores/settings-store'
+import {
+  applyCandleSeriesTheme,
+  applyChartTheme,
+  CHART_FONT_FAMILY,
+  CHART_FONT_SIZE_PX,
+  chartThemeFor,
+} from '../utils/chart/chart-theme'
 
 interface Props {
   candles: readonly Candle[]
@@ -40,6 +47,7 @@ const { t } = useI18n()
 const FALLBACK_COLORS: readonly string[] = ['#9a8ac6', '#7d9fc4', '#c4a97d', '#5ca89d']
 
 const container = ref<HTMLDivElement | undefined>(undefined)
+const settings = useSettingsStore()
 let _chart: IChartApi | undefined
 let _series: ISeriesApi<'Candlestick'> | undefined
 let _lineApis: ISeriesApi<'Line'>[] = []
@@ -61,6 +69,7 @@ function applyAll(): void {
   if (!_chart || !_series) {
     return
   }
+  const chartTheme = chartThemeFor(settings.appTheme)
   _series.setData(
     props.candles.map((candle) => ({
       time: Math.floor(candle.timeMs / 1000) as UTCTimestamp,
@@ -117,7 +126,7 @@ function applyAll(): void {
       time: Math.floor(trade.entryTimeMs / 1000) as UTCTimestamp,
       position: long ? 'belowBar' : 'aboveBar',
       shape: long ? 'arrowUp' : 'arrowDown',
-      color: long ? CHART_THEME.up : CHART_THEME.down,
+      color: long ? chartTheme.up : chartTheme.down,
       text:
         trade.rMultiple === undefined
           ? t('tester.chart.entry')
@@ -127,7 +136,7 @@ function applyAll(): void {
       time: Math.floor(trade.exitTimeMs / 1000) as UTCTimestamp,
       position: long ? 'aboveBar' : 'belowBar',
       shape: long ? 'arrowDown' : 'arrowUp',
-      color: long ? CHART_THEME.up : CHART_THEME.down,
+      color: long ? chartTheme.up : chartTheme.down,
       text: trade.exitReason ?? t('tester.chart.exit'),
     })
   }
@@ -158,31 +167,32 @@ onMounted(() => {
   if (!container.value) {
     return
   }
+  const chartTheme = chartThemeFor(settings.appTheme)
   _chart = createChart(container.value, {
     width: container.value.clientWidth,
     height: props.height,
     layout: {
-      background: { color: CHART_THEME.background },
-      textColor: CHART_THEME.text,
+      background: { color: chartTheme.background },
+      textColor: chartTheme.text,
       fontFamily: CHART_FONT_FAMILY,
       fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
-      vertLines: { color: CHART_THEME.grid },
-      horzLines: { color: CHART_THEME.grid },
+      vertLines: { color: chartTheme.grid },
+      horzLines: { color: chartTheme.grid },
     },
     crosshair: {
-      vertLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
-      horzLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
+      vertLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
+      horzLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
     },
     timeScale: { timeVisible: true, secondsVisible: false },
   })
   _series = _chart.addSeries(CandlestickSeries, {
-    upColor: CHART_THEME.up,
-    downColor: CHART_THEME.down,
-    wickUpColor: CHART_THEME.up,
-    wickDownColor: CHART_THEME.down,
+    upColor: chartTheme.up,
+    downColor: chartTheme.down,
+    wickUpColor: chartTheme.up,
+    wickDownColor: chartTheme.down,
     borderVisible: false,
   })
   applyAll()
@@ -196,6 +206,23 @@ onMounted(() => {
 })
 
 watch(() => [props.candles, props.trades, props.plots], applyAll, { deep: false })
+
+// The chart widget is an external system the theme state syncs into:
+// applyAll rebuilds the markers, whose colours come from the theme.
+watch(
+  () => settings.appTheme,
+  (theme) => {
+    if (!_chart) {
+      return
+    }
+    const chartTheme = chartThemeFor(theme)
+    applyChartTheme(_chart, chartTheme)
+    if (_series) {
+      applyCandleSeriesTheme(_series, chartTheme)
+    }
+    applyAll()
+  },
+)
 
 onUnmounted(() => {
   _resizeObserver?.disconnect()

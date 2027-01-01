@@ -11,6 +11,7 @@ const SNOWFLAKE = readFileSync(
   join(process.cwd(), 'apps/web/src/components/stock-score-snowflake.vue'),
   'utf8',
 )
+const STYLES = readFileSync(join(process.cwd(), 'apps/web/src/styles.css'), 'utf8')
 
 describe('stock score snowflake', () => {
   it("is the score block's visual centrepiece with the aggregate as its caption", () => {
@@ -21,9 +22,13 @@ describe('stock score snowflake', () => {
   })
 
   it('uses the approved lilac treatment and labels every axis', () => {
-    expect(SNOWFLAKE).toContain('fill: #a78bfa')
+    // The lilac is a theme token since the light theme arrived: the
+    // component paints with the token, and the approved hex lives in
+    // the dark token set where token values are pinned now.
+    expect(SNOWFLAKE).toContain('fill: var(--color-snowflake)')
     expect(SNOWFLAKE).toContain('fill-opacity: 0.3')
-    expect(SNOWFLAKE).toContain('stroke: #a78bfa')
+    expect(SNOWFLAKE).toContain('stroke: var(--color-snowflake)')
+    expect(STYLES).toContain('--color-snowflake: #a78bfa')
     expect(SNOWFLAKE).toContain('stockScore.dimensions.${axis.dimension.key}')
   })
 })
