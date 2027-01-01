@@ -103,7 +103,13 @@ import {
 } from '../pine/wfo-store'
 import { useAuthStore } from '../stores/auth-store'
 import { useSettingsStore } from '../stores/settings-store'
+import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.js'
+import { reconstructTrialInputs, toPersistedTrialList } from '../pine/wfo-trial-retention'
 import DensityToggle from './density-toggle.vue'
+import OptimiserBestCard from './optimiser-best-card.vue'
+import OptimiserJobsColumn from './optimiser-jobs-column.vue'
+import OptimiserViewToggle from './optimiser-view-toggle.vue'
+import ParameterMap from './parameter-map.vue'
 
 interface Props {
   /** The strategy's script source; every candidate run executes it. */
@@ -564,6 +570,25 @@ const _appliedNote = ref<string | undefined>(undefined)
  * what a cancel leaves behind when the run was cut before it
  * could produce a record. */
 const _bestSoFar = ref<WfoScoredCandidate | undefined>(undefined)
+/** The running fold's scored candidates, kept whole for the
+ * parameter map: the map reads this in-session set (never the
+ * capped stored list), flushed in batches so a fast search cannot
+ * re-render the views per candidate. */
+const _liveScored: WfoScoredCandidate[] = []
+const _liveTrials = ref<readonly WfoPersistedTrial[]>([])
+let _liveFlushTimer: number | undefined
+
+function flushLiveTrials(): void {
+  _liveFlushTimer = undefined
+  _liveTrials.value = toPersistedTrialList(_liveScored)
+}
+
+function noteLiveScored(entry: WfoScoredCandidate): void {
+  _liveScored.push(entry)
+  if (_liveFlushTimer === undefined) {
+    _liveFlushTimer = window.setTimeout(flushLiveTrials, 250)
+  }
+}
 let _activeJob: WfoActiveJob | undefined
 /** The last fold whose winner the live-apply stream wrote to
  * the instance's settings during this walk-forward run: the
@@ -742,9 +767,12 @@ async function executeJob(
     // applied is seeded the same way, so a resumed run's settle
     // note still names the fold the settings carry.
     _bestSoFar.value = undefined
+    _liveScored.length = 0
     for (const entry of progress?.checkpoint.currentFoldScored ?? []) {
       _bestSoFar.value = betterScoredCandidate(_bestSoFar.value, entry)
+      _liveScored.push(entry)
     }
+    flushLiveTrials()
     _appliedFoldIndex.value = undefined
     for (const fold of progress?.checkpoint.folds ?? []) {
       if (fold.winnerInputs !== null) {
@@ -793,6 +821,7 @@ async function executeJob(
         }
       },
       onCandidateScored: (_foldIndex, entry) => {
+        noteLiveScored(entry)
         const update = liveBestUpdate(_bestSoFar.value, entry)
         _bestSoFar.value = update.best
         if (update.isNewBest && axes.validation === 'single-window' && jobMatchesPanel(job)) {
@@ -933,6 +962,90 @@ function emitApply(request: WfoApplyRequest): void {
   trackAnalyticsEvent(ANALYTICS_EVENT.optimiserApply, {
     validation: request.validation,
     trigger: request.trigger,
+  })
+}
+
+/** Whether the record on screen is a single-window (quick search)
+ * run: the only kind the parameter map may draw (spec §6). */
+const _recordIsSingleWindow = computed(
+  () =>
+    _record.value !== undefined &&
+    resolveWfoAxes(_record.value.config).validation === 'single-window',
+)
+
+const _runningIsSingleWindow = computed(() => {
+  const job = _activeStoredJob.value
+  return job !== undefined && resolveWfoAxes(job.context.config).validation === 'single-window'
+})
+
+/** The trials the map draws: the live in-session set while a run
+ * streams, the stored fold's trials once a record is on screen. */
+const _mapTrials = computed<readonly WfoPersistedTrial[]>(() => {
+  if (_view.value === 'running') {
+    return _liveTrials.value
+  }
+  const fold = _record.value?.folds[0]
+  return fold?.trials ?? []
+})
+
+const _mapDimensions = computed(() => {
+  if (_view.value === 'running') {
+    return _activeStoredJob.value?.context.config.dimensions ?? []
+  }
+  return _record.value?.config.dimensions ?? []
+})
+
+const _bestCardCandidate = computed<WfoScoredCandidate | undefined>(() => {
+  if (_view.value === 'running') {
+    return _bestSoFar.value
+  }
+  const fold = _record.value?.folds[0]
+  if (_record.value === undefined || fold === undefined || fold.winnerInputs === null) {
+    return undefined
+  }
+  // The winner's own trial metrics, matched by its varied values:
+  // for a single-window record the stitched summary IS the winner's
+  // re-run, but a walk-forward record's winner card reads its fold
+  // winner, whose metrics live on its trial.
+  const winnerTrial = fold.trials?.find(
+    (trial) => JSON.stringify(trial.varied) === JSON.stringify(fold.winnerVaried),
+  )
+  return {
+    candidate: { varied: fold.winnerVaried, inputs: fold.winnerInputs, tuple: [] },
+    score: fold.trainScore ?? undefined,
+    closedTrades: winnerTrial?.metrics?.closedTrades ?? _record.value.stitched.closedTrades,
+    errored: false,
+    metrics: winnerTrial?.metrics ?? _record.value.stitched,
+  }
+})
+
+function applyBestFromCard(): void {
+  const record = _record.value
+  if (record === undefined) {
+    return
+  }
+  const target = applyTargetForRecord(record)
+  if (target === undefined) {
+    return
+  }
+  emitApply({
+    inputs: target.inputs,
+    validation: resolveWfoAxes(record.config).validation,
+    trigger: 'new_best',
+    ...(target.foldIndex !== undefined ? { foldIndex: target.foldIndex } : {}),
+  })
+}
+
+function applyTrialFromMap(trial: WfoPersistedTrial): void {
+  const record = _record.value
+  const baseInputs = record?.baseInputs ?? _activeStoredJob.value?.context.baseInputs
+  if (baseInputs === undefined) {
+    return
+  }
+  emitApply({
+    inputs: reconstructTrialInputs(baseInputs, trial),
+    validation: 'single-window',
+    trigger: 'new_best',
   })
 }
 
@@ -1485,6 +1598,7 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
       </button>
       <PhSteps :size="16" aria-hidden="true" class="shrink-0 text-accent" />
       <h3 class="min-w-0 flex-1 truncate text-[13px] font-semibold">{{ t('tester.wfo.title') }}</h3>
+      <OptimiserViewToggle />
     </header>
 
     <template v-if="_view === 'setup'">
@@ -2071,6 +2185,54 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
     </template>
 
     <template v-else-if="_view === 'running'">
+      <!-- Both optimiser views render under this one panel mount;
+           switching only toggles which surface is visible, so a
+           view switch can never remount (and restart) the tester
+           subtree the freeze fix stabilised. -->
+      <div
+        v-show="settings.optimiserView === 'control'"
+        class="flex flex-col gap-2 min-[1100px]:grid min-[1100px]:grid-cols-2"
+        data-testid="optimiser-control-running"
+      >
+        <OptimiserBestCard
+          :best="_bestSoFar"
+          :score-kind="_activeStoredJob?.context.config.score ?? 'stern'"
+          :curve="_record?.folds[0]?.curve ?? []"
+          :equity="[]"
+          :settled="false"
+          :running="true"
+          @apply-best="applyBestFromCard"
+        />
+        <OptimiserJobsColumn
+          :entries="_jobs"
+          :instance-key="_instanceKey"
+          :active-job-id="_activeStoredJob?.jobId"
+          @resume="resumeJob($event, false)"
+          @pause="pauseJob"
+          @cancel="cancelJob"
+        />
+      </div>
+      <div v-show="settings.optimiserView === 'map'" data-testid="optimiser-map-running">
+        <ParameterMap
+          v-if="_runningIsSingleWindow && _mapDimensions.length > 0"
+          :trials="_mapTrials"
+          :dimensions="_mapDimensions"
+          :score-kind="_activeStoredJob?.context.config.score ?? 'stern'"
+          :running="true"
+          :truncated="false"
+          :tested-done="_progress?.candidatesCompleted ?? 0"
+          :tested-total="_progress?.candidatesTotal ?? 0"
+          @apply-trial="applyTrialFromMap"
+        />
+        <p
+          v-else
+          class="rounded-md border border-border p-3 text-[12px] text-muted"
+          data-testid="optimiser-map-wfo-empty"
+        >
+          {{ t('tester.wfo.optimiser.wfoEmpty') }}
+        </p>
+        <p class="mt-1 text-[11px] text-muted">{{ t('tester.wfo.optimiser.guideNote') }}</p>
+      </div>
       <p class="text-[12px] text-fg" data-testid="wfo-progress">
         {{
           t('tester.wfo.progressLine', {
@@ -2153,6 +2315,61 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
     </template>
 
     <template v-else-if="_view === 'results' && _record">
+      <div
+        v-show="settings.optimiserView === 'control'"
+        class="flex flex-col gap-2 min-[1100px]:grid min-[1100px]:grid-cols-2"
+        data-testid="optimiser-control-results"
+      >
+        <OptimiserBestCard
+          :best="_bestCardCandidate"
+          :score-kind="_record.config.score"
+          :curve="_record.folds[0]?.curve ?? []"
+          :equity="_record.stitchedEquity"
+          :settled="true"
+          :running="false"
+          @apply-best="applyBestFromCard"
+        />
+        <OptimiserJobsColumn
+          :entries="_jobs"
+          :instance-key="_instanceKey"
+          :active-job-id="_activeStoredJob?.jobId"
+          @resume="resumeJob($event, false)"
+          @pause="pauseJob"
+          @cancel="cancelJob"
+        />
+      </div>
+      <div v-show="settings.optimiserView === 'map'" data-testid="optimiser-map-results">
+        <ParameterMap
+          v-if="
+            _recordIsSingleWindow &&
+            _record.folds[0]?.trials !== undefined &&
+            _mapDimensions.length > 0
+          "
+          :trials="_mapTrials"
+          :dimensions="_mapDimensions"
+          :score-kind="_record.config.score"
+          :running="false"
+          :truncated="_record.folds[0]?.trialsTruncated ?? false"
+          :tested-done="_record.folds[0]?.candidateCount ?? 0"
+          :tested-total="_record.folds[0]?.candidateCount ?? 0"
+          @apply-trial="applyTrialFromMap"
+        />
+        <div
+          v-else
+          class="rounded-md border border-border p-3 text-[12px] text-muted"
+          data-testid="optimiser-map-empty"
+        >
+          <p v-if="!_recordIsSingleWindow">{{ t('tester.wfo.optimiser.wfoEmpty') }}</p>
+          <p v-else-if="_record.baseInputs === undefined">
+            {{ t('tester.wfo.optimiser.emptyPreTrials') }}
+          </p>
+          <p v-else-if="_mapDimensions.length === 0">
+            {{ t('tester.wfo.optimiser.emptyNoDimensions') }}
+          </p>
+          <p v-else>{{ t('tester.wfo.optimiser.emptyNoTrials') }}</p>
+          <p class="mt-1 text-[11px]">{{ t('tester.wfo.optimiser.guideNote') }}</p>
+        </div>
+      </div>
       <p v-if="!_isCandidate" class="text-[12px] text-muted">{{ t('tester.wfo.headlineNote') }}</p>
       <div
         v-if="_isCandidate"

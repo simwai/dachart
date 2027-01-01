@@ -1,0 +1,114 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { type WfoJobEntry } from '../pine/wfo-job-entry.js'
+
+interface Props {
+  entries: readonly WfoJobEntry[]
+  instanceKey: string
+  activeJobId: string | undefined
+}
+
+const props = defineProps<Props>()
+const emit = defineEmits<{
+  resume: [entry: WfoJobEntry]
+  pause: [entry: WfoJobEntry]
+  cancel: [entry: WfoJobEntry]
+}>()
+const { t } = useI18n()
+
+// This instance's job first: it is the one the user came back for,
+// and the store's one-job-per-instance rule makes it unique.
+const _ordered = computed(() => {
+  const own: WfoJobEntry[] = []
+  const others: WfoJobEntry[] = []
+  for (const entry of props.entries) {
+    if (entry.job.context.instanceKey === props.instanceKey) {
+      own.push(entry)
+    } else {
+      others.push(entry)
+    }
+  }
+  return [...own, ...others]
+})
+
+function statusLabel(entry: WfoJobEntry): string {
+  if (entry.job.status === 'running') {
+    return t('tester.wfo.jobRunning')
+  }
+  if (entry.job.status === 'paused') {
+    return t('tester.wfo.jobPaused')
+  }
+  return t('tester.wfo.jobCancelling')
+}
+
+function progressPct(entry: WfoJobEntry): number {
+  const progress = entry.progress
+  if (progress === undefined || progress.candidatesTotal <= 0) {
+    return 0
+  }
+  return Math.min(100, Math.round((progress.candidatesCompleted / progress.candidatesTotal) * 100))
+}
+</script>
+
+<template>
+  <section class="flex flex-col gap-1" data-testid="optimiser-jobs-column">
+    <h4 class="text-[12px] font-semibold">{{ t('tester.wfo.optimiser.jobsTitle') }}</h4>
+    <p v-if="_ordered.length === 0" class="text-[12px] text-muted">
+      {{ t('tester.wfo.runsEmpty') }}
+    </p>
+    <div
+      v-for="entry in _ordered"
+      :key="entry.job.jobId"
+      class="flex flex-col gap-0.5 rounded-md border border-border p-2 text-[12px]"
+      data-testid="optimiser-job-row"
+    >
+      <span class="text-fg">
+        {{ entry.job.context.strategyTitle }} · {{ entry.job.context.symbol }} ·
+        {{ entry.job.context.appTimeframe }}
+        <span class="text-muted">· {{ statusLabel(entry) }}</span>
+      </span>
+      <span class="text-[11px] text-muted">
+        {{ progressPct(entry) }}% · {{ entry.progress?.candidatesCompleted ?? 0 }}/{{
+          entry.progress?.candidatesTotal ?? 0
+        }}
+        <template
+          v-if="entry.progress?.bestScore !== undefined && entry.progress?.bestScore !== null"
+        >
+          · {{ t('tester.wfo.jobBest', { best: entry.progress.bestScore }) }}
+        </template>
+      </span>
+      <div class="flex flex-wrap gap-1">
+        <button
+          v-if="entry.job.status !== 'cancelled'"
+          type="button"
+          class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-fg outline-none focus:border-accent disabled:opacity-40"
+          data-testid="optimiser-job-resume"
+          :disabled="activeJobId !== undefined"
+          @click="emit('resume', entry)"
+        >
+          {{ t('tester.wfo.jobResumeButton') }}
+        </button>
+        <button
+          v-if="entry.job.status === 'running'"
+          type="button"
+          class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted outline-none focus:border-accent"
+          data-testid="optimiser-job-pause"
+          @click="emit('pause', entry)"
+        >
+          {{ t('tester.wfo.jobPauseButton') }}
+        </button>
+        <button
+          v-if="entry.job.status !== 'cancelled'"
+          type="button"
+          class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-muted outline-none focus:border-accent"
+          data-testid="optimiser-job-cancel"
+          @click="emit('cancel', entry)"
+        >
+          {{ t('tester.wfo.cancelButton') }}
+        </button>
+      </div>
+    </div>
+  </section>
+</template>
