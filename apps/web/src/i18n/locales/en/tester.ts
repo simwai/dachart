@@ -375,7 +375,7 @@ export default {
       apply: 'Apply',
       runTypeOptimisation: 'Optimisation',
       runTypeWalkForward: 'Walk-Forward',
-      tradesSuffix: '· {count} trades',
+      tradesSuffix: '{count} trades',
       rename: 'Rename',
       delete: 'Delete',
       saveNamePlaceholder: 'Set name',
