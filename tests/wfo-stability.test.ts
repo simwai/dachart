@@ -276,4 +276,19 @@ describe('the stability section never prints a fake zero (2027-01-01)', () => {
     expect(DE_TESTER).toContain("stabilityNoData: '{title}: keine gemessenen Folds'")
     expect(EN_TESTER).toContain("stabilityNoData: '{title}: no measured folds'")
   })
+
+  it('renders the line a user sees for an unmeasured dimension, in both locales', async () => {
+    const { i18n } = await import('../apps/web/src/i18n')
+    // The screenshot's first dimension, with the title the panel
+    // resolves for it: the no-data line names the dimension and
+    // states the absence, in place of the old empty "0%" line.
+    i18n.global.locale.value = 'de'
+    expect(i18n.global.t('tester.wfo.stabilityNoData', { title: 'Hull confirmation length' })).toBe(
+      'Hull confirmation length: keine gemessenen Folds',
+    )
+    i18n.global.locale.value = 'en'
+    expect(i18n.global.t('tester.wfo.stabilityNoData', { title: 'Hull confirmation length' })).toBe(
+      'Hull confirmation length: no measured folds',
+    )
+  })
 })
