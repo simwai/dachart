@@ -62,26 +62,6 @@ export const ROADMAP_FEATURES: readonly RoadmapFeature[] = [
       'Earnings, Dividenden und Splits als Marker auf Aktien-Charts sehen und Wirtschafts-Events auf Krypto-Charts — pro Chart ein- oder ausschaltbar.',
   },
   {
-    id: 'tester-excursions',
-    status: 'planned',
-    titleEn: 'MAE / MFE for every trade',
-    titleDe: 'MAE / MFE für jeden Trade',
-    descriptionEn:
-      'Two more columns in the trade list: how far each trade went against you (MAE) and how far it ran in your favour (MFE) before it closed.',
-    descriptionDe:
-      'Zwei Spalten mehr in der Trade-Liste: wie weit jeder Trade gegen dich lief (MAE) und wie weit er zu deinen Gunsten lief (MFE), bevor er geschlossen wurde.',
-  },
-  {
-    id: 'tester-completion-pack',
-    status: 'planned',
-    titleEn: 'Strategy tester completion pack',
-    titleDe: 'Strategy-Tester-Komplettpaket',
-    descriptionEn:
-      'The missing tester basics in one pack: long/short split for every metric, more trade-list columns, CAGR and outperformance versus buy & hold, and an open-profit row.',
-    descriptionDe:
-      'Die fehlenden Tester-Grundlagen in einem Paket: Long/Short-Aufteilung für jede Kennzahl, mehr Spalten in der Trade-Liste, CAGR und Outperformance gegenüber Buy & Hold und eine Zeile für offenen Gewinn.',
-  },
-  {
     id: 'paper-trading',
     status: 'in-progress',
     titleEn: 'Paper trading that runs while you sleep',
@@ -160,6 +140,26 @@ export const ROADMAP_FEATURES: readonly RoadmapFeature[] = [
       'Optimise on past data, then test on data the optimiser never saw — repeated window by window, so you see whether the parameters hold up or were just fitted to history.',
     descriptionDe:
       'Auf vergangenen Daten optimieren und dann auf Daten testen, die der Optimierer nie gesehen hat — Fenster für Fenster, damit sichtbar wird, ob die Parameter tragen oder nur an die Historie angepasst waren.',
+  },
+  {
+    id: 'tester-completion-pack',
+    status: 'shipped',
+    titleEn: 'Strategy tester completion pack',
+    titleDe: 'Strategy-Tester-Komplettpaket',
+    descriptionEn:
+      'The missing tester basics in one pack: long/short split for every metric, more trade-list columns, CAGR and outperformance versus buy & hold, and an open-profit row.',
+    descriptionDe:
+      'Die fehlenden Tester-Grundlagen in einem Paket: Long/Short-Aufteilung für jede Kennzahl, mehr Spalten in der Trade-Liste, CAGR und Outperformance gegenüber Buy & Hold und eine Zeile für offenen Gewinn.',
+  },
+  {
+    id: 'tester-excursions',
+    status: 'shipped',
+    titleEn: 'MAE / MFE for every trade',
+    titleDe: 'MAE / MFE für jeden Trade',
+    descriptionEn:
+      'Two more columns in the trade list: how far each trade went against you (MAE) and how far it ran in your favour (MFE) before it closed.',
+    descriptionDe:
+      'Zwei Spalten mehr in der Trade-Liste: wie weit jeder Trade gegen dich lief (MAE) und wie weit er zu deinen Gunsten lief (MFE), bevor er geschlossen wurde.',
   },
 ]
 
