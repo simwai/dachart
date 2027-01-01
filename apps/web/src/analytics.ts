@@ -23,6 +23,7 @@ export const ANALYTICS_EVENT = {
   jobPause: 'job_pause',
   jobResume: 'job_resume',
   optimiserApply: 'optimiser_apply',
+  wfoPresetApplied: 'wfo_preset_applied',
   densityChanged: 'density_changed',
   optimiserViewChanged: 'optimiser_view_changed',
   optimiserFieldHelpOpened: 'optimiser_field_help_opened',

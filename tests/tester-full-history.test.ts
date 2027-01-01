@@ -7,10 +7,13 @@ import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import { computeStrategyMetrics } from '../packages/shared/src/strategy-metrics-helpers.js'
 import {
   fetchFullHistory,
+  prependOlderPage,
   testerCoverage,
   testerLoadTargetMs,
   type FetchHistoryPage,
 } from '../apps/web/src/pine/tester-full-history.js'
+import { type FullHistoryOptions } from '../apps/web/src/pine/full-history-options.js'
+import { type FullHistoryResult } from '../apps/web/src/pine/full-history-result.js'
 
 const STEP_MS = 3_600_000 // 1h bars
 const PAGE = 1_000
@@ -142,6 +145,164 @@ describe('testerCoverage', () => {
     })
     expect(coverage?.shortfall).toBe(false)
     expect(coverage?.barCount).toBe(full.candles.length)
+  })
+})
+
+/**
+ * The pre-2027-01-01 walk, kept verbatim as the identity oracle:
+ * one page at a time, each anchored on the oldest bar the previous
+ * page actually returned. The batched walk must return the same
+ * series, bar for bar, on every fixture — batching is a transport
+ * optimisation, never a different measurement.
+ */
+async function fetchSequentialReference(
+  fetchPage: FetchHistoryPage,
+  options: FullHistoryOptions,
+): Promise<FullHistoryResult> {
+  let candles = await fetchPage(undefined)
+  let exhausted = candles.length < options.pageSize
+  while (
+    !exhausted &&
+    candles.length < options.maxBars &&
+    (options.targetStartMs === undefined ||
+      (candles[0] !== undefined && candles[0].timeMs > options.targetStartMs))
+  ) {
+    const oldest = candles[0]
+    if (oldest === undefined) {
+      break
+    }
+    const page = await fetchPage(oldest.timeMs + options.stepMs)
+    const { merged, added } = prependOlderPage(candles, page)
+    candles = merged
+    if (added === 0 || page.length < options.pageSize) {
+      exhausted = true
+    }
+  }
+  const hitCap = !exhausted && candles.length >= options.maxBars
+  return { candles, exhausted, hitCap }
+}
+
+/** A series with the holes real listings have: one long halt and a
+ * scatter of missing bars, so predicted page anchors drift from
+ * the bars that actually exist. */
+function makeGappySeries(count: number): Candle[] {
+  return makeSeries(count).filter((_, index) => {
+    if (index >= 2_000 && index < 2_700) {
+      return false
+    }
+    return index % 613 !== 0
+  })
+}
+
+function expectIdentical(actual: FullHistoryResult, expected: FullHistoryResult): void {
+  expect(actual.exhausted).toBe(expected.exhausted)
+  expect(actual.hitCap).toBe(expected.hitCap)
+  expect(actual.candles.map((candle) => candle.timeMs)).toEqual(
+    expected.candles.map((candle) => candle.timeMs),
+  )
+  expect(actual.candles).toEqual(expected.candles)
+}
+
+describe('fetchFullHistory batching identity (kazewawa fix, 2027-01-01)', () => {
+  const scenarios: readonly {
+    readonly name: string
+    readonly series: readonly Candle[]
+    readonly options: FullHistoryOptions
+  }[] = [
+    {
+      name: 'contiguous series, deep target',
+      series: makeSeries(6_500),
+      options: { ...OPTIONS, targetStartMs: END_MS - 5_500 * STEP_MS },
+    },
+    {
+      name: 'contiguous series, open target stopped by the cap',
+      series: makeSeries(6_500),
+      options: { ...OPTIONS, maxBars: 3_000, targetStartMs: undefined },
+    },
+    {
+      name: 'contiguous series, shallow target inside two pages',
+      series: makeSeries(6_500),
+      options: { ...OPTIONS, targetStartMs: END_MS - 1_500 * STEP_MS },
+    },
+    {
+      name: 'gappy series, deep target past the halt',
+      series: makeGappySeries(6_500),
+      options: { ...OPTIONS, targetStartMs: END_MS - 5_500 * STEP_MS },
+    },
+    {
+      name: 'gappy series, open target to the listing start',
+      series: makeGappySeries(6_500),
+      options: { ...OPTIONS, targetStartMs: undefined },
+    },
+    {
+      name: 'short listing, target before its first bar',
+      series: makeSeries(2_000),
+      options: { ...OPTIONS, targetStartMs: END_MS - 5_500 * STEP_MS },
+    },
+  ]
+
+  for (const scenario of scenarios) {
+    it(`matches the sequential walk: ${scenario.name}`, async () => {
+      for (const batchSize of [undefined, 2, 3, 8]) {
+        const expected = await fetchSequentialReference(
+          endpointFixture(scenario.series),
+          scenario.options,
+        )
+        const actual = await fetchFullHistory(endpointFixture(scenario.series), {
+          ...scenario.options,
+          batchSize,
+        })
+        expectIdentical(actual, expected)
+      }
+    })
+  }
+
+  it('extends a seeded walk to exactly the full walk', async () => {
+    const series = makeGappySeries(6_500)
+    const shallowTarget = END_MS - 2_500 * STEP_MS
+    const deepTarget = END_MS - 5_500 * STEP_MS
+    const seed = await fetchSequentialReference(endpointFixture(series), {
+      ...OPTIONS,
+      targetStartMs: shallowTarget,
+    })
+    const expected = await fetchSequentialReference(endpointFixture(series), {
+      ...OPTIONS,
+      targetStartMs: deepTarget,
+    })
+    const actual = await fetchFullHistory(endpointFixture(series), {
+      ...OPTIONS,
+      targetStartMs: deepTarget,
+      seedCandles: seed.candles,
+    })
+    expectIdentical(actual, expected)
+  })
+
+  it('fetches pages in parallel and wastes at most one batch', async () => {
+    const series = makeSeries(6_500)
+    const targetStartMs = END_MS - 5_500 * STEP_MS
+    let inFlight = 0
+    let maxInFlight = 0
+    let batchedRequests = 0
+    const instrumented: FetchHistoryPage = async (endMs) => {
+      batchedRequests += 1
+      inFlight += 1
+      maxInFlight = Math.max(maxInFlight, inFlight)
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      inFlight -= 1
+      return endpointFixture(series)(endMs)
+    }
+    let sequentialRequests = 0
+    const counting: FetchHistoryPage = async (endMs) => {
+      sequentialRequests += 1
+      return endpointFixture(series)(endMs)
+    }
+    await fetchSequentialReference(counting, { ...OPTIONS, targetStartMs })
+    const full = await fetchFullHistory(instrumented, { ...OPTIONS, targetStartMs })
+    expect(full.candles.length).toBeGreaterThanOrEqual(5_500)
+    // The whole batch is in flight at once: the saving is wall
+    // time, not request count.
+    expect(maxInFlight).toBe(4)
+    expect(batchedRequests).toBeLessThanOrEqual(sequentialRequests + 4)
   })
 })
 

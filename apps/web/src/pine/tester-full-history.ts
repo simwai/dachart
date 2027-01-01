@@ -43,27 +43,137 @@ export function prependOlderPage(
   return { merged: [...older, ...existing], added: older.length }
 }
 
+/** Pages fetched in parallel when the caller does not say. Four
+ * round trips in flight cut a deep walk's wall time to roughly a
+ * quarter without flooding a phone's connection pool. */
+const DEFAULT_BATCH_SIZE = 4
+
+/**
+ * Did a page land exactly where the arithmetic predicted? The page
+ * a full, gap-free window returns holds pageSize bars ending at the
+ * anchor's bar: newest at anchor - step, oldest at anchor -
+ * pageSize * step. Anything else (a data gap, an irregular series,
+ * a short page) means the next predicted anchor is no longer the
+ * anchor the sequential walk would use, so prediction stops there.
+ */
+function pageConnects(
+  page: readonly Candle[],
+  anchorMs: number,
+  options: FullHistoryOptions,
+): boolean {
+  if (page.length !== options.pageSize) {
+    return false
+  }
+  const newest = page[page.length - 1]
+  const oldest = page[0]
+  return (
+    newest !== undefined &&
+    oldest !== undefined &&
+    newest.timeMs === anchorMs - options.stepMs &&
+    oldest.timeMs === anchorMs - options.pageSize * options.stepMs
+  )
+}
+
+/**
+ * How many pages the remaining distance to the target can still
+ * need, so a shallow target does not speculatively fetch a full
+ * batch. Each page reaches (pageSize - 1) new bars back: the page
+ * repeats the boundary bar, which the merge drops.
+ */
+function pagesWorthFetching(candles: readonly Candle[], options: FullHistoryOptions): number {
+  const limit = Math.max(1, options.batchSize ?? DEFAULT_BATCH_SIZE)
+  if (options.targetStartMs === undefined) {
+    return limit
+  }
+  const oldest = candles[0]
+  if (oldest === undefined) {
+    return 1
+  }
+  const spanMs = oldest.timeMs - options.targetStartMs
+  if (spanMs <= 0) {
+    return 0
+  }
+  const reachMs = (options.pageSize - 1) * options.stepMs
+  if (reachMs <= 0) {
+    return 1
+  }
+  return Math.min(limit, Math.ceil(spanMs / reachMs))
+}
+
 export async function fetchFullHistory(
   fetchPage: FetchHistoryPage,
   options: FullHistoryOptions,
 ): Promise<FullHistoryResult> {
-  let candles = await fetchPage(undefined)
-  let exhausted = candles.length < options.pageSize
-  while (
+  let candles: readonly Candle[] = options.seedCandles ?? []
+  let exhausted = false
+  if (options.seedCandles === undefined) {
+    candles = await fetchPage(undefined)
+    exhausted = candles.length < options.pageSize
+  }
+  // The walk this replaces fetched one page at a time, each anchored
+  // on the oldest bar actually returned. That anchoring is what
+  // makes the result exact on gappy series, so batching may only
+  // merge a page at the very anchor the sequential walk would have
+  // used at that point. Anchors ahead of the current oldest are
+  // arithmetic (anchor_k = oldest + step - (k-1) * (pageSize-1) *
+  // step) and stay exact while every merged page connects exactly;
+  // the first page that misses its prediction is still merged (it
+  // was fetched at the true anchor) but ends batching, and the rest
+  // of the walk goes one page at a time. The series a batch walk
+  // returns is therefore the series the sequential walk returns,
+  // bar for bar; pages fetched speculatively past a stop are the
+  // only waste, bounded by one batch per load.
+  let batching = true
+  const shouldContinue = (): boolean =>
     !exhausted &&
     candles.length < options.maxBars &&
     (options.targetStartMs === undefined ||
       (candles[0] !== undefined && candles[0].timeMs > options.targetStartMs))
-  ) {
+  while (shouldContinue()) {
     const oldest = candles[0]
     if (oldest === undefined) {
       break
     }
-    const page = await fetchPage(oldest.timeMs + options.stepMs)
-    const { merged, added } = prependOlderPage(candles, page)
-    candles = merged
-    if (added === 0 || page.length < options.pageSize) {
-      exhausted = true
+    if (!batching) {
+      const page = await fetchPage(oldest.timeMs + options.stepMs)
+      const { merged, added } = prependOlderPage(candles, page)
+      candles = merged
+      if (added === 0 || page.length < options.pageSize) {
+        exhausted = true
+      }
+      continue
+    }
+    const batchCount = pagesWorthFetching(candles, options)
+    if (batchCount <= 1) {
+      batching = false
+      continue
+    }
+    const anchors: number[] = []
+    for (let k = 1; k <= batchCount; k += 1) {
+      anchors.push(
+        oldest.timeMs + options.stepMs - (k - 1) * (options.pageSize - 1) * options.stepMs,
+      )
+    }
+    const pages = await Promise.all(anchors.map((anchor) => fetchPage(anchor)))
+    for (let index = 0; index < pages.length; index += 1) {
+      if (!shouldContinue()) {
+        break
+      }
+      const page = pages[index]
+      const anchor = anchors[index]
+      if (page === undefined || anchor === undefined) {
+        break
+      }
+      const { merged, added } = prependOlderPage(candles, page)
+      candles = merged
+      if (added === 0 || page.length < options.pageSize) {
+        exhausted = true
+        break
+      }
+      if (!pageConnects(page, anchor, options)) {
+        batching = false
+        break
+      }
     }
   }
   const hitCap = !exhausted && candles.length >= options.maxBars

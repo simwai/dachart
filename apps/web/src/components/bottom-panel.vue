@@ -315,6 +315,7 @@ function onTabKeydown(event: KeyboardEvent): void {
         :tester-range="_activeTester.testerRange ?? DEFAULT_TESTER_RANGE"
         :tester-properties="_activeTester.testerProperties"
         :coverage="_activeTester.coverage"
+        :loading="_activeTester.loading"
         :script-source="_activeTester.scriptSource"
         :symbol="_activeTester.symbol"
         :wfo-config="_activeTester.standalone ? undefined : _activeTester.wfoConfig"

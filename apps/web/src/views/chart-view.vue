@@ -178,6 +178,32 @@ interface TesterFullRun {
 const _testerFullRuns = ref<ReadonlyMap<string, TesterFullRun>>(new Map())
 const _testerRunGenerations = new Map<string, number>()
 
+/**
+ * The generation of the full-history load currently in flight per
+ * tester entry, if any. The panel entry reads it as its loading
+ * state: while a load (or the re-run it feeds) runs, the tester
+ * still shows the previous run, and the header must say a new one
+ * is coming instead of sitting silent. The generation rides along
+ * so a superseded load settling late cannot clear the flag of the
+ * load that replaced it.
+ */
+const _testerLoadingGens = ref<ReadonlyMap<string, number>>(new Map())
+
+function markTesterLoading(key: string, generation: number): void {
+  const next = new Map(_testerLoadingGens.value)
+  next.set(key, generation)
+  _testerLoadingGens.value = next
+}
+
+function clearTesterLoading(key: string, generation: number): void {
+  if (_testerLoadingGens.value.get(key) !== generation) {
+    return
+  }
+  const next = new Map(_testerLoadingGens.value)
+  next.delete(key)
+  _testerLoadingGens.value = next
+}
+
 /** What makes two runs of one instance different runs: the market,
  * the script and its settings. The chart's candle count is NOT part
  * of it -- that independence is the point of the tester load. */
@@ -258,6 +284,7 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
           testerRange: study.testerRange,
           testerProperties: study.testerProperties,
           coverage: fullMatches ? testerCoverageOf(full, study) : undefined,
+          loading: _testerLoadingGens.value.has(key),
           scriptSource: study.source,
           symbol: pane.symbolId,
           wfoConfig: study.wfoConfig,
@@ -345,47 +372,52 @@ async function ensureTesterFullRun(target: TesterTarget): Promise<void> {
   }
   const generation = (_testerRunGenerations.get(key) ?? 0) + 1
   _testerRunGenerations.set(key, generation)
-  const history = await market.loadFullSeries(auth.accessToken, pane, targetStartMs)
-  if (_testerRunGenerations.get(key) !== generation || history === undefined) {
-    return
+  markTesterLoading(key, generation)
+  try {
+    const history = await market.loadFullSeries(auth.accessToken, pane, targetStartMs)
+    if (_testerRunGenerations.get(key) !== generation || history === undefined) {
+      return
+    }
+    const pineTimeframe = toPineTimeframe(pane.timeframe)
+    const barMs = timeframeMs(pane.timeframe)
+    if (pineTimeframe === undefined || barMs === undefined) {
+      return
+    }
+    const candles = closedRunCandles(history.candles, barMs, Date.now(), undefined)
+    if (candles.length === 0) {
+      return
+    }
+    const outcome = await pine.runDetached({
+      protocolVersion: PINE_PROTOCOL_VERSION,
+      source: study.source,
+      symbol: pane.symbolId,
+      timeframe: pineTimeframe,
+      candles,
+      inputs: { ...(study.inputs ?? {}) },
+      ...(study.testerProperties !== undefined
+        ? { properties: toPropertyOverrideRecord(study.testerProperties) }
+        : {}),
+    })
+    if (_testerRunGenerations.get(key) !== generation || !outcome.ok) {
+      return
+    }
+    const next = new Map(_testerFullRuns.value)
+    next.set(key, { signature, result: outcome.value, candles, history })
+    _testerFullRuns.value = next
+    // The tester run has finished and its result is stored: count it
+    // with the trade count bucketed, so the event shows backtests are
+    // producing trades without recording anything about the strategy.
+    trackAnalyticsEvent(ANALYTICS_EVENT.backtestCompleted, {
+      trades: backtestTradesBucket(outcome.value.trades.length),
+    })
+    // The same completion is the guest modal's trigger: a finished run
+    // with a stored result is a real backtest, so the count lives here
+    // and nowhere else (not on the analytics call, which can be blocked
+    // without the run being any less finished).
+    guestSignupModal.noteBacktestCompleted(auth.isAuthenticated)
+  } finally {
+    clearTesterLoading(key, generation)
   }
-  const pineTimeframe = toPineTimeframe(pane.timeframe)
-  const barMs = timeframeMs(pane.timeframe)
-  if (pineTimeframe === undefined || barMs === undefined) {
-    return
-  }
-  const candles = closedRunCandles(history.candles, barMs, Date.now(), undefined)
-  if (candles.length === 0) {
-    return
-  }
-  const outcome = await pine.runDetached({
-    protocolVersion: PINE_PROTOCOL_VERSION,
-    source: study.source,
-    symbol: pane.symbolId,
-    timeframe: pineTimeframe,
-    candles,
-    inputs: { ...(study.inputs ?? {}) },
-    ...(study.testerProperties !== undefined
-      ? { properties: toPropertyOverrideRecord(study.testerProperties) }
-      : {}),
-  })
-  if (_testerRunGenerations.get(key) !== generation || !outcome.ok) {
-    return
-  }
-  const next = new Map(_testerFullRuns.value)
-  next.set(key, { signature, result: outcome.value, candles, history })
-  _testerFullRuns.value = next
-  // The tester run has finished and its result is stored: count it
-  // with the trade count bucketed, so the event shows backtests are
-  // producing trades without recording anything about the strategy.
-  trackAnalyticsEvent(ANALYTICS_EVENT.backtestCompleted, {
-    trades: backtestTradesBucket(outcome.value.trades.length),
-  })
-  // The same completion is the guest modal's trigger: a finished run
-  // with a stored result is a real backtest, so the count lives here
-  // and nowhere else (not on the analytics call, which can be blocked
-  // without the run being any less finished).
-  guestSignupModal.noteBacktestCompleted(auth.isAuthenticated)
 }
 
 function backtestTradesBucket(trades: number): string {

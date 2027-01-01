@@ -10,6 +10,7 @@ import {
   PhInfo,
   PhListBullets,
   PhShuffle,
+  PhSpinner,
   PhSteps,
   PhX,
 } from '@phosphor-icons/vue'
@@ -131,6 +132,12 @@ interface Props {
    * full-history run is still loading (the chart run is on show).
    */
   coverage?: TesterCoverage | undefined
+  /**
+   * A full-history load (or the re-run it feeds) is in flight: the
+   * header shows a loading line, because the run on display is the
+   * previous one until the new run lands. Absent = nothing loading.
+   */
+  loading?: boolean | undefined
   /**
    * The strategy's script source, which the walk-forward mode runs
    * its candidates from. Absent = the entry cannot offer WFO (its
@@ -1700,6 +1707,20 @@ onUnmounted(destroyEquityChart)
         >
           {{ _customError }}
         </span>
+      </div>
+      <!-- While a range load (or the re-run it feeds) is in flight,
+           the numbers below are still the previous run's. The header
+           says so out loud: seconds of silence after a range pick
+           read as a dead button, which is exactly what a user
+           reported. -->
+      <div
+        v-if="props.loading"
+        class="flex items-center gap-1.5"
+        role="status"
+        data-testid="tester-loading"
+      >
+        <PhSpinner :size="12" class="animate-spin text-muted" aria-hidden="true" />
+        <p class="text-caption text-muted">{{ t('tester.loadingHistory') }}</p>
       </div>
       <!-- The measured span, stated from the run's own history load:
            the tester loads the full history for its range itself, so

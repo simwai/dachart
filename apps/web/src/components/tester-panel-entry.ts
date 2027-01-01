@@ -39,6 +39,13 @@ export interface TesterPanelEntry {
    * chart's run).
    */
   readonly coverage?: TesterCoverage | undefined
+  /**
+   * A full-history load or the re-run it feeds is in flight for
+   * this entry. The header states it, because the run on show is
+   * the previous one until the new run lands: a range pick that
+   * looks ignored for seconds reads as a dead product.
+   */
+  readonly loading?: boolean | undefined
   readonly standalone?: boolean
   /** The script source the walk-forward mode runs candidates from;
    * absent = the entry cannot offer WFO. */

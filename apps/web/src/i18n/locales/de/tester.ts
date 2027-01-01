@@ -49,6 +49,7 @@ export default {
     shortfall:
       'Die Quelle hat keine früheren Bars: Dieser Lauf startet am {from}, nach dem Beginn des gewählten Zeitraums.',
   },
+  loadingHistory: 'Historie wird geladen…',
   range: {
     help: 'Gezählt werden Trades nach ihrer Einstiegszeit. Die Strategie rechnet vorher trotzdem über die ganze Historie, damit die Indikatoren ihren Anlauf haben. Eine Position, die vor dem Zeitraum eröffnet wurde, zählt nicht mit.',
     menuLabel: 'Zeitraum',
@@ -345,6 +346,8 @@ export default {
     presetQuick: 'Schnelle Optimierung',
     presetWalkForward: 'Walk-Forward-Validierung',
     presetCustom: 'Benutzerdefiniert',
+    presetCaption: 'Voreinstellung',
+    presetApplied: 'Voreinstellung übernommen: {preset} ({validation} · {search})',
     validationLabel: 'Validierung',
     validationWalkForward: 'Walk-Forward',
     validationSingle: 'Einzelfenster',

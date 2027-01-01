@@ -213,6 +213,18 @@ const _budget = ref<number>(_initialAxes?.budget ?? WFO_DEFAULT_SEARCH_BUDGET)
 const _seed = ref<number>(_initialAxes?.seed ?? WFO_DEFAULT_SEARCH_SEED)
 const _preset = computed<WfoPreset>(() => presetForAxes(_validation.value, _search.value))
 
+/**
+ * The preset a tap last applied, held only until the axes are
+ * touched by hand. A preset tap changes no visible control near
+ * the tap itself (it flips two selects further down and renames
+ * the Start button below the fold), so without a line under the
+ * chips the tap reads as a dead button on a phone — a user
+ * reported exactly that. The notice names what was applied and
+ * carries its own Start button, so the next action sits where
+ * the tap happened.
+ */
+const _presetNotice = ref<WfoPreset | undefined>(undefined)
+
 function applyPreset(preset: WfoPreset): void {
   const axes = axesForPreset(preset)
   if (axes === undefined) {
@@ -220,6 +232,8 @@ function applyPreset(preset: WfoPreset): void {
   }
   _validation.value = axes.validation
   _search.value = axes.search
+  _presetNotice.value = preset
+  trackAnalyticsEvent(ANALYTICS_EVENT.wfoPresetApplied, { preset })
 }
 
 function validationLabel(validation: WfoValidation): string {
@@ -1714,6 +1728,7 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
 
         <fieldset class="flex flex-col gap-2">
           <legend class="text-[12px] font-semibold">{{ t('tester.wfo.axesTitle') }}</legend>
+          <span class="text-[11px] text-muted">{{ t('tester.wfo.presetCaption') }}</span>
           <div class="flex flex-wrap gap-1" data-testid="wfo-presets">
             <button
               type="button"
@@ -1753,6 +1768,40 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
               {{ t('tester.wfo.presetCustom') }}
             </span>
           </div>
+          <!-- The tap receipt: what the preset set, and the run it
+               is started with, in the same place the tap happened.
+               The panel's Start button renames itself further down
+               the form; on a phone that change is off-screen, so
+               this line and its button are the feedback. -->
+          <div
+            v-if="_presetNotice !== undefined"
+            class="flex flex-wrap items-center gap-2"
+            data-testid="wfo-preset-notice"
+          >
+            <span class="text-[12px] text-fg">
+              {{
+                t('tester.wfo.presetApplied', {
+                  preset: presetLabel(_presetNotice),
+                  validation: validationLabel(_validation),
+                  search: searchLabel(_search),
+                })
+              }}
+            </span>
+            <button
+              type="button"
+              class="flex min-h-8 items-center gap-1 rounded border border-accent px-3 py-1 text-[12px] text-fg outline-none focus:border-accent disabled:opacity-40"
+              data-testid="wfo-preset-start"
+              :disabled="_draftErrors.length > 0"
+              @click="startRun"
+            >
+              <PhPlay :size="14" aria-hidden="true" />
+              <span>{{
+                _validation === 'single-window'
+                  ? t('tester.wfo.startButtonSingle')
+                  : t('tester.wfo.startButton')
+              }}</span>
+            </button>
+          </div>
           <div class="flex flex-wrap items-center gap-2">
             <label class="flex items-center gap-1 text-[12px] text-muted">
               {{ t('tester.wfo.validationLabel') }}
@@ -1765,6 +1814,7 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
                 v-model="_validation"
                 class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
                 data-testid="wfo-validation"
+                @change="_presetNotice = undefined"
               >
                 <option value="walk-forward">{{ t('tester.wfo.validationWalkForward') }}</option>
                 <option value="single-window">{{ t('tester.wfo.validationSingle') }}</option>
@@ -1781,6 +1831,7 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
                 v-model="_search"
                 class="h-8 rounded-md border border-border bg-surface-muted px-1.5 text-[13px] text-fg"
                 data-testid="wfo-search"
+                @change="_presetNotice = undefined"
               >
                 <option value="bayesian">{{ t('tester.wfo.searchBayesian') }}</option>
                 <option value="grid">{{ t('tester.wfo.searchGrid') }}</option>

@@ -47,6 +47,7 @@ export default {
     shortfall:
       'The source has no earlier bars: this run starts {from}, after the selected range begins.',
   },
+  loadingHistory: 'Loading history…',
   range: {
     help: 'Trades are counted by entry time. The strategy still calculates over the full history before the range, so indicators keep their warm-up; a position opened before the range is not counted.',
     menuLabel: 'Time range',
@@ -341,6 +342,8 @@ export default {
     presetQuick: 'Quick optimisation',
     presetWalkForward: 'Walk-forward validation',
     presetCustom: 'Custom',
+    presetCaption: 'Preset',
+    presetApplied: 'Preset applied: {preset} ({validation} · {search})',
     validationLabel: 'Validation',
     validationWalkForward: 'Walk-forward',
     validationSingle: 'Single window',

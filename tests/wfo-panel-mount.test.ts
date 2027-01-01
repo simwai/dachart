@@ -70,3 +70,30 @@ describe('WFO setup lands on the new-run form (2027-01-01)', () => {
     expect(PANEL).toContain(`@click="_setupTab = 'new'"`)
   })
 })
+
+// Kazewawa (r/microsaas, 2027-01-01) tapped "Quick optimisation"
+// several times and reported it broken: the chip only flipped two
+// selects and renamed the Start button below the fold, so on a
+// phone the tap was invisible. The contract now: the chips carry a
+// caption, and a tap leaves a receipt under the chips naming what
+// was applied, with its own Start button at the tap's location.
+describe('WFO preset tap leaves visible feedback (kazewawa fix, 2027-01-01)', () => {
+  it('captions the preset chips as a preset group', () => {
+    expect(PANEL).toContain("t('tester.wfo.presetCaption')")
+  })
+
+  it('records the applied preset and counts the tap', () => {
+    expect(PANEL).toContain('_presetNotice.value = preset')
+    expect(PANEL).toContain('ANALYTICS_EVENT.wfoPresetApplied')
+  })
+
+  it('renders the receipt under the chips with its own start button', () => {
+    expect(PANEL).toContain('data-testid="wfo-preset-notice"')
+    expect(PANEL).toContain("t('tester.wfo.presetApplied'")
+    expect(PANEL).toContain('data-testid="wfo-preset-start"')
+  })
+
+  it('clears the receipt when an axis is changed by hand', () => {
+    expect(PANEL).toContain('@change="_presetNotice = undefined"')
+  })
+})
