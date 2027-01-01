@@ -301,16 +301,19 @@ b2 = plot(activeDn ? trnd_dn : na, "Bearish Trend", color = red, style = plot.st
 fill(mid, b1, midp, trnd_up, color.new(chart.bg_color, 70), color.new(green, 70), "Bullish Fill")
 fill(mid, b2, trnd_dn, midp, color.new(red, 70), color.new(chart.bg_color, 70), "Bearish Fill")
 
-plotchar(channelBreakConfirmed ? math.min(low, low[1], low[2]) : na, "Bullish Breakout", "▲", location.absolute, green, size = size.tiny)
-plotchar(channelBreakDnConfirmed ? math.max(high, high[1], high[2]) : na, "Bearish Breakout", "▼", location.absolute, red, size = size.tiny)
-
-// ========================= Alerts =========================
 // DaChart edition: every alert and breakout marker hangs on a confirmed-bar
-// copy of its signal, so nothing fires on a still-forming candle.
+// copy of its signal, so nothing fires on a still-forming candle. The copies
+// are declared here, above the plotchar calls that read them: Pine requires a
+// variable to be declared before its first use.
 bool confirmedBar = barstate.isconfirmed
 bool newChannelConfirmed = newChannel and confirmedBar
 bool channelBreakConfirmed = channelBreak and confirmedBar
 bool channelBreakDnConfirmed = channelBreak_ and confirmedBar
+
+plotchar(channelBreakConfirmed ? math.min(low, low[1], low[2]) : na, "Bullish Breakout", "▲", location.absolute, green, size = size.tiny)
+plotchar(channelBreakDnConfirmed ? math.max(high, high[1], high[2]) : na, "Bearish Breakout", "▼", location.absolute, red, size = size.tiny)
+
+// ========================= Alerts =========================
 alertcondition(newChannelConfirmed, "Channel Formed", "A new channel has formed.")
 alertcondition(channelBreakConfirmed, "Bullish Channel Break", "Price broke above the channel.")
 alertcondition(channelBreakDnConfirmed, "Bearish Channel Break", "Price broke below the channel.")
