@@ -93,4 +93,49 @@ describe('buildFolds (expanding, calendar boundaries)', () => {
       neededMonths: 6,
     })
   })
+
+  // Regression for the 2027-01-01 optimiser freeze: the fold counts
+  // used to come from two full filter scans per fold, which over the
+  // tester's full-history window (10,881 bars, monthly cadence) meant
+  // ~1.2M visits through the app's reactive proxy array and seconds
+  // of blocked main thread. The counts now come from index math over
+  // the ascending series; this test pins the counts to the scan
+  // semantics on a full-history-sized, irregular series (weekend
+  // gaps and a duplicated timestamp included), so the fast path can
+  // never quietly drift from the measured one.
+  it('counts a full-history-sized irregular series exactly as the scan did', () => {
+    const fourHoursMs = 4 * 3_600_000
+    const startMs = Date.UTC(2022, 0, 14)
+    const candles: PineCandle[] = []
+    for (let i = 0; i < 10_881; i += 1) {
+      // Skip every 97th bar (a gap) and duplicate every 211th bar's
+      // timestamp (an exchange re-send), so the series is ascending
+      // but not uniform.
+      if (i % 97 === 96) {
+        continue
+      }
+      const time = startMs + i * fourHoursMs
+      const close = 100 + (i % 50)
+      candles.push({ time, open: close, high: close, low: close, close, volume: 1 })
+      if (i % 211 === 210) {
+        candles.push({ time, open: close, high: close, low: close, close, volume: 1 })
+      }
+    }
+    const built = buildFolds(candles, 'month', 6)
+    expect(built.status).toBe('ok')
+    if (built.status !== 'ok') {
+      return
+    }
+    expect(built.folds.length).toBeGreaterThan(40)
+    const w0 = candles[0]?.time ?? 0
+    for (const fold of built.folds) {
+      const train = candles.filter((c) => c.time >= w0 && c.time < fold.boundaryMs)
+      const oos = candles.filter(
+        (c) => c.time >= fold.boundaryMs && c.time < fold.oosEndExclusiveMs,
+      )
+      expect(fold.trainBarCount).toBe(train.length)
+      expect(fold.oosBarCount).toBe(oos.length)
+      expect(fold.oosLastBarMs).toBe(oos[oos.length - 1]?.time)
+    }
+  })
 })

@@ -325,6 +325,29 @@ export function buildFolds(
   for (let b = firstBoundary; b <= w1; b = nextCadenceBoundary(b, cadence)) {
     boundaries.push(b)
   }
+  // Fold membership is index math, not per-fold scans. The series is
+  // ascending in time (the window logic above already reads it that
+  // way), so a boundary's bar count is the distance between two
+  // lower-bound searches. The scan version this replaces filtered the
+  // whole series twice per fold — O(folds x candles) visits, and in
+  // the app every visit crosses Vue's reactive proxy traps on the
+  // candle array, which froze the optimiser panel for seconds on a
+  // phone over the full-history window (2027-01-01). The folds only
+  // ever carried counts and the last OOS bar's time, never the bars
+  // themselves, so the counts are all that is computed here.
+  const firstIndexAtOrAfter = (ms: number): number => {
+    let lo = 0
+    let hi = candles.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if ((candles[mid] as PineCandle).time < ms) {
+        lo = mid + 1
+      } else {
+        hi = mid
+      }
+    }
+    return lo
+  }
   const folds: WfoFold[] = []
   let droppedTail = false
   let effectiveEndMs = w1
@@ -338,11 +361,10 @@ export function buildFolds(
       effectiveEndMs = boundary - 1
       continue
     }
-    const trainBars = candles.filter((candle) => candle.time >= w0 && candle.time < boundary)
-    const oosBars = candles.filter(
-      (candle) => candle.time >= boundary && candle.time < oosEndExclusive,
-    )
-    if (oosBars.length === 0) {
+    const trainEnd = firstIndexAtOrAfter(boundary)
+    const oosEnd = firstIndexAtOrAfter(oosEndExclusive)
+    const oosBarCount = oosEnd - trainEnd
+    if (oosBarCount === 0) {
       continue
     }
     const nominalEnd = nextCadenceBoundary(boundary, cadence)
@@ -352,9 +374,9 @@ export function buildFolds(
       trainStartMs: w0,
       boundaryMs: boundary,
       oosEndExclusiveMs: oosEndExclusive,
-      oosLastBarMs: oosBars[oosBars.length - 1]?.time ?? boundary,
-      trainBarCount: trainBars.length,
-      oosBarCount: oosBars.length,
+      oosLastBarMs: candles[oosEnd - 1]?.time ?? boundary,
+      trainBarCount: trainEnd,
+      oosBarCount,
       partial,
     })
   }
