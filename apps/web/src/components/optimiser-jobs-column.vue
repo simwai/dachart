@@ -50,6 +50,32 @@ function progressPct(entry: WfoJobEntry): number {
   }
   return Math.min(100, Math.round((progress.candidatesCompleted / progress.candidatesTotal) * 100))
 }
+
+/** The running fold's trial readout, "Trial X of Y", from the
+ * progress sidecar: the total is the fold search's own plan (a
+ * grid's candidate count, a sampler's budget), so a sidecar
+ * without one — written before the readout existed, or between
+ * folds — shows the bare count or nothing, never an invented
+ * fraction. */
+function trialLabel(entry: WfoJobEntry): string | undefined {
+  const done = entry.progress?.foldTrials
+  if (done === null || done === undefined) {
+    return undefined
+  }
+  const total = entry.progress?.foldTrialsTotal
+  return total === null || total === undefined
+    ? t('tester.wfo.trialOnly', { done })
+    : t('tester.wfo.trialOfTotal', { done, total })
+}
+
+function trialPct(entry: WfoJobEntry): number | undefined {
+  const done = entry.progress?.foldTrials
+  const total = entry.progress?.foldTrialsTotal
+  if (done === null || done === undefined || total === null || total === undefined || total <= 0) {
+    return undefined
+  }
+  return Math.min(100, Math.round((done / total) * 100))
+}
 </script>
 
 <template>
@@ -73,12 +99,24 @@ function progressPct(entry: WfoJobEntry): number {
         {{ progressPct(entry) }}% · {{ entry.progress?.candidatesCompleted ?? 0 }}/{{
           entry.progress?.candidatesTotal ?? 0
         }}
+        <template v-if="trialLabel(entry) !== undefined"> · {{ trialLabel(entry) }} </template>
         <template
           v-if="entry.progress?.bestScore !== undefined && entry.progress?.bestScore !== null"
         >
           · {{ t('tester.wfo.jobBest', { best: entry.progress.bestScore }) }}
         </template>
       </span>
+      <div
+        v-if="trialPct(entry) !== undefined"
+        class="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
+        role="progressbar"
+        :aria-valuemin="0"
+        :aria-valuemax="100"
+        :aria-valuenow="trialPct(entry)"
+        data-testid="optimiser-job-trial-bar"
+      >
+        <div class="h-full rounded-full bg-accent" :style="{ width: `${trialPct(entry) ?? 0}%` }" />
+      </div>
       <div class="flex flex-wrap gap-1">
         <button
           v-if="entry.job.status !== 'cancelled'"

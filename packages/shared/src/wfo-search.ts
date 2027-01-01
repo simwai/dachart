@@ -49,6 +49,10 @@ class GridSearcher implements WfoSearcher {
     return this.evaluated
   }
 
+  get plannedTrials(): number {
+    return this.candidates.length
+  }
+
   next(): WfoCandidate | undefined {
     const candidate = this.candidates[this.cursor]
     if (candidate === undefined) {
@@ -76,6 +80,10 @@ class RandomSearcher implements WfoSearcher {
 
   get evaluatedCount(): number {
     return this.evaluated
+  }
+
+  get plannedTrials(): number {
+    return this.budget
   }
 
   next(): WfoCandidate | undefined {
@@ -115,6 +123,10 @@ class BayesianSearcher implements WfoSearcher {
 
   get evaluatedCount(): number {
     return this.evaluated
+  }
+
+  get plannedTrials(): number {
+    return this.budget
   }
 
   next(): WfoCandidate | undefined {

@@ -906,6 +906,8 @@ export const wfoJobProgressSchema = z.object({
   candidatesCompleted: z.number(),
   candidatesTotal: z.number(),
   bestScore: z.number().nullable(),
+  foldTrials: z.number().nullable().optional(),
+  foldTrialsTotal: z.number().nullable().optional(),
   checkpoint: wfoJobCheckpointSchema,
 })
 

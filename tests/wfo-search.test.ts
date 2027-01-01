@@ -226,6 +226,38 @@ describe('exhaustive fallback', () => {
   })
 })
 
+describe('planned trial totals', () => {
+  it('plans the budget for a sampler whose space exceeds it', () => {
+    const space = numericSpace([1, 2, 3, 4, 5], [4, 5, 6, 7, 8])
+    for (const kind of ['bayesian', 'random'] as const) {
+      const searcher = createWfoSearcher({ kind, space, budget: 7, seed: 42 })
+      expect(searcher.exhaustive).toBe(false)
+      expect(searcher.plannedTrials).toBe(7)
+    }
+  })
+
+  it('plans the space size when the space fits the budget and is enumerated whole', () => {
+    const space = numericSpace([1, 2, 3], [4, 5, 6])
+    for (const kind of ['bayesian', 'random', 'grid'] as const) {
+      const searcher = createWfoSearcher({ kind, space, budget: 60, seed: 42 })
+      expect(searcher.plannedTrials).toBe(9)
+    }
+  })
+
+  it('plans the effective size under exclusions, not the raw combination count', () => {
+    const space: WfoSearchSpace = {
+      dimensions: [
+        { inputId: 'fast', kind: 'int', values: [9, 21] },
+        { inputId: 'slow', kind: 'int', values: [21, 34] },
+      ],
+      baseInputs: { fast: 9, slow: 21 },
+      exclusions: [{ inputId: 'fast', op: 'gte', otherInputId: 'slow' }],
+    }
+    const searcher = createWfoSearcher({ kind: 'grid', space, budget: 60, seed: 42 })
+    expect(searcher.plannedTrials).toBe(3)
+  })
+})
+
 describe('axes and presets', () => {
   it('maps presets to axes and back', () => {
     expect(presetForAxes('single-window', 'bayesian')).toBe('quick')

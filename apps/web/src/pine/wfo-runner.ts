@@ -254,6 +254,7 @@ async function evaluateFold(
     trials: number,
     best: number | undefined,
     bestClosedTrades: number | undefined,
+    trialsTotal: number | undefined,
   ) => void,
   resumeScored: readonly WfoScoredCandidate[] = [],
   onScored: (entry: WfoScoredCandidate) => void = () => {},
@@ -296,6 +297,22 @@ async function evaluateFold(
     // outcome is a property of the scored set, not of timing.
     const BATCH = 16
     let paused = false
+    // The trial readout for a grid fold: the scored count moves
+    // one batch at a time (the trials inside a batch land
+    // together), measured against the whole enumerated space.
+    // The best is tracked across the resumed entries and every
+    // batch, the way record() tracks it for a sampled search.
+    let gridBest: number | undefined
+    let gridBestClosedTrades: number | undefined
+    const noteGridEntry = (entry: WfoScoredCandidate): void => {
+      if (entry.score !== undefined && (gridBest === undefined || entry.score > gridBest)) {
+        gridBest = entry.score
+        gridBestClosedTrades = entry.closedTrades
+      }
+    }
+    for (const entry of resumeScored) {
+      noteGridEntry(entry)
+    }
     for (let start = 0; start < missing.length; start += BATCH) {
       if (start > 0 && pauseRequested()) {
         paused = true
@@ -306,10 +323,12 @@ async function evaluateFold(
           hooks?.onTrialStart?.(foldIndex, candidate)
           const entry = await runCandidate(candidate)
           scored.push(entry)
+          noteGridEntry(entry)
           onScored(entry)
           hooks?.onCandidateScored?.(foldIndex, entry)
         }),
       )
+      noteTrial(scored.length, gridBest, gridBestClosedTrades, candidates.length)
     }
     // The curve reads in enumeration order, not completion order:
     // convergence is a property of the proposal sequence, and the
@@ -332,6 +351,10 @@ async function evaluateFold(
     budget: axes.budget,
     seed: foldSeed(axes.seed, foldIndex),
   })
+  // The fold's trial total, read off the searcher itself: the
+  // budget for a sampler, the space size when the search fell
+  // back to enumerating it whole.
+  const trialsTotal = searcher.plannedTrials
   // Replay before any new proposal: record() rebuilds the scored
   // list, the curve and the best in stored order while observe()
   // rebuilds the searcher's conditioned state.
@@ -356,7 +379,7 @@ async function evaluateFold(
     }
     record(stored)
     searcher.observe(stored.candidate, stored.score, stored.closedTrades)
-    noteTrial(scored.length, best, bestClosedTrades)
+    noteTrial(scored.length, best, bestClosedTrades, trialsTotal)
   }
   let aborted = false
   let paused = false
@@ -385,7 +408,7 @@ async function evaluateFold(
     }
     record(entry)
     searcher.observe(candidate, entry.score, entry.closedTrades)
-    noteTrial(scored.length, best, bestClosedTrades)
+    noteTrial(scored.length, best, bestClosedTrades, trialsTotal)
     onScored(entry)
     hooks?.onCandidateScored?.(foldIndex, entry)
   }
@@ -434,6 +457,7 @@ export async function runWalkForward(
     foldTrials?: number,
     bestScore?: number,
     bestClosedTrades?: number,
+    foldTrialsTotal?: number,
   ): void => {
     const elapsedMs = elapsedBaseMs + (Date.now() - startedAt)
     onProgress({
@@ -449,6 +473,7 @@ export async function runWalkForward(
           ? Math.round((probeMs * totalEvaluations) / Math.max(1, ctx.poolSize))
           : undefined,
       foldTrials,
+      foldTrialsTotal,
       bestScore,
       bestClosedTrades,
     })
@@ -635,7 +660,7 @@ export async function runWalkForward(
         () => {
           evaluationsDone += 1
         },
-        (trials, best, bestClosedTrades) => {
+        (trials, best, bestClosedTrades, trialsTotal) => {
           report(
             'fold',
             foldRecords.length,
@@ -644,6 +669,7 @@ export async function runWalkForward(
             trials,
             best,
             bestClosedTrades,
+            trialsTotal,
           )
         },
         foldScored,
@@ -869,6 +895,7 @@ export async function runSingleWindow(
     foldTrials?: number,
     bestScore?: number,
     bestClosedTrades?: number,
+    foldTrialsTotal?: number,
   ): void => {
     const elapsedMs = elapsedBaseMs + (Date.now() - startedAt)
     onProgress({
@@ -884,6 +911,7 @@ export async function runSingleWindow(
           ? Math.round((probeMs * totalEvaluations) / Math.max(1, ctx.poolSize))
           : undefined,
       foldTrials,
+      foldTrialsTotal,
       bestScore,
       bestClosedTrades,
     })
@@ -975,8 +1003,8 @@ export async function runSingleWindow(
       () => {
         evaluationsDone += 1
       },
-      (trials, best, bestClosedTrades) => {
-        report('fold', evaluationsDone, probeMs, trials, best, bestClosedTrades)
+      (trials, best, bestClosedTrades, trialsTotal) => {
+        report('fold', evaluationsDone, probeMs, trials, best, bestClosedTrades, trialsTotal)
       },
       foldScored,
       (entry) => {

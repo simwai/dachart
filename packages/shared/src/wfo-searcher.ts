@@ -13,6 +13,12 @@ export interface WfoSearcher {
    * enumerating it whole: the run's honest label is grid. */
   readonly exhaustive: boolean
   readonly evaluatedCount: number
+  /** Trials this search runs if it goes the distance: the
+   * enumerated space's size for a grid, the configured budget
+   * for a sampler. A sampler can still end early when its space
+   * runs out first — the count is the plan the progress readout
+   * measures against, not a promise. */
+  readonly plannedTrials: number
   next(): WfoCandidate | undefined
   observe(candidate: WfoCandidate, score: number | undefined, closedTrades: number): void
 }

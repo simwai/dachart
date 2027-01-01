@@ -18,5 +18,12 @@ export interface WfoJobProgress {
   readonly candidatesCompleted: number
   readonly candidatesTotal: number
   readonly bestScore: number | null
+  /** The running fold's trial position at checkpoint time: trials
+   * scored in the fold and the fold search's planned total (null
+   * when the checkpoint carried no trial readout). Optional
+   * because sidecars written before the trial readout existed
+   * carry neither field and must still validate. */
+  readonly foldTrials?: number | null
+  readonly foldTrialsTotal?: number | null
   readonly checkpoint: WfoJobCheckpoint
 }

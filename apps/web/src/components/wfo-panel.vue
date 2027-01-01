@@ -571,6 +571,21 @@ const _progressPercent = computed(() => {
   }
   return Math.min(100, Math.round((progress.foldsCompleted / progress.foldsTotal) * 100))
 })
+/** The running fold's trial position as a bar fraction: trials
+ * done over the fold search's planned total. Zero whenever the
+ * total is unknown — the bar only renders beside a known one. */
+const _trialPercent = computed(() => {
+  const progress = _progress.value
+  if (
+    progress === undefined ||
+    progress.foldTrials === undefined ||
+    progress.foldTrialsTotal === undefined ||
+    progress.foldTrialsTotal <= 0
+  ) {
+    return 0
+  }
+  return Math.min(100, Math.round((progress.foldTrials / progress.foldTrialsTotal) * 100))
+})
 const _record = ref<WfoRunRecord | undefined>(undefined)
 const _runError = ref<string | undefined>(undefined)
 /** A plain-language outcome line for the setup view (a cancel
@@ -817,6 +832,8 @@ async function executeJob(
           candidatesCompleted: lastProgress?.candidatesCompleted ?? checkpoint.evaluationsDone,
           candidatesTotal: lastProgress?.candidatesTotal ?? 0,
           bestScore: lastProgress?.bestScore ?? null,
+          foldTrials: lastProgress?.foldTrials ?? null,
+          foldTrialsTotal: lastProgress?.foldTrialsTotal ?? null,
           checkpoint,
         }
         writeChain = writeChain.then(() => saveWfoJobProgress(entry))
@@ -1313,6 +1330,25 @@ function jobStatusLabel(entry: WfoJobEntry): string {
 function jobBestLabel(entry: WfoJobEntry): string {
   const best = entry.progress?.bestScore
   return best === null || best === undefined ? t('tester.wfo.notAvailable') : format(best, 1)
+}
+
+/** The trial readout, "Trial X of Y": the total only ever comes
+ * from the search itself (a grid's candidate count, a sampler's
+ * budget), so a position without a known total reads as the
+ * bare count — never as a fraction of an invented one. */
+function trialLabel(done: number, total: number | undefined): string {
+  return total === undefined
+    ? t('tester.wfo.trialOnly', { done })
+    : t('tester.wfo.trialOfTotal', { done, total })
+}
+
+function jobTrialLabel(entry: WfoJobEntry): string | undefined {
+  const done = entry.progress?.foldTrials
+  if (done === null || done === undefined) {
+    return undefined
+  }
+  const total = entry.progress?.foldTrialsTotal
+  return trialLabel(done, total === null ? undefined : total)
 }
 
 async function attachFunding(record: WfoRunRecord): Promise<WfoRunRecord> {
@@ -2178,6 +2214,9 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
                   candidates: entry.progress?.candidatesCompleted ?? 0,
                 })
               }}
+              <template v-if="jobTrialLabel(entry) !== undefined">
+                · {{ jobTrialLabel(entry) }}
+              </template>
               ·
               {{ t('tester.wfo.jobBest', { best: jobBestLabel(entry) }) }}
               ·
@@ -2339,9 +2378,10 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
         class="text-[12px] text-muted"
         data-testid="wfo-progress-search"
       >
+        {{ trialLabel(_progress.foldTrials, _progress.foldTrialsTotal) }}
+        ·
         {{
-          t('tester.wfo.progressBest', {
-            trials: _progress.foldTrials,
+          t('tester.wfo.jobBest', {
             best:
               _progress.bestScore === undefined
                 ? t('tester.wfo.notAvailable')
@@ -2352,6 +2392,20 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
           · {{ t('tester.wfo.progressBestTrades', { count: _progress.bestClosedTrades }) }}
         </template>
       </p>
+      <!-- The trial bar: the fold bar below measures the whole
+           run, this one measures the search the user is watching
+           right now — trial done of the fold's planned total. -->
+      <div
+        v-if="_progress?.foldTrialsTotal !== undefined"
+        class="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
+        role="progressbar"
+        :aria-valuemin="0"
+        :aria-valuemax="100"
+        :aria-valuenow="_trialPercent"
+        data-testid="wfo-progress-trial-bar"
+      >
+        <div class="h-full rounded-full bg-accent" :style="{ width: `${_trialPercent}%` }" />
+      </div>
       <!-- A bar, not only the sentence: job state has to read at a
            glance on the phone, including right after the sheet was
            re-opened mid-run. -->

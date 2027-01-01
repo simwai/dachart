@@ -359,7 +359,8 @@ export default {
     hardStopBudget:
       'Too many evaluations: {evaluations} (limit {limit}). Lower the per-fold budget before starting.',
     startButtonSingle: 'Start optimisation',
-    progressBest: 'Current fold: {trials} trials · best {best}',
+    trialOfTotal: 'Trial {done} of {total}',
+    trialOnly: 'Trial {done}',
     progressBestTrades: 'from {count} closed trades',
     candidateLabel: 'Candidate — searched, not validated',
     candidateNote:
