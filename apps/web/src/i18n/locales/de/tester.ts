@@ -256,6 +256,10 @@ export default {
     returnPct: 'Rendite',
     cumulativePnl: 'Kum. P&L',
     duration: 'Dauer',
+    mae: 'MAE',
+    mfe: 'MFE',
+    excursionNote:
+      'MAE und MFE werden aus den Kerzen zwischen Einstiegs- und Ausstiegs-Bar eines Trades gelesen: MAE ist, wie weit er im schlechtesten Moment gegen dich lief, MFE, wie weit er im besten Moment für dich lief, jeweils in Geld und als Prozent des beim Einstieg gebundenen Kapitals. Sie zeigen die Extreme dieser Bars, keine Tick-Preise.',
     funding: 'Funding',
     showingLast: 'Anzeige der letzten {max} von {total} Trades.',
     noTrades: 'Keine geschlossenen Trades auf diesen Kerzen.',

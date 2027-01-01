@@ -252,6 +252,10 @@ export default {
     returnPct: 'Return',
     cumulativePnl: 'Cum. P&L',
     duration: 'Duration',
+    mae: 'MAE',
+    mfe: 'MFE',
+    excursionNote:
+      "MAE and MFE are read from the candles between a trade's entry and exit bars: MAE is how far it ran against you at its worst, MFE how far it ran in your favour at its best, each in money and as a percent of the money tied up at entry. They show the extremes of those bars, not tick-by-tick prices.",
     funding: 'Funding',
     showingLast: 'Showing the last {max} of {total} trades.',
     noTrades: 'No closed trades on these bars.',

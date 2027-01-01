@@ -37,6 +37,7 @@ import { type WfoApplyRequest } from '../pine/wfo-apply'
 import { computeStrategyMetrics } from '@dachart/shared/strategy-metrics-helpers.js'
 import { type StrategySideMetrics } from '@dachart/shared/strategy-side-metrics.js'
 import { openPositionPnl } from '@dachart/shared/open-position-pnl.js'
+import { computeTradeExcursions } from '@dachart/shared/trade-excursions.js'
 import {
   isTesterPropertyKey,
   propertyByKey,
@@ -258,6 +259,29 @@ const _cumulativePnl = computed(() => {
   }
   return totals
 })
+
+// Each shown trade's excursion (MAE/MFE), read from the run's own
+// candles between its entry and exit bars. The bar indices were
+// recorded against the full series, so the full series is the
+// lookup base even when a range window is selected — the filter
+// keeps the trades whole, entry and exit together.
+const _excursions = computed(() => computeTradeExcursions(_shownTrades.value, props.candles))
+
+// One excursion figure the way the metrics grid pairs its
+// absolutes: the money value with its percent in parens.
+function excursionDisplay(value: number, percent: number | undefined): string {
+  return percent === undefined ? format(value) : `${format(value)} (${pct(percent)})`
+}
+
+function tradeMaeDisplay(trade: PineTradeView): string {
+  const excursion = _excursions.value.get(trade)
+  return excursion === undefined ? '—' : excursionDisplay(excursion.mae, excursion.maePct)
+}
+
+function tradeMfeDisplay(trade: PineTradeView): string {
+  const excursion = _excursions.value.get(trade)
+  return excursion === undefined ? '—' : excursionDisplay(excursion.mfe, excursion.mfePct)
+}
 
 // A trade's own return: its P&L against the money it tied up at
 // entry (TradingView's per-trade Return definition).
@@ -1727,6 +1751,12 @@ onUnmounted(destroyEquityChart)
                   <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.returnPct') }}</th>
                   <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.cumulativePnl') }}</th>
                   <th class="py-0.5 pr-2 font-medium">{{ t('tester.trades.duration') }}</th>
+                  <th class="py-0.5 pr-2 font-medium" :title="t('tester.trades.excursionNote')">
+                    {{ t('tester.trades.mae') }}
+                  </th>
+                  <th class="py-0.5 pr-2 font-medium" :title="t('tester.trades.excursionNote')">
+                    {{ t('tester.trades.mfe') }}
+                  </th>
                   <th v-if="props.symbolId !== undefined" class="py-0.5 font-medium">
                     {{ t('tester.trades.funding') }}
                   </th>
@@ -1781,6 +1811,18 @@ onUnmounted(destroyEquityChart)
                   </td>
                   <td class="numeric py-0.5 pr-2">{{ tradeDuration(trade) }}</td>
                   <td
+                    class="numeric py-0.5 pr-2"
+                    :class="(_excursions.get(trade)?.mae ?? 0) < 0 ? 'text-short' : undefined"
+                  >
+                    {{ tradeMaeDisplay(trade) }}
+                  </td>
+                  <td
+                    class="numeric py-0.5 pr-2"
+                    :class="(_excursions.get(trade)?.mfe ?? 0) > 0 ? 'text-long' : undefined"
+                  >
+                    {{ tradeMfeDisplay(trade) }}
+                  </td>
+                  <td
                     v-if="props.symbolId !== undefined"
                     class="numeric py-0.5"
                     :class="tradeFundingClass(trade)"
@@ -1793,6 +1835,9 @@ onUnmounted(destroyEquityChart)
           </div>
           <p v-if="_trades.length > MAX_TRADE_ROWS" class="pt-1 text-caption text-muted">
             {{ t('tester.trades.showingLast', { max: MAX_TRADE_ROWS, total: _trades.length }) }}
+          </p>
+          <p v-if="_trades.length > 0" class="pt-1 text-caption text-muted">
+            {{ t('tester.trades.excursionNote') }}
           </p>
           <p v-if="_trades.length === 0" class="text-label text-muted">
             {{ t('tester.trades.noTrades') }}
