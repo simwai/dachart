@@ -103,6 +103,7 @@ import {
   listWfoJobs,
   listWfoResults,
   loadWfoResult,
+  onWfoJobsChanged,
   saveWfoJob,
 } from '../pine/wfo-store'
 import { useAuthStore } from '../stores/auth-store'
@@ -661,6 +662,38 @@ const _bestSoFar = alias(() => _session.value.bestSoFar)
 const _liveTrials = alias(() => _session.value.liveTrials)
 const _stored = ref<readonly WfoRunRecord[]>([])
 const _jobs = ref<readonly WfoJobEntry[]>([])
+
+/** The job list is a snapshot of the durable store, and the
+ * store is written by more than the bound session: a run started
+ * here, a checkpoint of a job executing in another strategy's
+ * session, a pause marked from a list row. The snapshot is
+ * re-read whenever the store reports a write (debounced — a
+ * running job rewrites its progress sidecar at every checkpoint,
+ * and the list needs the fresh numbers, not a re-read per
+ * checkpoint) and whenever the panel's instance changes. Without
+ * this the list only ever showed what the store held at mount
+ * time: a second job started on another strategy ran invisibly
+ * while the overview kept showing the first job (Simon,
+ * 2027-01-02). */
+let _panelUnmounted = false
+async function reloadJobs(): Promise<void> {
+  const jobs = await listWfoJobs()
+  if (!_panelUnmounted) {
+    _jobs.value = jobs
+  }
+}
+
+let _jobsReloadTimer: number | undefined
+let _unsubscribeJobs: (() => void) | undefined
+function scheduleJobsReload(): void {
+  if (_jobsReloadTimer !== undefined) {
+    return
+  }
+  _jobsReloadTimer = window.setTimeout(() => {
+    _jobsReloadTimer = undefined
+    void reloadJobs()
+  }, 1500)
+}
 /** The job the bound session is executing right now, if any. A
  * job that exists only in the store (the page reloaded, the
  * panel was closed) is dormant: listed, resumable, never
@@ -1427,11 +1460,17 @@ watch(_instanceKey, (key) => {
   }
   _session.value = session
   seedBoundSession(session)
+  // The list snapshot predates the switch by construction (the
+  // panel is reused, nothing remounts), so the switch re-reads
+  // it outright — the store may hold jobs this panel has never
+  // loaded, started under the strategy just left.
+  void reloadJobs()
 })
 
 onMounted(async () => {
   _stored.value = await listWfoResults()
   _jobs.value = await listWfoJobs()
+  _unsubscribeJobs = onWfoJobsChanged(scheduleJobsReload)
   seedBoundSession(_session.value)
   // This instance's own unfinished business, in the order it must
   // be settled: a cancelled job is finalised into its partial
@@ -1451,6 +1490,13 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  _panelUnmounted = true
+  _unsubscribeJobs?.()
+  _unsubscribeJobs = undefined
+  if (_jobsReloadTimer !== undefined) {
+    window.clearTimeout(_jobsReloadTimer)
+    _jobsReloadTimer = undefined
+  }
   // Detach every session (see detachAllWfoJobSessions): the
   // pools are terminated and the in-flight executions' settles
   // are disarmed, so the durable jobs survive the unmount at

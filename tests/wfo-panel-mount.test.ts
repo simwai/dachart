@@ -23,10 +23,7 @@ const SAVE_PROMPT = readFileSync(
   'utf8',
 )
 const PANEL = readFileSync(join(process.cwd(), 'apps/web/src/components/wfo-panel.vue'), 'utf8')
-const SESSIONS = readFileSync(
-  join(process.cwd(), 'apps/web/src/pine/wfo-job-sessions.ts'),
-  'utf8',
-)
+const SESSIONS = readFileSync(join(process.cwd(), 'apps/web/src/pine/wfo-job-sessions.ts'), 'utf8')
 
 describe('WFO open keeps both panel sides mounted (2027-01-01)', () => {
   it('mounts the WFO panel lazily and only toggles its visibility afterwards', () => {
@@ -101,5 +98,29 @@ describe('WFO preset tap leaves visible feedback (kazewawa fix, 2027-01-01)', ()
 
   it('clears the receipt when an axis is changed by hand', () => {
     expect(PANEL).toContain('@change="_presetNotice = undefined"')
+  })
+})
+
+// Simon (2027-01-02): started two optimisation jobs on two
+// strategies, both ran, but the job overview showed only one.
+// The store held both records the whole time — the panel's list
+// was the snapshot it had loaded at mount, refreshed only when
+// the bound session settled, so the second job's start (a store
+// write like any other) never reached the list of the panel
+// already showing. The contract now: the panel subscribes to
+// the store's job-change announcements, re-reads on a strategy
+// switch, and unsubscribes on unmount.
+describe('job overview follows the store, not the mount snapshot (2027-01-02)', () => {
+  it('subscribes to job-change announcements on mount', () => {
+    expect(PANEL).toContain('_unsubscribeJobs = onWfoJobsChanged(scheduleJobsReload)')
+  })
+
+  it('re-reads the job list on a debounced schedule and on an instance switch', () => {
+    expect(PANEL).toContain('void reloadJobs()')
+  })
+
+  it('unsubscribes and clears the pending reload on unmount', () => {
+    expect(PANEL).toContain('_unsubscribeJobs?.()')
+    expect(PANEL).toContain('window.clearTimeout(_jobsReloadTimer)')
   })
 })

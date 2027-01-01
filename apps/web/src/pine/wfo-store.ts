@@ -150,6 +150,30 @@ export async function deleteWfoResult(configHash: string): Promise<void> {
 // ---------------------------------------------------------------------------
 // Jobs: the durable record of a run in flight
 
+const _jobChangeListeners = new Set<() => void>()
+
+/** Be told whenever a job write lands in this page: a job saved,
+ * a progress sidecar rewritten, a job deleted. The store is the
+ * one writer every surface shares, so its writes are the moment
+ * a job list another surface is already showing can go stale —
+ * subscribers re-read instead of every writer having to remember
+ * to refresh every reader. (A second job started on another
+ * strategy never appeared in the overview the first panel was
+ * showing: the list was a mount-time snapshot, Simon 2027-01-02.)
+ * Returns the unsubscribe. */
+export function onWfoJobsChanged(listener: () => void): () => void {
+  _jobChangeListeners.add(listener)
+  return () => {
+    _jobChangeListeners.delete(listener)
+  }
+}
+
+function notifyWfoJobsChanged(): void {
+  for (const listener of [..._jobChangeListeners]) {
+    listener()
+  }
+}
+
 /** Why a job write was refused: another job is already active
  * for the same script instance, or the write itself failed (a
  * record structured storage cannot clone, a full quota) — the
@@ -243,6 +267,11 @@ export async function saveWfoJob(job: WfoJobRecord): Promise<Result<void, WfoJob
   if (conflict !== undefined) {
     return err(conflict)
   }
+  // A refused write (conflict) changed nothing and stays silent;
+  // an attempted one is announced even when storage failed, so a
+  // subscriber's re-read is never skipped for a write that raced
+  // it — the re-read is idempotent and simply finds what landed.
+  notifyWfoJobsChanged()
   if (!attempt.ok) {
     return err({ kind: 'storage-failed' })
   }
@@ -290,6 +319,7 @@ export async function saveWfoJobProgress(progress: WfoJobProgress): Promise<void
   if (!attempt.ok) {
     return
   }
+  notifyWfoJobsChanged()
 }
 
 export async function loadWfoJobProgress(jobId: string): Promise<WfoJobProgress | undefined> {
@@ -349,7 +379,7 @@ export async function hasRunningWfoJob(): Promise<boolean> {
 }
 
 export async function deleteWfoJob(jobId: string): Promise<void> {
-  const attempt = await from(async () => {
+  await from(async () => {
     const db = await openDb()
     try {
       await requestToPromise(
@@ -365,7 +395,9 @@ export async function deleteWfoJob(jobId: string): Promise<void> {
       db.close()
     }
   })
-  if (!attempt.ok) {
-    return
-  }
+  // Announced on the attempt, like a job save: a failed delete
+  // changed nothing, and a subscriber's re-read simply finds the
+  // job still there — but a landed delete must never leave a
+  // mounted overview showing a job that no longer exists.
+  notifyWfoJobsChanged()
 }

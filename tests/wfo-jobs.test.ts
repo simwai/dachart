@@ -15,7 +15,12 @@ import {
 import { type WfoJobCheckpoint } from '../packages/shared/src/wfo-job-checkpoint.interface.js'
 import { type WfoJobRecord } from '../packages/shared/src/wfo-job-record.interface.js'
 import { runSingleWindow, runWalkForward } from '../apps/web/src/pine/wfo-runner.js'
-import { activeJobConflict, saveWfoJob } from '../apps/web/src/pine/wfo-store.js'
+import {
+  activeJobConflict,
+  deleteWfoJob,
+  onWfoJobsChanged,
+  saveWfoJob,
+} from '../apps/web/src/pine/wfo-store.js'
 import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.interface.js'
 import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.interface.js'
 import { type WfoPauseFlag } from '../apps/web/src/pine/wfo-pause-flag.interface.js'
@@ -397,6 +402,27 @@ describe('job store rules', () => {
     if (!result.ok) {
       expect(result.error.kind).toBe('storage-failed')
     }
+  })
+
+  it('announces job writes to subscribers until they unsubscribe', async () => {
+    // Storage is unavailable in this environment, so the writes
+    // fail — the announcement must fire anyway. It tells the
+    // store's other readers (an already-open job overview) to
+    // re-read; a subscriber that only heard about successful
+    // writes would keep its mount-time snapshot exactly when a
+    // write raced its read, which is how a second started job
+    // stayed invisible beside the first (Simon, 2027-01-02).
+    let calls = 0
+    const unsubscribe = onWfoJobsChanged(() => {
+      calls += 1
+    })
+    await saveWfoJob(job({}))
+    expect(calls).toBe(1)
+    await deleteWfoJob('job-a')
+    expect(calls).toBe(2)
+    unsubscribe()
+    await deleteWfoJob('job-a')
+    expect(calls).toBe(2)
   })
 
   it('validates a well-formed job and progress record and rejects foreign shapes', () => {
