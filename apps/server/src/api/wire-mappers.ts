@@ -6,6 +6,8 @@ import { type AuthResponse } from '@dachart/shared/auth-response.js'
 import { type DrawingsResponse } from '@dachart/shared/drawings-response.js'
 import { type FeedbackView } from '@dachart/shared/feedback-view.js'
 import { type LayoutView } from '@dachart/shared/layout-view.js'
+import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.js'
+import { type ParamSetView } from '@dachart/shared/param-set-view.js'
 import { type ScriptAlertTriggerView } from '@dachart/shared/script-alert-trigger-view.js'
 import { type ScriptAlertView } from '@dachart/shared/script-alert-view.js'
 import { type ScriptView } from '@dachart/shared/script-view.js'
@@ -28,6 +30,8 @@ import { type PriceAlertRecord } from '../workspace/price-alert-record.js'
 import { type DrawingsRecord } from '../workspace/drawings-record.js'
 import { type FeedbackRecord } from '../workspace/feedback-record.js'
 import { type LayoutRecord } from '../workspace/layout-record.js'
+import { type ParamSetRecord } from '../workspace/param-set-record.js'
+import { type ParamSetRunRecord } from '../workspace/param-set-run-record.js'
 import { type Page } from '../workspace/page.js'
 import { type ScriptAlertRecord } from '../workspace/script-alert-record.js'
 import { type ScriptAlertTriggerRecord } from '../workspace/script-alert-trigger-record.js'
@@ -66,6 +70,14 @@ export function authToWire(record: AuthRecord): AuthResponse {
 }
 
 export function layoutToWire(record: LayoutRecord): LayoutView {
+  return { ...record, id: String(record.id) }
+}
+
+export function paramSetRunToWire(record: ParamSetRunRecord): ParamSetRunView {
+  return { ...record, id: String(record.id) }
+}
+
+export function paramSetToWire(record: ParamSetRecord): ParamSetView {
   return { ...record, id: String(record.id) }
 }
 

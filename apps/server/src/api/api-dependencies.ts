@@ -16,6 +16,7 @@ import { type AlertService } from '../workspace/alert-service.js'
 import { type DrawingService } from '../workspace/drawing-service.js'
 import { type FeedbackService } from '../workspace/feedback-service.js'
 import { type LayoutService } from '../workspace/layout-service.js'
+import { type ParamSetService } from '../workspace/param-set-service.js'
 import { type RoadmapService } from '../workspace/roadmap-service.js'
 import { type CommunityService } from '../workspace/community-service.js'
 import { type ScriptAlertService } from '../workspace/script-alert-service.js'
@@ -31,6 +32,7 @@ export interface ApiDependencies {
   readonly fundingStore: FundingStore
   readonly liveStream: LiveStream
   readonly layoutService: LayoutService
+  readonly paramSetService: ParamSetService
   readonly drawingService: DrawingService
   readonly watchlistService: WatchlistService
   readonly alertService: AlertService

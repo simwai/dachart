@@ -31,6 +31,7 @@ import { PublicationEntity } from './publication-entity.js'
 import { PublicationVersionEntity } from './publication-version-entity.js'
 import { ScriptBoostEntity } from './script-boost-entity.js'
 import { SymbolFollowEntity } from './symbol-follow-entity.js'
+import { ParamSetEntity } from './param-set-entity.js'
 import { InitialSchema1797984000000 } from './migrations/1797984000000-InitialSchema.js'
 import { RefreshSession1798070400000 } from './migrations/1798070400000-RefreshSession.js'
 import { McpIntegration1798156800000 } from './migrations/1798156800000-McpIntegration.js'
@@ -45,6 +46,7 @@ import { ScriptKind1798848000000 } from './migrations/1798848000000-ScriptKind.j
 import { DataSourceCredentials1798934400000 } from './migrations/1798934400000-DataSourceCredentials.js'
 import { Community1799020800000 } from './migrations/1799020800000-Community.js'
 import { PublicationViews1799107200000 } from './migrations/1799107200000-PublicationViews.js'
+import { ParamSets1799193600000 } from './migrations/1799193600000-ParamSets.js'
 
 export type Database = DataSource
 
@@ -81,6 +83,7 @@ const ENTITIES = [
   PublicationCommentEntity,
   CommunityReportEntity,
   SymbolFollowEntity,
+  ParamSetEntity,
 ]
 
 const MIGRATIONS = [
@@ -98,6 +101,7 @@ const MIGRATIONS = [
   DataSourceCredentials1798934400000,
   Community1799020800000,
   PublicationViews1799107200000,
+  ParamSets1799193600000,
 ]
 
 export function createDatabase(dbUrl: string): Database {

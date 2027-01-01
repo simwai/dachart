@@ -55,6 +55,7 @@ import { DataSourceConnectionService } from './workspace/data-source-connection-
 import { DrawingService } from './workspace/drawing-service.js'
 import { FeedbackService } from './workspace/feedback-service.js'
 import { LayoutService } from './workspace/layout-service.js'
+import { ParamSetService } from './workspace/param-set-service.js'
 import { RoadmapService } from './workspace/roadmap-service.js'
 import { CommunityService } from './workspace/community-service.js'
 import { ScriptAlertService } from './workspace/script-alert-service.js'
@@ -205,6 +206,7 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
   child.registerSingleton(DrawingService)
   child.registerSingleton(FeedbackService)
   child.registerSingleton(LayoutService)
+  child.registerSingleton(ParamSetService)
   child.registerSingleton(RoadmapService)
   child.registerSingleton(CommunityService)
   child.registerSingleton(ScriptAlertService)
@@ -245,6 +247,7 @@ export function resolveApiDependencies(
     drawingService: child.resolve(DrawingService),
     feedbackService: child.resolve(FeedbackService),
     layoutService: child.resolve(LayoutService),
+    paramSetService: child.resolve(ParamSetService),
     roadmapService: child.resolve(RoadmapService),
     communityService: child.resolve(CommunityService),
     scriptAlertService: child.resolve(ScriptAlertService),
