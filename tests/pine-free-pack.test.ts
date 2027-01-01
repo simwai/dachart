@@ -24,6 +24,7 @@ import {
   FREE_PACK_SCRIPTS,
   SAMPLE_SCRIPTS,
 } from '../apps/web/src/pine/sample-scripts.js'
+import { type PackRiskNote } from '../apps/web/src/pine/pack-risk-note.type.js'
 import { scriptKindOf, type ScriptKind } from '../apps/web/src/pine/script-kind.js'
 
 const CSV = join(homedir(), 'workspace/tv-clone/engine-test/candles_btcusdt_1h.csv')
@@ -63,6 +64,12 @@ const EXPECTED: Readonly<Record<string, { series: number; drawings: number }>> =
   'pack-pivot-filtered-break': { series: 2, drawings: 0 },
   'pack-hull-suite-state': { series: 1, drawings: 0 },
   'pack-parabolic-sar-state': { series: 1, drawings: 0 },
+  'pack-pivot-point-supertrend-strategy-house-risk': { series: 10, drawings: 0 },
+  'pack-macd-zero-cross-state-house-risk': { series: 4, drawings: 0 },
+  'pack-candlestick-trend-confirmed-house-risk': { series: 3, drawings: 0 },
+  'pack-pivot-filtered-break-house-risk': { series: 4, drawings: 0 },
+  'pack-hull-suite-state-house-risk': { series: 3, drawings: 0 },
+  'pack-parabolic-sar-state-house-risk': { series: 3, drawings: 0 },
 }
 
 // The pack's strategies — the five programme readings plus the one
@@ -81,6 +88,20 @@ const STRATEGY_EXPECTED: Readonly<Record<string, { trades: number; openPosition:
   'pack-pivot-filtered-break': { trades: 10, openPosition: false },
   'pack-hull-suite-state': { trades: 37, openPosition: false },
   'pack-parabolic-sar-state': { trades: 60, openPosition: true },
+  // The six House Risk Editions (added 2027-01-01): same entries as
+  // their originals, house risk geometry (fill-anchored stop/target,
+  // trailing stop, 1% risk sizing). Their counts were verified trade
+  // by trade against the coded geometry when they shipped: entries
+  // fill at the next bar's open, the target sits exactly 1.25 stop
+  // distances from the fill, exits are the closes through the plotted
+  // stop/target levels, and the sized quantity risks the set share
+  // of equity (or less where the no-leverage cap binds).
+  'pack-pivot-point-supertrend-strategy-house-risk': { trades: 29, openPosition: false },
+  'pack-macd-zero-cross-state-house-risk': { trades: 47, openPosition: false },
+  'pack-candlestick-trend-confirmed-house-risk': { trades: 83, openPosition: true },
+  'pack-pivot-filtered-break-house-risk': { trades: 11, openPosition: false },
+  'pack-hull-suite-state-house-risk': { trades: 52, openPosition: false },
+  'pack-parabolic-sar-state-house-risk': { trades: 68, openPosition: false },
 }
 
 describe('free pack scripts run clean through the app runner', () => {
@@ -93,13 +114,14 @@ describe('free pack scripts run clean through the app runner', () => {
   })
 
   // Simon removed the two ChrisMoody author ports on 2026-12-30
-  // ("die sind halt echt sauschlecht"); the pack stays at 16 and
-  // neither id comes back without his word. A layout that still
-  // references one of them keeps working from its stored source —
-  // the session test pins that degradation.
+  // ("die sind halt echt sauschlecht"); neither id comes back
+  // without his word. The pack was 16 then; the six House Risk
+  // Editions added on 2027-01-01 bring it to 22. A layout that still
+  // references one of the removed ports keeps working from its
+  // stored source — the session test pins that degradation.
   it('the removed ChrisMoody ports stay out of the pack', () => {
     const ids = FREE_PACK_SCRIPTS.map((script) => script.id)
-    expect(ids).toHaveLength(16)
+    expect(ids).toHaveLength(22)
     expect(ids).not.toContain('pack-macd-custom-mtf')
     expect(ids).not.toContain('pack-cm-ultimate-ma-mtf-v4')
   })
@@ -188,6 +210,12 @@ const EXPECTED_KIND: Readonly<Record<string, ScriptKind>> = {
   'pack-pivot-filtered-break': 'strategy',
   'pack-hull-suite-state': 'strategy',
   'pack-parabolic-sar-state': 'strategy',
+  'pack-pivot-point-supertrend-strategy-house-risk': 'strategy',
+  'pack-macd-zero-cross-state-house-risk': 'strategy',
+  'pack-candlestick-trend-confirmed-house-risk': 'strategy',
+  'pack-pivot-filtered-break-house-risk': 'strategy',
+  'pack-hull-suite-state-house-risk': 'strategy',
+  'pack-parabolic-sar-state-house-risk': 'strategy',
 }
 
 const EXPECTED_PARAMETERS: Readonly<Record<string, string>> = {
@@ -210,6 +238,48 @@ const EXPECTED_PARAMETERS: Readonly<Record<string, string>> = {
   'pack-hull-suite-state': 'Mode HMA · Length 55 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop',
   'pack-parabolic-sar-state':
     'SAR Start 0.02 · Increment 0.02 · Max 0.20 · SlTp ATR Stop 2.0×ATR(14) · Target 1.25×Stop',
+  'pack-pivot-point-supertrend-strategy-house-risk':
+    'Pivot Point Period 2 · ATR Factor 3 · ATR Period 10 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+  'pack-macd-zero-cross-state-house-risk':
+    'Fast 12 · Slow 26 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+  'pack-candlestick-trend-confirmed-house-risk':
+    'Hull Confirmation 20 · MACD 12/26/9 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+  'pack-pivot-filtered-break-house-risk':
+    'Mode Break · Monthly Pivots · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+  'pack-hull-suite-state-house-risk':
+    'Mode HMA · Length 55 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+  'pack-parabolic-sar-state-house-risk':
+    'SAR Start 0.02 · Increment 0.02 · Max 0.20 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+}
+
+// The risk label each entry shows in the picker and the catalogue,
+// pinned so a label cannot quietly soften: studies carry no orders
+// and no risk management, the author strategy carries no hard exits,
+// the five programme readings carry the example exits, and only the
+// six editions carry the house geometry.
+const EXPECTED_RISK_NOTE: Readonly<Record<string, PackRiskNote>> = {
+  'pack-squeeze-momentum': 'indicator',
+  'pack-ut-bot-alerts': 'signal-indicator',
+  'pack-msb-order-block': 'signal-indicator',
+  'pack-sr-channels': 'signal-indicator',
+  'pack-high-volume-boxes': 'indicator',
+  'pack-volume-profile-fixed-range': 'indicator',
+  'pack-adx-di': 'indicator',
+  'pack-alphatrend': 'signal-indicator',
+  'pack-supertrend': 'signal-indicator',
+  'pack-pivot-point-supertrend': 'signal-indicator',
+  'pack-pivot-point-supertrend-strategy': 'no-hard-risk',
+  'pack-macd-zero-cross-state': 'example-risk',
+  'pack-candlestick-trend-confirmed': 'example-risk',
+  'pack-pivot-filtered-break': 'example-risk',
+  'pack-hull-suite-state': 'example-risk',
+  'pack-parabolic-sar-state': 'example-risk',
+  'pack-pivot-point-supertrend-strategy-house-risk': 'house-risk',
+  'pack-macd-zero-cross-state-house-risk': 'house-risk',
+  'pack-candlestick-trend-confirmed-house-risk': 'house-risk',
+  'pack-pivot-filtered-break-house-risk': 'house-risk',
+  'pack-hull-suite-state-house-risk': 'house-risk',
+  'pack-parabolic-sar-state-house-risk': 'house-risk',
 }
 
 const PERFORMANCE_LANGUAGE =
@@ -219,6 +289,12 @@ describe('free pack picker kind marks and recommendation metadata', () => {
   it("every pack entry's kind matches its own declaration", () => {
     for (const script of FREE_PACK_SCRIPTS) {
       expect(scriptKindOf(script.source), script.id).toBe(EXPECTED_KIND[script.id])
+    }
+  })
+
+  it("every pack entry's risk note matches its pinned label", () => {
+    for (const script of FREE_PACK_SCRIPTS) {
+      expect(script.riskNote, script.id).toBe(EXPECTED_RISK_NOTE[script.id])
     }
   })
 

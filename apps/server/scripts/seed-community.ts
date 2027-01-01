@@ -1,8 +1,10 @@
 /**
  * Seed the community library with the curated catalogue: the 16
- * licence-clean free-pack scripts plus the two improved MPL ports,
- * published under the official DaChart curation account with the real
- * authors credited and the licence noted on every page.
+ * licence-clean free-pack scripts, the two improved MPL ports and
+ * the six House Risk Editions, published under the official DaChart
+ * curation account with the real authors credited and the licence
+ * noted on every page. Every description carries the entry's risk
+ * note, the same label the pack shows in the app.
  *
  * STAGING ONLY. This writes real rows into the database named by
  * DACHART_DB_URL; run it against the staging database to verify the
@@ -88,7 +90,7 @@ const ENTRIES: readonly SeedEntry[] = [
     'Squeeze Momentum Indicator',
     'LazyBear',
     MPL_DEFAULT,
-    "LazyBear's squeeze momentum: Bollinger Bands inside Keltner Channels mark the squeeze, and the momentum histogram colours the release. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "LazyBear's squeeze momentum: Bollinger Bands inside Keltner Channels mark the squeeze, and the momentum histogram colours the release. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this is an indicator — it places no orders and has no risk management.",
     true,
   ),
   pack(
@@ -96,7 +98,7 @@ const ENTRIES: readonly SeedEntry[] = [
     'UT Bot Alerts',
     'QuantNomad',
     MPL_DEFAULT,
-    "QuantNomad's UT Bot: an ATR trailing stop over the price that flips with the trend and marks buys and sells where the stop is crossed. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "QuantNomad's UT Bot: an ATR trailing stop over the price that flips with the trend and marks buys and sells where the stop is crossed. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this is a signal indicator — it places no orders and has no risk management.",
     true,
   ),
   pack(
@@ -104,56 +106,56 @@ const ENTRIES: readonly SeedEntry[] = [
     'Market Structure Break & Order Block',
     'EmreKb',
     MPL,
-    "EmreKb's market structure tool: zigzag swings, breaks of structure, and the order blocks they leave behind, drawn on the chart. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "EmreKb's market structure tool: zigzag swings, breaks of structure, and the order blocks they leave behind, drawn on the chart. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this is an indicator — it places no orders and has no risk management.",
   ),
   pack(
     'support-resistance-channels-ltb.pine',
     'Support Resistance Channels',
     'LonesomeTheBlue',
     MPL,
-    "LonesomeTheBlue's support and resistance channels, built from pivot clusters. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "LonesomeTheBlue's support and resistance channels, built from pivot clusters. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this is an indicator — it places no orders and has no risk management.",
   ),
   pack(
     'high-volume-boxes-chartprime.pine',
     'Support and Resistance (High Volume Boxes)',
     'ChartPrime',
     MPL,
-    "ChartPrime's high-volume boxes: the price zones where volume concentrated, drawn as support and resistance boxes. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "ChartPrime's high-volume boxes: the price zones where volume concentrated, drawn as support and resistance boxes. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this is an indicator — it places no orders and has no risk management.",
   ),
   pack(
     'volume-profile-fixed-range-ltb.pine',
     'Volume Profile / Fixed Range',
     'LonesomeTheBlue',
     MPL,
-    "LonesomeTheBlue's fixed-range volume profile: the distribution of traded volume over a chosen range, with its point of control. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "LonesomeTheBlue's fixed-range volume profile: the distribution of traded volume over a chosen range, with its point of control. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this is an indicator — it places no orders and has no risk management.",
   ),
   pack(
     'adx-and-di-beikabuoyaji.pine',
     'ADX and DI',
     'BeikabuOyaji',
     MPL,
-    "BeikabuOyaji's ADX and DI reading: trend strength and directional pressure in one panel. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "BeikabuOyaji's ADX and DI reading: trend strength and directional pressure in one panel. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this is an indicator — it places no orders and has no risk management.",
   ),
   pack(
     'alphatrend-kivancozbilgic.pine',
     'AlphaTrend',
     'KivancOzbilgic',
     MPL,
-    "KivancOzbilgic's AlphaTrend: a volatility-banded trend line that combines ATR with momentum confirmation. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "KivancOzbilgic's AlphaTrend: a volatility-banded trend line that combines ATR with momentum confirmation. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this is a signal indicator — it places no orders and has no risk management.",
   ),
   pack(
     'supertrend-kivancozbilgic.pine',
     'SuperTrend',
     'KivancOzbilgic',
     MPL,
-    "KivancOzbilgic's SuperTrend: the ATR band trend follower in its widely used form. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "KivancOzbilgic's SuperTrend: the ATR band trend follower in its widely used form. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this is a signal indicator — it places no orders and has no risk management.",
   ),
   pack(
     'pivot-point-supertrend-ltb.pine',
     'Pivot Point SuperTrend',
     'LonesomeTheBlue',
     MPL,
-    "LonesomeTheBlue's Pivot Point SuperTrend: a SuperTrend whose bands anchor to pivot points instead of raw extremes. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "LonesomeTheBlue's Pivot Point SuperTrend: a SuperTrend whose bands anchor to pivot points instead of raw extremes. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this is a signal indicator — it places no orders and has no risk management.",
     true,
   ),
   pack(
@@ -161,32 +163,32 @@ const ENTRIES: readonly SeedEntry[] = [
     'Pivot Point SuperTrend Strategy',
     'LonesomeTheBlue',
     MPL,
-    "The strategy twin of LonesomeTheBlue's Pivot Point SuperTrend: the same bands, wired to entries and exits so the tester can judge it. Published open source under MPL 2.0 as part of the DaChart curated library.",
+    "The strategy twin of LonesomeTheBlue's Pivot Point SuperTrend: the same bands, wired to entries and exits so the tester can judge it. Published open source under MPL 2.0 as part of the DaChart curated library. Risk note: this strategy has no stop loss, no take profit and no trailing stop — it exits only on the trend flip. The House Risk Edition published next to it adds the hard exits and risk-based sizing.",
   ),
   own(
     'macd-zero-cross-state.pine',
     'MACD Zero-Cross State',
-    "A DaChart programme reading of the MACD: the histogram state around the zero cross, coded as a state indicator. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
+    "A DaChart programme reading of the MACD: the histogram state around the zero cross, coded as a state indicator. One of the research programme's own readings, shipped as a free teaser next to the author ports. Risk note: the exits are an example risk setup — a fixed ATR stop and a fixed target, no trailing stop, full-equity sizing. The House Risk Edition published next to it carries the full house geometry.",
   ),
   own(
     'candlestick-trend-confirmed.pine',
     'Candlestick Trend Confirmed',
-    "A DaChart programme reading: candlestick patterns counted only when the surrounding trend confirms them. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
+    "A DaChart programme reading: candlestick patterns counted only when the surrounding trend confirms them. One of the research programme's own readings, shipped as a free teaser next to the author ports. Risk note: the exits are an example risk setup — a fixed ATR stop and a fixed target, no trailing stop, full-equity sizing. The House Risk Edition published next to it carries the full house geometry.",
   ),
   own(
     'cm-pivot-filtered-break.pine',
     'Pivot Filtered Break',
-    "A DaChart programme reading in the spirit of ChrisMoody's pivot work: pivot breaks that must pass a filter before they count. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
+    "A DaChart programme reading in the spirit of ChrisMoody's pivot work: pivot breaks that must pass a filter before they count. One of the research programme's own readings, shipped as a free teaser next to the author ports. Risk note: the exits are an example risk setup — a fixed ATR stop and a fixed target, no trailing stop, full-equity sizing. The House Risk Edition published next to it carries the full house geometry.",
   ),
   own(
     'hull-suite-state.pine',
     'Hull Suite State',
-    "A DaChart programme reading of the Hull suite: the Hull moving average family reduced to a trend state. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
+    "A DaChart programme reading of the Hull suite: the Hull moving average family reduced to a trend state. One of the research programme's own readings, shipped as a free teaser next to the author ports. Risk note: the exits are an example risk setup — a fixed ATR stop and a fixed target, no trailing stop, full-equity sizing. The House Risk Edition published next to it carries the full house geometry.",
   ),
   own(
     'parabolic-sar-state.pine',
     'Parabolic SAR State',
-    "A DaChart programme reading of the Parabolic SAR: its dots reduced to a long/short state series. One of the research programme's own readings, shipped as a free teaser next to the author ports.",
+    "A DaChart programme reading of the Parabolic SAR: its dots reduced to a long/short state series. One of the research programme's own readings, shipped as a free teaser next to the author ports. Risk note: the exits are an example risk setup — a fixed ATR stop and a fixed target, no trailing stop, full-equity sizing. The House Risk Edition published next to it carries the full house geometry.",
   ),
   {
     file: 'volume-profile-pivot-levels-chartprime-fixed.pine',
@@ -195,7 +197,7 @@ const ENTRIES: readonly SeedEntry[] = [
     originalAuthor: 'ChartPrime',
     licenceNote: MPL,
     description:
-      "An improved edition of ChartPrime's volume-profile pivot levels. The improvement: the original computed each bin's delta from the wrong volume element (the delta array was written outside its bin-range check, reading an unindexed series), so the delta profile did not describe the bins it was drawn for. This edition computes the delta per bin from that bin's own volume. Original by ChartPrime, published open source under MPL 2.0.",
+      "An improved edition of ChartPrime's volume-profile pivot levels. The improvement: the original computed each bin's delta from the wrong volume element (the delta array was written outside its bin-range check, reading an unindexed series), so the delta profile did not describe the bins it was drawn for. This edition computes the delta per bin from that bin's own volume. Original by ChartPrime, published open source under MPL 2.0. Risk note: this is an indicator — it places no orders and has no risk management.",
     symbols: BTC_ETH,
     pick: true,
     dir: PORTS_DIR,
@@ -207,10 +209,47 @@ const ENTRIES: readonly SeedEntry[] = [
     originalAuthor: 'AlgoAlpha',
     licenceNote: MPL,
     description:
-      "An improved edition of AlgoAlpha's volume-sentiment breakout channels. The improvement: the original's three alertconditions and its breakout markers fired on the forming candle, so an alert could trigger on a channel break that the closed bar took back. In this edition every alert and marker hangs on barstate.isconfirmed-gated copies of the signals. Original by AlgoAlpha, published open source under MPL 2.0.",
+      "An improved edition of AlgoAlpha's volume-sentiment breakout channels. The improvement: the original's three alertconditions and its breakout markers fired on the forming candle, so an alert could trigger on a channel break that the closed bar took back. In this edition every alert and marker hangs on barstate.isconfirmed-gated copies of the signals. Original by AlgoAlpha, published open source under MPL 2.0. Risk note: this is a signal indicator — it places no orders and has no risk management.",
     symbols: BTC_ETH,
     pick: true,
     dir: PORTS_DIR,
+  },
+  own(
+    'macd-zero-cross-state-house-risk.pine',
+    'MACD Zero-Cross State — House Risk Edition',
+    "DaChart's house-risk edition of the MACD Zero-Cross State reading above: the same entries, with the house risk geometry the example version does not carry — a stop and a target anchored on the actual fill, a trailing stop that follows the best close at the entry distance, and a position sized from the risk (1% of equity) instead of the full equity. Risk note: this is the full house risk setup.",
+  ),
+  own(
+    'candlestick-trend-confirmed-house-risk.pine',
+    'Candlestick Trend Confirmed — House Risk Edition',
+    "DaChart's house-risk edition of the Candlestick Trend Confirmed reading above: the same entries, with the house risk geometry the example version does not carry — a stop and a target anchored on the actual fill, a trailing stop that follows the best close at the entry distance, and a position sized from the risk (1% of equity) instead of the full equity. Risk note: this is the full house risk setup.",
+  ),
+  own(
+    'pivot-filtered-break-house-risk.pine',
+    'Pivot Filtered Break — House Risk Edition',
+    "DaChart's house-risk edition of the Pivot Filtered Break reading above: the same entries, with the house risk geometry the example version does not carry — a stop and a target anchored on the actual fill, a trailing stop that follows the best close at the entry distance, and a position sized from the risk (1% of equity) instead of the full equity. Risk note: this is the full house risk setup.",
+  ),
+  own(
+    'hull-suite-state-house-risk.pine',
+    'Hull Suite State — House Risk Edition',
+    "DaChart's house-risk edition of the Hull Suite State reading above: the same entries, with the house risk geometry the example version does not carry — a stop and a target anchored on the actual fill, a trailing stop that follows the best close at the entry distance, and a position sized from the risk (1% of equity) instead of the full equity. Risk note: this is the full house risk setup.",
+  ),
+  own(
+    'parabolic-sar-state-house-risk.pine',
+    'Parabolic SAR State — House Risk Edition',
+    "DaChart's house-risk edition of the Parabolic SAR State reading above: the same entries, with the house risk geometry the example version does not carry — a stop and a target anchored on the actual fill, a trailing stop that follows the best close at the entry distance, and a position sized from the risk (1% of equity) instead of the full equity. Risk note: this is the full house risk setup.",
+  ),
+  {
+    file: 'pivot-point-supertrend-strategy-house-risk.pine',
+    title: 'Pivot Point SuperTrend Strategy — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'LonesomeTheBlue',
+    licenceNote: MPL,
+    description:
+      "DaChart's house-risk edition of LonesomeTheBlue's Pivot Point SuperTrend strategy. The construction and the entry flips are the author's; the edition adds what the original does not have — a hard stop and a fixed target anchored on the actual fill, a trailing stop that follows the best close at the entry distance, and a position sized from the risk (1% of equity). After a hard stop or target exit the edition stays flat until the next trend change instead of re-entering the same trend. Original by LonesomeTheBlue, published open source under MPL 2.0. Risk note: this is the full house risk setup.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
   },
 ]
 
@@ -264,6 +303,19 @@ async function main(): Promise<void> {
     })
     if (!result.ok) {
       if (result.error.status === 409) {
+        // With SEED_UPDATE_DESCRIPTIONS=1, a re-run also refreshes
+        // the description of an already-published entry (the risk
+        // notes were added to every description after the first
+        // seed). Without the flag the seed stays purely additive.
+        if (process.env['SEED_UPDATE_DESCRIPTIONS'] === '1') {
+          const existing = await publications.findOne({
+            where: { userId: curator.id, title: entry.title },
+          })
+          if (existing !== null && existing.description !== entry.description) {
+            await publications.update({ id: existing.id }, { description: entry.description })
+            console.log(`description updated: ${entry.title}`)
+          }
+        }
         skipped += 1
         continue
       }

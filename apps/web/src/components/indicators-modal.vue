@@ -11,7 +11,15 @@
 // pattern to copy), and the dialog stays open so several scripts can
 // be added in one visit.
 
-import { PhFileText, PhMagnifyingGlass, PhSparkle, PhX } from '@phosphor-icons/vue'
+import {
+  PhFileText,
+  PhInfo,
+  PhMagnifyingGlass,
+  PhShieldCheck,
+  PhSparkle,
+  PhWarning,
+  PhX,
+} from '@phosphor-icons/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -23,6 +31,7 @@ import {
   filterScriptCatalogue,
   type ScriptCatalogueCategory,
 } from '../pine/script-catalogue'
+import { type PackRiskNote } from '../pine/pack-risk-note.type.js'
 import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.interface.js'
 import { type ScriptCatalogueGroup } from '../pine/script-catalogue-group.interface.js'
 import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.interface.js'
@@ -168,6 +177,28 @@ function packDetail(entry: ScriptCatalogueEntry): string {
     parts.push(`${t('pine.editor.recParameters')}: ${rec.parameters}`)
   }
   return parts.length > 0 ? parts.join(' · ') : t('pine.editor.noRecommendation')
+}
+
+// The risk line under a pack entry, same rule as the editor's picker:
+// what the entry does with risk, stated on the row itself.
+function riskNoteText(note: PackRiskNote): string {
+  if (note === 'indicator') {
+    return t('pine.editor.riskNoteIndicator')
+  }
+  if (note === 'signal-indicator') {
+    return t('pine.editor.riskNoteSignalIndicator')
+  }
+  if (note === 'no-hard-risk') {
+    return t('pine.editor.riskNoteNoHardRisk')
+  }
+  if (note === 'example-risk') {
+    return t('pine.editor.riskNoteExampleRisk')
+  }
+  return t('pine.editor.riskNoteHouseRisk')
+}
+
+function riskNoteWarns(note: PackRiskNote): boolean {
+  return note === 'no-hard-risk' || note === 'example-risk'
 }
 
 async function communitySource(entry: ScriptCatalogueEntry): Promise<string | undefined> {
@@ -422,6 +453,27 @@ onBeforeUnmount(() => {
                   </span>
                   <span v-if="entry.recommendation" class="block truncate text-caption text-muted">
                     {{ packDetail(entry) }}
+                  </span>
+                  <span
+                    v-if="entry.riskNote"
+                    class="flex items-start gap-1.5 text-caption"
+                    :class="riskNoteWarns(entry.riskNote) ? 'text-warning' : 'text-muted'"
+                    :data-testid="`indicators-modal-risk-${entry.key}`"
+                  >
+                    <PhWarning
+                      v-if="riskNoteWarns(entry.riskNote)"
+                      :size="13"
+                      class="mt-0.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <PhShieldCheck
+                      v-else-if="entry.riskNote === 'house-risk'"
+                      :size="13"
+                      class="mt-0.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <PhInfo v-else :size="13" class="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>{{ riskNoteText(entry.riskNote) }}</span>
                   </span>
                 </button>
                 <button
