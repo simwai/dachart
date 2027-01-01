@@ -13,7 +13,7 @@ export type RoadmapFeatureStatus = z.infer<typeof roadmapFeatureStatusSchema>
 export const ROADMAP_FEATURES: readonly RoadmapFeature[] = [
   {
     id: 'monte-carlo-simulation',
-    status: 'planned',
+    status: 'shipped',
     titleEn: 'Monte Carlo Simulation',
     titleDe: 'Monte-Carlo-Simulation',
     descriptionEn:
