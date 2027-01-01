@@ -1,0 +1,83 @@
+// hi messages for the stock score block. Keys are camelCase; the
+// parity test (tests/i18n.test.ts) requires every locale to carry
+// identical keys. The check sentences print the metric next to its
+// threshold (the TraderFox pattern); the {value} and {reference}
+// placeholders are the engine's numbers, formatted by the view model.
+export default {
+  title: 'स्टॉक स्कोर',
+  loading: 'लोड हो रहा है…',
+  unavailable: 'स्कोर उपलब्ध नहीं है।',
+  aggregate: 'स्कोर {passed}/{run} · इंडेक्स {index}',
+  snowflakeLabel: 'स्नोफ़्लेक आरेख',
+  snowflakeNoDividend: 'कोई डिविडेंड नहीं',
+  dimensions: {
+    valuation: 'मूल्यांकन',
+    growth: 'वृद्धि',
+    health: 'वित्तीय स्वास्थ्य',
+    profitability: 'लाभप्रदता',
+    dividend: 'डिविडेंड',
+  },
+  noDividend:
+    'कोई डिविडेंड नहीं — कंपनी कोई नहीं देती। भुगतान नीति गुणवत्ता की कमी नहीं है, इसलिए यह आयाम कुल में शामिल नहीं रहता।',
+  noData: 'कोई डेटा नहीं',
+  financialSectorNote: 'वित्तीय शेयरों के लिए ये लीवरेज जांच इस रूप में सीमित उपयोग की हैं।',
+  roeDistortedNote: 'शेयर बायबैक से ROE बिगड़ा हुआ।',
+  valuationNote:
+    'पूर्ण थ्रेशोल्ड: साथियों से तुलना के बिना वे सस्ते दिखने वाले सेक्टरों (जैसे बैंक, ऑटो) को एसेट-लाइट कंपाउंडरों पर तरजीह देते हैं।',
+  checks: {
+    peTrailing: 'P/E (TTM) {value} — 20 से नीचे',
+    peForward: 'फ़ॉरवर्ड P/E {value} — 20 से नीचे',
+    peg: 'PEG {value} — 0 और 1 के बीच',
+    priceToSales: 'प्राइस/सेल्स {value} — 3 से नीचे',
+    evEbitda: 'EV/EBITDA {value} — 12 से नीचे',
+    priceToBook: 'प्राइस/बुक {value} — 3 से नीचे',
+    revenueGrowthPositive: 'राजस्व वृद्धि {value} — 0% से ऊपर',
+    revenueGrowthStrong: 'राजस्व वृद्धि {value} — 10% से ऊपर',
+    earningsGrowthPositive: 'आय वृद्धि {value} — 0% से ऊपर',
+    earningsGrowthStrong: 'आय वृद्धि {value} — 10% से ऊपर',
+    forwardEpsGrowth: 'फ़ॉरवर्ड EPS {value} बनाम EPS (TTM) {reference}',
+    growthConsistent: 'राजस्व {reference} और आय {value} — एक ही दिशा',
+    debtToEquityLow: 'ऋण/इक्विटी {value} — 1.0 से नीचे',
+    debtToEquityModerate: 'ऋण/इक्विटी {value} — 2.0 से नीचे',
+    currentRatio: 'करंट रेशियो {value} — कम से कम 1.0',
+    quickRatio: 'क्विक रेशियो {value} — कम से कम 0.8',
+    cashCoverage: 'नकदी ऋण का {value} कवर करती है — कम से कम 25%',
+    fcfPositive: 'मुक्त नकदी प्रवाह {value} — सकारात्मक',
+    roeTen: 'इक्विटी पर रिटर्न {value} — 10% से ऊपर',
+    roeTwenty: 'इक्विटी पर रिटर्न {value} — 20% से ऊपर',
+    roa: 'संपत्ति पर रिटर्न {value} — 5% से ऊपर',
+    operatingMargin: 'परिचालन मार्जिन {value} — 10% से ऊपर',
+    netMargin: 'शुद्ध मार्जिन {value} — 10% से ऊपर',
+    fcfMargin: 'FCF मार्जिन {value} — 10% से ऊपर',
+    yieldOne: 'डिविडेंड यील्ड {value} — कम से कम 1%',
+    yieldThree: 'डिविडेंड यील्ड {value} — कम से कम 3%',
+    payoutSixty: 'पेआउट रेशियो {value} — अधिकतम 60%',
+    payoutEightyFive: 'पेआउट रेशियो {value} — अधिकतम 85%',
+    payoutFcfCovered: 'डिविडेंड {value} बनाम मुक्त नकदी प्रवाह {reference}',
+    sustainableYield: 'यील्ड {value}, पेआउट रेशियो {reference} पर',
+  },
+  analystTitle: 'विश्लेषक',
+  analystGated: 'बहुत कम विश्लेषक राय ({count})',
+  analystOpinions: '{count} राय',
+  analystLabels: {
+    strongBuy: 'मज़बूत खरीद',
+    buy: 'खरीदें',
+    hold: 'होल्ड',
+    underperform: 'कमज़ोर प्रदर्शन',
+    sell: 'बेचें',
+  },
+  analystCounts:
+    '{strongBuy} मज़बूत खरीद · {buy} खरीदें · {hold} होल्ड · {sell} बेचें · {strongSell} मज़बूत बिक्री',
+  analystTarget: 'औसत लक्ष्य {target} ({upside})',
+  analystCaveat: 'सहमति आमतौर पर पहले से ही कीमत में झलकती है।',
+  modelTitle: 'मॉडल मूल्य (सरलीकृत DCF)',
+  modelLine: 'मॉडल मूल्य {value} {currency} प्रति शेयर',
+  modelAbove: 'कीमत मॉडल मूल्य से {pct} ऊपर है',
+  modelBelow: 'कीमत मॉडल मूल्य से {pct} नीचे है',
+  modelAssumptions:
+    'मान्यताएं: FCF प्रति शेयर {fcf}, वृद्धि {growth} (सीमित), {years} वर्ष, डिस्काउंट दर {discount}, टर्मिनल वृद्धि {terminal}।',
+  modelNegativeFcf: 'ऋणात्मक मुक्त नकदी प्रवाह — कोई मॉडल मूल्य नहीं।',
+  disclaimer:
+    'केवल दिशा-निर्देश के लिए, निवेश सलाह नहीं। यह स्कोर सार्वजनिक अनुपातों (स्रोत: Yahoo Finance, नीचे की तारीख तक) को निश्चित, जांचे जा सकने वाले नियमों के तहत संक्षेप करता है। यह खरीद या बिक्री की सिफ़ारिश नहीं है और सफलता का वादा नहीं है। कीमतें गिर सकती हैं, और पिछले अनुपात भविष्य के बारे में कुछ नहीं कहते।',
+  sourceNote: 'स्रोत: Yahoo Finance · {time}',
+}

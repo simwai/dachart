@@ -29,6 +29,10 @@ export const ANALYTICS_EVENT = {
    * switched to, so the split shows whether anyone leaves the dark
    * default at all. */
   themeChanged: 'theme_changed',
+  /** The UI language was switched in the language dropdown; the
+   * payload names the language switched to, so the split shows which
+   * of the shipped locales anyone actually picks. */
+  languageChanged: 'language_changed',
   optimiserViewChanged: 'optimiser_view_changed',
   optimiserFieldHelpOpened: 'optimiser_field_help_opened',
   settingsResetDefaults: 'settings_reset_defaults',

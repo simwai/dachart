@@ -1423,6 +1423,8 @@ function openAuth(mode: 'sign-in' | 'register'): void {
             >
               <option value="en">English</option>
               <option value="de">Deutsch</option>
+              <option value="es">Español</option>
+              <option value="hi">हिन्दी</option>
             </select>
           </label>
           <AppButton
@@ -1518,6 +1520,8 @@ function openAuth(mode: 'sign-in' | 'register'): void {
       >
         <option value="en">English</option>
         <option value="de">Deutsch</option>
+        <option value="es">Español</option>
+        <option value="hi">हिन्दी</option>
       </select>
       <AppButton
         class="shrink-0 max-[1100px]:hidden"
@@ -1861,6 +1865,8 @@ function openAuth(mode: 'sign-in' | 'register'): void {
           >
             <option value="en">English</option>
             <option value="de">Deutsch</option>
+            <option value="es">Español</option>
+            <option value="hi">हिन्दी</option>
           </select>
         </div>
         <button

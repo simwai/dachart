@@ -43,7 +43,7 @@ const tableDensitySchema = z.enum(TABLE_DENSITIES)
 
 const optimiserViewSchema = z.enum(OPTIMISER_VIEWS)
 
-const languageSchema = z.enum(['en', 'de'])
+const languageSchema = z.enum(['en', 'de', 'es', 'hi'])
 
 const editorDockHeightSchema = z
   .number()
@@ -237,6 +237,7 @@ export const useSettingsStore = defineStore('settings', () => {
     // setActiveLocale persists to the same localStorage key the i18n
     // module reads at boot, so a reload keeps the choice.
     setActiveLocale(parsed.data)
+    trackAnalyticsEvent(ANALYTICS_EVENT.languageChanged, { language: parsed.data })
   }
 
   return {

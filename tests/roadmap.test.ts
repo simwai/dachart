@@ -25,6 +25,16 @@ describe('roadmap votes', () => {
     expect(features.every((feature) => feature.votes === 0)).toBe(true)
   })
 
+  it('serves a Spanish and Hindi title and description for every entry', async () => {
+    const features = await roadmap.listFeatures()
+    for (const feature of features) {
+      expect(feature.titleEs.length).toBeGreaterThan(0)
+      expect(feature.titleHi.length).toBeGreaterThan(0)
+      expect(feature.descriptionEs.length).toBeGreaterThan(0)
+      expect(feature.descriptionHi.length).toBeGreaterThan(0)
+    }
+  })
+
   it('counts a first vote and reports it as counted', async () => {
     const result = await roadmap.castVote('panel-api', 'browser-alpha-1234')
     expect(result.ok).toBe(true)
