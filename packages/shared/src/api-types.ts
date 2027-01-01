@@ -23,6 +23,10 @@ import { type LayoutView } from './layout-view.js'
 
 import { type WatchlistItemView } from './watchlist-item-view.js'
 
+import { paramSetInputsSchema } from './param-set-inputs.js'
+
+import { paramSetRunTypeSchema } from './param-set-run-type.js'
+
 import { type ScriptView } from './script-view.js'
 
 import { type StreamCandleMessage } from './stream-candle-message.js'
@@ -323,6 +327,39 @@ export const watchlistItemViewSchema = z.object({
 export type WatchlistResponse = ListResponse<WatchlistItemView>
 
 export const watchlistResponseSchema = listResponseSchema(watchlistItemViewSchema)
+
+export const paramSetRunViewSchema = z.object({
+  id: z.string(),
+  scriptKey: z.string(),
+  scriptTitle: z.string(),
+  runType: paramSetRunTypeSchema,
+  symbol: z.string(),
+  timeframe: z.string(),
+  scoreKind: z.enum(['stern', 'calmar']),
+  score: z.number().nullable(),
+  closedTrades: z.number().nullable(),
+  inputs: paramSetInputsSchema,
+  runAtMs: z.number(),
+})
+
+export const paramSetViewSchema = z.object({
+  id: z.string(),
+  scriptKey: z.string(),
+  scriptTitle: z.string(),
+  name: z.string(),
+  symbol: z.string(),
+  timeframe: z.string(),
+  scoreKind: z.enum(['stern', 'calmar']),
+  score: z.number().nullable(),
+  closedTrades: z.number().nullable(),
+  inputs: paramSetInputsSchema,
+  runAtMs: z.number(),
+})
+
+export const paramSetsResponseSchema = z.object({
+  runs: z.array(paramSetRunViewSchema),
+  sets: z.array(paramSetViewSchema),
+})
 
 export const addWatchlistItemRequestSchema = symbolRefSchema
 

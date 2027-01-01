@@ -82,6 +82,16 @@ export const ROADMAP_FEATURES: readonly RoadmapFeature[] = [
       'Dieselben Strategien, live über dein eigenes Exchange-Konto — deine Keys, deine Limits, ein Stopp-Knopf, der neue Trades anhält.',
   },
   {
+    id: 'parameter-sets',
+    status: 'in-progress',
+    titleEn: 'Parameter sets — re-apply any optimisation',
+    titleDe: 'Parameter-Sets — jede Optimierung wieder anwenden',
+    descriptionEn:
+      'Every finished optimisation and walk-forward run keeps its winning parameters on your account. Load the last one from the script settings, or apply any older run from the optimiser — on any chart of the same script.',
+    descriptionDe:
+      'Jede abgeschlossene Optimierung und jeder Walk-Forward-Lauf behält seine Gewinner-Parameter in deinem Konto. Lade den letzten Stand aus den Script-Einstellungen oder wende einen älteren Lauf aus dem Optimierer an — auf jedem Chart desselben Scripts.',
+  },
+  {
     id: 'funding-aware-tester',
     status: 'shipped',
     titleEn: 'Strategy tester with real funding',
