@@ -540,8 +540,6 @@ export default {
       equityLabel: 'Equity — bestes Set',
       applied: 'Angewendet ✓',
       applyButton: 'Bestes Set übernehmen',
-      applyDisabledRunning:
-        'Während eines Laufs wird das neueste beste Set automatisch angewendet; ein manuelles Anwenden würde damit kollidieren.',
       winningParams: 'Gewinnende Parameter',
       jobsTitle: 'Jobs',
       thisInstanceJob: 'Diese Strategie',

@@ -110,11 +110,8 @@ const _variedLabel = computed(() => {
           }}
         </span>
       </div>
-      <p v-if="running" class="text-[11px] text-muted">
-        {{ t('tester.wfo.optimiser.applyDisabledRunning') }}
-      </p>
       <button
-        v-else-if="settled"
+        v-if="settled && !running"
         type="button"
         class="flex min-h-8 items-center justify-center rounded border border-accent bg-accent px-3 py-1 text-[12px] text-fg outline-none focus:border-accent"
         data-testid="optimiser-apply-best"
@@ -122,7 +119,9 @@ const _variedLabel = computed(() => {
       >
         {{ t('tester.wfo.optimiser.applyButton') }}
       </button>
-      <p v-else class="text-[12px] text-fg">{{ t('tester.wfo.optimiser.applied') }}</p>
+      <p v-else-if="!running" class="text-[12px] text-fg">
+        {{ t('tester.wfo.optimiser.applied') }}
+      </p>
     </template>
     <p v-else class="text-[12px] text-muted">{{ t('tester.wfo.optimiser.noBestYet') }}</p>
   </section>

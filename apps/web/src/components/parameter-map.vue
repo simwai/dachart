@@ -266,9 +266,6 @@ function onSelectTrial(trial: WfoPersistedTrial): void {
           >
             {{ t('tester.wfo.optimiser.applyButton') }}
           </button>
-          <span v-if="running" class="text-[11px] text-muted">
-            {{ t('tester.wfo.optimiser.applyDisabledRunning') }}
-          </span>
         </div>
       </div>
 

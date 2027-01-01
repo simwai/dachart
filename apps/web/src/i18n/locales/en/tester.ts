@@ -534,8 +534,6 @@ export default {
       equityLabel: 'Equity — best set',
       applied: 'Applied ✓',
       applyButton: 'Apply best set',
-      applyDisabledRunning:
-        'During a run the newest best is applied automatically, so a manual apply would race it.',
       winningParams: 'Winning parameters',
       jobsTitle: 'Jobs',
       thisInstanceJob: 'This strategy',
