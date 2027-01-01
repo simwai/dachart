@@ -389,7 +389,7 @@ onUnmounted(() => {
       }"
       data-testid="study-legend-sub"
     >
-      <span class="max-w-[45%] min-w-0 shrink-0 truncate">{{ props.title }}</span>
+      <span class="min-w-0 shrink truncate" :title="props.title">{{ props.title }}</span>
       <span class="sub-pane-legend-values">
         <span
           v-for="value in props.legendValues ?? []"
@@ -542,7 +542,7 @@ onUnmounted(() => {
    buttons begin instead of ending mid-digit against them. */
 .sub-pane-legend-values {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-width: 0;
   align-items: center;
   gap: 4px;

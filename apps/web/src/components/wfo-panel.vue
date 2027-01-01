@@ -7,8 +7,17 @@ import {
   type ISeriesApi,
   type UTCTimestamp,
 } from 'lightweight-charts'
-import { ok, type Result } from 'super-result'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  watch,
+  type Ref,
+  type WritableComputedRef,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { fundingHistoryResponseSchema, type FundingRatePoint } from '@dachart/shared/api-types.js'
@@ -36,19 +45,15 @@ import {
   WFO_MAX_VALUES_PER_DIMENSION,
   winnerDistribution,
   wfoConfigHash,
-  type WfoCadence,
   type WfoConfig,
   type WfoDimension,
   type WfoPreset,
   type WfoResultSummary,
-  type WfoScoreKind,
   type WfoSearch,
   type WfoValidation,
 } from '@dachart/shared/wfo.js'
 import { axesForPreset, presetForAxes, resolveWfoAxes } from '@dachart/shared/wfo-axes-helpers.js'
 import { auditSearchSpace } from '@dachart/shared/wfo-search-audit.js'
-import { type WfoJobCheckpoint } from '@dachart/shared/wfo-job-checkpoint.interface.js'
-import { type WfoJobProgress } from '@dachart/shared/wfo-job-progress.interface.js'
 import { type WfoJobRecord } from '@dachart/shared/wfo-job-record.interface.js'
 import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
 import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.interface.js'
@@ -70,36 +75,35 @@ import { type WfoDimDraft } from '../pine/wfo-dim-draft.interface.js'
 import { type WfoFitAdjustment } from '../pine/wfo-fit-adjustment.interface.js'
 import { buildWfoCsv, formatWfoValue, wfoDisclosureLines } from '../pine/wfo-export'
 import { WfoPool, wfoPoolSize } from '../pine/wfo-pool'
-import { acquireWfoJob, releaseWfoJob, type WfoActiveJob } from '../pine/wfo-active-jobs'
+import { releaseWfoJob } from '../pine/wfo-active-jobs'
 import {
   applyTargetForRecord,
-  betterScoredCandidate,
   hasCustomInputValues,
   hasCustomOverrides,
-  liveBestUpdate,
   type WfoApplyRequest,
 } from '../pine/wfo-apply'
-import { type WfoRunHooks } from '../pine/wfo-run-hooks.interface.js'
-import {
-  attachWfoFunding,
-  runBooleanPair,
-  runSingleWindow,
-  runWalkForward,
-} from '../pine/wfo-runner'
-import { type WfoDurability } from '../pine/wfo-durability.interface.js'
+import { attachWfoFunding, runBooleanPair } from '../pine/wfo-runner'
+import { type WfoBoolDraft } from '../pine/wfo-bool-draft.interface.js'
+import { type WfoCatDraft } from '../pine/wfo-cat-draft.interface.js'
 import { type WfoJobEntry } from '../pine/wfo-job-entry.interface.js'
-import { type WfoPauseFlag } from '../pine/wfo-pause-flag.interface.js'
-import { type WfoProgress } from '../pine/wfo-progress.interface.js'
+import { type WfoJobSession } from '../pine/wfo-job-session.interface.js'
+import { type WfoJobSessionDraft } from '../pine/wfo-job-session-draft.type.js'
+import { type WfoJobSessionHooks } from '../pine/wfo-job-session-hooks.interface.js'
+import {
+  allWfoJobSessions,
+  buildWfoJobClaim,
+  detachAllWfoJobSessions,
+  executeWfoJob,
+  seedWfoJobSessionDraft,
+  wfoJobSessionFor,
+} from '../pine/wfo-job-sessions'
 import { type WfoRunContext } from '../pine/wfo-run-context.interface.js'
 import {
-  deleteWfoJob,
   deleteWfoResult,
   listWfoJobs,
   listWfoResults,
   loadWfoResult,
   saveWfoJob,
-  saveWfoJobProgress,
-  saveWfoResult,
 } from '../pine/wfo-store'
 import { useAuthStore } from '../stores/auth-store'
 import { useParamSetsStore } from '../stores/param-sets-store'
@@ -114,7 +118,7 @@ import {
   paramRunFromRecord,
 } from '../pine/param-set-history'
 import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
-import { reconstructTrialInputs, toPersistedTrialList } from '../pine/wfo-trial-retention'
+import { reconstructTrialInputs } from '../pine/wfo-trial-retention'
 import DensityToggle from './density-toggle.vue'
 import FieldHelp from './field-help.vue'
 import OptimiserBestCard from './optimiser-best-card.vue'
@@ -159,9 +163,9 @@ const props = defineProps<Props>()
 
 const emit = defineEmits<{
   configChange: [config: WfoConfig]
-  resultSummary: [summary: WfoResultSummary]
-  applyInputs: [request: WfoApplyRequest]
-  previewInputs: [inputs: Readonly<Record<string, PineInputValue>>]
+  resultSummary: [instanceKey: string | undefined, summary: WfoResultSummary]
+  applyInputs: [instanceKey: string | undefined, request: WfoApplyRequest]
+  previewInputs: [instanceKey: string | undefined, inputs: Readonly<Record<string, PineInputValue>>]
   close: []
 }>()
 
@@ -190,51 +194,89 @@ function formatDuration(ms: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// Space draft: dimensions are edited as ranges, stored as value lists
+// Per-instance session binding
+//
+// This panel is a view onto the optimiser session of the strategy
+// instance it currently shows. The draft, the run state and the
+// execution handles live in that instance's session (see
+// wfo-job-sessions), so switching strategies in the tester shows
+// the newly selected strategy's own draft, progress and record —
+// never the previous strategy's — and a job keeps running in its
+// own session while the panel shows another strategy. The refs
+// below alias the bound session's refs, so the rest of the panel
+// reads and writes exactly as it did when the state was local.
 
-interface CatDraft {
-  readonly input: PineInputView
-  value: PineInputValue
+/** The instance key jobs are stored under: the layout's own key
+ * for this script instance when the tester hands one down, else
+ * the script-and-market identity (the same strategy on the same
+ * market is one optimisation target however it was opened). */
+const _instanceKey = computed(
+  () => props.instanceKey ?? `${props.symbol}|${props.pineTimeframe}|${props.source}`,
+)
+
+/** The space draft for the instance the panel is binding to,
+ * built from that instance's own props. The two run axes reopen
+ * on a stored config's axes (resolveWfoAxes states the pre-axes
+ * reading); a fresh instance opens on the house standard,
+ * walk-forward + Bayesian. */
+function buildSessionDraft(): WfoJobSessionDraft {
+  const initialAxes =
+    props.initialConfig === undefined ? undefined : resolveWfoAxes(props.initialConfig)
+  const proposal = buildProposalDrafts()
+  return {
+    cadence: props.initialConfig?.cadence ?? 'month',
+    minTrainMonths: props.initialConfig?.minTrainMonths ?? 6,
+    score: props.initialConfig?.score ?? 'stern',
+    gate: props.initialConfig?.gate ?? true,
+    validation: initialAxes?.validation ?? 'walk-forward',
+    search: initialAxes?.search ?? 'bayesian',
+    budget: initialAxes?.budget ?? WFO_DEFAULT_SEARCH_BUDGET,
+    seed: initialAxes?.seed ?? WFO_DEFAULT_SEARCH_SEED,
+    presetNotice: undefined,
+    dimDrafts: proposal.dimDrafts,
+    catDrafts: proposal.catDrafts,
+    boolDrafts: proposal.boolDrafts,
+    autoFit: proposal.autoFit,
+    scriptKey: undefined,
+  }
 }
 
-interface BoolDraft {
-  readonly input: PineInputView
-  pair: { onScore: number; offScore: number; delta: number } | undefined
-  pairFailed: boolean
-  testing: boolean
+const _session = shallowRef<WfoJobSession>(wfoJobSessionFor(_instanceKey.value, buildSessionDraft))
+
+/** A read/write alias of one ref of the bound session. The panel
+ * keeps working with plain refs; the session behind them swaps
+ * when the shown strategy changes. */
+function alias<V>(read: () => Ref<V>): WritableComputedRef<V> {
+  return computed({
+    get: () => read().value,
+    set: (value: V) => {
+      read().value = value
+    },
+  })
 }
 
-const _cadence = ref<WfoCadence>(props.initialConfig?.cadence ?? 'month')
-const _minTrainMonths = ref<number>(props.initialConfig?.minTrainMonths ?? 6)
-const _score = ref<WfoScoreKind>(props.initialConfig?.score ?? 'stern')
-const _gate = ref<boolean>(props.initialConfig?.gate ?? true)
-
-/**
- * The two run axes. A stored config reopens on the axes it ran
- * with (resolveWfoAxes states the pre-axes reading); a fresh panel
- * opens on the house standard, walk-forward + Bayesian. The
- * preset is never state of its own — it is derived from the axes,
- * so touching either selector lands on "custom" by construction.
- */
-const _initialAxes =
-  props.initialConfig === undefined ? undefined : resolveWfoAxes(props.initialConfig)
-const _validation = ref<WfoValidation>(_initialAxes?.validation ?? 'walk-forward')
-const _search = ref<WfoSearch>(_initialAxes?.search ?? 'bayesian')
-const _budget = ref<number>(_initialAxes?.budget ?? WFO_DEFAULT_SEARCH_BUDGET)
-const _seed = ref<number>(_initialAxes?.seed ?? WFO_DEFAULT_SEARCH_SEED)
+// Space draft aliases: dimensions are edited as ranges, stored
+// as value lists. The preset is never state of its own — it is
+// derived from the axes, so touching either selector lands on
+// "custom" by construction. The preset notice (the line under
+// the preset chips) names the preset a tap last applied, held
+// only until the axes are touched by hand: a preset tap changes
+// no visible control near the tap itself, so without that line
+// the tap reads as a dead button on a phone.
+const _cadence = alias(() => _session.value.cadence)
+const _minTrainMonths = alias(() => _session.value.minTrainMonths)
+const _score = alias(() => _session.value.score)
+const _gate = alias(() => _session.value.gate)
+const _validation = alias(() => _session.value.validation)
+const _search = alias(() => _session.value.search)
+const _budget = alias(() => _session.value.budget)
+const _seed = alias(() => _session.value.seed)
 const _preset = computed<WfoPreset>(() => presetForAxes(_validation.value, _search.value))
-
-/**
- * The preset a tap last applied, held only until the axes are
- * touched by hand. A preset tap changes no visible control near
- * the tap itself (it flips two selects further down and renames
- * the Start button below the fold), so without a line under the
- * chips the tap reads as a dead button on a phone — a user
- * reported exactly that. The notice names what was applied and
- * carries its own Start button, so the next action sits where
- * the tap happened.
- */
-const _presetNotice = ref<WfoPreset | undefined>(undefined)
+const _presetNotice = alias(() => _session.value.presetNotice)
+const _dimDrafts = alias(() => _session.value.dimDrafts)
+const _catDrafts = alias(() => _session.value.catDrafts)
+const _boolDrafts = alias(() => _session.value.boolDrafts)
+const _autoFit = alias(() => _session.value.autoFit)
 
 function applyPreset(preset: WfoPreset): void {
   const axes = axesForPreset(preset)
@@ -293,47 +335,51 @@ function storedTags(record: WfoRunRecord): string {
  * Presentation inputs are screened out before any of this: they are
  * held fixed, not optimised.
  */
-const _proposalDrafts = props.inputs
-  .filter((input) => {
-    const kind = classifyInputView(input)
-    return (kind === 'int' || kind === 'float') && !isPresentationInput(input)
-  })
-  .map((input) =>
-    restoreWfoDraft(
-      input,
-      props.initialConfig?.dimensions.find((d) => d.inputId === input.id),
-      props.initialConfig !== undefined,
-    ),
+function buildProposalDrafts(): {
+  dimDrafts: WfoDimDraft[]
+  catDrafts: WfoCatDraft[]
+  boolDrafts: WfoBoolDraft[]
+  autoFit: readonly WfoFitAdjustment[]
+} {
+  const dimDrafts = props.inputs
+    .filter((input) => {
+      const kind = classifyInputView(input)
+      return (kind === 'int' || kind === 'float') && !isPresentationInput(input)
+    })
+    .map((input) =>
+      restoreWfoDraft(
+        input,
+        props.initialConfig?.dimensions.find((d) => d.inputId === input.id),
+        props.initialConfig !== undefined,
+      ),
+    )
+  const initialFoldBuild = buildFolds(
+    props.candles,
+    props.initialConfig?.cadence ?? 'month',
+    props.initialConfig?.minTrainMonths ?? 6,
   )
-
-const _initialFoldBuild = buildFolds(props.candles, _cadence.value, _minTrainMonths.value)
-const _autoFit = ref<readonly WfoFitAdjustment[]>(
-  props.initialConfig === undefined && _initialFoldBuild.status === 'ok'
-    ? fitDraftsToBudget(_proposalDrafts, _initialFoldBuild.folds.length)
-    : [],
-)
-
-const _dimDrafts = ref<WfoDimDraft[]>(_proposalDrafts)
-
-const _catDrafts = ref<CatDraft[]>(
-  props.inputs
-    .filter((input) => classifyInputView(input) === 'categorical')
-    .map((input) => ({
-      input,
-      value:
-        props.initialConfig?.fixedInputs.find((fixed) => fixed.id === input.id)?.value ??
-        input.currentValue,
-    })),
-)
-
-const _boolDrafts = ref<BoolDraft[]>(
-  props.inputs
-    .filter((input) => classifyInputView(input) === 'bool')
-    .map((input) => {
-      const pair = props.initialConfig?.booleanPrePass.find((entry) => entry.id === input.id)
-      return { input, pair, pairFailed: false, testing: false }
-    }),
-)
+  return {
+    dimDrafts,
+    catDrafts: props.inputs
+      .filter((input) => classifyInputView(input) === 'categorical')
+      .map((input) => ({
+        input,
+        value:
+          props.initialConfig?.fixedInputs.find((fixed) => fixed.id === input.id)?.value ??
+          input.currentValue,
+      })),
+    boolDrafts: props.inputs
+      .filter((input) => classifyInputView(input) === 'bool')
+      .map((input) => {
+        const pair = props.initialConfig?.booleanPrePass.find((entry) => entry.id === input.id)
+        return { input, pair, pairFailed: false, testing: false }
+      }),
+    autoFit:
+      props.initialConfig === undefined && initialFoldBuild.status === 'ok'
+        ? fitDraftsToBudget(dimDrafts, initialFoldBuild.folds.length)
+        : [],
+  }
+}
 
 const _fixedInputs = computed(() =>
   props.inputs.filter((input) => classifyInputView(input) === 'fixed'),
@@ -561,20 +607,12 @@ function coarsenLargest(): void {
 // ---------------------------------------------------------------------------
 // Run lifecycle
 
-type PanelView = 'setup' | 'running' | 'results'
-const _view = ref<PanelView>('setup')
-
-type SetupTab = 'runs' | 'new'
-/**
- * "New" is the landing tab: entering this panel means starting
- * work, so the new-run form is the entry state and the stored
- * runs wait one click away under "Runs" (Simon's decision,
- * 2027-01-01 — landing on the stored list cost an extra click
- * on every entry). Only the initial state is pinned here;
- * in-session tab switches behave as before.
- */
-const _setupTab = ref<SetupTab>('new')
-const _progress = ref<WfoProgress | undefined>(undefined)
+// Run-state aliases of the bound session (see the binding block
+// above): the view, the progress, the record and the notes the
+// running and results views render are the shown strategy's own.
+const _view = alias(() => _session.value.view)
+const _setupTab = alias(() => _session.value.setupTab)
+const _progress = alias(() => _session.value.progress)
 const _progressPercent = computed(() => {
   const progress = _progress.value
   if (progress === undefined || progress.foldsTotal <= 0) {
@@ -597,80 +635,47 @@ const _trialPercent = computed(() => {
   }
   return Math.min(100, Math.round((progress.foldTrials / progress.foldTrialsTotal) * 100))
 })
-const _record = ref<WfoRunRecord | undefined>(undefined)
-const _runError = ref<string | undefined>(undefined)
+const _record = alias(() => _session.value.record)
+/** How the shown record got here ('run' records were applied
+ * live while their job ran; 'stored' records were opened from
+ * storage and await their manual apply). */
+const _recordProvenance = alias(() => _session.value.recordProvenance)
+const _runError = alias(() => _session.value.runError)
 /** A plain-language outcome line for the setup view (a cancel
  * that applied its best-so-far, a blocked start): not an error,
  * but the user must be able to read what happened. */
-const _runInfo = ref<string | undefined>(undefined)
-const _jobBlockedNote = ref<string | undefined>(undefined)
+const _runInfo = alias(() => _session.value.runInfo)
+const _jobBlockedNote = alias(() => _session.value.jobBlockedNote)
 /** What the last finished or cancelled run applied, stated on
  * the results view in the run's own terms. */
-const _appliedNote = ref<string | undefined>(undefined)
+const _appliedNote = alias(() => _session.value.appliedNote)
 /** The best scored candidate of the running search, tracked from
  * the runner's hooks: every new best is applied to the instance's
  * settings the moment it is scored (live-apply), so this is also
  * what a cancel leaves behind when the run was cut before it
  * could produce a record. */
-const _bestSoFar = ref<WfoScoredCandidate | undefined>(undefined)
-/** The running fold's scored candidates, kept whole for the
- * parameter map: the map reads this in-session set (never the
- * capped stored list), flushed in batches so a fast search cannot
- * re-render the views per candidate. */
-const _liveScored: WfoScoredCandidate[] = []
-const _liveTrials = ref<readonly WfoPersistedTrial[]>([])
-let _liveFlushTimer: number | undefined
-
-function flushLiveTrials(): void {
-  _liveFlushTimer = undefined
-  _liveTrials.value = toPersistedTrialList(_liveScored)
-}
-
-function noteLiveScored(entry: WfoScoredCandidate): void {
-  _liveScored.push(entry)
-  if (_liveFlushTimer === undefined) {
-    _liveFlushTimer = window.setTimeout(flushLiveTrials, 250)
-  }
-}
-let _activeJob: WfoActiveJob | undefined
-/** The last fold whose winner the live-apply stream wrote to
- * the instance's settings during this walk-forward run: the
- * settle's note names it when the final fold produced no
- * winner of its own. */
-const _appliedFoldIndex = ref<number | undefined>(undefined)
+const _bestSoFar = alias(() => _session.value.bestSoFar)
+/** The running fold's scored candidates, flushed in batches by
+ * the session's execution so a fast search cannot re-render the
+ * views per candidate; the parameter map reads this set. */
+const _liveTrials = alias(() => _session.value.liveTrials)
 const _stored = ref<readonly WfoRunRecord[]>([])
 const _jobs = ref<readonly WfoJobEntry[]>([])
-/** The job this panel is executing right now, if any. A job that
- * exists only in the store (the page reloaded, the panel was
- * closed) is dormant: listed, resumable, never silently running. */
-const _activeStoredJob = ref<WfoJobRecord | undefined>(undefined)
-let _pool: WfoPool | undefined
-let _cancelFlag: { cancelled: boolean } | undefined
-let _pauseFlag: WfoPauseFlag | undefined
-/** Set by the unmount path before it terminates the pool: once
- * this panel is gone, the execution it started must not settle
- * its job — the job belongs to the durable store, not to this
- * component (see the guard in executeJob). */
-let _unmounted = false
-
-/** The instance key jobs are stored under: the layout's own key
- * for this script instance when the tester hands one down, else
- * the script-and-market identity (the same strategy on the same
- * market is one optimisation target however it was opened). */
-const _instanceKey = computed(
-  () => props.instanceKey ?? `${props.symbol}|${props.pineTimeframe}|${props.source}`,
+/** The job the bound session is executing right now, if any. A
+ * job that exists only in the store (the page reloaded, the
+ * panel was closed) is dormant: listed, resumable, never
+ * silently running. */
+const _activeStoredJob = alias(() => _session.value.activeStoredJob)
+/** The durable job ids executing in ANY session right now: the
+ * jobs column disables exactly the rows whose own job is
+ * executing — a job running for another strategy never blocks
+ * this strategy's rows. */
+const _executingJobIds = computed<readonly string[]>(() =>
+  allWfoJobSessions().flatMap((session) => {
+    const job = session.activeStoredJob.value
+    return job === undefined ? [] : [job.jobId]
+  }),
 )
-
-/** The one release of the instance claim, shared by the run's
- * settle (the finally in startRun) and the unmount path: both
- * read the same field and clear it, so a second call is a no-op
- * and neither path can resurrect or strand the claim. */
-function releaseActiveJob(): void {
-  if (_activeJob !== undefined) {
-    releaseWfoJob(_activeJob.jobId)
-    _activeJob = undefined
-  }
-}
 
 /** Whether the instance's settings differ from the script's
  * declared defaults — the setup view warns, before Start, that
@@ -701,28 +706,6 @@ function runContext(config: WfoConfig): WfoRunContext {
   }
 }
 
-/** A job's own context, rebuilt from its record: a resumed job
- * runs on the snapshot it started with — its script, its inputs,
- * its stored candle window — never on whatever the chart shows
- * by the time the user comes back. */
-function jobContext(job: WfoJobRecord): WfoRunContext {
-  const context = job.context
-  return {
-    source: context.source,
-    symbol: context.symbol,
-    timeframe: context.timeframe,
-    appTimeframe: context.appTimeframe,
-    candles: job.candles,
-    baseInputs: context.baseInputs,
-    properties: context.properties,
-    config: context.config,
-    initialCapital: context.initialCapital,
-    strategyTitle: context.strategyTitle,
-    dataSource: context.dataSource,
-    poolSize: context.poolSize,
-  }
-}
-
 /** Funding attaches only to a job of this panel's own strategy:
  * the funding path is built from this panel's symbol, so attaching
  * it to a foreign job's record would price the wrong market. */
@@ -730,7 +713,7 @@ function jobMatchesPanel(job: WfoJobRecord): boolean {
   return job.context.instanceKey === _instanceKey.value
 }
 
-async function testBooleanPair(draft: BoolDraft): Promise<void> {
+async function testBooleanPair(draft: WfoBoolDraft): Promise<void> {
   draft.testing = true
   draft.pairFailed = false
   const pool = new WfoPool(1)
@@ -748,273 +731,74 @@ async function testBooleanPair(draft: BoolDraft): Promise<void> {
 }
 
 /**
- * Execute a job: fresh, resumed or winding down, every run goes
- * through here so the durability wiring exists exactly once. The
- * job record was written before the first evaluation; each
- * checkpoint rewrites its progress sidecar (writes are chained —
- * IndexedDB puts of the same record must not land out of order);
- * completion converts the job into a stored result and deletes
- * it, so a run is a job while it is in flight and a result once
- * it is done, never both.
- */
-/** The session claim for a job, built in one place: executeJob
- * acquires it on entry, and startRun acquires it earlier still —
- * before its first layout write (see there). */
-function claimForJob(job: WfoJobRecord): Result<WfoActiveJob, WfoActiveJob> {
-  const axes = resolveWfoAxes(job.context.config)
-  return acquireWfoJob({
-    instanceKey: job.context.instanceKey,
-    jobId: `${job.context.instanceKey}#${Date.now()}`,
-    label: t('tester.wfo.jobLabel', {
-      title: job.context.strategyTitle || job.context.symbol,
-      validation: validationLabel(axes.validation),
-      search: searchLabel(axes.search),
-    }),
-    startedAtMs: Date.now(),
-  })
-}
-
-async function executeJob(
-  job: WfoJobRecord,
-  progress: WfoJobProgress | undefined,
-  options: {
-    readonly cancelPreset: boolean
-    readonly fresh: boolean
-    readonly claim?: WfoActiveJob | undefined
-  },
-): Promise<void> {
-  // The session claim and the durable store are two halves of
-  // the one-active-job rule, composed here: the claim (the
-  // optimiser train's registry) guards this session — it also
-  // covers a run whose durable write failed — and the store
-  // enforces the same instanceKey across sessions. A job whose
-  // instance is already claimed in this session never starts
-  // twice.
-  const axes = resolveWfoAxes(job.context.config)
-  const claim = options.claim !== undefined ? ok(options.claim) : claimForJob(job)
-  if (!claim.ok) {
-    _jobBlockedNote.value = t('tester.wfo.jobBlockedNote', { job: claim.error.label })
-    return
-  }
-  _activeJob = claim.value
-  try {
-    _activeStoredJob.value = job
-    _runError.value = undefined
-    _runInfo.value = undefined
-    _appliedNote.value = undefined
-    _jobBlockedNote.value = undefined
-    // The best-so-far the live stream tracks: seeded from the
-    // checkpoint being resumed (those candidates were applied
-    // live when they were first scored), then tracked through
-    // the scored hook below. The last fold whose winner was
-    // applied is seeded the same way, so a resumed run's settle
-    // note still names the fold the settings carry.
-    _bestSoFar.value = undefined
-    _liveScored.length = 0
-    for (const entry of progress?.checkpoint.currentFoldScored ?? []) {
-      _bestSoFar.value = betterScoredCandidate(_bestSoFar.value, entry)
-      _liveScored.push(entry)
-    }
-    flushLiveTrials()
-    _appliedFoldIndex.value = undefined
-    for (const fold of progress?.checkpoint.folds ?? []) {
-      if (fold.winnerInputs !== null) {
-        _appliedFoldIndex.value = fold.index
-      }
-    }
-    _view.value = 'running'
-    _progress.value = undefined
-    _pool = new WfoPool(job.context.poolSize)
-    _cancelFlag = { cancelled: options.cancelPreset }
-    _pauseFlag = { requested: false }
-    let lastProgress: WfoProgress | undefined
-    let writeChain: Promise<void> = Promise.resolve()
-    const durability: WfoDurability = {
-      resume: progress?.checkpoint,
-      elapsedBaseMs: progress?.elapsedMs ?? 0,
-      pauseFlag: _pauseFlag,
-      onCheckpoint: (checkpoint: WfoJobCheckpoint) => {
-        const entry: WfoJobProgress = {
-          jobId: job.jobId,
-          updatedAtMs: Date.now(),
-          elapsedMs: lastProgress?.elapsedMs ?? progress?.elapsedMs ?? 0,
-          foldsCompleted: lastProgress?.foldsCompleted ?? checkpoint.folds.length,
-          foldsTotal: lastProgress?.foldsTotal ?? 0,
-          candidatesCompleted: lastProgress?.candidatesCompleted ?? checkpoint.evaluationsDone,
-          candidatesTotal: lastProgress?.candidatesTotal ?? 0,
-          bestScore: lastProgress?.bestScore ?? null,
-          foldTrials: lastProgress?.foldTrials ?? null,
-          foldTrialsTotal: lastProgress?.foldTrialsTotal ?? null,
-          checkpoint,
-        }
-        writeChain = writeChain.then(() => saveWfoJobProgress(entry))
-      },
-    }
-    // The optimiser's live hooks: a single-window search previews
-    // each trial on the chart (walk-forward gets none — it takes
-    // too long to watch combinations, Simon 2026-12-31), and the
-    // live-apply stream rides the same hooks (Simon's rule,
-    // 2026-12-31): a single-window search applies every new best
-    // the moment it is scored, a walk-forward run applies each
-    // fold's winner the moment that fold completes — so at any
-    // moment, including at the settle, the instance's settings
-    // already carry the best configuration found so far.
-    const hooks: WfoRunHooks = {
-      onTrialStart: (_foldIndex, candidate) => {
-        if (axes.validation === 'single-window' && jobMatchesPanel(job)) {
-          emit('previewInputs', candidate.inputs)
-        }
-      },
-      onCandidateScored: (_foldIndex, entry) => {
-        noteLiveScored(entry)
-        const update = liveBestUpdate(_bestSoFar.value, entry)
-        _bestSoFar.value = update.best
-        if (update.isNewBest && axes.validation === 'single-window' && jobMatchesPanel(job)) {
-          emitApply({
-            inputs: entry.candidate.inputs,
-            validation: 'single-window',
-            trigger: 'new_best',
-          })
-        }
-      },
-      onFoldWinner: (foldIndex, inputs) => {
-        if (!jobMatchesPanel(job)) {
-          return
-        }
-        _appliedFoldIndex.value = foldIndex
-        emitApply({ inputs, validation: 'walk-forward', trigger: 'new_best', foldIndex })
-      },
-    }
-    const runner = axes.validation === 'single-window' ? runSingleWindow : runWalkForward
-    const outcome = await runner(
-      jobContext(job),
-      _pool,
-      (next: WfoProgress) => {
-        lastProgress = next
-        _progress.value = next
-      },
-      _cancelFlag,
-      hooks,
-      durability,
-    )
-    await writeChain
-    if (_unmounted) {
-      // The panel unmounted mid-run (the tester subtree remounted
-      // under it — the guest save prompt's appearance does exactly
-      // that — or the user navigated away): the unmount path
-      // already terminated the pool, so the outcome above is the
-      // pool-stopped failure, not a verdict on this run. Nothing
-      // settles here: no result conversion, no deletion, no error
-      // note. The job keeps its last checkpoint and its running
-      // status in the store, and the next mount resumes it from
-      // that checkpoint like any interrupted run — an explicit
-      // user Cancel stays the only termination path, and it needs
-      // no help from here (cancelRun persisted its own cancelled
-      // mark, which the next mount finalises). A pause the user
-      // asked for just before the unmount is honoured, so the job
-      // waits paused instead of resuming unasked.
-      if (_pauseFlag?.requested) {
-        await saveWfoJob({ ...job, status: 'paused', updatedAtMs: Date.now() })
-      }
-      return
-    }
-    _pool.terminate()
-    _pool = undefined
-    _activeStoredJob.value = undefined
-    if (!('ok' in outcome)) {
-      // Checkpoint-pause: the job holds at its final checkpoint.
-      await saveWfoJob({ ...job, status: 'paused', updatedAtMs: Date.now() })
-      _jobs.value = await listWfoJobs()
-      _setupTab.value = 'runs'
-      _view.value = 'setup'
-      return
-    }
-    if (!outcome.ok) {
-      _setupTab.value = options.fresh ? 'new' : 'runs'
-      _view.value = 'setup'
-      if (options.fresh) {
-        // A run that failed before it accumulated anything leaves
-        // no job behind; a resumed or winding-down job keeps its
-        // checkpoint — its accumulated folds are not discarded for
-        // an error a later attempt may not hit.
-        await deleteWfoJob(job.jobId)
-      }
-      _jobs.value = await listWfoJobs()
-      // The runner's own cancelled verdict counts beside the
-      // flag: a cancel landing at the finish boundary settles
-      // the run as cancelled from inside the runner, and the
-      // settle here must read that outcome the same way
-      // whichever step noticed first.
-      const wasCancelled = _cancelFlag.cancelled || outcome.error.kind === 'cancelled'
-      if (!wasCancelled) {
-        _runError.value =
-          outcome.error.kind === 'too-short'
-            ? t('tester.wfo.tooShort', {
-                span: outcome.error.spanMonths,
-                min: job.context.config.minTrainMonths,
-                needed: outcome.error.neededMonths,
-              })
-            : outcome.error.kind === 'probe-failed'
-              ? t('tester.wfo.probeFailed', { message: outcome.error.message })
-              : t('tester.wfo.auditNoDimensions')
-      } else if (jobMatchesPanel(job)) {
-        noteCancelledWithoutRecord(job.context.config)
-      }
-      return
-    }
-    let record = outcome.value
-    if (jobMatchesPanel(job)) {
-      record = await attachFunding(record)
-    }
-    _record.value = record
-    await saveWfoResult(record)
-    // The winner joins the account's run history, so the stand
-    // survives this device; a cancelled or winner-less run stores
-    // nothing (paramRunFromRecord decides).
-    const runRequest = paramRunFromRecord(record)
-    if (runRequest !== undefined) {
-      void paramSets.recordRun(runRequest)
-    }
-    await deleteWfoJob(job.jobId)
-    _stored.value = await listWfoResults()
-    _jobs.value = await listWfoJobs()
-    emit('resultSummary', {
-      configHash: record.configHash,
-      createdAtMs: record.createdAtMs,
-      foldsMeasured: record.folds.filter((fold) => fold.oos !== null).length,
-      foldsTotal: record.foldsTotal,
-      coverage: record.coverage,
-      stitchedNetProfitPct: record.stitched.netProfitPct,
-      stitchedStern: record.stitched.stern,
-      stitchedCalmar: record.stitched.calmar,
-    })
-    if (jobMatchesPanel(job)) {
-      noteFromRecord(record, _cancelFlag.cancelled ? 'cancelled' : 'finished')
-    }
-    _view.value = 'results'
-  } finally {
-    releaseWfoJob(claim.value.jobId)
-    if (_activeJob?.jobId === claim.value.jobId) {
-      _activeJob = undefined
-    }
-  }
-}
-
-/**
  * Hand a configuration to the chart: the emit is the whole
  * contract (the chart view writes it into the instance's layout
  * entry and re-runs that instance), and the usage event rides
  * with it so an apply is never an uncounted action. Applies are
  * emitted only from the live stream (a new best, a fold's
- * winner) — the settle below never emits one, so no path can
- * apply twice or roll an applied configuration back.
+ * winner) — the settle never emits one, so no path can apply
+ * twice or roll an applied configuration back.
+ *
+ * The emit carries the tester entry the apply belongs to: a
+ * background job's live applies route by the job's own entry
+ * key, never by the strategy the panel happens to show when the
+ * candidate was scored. This panel's own applies (the live
+ * stream of the bound session, a stored set, a map trial) name
+ * the bound instance's key — undefined on the standalone
+ * surface, where the parent stamps the entry it hosts.
  */
 function emitApply(request: WfoApplyRequest): void {
-  emit('applyInputs', request)
+  applyRouted(props.instanceKey, request)
+}
+
+function applyRouted(entryKey: string | undefined, request: WfoApplyRequest): void {
+  emit('applyInputs', entryKey, request)
   trackAnalyticsEvent(ANALYTICS_EVENT.optimiserApply, {
     validation: request.validation,
     trigger: request.trigger,
   })
+}
+
+/** The claim label for a job: its strategy, its axes. */
+function jobClaimLabel(job: WfoJobRecord): string {
+  const axes = resolveWfoAxes(job.context.config)
+  return t('tester.wfo.jobLabel', {
+    title: job.context.strategyTitle || job.context.symbol,
+    validation: validationLabel(axes.validation),
+    search: searchLabel(axes.search),
+  })
+}
+
+/** The panel services for one job's execution, built at the
+ * moment the execution starts: the funding decision is taken
+ * against this panel's props as they stand NOW (a job foreign
+ * to this panel gets no funding attach — the funding path is
+ * built from this panel's symbol and would price the wrong
+ * market), while the routing callbacks resolve their target
+ * from the job itself at call time. */
+function buildHooksFor(job: WfoJobRecord): WfoJobSessionHooks {
+  const ownJob = jobMatchesPanel(job)
+  return {
+    translate: (key, params) => t(key, params ?? {}),
+    claimLabel: (entry) => jobClaimLabel(entry),
+    apply: applyRouted,
+    preview: (entryKey, inputs) => emit('previewInputs', entryKey, inputs),
+    resultSummary: (entryKey, summary) => emit('resultSummary', entryKey, summary),
+    isBound: (entry) => _session.value.instanceKey === entry.context.instanceKey,
+    attachFunding: ownJob
+      ? (_entry, record) => attachFunding(record)
+      : (_entry, record) => Promise.resolve(record),
+    recordParamRun: (record) => {
+      const request = paramRunFromRecord(record)
+      if (request !== undefined) {
+        void paramSets.recordRun(request)
+      }
+    },
+    refreshLists: async () => {
+      _stored.value = await listWfoResults()
+      _jobs.value = await listWfoJobs()
+    },
+  }
 }
 
 // ── Parameter sets: the account's run history and named sets ────
@@ -1024,7 +808,7 @@ function emitApply(request: WfoApplyRequest): void {
 // itself lives in the param-sets store (account state); this
 // panel only reads it for its script and feeds finished runs up.
 
-const _scriptKey = ref<string | undefined>(undefined)
+const _scriptKey = alias(() => _session.value.scriptKey)
 
 const _historyRuns = computed<readonly ParamSetRunView[]>(() =>
   _scriptKey.value === undefined ? [] : (paramSets.forScript(_scriptKey.value)?.runs ?? []),
@@ -1229,70 +1013,6 @@ function applyTrialFromMap(trial: WfoPersistedTrial): void {
   })
 }
 
-/** State a finished (or fold-boundary-cancelled) record's
- * outcome on the results view. Nothing is applied here: the
- * live stream already wrote the winning configurations as they
- * were found — the search's best for a single window, each
- * fold's winner for a walk-forward run — so the note only names
- * what the settings already carry, or why nothing was ever
- * applied. */
-function noteFromRecord(record: WfoRunRecord, trigger: 'finished' | 'cancelled'): void {
-  if (props.instanceKey === undefined) {
-    return
-  }
-  const validation = resolveWfoAxes(record.config).validation
-  if (validation === 'single-window') {
-    _appliedNote.value =
-      trigger === 'cancelled'
-        ? t('tester.wfo.appliedSearchBestCancelled')
-        : t('tester.wfo.appliedSearchBest')
-    return
-  }
-  const target = applyTargetForRecord(record)
-  if (target !== undefined) {
-    _appliedNote.value =
-      trigger === 'cancelled'
-        ? t('tester.wfo.appliedFinalFoldCancelled', { fold: (target.foldIndex ?? 0) + 1 })
-        : t('tester.wfo.appliedFinalFold', { fold: (target.foldIndex ?? 0) + 1 })
-    return
-  }
-  // The final fold produced no winner: the last fold whose
-  // winner the live stream applied stays in the settings, and
-  // the note says so rather than claiming nothing was applied.
-  if (_appliedFoldIndex.value !== undefined) {
-    _appliedNote.value =
-      trigger === 'cancelled'
-        ? t('tester.wfo.appliedFinalFoldCancelled', { fold: _appliedFoldIndex.value + 1 })
-        : t('tester.wfo.appliedEarlierFold', { fold: _appliedFoldIndex.value + 1 })
-    return
-  }
-  _appliedNote.value = t('tester.wfo.appliedNone')
-}
-
-/** State the outcome when a cancelled run produced no record
- * at all (its pool died mid-search): whatever the live stream
- * had already applied stays applied — the best-so-far of a
- * single-window search, the last completed fold's winner of a
- * walk-forward run — and the note names it, or says plainly
- * that nothing was ever scored. */
-function noteCancelledWithoutRecord(config: WfoConfig): void {
-  if (props.instanceKey === undefined) {
-    return
-  }
-  const validation = resolveWfoAxes(config).validation
-  if (validation === 'walk-forward') {
-    _runInfo.value =
-      _appliedFoldIndex.value !== undefined
-        ? t('tester.wfo.appliedFinalFoldCancelled', { fold: _appliedFoldIndex.value + 1 })
-        : t('tester.wfo.cancelledNoBest')
-    return
-  }
-  _runInfo.value =
-    _bestSoFar.value !== undefined
-      ? t('tester.wfo.appliedSearchBestCancelled')
-      : t('tester.wfo.cancelledNoBest')
-}
-
 /** A plain-data copy of a schema-pure value. The assembled
  * config carries references into reactive state (a stored
  * config's exclusions and properties reference are carried
@@ -1354,11 +1074,13 @@ async function startRun(): Promise<void> {
   // With the claim already held, the prompt waits for this run
   // instead of firing on the run's first save and remounting the
   // tester subtree under the panel (production, 2026-12-31).
-  // executeJob receives the claim instead of acquiring a second
-  // one; a claim that failed (another job holds the instance)
-  // changes nothing — the store check below and executeJob's own
-  // guard report it exactly as before.
-  const preClaim = claimForJob(job)
+  // The execution receives the claim instead of acquiring a
+  // second one; a claim that failed (another job holds this
+  // instance) changes nothing — the store check below and the
+  // execution's own guard report it exactly as before. The claim
+  // names THIS instance only: a job running for another strategy
+  // never blocks this start.
+  const preClaim = buildWfoJobClaim(job, jobClaimLabel(job))
   emit('configChange', config)
   const saved = await saveWfoJob(job)
   if (!saved.ok && saved.error.kind === 'instance-busy') {
@@ -1377,40 +1099,69 @@ async function startRun(): Promise<void> {
   // A storage failure (saved.error.kind === 'storage-failed')
   // degrades this run to the old behaviour — it runs, it is just
   // not durable — instead of refusing a run the user asked for.
-  await executeJob(job, undefined, {
-    cancelPreset: false,
-    fresh: true,
-    claim: preClaim.ok ? preClaim.value : undefined,
-  })
+  await executeWfoJob(
+    _session.value,
+    job,
+    undefined,
+    {
+      cancelPreset: false,
+      fresh: true,
+      claim: preClaim.ok ? preClaim.value : undefined,
+    },
+    buildHooksFor(job),
+  )
+}
+
+/** Cancel one session's executing job: flag it, stop its pool,
+ * and persist the cancelled mark. The mark is what survives if
+ * the page dies before the runner returns its cancelled record:
+ * the job then waits in the list as a wind-down to finalise, not
+ * as work to resume. */
+function cancelSessionRun(session: WfoJobSession): void {
+  if (session.cancelFlag) {
+    session.cancelFlag.cancelled = true
+  }
+  session.pool?.terminate()
+  const job = session.activeStoredJob.value
+  if (job !== undefined && job.status !== 'cancelled') {
+    void saveWfoJob({ ...job, status: 'cancelled', updatedAtMs: Date.now() })
+  }
 }
 
 function cancelRun(): void {
   trackAnalyticsEvent(ANALYTICS_EVENT.jobCancel)
-  if (_cancelFlag) {
-    _cancelFlag.cancelled = true
-  }
-  _pool?.terminate()
-  const job = _activeStoredJob.value
-  if (job !== undefined && job.status !== 'cancelled') {
-    // The mark is what survives if the page dies before the
-    // runner returns its cancelled record: the job then waits in
-    // the list as a wind-down to finalise, not as work to resume.
-    void saveWfoJob({ ...job, status: 'cancelled', updatedAtMs: Date.now() })
+  cancelSessionRun(_session.value)
+}
+
+/** Pause one session's executing job at its next evaluation
+ * boundary. */
+function pauseSessionRun(session: WfoJobSession): void {
+  if (session.pauseFlag) {
+    session.pauseFlag.requested = true
   }
 }
 
 function pauseRun(): void {
   trackAnalyticsEvent(ANALYTICS_EVENT.jobPause)
-  if (_pauseFlag) {
-    _pauseFlag.requested = true
-  }
+  pauseSessionRun(_session.value)
+}
+
+/** The session a list entry's job belongs to: list actions act
+ * on the JOB's session, so resuming or finalising a job for
+ * another strategy runs in that strategy's session and never
+ * touches the shown strategy's state. */
+function sessionForJob(job: WfoJobRecord): WfoJobSession {
+  return wfoJobSessionFor(job.context.instanceKey)
 }
 
 /** Resume a dormant job from its list row (or, on mount, this
  * instance's own): a paused job first goes back to 'running',
- * then the runner continues from its checkpoint. */
+ * then the runner continues from its checkpoint. The guard is
+ * the job's OWN session: a job executing for another strategy
+ * does not block this resume. */
 async function resumeJob(entry: WfoJobEntry, automatic: boolean): Promise<void> {
-  if (_activeStoredJob.value !== undefined) {
+  const session = sessionForJob(entry.job)
+  if (session.activeStoredJob.value !== undefined) {
     return
   }
   if (automatic) {
@@ -1423,26 +1174,41 @@ async function resumeJob(entry: WfoJobEntry, automatic: boolean): Promise<void> 
     job = { ...job, status: 'running', updatedAtMs: Date.now() }
     await saveWfoJob(job)
   }
-  await executeJob(job, entry.progress, { cancelPreset: false, fresh: false })
+  await executeWfoJob(
+    session,
+    job,
+    entry.progress,
+    { cancelPreset: false, fresh: false },
+    buildHooksFor(job),
+  )
 }
 
 /** Finalise a cancelled job: re-enter the runner with the cancel
  * flag set, which stitches the accumulated folds into a cancelled
  * result record instead of discarding them. */
 async function finaliseJob(entry: WfoJobEntry): Promise<void> {
-  if (_activeStoredJob.value !== undefined) {
+  const session = sessionForJob(entry.job)
+  if (session.activeStoredJob.value !== undefined) {
     return
   }
-  await executeJob(entry.job, entry.progress, { cancelPreset: true, fresh: false })
+  await executeWfoJob(
+    session,
+    entry.job,
+    entry.progress,
+    { cancelPreset: true, fresh: false },
+    buildHooksFor(entry.job),
+  )
 }
 
-/** Cancel from the list: the executing job takes the running
- * view's cancel path; a dormant job is marked cancelled and
+/** Cancel from the list: the executing job takes its own
+ * session's cancel path; a dormant job is marked cancelled and
  * finalised on the spot, so its partial result lands in the
  * stored list like any wind-down. */
 async function cancelJob(entry: WfoJobEntry): Promise<void> {
-  if (_activeStoredJob.value?.jobId === entry.job.jobId) {
-    cancelRun()
+  const session = sessionForJob(entry.job)
+  if (session.activeStoredJob.value?.jobId === entry.job.jobId) {
+    trackAnalyticsEvent(ANALYTICS_EVENT.jobCancel)
+    cancelSessionRun(session)
     return
   }
   trackAnalyticsEvent(ANALYTICS_EVENT.jobCancel)
@@ -1456,8 +1222,10 @@ async function cancelJob(entry: WfoJobEntry): Promise<void> {
  * resumable-on-sight and waits as 'paused' for an explicit
  * resume. */
 async function pauseJob(entry: WfoJobEntry): Promise<void> {
-  if (_activeStoredJob.value?.jobId === entry.job.jobId) {
-    pauseRun()
+  const session = sessionForJob(entry.job)
+  if (session.activeStoredJob.value?.jobId === entry.job.jobId) {
+    trackAnalyticsEvent(ANALYTICS_EVENT.jobPause)
+    pauseSessionRun(session)
     return
   }
   trackAnalyticsEvent(ANALYTICS_EVENT.jobPause)
@@ -1542,6 +1310,9 @@ async function openStored(record: WfoRunRecord): Promise<void> {
   const loaded = await loadWfoResult(record.configHash)
   if (loaded !== undefined) {
     _record.value = loaded
+    // A stored record was not applied by this view: the manual
+    // apply on the best card is this path's apply step.
+    _recordProvenance.value = 'stored'
     _view.value = 'results'
   }
 }
@@ -1554,6 +1325,14 @@ async function removeStored(record: WfoRunRecord): Promise<void> {
 function newRun(): void {
   _setupTab.value = 'new'
   _view.value = 'setup'
+}
+
+/** The best card's new-job button: the same landing as "Edit
+ * space / new run", counted as its own control so its use is
+ * visible beside the apply it replaced. */
+function startNewJobFromCard(): void {
+  trackAnalyticsEvent(ANALYTICS_EVENT.optimiserNewJob)
+  newRun()
 }
 
 /**
@@ -1598,32 +1377,62 @@ const _curves = computed(() =>
   (_record.value?.folds ?? []).filter((fold) => (fold.curve?.length ?? 0) >= 2),
 )
 
-onMounted(async () => {
-  _stored.value = await listWfoResults()
-  _jobs.value = await listWfoJobs()
-  // The account's parameter-set history for this script: load it,
-  // then backfill the completed runs this device already holds —
-  // the upload is idempotent per run, so a second device or a
-  // second mount adds nothing twice.
-  _scriptKey.value = await sha256Hex(props.source)
-  void paramSets.load(_scriptKey.value)
-  for (const stored of _stored.value) {
-    if (stored.scriptSourceHash === _scriptKey.value) {
-      const request = paramRunFromRecord(stored)
-      if (request !== undefined) {
-        void paramSets.recordRun(request)
+/** Seed a freshly bound session from the panel's props and the
+ * loaded lists: the script identity (the parameter-set history
+ * is keyed by it, backfilled from the runs this device already
+ * holds — the upload is idempotent per run, so a second device
+ * or a second bind adds nothing twice) and the tester's stored
+ * summary, which reopens on its record. A session that already
+ * carries a record (its own run, finished or in flight) is left
+ * exactly as it stands. */
+function seedBoundSession(session: WfoJobSession): void {
+  if (session.scriptKey.value === undefined) {
+    const source = props.source
+    void sha256Hex(source).then((hash) => {
+      if (session.scriptKey.value !== undefined) {
+        return
       }
-    }
+      session.scriptKey.value = hash
+      void paramSets.load(hash)
+      for (const stored of _stored.value) {
+        if (stored.scriptSourceHash === hash) {
+          const request = paramRunFromRecord(stored)
+          if (request !== undefined) {
+            void paramSets.recordRun(request)
+          }
+        }
+      }
+    })
   }
-  if (props.storedSummary !== undefined) {
+  if (props.storedSummary !== undefined && session.record.value === undefined) {
     const local = _stored.value.find(
       (entry) => entry.configHash === props.storedSummary?.configHash,
     )
     if (local !== undefined) {
-      _record.value = local
-      _view.value = 'results'
+      session.record.value = local
+      session.recordProvenance.value = 'stored'
+      session.view.value = 'results'
     }
   }
+}
+
+/** Switching strategies in the tester rebinds the panel to the
+ * newly selected strategy's session: that strategy's own draft,
+ * progress and record — and its own running job, if one is
+ * executing — are what the panel shows from here. */
+watch(_instanceKey, (key) => {
+  const session = wfoJobSessionFor(key, buildSessionDraft)
+  if (!session.draftSeeded) {
+    seedWfoJobSessionDraft(session, buildSessionDraft())
+  }
+  _session.value = session
+  seedBoundSession(session)
+})
+
+onMounted(async () => {
+  _stored.value = await listWfoResults()
+  _jobs.value = await listWfoJobs()
+  seedBoundSession(_session.value)
   // This instance's own unfinished business, in the order it must
   // be settled: a cancelled job is finalised into its partial
   // result first (it will never run again), then a running job
@@ -1642,16 +1451,13 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  // Terminating the pool is resource cleanup only — the workers
-  // cannot outlive their panel. It is NOT a job termination: the
-  // flag disarms the in-flight execution's settle (see the guard
-  // in executeJob), so the durable job survives the unmount at
-  // its last checkpoint and the checkpoint/resume path picks it
-  // up on the next mount. Only an explicit user Cancel ends a
-  // job, and that path (cancelRun) runs on the mounted panel.
-  _unmounted = true
-  _pool?.terminate()
-  releaseActiveJob()
+  // Detach every session (see detachAllWfoJobSessions): the
+  // pools are terminated and the in-flight executions' settles
+  // are disarmed, so the durable jobs survive the unmount at
+  // their last checkpoints and the checkpoint/resume path picks
+  // them up on the next mount. Only an explicit user Cancel
+  // ends a job, and that path runs on the mounted panel.
+  detachAllWfoJobSessions()
 })
 
 // ---------------------------------------------------------------------------
@@ -2617,7 +2423,7 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
         <OptimiserJobsColumn
           :entries="_jobs"
           :instance-key="_instanceKey"
-          :active-job-id="_activeStoredJob?.jobId"
+          :executing-job-ids="_executingJobIds"
           @resume="resumeJob($event, false)"
           @pause="pauseJob"
           @cancel="cancelJob"
@@ -2753,12 +2559,14 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
           :equity="_record.stitchedEquity"
           :settled="true"
           :running="false"
+          :applied="_recordProvenance === 'run'"
           @apply-best="applyBestFromCard"
+          @new-job="startNewJobFromCard"
         />
         <OptimiserJobsColumn
           :entries="_jobs"
           :instance-key="_instanceKey"
-          :active-job-id="_activeStoredJob?.jobId"
+          :executing-job-ids="_executingJobIds"
           @resume="resumeJob($event, false)"
           @pause="pauseJob"
           @cancel="cancelJob"

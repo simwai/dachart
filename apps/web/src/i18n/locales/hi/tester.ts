@@ -538,6 +538,7 @@ export default {
       equityLabel: 'इक्विटी — सर्वश्रेष्ठ सेट',
       applied: 'लागू ✓',
       applyButton: 'सर्वश्रेष्ठ सेट लागू करें',
+      newJobButton: 'नया अनुकूलन शुरू करें',
       winningParams: 'जीतने वाले पैरामीटर',
       jobsTitle: 'कार्य',
       thisInstanceJob: 'यह स्ट्रैटेजी',

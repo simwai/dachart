@@ -7,7 +7,11 @@ import { type WfoJobEntry } from '../pine/wfo-job-entry.interface.js'
 interface Props {
   entries: readonly WfoJobEntry[]
   instanceKey: string
-  activeJobId: string | undefined
+  /** The durable job ids executing right now, across all
+   * instances: a row's resume is disabled only while ITS OWN job
+   * executes — a job running for another strategy never blocks
+   * this strategy's rows. */
+  executingJobIds: readonly string[]
 }
 
 const props = defineProps<Props>()
@@ -32,6 +36,10 @@ const _ordered = computed(() => {
   }
   return [...own, ...others]
 })
+
+function entryExecuting(entry: WfoJobEntry): boolean {
+  return props.executingJobIds.includes(entry.job.jobId)
+}
 
 function statusLabel(entry: WfoJobEntry): string {
   if (entry.job.status === 'running') {
@@ -123,7 +131,7 @@ function trialPct(entry: WfoJobEntry): number | undefined {
           type="button"
           class="flex min-h-7 items-center rounded border border-border px-2 py-0.5 text-[11px] text-fg outline-none focus:border-accent disabled:opacity-40"
           data-testid="optimiser-job-resume"
-          :disabled="activeJobId !== undefined"
+          :disabled="entryExecuting(entry)"
           @click="emit('resume', entry)"
         >
           {{ t('tester.wfo.jobResumeButton') }}

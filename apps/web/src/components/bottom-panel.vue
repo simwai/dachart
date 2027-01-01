@@ -203,6 +203,34 @@ function onTesterWfoOpenChange(open: boolean): void {
   }
 }
 
+// The WFO routing seam: an optimiser event names the tester
+// entry it belongs to (a background job's own entry), and only
+// an event without a key — a standalone tester's own action —
+// falls back to the entry this panel currently shows.
+function onWfoResultSummaryChange(key: string | undefined, summary: WfoResultSummary): void {
+  const active = _activeTester.value
+  if (active !== undefined) {
+    emit('testerWfoResultSummaryChange', key ?? active.key, summary)
+  }
+}
+
+function onWfoApplyInputs(key: string | undefined, request: WfoApplyRequest): void {
+  const active = _activeTester.value
+  if (active !== undefined) {
+    emit('testerWfoApplyInputs', key ?? active.key, request)
+  }
+}
+
+function onWfoPreviewInputs(
+  key: string | undefined,
+  inputs: Readonly<Record<string, PineInputValue>>,
+): void {
+  const active = _activeTester.value
+  if (active !== undefined) {
+    emit('testerWfoPreviewInputs', key ?? active.key, inputs)
+  }
+}
+
 // The tables tabs are captioned with the view name alone, so the
 // accessible name carries the script whose tables the tab opens.
 function tablesTabName(key: string): string {
@@ -327,9 +355,9 @@ function onTabKeydown(event: KeyboardEvent): void {
         @trade-select="emit('testerTradeSelect', _activeTester.key, $event)"
         @strategy-change="selectStrategy"
         @wfo-config-change="emit('testerWfoConfigChange', _activeTester.key, $event)"
-        @wfo-result-summary-change="emit('testerWfoResultSummaryChange', _activeTester.key, $event)"
-        @wfo-apply-inputs="emit('testerWfoApplyInputs', _activeTester.key, $event)"
-        @wfo-preview-inputs="emit('testerWfoPreviewInputs', _activeTester.key, $event)"
+        @wfo-result-summary-change="onWfoResultSummaryChange"
+        @wfo-apply-inputs="onWfoApplyInputs"
+        @wfo-preview-inputs="onWfoPreviewInputs"
         @wfo-open-change="onTesterWfoOpenChange"
       />
       <!-- Every strategy on the chart is eye-hidden: the tester

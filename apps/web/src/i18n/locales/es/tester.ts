@@ -565,6 +565,7 @@ export default {
       equityLabel: 'Capital: mejor conjunto',
       applied: 'Aplicado ✓',
       applyButton: 'Aplicar mejor conjunto',
+      newJobButton: 'Iniciar nueva optimización',
       winningParams: 'Parámetros ganadores',
       jobsTitle: 'Trabajos',
       thisInstanceJob: 'Esta estrategia',

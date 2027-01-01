@@ -174,9 +174,12 @@ const emit = defineEmits<{
   strategyChange: [key: string]
   tradeSelect: [trade: PineTradeView]
   wfoConfigChange: [config: WfoConfig]
-  wfoResultSummaryChange: [summary: WfoResultSummary]
-  wfoApplyInputs: [request: WfoApplyRequest]
-  wfoPreviewInputs: [inputs: Readonly<Record<string, PineInputValue>>]
+  wfoResultSummaryChange: [instanceKey: string | undefined, summary: WfoResultSummary]
+  wfoApplyInputs: [instanceKey: string | undefined, request: WfoApplyRequest]
+  wfoPreviewInputs: [
+    instanceKey: string | undefined,
+    inputs: Readonly<Record<string, PineInputValue>>,
+  ]
   wfoOpenChange: [open: boolean]
 }>()
 
@@ -1786,9 +1789,9 @@ onUnmounted(destroyEquityChart)
       :instance-key="props.instanceKey"
       :current-inputs="props.instanceInputs"
       @config-change="emit('wfoConfigChange', $event)"
-      @result-summary="emit('wfoResultSummaryChange', $event)"
-      @apply-inputs="emit('wfoApplyInputs', $event)"
-      @preview-inputs="emit('wfoPreviewInputs', $event)"
+      @result-summary="(key, summary) => emit('wfoResultSummaryChange', key, summary)"
+      @apply-inputs="(key, request) => emit('wfoApplyInputs', key, request)"
+      @preview-inputs="(key, inputs) => emit('wfoPreviewInputs', key, inputs)"
       @close="_wfoOpen = false"
     />
     <!-- On the phone the bottom panel itself is the scroll

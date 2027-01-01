@@ -560,6 +560,7 @@ export default {
       equityLabel: 'Equity — bestes Set',
       applied: 'Angewendet ✓',
       applyButton: 'Bestes Set übernehmen',
+      newJobButton: 'Neue Optimierung starten',
       winningParams: 'Gewinnende Parameter',
       jobsTitle: 'Jobs',
       thisInstanceJob: 'Diese Strategie',
