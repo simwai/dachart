@@ -55,6 +55,7 @@ import {
 } from '@dachart/shared/layout.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
 import brandMarkUrl from '../assets/dachart-mark.svg'
+import { shouldRestoreStudies } from '../layout-restore-decision'
 import AppButton from '../components/app-button.vue'
 import BottomPanel, {
   type BottomPanelEntry,
@@ -853,25 +854,26 @@ async function consumePendingScript(): Promise<void> {
 }
 
 // Drawings and applied studies follow the active layout: a layout
-// switch (or the first save of a fresh layout) attaches the drawing
-// store to the new layout id and restores that layout's studies. A
+// switch attaches the drawing store to the new layout id and
+// restores that layout's studies. The first save of a fresh layout
+// also attaches the drawings to the id the layout just gained, but
+// it is not a switch — the panes are the same array, so the studies
+// on screen already are this layout's and a restore would only
+// clear and re-run them (the bottom panel visibly remounted). A
 // replay never crosses into the new layout: its cutoff belongs to
 // the bars of the one it started on.
-watch(
-  () => layout.activeId,
-  (id, previousId) => {
-    const token = auth.accessToken
-    if (id !== previousId) {
-      replay.exit()
-    }
-    if (id !== undefined && id !== drawing.layoutId) {
-      void drawing.attachLayout(token, id)
-    }
-    if (id !== previousId) {
-      void restoreStudies(token)
-    }
-  },
-)
+watch([() => layout.activeId, () => layout.panes], ([id, panes], [previousId, previousPanes]) => {
+  const token = auth.accessToken
+  if (id !== previousId) {
+    replay.exit()
+  }
+  if (id !== undefined && id !== drawing.layoutId) {
+    void drawing.attachLayout(token, id)
+  }
+  if (shouldRestoreStudies(id, previousId, panes, previousPanes)) {
+    void restoreStudies(token)
+  }
+})
 
 watch(_activePane, (index) => {
   pine.setTargetPane(index)
