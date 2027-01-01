@@ -67,6 +67,9 @@ const EXPECTED: Readonly<Record<string, { series: number; drawings: number }>> =
   'pack-coral-state-house-risk': { series: 3, drawings: 0 },
   'pack-cdf-follow-house-risk': { series: 5, drawings: 0 },
   'pack-wvf-up-follow-house-risk': { series: 3, drawings: 0 },
+  'pack-blackman-state-house-risk': { series: 3, drawings: 0 },
+  'pack-asc-state-lag3-house-risk': { series: 6, drawings: 0 },
+  'pack-alac-break2-house-risk': { series: 5, drawings: 0 },
 }
 
 // The pack's strategies — the five programme readings plus the one
@@ -99,6 +102,24 @@ const STRATEGY_EXPECTED: Readonly<Record<string, { trades: number; openPosition:
   'pack-coral-state-house-risk': { trades: 114, openPosition: true },
   'pack-cdf-follow-house-risk': { trades: 98, openPosition: true },
   'pack-wvf-up-follow-house-risk': { trades: 88, openPosition: false },
+  // The three licence-ruling editions (added 2027-01-02, research
+  // jobs 340/334/338, all filed Tier 2), admitted after Simon's
+  // licence ruling of 2027-01-02 (no licence marker on a
+  // TradingView open-source publication means MPL-2.0 by default):
+  // the Blackman state reading (anonymous study), the ASC lag-3
+  // state reading (built on Simon's explicit decision, degenerate
+  // construction caveat in its header) and the ALAC break-2
+  // reading (the imported ma_ library is itself a TV open-source
+  // publication; its two used functions are inlined at the filed
+  // SMMA setting). Verified when built: every entry fills at the
+  // next bar's open, every exit at the exit bar's close; the ALAC
+  // channel was additionally cross-checked against the programme's
+  // fidelity-gated port on the same candles — six of its eight
+  // break events fill here, the other two fell inside an open
+  // trade and were correctly skipped.
+  'pack-blackman-state-house-risk': { trades: 116, openPosition: true },
+  'pack-asc-state-lag3-house-risk': { trades: 121, openPosition: true },
+  'pack-alac-break2-house-risk': { trades: 6, openPosition: false },
 }
 
 describe('free pack scripts run clean through the app runner', () => {
@@ -113,13 +134,15 @@ describe('free pack scripts run clean through the app runner', () => {
   // Simon removed the two ChrisMoody author ports on 2026-12-30
   // ("die sind halt echt sauschlecht"); neither id comes back
   // without his word. The pack was 16 after the removal; the four
-  // near-miss strategy editions added on 2027-01-01 bring it to 20.
+  // near-miss strategy editions added on 2027-01-01 bring it to 20,
+  // and the three licence-ruling editions of 2027-01-02 (Blackman,
+  // ASC, ALAC) bring it to 23.
   // A layout that still references one of the removed ports keeps
   // working from its stored source — the session test pins that
   // degradation.
   it('the removed ChrisMoody ports stay out of the pack', () => {
     const ids = FREE_PACK_SCRIPTS.map((script) => script.id)
-    expect(ids).toHaveLength(20)
+    expect(ids).toHaveLength(23)
     expect(ids).not.toContain('pack-macd-custom-mtf')
     expect(ids).not.toContain('pack-cm-ultimate-ma-mtf-v4')
   })
@@ -212,6 +235,9 @@ const EXPECTED_KIND: Readonly<Record<string, ScriptKind>> = {
   'pack-coral-state-house-risk': 'strategy',
   'pack-cdf-follow-house-risk': 'strategy',
   'pack-wvf-up-follow-house-risk': 'strategy',
+  'pack-blackman-state-house-risk': 'strategy',
+  'pack-asc-state-lag3-house-risk': 'strategy',
+  'pack-alac-break2-house-risk': 'strategy',
 }
 
 const EXPECTED_PARAMETERS: Readonly<Record<string, string>> = {
@@ -242,6 +268,12 @@ const EXPECTED_PARAMETERS: Readonly<Record<string, string>> = {
     'Look Back 5 · Sample 5/88 · Range 0.20 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
   'pack-wvf-up-follow-house-risk':
     'Period 22 · Bands 20 · Mult 2.0 · Percentile 0.85 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+  'pack-blackman-state-house-risk':
+    'Length 100 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+  'pack-asc-state-lag3-house-risk':
+    'Smoothing 6 · RSI Length 14 · Lag 3 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+  'pack-alac-break2-house-risk':
+    'Auto Length · Mult 1.0 · Step 1.5 · SMMA · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
 }
 
 const PERFORMANCE_LANGUAGE =

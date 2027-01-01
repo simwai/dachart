@@ -5,7 +5,13 @@ import adxAndDiSource from './free-pack/adx-and-di-beikabuoyaji.pine?raw'
 
 import ajmaStateHouseRiskSource from './free-pack/ajma-state-house-risk.pine?raw'
 
+import alacBreak2HouseRiskSource from './free-pack/alac-break2-house-risk.pine?raw'
+
 import alphaTrendSource from './free-pack/alphatrend-kivancozbilgic.pine?raw'
+
+import ascStateLag3HouseRiskSource from './free-pack/asc-state-lag3-house-risk.pine?raw'
+
+import blackmanStateHouseRiskSource from './free-pack/blackman-state-house-risk.pine?raw'
 
 import candlestickTrendConfirmedSource from './free-pack/candlestick-trend-confirmed.pine?raw'
 
@@ -389,6 +395,59 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     recommendation: {
       parameters:
         'Period 22 · Bands 20 · Mult 2.0 · Percentile 0.85 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-blackman-state-house-risk',
+    name: 'Blackman Filter State — House Risk Edition',
+    source: blackmanStateHouseRiskSource,
+    // Programme near-miss edition (research job 340, filed Tier 2),
+    // added 2027-01-02 after Simon's licence ruling of the same day
+    // (no licence marker on a TradingView open-source publication
+    // means MPL-2.0 by default): state-follow on the anonymous
+    // author's Blackman-window FIR line at the vendor default
+    // length, with the house risk geometry. The file's header
+    // carries the evidence and its reservations (our translation of
+    // a display-only series, 2025-led years, crowded MA family). No
+    // symbol/timeframe recommendation recorded.
+    recommendation: {
+      parameters: 'Length 100 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-asc-state-lag3-house-risk',
+    name: 'Slow Candlestick RSI State (Lag 3) — House Risk Edition',
+    source: ascStateLag3HouseRiskSource,
+    // Programme near-miss edition (research job 334, filed Tier 2),
+    // added 2027-01-02 on Simon's explicit decision, with the
+    // degenerate-construction caveat carried in the file's header
+    // and the seed description: the study's two RSI curves are one
+    // and the same series, so the filed lead reading is a lag-3
+    // self-comparison, not a two-curve cross. Licence MPL-2.0 by
+    // the TradingView default for header-less publications (Simon's
+    // ruling, 2027-01-02). No symbol/timeframe recommendation
+    // recorded.
+    recommendation: {
+      parameters:
+        'Smoothing 6 · RSI Length 14 · Lag 3 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-alac-break2-house-risk',
+    name: 'ALAC Break 2 — House Risk Edition',
+    source: alacBreak2HouseRiskSource,
+    // Programme near-miss edition (research job 338, filed Tier 2),
+    // added 2027-01-02 after Simon's licence ruling of the same
+    // day: close-break follow of the x1.5 averaged band of the
+    // Auto-Length Adaptive Channels, SMMA reading only, with the
+    // imported ma_ library's two used functions inlined (the
+    // library is itself a TradingView open-source publication,
+    // MPL-2.0). The file's header carries the evidence and its
+    // reservations (auto-length leg carries nothing measurable,
+    // short tilt). No symbol/timeframe recommendation recorded.
+    recommendation: {
+      parameters:
+        'Auto Length · Mult 1.0 · Step 1.5 · SMMA · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
     },
   },
 ]

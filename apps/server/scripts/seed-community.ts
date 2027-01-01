@@ -239,6 +239,42 @@ const ENTRIES: readonly SeedEntry[] = [
     dir: FREE_PACK_DIR,
   },
   {
+    file: 'blackman-state-house-risk.pine',
+    title: 'Blackman Filter State — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: undefined,
+    licenceNote: MPL_DEFAULT,
+    description:
+      "A DaChart strategy edition of the research programme's state reading of the anonymous Blackman Filter study: long while the close sits above the Blackman-window FIR line, short while below. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 340) with stated reservations: every traded reading is the programme's translation of a display-only series (no vendor strategy exists), the measured years are 2025-led, and the book belongs to the crowded single-MA family. A research result is not a promise of future performance. Original study by an anonymous author, published open source on TradingView without a licence header; used under MPL 2.0, TradingView's default for such publications.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'asc-state-lag3-house-risk.pine',
+    title: 'Slow Candlestick RSI State (Lag 3) — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'Apirine',
+    licenceNote: MPL_DEFAULT,
+    description:
+      "A DaChart strategy edition of the research programme's lagged state reading of Apirine's Slow Candlestick RSI (ChuckBanger modification), built into the pack on an explicit decision with its construction caveat stated openly: the study's two RSI curves are mathematically one and the same series, so the filed lead reading compares the RSI against its own value 3 bars earlier (a self-comparison), and its measured +0.1601R average per trade (t 8.09, job 334) carries exactly that caveat. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. A research result is not a promise of future performance. Original study by Apirine in ChuckBanger's modification, published open source on TradingView without a licence header; used under MPL 2.0, TradingView's default for such publications.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'alac-break2-house-risk.pine',
+    title: 'ALAC Break 2 — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: undefined,
+    licenceNote: MPL_DEFAULT,
+    description:
+      "A DaChart strategy edition of the research programme's break reading of the Auto-Length Adaptive Channels: a close crossing over the x1.5 averaged band opens a long, a close crossing under it opens a short, at the SMMA base reading only (the source's other moving-average types are untested and not offered). The source's imported library (gotbeatz26107/ma_) is itself a TradingView open-source publication; the two functions this reading needs are inlined. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 338) with stated reservations: the auto-length leg carries nothing measurable, and the measured book has a short tilt. A research result is not a promise of future performance. Original indicator published open source on TradingView without a licence header (author not named in the source); used under MPL 2.0, TradingView's default for such publications.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
     file: 'volume-profile-pivot-levels-chartprime-fixed.pine',
     title: 'Volume Profile — Pivot Levels (improved edition)',
     author: 'DaChart',

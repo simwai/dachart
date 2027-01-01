@@ -1,0 +1,334 @@
+// ALAC Break 2 — House Risk Edition. DaChart's own strategy
+// edition of the programme's break reading of the "Auto-Length
+// Adaptive Channels" (ALAC) indicator (published open-source on
+// TradingView without a licence header, so it is used here under
+// the Mozilla Public License 2.0 that TradingView applies by
+// default to open-source publications without a licence marker —
+// Simon's licence ruling of 2027-01-02). The indicator is a
+// display-only channel composite: a Detrend Rhythm Oscillator
+// zigzag measures the average pivot distance of the detrended
+// source and uses it as an auto length; five channel families
+// (Bollinger, Keltner, Envelope, ATR channel, Donchian) are built
+// at that length around moving-average bases, and the traded
+// object is the AVERAGE channel — the basis is the mean of the
+// five bases, the bands the mean of the four band families
+// (Donchian enters the basis only) at multiplier steps 1 / 1.5 /
+// 2.25 / 3.375. It codes no signals, no entries and no exits.
+//
+// The entry reading is the programme's, tested as job 338
+// (2026-12-27): close-break follow of the second (x1.5) averaged
+// band — a close crossing over the upper band opens a long, a
+// close crossing under the lower band opens a short (Pine
+// crossover semantics against the band's own previous value). The
+// inner-band break (+0.0808R, 4h-led and cost-fragile on 1h) and
+// the basis cross (+0.0459R, cost-heavy) were tested in the same
+// job and are not offered; the mirror fade of the same band is
+// dead (pooled -0.0280R).
+//
+// Two dependency notes, stated openly. (1) The source imports the
+// TradingView library gotbeatz26107/ma_/1 for its moving-average
+// selector and its EMA. That library is itself a TradingView
+// open-source publication by an author whose publications carry
+// the MPL-2.0 header, so under the same ruling its use here is
+// MPL-2.0; DaChart scripts are self-contained, so the two library
+// functions this reading needs are inlined below. (2) Only the
+// filed reading is inlined: the vendor default averageType is
+// SMMA, the research port reconstructed the selector for SMMA
+// only (the Wilder-style smoothed average — alpha 1/n recursion,
+// SMA seed), and every programme number is that one SMMA reading,
+// labelled as such. The other thirteen MA types of the selector
+// are untested readings and are NOT offered here — the input is
+// fixed, not hidden. The channel scaling quirks are ported as
+// coded, not repaired: Keltner levels above the first ignore the
+// multiplier, the ATR channel's first level ignores it too, and
+// the Donchian stepped bands never enter the averaged bands.
+//
+// Backtest evidence (job 338, not a promise): the break-2 reading
+// at the author's defaults, pooled PIT-50 over 4h+1h, close-cross
+// fills, full costs with real Bybit funding, measured +0.1102R
+// average per trade (t 4.15, Calmar 3.23); walk-forward
+// reselection confirmed it (+0.0969R, 4/4 seeds). Reservations,
+// stated in the filing: the auto-length leg carries nothing
+// measurable (the DRO length is near-constant, median 17 against
+// the fixed fallback 20; the length toggle pair shows no pulse) —
+// the detrend/DPO leg carries part of the edge (detrend off:
+// paired delta -0.0538R, t -3.10); the book has a short tilt (both
+// sides positive) and 2025-led years; the 1h defaults leg had a
+// negative 2024 that only reselection repairs. The research book
+// ran the programme's GEOM_B39 exits; this edition runs the pack's
+// house geometry below, so its trade paths differ from the
+// measured book. A single-chart run is not the pooled portfolio
+// result, and Pine cannot book funding payments.
+//
+// Exits: the programme's house geometry. The stop distance D is the
+// Hann-window ATR(14) x 2.0 of the signal bar; when an entry fills at
+// the next bar's open, the stop starts at fill -/+ D and the target
+// at fill +/- D x 1.25. From the fill on, the stop trails
+// monotonically behind the most favourable close at the same initial
+// distance D (no separate arming trigger, the target never moves),
+// and an exit fires when a bar closes through its level (close-cross)
+// — DaChart's closed-candle model. The position size is computed from
+// the risk: qty = equity x risk% / D, capped at the notional the
+// equity covers (no leverage) — a wider stop therefore risks the same
+// share of equity as a narrow one, until the stop is so tight that
+// the cap binds and the trade risks less than the set percentage.
+// Neither this edition's paths nor the research book's are a
+// performance claim.
+//@version=5
+strategy("ALAC Break 2 — House Risk Edition", overlay=true,
+     initial_capital=10000, default_qty_type=strategy.fixed,
+     default_qty_value=1, pyramiding=0, process_orders_on_close=false)
+
+// ---------- signal: ALAC average channel, break of the x1.5 band ----------
+// Transcribed as coded at the author's defaults (source ohlc4,
+// auto-length on, fixed fallback 20, mult 1.0, mult step 1.5,
+// detrend on, DRO 3/21, zigzag period 14), with the library
+// selector fixed at SMMA as described in the header. Thanks to
+// @StockMarketCycles for the initial DRO idea (the author's own
+// credit line in the source).
+srcIn = input.source(ohlc4, "Source", group="ALAC (vendor defaults; average type fixed at SMMA — the measured reading)")
+lengthCalcIn = input.bool(true, "Use Autolength?", group="ALAC (vendor defaults; average type fixed at SMMA — the measured reading)")
+lengthInputIn = input.int(20, "Usual length", minval=1, group="ALAC (vendor defaults; average type fixed at SMMA — the measured reading)")
+multIn = input.float(1.0, "Channel Multiplier", group="ALAC (vendor defaults; average type fixed at SMMA — the measured reading)")
+multStepIn = input.float(1.5, "Channel Multiplier Step", group="ALAC (vendor defaults; average type fixed at SMMA — the measured reading)")
+detrendIn = input.bool(true, "Use DPO instead of source data?", group="ALAC (vendor defaults; average type fixed at SMMA — the measured reading)")
+fastLengthIn = input.int(3, "Fast", group="ALAC (vendor defaults; average type fixed at SMMA — the measured reading)")
+slowLengthIn = input.int(21, "Slow", group="ALAC (vendor defaults; average type fixed at SMMA — the measured reading)")
+zigzagPeriodIn = input.int(14, "Zig-zag period", group="ALAC (vendor defaults; average type fixed at SMMA — the measured reading)")
+
+add_to_zigzag(pointer, value, bindex, max_array_size) =>
+    array.unshift(pointer, bindex)
+    array.unshift(pointer, value)
+    if array.size(pointer) > max_array_size
+        array.pop(pointer)
+        array.pop(pointer)
+    0.0
+
+update_zigzag(pointer, value, bindex, dir, max_array_size) =>
+    if array.size(pointer) == 0
+        add_to_zigzag(pointer, value, bindex, max_array_size)
+        0.0
+    else
+        if dir == 1 and value > array.get(pointer, 0) or dir == -1 and value < array.get(pointer, 0)
+            array.set(pointer, 0, value)
+            array.set(pointer, 1, bindex)
+            0.0
+
+dynamic_period_length() =>
+    var maxZigzagArraySize = 10
+    var zigzagValues = array.new_float(0)
+    var zigzagLengths = array.new_float(0)
+    var direction = 0
+    var lastPivotPoint = 0
+    var lastPivotDistance = 0
+    var upZigzags = array.new_float(0)
+    var downZigzags = array.new_float(0)
+    dpoValue = 100 * (ta.ema(srcIn, fastLengthIn) - ta.ema(srcIn, slowLengthIn)) / ta.ema(srcIn, slowLengthIn)
+    detrended_data = detrendIn ? dpoValue : srcIn
+    float highPoints = ta.highestbars(detrended_data, zigzagPeriodIn) == 0 ? detrended_data : na
+    float lowPoints = ta.lowestbars(detrended_data, zigzagPeriodIn) == 0 ? detrended_data : na
+    directionIf = lowPoints and na(highPoints) ? -1 : direction
+    direction := highPoints and na(lowPoints) ? 1 : directionIf
+    directionChanged = ta.change(direction)
+    if highPoints or lowPoints
+        if directionChanged
+            add_to_zigzag(zigzagValues, direction == 1 ? highPoints : lowPoints, bar_index, maxZigzagArraySize)
+            lastPivotDistance := bar_index - lastPivotPoint
+            lastPivotPoint := bar_index
+            if direction == 1
+                array.push(upZigzags, lastPivotDistance)
+                0.
+            if direction == -1
+                array.push(downZigzags, lastPivotDistance)
+                0.
+        else
+            update_zigzag(zigzagValues, direction == 1 ? highPoints : lowPoints, bar_index, direction, maxZigzagArraySize)
+    avgUpZigzagLength = array.avg(upZigzags)
+    avgDownZigzagLength = array.avg(downZigzags)
+    avgZigzagLength = (avgUpZigzagLength + avgDownZigzagLength) / 2
+    avgZigzagLength
+
+bp_length = dynamic_period_length()
+cycle_length = int(nz(bp_length, 1)) < 1 ? 1 : int(nz(bp_length, 1))
+length = lengthCalcIn ? cycle_length : lengthInputIn
+
+// The inlined library functions (gotbeatz26107/ma_, MPL-2.0): the
+// selector at its SMMA setting — the Wilder-style smoothed average
+// (ta.rma carries exactly that recursion and seed) — and the
+// library EMA, which is ta.ema.
+maSmma(float source, int len) =>
+    ta.rma(source, len)
+
+tr() =>
+    math.max(high - low, math.abs(high - close[1]), math.abs(low - close[1]))
+
+atrSma(int len) =>
+    ta.sma(tr(), len)
+
+// Bollinger Bands
+bollinger_dev = ta.stdev(srcIn, length) * multIn
+bollinger_dev1 = bollinger_dev * multStepIn
+bollinger_basis = maSmma(srcIn, length)
+bollinger_upper1 = bollinger_basis + bollinger_dev1
+bollinger_lower1 = bollinger_basis - bollinger_dev1
+
+// Keltner Channels (levels above the first ignore mult, as coded)
+rangema = atrSma(length)
+keltner_basis = maSmma(srcIn, length)
+keltner_upper1 = keltner_basis + rangema * multStepIn
+keltner_lower1 = keltner_basis - rangema * multStepIn
+
+// Envelope
+k = (10 * multIn) / 100.0
+env_basis = maSmma(srcIn, length)
+env_upper1 = env_basis * (1 + k * multStepIn)
+env_lower1 = env_basis * (1 - k * multStepIn)
+
+// ATR Channel (the first level ignores mult, as coded)
+atrEma = ta.ema(ta.tr(true), length)
+atr_basis = maSmma(srcIn, length)
+atr_upper1 = atr_basis + atrEma * multStepIn
+atr_lower1 = atr_basis - atrEma * multStepIn
+
+// Donchian Channels (basis only in the average, as coded)
+donchian_basis = math.avg(ta.highest(length), ta.lowest(length))
+
+// Average Channel — the x1.5 band is the filed break-2 object
+basis = (bollinger_basis + keltner_basis + env_basis + atr_basis + donchian_basis) / 5
+upper1 = (bollinger_upper1 + keltner_upper1 + env_upper1 + atr_upper1) / 4
+lower1 = (bollinger_lower1 + keltner_lower1 + env_lower1 + atr_lower1) / 4
+
+longSignal = ta.crossover(close, upper1)
+shortSignal = ta.crossunder(close, lower1)
+plot(basis, "ALAC Basis", color=color.new(#ffffff, 0))
+plot(upper1, "ALAC Upper (x1.5)", color=color.new(#00e5ff, 0))
+plot(lower1, "ALAC Lower (x1.5)", color=color.new(#ff00e5, 0))
+
+// ---------- risk management: house geometry ----------
+grpR = "Risk management — house geometry"
+atrLengthInput = input.int(14, "ATR length (Hann window)", minval=1, group=grpR)
+atrMultiplierInput = input.float(2.0, "Stop distance (x ATR)", minval=0.1, step=0.1, group=grpR)
+riskRewardRatioInput = input.float(1.25, "Target (x stop distance)", minval=1.0, step=0.05, group=grpR)
+riskPercentInput = input.float(1.0, "Risk per trade (% of equity)", minval=0.1, maxval=10.0, step=0.1, group=grpR)
+
+// The bounds are declared on the inputs and enforced again here, so a
+// value that reaches the script by any route is clamped to the same
+// bounds: the target never drops below 1R and the risk stays inside
+// its band.
+atrLength = math.max(atrLengthInput, 1)
+atrMultiplier = math.max(atrMultiplierInput, 0.1)
+riskRewardRatio = math.max(riskRewardRatioInput, 1.0)
+riskPercent = math.min(math.max(riskPercentInput, 0.1), 10.0)
+
+// The Hann-window ATR is the SlTp library's ATR (simwai, Stop Loss &
+// Take Profit Algorithms, CC BY-NC-SA 4.0), inlined as in the shipped
+// editions: a DaChart script is self-contained, so the library cannot
+// be imported.
+calculateHannWindow(float _series, float _hannWindowLength) =>
+    sum = 0.0, coef = 0.0
+    for i = 1 to _hannWindowLength
+        cosine = 1 - math.cos(2 * math.pi * i / (_hannWindowLength + 1))
+        sum := sum + (cosine * nz(_series[i - 1]))
+        coef := coef + cosine
+    coef != 0 ? sum / coef : 0
+
+calculateAtr(float length, float _close, float _high, float _low) =>
+    float tr = math.max(math.max(_high - _low, math.abs(_high - nz(_close[1]))), math.abs(_low - nz(_close[1])))
+    calculateHannWindow(tr, length)
+
+// Wilder ATR only as the warmup guard, as in the shipped versions:
+// no entry is captured until an ATR(14) exists.
+warmAtr = ta.atr(atrLength)
+
+// The stop distance is computed at global scope on every bar, the
+// same way the shipped editions call their library unconditionally:
+// a windowed series function has to run on every bar or its history
+// window misaligns. The capture block reads this bar's value, which
+// is the signal bar's distance by construction.
+signalDist = atrMultiplier * calculateAtr(atrLength, close, high, low)
+
+var int tDir = 0
+var int pendDir = 0
+var int pendBar = na
+var float pendDist = na
+var float tradeDist = na
+var float stopLevel = na
+var float targetLevel = na
+var float extremeClose = na
+
+// The pending entry filled at this bar's open: anchor the levels on
+// the actual fill price (strategy.position_avg_price is the fill
+// under the next-bar-open model), not on the signal bar's close.
+if pendDir != 0 and bar_index == pendBar + 1
+    tDir := pendDir
+    pendDir := 0
+    tradeDist := pendDist
+    float fillPrice = strategy.position_avg_price
+    extremeClose := close
+    if tDir == 1
+        stopLevel := fillPrice - tradeDist
+        targetLevel := fillPrice + tradeDist * riskRewardRatio
+    else if tDir == -1
+        stopLevel := fillPrice + tradeDist
+        targetLevel := fillPrice - tradeDist * riskRewardRatio
+
+// Signal capture on the confirmed bar only. The entry order is issued
+// here with its risk-sized quantity and fills at the next bar's open;
+// signals arriving while a trade is open (or an entry is pending) are
+// ignored, exactly as in the shipped editions. For a state reading
+// the state itself is the signal, so a position that was stopped out
+// while the zone persists is re-entered on the next confirmed bar —
+// the state convention the programme measured.
+if tDir == 0 and pendDir == 0 and barstate.isconfirmed and not na(warmAtr) and (longSignal or shortSignal)
+    float dist = signalDist
+    float qty = dist > 0 ? (strategy.equity * riskPercent / 100.0) / dist : 0.0
+    qty := math.min(qty, strategy.equity / close)
+    qty := math.floor(qty * 1000000) / 1000000
+    if qty > 0
+        pendDir := longSignal ? 1 : -1
+        pendBar := bar_index
+        pendDist := dist
+        if pendDir == 1
+            strategy.entry("Long", strategy.long, qty=qty)
+        if pendDir == -1
+            strategy.entry("Short", strategy.short, qty=qty)
+
+// Trailing ratchet: the stop follows the most favourable close since
+// the fill at the trade's initial distance, in the trade's favour
+// only. It runs before the exit check, and because the ratcheted stop
+// always sits a full distance behind the best close, the ratchet
+// itself can never trigger the exit on the bar it moves.
+if barstate.isconfirmed and tDir != 0 and not na(stopLevel)
+    if tDir == 1
+        extremeClose := math.max(extremeClose, close)
+        stopLevel := math.max(stopLevel, extremeClose - tradeDist)
+    else if tDir == -1
+        extremeClose := math.min(extremeClose, close)
+        stopLevel := math.min(stopLevel, extremeClose + tradeDist)
+
+plot(tDir != 0 ? stopLevel : na, "House stop", color=color.new(color.red, 0), style=plot.style_linebr)
+plot(tDir != 0 ? targetLevel : na, "House target", color=color.new(color.green, 0), style=plot.style_linebr)
+
+// Close-cross exits: a level counts as hit when a bar closes through
+// it. The comparison is direct (not a cross of the level series)
+// because the stop itself moves; the first close beyond the level is
+// the hit either way.
+string exitReason = ""
+if barstate.isconfirmed and tDir != 0 and not na(stopLevel)
+    if tDir == 1 and close < stopLevel
+        exitReason := "SL"
+    else if tDir == 1 and close > targetLevel
+        exitReason := "TP"
+    else if tDir == -1 and close > stopLevel
+        exitReason := "SL"
+    else if tDir == -1 and close < targetLevel
+        exitReason := "TP"
+    if exitReason != ""
+        if tDir == 1
+            strategy.close("Long", comment="House Risk " + exitReason, immediately=true)
+        if tDir == -1
+            strategy.close("Short", comment="House Risk " + exitReason, immediately=true)
+        tDir := 0
+        stopLevel := na
+        targetLevel := na
+        extremeClose := na
