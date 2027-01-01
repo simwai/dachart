@@ -953,7 +953,16 @@ export function fromStoredScoredCandidate(stored: {
   }
 }
 
-/** Per-dimension winner distribution across the measured folds. */
+/**
+ * Per-dimension winner distribution across the measured folds.
+ * A fold counts only once it carries an OOS measurement: a
+ * gate-blocked, failed or too-short fold selected a winner on its
+ * train window but was never measured, so it says nothing about
+ * stability. `measured` reports how many folds did count, because
+ * a dimension with zero measured folds has no distribution at
+ * all — its empty entries and 0 share mean "no data", and a
+ * caller must be able to tell that apart from a measured zero.
+ */
 export function winnerDistribution(
   folds: readonly WfoFoldRecord[],
   dimensions: readonly WfoDimension[],
@@ -961,6 +970,7 @@ export function winnerDistribution(
   inputId: string
   entries: readonly { value: PineInputValue; folds: number }[]
   modalShare: number
+  measured: number
 }[] {
   return dimensions.map((dimension) => {
     const counts = new Map<PineInputValue, number>()
@@ -985,6 +995,7 @@ export function winnerDistribution(
       inputId: dimension.inputId,
       entries,
       modalShare: measured > 0 ? modal / measured : 0,
+      measured,
     }
   })
 }

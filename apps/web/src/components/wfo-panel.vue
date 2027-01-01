@@ -2670,11 +2670,13 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
         <h4 class="text-[12px] font-semibold">{{ t('tester.wfo.stabilityTitle') }}</h4>
         <p v-for="entry in _stability" :key="entry.inputId" class="text-[11px] text-muted">
           {{
-            t('tester.wfo.stabilityLine', {
-              title: titleOf(entry.inputId),
-              entries: stabilityEntries(entry.entries),
-              share: `${Math.round(entry.modalShare * 100)}%`,
-            })
+            entry.measured === 0
+              ? t('tester.wfo.stabilityNoData', { title: titleOf(entry.inputId) })
+              : t('tester.wfo.stabilityLine', {
+                  title: titleOf(entry.inputId),
+                  entries: stabilityEntries(entry.entries),
+                  share: `${Math.round(entry.modalShare * 100)}%`,
+                })
           }}
         </p>
       </div>

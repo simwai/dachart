@@ -446,6 +446,7 @@ export default {
     foldTableTitle: 'Folds — the reselection record',
     stabilityTitle: 'Parameter stability',
     stabilityLine: '{title}: {entries} · modal value wins {share} of folds',
+    stabilityNoData: '{title}: no measured folds',
     disclosureTitle: 'Disclosure',
     exportCsv: 'Export CSV',
     newRunButton: 'Edit space / new run',

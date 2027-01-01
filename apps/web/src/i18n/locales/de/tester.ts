@@ -452,6 +452,7 @@ export default {
     foldTableTitle: 'Folds — das Neuwahl-Protokoll',
     stabilityTitle: 'Parameter-Stabilität',
     stabilityLine: '{title}: {entries} · häufigster Wert gewinnt {share} der Folds',
+    stabilityNoData: '{title}: keine gemessenen Folds',
     disclosureTitle: 'Offenlegung',
     exportCsv: 'CSV exportieren',
     newRunButton: 'Raum bearbeiten / neuer Lauf',
