@@ -44,15 +44,15 @@ describe('roadmap votes', () => {
   it('counts a second browser separately, per feature', async () => {
     const other = await roadmap.castVote('panel-api', 'browser-beta-5678')
     expect(other.ok && other.value.votes).toBe(2)
-    const otherFeature = await roadmap.castVote('monte-carlo-simulation', 'browser-alpha-1234')
+    const otherFeature = await roadmap.castVote('chart-events', 'browser-alpha-1234')
     expect(otherFeature.ok && otherFeature.value).toEqual({
-      featureId: 'monte-carlo-simulation',
+      featureId: 'chart-events',
       votes: 1,
       counted: true,
     })
     const features = await roadmap.listFeatures()
     expect(features.find((feature) => feature.id === 'panel-api')?.votes).toBe(2)
-    expect(features.find((feature) => feature.id === 'monte-carlo-simulation')?.votes).toBe(1)
+    expect(features.find((feature) => feature.id === 'chart-events')?.votes).toBe(1)
   })
 
   it('rejects an unknown feature and a vote for a shipped one', async () => {
