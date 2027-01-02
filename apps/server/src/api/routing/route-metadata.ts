@@ -1,30 +1,6 @@
 import 'reflect-metadata'
 
-import { type Result } from 'super-result'
-
-import { type HttpProblem } from '../../http/http-problem.js'
-import { type RouteContext } from '../route-context.interface.js'
-import { type RouteRequest } from '../route-request.interface.js'
-
-export type RouteAuth = 'public' | 'user' | 'caller'
-
-export type RouteMethod = 'get' | 'post' | 'put' | 'patch' | 'delete'
-
-export type RouteHandler = (
-  ctx: RouteContext,
-  route: RouteRequest,
-) => Promise<Result<Response, HttpProblem>> | Result<Response, HttpProblem>
-
-export interface RouteMetadata {
-  readonly method: RouteMethod
-  readonly path: string
-  /** Which facade guard the handler uses. Declared as data so the route
-   * inventory shows a route's requirement at a glance; the mounter
-   * deliberately does not run it (see mount-routes.ts). */
-  readonly auth: RouteAuth
-  readonly bodyLimit?: number
-  readonly handlerName: string
-}
+import { type RouteMetadata } from './route-metadata.interface.js'
 
 const ROUTE_METADATA_KEY = 'dachart:route-metadata'
 

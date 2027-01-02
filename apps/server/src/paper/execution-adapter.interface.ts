@@ -4,6 +4,7 @@ import { type Fill } from './fill.interface.js'
 import { type OrderIntent } from './order-intent.interface.js'
 import { type PaperInstanceConfig } from './paper-instance-config.interface.js'
 import { type Result } from 'super-result'
+import { type AdapterKind } from './adapter-kind.type.js'
 
 /**
  * The execution boundary the strategy core never crosses itself: the
@@ -12,8 +13,6 @@ import { type Result } from 'super-result'
  * live adapter slots into this same surface without changing strategy
  * semantics, the cost model, or the instance model.
  */
-export type AdapterKind = 'paper' | 'live'
-
 export interface ExecutionAdapter {
   readonly kind: AdapterKind
   prepare(instance: PaperInstanceConfig): Promise<Result<void, Error>>

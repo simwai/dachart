@@ -4,8 +4,7 @@ import { computed, ref } from 'vue'
 import { playbackIntervalMs, stepBackCutoff, stepForwardCutoff } from '../pine/replay'
 import { useLayoutStore } from './layout-store'
 import { useMarketStore } from './market-store'
-
-export type ReplayMode = 'off' | 'picking' | 'active'
+import { type ReplayMode } from './replay-mode.type'
 
 /**
  * Bar replay state for the whole layout: one cutoff timestamp shared

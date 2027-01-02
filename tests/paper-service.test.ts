@@ -6,11 +6,8 @@ import { err, ok } from 'super-result'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { HttpProblem } from '../apps/server/src/http/http-problem.js'
-import {
-  createPaperDatabase,
-  migratePaperDatabase,
-  type PaperDatabase,
-} from '../apps/server/src/paper/paper-db.js'
+import { createPaperDatabase, migratePaperDatabase } from '../apps/server/src/paper/paper-db.js'
+import { type PaperDatabase } from '../apps/server/src/paper/paper-database.type.js'
 import { PaperInstanceEntity } from '../apps/server/src/paper/paper-instance-entity.js'
 import { PaperService } from '../apps/server/src/paper/paper-service.js'
 

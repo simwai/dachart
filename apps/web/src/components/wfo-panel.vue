@@ -23,7 +23,7 @@ import { useI18n } from 'vue-i18n'
 import { fundingHistoryResponseSchema, type FundingRatePoint } from '@dachart/shared/api-types.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 import { type FundingRange } from '@dachart/shared/funding-range.interface.js'
-import type { PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 import { type PineInputView } from '@dachart/shared/pine-input-view.interface.js'
 import { type PinePropertyView } from '@dachart/shared/pine-property-view.interface.js'
@@ -76,12 +76,8 @@ import { type WfoFitAdjustment } from '../pine/wfo-fit-adjustment.interface.js'
 import { buildWfoCsv, formatWfoValue, wfoDisclosureLines } from '../pine/wfo-export'
 import { sharedWfoPool, wfoPoolSize } from '../pine/wfo-pool'
 import { releaseWfoJob } from '../pine/wfo-active-jobs'
-import {
-  applyTargetForRecord,
-  hasCustomInputValues,
-  hasCustomOverrides,
-  type WfoApplyRequest,
-} from '../pine/wfo-apply'
+import { applyTargetForRecord, hasCustomInputValues, hasCustomOverrides } from '../pine/wfo-apply'
+import { type WfoApplyRequest } from '../pine/wfo-apply-request.interface'
 import { attachWfoFunding, runBooleanPair } from '../pine/wfo-runner'
 import { type WfoBoolDraft } from '../pine/wfo-bool-draft.interface.js'
 import { type WfoCatDraft } from '../pine/wfo-cat-draft.interface.js'
@@ -198,7 +194,6 @@ function formatNullable(value: number | null | undefined, digits = 2): string {
     ? t('tester.wfo.notAvailable')
     : format(value, digits)
 }
-
 
 // ---------------------------------------------------------------------------
 // Per-instance session binding
@@ -708,9 +703,7 @@ const _inputTitles = computed<Readonly<Record<string, string>>>(() =>
  * session's executing job, else the shown record. */
 const _panelTitle = computed(() => {
   const config = _activeStoredJob.value?.context.config ?? _record.value?.config
-  return t(
-    wfoTitleKey(config === undefined ? undefined : resolveWfoAxes(config).validation),
-  )
+  return t(wfoTitleKey(config === undefined ? undefined : resolveWfoAxes(config).validation))
 })
 
 /** The ONE live detail the jobs column renders inline in the
@@ -1295,8 +1288,6 @@ async function pauseJob(entry: WfoJobEntry): Promise<void> {
   await saveWfoJob({ ...entry.job, status: 'paused', updatedAtMs: Date.now() })
   _jobs.value = await listWfoJobs()
 }
-
-
 
 async function attachFunding(record: WfoRunRecord): Promise<WfoRunRecord> {
   if (props.symbolId === undefined || record.stitchedTrades.length === 0) {

@@ -46,7 +46,7 @@ import {
   type TesterProperties,
 } from '@dachart/shared/tester-properties.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
-import { type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import {
   gridColumns,
   LEGACY_STUDY_ID,
@@ -60,10 +60,10 @@ import brandMarkUrl from '../assets/dachart-mark.svg'
 import { shouldRestoreStudies } from '../layout-restore-decision'
 import AppButton from '../components/app-button.vue'
 import BottomPanel, {
-  type BottomPanelEntry,
   type TablesPanelEntry,
   type TesterPanelEntry,
 } from '../components/bottom-panel.vue'
+import { type BottomPanelEntry } from '../components/bottom-panel-entry.type'
 import ChartPane from '../components/chart-pane.vue'
 import FeedbackDialog from '../components/feedback-dialog.vue'
 import LayoutBar from '../components/layout-bar.vue'
@@ -85,7 +85,7 @@ import ResultsView from './results-view.vue'
 import { applyScriptToPane } from '../pine/apply-study'
 import { closedRunCandles } from '../pine/replay'
 import { runPaneStudies, runSinglePaneStudy } from '../pine/run-pane-studies'
-import { type WfoApplyRequest } from '../pine/wfo-apply'
+import { type WfoApplyRequest } from '../pine/wfo-apply-request.interface'
 import { resolveTesterCandidateKey } from '../pine/tester-candidates'
 import { collectTableTabs } from '../pine/table-grid'
 import { testerCoverage, testerLoadTargetMs } from '../pine/tester-full-history'

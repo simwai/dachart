@@ -6,8 +6,8 @@ import {
   DEFAULT_EDITOR_THEME_ID,
   EDITOR_THEMES,
   editorThemeById,
-  type TokenKind,
 } from '../apps/web/src/pine/editor-themes.js'
+import { type TokenKind } from '../apps/web/src/pine/token-kind.type.js'
 
 const TOKEN_KINDS: TokenKind[] = [
   'keyword',

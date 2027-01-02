@@ -1,4 +1,4 @@
-import { type ScriptKind } from './script-kind.js'
+import { type ScriptKind } from './script-kind.type.js'
 
 export interface ScriptView {
   readonly id: string

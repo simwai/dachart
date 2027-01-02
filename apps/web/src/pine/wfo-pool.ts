@@ -1,6 +1,6 @@
 import { err, from, ok, type Result } from 'super-result'
 
-import type { PineWorkerResponse } from '@dachart/shared/pine.js'
+import { type PineWorkerResponse } from '@dachart/shared/pine-worker-response.type.js'
 import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
@@ -193,7 +193,9 @@ export class WfoPool {
             response.kind === 'result'
               ? ok(response.result)
               : err(
-                  new Error(response.kind === 'failure' ? response.message : 'Unexpected response.'),
+                  new Error(
+                    response.kind === 'failure' ? response.message : 'Unexpected response.',
+                  ),
                 ),
           )
         }

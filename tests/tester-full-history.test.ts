@@ -10,8 +10,8 @@ import {
   prependOlderPage,
   testerCoverage,
   testerLoadTargetMs,
-  type FetchHistoryPage,
 } from '../apps/web/src/pine/tester-full-history.js'
+import { type FetchHistoryPage } from '../apps/web/src/pine/fetch-history-page.type.js'
 import { type FullHistoryOptions } from '../apps/web/src/pine/full-history-options.interface.js'
 import { type FullHistoryResult } from '../apps/web/src/pine/full-history-result.interface.js'
 

@@ -12,7 +12,8 @@ import {
 
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { ScriptAlertEntity } from '../db/script-alert-entity.js'
 

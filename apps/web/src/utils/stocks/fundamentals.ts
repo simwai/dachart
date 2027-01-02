@@ -10,9 +10,6 @@ export function fundamentalsApplies(source: CandleSource | undefined): boolean {
   return source === 'yahoo'
 }
 
-export type FundamentalsRowKey =
-  'marketCap' | 'trailingPe' | 'epsTtm' | 'dividendYield' | 'range52Week' | 'nextEarnings'
-
 function twoDecimals(value: number): string {
   return formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }

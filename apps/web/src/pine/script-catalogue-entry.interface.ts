@@ -1,6 +1,6 @@
 import { type PackRecommendation } from './pack-recommendation.interface.js'
 import { type PackRiskNote } from './pack-risk-note.type.js'
-import { type ScriptCatalogueCategory } from './script-catalogue.js'
+import { type ScriptCatalogueCategory } from './script-catalogue-category.type.js'
 import { type ScriptKind } from './script-kind'
 
 export interface ScriptCatalogueEntry {

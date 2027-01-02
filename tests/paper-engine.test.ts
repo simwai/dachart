@@ -13,11 +13,8 @@ import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import { HttpProblem } from '../apps/server/src/http/http-problem.js'
 import { nextCloseDelayMs, PaperEvaluator } from '../apps/server/src/paper/paper-evaluator.js'
 import { PaperInstanceEntity } from '../apps/server/src/paper/paper-instance-entity.js'
-import {
-  createPaperDatabase,
-  migratePaperDatabase,
-  type PaperDatabase,
-} from '../apps/server/src/paper/paper-db.js'
+import { createPaperDatabase, migratePaperDatabase } from '../apps/server/src/paper/paper-db.js'
+import { type PaperDatabase } from '../apps/server/src/paper/paper-database.type.js'
 import { PaperService } from '../apps/server/src/paper/paper-service.js'
 
 const STEP_MS = 900_000 // 15m

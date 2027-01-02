@@ -1,4 +1,4 @@
-import type { PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineInputView } from '@dachart/shared/pine-input-view.interface.js'
 
 /**

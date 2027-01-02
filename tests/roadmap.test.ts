@@ -4,7 +4,8 @@
 
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { createDatabase, migrateDatabase, type Database } from '../apps/server/src/db/client.js'
+import { createDatabase, migrateDatabase } from '../apps/server/src/db/client.js'
+import { type Database } from '../apps/server/src/db/database.type.js'
 import { RoadmapService } from '../apps/server/src/workspace/roadmap-service.js'
 import { ROADMAP_FEATURES } from '../packages/shared/src/roadmap.js'
 

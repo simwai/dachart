@@ -4,7 +4,7 @@
 // a declaration (or a library, which is neither) gets no kind rather
 // than a guessed one.
 
-export type ScriptKind = 'strategy' | 'indicator'
+import { type ScriptKind } from './script-kind.type.js'
 
 const DECLARATION = /^\s*(strategy|indicator|study|library)\s*\(/
 

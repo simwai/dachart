@@ -1,7 +1,7 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
 import { submitFeedbackRequestSchema } from '@dachart/shared/api-types.js'
-import { type FeedbackListResponse } from '@dachart/shared/api-types.js'
+import { type FeedbackListResponse } from '@dachart/shared/feedback-list-response.type.js'
 import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse } from '../http-problem.js'
 import { type RouteContext } from '../route-context.interface.js'

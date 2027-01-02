@@ -1,11 +1,5 @@
 import { err, from, ok, type Result } from 'super-result'
-
-// The two ways a page can put text on the clipboard, injected so the
-// fallback order stays testable without a DOM.
-export interface ClipboardWriters {
-  readonly writeText: ((text: string) => Promise<void>) | undefined
-  readonly legacyCopy: ((text: string) => boolean) | undefined
-}
+import { type ClipboardWriters } from './clipboard-writers.interface'
 
 // The Clipboard API only exists in secure contexts, and DaChart is
 // routinely reached through tunnel origins and in-app webviews where it

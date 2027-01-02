@@ -1,12 +1,13 @@
 import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
-import { type PinePoint } from '@dachart/shared/pine.js'
+import { type PinePoint } from '@dachart/shared/pine-point.type.js'
 import { type AxisChipDatum } from './axis-chip-datum.interface.js'
 import { barTimeSec, seriesColor, splitValueSegments } from './chart-series.js'
 import { type ValuePoint } from './value-point.interface.js'
 import { readableTextOn } from './label-contrast.js'
 import { type PlotSeriesResult } from './plot-series-result.interface.js'
-import { type GraphicsItem, pineTextSizePx } from './script-graphics.js'
+import { pineTextSizePx } from './script-graphics.js'
+import { type GraphicsItem } from './graphics-item.type.js'
 import { type SeriesScaleAssignment } from './series-scale-assignment.interface.js'
 import {
   type IChartApi,

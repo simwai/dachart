@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { type PineInputValue } from '../packages/shared/src/pine.js'
+import { type PineInputValue } from '../packages/shared/src/pine-input-value.type.js'
 import {
   wfoRunRecordSchema,
   type WfoConfig,

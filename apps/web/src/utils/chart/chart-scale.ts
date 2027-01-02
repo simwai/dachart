@@ -5,14 +5,9 @@ import { intlLocale } from '../../i18n'
 import { type ResolvedScaleSettings } from './resolved-scale-settings.interface.js'
 
 import { type PriceExtremes } from './price-extremes.interface.js'
-
-export type LastValueMode = 'value-line' | 'value' | 'line' | 'hidden'
-
-export type HighLowMode = 'hidden' | 'line' | 'value-line'
-
-export type DateFormatId = 'weekday-slash' | 'text' | 'iso' | 'dot'
-
-export type TimeFormatId = '24h' | '12h'
+import { type LastValueMode } from './last-value-mode.type.js'
+import { type DateFormatId } from './date-format-id.type.js'
+import { type TimeFormatId } from './time-format-id.type.js'
 
 export function resolveScaleSettings(scale: PaneScale | undefined): ResolvedScaleSettings {
   return {

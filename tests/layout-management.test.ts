@@ -8,12 +8,8 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { parseLayoutState } from '../packages/shared/src/layout.js'
-import {
-  createDatabase,
-  epochSecondsNow,
-  migrateDatabase,
-  type Database,
-} from '../apps/server/src/db/client.js'
+import { createDatabase, epochSecondsNow, migrateDatabase } from '../apps/server/src/db/client.js'
+import { type Database } from '../apps/server/src/db/database.type.js'
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
 import { LayoutManagementService } from '../apps/server/src/mcp/layout-management-service.js'
 import { LayoutService } from '../apps/server/src/workspace/layout-service.js'

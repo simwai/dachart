@@ -1,5 +1,5 @@
-import { type ParamSetInputs } from './param-set-inputs.js'
-import { type ParamSetRunType } from './param-set-run-type.js'
+import { type ParamSetInputs } from './param-set-inputs.type.js'
+import { type ParamSetRunType } from './param-set-run-type.type.js'
 
 /**
  * One entry of an account's run history for a script: the winner

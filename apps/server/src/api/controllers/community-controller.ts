@@ -9,10 +9,10 @@ import {
   followSymbolRequestSchema,
   publishPublicationRequestSchema,
   updatePublicationRequestSchema,
-  type CommentListResponse,
-  type PublicationFeedResponse,
-  type SymbolFollowListResponse,
 } from '@dachart/shared/community.js'
+import { type CommentListResponse } from '@dachart/shared/comment-list-response.type.js'
+import { type PublicationFeedResponse } from '@dachart/shared/publication-feed-response.type.js'
+import { type SymbolFollowListResponse } from '@dachart/shared/symbol-follow-list-response.type.js'
 import { type CommunityReportView } from '@dachart/shared/community-report-view.interface.js'
 import { type CommunitySearchResponse } from '@dachart/shared/community-search-response.interface.js'
 import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.interface.js'
@@ -35,7 +35,7 @@ import {
   publicationToWire,
   symbolFollowToWire,
 } from '../wire-mappers.js'
-import { type FeedSort } from '../../workspace/feed-request.interface.js'
+import { type FeedSort } from '../../workspace/feed-sort.type.js'
 
 // The community surface. Reading is public — the library is the
 // shop window, and a guest who cannot read it will never become the

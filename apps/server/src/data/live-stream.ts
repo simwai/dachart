@@ -2,7 +2,7 @@ import { inject, injectable } from 'tsyringe'
 import { BYBIT_ADAPTER, CCXT_ADAPTERS, STREAMING_ADAPTER_RESOLVER } from '../composition-tokens.js'
 import type { WebSocket } from 'ws'
 
-import type { StreamServerMessage } from '@dachart/shared/api-types.js'
+import { type StreamServerMessage } from '@dachart/shared/stream-server-message.type.js'
 
 import { CRYPTO_TIMEFRAMES, sourceDisplayName, streamKey } from '@dachart/shared/candle-helpers.js'
 import { SYMBOL_ID_PATTERN, type CandleSource } from '@dachart/shared/candle-schemas.js'

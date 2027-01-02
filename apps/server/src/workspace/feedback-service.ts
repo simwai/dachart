@@ -6,7 +6,8 @@ import { LessThan, type FindOptionsWhere, type Repository } from 'typeorm'
 
 import type { FeedbackCategory } from '@dachart/shared/api-types.js'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { FeedbackEntity } from '../db/feedback-entity.js'
 

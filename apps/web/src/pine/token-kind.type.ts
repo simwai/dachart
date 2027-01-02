@@ -1,0 +1,13 @@
+export type TokenKind =
+  | 'keyword'
+  | 'string'
+  | 'number'
+  | 'function'
+  | 'builtin'
+  | 'type'
+  | 'constant'
+  | 'comment'
+  | 'operator'
+  | 'punctuation'
+  | 'variable'
+  | 'plain'

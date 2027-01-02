@@ -1,4 +1,4 @@
-import { type PineInputValue } from './pine.js'
+import { type PineInputValue } from './pine-input-value.type.js'
 
 export interface PineInputView {
   readonly id: string

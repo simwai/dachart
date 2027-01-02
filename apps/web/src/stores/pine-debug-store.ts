@@ -6,8 +6,7 @@ import { z } from 'zod'
 import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.interface.js'
 import { type PineDebugResult } from '@dachart/shared/pine-debug-result.interface.js'
-
-export type PineDebugStatus = 'idle' | 'running' | 'halted' | 'done' | 'failed'
+import { type PineDebugStatus } from './pine-debug-status.type'
 
 const BREAKPOINTS_STORAGE_KEY = 'dachart.debug.breakpoints.v1'
 

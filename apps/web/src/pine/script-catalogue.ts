@@ -16,8 +16,7 @@ import { scriptKindOf } from './script-kind'
 import { type ScriptCatalogueEntry } from './script-catalogue-entry.interface.js'
 
 import { type ScriptCatalogueGroup } from './script-catalogue-group.interface.js'
-
-export type ScriptCatalogueCategory = 'mine' | 'builtin' | 'free-pack' | 'community'
+import { type ScriptCatalogueCategory } from './script-catalogue-category.type.js'
 
 const CATEGORY_ORDER: readonly ScriptCatalogueCategory[] = [
   'mine',

@@ -1,7 +1,8 @@
 // The engine runs off the UI thread: a slow script must never freeze the
 // chart. Script-level failures are error views inside the result; a
 // "failure" response means the host itself broke.
-import type { PineWorkerRequest, PineWorkerResponse } from '@dachart/shared/pine.js'
+import { type PineWorkerRequest } from '@dachart/shared/pine-worker-request.type.js'
+import { type PineWorkerResponse } from '@dachart/shared/pine-worker-response.type.js'
 import { debugPineScript } from './pine-debugger'
 import { runPineScript } from '@dachart/shared/pine-runner.js'
 import { createPineSessionRunner } from '@dachart/shared/pine-session-runner.js'

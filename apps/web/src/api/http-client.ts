@@ -2,6 +2,7 @@ import { err, from, ok, type Result } from 'super-result'
 import type { z } from 'zod'
 
 import { problemBodySchema } from '@dachart/shared/api-types.js'
+import { type UnauthorizedHandler } from './unauthorized-handler.type'
 
 // The one place the API base is decided: the same-origin path the
 // server mounts, unless a build serves the web app apart from the
@@ -30,14 +31,6 @@ async function parseProblem(response: Response): Promise<Error> {
   }
   return new Error(`request failed with ${response.status}`)
 }
-
-/**
- * Resolves a fresh access token after a 401, or undefined when the
- * session cannot be renewed. Registered by the auth store: the client
- * itself must not import the store, or the two would depend on each
- * other in a circle.
- */
-export type UnauthorizedHandler = () => Promise<string | undefined>
 
 let _unauthorizedHandler: UnauthorizedHandler | undefined
 

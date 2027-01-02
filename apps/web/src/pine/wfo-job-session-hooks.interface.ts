@@ -1,9 +1,9 @@
-import type { PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import type { WfoResultSummary } from '@dachart/shared/wfo.js'
 import { type WfoJobRecord } from '@dachart/shared/wfo-job-record.interface.js'
 import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
 
-import { type WfoApplyRequest } from './wfo-apply'
+import { type WfoApplyRequest } from './wfo-apply-request.interface'
 
 /**
  * The panel services a job execution needs, supplied by the panel

@@ -8,26 +8,11 @@ import { getJson, putJson } from '../api/http-client'
 import { createDrawingHistory } from '../drawings/create-drawing-history'
 import { type DrawingHistory } from '../drawings/drawing-history.interface'
 import { guestDrawingsFor, setGuestDrawings } from '../guest/guest-workspace-helpers'
-import { SAVE_DEBOUNCE_MS, type SaveState } from './layout-store'
+import { SAVE_DEBOUNCE_MS } from './layout-store'
+import { type SaveState } from './save-state.type'
+import { type DrawingTool } from './drawing-tool.type'
 
 export type { SaveState }
-
-export type DrawingTool =
-  | 'cursor'
-  | 'trendline'
-  | 'ray'
-  | 'extended-line'
-  | 'horizontal-line'
-  | 'horizontal-ray'
-  | 'vertical-line'
-  | 'parallel-channel'
-  | 'rectangle'
-  | 'text'
-  | 'fib'
-  | 'position-long'
-  | 'position-short'
-  | 'brush'
-  | 'eraser'
 
 export const useDrawingStore = defineStore('drawing', () => {
   const _layoutId = ref<string | undefined>(undefined)

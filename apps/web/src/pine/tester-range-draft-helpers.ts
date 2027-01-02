@@ -1,9 +1,9 @@
 import {
   resolveTesterWindow,
   toDateInputValue,
-  type TesterRangeResolution,
   type TesterRangeSelection,
 } from '@dachart/shared/tester-range.js'
+import { type TesterRangeResolution } from '@dachart/shared/tester-range-resolution.type.js'
 import { type TesterDataBounds } from '@dachart/shared/tester-data-bounds.interface.js'
 import { type TesterRangeMessages } from '@dachart/shared/tester-range-messages.interface.js'
 import { type TesterRangeDraft } from './tester-range-draft.interface'

@@ -19,10 +19,8 @@ import { type RouteContext } from '../apps/server/src/api/route-context.interfac
 import { type RouteRequest } from '../apps/server/src/api/route-request.interface.js'
 import { Get } from '../apps/server/src/api/routing/get.js'
 import { mountRoutes } from '../apps/server/src/api/routing/mount-routes.js'
-import {
-  type RouteMetadata,
-  type RouteMethod,
-} from '../apps/server/src/api/routing/route-metadata.js'
+import { type RouteMetadata } from '../apps/server/src/api/routing/route-metadata.interface.js'
+import { type RouteMethod } from '../apps/server/src/api/routing/route-method.type.js'
 import { scanControllers } from '../apps/server/src/api/routing/scan-controllers.js'
 
 interface InventoryEntry {

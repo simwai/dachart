@@ -5,7 +5,8 @@ import { IsNull, type Repository } from 'typeorm'
 
 import type { OpenChartRequest } from '@dachart/shared/results.js'
 import { type PendingViewView } from '@dachart/shared/pending-view-view.interface.js'
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 import { PendingViewEntity } from '../db/pending-view-entity.js'
 import { HttpProblem } from '../http/http-problem.js'
 

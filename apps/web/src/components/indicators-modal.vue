@@ -29,8 +29,8 @@ import {
   buildScriptCatalogue,
   catalogueGroups,
   filterScriptCatalogue,
-  type ScriptCatalogueCategory,
 } from '../pine/script-catalogue'
+import { type ScriptCatalogueCategory } from '../pine/script-catalogue-category.type'
 import { type PackRiskNote } from '../pine/pack-risk-note.type.js'
 import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.interface.js'
 import { type ScriptCatalogueGroup } from '../pine/script-catalogue-group.interface.js'

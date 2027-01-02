@@ -5,12 +5,8 @@ import { useI18n } from 'vue-i18n'
 import { type WfoDimension } from '@dachart/shared/wfo.js'
 import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
 import { formatNumber } from '../i18n'
-import {
-  buildParameterMap,
-  defaultAxisPair,
-  scatterPoints,
-  type ParameterMapCell,
-} from '../pine/parameter-map.js'
+import { buildParameterMap, defaultAxisPair, scatterPoints } from '../pine/parameter-map.js'
+import { type ParameterMapCell } from '../pine/parameter-map-cell.type.js'
 import ParameterScatter from './parameter-scatter.vue'
 import TopSetsList from './top-sets-list.vue'
 

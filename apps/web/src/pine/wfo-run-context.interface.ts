@@ -1,5 +1,5 @@
 import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
-import { type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type WfoConfig } from '@dachart/shared/wfo.js'
 
 export interface WfoRunContext {

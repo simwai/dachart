@@ -1,4 +1,4 @@
-import { type ParamSetInputs } from '@dachart/shared/param-set-inputs.js'
+import { type ParamSetInputs } from '@dachart/shared/param-set-inputs.type.js'
 
 /** A stored named parameter set, as the service hands it out:
  * a top-sets candidate the user kept under their own name. */

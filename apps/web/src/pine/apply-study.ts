@@ -26,19 +26,8 @@ import { usePineStore } from '../stores/pine-store'
 import { useReplayStore } from '../stores/replay-store'
 import { strategyEntryKey } from './active-strategy'
 import { closedRunCandles } from './replay'
-
-export interface ScriptToApply {
-  readonly name: string
-  readonly source: string
-  /** The saved-library id, when the script is one of the user's own:
-   * the applied instance keeps the link, like an editor run does. */
-  readonly scriptId?: string | undefined
-}
-
-export type ApplyScriptOutcome =
-  | { readonly kind: 'applied'; readonly instanceId: string }
-  | { readonly kind: 'cap-refused' }
-  | { readonly kind: 'failed'; readonly message?: string | undefined }
+import { type ScriptToApply } from './script-to-apply.interface'
+import { type ApplyScriptOutcome } from './apply-script-outcome.type'
 
 export async function applyScriptToPane(
   paneIndex: number,

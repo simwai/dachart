@@ -7,10 +7,10 @@
 // the other market answers only when the first returns nothing. The
 // store cannot know the chart pane's feed, so shape is what it has;
 // the server paths, which know the feed, resolve exactly.
-import { from, type Result } from 'super-result'
+import { from } from 'super-result'
 
 import { candleSeriesResponseSchema } from '@dachart/shared/api-types.js'
-import { type CandleSeriesResponse } from '@dachart/shared/candle-series-response.interface.js'
+
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
 import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type PineHostData } from '@dachart/shared/pine-host-data-interface.interface.js'
@@ -24,12 +24,7 @@ import {
   parseMissingSecurities,
 } from '@dachart/shared/pine-host-data.js'
 import { getJson } from '../api/http-client'
-
-/** One candles-endpoint read; injectable so the resolution logic is testable without a network. */
-export type CandleSeriesFetch = (
-  path: string,
-  token: string | undefined,
-) => Promise<Result<CandleSeriesResponse, Error>>
+import { type CandleSeriesFetch } from './candle-series-fetch.type'
 
 const defaultFetch: CandleSeriesFetch = (path, token) =>
   getJson(path, candleSeriesResponseSchema, token)

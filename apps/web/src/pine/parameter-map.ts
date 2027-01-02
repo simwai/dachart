@@ -1,31 +1,11 @@
-import { type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type WfoDimension } from '@dachart/shared/wfo.js'
 import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
-
-// Pure model for the parameter map: no DOM, no Vue, so the
-// aggregation rules (best per cell, never an average; untested
-// pairs stay empty) are unit-testable on their own.
-
-export type ParameterMapBin = {
-  readonly label: string
-  readonly values: readonly PineInputValue[]
-}
-
-export type ParameterMapCell = {
-  readonly xIndex: number
-  readonly yIndex: number
-  readonly best: WfoPersistedTrial | null
-  readonly count: number
-}
-
-export type ParameterMapModel = {
-  readonly xBins: readonly ParameterMapBin[]
-  readonly yBins: readonly ParameterMapBin[]
-  readonly cells: readonly ParameterMapCell[]
-  readonly minScore: number | null
-  readonly maxScore: number | null
-  readonly best: WfoPersistedTrial | null
-}
+import { type ParameterMapBin } from './parameter-map-bin.type'
+import { type ParameterMapCell } from './parameter-map-cell.type'
+import { type ParameterMapModel } from './parameter-map-model.type'
+import { type ScatterPoint } from './scatter-point.type'
+import { type TrialBatcher } from './trial-batcher.type'
 
 // A readable map caps the axis length; beyond it adjacent values
 // share a bin and the cell keeps the best trial inside the bin.
@@ -139,12 +119,6 @@ export function buildParameterMap(
   return { xBins, yBins, cells, minScore, maxScore, best }
 }
 
-export type ScatterPoint = {
-  readonly x: number
-  readonly score: number
-  readonly top: boolean
-}
-
 export function scatterPoints(
   trials: readonly WfoPersistedTrial[],
   dimensions: readonly WfoDimension[],
@@ -178,12 +152,6 @@ export function scatterPoints(
 // streams, scored candidates can land hundreds at a time, and the
 // model may only recompute on this cadence, never per candidate.
 export const PARAMETER_MAP_BATCH_MS = 250
-
-export type TrialBatcher = {
-  push: (trial: WfoPersistedTrial) => void
-  flushDue: (nowMs: number) => readonly WfoPersistedTrial[] | null
-  pending: () => number
-}
 
 export function createTrialBatcher(firstFlushMs: number): TrialBatcher {
   let buffer: WfoPersistedTrial[] = []

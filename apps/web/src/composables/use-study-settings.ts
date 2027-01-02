@@ -7,11 +7,8 @@ import { sha256Hex } from '@dachart/shared/wfo.js'
 
 import type { PaneState, PaneStudyInstance } from '@dachart/shared/layout.js'
 
-import {
-  PINE_PROTOCOL_VERSION,
-  toPineTimeframe,
-  type PineInputValue,
-} from '@dachart/shared/pine.js'
+import { PINE_PROTOCOL_VERSION, toPineTimeframe } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 
 import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
 

@@ -15,7 +15,8 @@ import { parseCandleSource, STOCK_TIMEFRAMES, timeframeMs } from '@dachart/share
 import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { CandleEntity } from '../db/candle-entity.js'
 

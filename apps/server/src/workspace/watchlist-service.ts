@@ -6,7 +6,8 @@ import { MoreThan, type FindOptionsWhere, type Repository } from 'typeorm'
 
 import type { SymbolRef } from '@dachart/shared/candle-schemas.js'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { WatchlistItemEntity } from '../db/watchlist-item-entity.js'
 

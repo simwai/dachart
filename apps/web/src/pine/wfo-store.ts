@@ -12,6 +12,7 @@ import { type WfoJobRecord } from '@dachart/shared/wfo-job-record.interface.js'
 import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
 
 import { type WfoJobEntry } from './wfo-job-entry.interface.js'
+import { type WfoJobConflict } from './wfo-job-conflict.type.js'
 
 /**
  * Walk-forward results live in IndexedDB on this device, keyed by
@@ -173,14 +174,6 @@ function notifyWfoJobsChanged(): void {
     listener()
   }
 }
-
-/** Why a job write was refused: another job is already active
- * for the same script instance, or the write itself failed (a
- * record structured storage cannot clone, a full quota) — the
- * caller decides what each refusal means for the run. */
-export type WfoJobConflict =
-  | { readonly kind: 'instance-busy'; readonly activeJobId: string }
-  | { readonly kind: 'storage-failed' }
 
 /**
  * The one-active-job rule, as a pure check the store runs on every

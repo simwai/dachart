@@ -5,7 +5,7 @@
 // so more rows fit the panel at once, comfortable keeps the roomier
 // spacing for reading a handful of rows. Onboarding and first-run
 // surfaces never carry this attribute and keep their airy spacing.
-export type TableDensity = 'comfortable' | 'compact'
+import { type TableDensity } from './table-density.type'
 
 export const TABLE_DENSITIES: readonly TableDensity[] = ['comfortable', 'compact']
 

@@ -4,11 +4,13 @@ import { err, ok, type Result } from 'super-result'
 
 import { type Repository } from 'typeorm'
 
-import { paramSetInputsSchema, type ParamSetInputs } from '@dachart/shared/param-set-inputs.js'
+import { paramSetInputsSchema } from '@dachart/shared/param-set-inputs.js'
+import { type ParamSetInputs } from '@dachart/shared/param-set-inputs.type.js'
 import { type SaveNamedParamSetRequest } from '@dachart/shared/save-named-param-set-request.js'
 import { type SaveParamRunRequest } from '@dachart/shared/save-param-run-request.js'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { ParamSetEntity } from '../db/param-set-entity.js'
 

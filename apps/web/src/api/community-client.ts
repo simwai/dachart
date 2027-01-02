@@ -14,6 +14,7 @@ import {
   symbolFollowViewSchema,
 } from '@dachart/shared/community.js'
 import { deleteJson, getJson, patchJson, postJson } from './http-client'
+import { type LibraryRoute } from './library-route.interface'
 
 // The community API client. Reads are public (no token needed, the
 // session token rides along when present so boostedByMe and the
@@ -151,11 +152,6 @@ export function libraryHref(suffix: string): string {
 }
 
 const LIBRARY_PATH_PATTERN = /^\/(?:app\/)?library(?:\/(script|author)\/(\d+))?(\/rules)?\/?$/
-
-export interface LibraryRoute {
-  readonly kind: 'feed' | 'script' | 'author' | 'rules'
-  readonly id?: string
-}
 
 export function libraryRouteFromPath(pathname: string): LibraryRoute | undefined {
   const match = LIBRARY_PATH_PATTERN.exec(pathname)

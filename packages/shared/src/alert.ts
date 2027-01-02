@@ -1,7 +1,6 @@
 import type { Candle } from './candle.interface.js'
 import { type ClosedPair } from './closed-pair.interface.js'
-
-export type AlertCondition = 'crosses_above' | 'crosses_below'
+import { type AlertCondition } from './alert-condition.type.js'
 
 // A cross is read off two consecutive closes: the earlier close must sit
 // on or behind the level and the later one strictly past it. A later

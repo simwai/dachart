@@ -1,4 +1,5 @@
-import { type StockScoreDimensionKey, type StockScoreDimensionState } from './api-types.js'
+import { type StockScoreDimensionKey } from './stock-score-dimension-key.type.js'
+import { type StockScoreDimensionState } from './stock-score-dimension-state.type.js'
 import { type StockScoreCheckResult } from './stock-score-check-result.interface.js'
 
 export interface StockScoreDimensionResult {

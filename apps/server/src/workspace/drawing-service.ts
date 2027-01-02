@@ -7,7 +7,8 @@ import type { Repository } from 'typeorm'
 import { parseDrawingSet } from '@dachart/shared/drawing.js'
 import { type DrawingSet } from '@dachart/shared/drawing-set.interface.js'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { DrawingEntity } from '../db/drawing-entity.js'
 

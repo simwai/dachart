@@ -1,4 +1,5 @@
-import type { StreamState } from '../../stores/market-store'
+import { type StreamState } from '../../stores/stream-state.type'
+import { type SymbolStreamStatus } from './symbol-stream-status.type'
 
 /**
  * Per-symbol stream freshness. The socket's global state says
@@ -16,8 +17,6 @@ export const TICK_FRESHNESS_MS = 10_000
  * of on every tick of a busy pair.
  */
 export const TICK_RECORD_MIN_INTERVAL_MS = 1_000
-
-export type SymbolStreamStatus = 'live' | 'stale' | 'stream'
 
 /** Records a tick for one stream key; other keys are never touched. */
 export function recordTickAt(

@@ -8,7 +8,7 @@ import { clientKey, optionalUserId, requireCaller, requireUserId } from '../auth
 import { type CallerIdentity } from '../caller-identity.interface.js'
 import { MAX_BODY_BYTES, readJsonBody, readPageRequest, readPathId } from '../request-readers.js'
 import { type RouteRequest } from '../route-request.interface.js'
-import { type RouteMetadata } from './route-metadata.js'
+import { type RouteMetadata } from './route-metadata.interface.js'
 
 // The per-request facade, bound to this request and to the route's
 // declared body limit. The guard and reader calls a handler makes

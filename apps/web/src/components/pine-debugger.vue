@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.interface.js'
 import { type PineErrorView } from '@dachart/shared/pine-error-view.interface.js'
-import type { PineDebugStatus } from '../stores/pine-debug-store'
+import { type PineDebugStatus } from '../stores/pine-debug-status.type'
 import { formatIsoMinute } from '../utils/format/time-format'
 import AppButton from './app-button.vue'
 

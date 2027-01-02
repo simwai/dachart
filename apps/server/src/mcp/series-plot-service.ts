@@ -13,7 +13,8 @@ import {
 import { type SeriesPlotView } from '@dachart/shared/series-plot-view.interface.js'
 import { z } from 'zod'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 import { ResultPackageEntity } from '../db/result-package-entity.js'
 import { SeriesPlotEntity } from '../db/series-plot-entity.js'
 import { HttpProblem } from '../http/http-problem.js'

@@ -1,4 +1,4 @@
-export type FeedSort = 'new' | 'top' | 'trending'
+import { type FeedSort } from './feed-sort.type.js'
 
 export interface FeedRequest {
   readonly sort: FeedSort

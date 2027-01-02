@@ -12,6 +12,7 @@ import { type SnapCandle } from './snap-candle.interface.js'
 import { type DrawingView } from './drawing-view.interface.js'
 
 import { type DrawingHit } from './drawing-hit.interface.js'
+import { type DrawingPart } from './drawing-part.type.js'
 
 export const MAX_DRAWINGS_PER_LAYOUT = 500
 
@@ -194,8 +195,6 @@ export function snapAnchorToOHLC(
   }
   return best === anchor.price ? anchor : { timeMs: anchor.timeMs, price: best }
 }
-
-export type DrawingPart = 'anchor-0' | 'anchor-1' | 'body' | 'target' | 'stop' | 'offset'
 
 export type DrawingRenderItem =
   | {

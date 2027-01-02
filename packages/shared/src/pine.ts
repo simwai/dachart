@@ -3,14 +3,6 @@
 // result survives structured clone unchanged.
 import { z } from 'zod'
 
-import { type PineRunRequest } from './pine-run-request.interface.js'
-
-import { type PineDebugRequest } from './pine-debug-request.interface.js'
-
-import { type PineRunResult } from './pine-run-result.interface.js'
-
-import { type PineDebugResult } from './pine-debug-result.interface.js'
-
 export const PINE_PROTOCOL_VERSION = 1
 
 export const MAX_SCRIPT_DRAWINGS = 500
@@ -58,8 +50,6 @@ export function toPineTimeframe(timeframe: string): string | undefined {
   }
 }
 
-export type PineInputValue = number | string | boolean
-
 export const pinePropertyViewSchema = z.object({
   key: z.string(),
   title: z.string(),
@@ -71,18 +61,6 @@ export const pinePropertyViewSchema = z.object({
   minval: z.number().optional(),
   group: z.string().optional(),
 })
-
-export type PinePoint =
-  | { readonly value: number; readonly color?: string }
-  | {
-      readonly open: number
-      readonly high: number
-      readonly low: number
-      readonly close: number
-      readonly color?: string
-    }
-  | { readonly color: string }
-  | null
 
 export const pineTableCellViewSchema = z.object({
   column: z.number().int().nonnegative(),
@@ -197,12 +175,3 @@ export const pineOpenPositionViewSchema = z.object({
   entryTimeMs: z.number().optional(),
   entryPrice: z.number().optional(),
 })
-
-export type PineWorkerRequest =
-  | { readonly kind: 'run'; readonly id: number; readonly request: PineRunRequest }
-  | { readonly kind: 'debug'; readonly id: number; readonly request: PineDebugRequest }
-
-export type PineWorkerResponse =
-  | { readonly kind: 'result'; readonly id: number; readonly result: PineRunResult }
-  | { readonly kind: 'debug-result'; readonly id: number; readonly result: PineDebugResult }
-  | { readonly kind: 'failure'; readonly id: number; readonly message: string }

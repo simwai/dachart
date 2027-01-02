@@ -1,4 +1,4 @@
-import type { PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { WFO_ENGINE_VERSION, winnerChanges } from '@dachart/shared/wfo.js'
 import { type WfoMetricsSummary } from '@dachart/shared/wfo-metrics-summary.interface.js'
 import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'

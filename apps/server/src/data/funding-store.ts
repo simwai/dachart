@@ -8,7 +8,8 @@ import type { FundingRatePoint } from '@dachart/shared/api-types.js'
 
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { FundingRateEntity } from '../db/funding-rate-entity.js'
 

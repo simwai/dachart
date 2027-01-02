@@ -1,4 +1,4 @@
-import { type ControllerClass } from '../routing/route-table-entry.interface.js'
+import { type ControllerClass } from '../routing/controller-class.type.js'
 import { AlertsController } from './alerts-controller.js'
 import { CommunityController } from './community-controller.js'
 import { ApiTokensController } from './api-tokens-controller.js'

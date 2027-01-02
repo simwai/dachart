@@ -1,4 +1,4 @@
-import { err, ok, type Result } from 'super-result'
+import { err, ok } from 'super-result'
 
 import type { FundingRatePoint } from '@dachart/shared/api-types.js'
 
@@ -6,7 +6,8 @@ import { computeFundingReport } from '@dachart/shared/funding.js'
 
 import { type FundingRange } from '@dachart/shared/funding-range.interface.js'
 
-import { PINE_PROTOCOL_VERSION, type PineInputValue } from '@dachart/shared/pine.js'
+import { PINE_PROTOCOL_VERSION } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 
 import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 
@@ -30,8 +31,8 @@ import {
   stitchFolds,
   toMetricsSummary,
   wfoConfigHash,
-  type WfoStitchSegment,
 } from '@dachart/shared/wfo.js'
+import { type WfoStitchSegment } from '@dachart/shared/wfo-stitch-segment.type.js'
 
 import { type WfoCandidate } from '@dachart/shared/wfo-candidate.interface.js'
 
@@ -50,8 +51,6 @@ import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
 
 import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.interface.js'
 
-import { type WfoSpaceAudit } from '@dachart/shared/wfo-space-audit.interface.js'
-
 import { type WfoJobCheckpoint } from '@dachart/shared/wfo-job-checkpoint.interface.js'
 
 import { type WfoMetricsSummary } from '@dachart/shared/wfo-metrics-summary.interface.js'
@@ -69,12 +68,7 @@ import { type WfoProgress } from './wfo-progress.interface.js'
 
 import { type WfoCancelFlag } from './wfo-cancel-flag.interface.js'
 import { toPersistedTrials } from './wfo-trial-retention.js'
-
-export type WfoRunError =
-  | { readonly kind: 'too-short'; readonly spanMonths: number; readonly neededMonths: number }
-  | { readonly kind: 'space-audit'; readonly audit: WfoSpaceAudit }
-  | { readonly kind: 'probe-failed'; readonly message: string }
-  | { readonly kind: 'cancelled' }
+import { type WfoRunOutcome } from './wfo-run-outcome.type.js'
 
 function runRequest(
   ctx: WfoRunContext,
@@ -110,10 +104,7 @@ function metricsOf(
   ctx: WfoRunContext,
   candles: readonly PineCandle[],
 ): ReturnType<typeof computeStrategyMetrics> {
-  return (
-    result.metrics ??
-    computeStrategyMetrics(result, { timeframe: ctx.appTimeframe, candles })
-  )
+  return result.metrics ?? computeStrategyMetrics(result, { timeframe: ctx.appTimeframe, candles })
 }
 
 function scoreOf(
@@ -191,12 +182,6 @@ interface FoldEvaluation {
    * from it exactly (grid: the unscored rest; sampled: replay). */
   readonly paused: boolean
 }
-
-/** A run's outcome beside the record-or-error pair: a paused run
- * produced no record, only the checkpoint it holds at. */
-export type WfoRunOutcome =
-  | Result<WfoRunRecord, WfoRunError>
-  | { readonly kind: 'paused'; readonly checkpoint: WfoJobCheckpoint }
 
 // The fold record's trial fields, spread at record build: the
 // truncated flag is only present when truncation actually happened,

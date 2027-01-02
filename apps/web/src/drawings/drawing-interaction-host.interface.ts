@@ -1,6 +1,6 @@
 import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type Drawing } from '@dachart/shared/drawing.js'
-import { type DrawingTool } from '../stores/drawing-store'
+import { type DrawingTool } from '../stores/drawing-tool.type'
 import { type IChartApi, type ISeriesApi } from 'lightweight-charts'
 
 export interface DrawingInteractionHost {

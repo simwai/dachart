@@ -21,12 +21,8 @@ import { StockOwnershipService } from '../apps/server/src/data/stock-ownership-s
 import { StockScoreService } from '../apps/server/src/data/stock-score-service.js'
 import { SymbolSearchService } from '../apps/server/src/data/symbol-search-service.js'
 import { YahooAdapter } from '../apps/server/src/data/yahoo-adapter.js'
-import {
-  createDatabase,
-  epochSecondsNow,
-  migrateDatabase,
-  type Database,
-} from '../apps/server/src/db/client.js'
+import { createDatabase, epochSecondsNow, migrateDatabase } from '../apps/server/src/db/client.js'
+import { type Database } from '../apps/server/src/db/database.type.js'
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
 import { ApiTokenService } from '../apps/server/src/mcp/api-token-service.js'
 import { LayoutManagementService } from '../apps/server/src/mcp/layout-management-service.js'

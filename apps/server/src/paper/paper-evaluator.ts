@@ -6,7 +6,7 @@ import { timeframeMs } from '@dachart/shared/candle-helpers.js'
 import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import type { PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
 import type { PaperPosition } from '@dachart/shared/paper.js'

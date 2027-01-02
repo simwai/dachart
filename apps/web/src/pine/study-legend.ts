@@ -1,4 +1,4 @@
-import type { PinePoint } from '@dachart/shared/pine.js'
+import { type PinePoint } from '@dachart/shared/pine-point.type.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 import { formatNumber } from '../i18n'

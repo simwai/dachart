@@ -7,7 +7,8 @@ import { LessThan, Not, type FindOptionsWhere, type Repository } from 'typeorm'
 import { parseLayoutState } from '@dachart/shared/layout.js'
 import { type LayoutState } from '@dachart/shared/layout-state.interface.js'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { LayoutEntity } from '../db/layout-entity.js'
 

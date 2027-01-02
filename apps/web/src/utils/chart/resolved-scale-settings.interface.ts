@@ -1,9 +1,7 @@
-import {
-  type LastValueMode,
-  type HighLowMode,
-  type DateFormatId,
-  type TimeFormatId,
-} from './chart-scale.js'
+import { type LastValueMode } from './last-value-mode.type.js'
+import { type HighLowMode } from './high-low-mode.type.js'
+import { type DateFormatId } from './date-format-id.type.js'
+import { type TimeFormatId } from './time-format-id.type.js'
 
 /** One pane's scale-and-lines settings with every default applied. */
 export interface ResolvedScaleSettings {

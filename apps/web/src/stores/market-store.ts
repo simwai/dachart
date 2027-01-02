@@ -11,15 +11,8 @@ import { apiUrl, getJson } from '../api/http-client'
 import { fetchFullHistory } from '../pine/tester-full-history'
 import { type FullHistoryResult } from '../pine/full-history-result.interface.js'
 import { recordTickAt } from '../utils/market/stream-freshness'
-
-export type StreamState = 'idle' | 'connecting' | 'live' | 'closed'
-
-// A series' first-load state, tracked per series key: the chart must
-// be able to tell "still fetching" apart from "the fetch settled and
-// there is nothing" -- an unset series is not an empty market, and
-// only a settled fetch (an empty answer, or a failure) may be shown
-// to the visitor as "No data".
-export type SeriesLoadState = 'idle' | 'loading' | 'loaded' | 'empty' | 'failed'
+import { type StreamState } from './stream-state.type.js'
+import { type SeriesLoadState } from './series-load-state.type.js'
 
 // The candles endpoint's own cap. A pane loads this much history so
 // slow strategies (a 200-length EMA needs its warmup plus room for

@@ -4,7 +4,8 @@ import { err, ok, type Result } from 'super-result'
 
 import type { Repository } from 'typeorm'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { RefreshSessionEntity } from '../db/refresh-session-entity.js'
 

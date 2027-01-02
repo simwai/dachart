@@ -1,4 +1,4 @@
-import { type AlertCondition } from './alert.js'
+import { type AlertCondition } from './alert-condition.type.js'
 
 export interface AlertView {
   readonly id: string

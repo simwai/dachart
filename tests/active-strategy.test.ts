@@ -8,7 +8,7 @@ import {
   strategyLabelsSuppressed,
   withoutStrategyLabels,
 } from '../apps/web/src/pine/active-strategy.js'
-import { type GraphicsItem } from '../apps/web/src/pine/script-graphics.js'
+import { type GraphicsItem } from '../apps/web/src/pine/graphics-item.type.js'
 
 describe('active strategy pick storage', () => {
   it('keys the record by layout', () => {

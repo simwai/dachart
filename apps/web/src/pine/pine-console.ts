@@ -4,10 +4,6 @@ import { type PineConsoleModel } from './pine-console-model.interface.js'
 
 import { type PineConsoleEntry } from './pine-console-entry.interface.js'
 
-export type PineConsoleKind = 'compile' | 'runtime' | 'log'
-
-export type PineConsoleLevel = 'error' | 'warning' | 'info'
-
 /**
  * Entries the console renders at most. The runner already caps a
  * run's log lines below this, so the cap here only bites on a result

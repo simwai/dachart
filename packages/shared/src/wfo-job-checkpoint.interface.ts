@@ -1,7 +1,7 @@
 import { type WfoFoldRecord } from './wfo-fold-record.interface.js'
 import { type WfoMetricsSummary } from './wfo-metrics-summary.interface.js'
 import { type WfoScoredCandidate } from './wfo-scored-candidate.interface.js'
-import { type WfoStitchSegment } from './wfo.js'
+import { type WfoStitchSegment } from './wfo-stitch-segment.type.js'
 
 /**
  * The resumable state of a walk-forward job, checkpointed after

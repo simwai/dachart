@@ -1,7 +1,7 @@
 import type { Compiled, Session } from 'openpinescript'
 
 import { type MaxBarsBackViolation } from './max-bars-back-violation.interface.js'
-import { type PineInputValue } from './pine.js'
+import { type PineInputValue } from './pine-input-value.type.js'
 import { type PinePropertyView } from './pine-property-view.interface.js'
 import { type TesterProperties } from './tester-properties.js'
 

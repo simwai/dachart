@@ -1,5 +1,5 @@
 import { type ComputedRef, type Ref } from 'vue'
-import { type LayoutMode } from './use-layout-mode'
+import { type LayoutMode } from './layout-mode.type'
 
 export interface LayoutModeState {
   readonly mode: Ref<LayoutMode>

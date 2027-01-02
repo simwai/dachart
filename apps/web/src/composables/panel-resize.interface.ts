@@ -1,6 +1,6 @@
 import { type ComputedRef, type Ref } from 'vue'
 
-import { type PanelSnap } from '../pine/bottom-panel-height.js'
+import { type PanelSnap } from '../pine/panel-snap.type.js'
 
 export interface PanelResize {
   readonly snap: Ref<PanelSnap>

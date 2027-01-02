@@ -4,10 +4,8 @@ import {
   createScriptAlertRequestSchema,
   updateAlertRequestSchema,
 } from '@dachart/shared/api-types.js'
-import {
-  type ScriptAlertListResponse,
-  type ScriptAlertTriggerListResponse,
-} from '@dachart/shared/api-types.js'
+import { type ScriptAlertListResponse } from '@dachart/shared/script-alert-list-response.type.js'
+import { type ScriptAlertTriggerListResponse } from '@dachart/shared/script-alert-trigger-list-response.type.js'
 import { CRYPTO_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
 import { SYMBOL_ID_PATTERN } from '@dachart/shared/candle-schemas.js'
 import { type ScriptAlertConditionsResponse } from '@dachart/shared/script-alert-conditions-response.interface.js'

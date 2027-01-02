@@ -1,5 +1,5 @@
 import { type PineEquityPoint } from './pine-equity-point.interface.js'
-import { type PineInputValue } from './pine.js'
+import { type PineInputValue } from './pine-input-value.type.js'
 import { type PineTradeView } from './pine-trade-view.interface.js'
 import { type WfoFoldRecord } from './wfo-fold-record.interface.js'
 import { type WfoMetricsSummary } from './wfo-metrics-summary.interface.js'

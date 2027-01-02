@@ -1,4 +1,4 @@
-import { type ParamSetInputs } from './param-set-inputs.js'
+import { type ParamSetInputs } from './param-set-inputs.type.js'
 
 /**
  * A named parameter set: a candidate the user deliberately kept

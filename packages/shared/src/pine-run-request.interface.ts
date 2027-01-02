@@ -1,6 +1,6 @@
 import { type PineCandle } from './pine-candle.interface.js'
 import { type PineHostData } from './pine-host-data-interface.interface.js'
-import { type PineInputValue } from './pine.js'
+import { type PineInputValue } from './pine-input-value.type.js'
 import { type PineSymbolInfo } from './pine-symbol-info.interface.js'
 
 export interface PineRunRequest {

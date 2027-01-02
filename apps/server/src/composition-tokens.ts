@@ -2,7 +2,7 @@ import type { InjectionToken } from 'tsyringe'
 
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
-import type { Database } from './db/client.js'
+import { type Database } from './db/database.type.js'
 import type { BybitAdapter } from './data/bybit-adapter.js'
 import type { CcxtAdapter } from './data/ccxt-adapter.js'
 import type { CcxtExchangeRegistry } from './data/ccxt-exchange-registry.js'

@@ -21,15 +21,15 @@ import {
   snapAnchorToOHLC,
   type Drawing,
   type DrawingAnchor,
-  type DrawingPart,
   type DrawingRenderItem,
 } from '@dachart/shared/drawing.js'
+import { type DrawingPart } from '@dachart/shared/drawing-part.type.js'
 
 import { type DrawingView } from '@dachart/shared/drawing-view.interface.js'
 
 import { i18n } from '../i18n'
 
-import type { DrawingTool } from '../stores/drawing-store'
+import { type DrawingTool } from '../stores/drawing-tool.type'
 
 import { ManualDrawingsPrimitive } from './manual-drawings-primitive.js'
 

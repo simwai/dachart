@@ -6,7 +6,7 @@
 // key off, and defaults to dark on a first visit: the brand is the
 // dark theme, so an OS-level prefers-color-scheme is deliberately
 // never consulted.
-export type AppTheme = 'dark' | 'light'
+import { type AppTheme } from './app-theme.type'
 
 export const APP_THEMES: readonly AppTheme[] = ['dark', 'light']
 

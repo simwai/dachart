@@ -10,8 +10,7 @@ import { PaperOrderEntity } from './paper-order-entity.js'
 import { PaperTradeEntity } from './paper-trade-entity.js'
 import { PaperInitial1798848000000 } from './migrations/1798848000000-PaperInitial.js'
 import { PaperOrders1798934400000 } from './migrations/1798934400000-PaperOrders.js'
-
-export type PaperDatabase = DataSource
+import { type PaperDatabase } from './paper-database.type.js'
 
 const ENTITIES = [
   PaperInstanceEntity,

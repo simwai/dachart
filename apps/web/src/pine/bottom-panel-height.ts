@@ -17,7 +17,7 @@
  * impossible; the regression tests pin the floor to the header.
  */
 
-export type PanelSnap = 'minimized' | 'compact' | 'expanded'
+import { type PanelSnap } from './panel-snap.type'
 
 /** Snap stops as fractions of the viewport height. */
 export const PANEL_COMPACT_VIEWPORT_RATIO = 0.4

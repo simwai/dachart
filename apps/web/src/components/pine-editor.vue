@@ -29,8 +29,8 @@ import {
   MAX_SCRIPT_DRAWINGS,
   PINE_PROTOCOL_VERSION,
   toPineTimeframe,
-  type PineInputValue,
 } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.interface.js'
 import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
 import { type PublicationView } from '@dachart/shared/publication-view.interface.js'

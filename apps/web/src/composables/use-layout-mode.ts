@@ -1,7 +1,6 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { type LayoutModeState } from './layout-mode-state.interface'
-
-export type LayoutMode = 'phone' | 'compact' | 'desktop'
+import { type LayoutMode } from './layout-mode.type'
 
 const PHONE_QUERY = '(max-width: 768px)'
 const COMPACT_QUERY = '(max-width: 1100px)'

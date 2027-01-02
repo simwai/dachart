@@ -1,11 +1,9 @@
 import { type ComputedRef, type Ref } from 'vue'
-import {
-  type DateFormatId,
-  type HighLowMode,
-  type LastValueMode,
-  type TimeFormatId,
-} from '../utils/chart/chart-scale.js'
-import type { ScaleSettings } from '../components/candle-chart.vue'
+import { type DateFormatId } from '../utils/chart/date-format-id.type.js'
+import { type HighLowMode } from '../utils/chart/high-low-mode.type.js'
+import { type LastValueMode } from '../utils/chart/last-value-mode.type.js'
+import { type TimeFormatId } from '../utils/chart/time-format-id.type.js'
+import { type ScaleSettings } from '../components/scale-settings.type'
 
 export interface ScaleSheet {
   readonly scaleModes: ComputedRef<readonly { id: ScaleSettings['mode']; label: string }[]>

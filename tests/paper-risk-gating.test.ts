@@ -12,11 +12,8 @@ import { PaperEvaluator } from '../apps/server/src/paper/paper-evaluator.js'
 import type { PaperEvaluatorConfig } from '../apps/server/src/paper/paper-evaluator-config.interface.js'
 import { PaperInstanceEntity } from '../apps/server/src/paper/paper-instance-entity.js'
 import { PaperOrderEntity } from '../apps/server/src/paper/paper-order-entity.js'
-import {
-  createPaperDatabase,
-  migratePaperDatabase,
-  type PaperDatabase,
-} from '../apps/server/src/paper/paper-db.js'
+import { createPaperDatabase, migratePaperDatabase } from '../apps/server/src/paper/paper-db.js'
+import { type PaperDatabase } from '../apps/server/src/paper/paper-database.type.js'
 import { PaperService } from '../apps/server/src/paper/paper-service.js'
 import type { PaperRiskRules } from '../apps/server/src/paper/risk-rules.interface.js'
 

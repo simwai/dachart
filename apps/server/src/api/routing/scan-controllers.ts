@@ -1,5 +1,6 @@
 import { readRouteMetadata } from './route-metadata.js'
-import { type ControllerClass, type RouteTableEntry } from './route-table-entry.interface.js'
+import { type RouteTableEntry } from './route-table-entry.interface.js'
+import { type ControllerClass } from './controller-class.type.js'
 
 // Reads the route table off the controller prototypes. Scanning imports
 // the controller classes but instantiates none of them: instantiation

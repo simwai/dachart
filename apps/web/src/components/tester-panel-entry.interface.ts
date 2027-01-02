@@ -1,5 +1,5 @@
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
-import { type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 import type { TesterProperties } from '@dachart/shared/tester-properties.js'

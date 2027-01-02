@@ -11,35 +11,12 @@ import { drawingSchema, drawingSetSchema } from './drawing.js'
 
 import { layoutStateSchema } from './layout.js'
 
-import { type ListResponse } from './list-response.interface.js'
-
-import { type FeedbackView } from './feedback-view.interface.js'
-
-import { type StreamSubscribeMessage } from './stream-subscribe-message.interface.js'
-
-import { type StreamUnsubscribeMessage } from './stream-unsubscribe-message.interface.js'
-
-import { type LayoutView } from './layout-view.interface.js'
-
-import { type WatchlistItemView } from './watchlist-item-view.interface.js'
-
 import { paramSetInputsSchema } from './param-set-inputs.js'
 
 import { paramSetRunTypeSchema } from './param-set-run-type.js'
 
-import { type ScriptView } from './script-view.interface.js'
-
-import { type StreamCandleMessage } from './stream-candle-message.interface.js'
-
-import { type StreamErrorMessage } from './stream-error-message.interface.js'
-
-import { type AlertView } from './alert-view.interface.js'
-
-import { type AlertTriggerView } from './alert-trigger-view.interface.js'
-
-import { type ScriptAlertView } from './script-alert-view.interface.js'
-
-import { type ScriptAlertTriggerView } from './script-alert-trigger-view.interface.js'
+import { type StreamClientMessage } from './stream-client-message.type.js'
+import { type StreamServerMessage } from './stream-server-message.type.js'
 
 export const authRequestSchema = z.object({
   email: z.string(),
@@ -98,8 +75,6 @@ export const feedbackViewSchema = z.object({
   createdAt: z.string(),
 })
 
-export type FeedbackListResponse = ListResponse<FeedbackView>
-
 export const authResponseSchema = z.object({
   accessToken: z.string(),
   tokenType: z.literal('Bearer'),
@@ -155,16 +130,6 @@ export const stockFundamentalsResponseSchema = z.object({
   fiftyTwoWeekLow: z.number().nullable(),
   nextEarningsDate: z.string().nullable(),
 })
-
-export type StockScoreDimensionKey =
-  'valuation' | 'growth' | 'health' | 'profitability' | 'dividend'
-
-export type StockScoreValueFormat =
-  'multiple' | 'percent' | 'percentSigned' | 'ratio' | 'amount' | 'perShare'
-
-export type StockScoreDimensionState = 'scored' | 'noDividend' | 'noData'
-
-export type AnalystConsensusLabel = 'strongBuy' | 'buy' | 'hold' | 'underperform' | 'sell'
 
 const stockScoreCheckResultSchema = z.object({
   key: z.string(),
@@ -265,8 +230,6 @@ export const stockOwnershipResponseSchema = z.object({
 
 export type FundingHistoryQuery = z.infer<typeof fundingHistoryQuerySchema>
 
-export type StreamClientMessage = StreamSubscribeMessage | StreamUnsubscribeMessage
-
 export const streamClientMessageSchema = z.union([
   z.object({
     type: z.literal('subscribe'),
@@ -301,8 +264,6 @@ export const layoutViewSchema = z.object({
   updatedAt: z.string(),
 })
 
-export type LayoutListResponse = ListResponse<LayoutView>
-
 export const layoutListResponseSchema = listResponseSchema(layoutViewSchema)
 
 export const saveLayoutRequestSchema = z.object({
@@ -323,8 +284,6 @@ export const watchlistItemViewSchema = z.object({
   source: candleSourceSchema,
   createdAt: z.string(),
 })
-
-export type WatchlistResponse = ListResponse<WatchlistItemView>
 
 export const watchlistResponseSchema = listResponseSchema(watchlistItemViewSchema)
 
@@ -385,8 +344,6 @@ export const scriptViewSchema = z.object({
   updatedAt: z.string(),
 })
 
-export type ScriptListResponse = ListResponse<ScriptView>
-
 export const scriptListResponseSchema = listResponseSchema(scriptViewSchema)
 
 export const saveScriptRequestSchema = z.object({
@@ -395,8 +352,6 @@ export const saveScriptRequestSchema = z.object({
 })
 
 export type SaveScriptRequest = z.infer<typeof saveScriptRequestSchema>
-
-export type StreamServerMessage = StreamCandleMessage | StreamErrorMessage
 
 export const streamServerMessageSchema = z.union([
   z.object({ type: z.literal('candle'), candle: candleSchema }),
@@ -420,8 +375,6 @@ export const alertViewSchema = z.object({
   createdAt: z.string(),
   lastTriggeredAt: z.string().nullable(),
 })
-
-export type AlertListResponse = ListResponse<AlertView>
 
 export const alertListResponseSchema = listResponseSchema(alertViewSchema)
 
@@ -447,8 +400,6 @@ export const alertTriggerViewSchema = z.object({
   price: z.number(),
 })
 
-export type AlertTriggerListResponse = ListResponse<AlertTriggerView>
-
 export const alertTriggerListResponseSchema = listResponseSchema(alertTriggerViewSchema)
 
 export const scriptAlertViewSchema = z.object({
@@ -462,8 +413,6 @@ export const scriptAlertViewSchema = z.object({
   createdAt: z.string(),
   lastTriggeredAt: z.string().nullable(),
 })
-
-export type ScriptAlertListResponse = ListResponse<ScriptAlertView>
 
 export const scriptAlertListResponseSchema = listResponseSchema(scriptAlertViewSchema)
 
@@ -485,8 +434,6 @@ export const scriptAlertTriggerViewSchema = z.object({
   price: z.number(),
   triggeredAt: z.string(),
 })
-
-export type ScriptAlertTriggerListResponse = ListResponse<ScriptAlertTriggerView>
 
 export const scriptAlertTriggerListResponseSchema = listResponseSchema(scriptAlertTriggerViewSchema)
 

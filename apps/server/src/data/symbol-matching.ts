@@ -13,8 +13,7 @@
 // of crypto pairs and the one name hit — contributed last by the
 // remote name source — is sliced off before it can surface.
 import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
-
-export type SymbolMatchTier = 0 | 1 | 2 | 3
+import { type SymbolMatchTier } from './symbol-match-tier.type.js'
 
 // Sources whose own matching cannot be recomputed locally (Yahoo's
 // name search) keep their hits; in the merged sort they rank below

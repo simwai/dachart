@@ -15,7 +15,8 @@ import {
   type PublishShareSnapshotRequest,
 } from '@dachart/shared/share.js'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { DrawingEntity } from '../db/drawing-entity.js'
 

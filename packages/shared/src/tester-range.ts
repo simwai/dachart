@@ -15,6 +15,7 @@ import { type TesterDataBounds } from './tester-data-bounds.interface.js'
 import { type TesterRangeMessages } from './tester-range-messages.interface.js'
 
 import { type TesterRangeLabelText } from './tester-range-label-text.interface.js'
+import { type TesterRangeResolution } from './tester-range-resolution.type.js'
 
 /**
  * The Strategy Tester's time-range selection, persisted per strategy
@@ -53,10 +54,6 @@ export const FULL_TESTER_WINDOW: TesterRangeWindow = {
   endMs: undefined,
   isFull: true,
 }
-
-export type TesterRangeResolution =
-  | { readonly status: 'ok'; readonly window: TesterRangeWindow }
-  | { readonly status: 'invalid'; readonly message: string }
 
 /** The span a run's bars cover, which presets anchor to. */
 export function testerDataBounds(

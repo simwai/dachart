@@ -1,4 +1,5 @@
-import { type PineConsoleKind, type PineConsoleLevel } from './pine-console.js'
+import { type PineConsoleKind } from './pine-console-kind.type.js'
+import { type PineConsoleLevel } from './pine-console-level.type.js'
 
 export interface PineConsoleEntry {
   readonly kind: PineConsoleKind

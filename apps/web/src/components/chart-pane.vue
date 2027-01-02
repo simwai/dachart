@@ -60,7 +60,8 @@ import {
   strategyLabelsSuppressed,
   withoutStrategyLabels,
 } from '../pine/active-strategy'
-import { buildGraphicsItems, type GraphicsItem } from '../pine/script-graphics'
+import { buildGraphicsItems } from '../pine/script-graphics'
+import { type GraphicsItem } from '../pine/graphics-item.type'
 import { useStackLayout } from '../composables/use-stack-layout'
 import { buildLegendValues, firstStudyError } from '../pine/study-legend'
 import { type StudyLegendValue } from '../pine/study-legend-value.interface'

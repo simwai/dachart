@@ -30,8 +30,7 @@ import {
   newGuestId,
   upsertGuestLayout,
 } from '../guest/guest-workspace-helpers'
-
-export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
+import { type SaveState } from './save-state.type.js'
 
 export const SAVE_DEBOUNCE_MS = 700
 

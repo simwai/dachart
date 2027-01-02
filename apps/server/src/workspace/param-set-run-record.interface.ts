@@ -1,5 +1,5 @@
-import { type ParamSetInputs } from '@dachart/shared/param-set-inputs.js'
-import { type ParamSetRunType } from '@dachart/shared/param-set-run-type.js'
+import { type ParamSetInputs } from '@dachart/shared/param-set-inputs.type.js'
+import { type ParamSetRunType } from '@dachart/shared/param-set-run-type.type.js'
 
 /** A stored run-history entry, as the service hands it out:
  * the winner of one completed run for one script. */

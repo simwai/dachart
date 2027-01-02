@@ -3,7 +3,7 @@
 // and the textarea glyph-aligned. Classification is deliberately
 // conservative: an unknown identifier is a variable, never a guess.
 
-import type { TokenKind } from './editor-themes'
+import { type TokenKind } from './token-kind.type'
 
 import { type TokenSegment } from './token-segment.interface'
 

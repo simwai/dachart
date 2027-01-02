@@ -1,4 +1,4 @@
-import { type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type WfoCandidate } from '@dachart/shared/wfo-candidate.interface.js'
 import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.interface.js'
 

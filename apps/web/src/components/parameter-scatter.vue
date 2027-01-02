@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 
-import { type ScatterPoint } from '../pine/parameter-map.js'
+import { type ScatterPoint } from '../pine/scatter-point.type.js'
 
 interface Props {
   points: readonly ScatterPoint[]

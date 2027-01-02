@@ -14,7 +14,8 @@ import { compile, compileScript, Context, letToVar, Session } from 'openpinescri
 import type { CompileResult, Compiled } from 'openpinescript'
 import { from } from 'super-result'
 
-import { PINE_PROTOCOL_VERSION, type PineInputValue } from '@dachart/shared/pine.js'
+import { PINE_PROTOCOL_VERSION } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.interface.js'
 import { mergedPineSymbolInfo } from '@dachart/shared/derive-pine-symbol-info.js'
 import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.interface.js'
@@ -28,6 +29,7 @@ import {
   toErrorView,
   toInputView,
 } from '@dachart/shared/pine-runner.js'
+import { type BreakpointLineKind } from './breakpoint-line-kind.type'
 
 const GEN_PREFIX = 'opsv2_'
 
@@ -53,8 +55,6 @@ const BUILTIN_NAMES: ReadonlySet<string> = new Set([
   'minute',
   'second',
 ])
-
-export type BreakpointLineKind = 'call' | 'assign' | 'none'
 
 const ANCHOR_PATTERN = /@L(\d+):C(\d+)/g
 

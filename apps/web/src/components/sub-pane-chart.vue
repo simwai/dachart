@@ -35,7 +35,7 @@ import {
 } from '../pine/pane-range'
 import { SettledPaneRange } from '../pine/settled-pane-range.js'
 import { type VisibleTimeRange } from '../pine/visible-time-range.interface.js'
-import { type GraphicsItem } from '../pine/script-graphics'
+import { type GraphicsItem } from '../pine/graphics-item.type'
 import { type GraphicsStore } from '../pine/graphics-store.interface.js'
 import { ScriptGraphicsPrimitive } from '../pine/script-graphics-primitive'
 import type { SeriesScaleAssignment } from '../pine/series-scale-assignment.interface'

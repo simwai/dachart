@@ -26,7 +26,7 @@ import { epochSecondsNow } from '../db/client.js'
 
 import { HttpProblem } from '../http/http-problem.js'
 
-import type { PaperDatabase } from './paper-db.js'
+import { type PaperDatabase } from './paper-database.type.js'
 
 import { buildPaperCsv, paperExportFilename } from './paper-export.js'
 

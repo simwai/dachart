@@ -1,6 +1,8 @@
 import { type IChartApi, type ISeriesApi } from 'lightweight-charts'
 
-import { DEFAULT_APP_THEME, type AppTheme } from '../../app-theme'
+import { DEFAULT_APP_THEME } from '../../app-theme'
+import { type AppTheme } from '../../app-theme.type'
+import { type ChartTheme } from './chart-theme.interface'
 
 // Lightweight Charts takes JS values, not CSS, so these duplicate the
 // CSS-variable tokens in styles.css -- keep the two in step when the
@@ -19,21 +21,6 @@ export const CHART_FONT_FAMILY = '"Consolas", "Cascadia Code", "Fira Code", mono
 /** The --text-label token (12px): the chart axis text size, stated
  *  explicitly so it no longer rides on the library default. */
 export const CHART_FONT_SIZE_PX = 12
-
-/** One app theme's chart colours. background, text, crosshair, up and
- *  down mirror the styles.css tokens of the same theme (surface,
- *  muted, accent, long, short); grid sits between surface and border;
- *  the area pair is the accent as the equity curve's fill gradient. */
-export interface ChartTheme {
-  readonly background: string
-  readonly text: string
-  readonly grid: string
-  readonly crosshair: string
-  readonly up: string
-  readonly down: string
-  readonly areaTop: string
-  readonly areaBottom: string
-}
 
 export const CHART_THEME_DARK: ChartTheme = {
   background: '#121316',

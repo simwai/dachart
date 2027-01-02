@@ -5,11 +5,7 @@
 // static on purpose: Databento has no free symbol-list call worth
 // paging for six roots, and a root the adapter cannot map must fail
 // loudly in fetch, never silently return another product's bars.
-export interface DatabentoInstrument {
-  // The id DaChart routes by (with source 'databento'): the CME root.
-  readonly symbolId: string
-  readonly name: string
-}
+import { type DatabentoInstrument } from './databento-instrument.interface.js'
 
 export const DATABENTO_DATASET = 'GLBX.MDP3'
 

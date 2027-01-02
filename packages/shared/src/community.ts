@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { type AuthorProfileView } from './author-profile-view.interface.js'
 import { type BoostToggleResponse } from './boost-toggle-response.interface.js'
 import { type CommunitySearchResponse } from './community-search-response.interface.js'
-import { type ListResponse } from './list-response.interface.js'
+
 import { type PublicationCommentView } from './publication-comment-view.interface.js'
 import { type PublicationSummaryView } from './publication-summary-view.interface.js'
 import { type PublicationVersionView } from './publication-version-view.interface.js'
@@ -104,11 +104,6 @@ export const communitySearchResponseSchema = z.object({
   publications: z.array(publicationSummaryViewSchema).readonly(),
   authors: z.array(authorProfileViewSchema).readonly(),
 })
-
-export type PublicationFeedResponse = ListResponse<PublicationSummaryView>
-export type PublicationListResponse = ListResponse<PublicationSummaryView>
-export type CommentListResponse = ListResponse<PublicationCommentView>
-export type SymbolFollowListResponse = ListResponse<SymbolFollowView>
 
 export const publicationFeedResponseSchema = z.object({
   data: z.array(publicationSummaryViewSchema),

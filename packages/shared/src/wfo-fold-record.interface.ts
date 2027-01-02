@@ -1,8 +1,8 @@
 import { type PineTradeView } from './pine-trade-view.interface.js'
-import { type PineInputValue } from './pine.js'
+import { type PineInputValue } from './pine-input-value.type.js'
 import { type WfoMetricsSummary } from './wfo-metrics-summary.interface.js'
 import { type WfoPersistedTrial } from './wfo-persisted-trial.interface.js'
-import { type WfoFoldGate } from './wfo.js'
+import { type WfoFoldGate } from './wfo-fold-gate.type.js'
 
 export interface WfoFoldRecord {
   readonly index: number

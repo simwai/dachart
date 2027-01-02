@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { PinePoint } from '../packages/shared/src/pine.js'
+import { type PinePoint } from '../packages/shared/src/pine-point.type.js'
 import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 import { type PineSeriesView } from '../packages/shared/src/pine-series-view.interface.js'
 import { buildLegendValues, firstStudyError } from '../apps/web/src/pine/study-legend.js'

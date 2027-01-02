@@ -23,7 +23,7 @@ import {
   STREAMING_ADAPTER_RESOLVER,
   YAHOO_ADAPTER,
 } from './composition-tokens.js'
-import type { Database } from './db/client.js'
+import { type Database } from './db/database.type.js'
 import { BybitAdapter } from './data/bybit-adapter.js'
 import { CandleStore } from './data/candle-store.js'
 import { HttpDatabentoHistoricalClient } from './data/databento-http-client.js'

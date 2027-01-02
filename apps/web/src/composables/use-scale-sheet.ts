@@ -1,14 +1,12 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PaneState } from '@dachart/shared/layout.js'
-import {
-  resolveScaleSettings,
-  type DateFormatId,
-  type HighLowMode,
-  type LastValueMode,
-  type TimeFormatId,
-} from '../utils/chart/chart-scale.js'
-import type { ScaleSettings } from '../components/candle-chart.vue'
+import { resolveScaleSettings } from '../utils/chart/chart-scale.js'
+import { type DateFormatId } from '../utils/chart/date-format-id.type.js'
+import { type HighLowMode } from '../utils/chart/high-low-mode.type.js'
+import { type LastValueMode } from '../utils/chart/last-value-mode.type.js'
+import { type TimeFormatId } from '../utils/chart/time-format-id.type.js'
+import { type ScaleSettings } from '../components/scale-settings.type'
 import { useLayoutStore } from '../stores/layout-store.js'
 import { type ScaleSheet } from './scale-sheet.interface'
 

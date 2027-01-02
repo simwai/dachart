@@ -1,4 +1,4 @@
-import { type PineInputValue } from './pine.js'
+import { type PineInputValue } from './pine-input-value.type.js'
 import { type WfoMetricsSummary } from './wfo-metrics-summary.interface.js'
 
 // The lean form a scored trial takes on a stored run record: the

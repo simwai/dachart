@@ -1,6 +1,5 @@
-import { type RouteMetadata } from './route-metadata.js'
-
-export type ControllerClass = new () => object
+import { type RouteMetadata } from './route-metadata.interface.js'
+import { type ControllerClass } from './controller-class.type.js'
 
 /** One row of the scanned route table: the metadata a decorator
  * recorded, plus the controller class that owns the handler. The class

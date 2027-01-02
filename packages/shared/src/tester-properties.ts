@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
-import type { PineInputValue } from './pine.js'
+import { type PineInputValue } from './pine-input-value.type.js'
 import { type PinePropertyView } from './pine-property-view.interface.js'
+import { type TesterPropertyError } from './tester-property-error.type.js'
 
 /**
  * The Strategy Tester's property overrides: the `strategy()`
@@ -101,8 +102,6 @@ export function toPropertyOverrideRecord(
 export function isTesterPropertyKey(key: string): key is TesterPropertyKey {
   return (TESTER_PROPERTY_KEYS as readonly string[]).includes(key)
 }
-
-export type TesterPropertyError = 'positive' | 'nonNegative' | 'integer' | 'tooLarge'
 
 /**
  * The one-field check the properties dialog runs while editing. The

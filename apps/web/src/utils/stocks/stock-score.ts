@@ -1,6 +1,7 @@
 import { err, ok, type Result } from 'super-result'
 
-import type { StockScoreDimensionKey, StockScoreValueFormat } from '@dachart/shared/api-types.js'
+import { type StockScoreDimensionKey } from '@dachart/shared/stock-score-dimension-key.type.js'
+import { type StockScoreValueFormat } from '@dachart/shared/stock-score-value-format.type.js'
 
 import { type StockScoreCheckResult } from '@dachart/shared/stock-score-check-result.interface.js'
 

@@ -14,18 +14,13 @@ import {
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { useSettingsStore } from '../stores/settings-store'
+import { type LineChartSeries } from './line-chart-series.interface'
 import {
   applyChartTheme,
   CHART_FONT_FAMILY,
   CHART_FONT_SIZE_PX,
   chartThemeFor,
 } from '../utils/chart/chart-theme'
-
-export interface LineChartSeries {
-  readonly name: string
-  readonly color?: string | undefined
-  readonly points: readonly { readonly timeMs: number; readonly value: number | null }[]
-}
 
 interface Props {
   series: readonly LineChartSeries[]

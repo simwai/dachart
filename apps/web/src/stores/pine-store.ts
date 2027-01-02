@@ -12,7 +12,7 @@ import {
 
 import { type ScriptView } from '@dachart/shared/script-view.interface.js'
 
-import type { PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 
 import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 
@@ -61,8 +61,8 @@ import { useAuthStore } from './auth-store'
 import { type PineStudyEditorSource } from './pine-study-editor-source.interface.js'
 
 import { type AppliedStudy } from './applied-study.interface.js'
-
-export type PineRunStatus = 'idle' | 'running' | 'done' | 'failed'
+import { type PineRunStatus } from './pine-run-status.type.js'
+import { type PineStudyEditorLoad } from './pine-study-editor-load.type.js'
 
 const MAX_SCRIPT_NAME_LENGTH = 60
 
@@ -91,10 +91,6 @@ export function startingEditorSession(restored: PineEditorSession | undefined): 
       }
     : restored
 }
-
-export type PineStudyEditorLoad =
-  | { readonly kind: 'script'; readonly id: string }
-  | { readonly kind: 'draft'; readonly name: string; readonly source: string }
 
 export function editorLoadForStudy(
   study: PineStudyEditorSource,

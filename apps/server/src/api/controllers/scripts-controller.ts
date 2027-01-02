@@ -1,6 +1,6 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
-import { type ScriptListResponse } from '@dachart/shared/api-types.js'
+import { type ScriptListResponse } from '@dachart/shared/script-list-response.type.js'
 import { type ScriptAccessResponse } from '@dachart/shared/script-access-response.interface.js'
 import { type ScriptGrantView } from '@dachart/shared/script-grant-view.interface.js'
 import { createScriptGrantRequestSchema } from '@dachart/shared/share.js'

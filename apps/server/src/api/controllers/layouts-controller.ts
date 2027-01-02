@@ -1,6 +1,6 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
-import { type LayoutListResponse } from '@dachart/shared/api-types.js'
+import { type LayoutListResponse } from '@dachart/shared/layout-list-response.type.js'
 import { type DrawingsResponse } from '@dachart/shared/drawings-response.interface.js'
 import { type ShareLinkView } from '@dachart/shared/share-link-view.interface.js'
 import { publishShareSnapshotRequestSchema } from '@dachart/shared/share.js'

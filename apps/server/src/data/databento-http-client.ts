@@ -5,6 +5,7 @@ import type { DatabentoHistoricalClient } from './databento-historical-client.in
 import type { DatabentoOhlcvBar } from './databento-ohlcv-bar.interface.js'
 import type { DatabentoRangeRequest } from './databento-range-request.interface.js'
 import { DATABENTO_DATASET } from './databento-instruments.js'
+import { type OhlcvRecordLine } from './ohlcv-record-line.type.js'
 
 // The one file that knows Databento's wire format: the Historical
 // API's hosts, form fields, basic auth and JSON-lines encoding. It is
@@ -82,19 +83,6 @@ export function tsEventToMs(value: WireValue): number | undefined {
   const parsed = Date.parse(value)
   return Number.isNaN(parsed) ? undefined : parsed
 }
-
-// The three readings of one JSON line of a get_range answer: a bar;
-// 'undefined-price', a record carrying Databento's no-price sentinel,
-// which is a legitimate marker and simply not a bar; or 'invalid', a
-// line that does not decode at all. The distinction matters because
-// the response parser below skips the sentinel but fails on the
-// invalid: a silently skipped undecodable record would be a hole in
-// the chart that looks like a market gap, while failing keeps a
-// decoding problem visible as a decoding problem.
-export type OhlcvRecordLine =
-  | { readonly kind: 'bar'; readonly bar: DatabentoOhlcvBar }
-  | { readonly kind: 'undefined-price' }
-  | { readonly kind: 'invalid' }
 
 export function parseOhlcvRecordLine(line: string): OhlcvRecordLine {
   const json = from(() => JSON.parse(line) as unknown)

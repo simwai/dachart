@@ -4,11 +4,11 @@ import { from } from 'super-result'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineTradeView } from '@dachart/shared/pine-trade-view.interface.js'
 import type { TesterProperties } from '@dachart/shared/tester-properties.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
-import { type WfoApplyRequest } from '../pine/wfo-apply'
+import { type WfoApplyRequest } from '../pine/wfo-apply-request.interface'
 import { DEFAULT_TESTER_RANGE, type TesterRangeSelection } from '@dachart/shared/tester-range.js'
 import {
   buildPanelSections,
@@ -29,8 +29,7 @@ import PineTables from './pine-tables.vue'
 export type { TablesPanelEntry } from './tables-panel-entry.interface'
 export type { TesterPanelEntry } from './tester-panel-entry.interface'
 import StrategyTester from './strategy-tester.vue'
-
-export type BottomPanelEntry = TesterPanelEntry | TablesPanelEntry
+import type { BottomPanelEntry } from './bottom-panel-entry.type.js'
 
 interface Props {
   entries: readonly BottomPanelEntry[]

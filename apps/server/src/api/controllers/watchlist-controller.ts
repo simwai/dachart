@@ -1,7 +1,7 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
 import { addWatchlistItemRequestSchema } from '@dachart/shared/api-types.js'
-import { type WatchlistResponse } from '@dachart/shared/api-types.js'
+import { type WatchlistResponse } from '@dachart/shared/watchlist-response.type.js'
 import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse, notFoundProblem } from '../http-problem.js'
 import { type RouteContext } from '../route-context.interface.js'

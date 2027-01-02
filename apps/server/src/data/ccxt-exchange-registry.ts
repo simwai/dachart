@@ -14,8 +14,6 @@
 // that exchange absent; it never blocks or breaks the others.
 import ccxt from 'ccxt'
 
-import type { Result } from 'super-result'
-
 import { logger } from '../logger.js'
 
 import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
@@ -23,7 +21,6 @@ import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { CcxtAdapter, ccxtProConstructor, loadCcxtCatalogue } from './ccxt-adapter.js'
-import { type CcxtCatalogue } from './ccxt-catalogue.interface.js'
 
 import { rankSymbolHits } from './symbol-matching.js'
 
@@ -32,6 +29,7 @@ import { type CcxtExchangeRegistryConfig } from './ccxt-exchange-registry-config
 import { type ExchangeCatalogueGroup } from './exchange-catalogue-group.interface.js'
 
 import { type ExchangeCatalogueStats } from './exchange-catalogue-stats.interface.js'
+import { type CatalogueLoader } from './catalogue-loader.type.js'
 
 // Warm-up and search order for the venues users ask for first; every
 // other exchange follows in CCXT's own enumeration order.
@@ -65,8 +63,6 @@ const REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000
 const REGISTRY_SEARCH_LIMIT = 3
 
 const DEFAULT_MAX_ON_DEMAND_ADAPTERS = 8
-
-export type CatalogueLoader = (exchangeId: string) => Promise<Result<CcxtCatalogue, Error>>
 
 interface CatalogueEntry {
   readonly exchangeName: string

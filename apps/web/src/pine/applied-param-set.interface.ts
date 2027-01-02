@@ -1,4 +1,4 @@
-import { type ParamSetInputs } from '@dachart/shared/param-set-inputs.js'
+import { type ParamSetInputs } from '@dachart/shared/param-set-inputs.type.js'
 
 /**
  * The parameter set currently standing on a script instance

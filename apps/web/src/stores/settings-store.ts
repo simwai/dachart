@@ -10,7 +10,8 @@ import { computed, ref } from 'vue'
 import { z } from 'zod'
 
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
-import { APP_THEME_STORAGE_KEY, APP_THEMES, DEFAULT_APP_THEME, type AppTheme } from '../app-theme'
+import { APP_THEME_STORAGE_KEY, APP_THEMES, DEFAULT_APP_THEME } from '../app-theme'
+import { type AppTheme } from '../app-theme.type'
 import { activeLocale, isAppLocale, setActiveLocale, type AppLocale } from '../i18n'
 import {
   clampEditorDockHeightPx,
@@ -26,8 +27,10 @@ import {
   editorThemeById,
 } from '../pine/editor-themes'
 import { type EditorTheme } from '../pine/editor-theme.interface.js'
-import { DEFAULT_OPTIMISER_VIEW, OPTIMISER_VIEWS, type OptimiserView } from '../optimiser-view'
-import { DEFAULT_TABLE_DENSITY, TABLE_DENSITIES, type TableDensity } from '../table-density'
+import { DEFAULT_OPTIMISER_VIEW, OPTIMISER_VIEWS } from '../optimiser-view'
+import { type OptimiserView } from '../optimiser-view.type'
+import { DEFAULT_TABLE_DENSITY, TABLE_DENSITIES } from '../table-density'
+import { type TableDensity } from '../table-density.type'
 import { setActiveChartTheme } from '../utils/chart/chart-theme'
 
 const STORAGE_KEY = 'dachart.settings.editorTheme'

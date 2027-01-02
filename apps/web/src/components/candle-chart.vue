@@ -41,19 +41,21 @@ import {
   visibleExtremes,
 } from '../utils/chart/chart-scale'
 import { type ResolvedScaleSettings } from '../utils/chart/resolved-scale-settings.interface.js'
+import { type ScaleSettings } from './scale-settings.type.js'
 import { createDrawingInteraction } from '../drawings/create-drawing-interaction'
 import { i18n, intlLocale } from '../i18n'
 import { PlotSeriesManager } from '../pine/plot-series-manager.js'
 import { readableTextOn } from '../pine/label-contrast'
 import { applyVisibleTimeRange, readVisibleTimeRange } from '../pine/pane-range'
 import { type VisibleTimeRange } from '../pine/visible-time-range.interface.js'
-import { pineTextSizePx, type GraphicsItem } from '../pine/script-graphics'
+import { pineTextSizePx } from '../pine/script-graphics'
+import { type GraphicsItem } from '../pine/graphics-item.type'
 import { type GraphicsStore } from '../pine/graphics-store.interface.js'
 import { ScriptGraphicsPrimitive } from '../pine/script-graphics-primitive'
 import type { SeriesScaleAssignment } from '../pine/series-scale-assignment.interface'
 import { type TradeMarker } from '../pine/trade-marker.interface.js'
 import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from '../pine/watermark-insets-helpers'
-import type { DrawingTool } from '../stores/drawing-store'
+import { type DrawingTool } from '../stores/drawing-tool.type'
 import { useSettingsStore } from '../stores/settings-store'
 import { useTimePlacementStore } from '../stores/time-placement-store'
 
@@ -62,9 +64,6 @@ export type { HoverBar } from './hover-bar.interface'
 export type { AxisMenuRequest } from './axis-menu-request.interface'
 import type { AxisMenuRequest } from './axis-menu-request.interface.js'
 import type { HoverBar } from './hover-bar.interface.js'
-
-/** Resolved axis settings for one pane (defaults applied by the parent). */
-export type ScaleSettings = ResolvedScaleSettings
 
 interface Props {
   candles: readonly Candle[]

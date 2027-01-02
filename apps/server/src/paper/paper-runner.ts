@@ -1,11 +1,8 @@
 import { Session } from 'openpinescript'
 import { err, from, ok, type Result } from 'super-result'
 import type { Candle } from '@dachart/shared/candle.interface.js'
-import {
-  PINE_PROTOCOL_VERSION,
-  toPineTimeframe,
-  type PineInputValue,
-} from '@dachart/shared/pine.js'
+import { PINE_PROTOCOL_VERSION, toPineTimeframe } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineHostData } from '@dachart/shared/pine-host-data-interface.interface.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 import { parseMissingSecurities } from '@dachart/shared/pine-host-data.js'

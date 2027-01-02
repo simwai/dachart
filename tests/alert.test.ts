@@ -4,12 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { crossedLevel, lastClosedPair } from '../packages/shared/src/alert.js'
 import type { Candle } from '../packages/shared/src/candle.interface.js'
 import { AlertEvaluator } from '../apps/server/src/data/alert-evaluator.js'
-import {
-  createDatabase,
-  epochSecondsNow,
-  migrateDatabase,
-  type Database,
-} from '../apps/server/src/db/client.js'
+import { createDatabase, epochSecondsNow, migrateDatabase } from '../apps/server/src/db/client.js'
+import { type Database } from '../apps/server/src/db/database.type.js'
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
 import { AlertService } from '../apps/server/src/workspace/alert-service.js'
 import { type PageRequest } from '../apps/server/src/workspace/page-request.interface.js'

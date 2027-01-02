@@ -1,4 +1,4 @@
-import { type TokenKind } from './editor-themes.js'
+import { type TokenKind } from './token-kind.type.js'
 import { type TokenStyle } from './token-style.interface.js'
 
 export interface EditorTheme {

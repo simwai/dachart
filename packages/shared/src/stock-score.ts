@@ -9,11 +9,9 @@
 // a named config object -- it is never counted into the total and
 // never called a fair value.
 
-import type {
-  AnalystConsensusLabel,
-  StockScoreDimensionKey,
-  StockScoreValueFormat,
-} from './api-types.js'
+import { type AnalystConsensusLabel } from './analyst-consensus-label.type.js'
+import { type StockScoreDimensionKey } from './stock-score-dimension-key.type.js'
+import { type StockScoreValueFormat } from './stock-score-value-format.type.js'
 import { type AnalystConsensusResult } from './analyst-consensus-result.interface.js'
 import { type ModelValueResult } from './model-value-result.interface.js'
 import { type StockScoreCheckResult } from './stock-score-check-result.interface.js'

@@ -1,4 +1,4 @@
-import { type ScriptKind } from '@dachart/shared/script-kind.js'
+import { type ScriptKind } from '@dachart/shared/script-kind.type.js'
 
 /** A publication without its source: the feed/card shape. */
 export interface PublicationSummaryRecord {

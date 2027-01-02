@@ -21,13 +21,9 @@ import { z } from 'zod'
 /** One render point; the package root does not re-export this type. */
 type RenderPoint = RenderSeries['data'][number]
 
-import {
-  MAX_PINE_LOG_ENTRIES,
-  MAX_SCRIPT_DRAWINGS,
-  PINE_PROTOCOL_VERSION,
-  type PineInputValue,
-  type PinePoint,
-} from './pine.js'
+import { MAX_PINE_LOG_ENTRIES, MAX_SCRIPT_DRAWINGS, PINE_PROTOCOL_VERSION } from './pine.js'
+import { type PineInputValue } from './pine-input-value.type.js'
+import { type PinePoint } from './pine-point.type.js'
 import { type PineDrawingView } from './pine-drawing-view.interface.js'
 import { type PineErrorView } from './pine-error-view.interface.js'
 import { type PineFillView } from './pine-fill-view.interface.js'

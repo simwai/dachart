@@ -3,20 +3,6 @@ import { type EditorTheme } from './editor-theme.interface.js'
 // Each theme is its real published palette, mapped onto the tokenizer's
 // token kinds -- do not hand-tweak individual values. A theme restyles
 // only the editor, never the app chrome.
-export type TokenKind =
-  | 'keyword'
-  | 'string'
-  | 'number'
-  | 'function'
-  | 'builtin'
-  | 'type'
-  | 'constant'
-  | 'comment'
-  | 'operator'
-  | 'punctuation'
-  | 'variable'
-  | 'plain'
-
 export const CATPPUCCIN_MOCHA: EditorTheme = {
   id: 'catppuccin-mocha',
   label: 'Catppuccin Mocha',

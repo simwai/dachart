@@ -29,13 +29,14 @@ import { computeFundingReport } from '@dachart/shared/funding.js'
 import { type FundingRange } from '@dachart/shared/funding-range.interface.js'
 import { type FundingReport } from '@dachart/shared/funding-report.interface.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
-import { toPineTimeframe, type PineInputValue } from '@dachart/shared/pine.js'
+import { toPineTimeframe } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 import { type PinePropertyView } from '@dachart/shared/pine-property-view.interface.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 import { type PineTradeView } from '@dachart/shared/pine-trade-view.interface.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
-import { type WfoApplyRequest } from '../pine/wfo-apply'
+import { type WfoApplyRequest } from '../pine/wfo-apply-request.interface'
 import { computeStrategyMetrics } from '@dachart/shared/strategy-metrics-helpers.js'
 import { type StrategySideMetrics } from '@dachart/shared/strategy-side-metrics.interface.js'
 import { openPositionPnl } from '@dachart/shared/open-position-pnl.js'
@@ -49,8 +50,8 @@ import {
   propertyOverridesFromDraft,
   validatePropertyValue,
   type TesterProperties,
-  type TesterPropertyError,
 } from '@dachart/shared/tester-properties.js'
+import { type TesterPropertyError } from '@dachart/shared/tester-property-error.type.js'
 import {
   candlesInWindow,
   filterResultToWindow,

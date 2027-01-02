@@ -1,6 +1,6 @@
 import { err, ok, type Result } from 'super-result'
 
-import type { PineWorkerResponse } from '@dachart/shared/pine.js'
+import { type PineWorkerResponse } from '@dachart/shared/pine-worker-response.type.js'
 import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.interface.js'
 import { type PineDebugResult } from '@dachart/shared/pine-debug-result.interface.js'
 import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'

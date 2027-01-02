@@ -47,8 +47,7 @@ import { DataSourceCredentials1798934400000 } from './migrations/1798934400000-D
 import { Community1799020800000 } from './migrations/1799020800000-Community.js'
 import { PublicationViews1799107200000 } from './migrations/1799107200000-PublicationViews.js'
 import { ParamSets1799193600000 } from './migrations/1799193600000-ParamSets.js'
-
-export type Database = DataSource
+import { type Database } from './database.type.js'
 
 // The entities carry columns and indexes only; the foreign key constraints
 // are created by the initial migration, so a migrated database and one

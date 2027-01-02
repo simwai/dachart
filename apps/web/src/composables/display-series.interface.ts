@@ -2,7 +2,7 @@ import { type ComputedRef, type Ref } from 'vue'
 
 import type { Candle } from '@dachart/shared/candle.interface.js'
 
-import { type SeriesLoadState } from '../stores/market-store.js'
+import { type SeriesLoadState } from '../stores/series-load-state.type.js'
 
 import type { HoverBar } from '../components/candle-chart.vue'
 

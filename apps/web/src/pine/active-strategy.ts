@@ -2,7 +2,7 @@ import { from } from 'super-result'
 
 import { z } from 'zod'
 
-import { type GraphicsItem } from './script-graphics.js'
+import { type GraphicsItem } from './graphics-item.type.js'
 
 // One strategy is active at a time (Simon, 2026-12-31): the pick in
 // the Strategy Tester's heading menu IS the activation, and every

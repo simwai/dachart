@@ -11,12 +11,8 @@ import {
   resolveShareBaseUrl,
   type PublishShareSnapshotRequest,
 } from '../packages/shared/src/share.js'
-import {
-  createDatabase,
-  epochSecondsNow,
-  migrateDatabase,
-  type Database,
-} from '../apps/server/src/db/client.js'
+import { createDatabase, epochSecondsNow, migrateDatabase } from '../apps/server/src/db/client.js'
+import { type Database } from '../apps/server/src/db/database.type.js'
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
 import { LayoutService } from '../apps/server/src/workspace/layout-service.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'

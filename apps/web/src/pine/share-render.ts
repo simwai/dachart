@@ -1,4 +1,4 @@
-import type { PinePoint } from '@dachart/shared/pine.js'
+import { type PinePoint } from '@dachart/shared/pine-point.type.js'
 import { type PineFillView } from '@dachart/shared/pine-fill-view.interface.js'
 import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 import { type PineTableView } from '@dachart/shared/pine-table-view.interface.js'

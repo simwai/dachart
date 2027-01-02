@@ -3,11 +3,13 @@
 import { inject, injectable } from 'tsyringe'
 import { DATABASE } from '../composition-tokens.js'
 import { err, ok, type Result } from 'super-result'
-import { scriptKindOf, type ScriptKind } from '@dachart/shared/script-kind.js'
+import { scriptKindOf } from '@dachart/shared/script-kind.js'
+import { type ScriptKind } from '@dachart/shared/script-kind.type.js'
 
 import { In, LessThan, Not, type FindOptionsWhere, type Repository } from 'typeorm'
 
-import { epochSecondsNow, type Database } from '../db/client.js'
+import { epochSecondsNow } from '../db/client.js'
+import { type Database } from '../db/database.type.js'
 
 import { ScriptAlertEntity } from '../db/script-alert-entity.js'
 

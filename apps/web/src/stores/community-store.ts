@@ -14,9 +14,8 @@ import { type SymbolFollowView } from '@dachart/shared/symbol-follow-view.interf
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
 import { communityClient, type AuthorPageView } from '../api/community-client'
 import { useAuthStore } from './auth-store'
-
-export type LibrarySort = 'new' | 'top' | 'trending'
-export type LibraryScope = 'all' | 'following'
+import { type LibrarySort } from './library-sort.type'
+import { type LibraryScope } from './library-scope.type'
 
 export const useCommunityStore = defineStore('community', () => {
   const _feed = ref<readonly PublicationSummaryView[]>([])

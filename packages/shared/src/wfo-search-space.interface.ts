@@ -1,4 +1,4 @@
-import { type PineInputValue } from './pine.js'
+import { type PineInputValue } from './pine-input-value.type.js'
 
 import { type WfoDimension, type WfoExclusion } from './wfo.js'
 

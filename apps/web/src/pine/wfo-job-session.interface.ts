@@ -12,7 +12,7 @@ import { type WfoJobRecord } from '@dachart/shared/wfo-job-record.interface.js'
 import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
 import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.interface.js'
 
-import { type WfoActiveJob } from './wfo-active-jobs'
+import { type WfoActiveJob } from './wfo-active-job.interface'
 import { type WfoBoolDraft } from './wfo-bool-draft.interface.js'
 import { type WfoCatDraft } from './wfo-cat-draft.interface.js'
 import { type WfoDimDraft } from './wfo-dim-draft.interface.js'

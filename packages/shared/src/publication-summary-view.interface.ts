@@ -1,4 +1,4 @@
-import { type ScriptKind } from './script-kind.js'
+import { type ScriptKind } from './script-kind.type.js'
 
 /**
  * A published script as the library surfaces it: everything a card

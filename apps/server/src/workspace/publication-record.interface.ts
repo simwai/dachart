@@ -1,4 +1,4 @@
-import { type ScriptKind } from '@dachart/shared/script-kind.js'
+import { type ScriptKind } from '@dachart/shared/script-kind.type.js'
 import { type PublicationVersionRecord } from './publication-version-record.interface.js'
 
 /** A publication as the service layer carries it: the summary fields

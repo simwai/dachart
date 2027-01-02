@@ -5,8 +5,8 @@ import {
   clampPanelDragHeightPx,
   isMinimizedPanelHeight,
   resolvePanelSnap,
-  type PanelSnap,
 } from '../pine/bottom-panel-height.js'
+import { type PanelSnap } from '../pine/panel-snap.type.js'
 
 import { type PanelResize } from './panel-resize.interface'
 

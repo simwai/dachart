@@ -1,4 +1,5 @@
-import { defineRouteMetadata, type RouteMethod } from './route-metadata.js'
+import { defineRouteMetadata } from './route-metadata.js'
+import { type RouteMethod } from './route-method.type.js'
 import { type RouteOptions } from './route-options.interface.js'
 
 // One factory behind the five method decorators: the decorator only

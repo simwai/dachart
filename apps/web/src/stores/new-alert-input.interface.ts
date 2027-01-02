@@ -1,4 +1,4 @@
-import { type AlertCondition } from '@dachart/shared/alert.js'
+import { type AlertCondition } from '@dachart/shared/alert-condition.type.js'
 
 export interface NewAlertInput {
   readonly symbolId: string

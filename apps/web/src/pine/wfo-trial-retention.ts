@@ -1,17 +1,13 @@
-import { type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
 import { type WfoScoredCandidate } from '@dachart/shared/wfo-scored-candidate.interface.js'
+import { type PersistedTrials } from './persisted-trials.interface'
 
 // A results store caps at a handful of records, so an unbounded
 // trial list would crowd out the records themselves; above the cap
 // only the trials a reader can act on (the best by score) survive.
 export const WFO_TRIAL_PERSISTENCE_LIMIT = 2500
 export const WFO_TRIAL_TRUNCATED_KEEP = 100
-
-export interface PersistedTrials {
-  readonly trials: readonly WfoPersistedTrial[]
-  readonly truncated: boolean
-}
 
 function byScoreDescending(a: WfoPersistedTrial, b: WfoPersistedTrial): number {
   return (b.score ?? Number.NEGATIVE_INFINITY) - (a.score ?? Number.NEGATIVE_INFINITY)

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
-import { pineCandleSchema, pineTradeViewSchema, type PineInputValue } from './pine.js'
+import { pineCandleSchema, pineTradeViewSchema } from './pine.js'
+import { type PineInputValue } from './pine-input-value.type.js'
 
 import { type PineCandle } from './pine-candle.interface.js'
 
@@ -27,6 +28,9 @@ import { type WfoMetricsSummary } from './wfo-metrics-summary.interface.js'
 import { type WfoFoldRecord } from './wfo-fold-record.interface.js'
 
 import { type WfoRunIdentity } from './wfo-run-identity.interface.js'
+import { type WfoFoldBuild } from './wfo-fold-build.type.js'
+import { type WfoInputKind } from './wfo-input-kind.type.js'
+import { type WfoStitchSegment } from './wfo-stitch-segment.type.js'
 
 // Walk-forward optimisation, Phase 1 (expanding only). This module is
 // the methodology core: fold construction, space audit, deterministic
@@ -280,16 +284,6 @@ export function nextCadenceBoundary(ms: number, cadence: WfoCadence): number {
   return addMonthsMs(ms, cadence === 'month' ? 1 : 3)
 }
 
-export type WfoFoldBuild =
-  | {
-      readonly status: 'ok'
-      readonly folds: readonly WfoFold[]
-      /** Where measurement actually ends, after a dropped tail. */
-      readonly effectiveEndMs: number
-      readonly droppedTail: boolean
-    }
-  | { readonly status: 'too-short'; readonly spanMonths: number; readonly neededMonths: number }
-
 /**
  * Build the expanding fold structure inside the data window. The
  * window is the resolved tester range over the pane's candles; folds
@@ -455,8 +449,6 @@ export function linearValues(
   return { values: deduped, defaultInserted }
 }
 
-export type WfoInputKind = 'int' | 'float' | 'categorical' | 'bool' | 'fixed'
-
 export function classifyInput(type: string, hasOptions: boolean): WfoInputKind {
   if (type === 'integer') {
     return 'int'
@@ -596,8 +588,6 @@ export function enumerateCandidates(
   return candidates
 }
 
-export type WfoSelectionOutcome = 'selected' | 'gate-blocked' | 'score-undefined' | 'failed'
-
 function compareTuples(a: readonly number[], b: readonly number[]): number {
   for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
     const diff = (a[i] ?? 0) - (b[i] ?? 0)
@@ -657,21 +647,6 @@ export function selectWinner(
   }
   return { outcome: 'selected', best }
 }
-
-// ---------------------------------------------------------------------------
-// Stitching: fold returns chained onto the run's initial capital
-
-export type WfoStitchSegment =
-  | {
-      readonly kind: 'measured'
-      /** The fold run's full equity curve (the slice is taken here). */
-      readonly equity: readonly PineEquityPoint[]
-      readonly startMs: number
-      readonly endExclusiveMs: number
-      /** Bar times inside the window, for folds whose slice is empty. */
-      readonly barTimes: readonly number[]
-    }
-  | { readonly kind: 'flat'; readonly barTimes: readonly number[] }
 
 /**
  * Chain fold returns bar by bar: each window point multiplies the
@@ -736,9 +711,6 @@ export function toMetricsSummary(metrics: StrategyMetrics): WfoMetricsSummary {
     calmar: metrics.calmarRatio ?? null,
   }
 }
-
-export type WfoFoldGate =
-  'passed' | 'off' | 'blocked' | 'score-undefined' | 'failed' | 'train-too-short'
 
 const wfoMetricsSummarySchema = z.object({
   netProfit: z.number(),

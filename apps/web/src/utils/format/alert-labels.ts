@@ -1,4 +1,4 @@
-import type { AlertCondition } from '@dachart/shared/alert.js'
+import { type AlertCondition } from '@dachart/shared/alert-condition.type.js'
 import { type AlertView } from '@dachart/shared/alert-view.interface.js'
 import { type ScriptAlertView } from '@dachart/shared/script-alert-view.interface.js'
 import { formatNumber, i18n } from '../../i18n'

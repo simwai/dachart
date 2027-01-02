@@ -1,4 +1,4 @@
-import { type ScriptKind } from '@dachart/shared/script-kind.js'
+import { type ScriptKind } from '@dachart/shared/script-kind.type.js'
 
 export interface ScriptRecord {
   readonly id: number

@@ -2,7 +2,7 @@
 // jobs, parameters) and the parameter map. One choice serves the
 // whole app, like the table density: the views are two readings of
 // the same run state, so a per-panel choice would only desync them.
-export type OptimiserView = 'control' | 'map'
+import { type OptimiserView } from './optimiser-view.type'
 
 export const OPTIMISER_VIEWS: readonly OptimiserView[] = ['control', 'map']
 

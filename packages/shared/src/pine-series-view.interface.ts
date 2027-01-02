@@ -1,4 +1,4 @@
-import { type PinePoint } from './pine.js'
+import { type PinePoint } from './pine-point.type.js'
 
 export interface PineSeriesView {
   readonly id: string

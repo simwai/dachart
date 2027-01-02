@@ -1,4 +1,4 @@
-import { type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineInputView } from '@dachart/shared/pine-input-view.interface.js'
 import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.interface.js'
 import { type ParamSetView } from '@dachart/shared/param-set-view.interface.js'
