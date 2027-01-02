@@ -12,11 +12,10 @@ patchedDependencies:
 importers:
 
   .:
-    dependencies:
+    devDependencies:
       '@dachart/shared':
         specifier: workspace:*
         version: link:packages/shared
-    devDependencies:
       '@swc-node/register':
         specifier: ^1.12.1
         version: 1.12.1(@swc/core@1.16.32)(@swc/types@0.1.29)(typescript@5.9.3)
@@ -56,6 +55,9 @@ importers:
       prettier:
         specifier: ^3.7.4
         version: 3.10.3
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
       super-result:
         specifier: ^1.4.7
         version: 1.4.7
@@ -71,12 +73,9 @@ importers:
       vue:
         specifier: ^3.5.48
         version: 3.5.48(typescript@5.9.3)
-      vue-eslint-parser:
-        specifier: ^10.5.1
-        version: 10.5.1(eslint@9.39.5(jiti@2.7.0))
-      yahoo-finance2:
-        specifier: 4.0.6
-        version: 4.0.6
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   apps/server:
     dependencies:
@@ -101,12 +100,6 @@ importers:
       hono:
         specifier: ^4.13.28
         version: 4.13.28
-      http-proxy-agent:
-        specifier: ^7.0.2
-        version: 7.0.2
-      https-proxy-agent:
-        specifier: ^7.0.6
-        version: 7.0.7
       jose:
         specifier: ^6.3.1
         version: 6.3.1
@@ -205,9 +198,6 @@ importers:
       '@vitejs/plugin-vue':
         specifier: ^6.0.3
         version: 6.1.2(vite@7.3.8(@types/node@24.19.5)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))(vue@3.5.48(typescript@5.9.3))
-      '@vue/devtools-api':
-        specifier: ^8.2.1
-        version: 8.2.1
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -1610,10 +1600,6 @@ packages:
     engines: {node: '>=0.4.0'}
     hasBin: true
 
-  agent-base@7.1.4:
-    resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
-    engines: {node: '>= 14'}
-
   ajv-formats@3.0.1:
     resolution: {integrity: sha512-8iUql50EUR+uUcdRQ3HDqa6EVyo3docL8g5WJ3FNcWmu62IbkGUue/pEyLBW8VGKKucTPgqeks4fIU1DA4yowQ==}
     peerDependencies:
@@ -2226,17 +2212,9 @@ packages:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
     engines: {node: '>= 0.8'}
 
-  http-proxy-agent@7.0.2:
-    resolution: {integrity: sha512-T1gkAiYYDWYx3V5Bmyu7HcfcvL7mUrTWiM6yOfa3PIphViJ/gFPbvidQ+veqSOHci/PxBcDabeUNCzpOODJZig==}
-    engines: {node: '>= 14'}
-
   http2-wrapper@2.2.4:
     resolution: {integrity: sha512-y5jx4isTOKEC5Hu1lswc+IxytGlqDmwF1qJtk9qIS8l1KVxuHO5g522UfmErt1H2pMcH/xq+KiFQUB8aVWIABA==}
     engines: {node: '>=10.19.0'}
-
-  https-proxy-agent@7.0.7:
-    resolution: {integrity: sha512-4dSsCwudKOIIbrSiIobseg/r+lweE7/fM6i7pfyi3XfWfESIDDy2J2hPD8WkrYpQdMSUVXoneLItp6yU0+9pLQ==}
-    engines: {node: '>= 14'}
 
   human-signals@5.0.0:
     resolution: {integrity: sha512-AXcZb6vzzrFAUE61HnN4mpLqd/cSIwNQjtNWR0euPm6y0iqx3G4gOXaIDdtdDwZmhwe82LA6+zinmW4UBWVePQ==}
@@ -4491,8 +4469,6 @@ snapshots:
 
   acorn@8.19.2: {}
 
-  agent-base@7.1.4: {}
-
   ajv-formats@3.0.1(ajv@8.21.0):
     optionalDependencies:
       ajv: 8.21.0
@@ -5137,24 +5113,10 @@ snapshots:
       statuses: 2.0.2
       toidentifier: 1.0.1
 
-  http-proxy-agent@7.0.2:
-    dependencies:
-      agent-base: 7.1.4
-      debug: 4.4.3
-    transitivePeerDependencies:
-      - supports-color
-
   http2-wrapper@2.2.4:
     dependencies:
       quick-lru: 5.1.1
       resolve-alpn: 1.2.1
-
-  https-proxy-agent@7.0.7:
-    dependencies:
-      agent-base: 7.1.4
-      debug: 4.4.3
-    transitivePeerDependencies:
-      - supports-color
 
   human-signals@5.0.0: {}
 

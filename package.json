@@ -1,29 +1,27 @@
 {
-  "dependencies": {
-    "@dachart/shared": "workspace:*"
-  },
   "description": "DaChart -- TradingView-style charting workstation: multi-pane charts, Pine editor and strategy tester, drawings, alerts, share links and an MCP interface.",
   "devDependencies": {
+    "@dachart/shared": "workspace:*",
     "@swc-node/register": "^1.12.1",
     "@types/node": "^24.0.0",
+    "ccxt": "4.5.98",
     "eslint": "^9.39.2",
     "eslint-plugin-vue": "^10.6.2",
+    "hono": "^4.13.28",
     "husky": "^9.1.7",
+    "katex": "^0.16.47",
     "lightweight-charts": "^5.4.0",
     "lint-staged": "^17.7.1",
     "openpinescript": "0.2.2",
     "pinia": "^4.1.1",
     "prettier": "^3.7.4",
+    "reflect-metadata": "^0.2.2",
     "super-result": "^1.4.7",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.50.0",
     "vitest": "^4.0.16",
     "vue": "^3.5.48",
-    "vue-eslint-parser": "^10.5.1",
-    "ccxt": "4.5.98",
-    "hono": "^4.13.28",
-    "katex": "^0.16.47",
-    "yahoo-finance2": "4.0.6"
+    "zod": "^4.6.7"
   },
   "license": "AGPL-3.0",
   "lint-staged": {
