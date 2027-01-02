@@ -6,6 +6,7 @@ import { type PineSummaryView } from '../packages/shared/src/pine-summary-view.i
 import { type PineTradeView } from '../packages/shared/src/pine-trade-view.interface.js'
 import {
   computeSternScore,
+  computeSternScoreByWindow,
   computeStrategyMetrics,
 } from '../packages/shared/src/strategy-metrics-helpers.js'
 import { sternTradeFactor } from '../packages/shared/src/stern-trade-factor.js'
@@ -483,14 +484,25 @@ describe('computeSternScore', () => {
     expect(computeSternScore(MIXED_25, 0)).toBe(0)
   })
 
-  it("flows into the metrics from the run's trades and starting equity", () => {
-    const metrics = computeStrategyMetrics(
-      result(
-        MIXED_25.map((pnl) => trade(pnl)),
-        [CAPITAL],
-      ),
-    )
-    expect(metrics.sternScore).toBeCloseTo(29.83633450057498, 6)
+  it("flows into the metrics from the run's daily equity path over its window", () => {
+    // The standard reading (since 2027-01-02) consumes the equity
+    // curve, not the trade list: the same MIXED_25 stream, one exit
+    // per day over 25 days, the curve built additively from the
+    // PnLs. The count reading of this stream is 29.836... (pinned
+    // above); the window reading of the curve differs, because it
+    // compounds on the moving equity and annualises over 25 days.
+    let equity = CAPITAL
+    const points = [{ timeMs: 0, equity }]
+    MIXED_25.forEach((pnl, index) => {
+      equity += pnl
+      points.push({ timeMs: (index + 1) * 86_400_000, equity })
+    })
+    const metrics = computeStrategyMetrics({
+      ...result(MIXED_25.map((pnl) => trade(pnl))),
+      equity: points,
+    })
+    expect(metrics.sternScore).toBe(computeSternScoreByWindow(points))
+    expect(metrics.sternScore).toBeCloseTo(29.05116721264601, 6)
   })
 })
 

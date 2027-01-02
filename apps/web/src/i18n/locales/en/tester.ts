@@ -191,7 +191,7 @@ export default {
     calmarRatio:
       'Annualised return divided by the maximum drawdown. Higher means more return for the worst drop the run went through; below 0 the run lost money over the period.',
     sternScore:
-      'A score from 0 to 100 that combines annualised growth, downside swings and drawdown depth, and trusts the result more as the trade count grows. Higher is better. Below 20 closed trades the score is scaled down by the square root of the count, √(n/20): at 5 trades it counts half, at 10 about 0.71 of its full value.',
+      'A score from -100 to 100 read from the daily equity path over the evaluation window: it combines the annualised growth of the equity, its downside swings and its drawdown depth, and trusts the result more the more days the window holds. Higher is better, and a run that lost money scores below zero. Below a 20-day window the score is scaled down by the square root of the day count, √(D/20): at 5 days it counts half, at 10 about 0.71 of its full value.',
   },
   // The STERN dialog's extended part: headings, the legend under the
   // formula and the zero rules. The formula itself is language-neutral
@@ -202,20 +202,20 @@ export default {
     formulaTitle: 'The formula',
     legendTitle: 'Symbols and parameters',
     zeroTitle: 'When the score is 0',
-    zeroIntro: 'STERN is 0, meaning the run cannot be scored, as soon as one of these holds:',
+    zeroIntro:
+      'STERN is 0, meaning the run cannot be scored, as soon as one of these holds (the ruin and corrupt-data cases below score the floor, -100, instead):',
     legend: {
-      n: 'The number of closed trades in the run.',
-      pnl: 'The profit or loss of trade i, in money.',
-      r: 'The return of trade i, measured against the risk capital.',
-      k: "The risk capital: the capital every trade's result is measured against. In DaChart this is the run's starting capital.",
+      days: 'The number of calendar days in the evaluation window: every UTC day from the first bar to the last, whether the strategy traded on it or not.',
+      equity:
+        "The equity at the end of day d: the day's last equity value. E_0 is the window's opening equity.",
+      r: 'The return of day d: how far the equity moved over that day, as a fraction.',
       mar: 'Minimum acceptable return, MAR = 0: every return below 0 counts in full, nothing is forgiven.',
       sigmaDown:
-        'Downside deviation: the root-mean-square of the negative returns only, annualised with the square root of 365.',
-      cagr: 'Compound annual growth rate: the compounded trade returns, expressed as growth per year.',
-      equity: 'The equity after trade t, starting at 1 and compounding every trade return.',
-      dd: 'The drawdown after trade t: how far the equity sits below its highest point so far, as a negative fraction.',
+        'Downside deviation: the root-mean-square of the negative daily returns only, annualised with the square root of 365.25.',
+      cagr: "Compound annual growth rate: the equity's growth from the start of the window to its end, expressed as growth per year over the window's days.",
+      dd: 'The drawdown on day t: how far the equity sits below its highest point so far, as a negative fraction.',
       mdd: 'Maximum drawdown: the deepest drawdown of the run, as a positive fraction.',
-      ui: 'Ulcer index: the root-mean-square of all drawdowns, so depth and duration count together.',
+      ui: 'Ulcer index: the root-mean-square of all daily drawdowns, so depth and duration count together.',
       penalty:
         'Survival penalty: grows with the drawdown depth and the ulcer index, and divides the raw score.',
       lambda: 'The weight of the ulcer index inside the survival penalty, lambda = 1.0.',
@@ -224,20 +224,23 @@ export default {
       uiRef:
         'Reference ulcer index, ui_ref = 0.04 (4%): an ulcer index of 4% adds exactly lambda to the penalty.',
       confidence:
-        'Confidence: a sigmoid in the trade count. It is exactly 0.5 at 20 trades and approaches 1 as the count grows.',
+        'Confidence: a sigmoid in the day count of the window. It is exactly 0.5 at 20 days and approaches 1 as the window grows.',
       raw: 'The unscaled score, before the log transform bounds it to 0 to 100.',
       periods:
-        'Periods per year: 365. Each trade counts as one period, so the annualisation runs over trades, not over calendar time in bars.',
+        'Days per year: 365.25. The annualisation runs over the calendar days of the window, not over trades.',
       factor:
-        'Trade-count factor: the score counts in full from 20 closed trades up; below that it shrinks toward 0 with the square root of the count, so 5 trades halve it and 10 trades scale it by about 0.71.',
+        'Day-count factor: the score counts in full from a 20-day window up; below that it shrinks toward 0 with the square root of the count, so 5 days halve it and 10 days scale it by about 0.71.',
     },
     zero: {
-      growth: 'The compounded growth is not positive (CAGR is 0 or negative).',
+      window:
+        'The window cannot carry a score: it touches fewer than two calendar days, one of its timestamps is not finite, or its opening equity is not positive.',
+      growth:
+        'The compounded growth over the window is not positive (CAGR is 0 or negative) and the equity never fell below its highest point, so there is no drawdown to rank the run by.',
       downside:
-        'The downside deviation is practically zero (below 0.00000001): no losing trade moved the result, so there is no risk to relate the growth to.',
-      ruin: 'One single trade loses the whole risk capital or more (1 + r_i is 0 or negative for some trade): ruin.',
+        'The downside deviation is practically zero (below 0.00000001): no day closed lower than the day before, so there is no risk to relate the growth to.',
+      ruin: 'One single day ends with the equity at or below zero (1 + r_d is 0 or negative for some day): ruin, the floor of -100.',
       finite:
-        'A trade return is not a finite number, or the raw score does not come out finite and positive.',
+        'An equity value is not a finite number (that scores -100, the floor: corrupt data is a failed run, not an unscored one), or the raw score does not come out finite and positive.',
     },
   },
   trades: {

@@ -195,7 +195,7 @@ export default {
     calmarRatio:
       'Retorno anualizado dividido entre el drawdown máximo. Más alto significa más retorno por la peor caída que atravesó la ejecución; por debajo de 0, la ejecución perdió dinero en el periodo.',
     sternScore:
-      'Una puntuación de 0 a 100 que combina crecimiento anualizado, oscilaciones a la baja y profundidad del drawdown, y confía más en el resultado a medida que crece el número de operaciones. Más alto es mejor. Por debajo de 20 operaciones cerradas, la puntuación se reduce por la raíz cuadrada del conteo, √(n/20): con 5 operaciones cuenta la mitad, con 10 alrededor de 0,71 de su valor completo.',
+      'Una puntuación de -100 a 100 leída de la trayectoria diaria del capital durante la ventana de evaluación: combina el crecimiento anualizado del capital, sus oscilaciones a la baja y la profundidad de su drawdown, y confía más en el resultado cuantos más días abarque la ventana. Más alto es mejor, y una ejecución que perdió dinero puntúa por debajo de cero. Por debajo de una ventana de 20 días, la puntuación se reduce por la raíz cuadrada del número de días, √(D/20): con 5 días cuenta la mitad, con 10 alrededor de 0,71 de su valor completo.',
   },
   // The STERN dialog's extended part: headings, the legend under the
   // formula and the zero rules. The formula itself is language-neutral
@@ -207,20 +207,19 @@ export default {
     legendTitle: 'Símbolos y parámetros',
     zeroTitle: 'Cuándo la puntuación es 0',
     zeroIntro:
-      'STERN es 0, es decir, la ejecución no puede puntuarse, en cuanto se cumple una de estas:',
+      'STERN es 0, es decir, la ejecución no puede puntuarse, en cuanto se cumple una de estas (la ruina y los datos corruptos de abajo puntúan el suelo, -100, en su lugar):',
     legend: {
-      n: 'El número de operaciones cerradas en la ejecución.',
-      pnl: 'El beneficio o pérdida de la operación i, en dinero.',
-      r: 'El retorno de la operación i, medido contra el capital de riesgo.',
-      k: 'El capital de riesgo: el capital contra el que se mide el resultado de cada operación. En DaChart es el capital inicial de la ejecución.',
+      days: 'El número de días de calendario en la ventana de evaluación: cada día UTC desde la primera barra hasta la última, haya operado la estrategia en él o no.',
+      equity:
+        'El capital al final del día d: el último valor de capital de ese día UTC. E_0 es el capital inicial de la ventana.',
+      r: 'El retorno del día d: cuánto se movió el capital durante ese día, como fracción.',
       mar: 'Retorno mínimo aceptable, MAR = 0: todo retorno por debajo de 0 cuenta por completo, nada se perdona.',
       sigmaDown:
-        'Desviación a la baja: la raíz cuadrada media de los retornos negativos únicamente, anualizada con la raíz cuadrada de 365.',
-      cagr: 'Tasa de crecimiento anual compuesta: los retornos de las operaciones compuestos, expresados como crecimiento por año.',
-      equity: 'El capital después de la operación t, empezando en 1 y componiendo cada retorno.',
-      dd: 'El drawdown después de la operación t: cuánto se sitúa el capital por debajo de su punto más alto hasta ahora, como fracción negativa.',
+        'Desviación a la baja: la raíz cuadrada media de los retornos diarios negativos únicamente, anualizada con la raíz cuadrada de 365,25.',
+      cagr: 'Tasa de crecimiento anual compuesta: el crecimiento del capital desde el inicio de la ventana hasta su fin, expresado como crecimiento por año sobre los días de la ventana.',
+      dd: 'El drawdown en el día t: cuánto se sitúa el capital por debajo de su punto más alto hasta ahora, como fracción negativa.',
       mdd: 'Drawdown máximo: el drawdown más profundo de la ejecución, como fracción positiva.',
-      ui: 'Índice ulcer: la raíz cuadrada media de todos los drawdowns, para que profundidad y duración cuenten juntas.',
+      ui: 'Índice ulcer: la raíz cuadrada media de todos los drawdowns diarios, para que profundidad y duración cuenten juntas.',
       penalty:
         'Penalización de supervivencia: crece con la profundidad del drawdown y el índice ulcer, y divide la puntuación bruta.',
       lambda: 'El peso del índice ulcer dentro de la penalización de supervivencia, lambda = 1,0.',
@@ -229,20 +228,23 @@ export default {
       uiRef:
         'Índice ulcer de referencia, ui_ref = 0,04 (4%): un índice ulcer del 4% suma exactamente lambda a la penalización.',
       confidence:
-        'Confianza: una sigmoide en el número de operaciones. Es exactamente 0,5 con 20 operaciones y se acerca a 1 a medida que el conteo crece.',
+        'Confianza: una sigmoide en el número de días de la ventana. Es exactamente 0,5 con 20 días y se acerca a 1 a medida que la ventana crece.',
       raw: 'La puntuación sin escalar, antes de que la transformación logarítmica la acote de 0 a 100.',
       periods:
-        'Periodos por año: 365. Cada operación cuenta como un periodo, así que la anualización corre sobre operaciones, no sobre el tiempo de calendario en barras.',
+        'Días por año: 365,25. La anualización corre sobre los días de calendario de la ventana, no sobre operaciones.',
       factor:
-        'Factor de número de operaciones: la puntuación cuenta completa desde 20 operaciones cerradas; por debajo se reduce hacia 0 con la raíz cuadrada del conteo, así que 5 operaciones la reducen a la mitad y 10 operaciones la escalan por alrededor de 0,71.',
+        'Factor de número de días: la puntuación cuenta completa desde una ventana de 20 días; por debajo se reduce hacia 0 con la raíz cuadrada del conteo, así que 5 días la reducen a la mitad y 10 días la escalan por alrededor de 0,71.',
     },
     zero: {
-      growth: 'El crecimiento compuesto no es positivo (el CAGR es 0 o negativo).',
+      window:
+        'La ventana no puede sostener una puntuación: abarca menos de dos días de calendario, una de sus marcas de tiempo no es finita, o su capital inicial no es positivo.',
+      growth:
+        'El crecimiento compuesto durante la ventana no es positivo (el CAGR es 0 o negativo) y el capital nunca cayó por debajo de su punto más alto, así que no hay drawdown con el que ordenar la ejecución.',
       downside:
-        'La desviación a la baja es prácticamente cero (por debajo de 0,00000001): ninguna operación perdedora movió el resultado, así que no hay riesgo con el que relacionar el crecimiento.',
-      ruin: 'Una sola operación pierde todo el capital de riesgo o más (1 + r_i es 0 o negativo para alguna operación): ruina.',
+        'La desviación a la baja es prácticamente cero (por debajo de 0,00000001): ningún día cerró por debajo del día anterior, así que no hay riesgo con el que relacionar el crecimiento.',
+      ruin: 'Un solo día termina con el capital en cero o por debajo (1 + r_d es 0 o negativo para algún día): ruina, el suelo de -100.',
       finite:
-        'El retorno de una operación no es un número finito, o la puntuación bruta no sale finita y positiva.',
+        'Un valor de capital no es un número finito (eso puntúa -100, el suelo: los datos corruptos cuentan como una ejecución fallida, no como una sin puntuar), o la puntuación bruta no sale finita y positiva.',
     },
   },
   trades: {

@@ -169,11 +169,12 @@ STERN läuft von -100 bis 100, und das Vorzeichen trägt das Urteil.
 Ein Lauf, der gewachsen ist, punktet über null. Ein Lauf, der
 verloren hat, punktet unter null, im Verhältnis zu seinem
 schlimmsten Drawdown. Ruin und korrupte Daten punkten den Boden,
--100. Jeder Lauf mit mindestens einem geschlossenen Trade trägt
-einen echten Score; unter 20 Trades wird der Score durch einen
-Trade-Zahl-Faktor gegen 0 geschrumpft, damit eine dünne Stichprobe
-kein Ende der Skala durch einen Zufallstreffer erreicht. Kein Score
-existiert nur, wenn es nichts zu bewerten gibt, wie unten gelistet.
+-100. Jeder Lauf, dessen Auswertungsfenster mindestens zwei
+Kalendertage berührt, trägt einen echten Score; unter 20 Tagen wird
+der Score durch einen Tageszahl-Faktor gegen 0 geschrumpft, damit
+eine dünne Stichprobe kein Ende der Skala durch einen
+Zufallstreffer erreicht. Kein Score existiert nur, wenn es nichts
+zu bewerten gibt, wie unten gelistet.
 
 Definitionsänderung, 31. Dezember 2026: Bis zu diesem Datum galt
 eine harte Schwelle, und jeder Lauf mit weniger als 20
@@ -185,22 +186,47 @@ frühere Ergebnisse vergleichbar; nur die Zone unter 20 Trades hat
 sich geändert, von einer Klippe zu einer Rampe. Filings und Exporte,
 die vor der Änderung berechnet wurden, nutzten die Schwellenregel.
 
-Jeder geschlossene Trade trägt seine Rendite gegen das
-Risikokapital bei (in DaChart das Startkapital des Laufs):
+Definitionsänderung, 2. Januar 2027: Bis zu diesem Datum las STERN
+die Trade-Liste des Laufs, die Rendite jedes Trades gegen das
+Risikokapital, annualisiert über die Trade-Zahl, jeder Trade eine
+von 365 Perioden eines Jahres. STERN liest jetzt stattdessen den
+täglichen Equity-Pfad des Laufs über das Auswertungsfenster: Die
+Annualisierung läuft über die Kalendertage des Fensters (365.25 pro
+Jahr), und die Downside Deviation wird auf den Tagesrenditen
+gerechnet. Drei Lesarten wurden vor der Änderung Kopf an Kopf
+gemessen; der Sieger der Referenzsuche war unter allen drei
+derselbe, und die Fenster-Lesart ist die einzige, die den
+Kontopfad liest, der tatsächlich passiert ist, während die
+Trade-Strom-Lesarten Trade-Renditen auf fixes Startkapital
+aufzinsen und in der Messung ein gewachsenes Konto tief negativ
+punkteten. Scores vor dieser Änderung nutzten die Trade-Basis und
+sind mit Scores danach nicht direkt vergleichbar; die
+trade-basierten Lesarten bleiben als bezeichnete Vergleichsarme im
+Code.
+
+Der Score liest die Equity-Kurve des Laufs über das ganze
+Auswertungsfenster, von der ersten bis zur letzten Kerze,
+verdichtet auf UTC-Kalendertage: Jeder Tag trägt die Rendite seines
+Schluss-Equitys gegen den Vortag bei. Tage ohne Position tragen ihr
+flaches Equity als 0%-Tag bei, sodass Leerlauf im Fenster das
+annualisierte Wachstum verdünnt, statt aus der Lesart zu
+verschwinden. D ist die Zahl der Kalendertage, die das Fenster
+berührt, und E_d ist das Equity am Ende von Tag d (E_0 ist das
+Eröffnungs-Equity des Fensters):
 
 ```latex
-r_i = \frac{\mathrm{PnL}_i}{K}
-\sigma_{\mathrm{down}} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} \min(r_i - \mathrm{MAR},\, 0)^2} \cdot \sqrt{365}
-\mathrm{CAGR} = \left( \prod_{i=1}^{n} (1 + r_i) \right)^{365/n} - 1
-E_t = \prod_{i=1}^{t} (1 + r_i), \qquad \mathrm{DD}_t = \frac{E_t}{\max_{s \le t} E_s} - 1
-\mathrm{MDD} = -\min_{t} \mathrm{DD}_t, \qquad \mathrm{UI} = \sqrt{\frac{1}{n} \sum_{t=1}^{n} \mathrm{DD}_t^{2}}
+r_d = \frac{E_d}{E_{d-1}} - 1
+\sigma_{\mathrm{down}} = \sqrt{\frac{1}{D}\sum_{d=1}^{D} \min(r_d - \mathrm{MAR},\, 0)^2} \cdot \sqrt{365.25}
+\mathrm{CAGR} = \left( \frac{E_D}{E_0} \right)^{365.25/D} - 1
+\mathrm{DD}_t = \frac{E_t}{\max_{s \le t} E_s} - 1
+\mathrm{MDD} = -\min_{t} \mathrm{DD}_t, \qquad \mathrm{UI} = \sqrt{\frac{1}{D} \sum_{t=1}^{D} \mathrm{DD}_t^{2}}
 P = 1 + \frac{\mathrm{MDD}}{0.10} + \lambda \cdot \frac{\mathrm{UI}}{0.04}
-C = \frac{1}{1 + e^{-0.1\,(n - 20)}}
+C = \frac{1}{1 + e^{-0.1\,(D - 20)}}
 \mathrm{raw} = \frac{\mathrm{CAGR}}{\sigma_{\mathrm{down}}} \cdot \frac{1}{P} \cdot C
 \mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right) \cdot F
 \mathrm{STERN} = \operatorname{clamp}\left( -\frac{\mathrm{MDD}}{0.10} \cdot 20 \cdot C,\; -100,\; 0 \right) \quad \text{when } \mathrm{CAGR} \le 0
-F = \min\left(1,\; \sqrt{\frac{n}{20}}\right), \qquad \mathrm{STERN}_{\mathrm{final}} = \mathrm{STERN} \cdot F
-\mathrm{STERN} = -100 \quad \text{when } 1 + r_i \le 0 \text{ for some trade, or a return is not finite}
+F = \min\left(1,\; \sqrt{\frac{D}{20}}\right), \qquad \mathrm{STERN}_{\mathrm{final}} = \mathrm{STERN} \cdot F
+\mathrm{STERN} = -100 \quad \text{when } 1 + r_d \le 0 \text{ for some day, or an equity value is not finite}
 ```
 
 In Worten: Die zwei Zweig-Zeilen geben den rohen Score. Solange das
@@ -217,36 +243,37 @@ könnte Fehlschläge nicht gegeneinander reihen; die negative Hälfte
 existiert, damit sie es kann.
 
 Die letzte Zeile skaliert den rohen Score mit dem
-Trade-Zahl-Faktor F = min(1, sqrt(n/20)). Der Faktor ist 0.50 bei
-5 Trades, 0.71 bei 10, 0.97 bei 19 und 1 ab 20 Trades. Er schrumpft
-beide Vorzeichen symmetrisch: Ein dünner Verlustlauf bewegt sich
-genau wie ein dünner Gewinnlauf gegen 0, weil seine Grösse genauso
-unsicher ist. Die Boden-Fälle unten stehen ausserhalb der
+Tageszahl-Faktor F = min(1, sqrt(D/20)). Der Faktor ist 0.50 bei
+5 Tagen, 0.71 bei 10, 0.97 bei 19 und 1 ab 20 Tagen. Er schrumpft
+beide Vorzeichen symmetrisch: Ein kurzes Verlustfenster bewegt sich
+genau wie ein kurzes Gewinnfenster gegen 0, weil seine Grösse
+genauso unsicher ist. Die Boden-Fälle unten stehen ausserhalb der
 Skalierung: Ruin und nicht-endliche Daten punkten -100 bei jeder
-Trade-Zahl.
+Fensterlänge.
 
 Die Symbole und die Referenzparameter:
 
-- `n`: die Zahl der geschlossenen Trades im Lauf.
-- `PnL_i`: der Gewinn oder Verlust von Trade i, in Geld.
-- `r_i`: die Rendite von Trade i, gemessen gegen das Risikokapital.
-- `K`: das Risikokapital. In DaChart ist das das Startkapital des
-  Laufs.
+- `D`: die Zahl der Kalendertage im Auswertungsfenster, jeder
+  UTC-Tag von der ersten bis zur letzten Kerze.
+- `E_d`: das Equity am Ende von Tag d, der letzte Equity-Wert des
+  Tages. `E_0` ist das Eröffnungs-Equity des Fensters.
+- `r_d`: die Rendite von Tag d, das Schluss-Equity des Tages gegen
+  den Vortag.
 - `MAR = 0`: Minimum Acceptable Return. Jede Rendite unter 0 zählt
   voll, nichts wird vergeben.
 - `σ_down`: Downside Deviation, die Wurzel aus dem Mittel der
-  Quadrate nur der negativen Renditen, annualisiert mit der Wurzel
-  aus 365.
-- `CAGR`: Compound Annual Growth Rate der aufgezinsten
-  Trade-Renditen.
-- `E_t`: das Eigenkapital nach Trade t, beginnend bei 1 und jede
-  Trade-Rendite aufzinsend.
-- `DD_t`: der Drawdown nach Trade t: wie weit das Eigenkapital unter
-  seinem bisherigen Höchststand sitzt, als negative Fraktion.
+  Quadrate nur der negativen Tagesrenditen, annualisiert mit der
+  Wurzel aus 365.25.
+- `CAGR`: Compound Annual Growth Rate des Kapitals über das
+  Fenster: sein Gesamtwachstum, ausgedrückt pro Jahr über die Tage
+  des Fensters.
+- `E_t`: das Equity am Ende von Tag t.
+- `DD_t`: der Drawdown an Tag t: wie weit das Equity unter seinem
+  bisherigen Höchststand sitzt, als negative Fraktion.
 - `MDD`: maximaler Drawdown, der tiefste Drawdown des Laufs, als
   positive Fraktion.
 - `UI`: Ulcer Index, die Wurzel aus dem Mittel der Quadrate aller
-  Drawdowns, sodass Tiefe und Dauer zusammen zählen.
+  Tages-Drawdowns, sodass Tiefe und Dauer zusammen zählen.
 - `P`: Survival Penalty. Sie wächst mit MDD und UI und teilt den
   rohen Score.
 - `lambda = 1.0`: das Gewicht des Ulcer Index innerhalb der Survival
@@ -255,41 +282,44 @@ Die Symbole und die Referenzparameter:
   von 10% addiert exakt 1 zur Penalty.
 - `ui_ref = 0.04`: Referenz-Ulcer-Index (4%). Ein Ulcer Index von 4%
   addiert exakt lambda zur Penalty.
-- `C`: Confidence, eine Sigmoidfunktion der Trade-Zahl: exakt 0.5
-  bei 20 Trades, gegen 1 wachsend mit der Zahl.
+- `C`: Confidence, eine Sigmoidfunktion der Tageszahl: exakt 0.5
+  bei 20 Tagen, gegen 1 wachsend mit der Zahl.
 - `raw`: der unskalierte Score, vor der Log-Transformation.
-- `365`: Perioden pro Jahr. Jeder Trade zählt als eine Periode, also
-  läuft die Annualisierung über Trades, nicht über Kalenderzeit in
-  Balken.
-- `F`: der Trade-Zahl-Faktor, min(1, sqrt(n/20)): 0.50 bei 5
-  Trades, 0.71 bei 10, 0.97 bei 19 und 1 ab 20 Trades.
-- `20`: die Referenzzahl des Faktors. Sie ist keine Schwelle: Bei 20
-  schaltet nichts, der Faktor erreicht dort einfach 1. (Vor dem 31. Dezember 2026 war sie eine harte Schwelle; siehe die
-  Änderungsnotiz oben.)
+- `365.25`: Tage pro Jahr. Die Annualisierung läuft über die
+  Kalendertage des Fensters, nicht über Trades.
+- `F`: der Tageszahl-Faktor, min(1, sqrt(D/20)): 0.50 bei 5 Tagen,
+  0.71 bei 10, 0.97 bei 19 und 1 ab 20 Tagen.
+- `20`: die Referenzzahl des Faktors, in Tagen. Sie ist keine
+  Schwelle: Bei 20 schaltet nichts, der Faktor erreicht dort einfach
+  1. (Vor dem 31. Dezember 2026 war sie eine harte Schwelle auf der
+  Trade-Zahl; siehe die Änderungsnotizen oben.)
 
 Kein Score existiert (der Lauf wird als nicht bewertbar angezeigt)
 nur in diesen Fällen:
 
-- Der Lauf hat keine geschlossenen Trades. Der Faktor ist 0 bei
-  n = 0, also ist der Score von Konstruktion wegen 0 und trägt keine
-  Information.
-- Es gibt kein positives Startkapital, gegen das sich Renditen
-  messen liessen.
+- Das Fenster berührt weniger als zwei Kalendertage: Es gibt keine
+  Tagesrendite zu lesen.
+- Das Eröffnungs-Equity des Fensters ist nicht positiv, oder einer
+  seiner Zeitstempel ist nicht endlich: Es gibt keine Basis, gegen
+  die sich Renditen bilden liessen.
 
 Ein Lauf punktet exakt 0, ohne unbewertet zu sein, wenn seine
-Downside Deviation praktisch null ist (unter 0.00000001: Kein
-Verlusttrade hat das Ergebnis bewegt, also gibt es kein Risiko, auf
-das sich das Wachstum beziehen liesse), oder wenn sein positiver
-roher Score nicht endlich und positiv herauskommt.
+Downside Deviation praktisch null ist (unter 0.00000001: Kein Tag
+schloss tiefer als der Vortag, also gibt es kein Risiko, auf das
+sich das Wachstum beziehen liesse), wenn sein aufgezinstes Wachstum
+nicht positiv ist und sein Equity nie einen Drawdown hatte, oder
+wenn sein positiver roher Score nicht endlich und positiv
+herauskommt.
 
-STERN ist -100, der Boden, in diesen Fällen, bei jeder Trade-Zahl:
+STERN ist -100, der Boden, in diesen Fällen, bei jeder
+Fensterlänge:
 
-- Eine Trade-Rendite ist keine endliche Zahl: Korrupte Daten zählen
-  als gescheiterter Lauf, nicht als unbewerteter, damit ein
-  defekter Datenstrom sich in einer Rangliste nicht als neutrale 0
-  tarnen kann.
-- Ruin: Ein einzelner Trade verliert das ganze Risikokapital oder
-  mehr (1 + r_i ist 0 oder negativ für irgendeinen Trade).
+- Ein Equity-Wert ist keine endliche Zahl: Korrupte Daten zählen als
+  gescheiterter Lauf, nicht als unbewerteter, damit ein defekter
+  Datenstrom sich in einer Rangliste nicht als neutrale 0 tarnen
+  kann.
+- Ruin: Ein einzelner Tag endet mit dem Equity bei null oder
+  darunter (1 + r_d ist 0 oder negativ für irgendeinen Tag).
 
 ## Ausführungsmodell
 

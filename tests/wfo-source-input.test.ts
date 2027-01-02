@@ -10,7 +10,7 @@ import { type PineRunResult } from '../packages/shared/src/pine-run-result.inter
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import {
   computeStrategyMetrics,
-  computeSternScore,
+  computeSternScoreByWindow,
 } from '../packages/shared/src/strategy-metrics-helpers.js'
 import { runSingleWindow } from '../apps/web/src/pine/wfo-runner.js'
 import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.interface.js'
@@ -317,8 +317,11 @@ describe('best-so-far tracking with an all-negative field', () => {
     if (!outcome.ok) {
       return
     }
+    // The runner scores by the metrics' STERN, which since
+    // 2027-01-02 is the window reading of the fixture's own daily
+    // equity curve (fakeResult builds one point per day).
     const expectedBest = Math.max(
-      ...Object.values(LOSSES).map((pnls) => computeSternScore(pnls, 10_000)),
+      ...Object.values(LOSSES).map((pnls) => computeSternScoreByWindow(fakeResult(pnls).equity)),
     )
     expect(expectedBest).toBeLessThan(0)
     const fold = outcome.value.folds[0]
@@ -348,7 +351,7 @@ describe('best-so-far tracking with an all-negative field', () => {
     const trialProgress = progress.filter((entry) => entry.foldTrials !== undefined)
     expect(trialProgress.length).toBeGreaterThan(0)
     const lastTrial = trialProgress[trialProgress.length - 1]
-    expect(lastTrial?.bestScore).toBe(computeSternScore([-30, -10], 10_000))
+    expect(lastTrial?.bestScore).toBe(computeSternScoreByWindow(fakeResult([-30, -10]).equity))
     expect(lastTrial?.bestScore).toBeLessThan(0)
     expect(lastTrial?.bestClosedTrades).toBe(2)
   })

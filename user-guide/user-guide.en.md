@@ -151,11 +151,11 @@ defines it, here is its exact definition, as DaChart computes it.
 STERN runs from -100 to 100, and the sign carries the verdict. A run
 that grew scores above zero. A run that lost scores below zero, in
 proportion to its worst drawdown. Ruin and corrupt data score the
-floor, -100. Every run with at least one closed trade carries a real
-score; below 20 trades the score is shrunk toward 0 by a trade-count
-factor, so a thin sample cannot reach either end of the scale on a
-fluke. No score exists only when there is nothing to score, as
-listed below.
+floor, -100. Every run whose evaluation window spans at least two
+calendar days carries a real score; below 20 days the score is
+shrunk toward 0 by a day-count factor, so a thin sample cannot reach
+either end of the scale on a fluke. No score exists only when there
+is nothing to score, as listed below.
 
 Definition change, 31 December 2026: until this date a hard
 threshold applied, and every run with fewer than 20 closed trades
@@ -166,22 +166,45 @@ results stay comparable; only the zone below 20 trades changed,
 from a cliff to a ramp. Filings and exports computed before the
 change used the threshold rule.
 
-Each closed trade contributes its return against the risk capital
-(the run's starting capital in DaChart):
+Definition change, 2 January 2027: until this date STERN read the
+run's trade list, each trade's return against the risk capital,
+annualised over the trade count, every trade one of 365 periods of
+a year. STERN now reads the run's daily equity path over the
+evaluation window instead: the annualisation runs over the window's
+calendar days (365.25 per year) and the downside deviation is
+computed on the daily returns. Three readings were measured head
+to head before the change; the winner of the reference search was
+the same under all three, and the window reading is the only one
+that reads the account path that actually happened, where the
+trade-stream readings compound trade returns on fixed start capital
+and scored a grown account deep in negative territory in the
+measurement. Scores computed before this change used the trade
+basis and are not directly comparable with scores after it; the
+trade-based readings remain in the codebase as labelled comparison
+arms.
+
+The score reads the run's equity curve over the whole evaluation
+window, first bar to last bar, aggregated to UTC calendar days:
+each day contributes the return of its closing equity against the
+previous day's. Days with no position contribute their flat equity,
+a 0% day, so idle time inside the window dilutes the annualised
+growth instead of vanishing from the reading. D is the number of
+calendar days the window touches, and E_d is the equity at the end
+of day d (E_0 is the window's opening equity):
 
 ```latex
-r_i = \frac{\mathrm{PnL}_i}{K}
-\sigma_{\mathrm{down}} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} \min(r_i - \mathrm{MAR},\, 0)^2} \cdot \sqrt{365}
-\mathrm{CAGR} = \left( \prod_{i=1}^{n} (1 + r_i) \right)^{365/n} - 1
-E_t = \prod_{i=1}^{t} (1 + r_i), \qquad \mathrm{DD}_t = \frac{E_t}{\max_{s \le t} E_s} - 1
-\mathrm{MDD} = -\min_{t} \mathrm{DD}_t, \qquad \mathrm{UI} = \sqrt{\frac{1}{n} \sum_{t=1}^{n} \mathrm{DD}_t^{2}}
+r_d = \frac{E_d}{E_{d-1}} - 1
+\sigma_{\mathrm{down}} = \sqrt{\frac{1}{D}\sum_{d=1}^{D} \min(r_d - \mathrm{MAR},\, 0)^2} \cdot \sqrt{365.25}
+\mathrm{CAGR} = \left( \frac{E_D}{E_0} \right)^{365.25/D} - 1
+\mathrm{DD}_t = \frac{E_t}{\max_{s \le t} E_s} - 1
+\mathrm{MDD} = -\min_{t} \mathrm{DD}_t, \qquad \mathrm{UI} = \sqrt{\frac{1}{D} \sum_{t=1}^{D} \mathrm{DD}_t^{2}}
 P = 1 + \frac{\mathrm{MDD}}{0.10} + \lambda \cdot \frac{\mathrm{UI}}{0.04}
-C = \frac{1}{1 + e^{-0.1\,(n - 20)}}
+C = \frac{1}{1 + e^{-0.1\,(D - 20)}}
 \mathrm{raw} = \frac{\mathrm{CAGR}}{\sigma_{\mathrm{down}}} \cdot \frac{1}{P} \cdot C
 \mathrm{STERN} = \operatorname{clamp}\left( 20 \cdot \log_{10}(\mathrm{raw} + 1),\; 0,\; 100 \right) \cdot F
 \mathrm{STERN} = \operatorname{clamp}\left( -\frac{\mathrm{MDD}}{0.10} \cdot 20 \cdot C,\; -100,\; 0 \right) \quad \text{when } \mathrm{CAGR} \le 0
-F = \min\left(1,\; \sqrt{\frac{n}{20}}\right), \qquad \mathrm{STERN}_{\mathrm{final}} = \mathrm{STERN} \cdot F
-\mathrm{STERN} = -100 \quad \text{when } 1 + r_i \le 0 \text{ for some trade, or a return is not finite}
+F = \min\left(1,\; \sqrt{\frac{D}{20}}\right), \qquad \mathrm{STERN}_{\mathrm{final}} = \mathrm{STERN} \cdot F
+\mathrm{STERN} = -100 \quad \text{when } 1 + r_d \le 0 \text{ for some day, or an equity value is not finite}
 ```
 
 In words: the two branch lines give the raw score. While the
@@ -196,35 +219,35 @@ confidence. A scale that parked every failure at 0 could not rank
 failures against each other; the negative half exists so that it
 can.
 
-The final line scales the raw score by the trade-count factor
-F = min(1, sqrt(n/20)). The factor is 0.50 at 5 trades, 0.71 at
-10, 0.97 at 19, and 1 from 20 trades up. It shrinks both signs
-symmetrically: a thin losing run moves toward 0 exactly like a thin
-winning one, because its magnitude is just as uncertain. The floor
-cases below stand outside the scaling: ruin and non-finite data
-score -100 at any trade count.
+The final line scales the raw score by the day-count factor
+F = min(1, sqrt(D/20)). The factor is 0.50 at 5 days, 0.71 at
+10, 0.97 at 19, and 1 from 20 days up. It shrinks both signs
+symmetrically: a short losing window moves toward 0 exactly like a
+short winning one, because its magnitude is just as uncertain. The
+floor cases below stand outside the scaling: ruin and non-finite
+data score -100 at any window length.
 
 The symbols and the reference parameters:
 
-- `n`: the number of closed trades in the run.
-- `PnL_i`: the profit or loss of trade i, in money.
-- `r_i`: the return of trade i, measured against the risk capital.
-- `K`: the risk capital. In DaChart this is the run's starting
-  capital.
+- `D`: the number of calendar days in the evaluation window, every
+  UTC day from the first bar to the last.
+- `E_d`: the equity at the end of day d, the day's last equity
+  value. `E_0` is the window's opening equity.
+- `r_d`: the return of day d, the day's closing equity against the
+  previous day's.
 - `MAR = 0`: minimum acceptable return. Every return below 0 counts
   in full, nothing is forgiven.
 - `σ_down`: downside deviation, the root-mean-square of the negative
-  returns only, annualised with the square root of 365.
-- `CAGR`: compound annual growth rate of the compounded trade
-  returns.
-- `E_t`: the equity after trade t, starting at 1 and compounding
-  every trade return.
-- `DD_t`: the drawdown after trade t: how far the equity sits below
-  its highest point so far, as a negative fraction.
+  daily returns only, annualised with the square root of 365.25.
+- `CAGR`: compound annual growth rate of the equity over the window:
+  its total growth, expressed per year over the window's days.
+- `E_t`: the equity at the end of day t.
+- `DD_t`: the drawdown on day t: how far the equity sits below its
+  highest point so far, as a negative fraction.
 - `MDD`: maximum drawdown, the deepest drawdown of the run, as a
   positive fraction.
-- `UI`: ulcer index, the root-mean-square of all drawdowns, so depth
-  and duration count together.
+- `UI`: ulcer index, the root-mean-square of all daily drawdowns, so
+  depth and duration count together.
 - `P`: survival penalty. It grows with MDD and UI and divides the
   raw score.
 - `lambda = 1.0`: the weight of the ulcer index inside the survival
@@ -233,36 +256,41 @@ The symbols and the reference parameters:
   10% adds exactly 1 to the penalty.
 - `ui_ref = 0.04`: reference ulcer index (4%). An ulcer index of 4%
   adds exactly lambda to the penalty.
-- `C`: confidence, a sigmoid in the trade count: exactly 0.5 at 20
-  trades, approaching 1 as the count grows.
+- `C`: confidence, a sigmoid in the day count: exactly 0.5 at 20
+  days, approaching 1 as the window grows.
 - `raw`: the unscaled score, before the log transform.
-- `365`: periods per year. Each trade counts as one period, so the
-  annualisation runs over trades, not over calendar time in bars.
-- `F`: the trade-count factor, min(1, sqrt(n/20)): 0.50 at 5
-  trades, 0.71 at 10, 0.97 at 19, and 1 from 20 trades up.
-- `20`: the factor's reference count. It is not a threshold: nothing
-  switches at 20, the factor simply reaches 1 there. (Before 31
-  December 2026 it was a hard threshold; see the change note above.)
+- `365.25`: days per year. The annualisation runs over the calendar
+  days of the window, not over trades.
+- `F`: the day-count factor, min(1, sqrt(D/20)): 0.50 at 5 days,
+  0.71 at 10, 0.97 at 19, and 1 from 20 days up.
+- `20`: the factor's reference count, in days. It is not a
+  threshold: nothing switches at 20, the factor simply reaches 1
+  there. (Before 31 December 2026 it was a hard threshold on the
+  trade count; see the change notes above.)
 
 No score exists (the run shows as not scoreable) only in these
 cases:
 
-- The run has no closed trades. The factor is 0 at n = 0, so the
-  score is 0 by construction and carries no information.
-- There is no positive starting capital to measure returns against.
+- The window touches fewer than two calendar days: there is no
+  daily return to read.
+- The window's opening equity is not positive, or one of its
+  timestamps is not finite: there is no base to form returns
+  against.
 
 A run scores exactly 0, without being unscored, when its downside
-deviation is practically zero (below 0.00000001: no losing trade
-moved the result, so there is no risk to relate the growth to), or
-when its positive raw score does not come out finite and positive.
+deviation is practically zero (below 0.00000001: no day closed
+lower than the day before, so there is no risk to relate the growth
+to), when its compounded growth is not positive and its equity
+never drew down, or when its positive raw score does not come out
+finite and positive.
 
-STERN is -100, the floor, in these cases, at any trade count:
+STERN is -100, the floor, in these cases, at any window length:
 
-- A trade return is not a finite number: corrupt data counts as a
+- An equity value is not a finite number: corrupt data counts as a
   failed run, not as an unscored one, so a broken stream cannot
   masquerade as a neutral 0 in a ranking.
-- Ruin: one single trade loses the whole risk capital or more
-  (1 + r_i is 0 or negative for some trade).
+- Ruin: one single day ends with the equity at or below zero
+  (1 + r_d is 0 or negative for some day).
 
 ## Execution model
 

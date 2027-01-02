@@ -194,7 +194,7 @@ export default {
     calmarRatio:
       'Auf ein Jahr gerechnete Rendite geteilt durch den größten Drawdown. Höher heißt mehr Rendite für den schlimmsten Rückgang des Laufs; unter 0 hat der Lauf im Zeitraum Geld verloren.',
     sternScore:
-      'Eine Punktzahl von 0 bis 100. Sie verbindet das Wachstum pro Jahr, die Schwankungen nach unten und die Tiefe des Drawdowns und traut dem Ergebnis mehr, je mehr Trades es sind. Höher ist besser. Unter 20 geschlossenen Trades wird der Score mit der Wurzel aus der Anzahl skaliert, √(n/20): Bei 5 Trades zählt er halb, bei 10 etwa 0,71 seines vollen Werts.',
+      'Eine Punktzahl von -100 bis 100, gelesen aus dem täglichen Equity-Pfad über das Auswertungsfenster: Sie verbindet das annualisierte Wachstum des Kapitals, seine Schwankungen nach unten und die Tiefe des Drawdowns und traut dem Ergebnis mehr, je mehr Tage das Fenster umfasst. Höher ist besser, ein Lauf mit Verlust punktet unter null. Unter einem Fenster von 20 Tagen wird der Score mit der Wurzel aus der Tageszahl skaliert, √(D/20): Bei 5 Tagen zählt er halb, bei 10 etwa 0,71 seines vollen Werts.',
   },
   // Der erweiterte Teil des STERN-Dialogs: Überschriften, die Legende
   // unter der Formel und die Null-Regeln. Die Formel selbst ist
@@ -206,20 +206,19 @@ export default {
     legendTitle: 'Symbole und Parameter',
     zeroTitle: 'Wann der Score 0 ist',
     zeroIntro:
-      'STERN ist 0, der Lauf ist also nicht bewertbar, sobald einer dieser Fälle eintritt:',
+      'STERN ist 0, der Lauf ist also nicht bewertbar, sobald einer dieser Fälle eintritt (der Ruin- und der Korrupt-Fall unten punkten stattdessen den Boden, -100):',
     legend: {
-      n: 'Die Anzahl der geschlossenen Trades im Lauf.',
-      pnl: 'Der Gewinn oder Verlust von Trade i, in Geld.',
-      r: 'Die Rendite von Trade i, gemessen am Risikokapital.',
-      k: 'Das Risikokapital: das Kapital, an dem das Ergebnis jedes Trades gemessen wird. In DaChart ist das das Startkapital des Laufs.',
+      days: 'Die Anzahl der Kalendertage im Auswertungsfenster: jeder UTC-Tag von der ersten bis zur letzten Kerze, ob die Strategie an ihm gehandelt hat oder nicht.',
+      equity:
+        'Das Kapital am Ende von Tag d: der letzte Equity-Wert dieses UTC-Tages. E_0 ist das Eröffnungskapital des Fensters.',
+      r: 'Die Rendite von Tag d: wie weit sich das Kapital über diesen Tag bewegt hat, als Bruchzahl.',
       mar: 'Minimale akzeptable Rendite, MAR = 0: Jede Rendite unter 0 zählt voll, nichts wird verziehen.',
       sigmaDown:
-        'Downside Deviation: die Wurzel aus dem Mittel der quadrierten negativen Renditen, mit der Wurzel aus 365 auf ein Jahr gerechnet.',
-      cagr: 'Zusammengesetzte jährliche Wachstumsrate: die aufgezinsten Trade-Renditen, ausgedrückt als Wachstum pro Jahr.',
-      equity: 'Das Kapital nach Trade t, beginnend bei 1, aufgezinst mit jeder Trade-Rendite.',
-      dd: 'Der Drawdown nach Trade t: wie weit das Kapital unter seinem bisherigen Höchststand liegt, als negative Bruchzahl.',
+        'Downside Deviation: die Wurzel aus dem Mittel der quadrierten negativen Tagesrenditen, mit der Wurzel aus 365.25 auf ein Jahr gerechnet.',
+      cagr: 'Zusammengesetzte jährliche Wachstumsrate: das Wachstum des Kapitals vom Anfang bis zum Ende des Fensters, ausgedrückt als Wachstum pro Jahr über die Tage des Fensters.',
+      dd: 'Der Drawdown an Tag t: wie weit das Kapital unter seinem bisherigen Höchststand liegt, als negative Bruchzahl.',
       mdd: 'Maximaler Drawdown: der tiefste Drawdown des Laufs, als positive Bruchzahl.',
-      ui: 'Ulcer Index: die Wurzel aus dem Mittel aller quadrierten Drawdowns, Tiefe und Dauer zählen also zusammen.',
+      ui: 'Ulcer Index: die Wurzel aus dem Mittel aller quadrierten Tages-Drawdowns, Tiefe und Dauer zählen also zusammen.',
       penalty:
         'Survival Penalty: wächst mit der Drawdown-Tiefe und dem Ulcer Index und teilt den Rohscore.',
       lambda: 'Das Gewicht des Ulcer Index in der Survival Penalty, Lambda = 1.0.',
@@ -228,20 +227,23 @@ export default {
       uiRef:
         'Referenz-Ulcer-Index, ui_ref = 0.04 (4%): Ein Ulcer Index von 4% addiert genau Lambda zur Penalty.',
       confidence:
-        'Confidence: eine Sigmoidfunktion der Trade-Anzahl. Bei 20 Trades ist sie genau 0.5 und nähert sich mit mehr Trades der 1.',
+        'Confidence: eine Sigmoidfunktion der Tageszahl des Fensters. Bei 20 Tagen ist sie genau 0.5 und nähert sich mit mehr Tagen der 1.',
       raw: 'Der unskalierte Score, bevor die Log-Transformation ihn auf 0 bis 100 begrenzt.',
       periods:
-        'Perioden pro Jahr: 365. Jeder Trade zählt als eine Periode, die Annualisierung läuft also über Trades, nicht über Kalenderzeit in Kerzen.',
+        'Tage pro Jahr: 365.25. Die Annualisierung läuft über die Kalendertage des Fensters, nicht über Trades.',
       factor:
-        'Trade-Anzahl-Faktor: Ab 20 geschlossenen Trades zählt der Score voll; darunter schrumpft er mit der Wurzel aus der Anzahl gegen 0, bei 5 Trades auf die Hälfte, bei 10 auf etwa 0,71.',
+        'Tageszahl-Faktor: Ab einem Fenster von 20 Tagen zählt der Score voll; darunter schrumpft er mit der Wurzel aus der Anzahl gegen 0, bei 5 Tagen auf die Hälfte, bei 10 auf etwa 0,71.',
     },
     zero: {
-      growth: 'Das aufgezinste Wachstum ist nicht positiv (CAGR ist 0 oder negativ).',
+      window:
+        'Das Fenster kann keinen Score tragen: Es berührt weniger als zwei Kalendertage, einer seiner Zeitstempel ist nicht endlich, oder sein Eröffnungskapital ist nicht positiv.',
+      growth:
+        'Das aufgezinste Wachstum über das Fenster ist nicht positiv (CAGR ist 0 oder negativ), und das Kapital ist nie unter seinen Höchststand gefallen, also gibt es keinen Drawdown, nach dem sich der Lauf reihen liesse.',
       downside:
-        'Die Downside Deviation ist praktisch null (kleiner als 0.00000001): Kein Verlusttrade hat das Ergebnis bewegt, also gibt es kein Risiko, zu dem das Wachstum ins Verhältnis gesetzt werden könnte.',
-      ruin: 'Ein einzelner Trade verliert das ganze Risikokapital oder mehr (1 + r_i ist 0 oder negativ): Ruin.',
+        'Die Downside Deviation ist praktisch null (kleiner als 0.00000001): Kein Tag schloss tiefer als der Vortag, also gibt es kein Risiko, zu dem das Wachstum ins Verhältnis gesetzt werden könnte.',
+      ruin: 'Ein einzelner Tag endet mit dem Kapital bei null oder darunter (1 + r_d ist 0 oder negativ für irgendeinen Tag): Ruin, der Boden von -100.',
       finite:
-        'Eine Trade-Rendite ist keine endliche Zahl, oder der Rohscore kommt nicht endlich und positiv heraus.',
+        'Ein Equity-Wert ist keine endliche Zahl (das punktet -100, den Boden: Korrupte Daten zählen als gescheiterter Lauf, nicht als unbewerteter), oder der Rohscore kommt nicht endlich und positiv heraus.',
     },
   },
   trades: {

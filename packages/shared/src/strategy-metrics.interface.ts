@@ -32,9 +32,12 @@ export interface StrategyMetrics {
   readonly ratiosAnnualised: boolean
   readonly calmarRatio: number | undefined
   /**
-   * Always a number on STERN's signed scale (-100..100): 0 only where
-   * no score exists at all (no trades, no usable capital); runs below
-   * 20 trades carry their score scaled by the trade-count factor.
+   * Always a number on STERN's signed scale (-100..100), read from
+   * the run's daily equity path over its evaluation window (the
+   * window basis, computeSternScoreByWindow): 0 only where no score
+   * exists at all (a window under two calendar days, or no positive
+   * opening equity); windows below 20 days carry their score scaled
+   * by the day-count factor.
    */
   readonly sternScore: number
   /** Compound annual growth of the equity curve over its own span. */
