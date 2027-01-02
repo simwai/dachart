@@ -7,6 +7,8 @@
     "ccxt": "4.5.98",
     "colorino": "1.1.2",
     "hono": "^4.13.28",
+    "http-proxy-agent": "7.0.2",
+    "https-proxy-agent": "7.0.6",
     "jose": "^6.3.1",
     "openpinescript": "0.2.2",
     "reflect-metadata": "^0.2.2",

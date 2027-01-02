@@ -68,8 +68,16 @@ const WORKSPACES: readonly Workspace[] = [
 // - @swc/core (server, shared): peer dependency of @swc/cli; the swc
 //   build binary cannot run without it, and pnpm does not auto-install
 //   peers, so it is declared explicitly next to the CLI.
+// - apps/server http-proxy-agent / https-proxy-agent: CCXT 4.5.98
+//   declares neither package anywhere in its manifest; its
+//   Exchange.loadProxyModules() loads both by module name through a
+//   dynamic import the moment a proxy is configured (the server passes
+//   httpsProxy from the environment into every CCXT adapter), and
+//   throws NotSupported when they are absent. Like better-sqlite3
+//   above, the consuming workspace has to declare what the library
+//   loads by name; tests/ccxt-proxy-agent-deps.test.ts guards the pair.
 const EXCEPTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
-  'apps/server': new Set(['better-sqlite3', '@swc/core']),
+  'apps/server': new Set(['better-sqlite3', '@swc/core', 'http-proxy-agent', 'https-proxy-agent']),
   'apps/web': new Set(['tailwindcss']),
   'packages/shared': new Set(['@swc/core']),
 }
