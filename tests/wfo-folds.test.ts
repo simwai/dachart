@@ -138,4 +138,43 @@ describe('buildFolds (expanding, calendar boundaries)', () => {
       expect(fold.oosLastBarMs).toBe(oos[oos.length - 1]?.time)
     }
   })
+
+  // The freeze half of the same regression, which the counts test
+  // above cannot see: the scan version produced identical counts,
+  // so a revert to per-fold scans would pass every correctness
+  // pin while reintroducing the seconds-long phone freeze (in the
+  // app each visit crosses Vue's reactive proxy traps). This pin
+  // counts element reads through a Proxy: index math reads each
+  // bar a bounded number of times (~2 binary searches per fold),
+  // the scan read the whole series twice per fold — on this
+  // fixture ≈ 950,000 reads against a bound of two per bar.
+  it('reads the series by index math, never a scan per fold', () => {
+    const fourHoursMs = 4 * 3_600_000
+    const startMs = Date.UTC(2022, 0, 14)
+    const candles: PineCandle[] = []
+    for (let i = 0; i < 10_881; i += 1) {
+      if (i % 97 === 96) {
+        continue
+      }
+      const time = startMs + i * fourHoursMs
+      const close = 100 + (i % 50)
+      candles.push({ time, open: close, high: close, low: close, close, volume: 1 })
+      if (i % 211 === 210) {
+        candles.push({ time, open: close, high: close, low: close, close, volume: 1 })
+      }
+    }
+    let elementReads = 0
+    const counted = new Proxy(candles, {
+      get(target, prop, receiver) {
+        if (typeof prop === 'string' && /^\d+$/.test(prop)) {
+          elementReads += 1
+        }
+        return Reflect.get(target, prop, receiver)
+      },
+    })
+    const built = buildFolds(counted, 'month', 6)
+    expect(built.status).toBe('ok')
+    expect(elementReads).toBeGreaterThan(0)
+    expect(elementReads).toBeLessThan(candles.length * 2)
+  })
 })
