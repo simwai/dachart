@@ -36,6 +36,7 @@
   "private": true,
   "scripts": {
     "bench:paper": "node --import @swc-node/register/esm-register scripts/paper-benchmark.ts",
+    "smoke:perf": "node scripts/perf-smoke.mjs",
     "build:server": "pnpm --filter @dachart/shared run build && pnpm --filter @dachart/server run build",
     "build:web": "pnpm --filter @dachart/web run build",
     "db:migrate": "pnpm --filter @dachart/server run db:migrate",

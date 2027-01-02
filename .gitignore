@@ -28,3 +28,6 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
+
+# Perf-smoke run evidence (results.json, REPORT.md, screenshots per run)
+perf-smoke-runs/
