@@ -112,6 +112,8 @@ export default {
     replayed: 'Barras repetidas tras una interrupción',
     gap: 'Hueco de datos en el historial de velas',
     'funding-uncovered': 'Una liquidación de funding no pudo cubrirse',
+    'intent-rejected': 'Una entrada fue rechazada por las reglas de riesgo del libro',
+    reconciled: 'El libro y la vista de ejecución difirieron; la diferencia quedó registrada',
     error: 'Error',
   },
   empty: {

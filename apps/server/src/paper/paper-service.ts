@@ -38,6 +38,8 @@ import { PaperFundingEntity } from './paper-funding-entity.js'
 
 import { PaperInstanceEntity } from './paper-instance-entity.js'
 
+import { PaperOrderEntity } from './paper-order-entity.js'
+
 import { PaperTradeEntity } from './paper-trade-entity.js'
 
 import { inspectScript } from './paper-runner.js'
@@ -51,6 +53,18 @@ import { type PaperStartMarkProvider } from './paper-start-mark-provider.interfa
 import { type BookedPosition } from './booked-position.interface.js'
 
 import { type EvaluationBooking } from './evaluation-booking.interface.js'
+
+import { isTerminalOrderState, transitionOrder } from './order-state-machine.js'
+
+import { type OrderState } from './order-state.type.js'
+
+import { type OrderTransitionRecord } from './order-transition.interface.js'
+
+import { type PaperOrderRecord } from './paper-order.interface.js'
+
+import { type PaperOrderStore } from './paper-order-store.interface.js'
+
+import { type RiskClosedResult } from './risk-closed-result.interface.js'
 
 const EVENT_RING_LIMIT = 500
 
@@ -141,7 +155,25 @@ function toEventView(row: PaperEventEntity): PaperEventView {
   }
 }
 
-export class PaperService {
+function toOrderRecord(row: PaperOrderEntity): PaperOrderRecord {
+  return {
+    id: row.id,
+    instanceId: row.instanceId,
+    intentId: row.intentId,
+    side: row.side as PaperOrderRecord['side'],
+    qty: row.qty,
+    kind: row.kind as PaperOrderRecord['kind'],
+    state: row.state as OrderState,
+    filledQty: row.filledQty,
+    fillPrice: row.fillPrice,
+    filledAtMs: row.filledAtMs,
+    history: parseJson<readonly OrderTransitionRecord[]>(row.historyJson, []),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  }
+}
+
+export class PaperService implements PaperOrderStore {
   private readonly _db: PaperDatabase
   private readonly _scripts: PaperScriptSource
   private readonly _limits: PaperLimits
@@ -496,6 +528,10 @@ export class PaperService {
     }
     row.updatedAt = now
     await this._instances().save(row)
+    // A stop sweeps the order journal too: an order left open by an
+    // evaluation that died mid-flight is cancelled through the state
+    // machine, never just forgotten.
+    await this.cancelOpenOrders(row.id)
     await this._appendEvent(row.id, 'stopping', { positionOpen: !flat })
     if (flat) {
       await this._appendEvent(row.id, 'stopped', {})
@@ -510,6 +546,7 @@ export class PaperService {
     }
     await this._db.transaction(async (manager) => {
       await manager.getRepository(PaperTradeEntity).delete({ instanceId })
+      await manager.getRepository(PaperOrderEntity).delete({ instanceId })
       await manager.getRepository(PaperFundingEntity).delete({ instanceId })
       await manager.getRepository(PaperEquityEntity).delete({ instanceId })
       await manager.getRepository(PaperEventEntity).delete({ instanceId })
@@ -547,10 +584,15 @@ export class PaperService {
     tradeKeys: ReadonlySet<string>
     settledFundingMs: ReadonlySet<number>
     position: BookedPosition | null
+    /** Every booked trade's outcome in exit order — the sequence
+     * the risk engine's streak lock reads. */
+    closedResults: readonly RiskClosedResult[]
+    cash: number
   }> {
     const trades = await this._trades().find({
       where: { instanceId },
-      select: { entryTimeMs: true, exitTimeMs: true, direction: true },
+      select: { entryTimeMs: true, exitTimeMs: true, direction: true, pnl: true },
+      order: { exitTimeMs: 'ASC' },
     })
     const funding = await this._funding().find({
       where: { instanceId },
@@ -566,7 +608,76 @@ export class PaperService {
         instance?.positionJson === null || instance?.positionJson === undefined
           ? null
           : parseJson<BookedPosition | null>(instance.positionJson, null),
+      closedResults: trades.map((trade) => ({
+        direction: trade.direction as RiskClosedResult['direction'],
+        pnl: trade.pnl,
+      })),
+      cash: instance?.cash ?? 0,
     }
+  }
+
+  // ---- The order journal (PaperOrderStore) -------------------------
+
+  async findOrder(instanceId: string, intentId: string): Promise<PaperOrderRecord | undefined> {
+    const row = await this._orders().findOne({ where: { instanceId, intentId } })
+    return row === null ? undefined : toOrderRecord(row)
+  }
+
+  async saveOrder(order: PaperOrderRecord): Promise<void> {
+    const existing = await this._orders().findOne({
+      where: { instanceId: order.instanceId, intentId: order.intentId },
+    })
+    await this._orders().save({
+      ...(existing !== null ? { id: existing.id } : {}),
+      instanceId: order.instanceId,
+      intentId: order.intentId,
+      side: order.side,
+      qty: order.qty,
+      kind: order.kind,
+      state: order.state,
+      filledQty: order.filledQty,
+      fillPrice: order.fillPrice,
+      filledAtMs: order.filledAtMs,
+      historyJson: JSON.stringify(order.history),
+      createdAt: existing?.createdAt ?? order.createdAt,
+      updatedAt: order.updatedAt,
+    })
+  }
+
+  async listOpenOrders(instanceId: string): Promise<readonly PaperOrderRecord[]> {
+    const rows = await this._orders().find({ where: { instanceId } })
+    return rows.map(toOrderRecord).filter((order) => !isTerminalOrderState(order.state))
+  }
+
+  /** Cancel every non-terminal order of the instance through the
+   * state machine; returns how many were cancelled. */
+  async cancelOpenOrders(instanceId: string): Promise<number> {
+    const open = await this.listOpenOrders(instanceId)
+    let cancelled = 0
+    for (const order of open) {
+      const next = transitionOrder(order.state, 'cancel')
+      if (!next.ok) {
+        continue
+      }
+      await this.saveOrder({
+        ...order,
+        state: next.value,
+        history: [...order.history, { state: next.value, event: 'cancel', atMs: Date.now() }],
+        updatedAt: epochSecondsNow(),
+      })
+      cancelled += 1
+    }
+    return cancelled
+  }
+
+  /** Append a lifecycle event outside an evaluation booking (the
+   * reconciliation's divergences land here). */
+  async noteEvent(
+    instanceId: string,
+    type: PaperEventView['type'],
+    detail: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    await this._appendEvent(instanceId, type, detail)
   }
 
   /**
@@ -960,5 +1071,9 @@ export class PaperService {
 
   private _events(): Repository<PaperEventEntity> {
     return this._db.getRepository(PaperEventEntity)
+  }
+
+  private _orders(): Repository<PaperOrderEntity> {
+    return this._db.getRepository(PaperOrderEntity)
   }
 }

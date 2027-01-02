@@ -6,8 +6,10 @@ import { PaperEquityEntity } from './paper-equity-entity.js'
 import { PaperEventEntity } from './paper-event-entity.js'
 import { PaperFundingEntity } from './paper-funding-entity.js'
 import { PaperInstanceEntity } from './paper-instance-entity.js'
+import { PaperOrderEntity } from './paper-order-entity.js'
 import { PaperTradeEntity } from './paper-trade-entity.js'
 import { PaperInitial1798848000000 } from './migrations/1798848000000-PaperInitial.js'
+import { PaperOrders1798934400000 } from './migrations/1798934400000-PaperOrders.js'
 
 export type PaperDatabase = DataSource
 
@@ -17,9 +19,10 @@ const ENTITIES = [
   PaperFundingEntity,
   PaperEquityEntity,
   PaperEventEntity,
+  PaperOrderEntity,
 ]
 
-const MIGRATIONS = [PaperInitial1798848000000]
+const MIGRATIONS = [PaperInitial1798848000000, PaperOrders1798934400000]
 
 export function createPaperDatabase(dbUrl: string): PaperDatabase {
   return new DataSource({

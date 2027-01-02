@@ -113,6 +113,9 @@ export default {
     replayed: 'Kerzen nach einer Unterbrechung nachgeholt',
     gap: 'Datenlücke in der Kerzenhistorie',
     'funding-uncovered': 'Ein Funding-Settlement konnte nicht abgedeckt werden',
+    'intent-rejected': 'Ein Einstieg wurde von den Risiko-Regeln des Buchs abgelehnt',
+    reconciled:
+      'Buch und Ausführungsansicht wichen voneinander ab; die Differenz ist protokolliert',
     error: 'Fehler',
   },
   empty: {

@@ -62,6 +62,17 @@ export const ANALYTICS_EVENT = {
   paramSetDeleted: 'param_set_deleted',
   /** A named parameter set was renamed. */
   paramSetRenamed: 'param_set_renamed',
+  /** Paper trading: the funnel from attention to a running book —
+   * an instance created, started, and revisited in its detail view
+   * are the paper feature's activation steps. */
+  paperInstanceCreated: 'paper_instance_created',
+  paperInstanceStarted: 'paper_instance_started',
+  paperInstancePaused: 'paper_instance_paused',
+  paperInstanceResumed: 'paper_instance_resumed',
+  paperInstanceStopped: 'paper_instance_stopped',
+  paperInstanceRemoved: 'paper_instance_removed',
+  paperDetailOpened: 'paper_detail_opened',
+  paperExportDownloaded: 'paper_export_downloaded',
 } as const
 
 export type AnalyticsEventName = (typeof ANALYTICS_EVENT)[keyof typeof ANALYTICS_EVENT]

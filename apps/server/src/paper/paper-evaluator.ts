@@ -17,6 +17,14 @@ import { type PineHostDataService } from '../data/pine-host-data-service.js'
 
 import { PaperExecutionAdapter } from './paper-execution-adapter.js'
 
+import { PaperExecutionEngine } from './paper-execution-engine.js'
+
+import { defaultPaperRiskRules, RiskEngine } from './risk-engine.js'
+
+import { type RiskBookState } from './risk-book-state.interface.js'
+
+import { type RiskClosedResult } from './risk-closed-result.interface.js'
+
 import { type OrderIntent } from './order-intent.interface.js'
 
 import { type PaperLedgerView } from './paper-ledger-view.interface.js'
@@ -111,6 +119,7 @@ function ledgerViewOf(
   instance: PaperInstanceEntity,
   booked: { position: BookedPosition | null },
   newTrades: readonly BookedTrade[],
+  resultingPosition: BookedPosition | null,
 ): PaperLedgerView {
   return {
     async fillForIntent(intentId: string) {
@@ -149,11 +158,17 @@ function ledgerViewOf(
       return undefined
     },
     async position() {
-      return booked.position === null
+      // The view after this evaluation's fills: the position the
+      // ledger is about to book, which is what the reconciliation
+      // checks the booking against.
+      return resultingPosition === null
         ? { qty: 0, avgPrice: 0 }
         : {
-            qty: booked.position.direction === 'long' ? booked.position.qty : -booked.position.qty,
-            avgPrice: booked.position.avgPrice,
+            qty:
+              resultingPosition.direction === 'long'
+                ? resultingPosition.qty
+                : -resultingPosition.qty,
+            avgPrice: resultingPosition.avgPrice,
           }
     },
     async balance() {
@@ -404,6 +419,59 @@ export class PaperEvaluator {
     const floor = instance.startedBarMs
     const intents: OrderIntent[] = []
     const newTrades: BookedTrade[] = []
+    // The risk gate's view of this book, advanced trade by trade in
+    // bar order: the booked truth plus the trades this evaluation
+    // has already accepted, so a later entry is judged against the
+    // book as it stood at that entry's bar — not as it stands now.
+    const properties = parseJson<TesterProperties>(instance.properties, {})
+    const riskRules = this._config.riskRulesFor?.(instance) ?? defaultPaperRiskRules(properties)
+    const riskEngine = new RiskEngine()
+    const riskEvents: BookedEvent[] = []
+    const accepted: {
+      entryTimeMs: number
+      exitTimeMs: number
+      direction: 'long' | 'short'
+      qty: number
+      entryPrice: number
+      pnl: number
+    }[] = []
+    const flushed = new Set<(typeof accepted)[number]>()
+    const closedSoFar: RiskClosedResult[] = [...booked.closedResults]
+    let balanceSoFar = booked.cash
+    let bookedPositionClosedAtMs: number | undefined
+    const bookStateAt = (atMs: number): RiskBookState => {
+      for (const trade of accepted) {
+        if (trade.exitTimeMs <= atMs && !flushed.has(trade)) {
+          flushed.add(trade)
+          closedSoFar.push({ direction: trade.direction, pnl: trade.pnl })
+          balanceSoFar += trade.pnl
+        }
+      }
+      const openPositions: RiskBookState['openPositions'][number][] = []
+      if (
+        booked.position !== null &&
+        booked.position.entryTimeMs <= atMs &&
+        (bookedPositionClosedAtMs === undefined || atMs < bookedPositionClosedAtMs)
+      ) {
+        openPositions.push({
+          symbolId: instance.symbolId,
+          direction: booked.position.direction,
+          qty: booked.position.qty,
+          avgPrice: booked.position.avgPrice,
+        })
+      }
+      for (const trade of accepted) {
+        if (trade.entryTimeMs <= atMs && trade.exitTimeMs > atMs) {
+          openPositions.push({
+            symbolId: instance.symbolId,
+            direction: trade.direction,
+            qty: trade.qty,
+            avgPrice: trade.entryPrice,
+          })
+        }
+      }
+      return { openPositions, closedResults: closedSoFar, balance: balanceSoFar }
+    }
     for (const trade of result.trades) {
       if (trade.entryTimeMs <= floor) {
         continue
@@ -419,6 +487,32 @@ export class PaperEvaluator {
           trade.direction !== bookedPosition.direction)
       ) {
         continue
+      }
+      // The risk gate (never for a wind-down: the held position's
+      // own exit is not a new entry, and refusing it would strand
+      // the position the stop promised to trade out).
+      if (!windingDown) {
+        const verdict = riskEngine.evaluateEntry(
+          bookStateAt(trade.entryTimeMs),
+          {
+            symbolId: instance.symbolId,
+            direction: trade.direction,
+            qty: trade.qty,
+            price: trade.entryPrice,
+          },
+          riskRules,
+        )
+        if (!verdict.ok) {
+          riskEvents.push({
+            type: 'intent-rejected',
+            detail: {
+              rule: verdict.error.rule,
+              reason: verdict.error.reason,
+              engineTradeId: trade.id,
+            },
+          })
+          continue
+        }
       }
       // The engine's trade id is the entry order's name, shared by
       // every trade that entry ever opens — the intent id therefore
@@ -459,6 +553,21 @@ export class PaperEvaluator {
         qty: trade.qty,
         pnl: trade.pnl,
       })
+      accepted.push({
+        entryTimeMs: trade.entryTimeMs,
+        exitTimeMs: trade.exitTimeMs,
+        direction: trade.direction,
+        qty: trade.qty,
+        entryPrice: trade.entryPrice,
+        pnl: trade.pnl,
+      })
+      if (
+        bookedPosition !== null &&
+        trade.entryTimeMs === bookedPosition.entryTimeMs &&
+        trade.direction === bookedPosition.direction
+      ) {
+        bookedPositionClosedAtMs = trade.exitTimeMs
+      }
     }
     // The still-open entry is an intent of its own until its trade
     // closes and replaces it in the ledger.
@@ -470,22 +579,44 @@ export class PaperEvaluator {
       // instance is flat and the service completes the wind-down.
       position = newTrades.length > 0 ? null : bookedPosition
     } else if (strategyPosition !== null && strategyPosition.entryTimeMs > floor) {
-      const openIntent: OrderIntent = {
-        instanceId: instance.id,
-        intentId: `${instance.id}:open:${strategyPosition.entryTimeMs}`,
-        side: strategyPosition.direction === 'long' ? 'buy' : 'sell',
-        qty: strategyPosition.qty,
-        kind: 'entry',
-        reasonBarTimeMs: strategyPosition.entryTimeMs - step,
-        fillTimeMs: strategyPosition.entryTimeMs,
-        engineRefPrice: strategyPosition.avgPrice,
-        engineTradeId: `open:${strategyPosition.entryTimeMs}`,
+      const verdict = riskEngine.evaluateEntry(
+        bookStateAt(strategyPosition.entryTimeMs),
+        {
+          symbolId: instance.symbolId,
+          direction: strategyPosition.direction,
+          qty: strategyPosition.qty,
+          price: strategyPosition.avgPrice,
+        },
+        riskRules,
+      )
+      if (!verdict.ok) {
+        riskEvents.push({
+          type: 'intent-rejected',
+          detail: {
+            rule: verdict.error.rule,
+            reason: verdict.error.reason,
+            engineTradeId: `open:${strategyPosition.entryTimeMs}`,
+          },
+        })
+      } else {
+        const openIntent: OrderIntent = {
+          instanceId: instance.id,
+          intentId: `${instance.id}:open:${strategyPosition.entryTimeMs}`,
+          side: strategyPosition.direction === 'long' ? 'buy' : 'sell',
+          qty: strategyPosition.qty,
+          kind: 'entry',
+          reasonBarTimeMs: strategyPosition.entryTimeMs - step,
+          fillTimeMs: strategyPosition.entryTimeMs,
+          engineRefPrice: strategyPosition.avgPrice,
+          engineTradeId: `open:${strategyPosition.entryTimeMs}`,
+        }
+        intents.push(openIntent)
+        position = { ...strategyPosition, intentId: openIntent.intentId }
       }
-      intents.push(openIntent)
-      position = { ...strategyPosition, intentId: openIntent.intentId }
     }
-    const adapter = new PaperExecutionAdapter(ledgerViewOf(instance, booked, newTrades))
-    const executed = await adapter.execute(intents)
+    const adapter = new PaperExecutionAdapter(ledgerViewOf(instance, booked, newTrades, position))
+    const engine = new PaperExecutionEngine(adapter, this._service)
+    const executed = await engine.execute(intents)
     if (!executed.ok) {
       await this._service.recordEvaluationError(instance.id, 'The paper adapter failed.')
       return
@@ -498,7 +629,24 @@ export class PaperEvaluator {
       closed,
       latest,
     )
-    const events: BookedEvent[] = [...funding.events]
+    // Reconciliation: the execution side's own view (adapter position
+    // over the pre-booking ledger projection) against the position
+    // this evaluation is about to book. Agreement is the normal case;
+    // a divergence is logged as an event with both readings, never
+    // silently absorbed. Cash is recomputed from the full ledger
+    // inside bookEvaluation, so the position is the quantity this
+    // point of the cycle can meaningfully check.
+    const reconciled = await engine.reconcile({
+      signedQty:
+        position === null ? 0 : position.direction === 'long' ? position.qty : -position.qty,
+      avgPrice: position?.avgPrice ?? 0,
+      cash: instance.cash,
+    })
+    const reconcileEvents: BookedEvent[] =
+      reconciled.ok && reconciled.value.length > 0
+        ? [{ type: 'reconciled', detail: { divergences: reconciled.value } }]
+        : []
+    const events: BookedEvent[] = [...riskEvents, ...funding.events, ...reconcileEvents]
     if (instance.lastEvaluatedBarMs !== null) {
       const newBars = Math.round((latest.timeMs - instance.lastEvaluatedBarMs) / step)
       if (newBars > 1) {
