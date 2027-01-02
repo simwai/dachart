@@ -82,9 +82,11 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
   const yahoo = new YahooAdapter()
   // The pinned CCXT venues Simon named (2026-12-26): wired explicitly
   // because they serve streaming and funding on top of search and
-  // candles. Binance is confined to its spot public-data host because
-  // the main host refuses this location; its perpetuals stay honestly
-  // unserved until that changes. Every other CCXT exchange is the
+  // candles. Binance's primary instance is confined to its spot
+  // public-data host because the main spot host refuses this
+  // location; its perpetuals route through the adapter's unconfined
+  // side instance (the futures host answers from here — job 13,
+  // 2027-01-02). Every other CCXT exchange is the
   // registry's: searchable once its market list loads without keys,
   // and chartable through an on-demand adapter (Simon's call,
   // 2026-12-28: everything CCXT has should be supported).
@@ -110,11 +112,12 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
     httpsProxy: config.httpsProxy,
     pinnedAdapters: ccxtAdapters,
   })
-  // The unified Kraken exchange and Binance are absent here on purpose:
-  // unified Kraken serves no perpetuals, and Binance perpetuals are
-  // unreachable from this location, so neither has funding to supply.
-  // Kraken Futures is a separate source and registers below like the
-  // other perpetual venues.
+  // The unified Kraken exchange is absent here on purpose: it
+  // serves no perpetuals. Kraken Futures is a separate source and
+  // registers below like the other perpetual venues. (Binance
+  // perpetuals were once believed unreachable from here; that held
+  // only for the dev sandbox — the production host reaches them,
+  // and Binance funding registers below through its own adapter.)
   // The datasource plugin list: the one enumeration of market-data
   // sources. The wired adapters register as their plugins, and a new
   // source is one more entry here plus its adapter file -- consumers
@@ -161,12 +164,27 @@ export function createApiContainer(db: Database, config: ServerConfig): Dependen
   }
 
   const fundingSources: Partial<Record<CandleSource, FundingDataSource>> = { bybit }
-  for (const exchangeId of ['bitget', 'gate', 'bitfinex', 'krakenfutures', 'okx'] as const) {
+  for (const exchangeId of ['bitget', 'gate', 'krakenfutures', 'okx'] as const) {
     const adapter = registry.adapterFor(exchangeId)
     if (adapter !== undefined) {
       fundingSources[exchangeId] = adapter
     }
   }
+  // Binance funding comes from a dedicated adapter instance: the
+  // pinned Binance adapter is confined to the spot API (see its
+  // spotApiUrl above), so it has no perpetual markets to fund
+  // against, while this instance loads the full catalogue. Its
+  // futures API answers from the production host and serves settled
+  // funding back to each contract's inception (measured 2027-01-02;
+  // the older belief that Binance perpetuals are unreachable held
+  // only for this repo's dev sandbox). Bitfinex is not registered:
+  // it serves no settled funding series (see FUNDING_SOURCES in
+  // the shared candle helpers).
+  fundingSources['binance'] = new CcxtAdapter({
+    exchangeId: 'binance',
+    httpsProxy: config.httpsProxy,
+    spotApiUrl: undefined,
+  })
 
   child.registerInstance(DATABASE, db)
   child.registerInstance(JWT_SECRET, config.jwtSecret)

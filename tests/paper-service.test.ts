@@ -109,7 +109,9 @@ describe('paper instance creation', () => {
 
   it('refuses a source without a funding feed', async () => {
     const service = makeService()
-    const created = await service.create(11, { ...baseRequest, scriptId: '1', source: 'binance' })
+    // Bitfinex is the feedless source: it serves no settled funding
+    // series, so it stays out of FUNDING_SOURCES on purpose.
+    const created = await service.create(11, { ...baseRequest, scriptId: '1', source: 'bitfinex' })
     expect(created.ok).toBe(false)
     if (!created.ok) {
       expect(created.error.status).toBe(422)

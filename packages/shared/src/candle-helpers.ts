@@ -24,14 +24,18 @@ export const CRYPTO_SOURCES: readonly CandleSource[] = [
   'okx',
 ]
 
-// Funding figures may only be shown for sources whose funding history
-// the server actually supplies; a source missing here keeps the tester
-// funding hidden instead of displaying another exchange's rates.
+// Funding figures may only be shown for sources whose settled
+// funding history the server actually supplies; a source missing
+// here keeps the tester funding hidden instead of displaying
+// another exchange's rates. Bitfinex is absent on purpose: it
+// serves no settled funding series anywhere (its derivatives
+// status history is a snapshot stream, not settlement events), so
+// its funding stays unavailable rather than approximated.
 export const FUNDING_SOURCES: readonly CandleSource[] = [
   'bybit',
+  'binance',
   'bitget',
   'gate',
-  'bitfinex',
   'krakenfutures',
   'okx',
 ]

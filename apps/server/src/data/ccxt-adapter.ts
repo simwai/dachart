@@ -93,6 +93,27 @@ const FUNDING_PAGE_LIMIT = 100
 // than truncating when the budget runs out mid-range.
 const FUNDING_MAX_PAGES = 200
 
+// Kraken Futures answers a funding-history call with its whole
+// retained series (hourly settlements, ~9,200 rows) and lets the
+// caller slice it, so one wide call replaces ~90 narrow ones.
+const KRAKEN_FUNDING_PAGE_LIMIT = 10_000
+
+// Gate rejects a funding query whose start is more than 180 days
+// back, so the walk starts at the floor instead of dying on the
+// error; the settlements before the floor simply do not exist in
+// the answer, and the tester's coverage rule reports the trades
+// they touch as unavailable. One day of margin keeps the clamp
+// clear of the venue's own boundary.
+const GATE_FUNDING_WINDOW_MS = 179 * 86_400_000
+
+// Bitget's funding endpoint paginates by page number only (100
+// settlements a page, newest first) and retains 90 days; twelve
+// pages always reach past the retention floor, so a walk that
+// still has not covered the requested start by then is a genuine
+// failure, not a budget to truncate at.
+const BITGET_FUNDING_PAGE_SIZE = 100
+const BITGET_FUNDING_MAX_PAGES = 12
+
 const DEFAULT_CANDLE_LIMIT = 500
 
 type OhlcvRow = readonly (number | undefined)[]
@@ -218,6 +239,13 @@ export class CcxtAdapter implements MarketDataAdapter {
   private readonly _config: CcxtAdapterConfig
   private _exchange: Promise<Result<Exchange, Error>> | undefined
   private _markets: Promise<Result<Readonly<Record<string, MarketInterface>>, Error>> | undefined
+  // The unconfined side of a spot-confined adapter (Binance): a
+  // second exchange instance without the spot host override, whose
+  // catalogue carries the perpetual markets the confined list
+  // cannot see. Created lazily, only when a symbol misses the
+  // primary catalogue.
+  private _swapExchange: Promise<Result<Exchange, Error>> | undefined
+  private _swapMarkets: Promise<Result<Readonly<Record<string, MarketInterface>>, Error>> | undefined
 
   constructor(config: CcxtAdapterConfig) {
     this._config = config
@@ -246,22 +274,20 @@ export class CcxtAdapter implements MarketDataAdapter {
     if (step === undefined) {
       return err(new Error(`unknown timeframe ${timeframe}`))
     }
-    const market = await this._marketFor(symbolId)
-    if (!market.ok) {
-      return market
+    const route = await this._routeFor(symbolId)
+    if (!route.ok) {
+      return route
     }
-    if (market.value.type !== 'spot' && market.value.type !== 'swap') {
+    const market = route.value.market
+    if (market.type !== 'spot' && market.type !== 'swap') {
       return err(
         new Error(
-          `${this._config.exchangeId} serves no candles for market type ${market.value.type ?? 'unknown'}`,
+          `${this._config.exchangeId} serves no candles for market type ${market.type ?? 'unknown'}`,
         ),
       )
     }
-    const exchange = await this._restExchange()
-    if (!exchange.ok) {
-      return exchange
-    }
-    const undeclared = undeclaredTimeframeError(exchange.value, this._config.exchangeId, timeframe)
+    const exchange = route.value.exchange
+    const undeclared = undeclaredTimeframeError(exchange, this._config.exchangeId, timeframe)
     if (undeclared !== undefined) {
       return err(undeclared)
     }
@@ -275,7 +301,7 @@ export class CcxtAdapter implements MarketDataAdapter {
     // of looping on the same page.
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const fetched = await this._withRetries(() =>
-        exchange.value.fetchOHLCV(symbolId, timeframe, cursor, PAGE_LIMIT),
+        exchange.fetchOHLCV(symbolId, timeframe, cursor, PAGE_LIMIT),
       )
       if (!fetched.ok) {
         return fetched
@@ -313,22 +339,20 @@ export class CcxtAdapter implements MarketDataAdapter {
     if (step === undefined) {
       return err(new Error(`unknown timeframe ${timeframe}`))
     }
-    const market = await this._marketFor(symbolId)
-    if (!market.ok) {
-      return market
+    const route = await this._routeFor(symbolId)
+    if (!route.ok) {
+      return route
     }
-    if (market.value.type !== 'spot' && market.value.type !== 'swap') {
+    const market = route.value.market
+    if (market.type !== 'spot' && market.type !== 'swap') {
       return err(
         new Error(
-          `${this._config.exchangeId} serves no candles for market type ${market.value.type ?? 'unknown'}`,
+          `${this._config.exchangeId} serves no candles for market type ${market.type ?? 'unknown'}`,
         ),
       )
     }
-    const exchange = await this._restExchange()
-    if (!exchange.ok) {
-      return exchange
-    }
-    const undeclared = undeclaredTimeframeError(exchange.value, this._config.exchangeId, timeframe)
+    const exchange = route.value.exchange
+    const undeclared = undeclaredTimeframeError(exchange, this._config.exchangeId, timeframe)
     if (undeclared !== undefined) {
       return err(undeclared)
     }
@@ -340,7 +364,7 @@ export class CcxtAdapter implements MarketDataAdapter {
     const candles: Candle[] = []
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const fetched = await this._withRetries(() =>
-        exchange.value.fetchOHLCV(symbolId, timeframe, cursor, PAGE_LIMIT),
+        exchange.fetchOHLCV(symbolId, timeframe, cursor, PAGE_LIMIT),
       )
       if (!fetched.ok) {
         return fetched
@@ -376,29 +400,37 @@ export class CcxtAdapter implements MarketDataAdapter {
     sinceMs: number,
     untilMs: number,
   ): Promise<Result<readonly FundingRatePoint[], Error>> {
-    const market = await this._marketFor(symbolId)
-    if (!market.ok) {
-      return market
+    const route = await this._routeFor(symbolId)
+    if (!route.ok) {
+      return route
     }
-    if (market.value.type !== 'swap') {
+    const market = route.value.market
+    if (market.type !== 'swap') {
       return err(
         new Error(
           `funding history is not supplied by ${this._config.exchangeId} for ${symbolId}: not a perpetual market`,
         ),
       )
     }
-    const exchange = await this._restExchange()
-    if (!exchange.ok) {
-      return exchange
-    }
-    if (exchange.value.has?.fetchFundingRateHistory !== true) {
+    const rest = route.value.exchange
+    if (rest.has?.fetchFundingRateHistory !== true) {
       return err(new Error(`funding history is not supplied by ${this._config.exchangeId}`))
     }
-    const rest = exchange.value
+    if (this._config.exchangeId === 'bitget') {
+      return this._fetchBitgetFundingHistory(rest, symbolId, sinceMs, untilMs)
+    }
+    // Gate dies on a start older than its 180-day window (see the
+    // constant), so its walk begins at the floor.
+    const walkSince =
+      this._config.exchangeId === 'gate'
+        ? Math.max(sinceMs, Date.now() - GATE_FUNDING_WINDOW_MS)
+        : sinceMs
+    const pageLimit =
+      this._config.exchangeId === 'krakenfutures' ? KRAKEN_FUNDING_PAGE_LIMIT : FUNDING_PAGE_LIMIT
     return walkFundingPages(
       async (cursor) => {
         const fetched = await this._withRetries(() =>
-          rest.fetchFundingRateHistory(symbolId, cursor, FUNDING_PAGE_LIMIT),
+          rest.fetchFundingRateHistory(symbolId, cursor, pageLimit),
         )
         if (!fetched.ok) {
           return fetched
@@ -413,10 +445,72 @@ export class CcxtAdapter implements MarketDataAdapter {
         }
         return ok(page)
       },
-      sinceMs,
+      walkSince,
       untilMs,
-      FUNDING_PAGE_LIMIT,
+      pageLimit,
       FUNDING_MAX_PAGES,
+    )
+  }
+
+  // Bitget's funding endpoint takes no time parameters at all: it
+  // serves pages of 100 settlements, newest first, addressed by
+  // page number, and retains 90 days. The walk therefore pages
+  // backwards until the oldest settlement it has seen reaches the
+  // requested start (or the venue runs dry), then keeps the range.
+  // Running out of page budget before the start is covered errors,
+  // like the shared walk: a partial series is never handed back.
+  private async _fetchBitgetFundingHistory(
+    rest: Exchange,
+    symbolId: string,
+    sinceMs: number,
+    untilMs: number,
+  ): Promise<Result<readonly FundingRatePoint[], Error>> {
+    const points: FundingRatePoint[] = []
+    let coveredStart = false
+    for (let pageNo = 1; pageNo <= BITGET_FUNDING_MAX_PAGES; pageNo += 1) {
+      const fetched = await this._withRetries(() =>
+        rest.fetchFundingRateHistory(symbolId, undefined, BITGET_FUNDING_PAGE_SIZE, { pageNo }),
+      )
+      if (!fetched.ok) {
+        return fetched
+      }
+      const rows: FundingRatePoint[] = []
+      for (const row of fetched.value) {
+        const { timestamp, fundingRate } = row
+        if (typeof timestamp !== 'number' || typeof fundingRate !== 'number') {
+          continue
+        }
+        rows.push({ timeMs: timestamp, rate: fundingRate })
+      }
+      if (rows.length === 0) {
+        coveredStart = true
+        break
+      }
+      rows.sort((a, b) => a.timeMs - b.timeMs)
+      for (const row of rows) {
+        if (row.timeMs >= sinceMs && row.timeMs <= untilMs) {
+          points.push(row)
+        }
+      }
+      const oldest = rows[0] as FundingRatePoint
+      if (oldest.timeMs <= sinceMs || rows.length < BITGET_FUNDING_PAGE_SIZE) {
+        coveredStart = true
+        break
+      }
+    }
+    if (!coveredStart) {
+      return err(
+        new Error(
+          `bitget funding history for this range exceeds the ${BITGET_FUNDING_MAX_PAGES}-page walk budget; refusing a truncated series`,
+        ),
+      )
+    }
+    points.sort((a, b) => a.timeMs - b.timeMs)
+    return ok(
+      points.filter(
+        (point, index) =>
+          index === 0 || point.timeMs > (points[index - 1] as FundingRatePoint).timeMs,
+      ),
     )
   }
 
@@ -455,16 +549,47 @@ export class CcxtAdapter implements MarketDataAdapter {
     return exchange.has?.watchOHLCV === true
   }
 
-  private async _marketFor(symbolId: string): Promise<Result<MarketInterface, Error>> {
+  // The market a symbol resolves to, plus the exchange instance
+  // that must serve it. A spot-confined adapter (Binance, whose
+  // main spot host refuses this location) loads only spot markets
+  // on its primary instance, so a perpetual symbol misses there —
+  // it resolves instead through the unconfined side instance, the
+  // same route Binance funding takes (the futures host answers
+  // from the production location; measured 2027-01-02). Before
+  // this routing, a Binance futures chart died with a 502: the
+  // symbol is searchable in the registry catalogue, but the pinned
+  // adapter could not see its market at all.
+  private async _routeFor(
+    symbolId: string,
+  ): Promise<Result<{ market: MarketInterface; exchange: Exchange }, Error>> {
     const markets = await this._loadMarkets()
     if (!markets.ok) {
       return markets
     }
     const market = markets.value[symbolId]
-    if (market === undefined) {
+    if (market !== undefined) {
+      const exchange = await this._restExchange()
+      if (!exchange.ok) {
+        return exchange
+      }
+      return ok({ market, exchange: exchange.value })
+    }
+    if (this._config.spotApiUrl === undefined) {
       return err(new Error(`${this._config.exchangeId} does not serve symbol ${symbolId}`))
     }
-    return ok(market)
+    const swapMarkets = await this._loadSwapMarkets()
+    if (!swapMarkets.ok) {
+      return swapMarkets
+    }
+    const swapMarket = swapMarkets.value[symbolId]
+    if (swapMarket === undefined) {
+      return err(new Error(`${this._config.exchangeId} does not serve symbol ${symbolId}`))
+    }
+    const swapExchange = await this._swapRestExchange()
+    if (!swapExchange.ok) {
+      return swapExchange
+    }
+    return ok({ market: swapMarket, exchange: swapExchange.value })
   }
 
   private _loadMarkets(): Promise<Result<Readonly<Record<string, MarketInterface>>, Error>> {
@@ -472,7 +597,7 @@ export class CcxtAdapter implements MarketDataAdapter {
       this._markets = (async (): Promise<
         Result<Readonly<Record<string, MarketInterface>>, Error>
       > => {
-        const attempted = await from(() => this._fetchMarkets())
+        const attempted = await from(() => this._fetchMarkets(this._restExchange()))
         const result = attempted.ok ? attempted.value : attempted
         if (!result.ok) {
           // A failed load is not cached: the next call retries the exchange.
@@ -484,8 +609,26 @@ export class CcxtAdapter implements MarketDataAdapter {
     return this._markets
   }
 
-  private async _fetchMarkets(): Promise<Result<Readonly<Record<string, MarketInterface>>, Error>> {
-    const exchange = await this._restExchange()
+  private _loadSwapMarkets(): Promise<Result<Readonly<Record<string, MarketInterface>>, Error>> {
+    if (this._swapMarkets === undefined) {
+      this._swapMarkets = (async (): Promise<
+        Result<Readonly<Record<string, MarketInterface>>, Error>
+      > => {
+        const attempted = await from(() => this._fetchMarkets(this._swapRestExchange()))
+        const result = attempted.ok ? attempted.value : attempted
+        if (!result.ok) {
+          this._swapMarkets = undefined
+        }
+        return result
+      })()
+    }
+    return this._swapMarkets
+  }
+
+  private async _fetchMarkets(
+    exchangePromise: Promise<Result<Exchange, Error>>,
+  ): Promise<Result<Readonly<Record<string, MarketInterface>>, Error>> {
+    const exchange = await exchangePromise
     if (!exchange.ok) {
       return exchange
     }
@@ -503,7 +646,7 @@ export class CcxtAdapter implements MarketDataAdapter {
   private _restExchange(): Promise<Result<Exchange, Error>> {
     if (this._exchange === undefined) {
       this._exchange = (async (): Promise<Result<Exchange, Error>> => {
-        const attempted = await from(() => this._createRestExchange())
+        const attempted = await from(() => this._createRestExchange(true))
         const result = attempted.ok ? attempted.value : attempted
         if (!result.ok) {
           this._exchange = undefined
@@ -514,7 +657,21 @@ export class CcxtAdapter implements MarketDataAdapter {
     return this._exchange
   }
 
-  private async _createRestExchange(): Promise<Result<Exchange, Error>> {
+  private _swapRestExchange(): Promise<Result<Exchange, Error>> {
+    if (this._swapExchange === undefined) {
+      this._swapExchange = (async (): Promise<Result<Exchange, Error>> => {
+        const attempted = await from(() => this._createRestExchange(false))
+        const result = attempted.ok ? attempted.value : attempted
+        if (!result.ok) {
+          this._swapExchange = undefined
+        }
+        return result
+      })()
+    }
+    return this._swapExchange
+  }
+
+  private async _createRestExchange(confined: boolean): Promise<Result<Exchange, Error>> {
     const constructor = ccxtRestConstructor(this._config.exchangeId)
     if (constructor === undefined) {
       return err(new Error(`ccxt has no exchange named ${this._config.exchangeId}`))
@@ -531,7 +688,7 @@ export class CcxtAdapter implements MarketDataAdapter {
     if (this._config.httpsProxy !== undefined) {
       options.httpsProxy = this._config.httpsProxy
     }
-    if (this._config.spotApiUrl !== undefined) {
+    if (confined && this._config.spotApiUrl !== undefined) {
       options.urls = { api: { public: this._config.spotApiUrl } }
       options.options = { fetchMarkets: { types: ['spot'] } }
     }

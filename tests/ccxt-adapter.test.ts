@@ -12,9 +12,19 @@ const stub = vi.hoisted(() => {
     hasFunding: boolean
     hasWatch: boolean
     markets: Record<string, Record<string, unknown>>
+    // When set, fetchFundingRateHistory emulates Bitget's venue:
+    // pages of 100 settlements newest first, addressed by page
+    // number only, back to this floor timestamp.
+    pagedFundingFloorMs?: number
   }
   const behaviors = new Map<string, Behavior>()
-  return { behaviors }
+  const fundingCalls: {
+    id: string
+    since: number | undefined
+    limit: number | undefined
+    pageNo: number | undefined
+  }[] = []
+  return { behaviors, fundingCalls }
 })
 
 function defaultMarkets(): Record<string, Record<string, unknown>> {
@@ -116,7 +126,33 @@ vi.mock('ccxt', () => {
       _symbol: string,
       since?: number,
       limit?: number,
+      params?: Record<string, unknown>,
     ): Promise<{ timestamp: number; fundingRate: number }[]> {
+      stub.fundingCalls.push({
+        id: this.id,
+        since,
+        limit,
+        pageNo: typeof params?.pageNo === 'number' ? params.pageNo : undefined,
+      })
+      const behavior = stub.behaviors.get(this.id)
+      // Bitget's real endpoint ignores time parameters entirely, so
+      // the fake paginates for that exchange even without an explicit
+      // behavior: pages of 100 newest first back to a 90-day floor.
+      const pagedFloor =
+        behavior?.pagedFundingFloorMs ??
+        (this.id === 'bitget' ? Date.now() - 90 * 86_400_000 : undefined)
+      if (pagedFloor !== undefined) {
+        const step = 28_800_000
+        const end = Math.floor(Date.now() / step) * step
+        const series: number[] = []
+        for (let time = end; time >= pagedFloor; time -= step) {
+          series.push(time)
+        }
+        const pageNo = typeof params?.pageNo === 'number' ? params.pageNo : 1
+        return series
+          .slice((pageNo - 1) * 100, pageNo * 100)
+          .map((timestamp) => ({ timestamp, fundingRate: 0.0001 }))
+      }
       const start = since ?? 0
       const rows: { timestamp: number; fundingRate: number }[] = []
       const count = Math.min(limit ?? 100, 100)
@@ -133,7 +169,18 @@ vi.mock('ccxt', () => {
     return class extends FakeExchange {
       constructor(options?: Record<string, unknown>) {
         super(id)
-        void options
+        // Emulate a spot-confined host (Binance's): when the
+        // adapter pins an instance to the spot API, that instance's
+        // loaded catalogue carries spot markets only — the
+        // perpetuals exist solely on the unconfined instance.
+        const fetchMarkets = (
+          options?.options as { fetchMarkets?: { types?: string[] } } | undefined
+        )?.fetchMarkets
+        if (fetchMarkets?.types?.length === 1 && fetchMarkets.types[0] === 'spot') {
+          this.markets = Object.fromEntries(
+            Object.entries(this.markets).filter(([, market]) => market.type === 'spot'),
+          )
+        }
       }
     }
   }
@@ -379,11 +426,158 @@ describe('CcxtAdapter for Kraken Futures', () => {
   })
 })
 
+describe('CcxtAdapter funding venue quirks', () => {
+  const DAY = 86_400_000
+
+  it('clamps the Gate walk start into the venue 180-day window instead of dying on its error', async () => {
+    stub.fundingCalls.length = 0
+    const until = Date.now()
+    const since = until - 300 * DAY
+
+    const result = await adapter('gate').fetchFundingHistory('BTC/USDT:USDT', since, until)
+
+    expect(result.ok).toBe(true)
+    const firstCall = stub.fundingCalls.find((call) => call.id === 'gate')
+    expect(firstCall).toBeDefined()
+    // The raw 300-day start would be rejected by the venue outright.
+    expect(firstCall?.since).toBeGreaterThan(until - 180 * DAY)
+    if (result.ok) {
+      expect(result.value.every((point) => point.timeMs > until - 180 * DAY)).toBe(true)
+    }
+  })
+
+  it('asks Kraken Futures for its whole retained series in one wide call', async () => {
+    stub.behaviors.set('krakenfutures', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: false,
+      markets: krakenFuturesMarkets(),
+    })
+    stub.fundingCalls.length = 0
+    const until = Date.now()
+
+    const result = await adapter('krakenfutures').fetchFundingHistory(
+      'BTC/USD:USD',
+      until - DAY,
+      until,
+    )
+
+    expect(result.ok).toBe(true)
+    const call = stub.fundingCalls.find((entry) => entry.id === 'krakenfutures')
+    expect(call?.limit).toBe(10_000)
+    stub.behaviors.delete('krakenfutures')
+  })
+
+  it('walks Bitget page numbers back to the requested start instead of serving only the newest page', async () => {
+    stub.behaviors.set('bitget', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: true,
+      markets: defaultMarkets(),
+      pagedFundingFloorMs: Date.now() - 90 * DAY,
+    })
+    stub.fundingCalls.length = 0
+    const until = Date.now()
+    const since = until - 60 * DAY
+
+    const result = await adapter('bitget').fetchFundingHistory('BTC/USDT:USDT', since, until)
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      // ~60 days of 8h settlements, not the ~33 days of page one.
+      expect(result.value.length).toBeGreaterThanOrEqual(170)
+      const first = result.value[0] as { timeMs: number }
+      expect(first.timeMs - since).toBeLessThan(28_800_000)
+      const times = result.value.map((point) => point.timeMs)
+      expect(times).toEqual([...times].sort((a, b) => a - b))
+    }
+    const pageNos = stub.fundingCalls
+      .filter((call) => call.id === 'bitget')
+      .map((call) => call.pageNo)
+    expect(pageNos).toEqual([1, 2])
+    stub.behaviors.delete('bitget')
+  })
+
+  it('errors rather than truncating when the Bitget page budget cannot reach the requested start', async () => {
+    stub.behaviors.set('bitget', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: true,
+      markets: defaultMarkets(),
+      pagedFundingFloorMs: Date.now() - 500 * DAY,
+    })
+    const until = Date.now()
+
+    const result = await adapter('bitget').fetchFundingHistory(
+      'BTC/USDT:USDT',
+      until - 600 * DAY,
+      until,
+    )
+
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error.message).toContain('truncated')
+    }
+    stub.behaviors.delete('bitget')
+  })
+})
+
 describe('ccxtSymbolHits', () => {
   it('keeps only USD/USDT-quoted spot and linear perpetual markets', () => {
     const hits = ccxtSymbolHits(defaultMarkets(), 'kraken')
 
     expect(hits.map((hit) => hit.symbolId)).toEqual(['BTC/USDT', 'BTC/USDT:USDT', 'ETH/USD'])
     expect(hits.every((hit) => hit.source === 'kraken')).toBe(true)
+  })
+})
+
+// Job 13 (2027-01-02): the pinned Binance adapter is confined to
+// the spot host, so its catalogue held no perpetual market and a
+// Binance futures chart died with a 502 even though the symbol is
+// searchable. Perpetual requests must route through the adapter's
+// unconfined side instance — the route Binance funding takes.
+describe('spot-confined Binance candle routing (job 13)', () => {
+  function binanceAdapter(): CcxtAdapter {
+    return new CcxtAdapter({
+      exchangeId: 'binance',
+      httpsProxy: undefined,
+      spotApiUrl: 'https://spot.example/api/v3',
+    })
+  }
+
+  it('serves perpetual candles through the unconfined side instance', async () => {
+    const result = await binanceAdapter().fetchCandles('BTC/USDT:USDT', '1h', 24)
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value.length).toBeGreaterThan(0)
+      expect(result.value[0]?.symbolId).toBe('BTC/USDT:USDT')
+      expect(result.value[0]?.source).toBe('binance')
+    }
+  })
+
+  it('serves perpetual history backfill through the same route', async () => {
+    const result = await binanceAdapter().fetchCandlesBefore(
+      'BTC/USDT:USDT',
+      '1h',
+      Date.now(),
+      24,
+    )
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('still serves spot candles through the confined instance', async () => {
+    const result = await binanceAdapter().fetchCandles('BTC/USDT', '1h', 24)
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('still refuses a symbol neither catalogue carries', async () => {
+    const result = await binanceAdapter().fetchCandles('NOPE/USDT:USDT', '1h', 24)
+    expect(result.ok).toBe(false)
   })
 })

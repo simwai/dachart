@@ -153,4 +153,93 @@ describe('computeFundingReport', () => {
     )
     expect(report.perTrade[0]).toBeCloseTo(-0.3)
   })
+
+  // A venue whose retention is shallower than the requested range
+  // (OKX ~3 months, Bitget 90 days, Gate 180 days, Kraken Futures
+  // ~380 days) serves a series that starts at its floor, not at the
+  // range start. Trades held before that floor must read as
+  // uncovered, never as zero funding.
+  describe('a series truncated at its head (venue retention floor)', () => {
+    const TRUNCATED_RANGE: FundingRange = { sinceMs: 0, untilMs: 40 * H }
+    // First served point 30h into a 40h range: a >24h head hole.
+    const points = [point(30 * H, 0.001), point(35 * H, 0.001), point(39 * H, 0.001)]
+
+    it('marks a trade held entirely before the floor as uncovered', () => {
+      const report = computeFundingReport(
+        [trade({ entryTimeMs: 2 * H, exitTimeMs: 10 * H })],
+        points,
+        bars(41),
+        TRUNCATED_RANGE,
+      )
+      expect(report.perTrade).toEqual([null])
+      expect(report.total).toBeNull()
+    })
+
+    it('marks a trade straddling the floor as uncovered', () => {
+      const report = computeFundingReport(
+        [trade({ entryTimeMs: 28 * H, exitTimeMs: 36 * H })],
+        points,
+        bars(41),
+        TRUNCATED_RANGE,
+      )
+      expect(report.perTrade).toEqual([null])
+    })
+
+    it('still values a trade held entirely after the floor', () => {
+      const report = computeFundingReport(
+        [trade({ qty: 1, entryTimeMs: 30 * H, exitTimeMs: 40 * H })],
+        points,
+        bars(41),
+        TRUNCATED_RANGE,
+      )
+      expect(report.perTrade[0]).toBeCloseTo(-0.2)
+      expect(report.total).toBeCloseTo(-0.2)
+    })
+
+    it('treats a head gap of exactly a day as served, not truncated', () => {
+      const report = computeFundingReport(
+        [trade({ qty: 1, entryTimeMs: 0, exitTimeMs: 10 * H })],
+        [point(24 * H, 0.001), point(30 * H, 0.001)],
+        bars(41),
+        TRUNCATED_RANGE,
+      )
+      expect(report.perTrade[0]).toBe(0)
+    })
+  })
+
+  describe('a hole in the middle of the series', () => {
+    const GAP_RANGE: FundingRange = { sinceMs: 0, untilMs: 44 * H }
+    const points = [point(2 * H, 0.001), point(40 * H, 0.002)]
+
+    it('marks a trade held across the hole as uncovered', () => {
+      const report = computeFundingReport(
+        [trade({ entryTimeMs: 10 * H, exitTimeMs: 20 * H })],
+        points,
+        bars(45),
+        GAP_RANGE,
+      )
+      expect(report.perTrade).toEqual([null])
+      expect(report.total).toBeNull()
+    })
+
+    it('still values a trade that ends at the settlement before the hole', () => {
+      const report = computeFundingReport(
+        [trade({ qty: 1, entryTimeMs: 0, exitTimeMs: 2 * H })],
+        points,
+        bars(45),
+        GAP_RANGE,
+      )
+      expect(report.perTrade[0]).toBeCloseTo(-0.1)
+    })
+
+    it('still values a trade that starts at the settlement after the hole', () => {
+      const report = computeFundingReport(
+        [trade({ qty: 1, entryTimeMs: 40 * H, exitTimeMs: 44 * H })],
+        points,
+        bars(45),
+        GAP_RANGE,
+      )
+      expect(report.perTrade[0]).toBe(0)
+    })
+  })
 })
