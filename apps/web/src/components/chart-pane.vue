@@ -242,9 +242,11 @@ function isEyeHidden(inst: RenderedStudy): boolean {
  * pick, resolved by the view into the key this pane receives —
  * and a strategy that is not the active one keeps its plots but
  * draws no labels: no trade markers, no script labels, no legend
- * row, no last-value tags on the axis. The eye still decides
- * whether anything of an instance draws at all; this gate only
- * ever takes the labels off a strategy the eye left visible.
+ * values, no last-value tags on the axis. Its legend row stays —
+ * the row is the study's handle, not a label (Simon, 2027-01-02).
+ * The eye still decides whether anything of an instance draws at
+ * all; this gate only ever takes the labels off a strategy the
+ * eye left visible.
  */
 function labelsSuppressed(inst: RenderedStudy): boolean {
   return strategyLabelsSuppressed(
@@ -398,12 +400,15 @@ const {
 })
 
 // The main legend the user sees: every instance the stack layout
-// seats there, minus the label-suppressed strategies — a strategy
-// that is not the active one has no legend row; picking it in the
-// tester brings its row (and its labels) back.
-const _legendInstances = computed(() =>
-  _mainLegendInstances.value.filter((inst) => !labelsSuppressed(inst)),
-)
+// seats there, each with its own row. A label-suppressed strategy
+// keeps its row too — the row is the study's only handle on the
+// chart (eye, settings, remove live on it), so filtering it out
+// made switching the active strategy in the tester read as the
+// strategy disappearing from the chart altogether (Simon,
+// 2027-01-02). Suppression still applies inside the row and on
+// the chart: no legend values, no markers, no script labels, no
+// last-value tags — the same rule the sub-pane chrome follows.
+const _legendInstances = computed(() => _mainLegendInstances.value)
 
 const { onScreenshot: _exportScreenshot } = usePaneScreenshot({
   pane: () => props.pane,
@@ -678,6 +683,13 @@ const _tradeMarkers = computed(() =>
 // the main chart because they have no sub-pane to sit in.
 function legendValuesOf(inst: RenderedStudy): readonly StudyLegendValue[] {
   return buildLegendValues(inst.result.meta?.overlay ? mainSeriesOf(inst) : subSeriesOf(inst))
+}
+
+// A label-suppressed strategy's main-pane legend row stays (it is
+// the study's handle: eye, settings, remove) but shows no legend
+// values — the main-pane twin of the sub-pane rule below.
+function mainLegendValuesOf(inst: RenderedStudy): readonly StudyLegendValue[] {
+  return labelsSuppressed(inst) ? [] : legendValuesOf(inst)
 }
 
 // A label-suppressed strategy's sub-pane keeps its pane chrome
@@ -1197,7 +1209,7 @@ function onIndicatorsOpenEditor(): void {
                   class="study-legend-values flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
                 >
                   <span
-                    v-for="value in legendValuesOf(inst)"
+                    v-for="value in mainLegendValuesOf(inst)"
                     :key="value.title"
                     class="numeric shrink-0"
                     :style="value.color ? { color: value.color } : undefined"

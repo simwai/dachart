@@ -8,10 +8,13 @@ import { type GraphicsItem } from './script-graphics.js'
 // the Strategy Tester's heading menu IS the activation, and every
 // label-class output on the chart answers to it — a strategy that is
 // applied but not the active one draws its plots and nothing else:
-// no trade markers, no script labels, no legend row, no last-value
-// tags on the price axis. Until then every applied strategy drew
-// all of it, so three instances of one strategy tripled every label
-// on the pane. The pick lives in the active-strategy store; this
+// no trade markers, no script labels, no legend values, no last-value
+// tags on the price axis. Its legend ROW stays: the row carries the
+// eye, settings and remove controls, and dropping it made a strategy
+// switch in the tester read as the strategy vanishing from the chart
+// (Simon, 2027-01-02 — the row is chrome, like the sub-pane title,
+// not a label). Until then every applied strategy drew all of it, so
+// three instances of one strategy tripled every label on the pane. The pick lives in the active-strategy store; this
 // module holds its storage shape and the pure suppression rules the
 // chart rendering reads, so the tester, the panes and the add flows
 // cannot drift into separate notions of "active".
