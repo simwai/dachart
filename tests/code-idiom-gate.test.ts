@@ -34,6 +34,8 @@ const THROW_ALLOWLIST: Readonly<Record<string, string>> = {
     'Boot-time invariant: a duplicate route definition is a programmer error detected once while the app is composed, never a request outcome.',
   'apps/server/src/data/symbol-matching.ts':
     'Matrix invariant in the Damerau-Levenshtein core: a cell read before it was set, or a row written outside the matrix, is a programmer error inside a pure function whose indices are bounded by the two input lengths by construction, never a request outcome.',
+  'apps/server/src/db/migrations/1799280000000-ForeignKeyRepair.ts':
+    'Migration abort: TypeORM migrations have no Result flow — throwing is the only way to refuse the migration and roll it back, which is exactly what orphaned rows and a failed foreign_key_check require.',
   'apps/web/src/pine/pine-debugger.ts':
     "HaltSignal is the Pine debugger's internal control-flow signal: raised by its own instrumentation hook and caught by its own run loop in the same module; it never crosses a boundary as an error.",
   'apps/server/src/data/ccxt-adapter.ts':

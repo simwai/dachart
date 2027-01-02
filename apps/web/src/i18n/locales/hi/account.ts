@@ -16,4 +16,11 @@ export default {
   guestModalSignUp: 'मुफ़्त खाता बनाएं',
   guestModalDismiss: 'अभी नहीं',
   guestModalClose: 'बंद करें',
+  communityBest: {
+    ariaLabel: 'Community Best',
+    title: 'Community Best',
+    label: 'मेरे ऑप्टिमाइज़ेशन विजेता Community Best उम्मीदवार के रूप में प्रतिस्पर्धा कर सकते हैं',
+    body: 'जब आपका कोई ऑप्टिमाइज़ेशन या walk-forward रन किसी स्क्रिप्ट और बाज़ार के लिए जीतता है, तो उसकी सेटिंग्स वह Community Best बन सकती हैं जिससे अन्य उपयोगकर्ता शुरुआत करते हैं। इसके साथ आपके खाते का नाम कभी नहीं दिखाया जाता।',
+    optOutConfirm: 'Community Best से बाहर निकलें? आपके रन के पास मौजूद कोई भी खिताब वापस ले लिया जाएगा।',
+  },
 }

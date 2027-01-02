@@ -13,6 +13,7 @@ import {
 import { type AuthResponse } from '@dachart/shared/auth-response.interface.js'
 import { type UserView } from '@dachart/shared/user-view.interface.js'
 import { ANALYTICS_EVENT, setAnalyticsExcluded, trackAnalyticsEvent } from '../analytics'
+import { accountClient } from '../api/account-client'
 import { postJson, postNoContent, setUnauthorizedHandler } from '../api/http-client'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -159,6 +160,36 @@ export const useAuthStore = defineStore('auth', () => {
     return refreshSession()
   }
 
+  /** Re-read the account view from the server (the session's user
+   * snapshot can predate a settings change made elsewhere). */
+  async function refreshMe(): Promise<void> {
+    if (_accessToken.value === undefined) {
+      return
+    }
+    const result = await accountClient.me(_accessToken.value)
+    if (result.ok) {
+      _user.value = result.value
+    }
+  }
+
+  /** Set the Community Best opt-out. Turning it on also withdraws
+   * any title the account currently holds (the server does that in
+   * the same request). Resolves whether the change landed; the
+   * local user view is replaced with the server's answer. */
+  async function setCommunityBestOptOut(optOut: boolean): Promise<boolean> {
+    if (_accessToken.value === undefined) {
+      return false
+    }
+    const result = await accountClient.updateSettings(_accessToken.value, {
+      communityBestOptOut: optOut,
+    })
+    if (!result.ok) {
+      return false
+    }
+    _user.value = result.value
+    return true
+  }
+
   async function logout(): Promise<void> {
     // The server call revokes the session and clears the cookie; local
     // state is dropped either way, since a half-logged-in client whose
@@ -186,6 +217,8 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     requestPasswordReset,
     confirmPasswordReset,
+    refreshMe,
+    setCommunityBestOptOut,
     logout,
     restoreSession,
   }

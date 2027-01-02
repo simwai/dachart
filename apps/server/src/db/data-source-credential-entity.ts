@@ -4,7 +4,8 @@ import { Entity, Index, PrimaryGeneratedColumn, Column } from 'typeorm'
 // bring-your-own-token datasource, encrypted at rest (see
 // credential-cipher.ts). The hint is stored alongside so the settings
 // surface can show which token is connected without decrypting --
-// and the plaintext is never stored anywhere.
+// and the plaintext is never stored anywhere. Foreign key:
+// fk_user_id -> user.id (migration 1799280000000).
 @Entity('data_source_credential')
 @Index('idx_data_source_credential_fk_user_id', ['userId'])
 @Index('idx_data_source_credential_user_source', ['userId', 'source'], { unique: true })

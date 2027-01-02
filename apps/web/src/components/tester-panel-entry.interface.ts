@@ -24,6 +24,14 @@ export interface TesterPanelEntry {
   readonly symbolId: string | undefined
   readonly source: CandleSource | undefined
   /**
+   * The pane's candle source, ungated: `source` above only names
+   * funding-served markets (it steers the funding fetch), while
+   * the walk-forward panel's market mapping — the Community Best
+   * key above all — needs the market the run actually traded,
+   * funding or not.
+   */
+  readonly marketSource?: CandleSource | undefined
+  /**
    * The tester window stored on the strategy's layout instance;
    * absent = the full range.
    */

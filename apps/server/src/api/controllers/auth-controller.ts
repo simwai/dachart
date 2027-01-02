@@ -8,10 +8,15 @@ import { validateEmail } from '../../auth/auth-service.js'
 import { HttpProblem } from '../../http/http-problem.js'
 import { readRefreshCookie, withClearedRefreshCookie, withRefreshCookie } from '../auth-guards.js'
 import { jsonResponse, problemResponse } from '../http-problem.js'
-import { readAuthRequest } from '../request-readers.js'
+import {
+  MAX_BODY_BYTES,
+  readAuthRequest,
+  readUpdateAccountSettingsRequest,
+} from '../request-readers.js'
 import { type RouteContext } from '../route-context.interface.js'
 import { type RouteRequest } from '../route-request.interface.js'
 import { Get } from '../routing/get.js'
+import { Patch } from '../routing/patch.js'
 import { Post } from '../routing/post.js'
 import { authToWire, shareBaseUrl, userToWire } from '../wire-mappers.js'
 
@@ -59,6 +64,41 @@ export class AuthController {
     const result = await ctx.deps.authService.me(userId)
     if (!result.ok) {
       return result
+    }
+    return ok(jsonResponse(200, userToWire(result.value)))
+  }
+
+  /**
+   * The account-settings write path (the read is meGet above, whose
+   * user view carries the same fields). Turning the Community Best
+   * opt-out ON also withdraws every title the account currently
+   * holds: an account that does not share must not keep being
+   * served as a champion.
+   */
+  @Patch('/api/v1/auth/me', { auth: 'user', bodyLimit: MAX_BODY_BYTES })
+  async mePatch(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
+    const bodyResult = await route.jsonBody()
+    if (!bodyResult.ok) {
+      return bodyResult
+    }
+    const requestResult = readUpdateAccountSettingsRequest(bodyResult.value)
+    if (!requestResult.ok) {
+      return requestResult
+    }
+    const result = await ctx.deps.authService.setCommunityBestOptOut(
+      userId,
+      requestResult.value.communityBestOptOut,
+    )
+    if (!result.ok) {
+      return result
+    }
+    if (requestResult.value.communityBestOptOut) {
+      await ctx.deps.communityBestService.withdrawForUser(userId)
     }
     return ok(jsonResponse(200, userToWire(result.value)))
   }

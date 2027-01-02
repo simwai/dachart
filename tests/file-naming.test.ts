@@ -205,6 +205,10 @@ const ALLOWLIST: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     SaveParamRunRequest:
       "z.infer<typeof saveParamRunRequestSchema>: the type is derived from the zod schema declared in this same file and stays with it as the schema's read-side name.",
   },
+  'packages/shared/src/update-account-settings-request.ts': {
+    UpdateAccountSettingsRequest:
+      "z.infer<typeof updateAccountSettingsRequestSchema>: the type is derived from the zod schema declared in this same file and stays with it as the schema's read-side name.",
+  },
   'packages/shared/src/share.ts': {
     PublishedStudyInput:
       "z.infer<typeof publishedStudyInputSchema>: the type is derived from the zod schema declared in this same file and stays with it as the schema's read-side name.",

@@ -11,7 +11,7 @@ import { type ParamSetInputs } from '@dachart/shared/param-set-inputs.type.js'
  */
 export interface AppliedParamSet {
   readonly entryId: string
-  readonly kind: 'run' | 'named'
+  readonly kind: 'run' | 'named' | 'community'
   /** The user-chosen name for a named set; undefined for a
    * history entry, whose label is its origin. */
   readonly name: string | undefined
@@ -20,6 +20,14 @@ export interface AppliedParamSet {
   readonly timeframe: string
   readonly scoreKind: 'stern' | 'calmar'
   readonly score: number | null
+  /** The winner's closed-trade count; carried by a Community Best
+   * stand, whose label states it. Undefined for the account's own
+   * sets, whose labels never showed it. */
+  readonly closedTrades?: number | null
+  /** The last bar of the data window the score was computed over;
+   * carried by a Community Best stand, whose label states it as
+   * "data until …". */
+  readonly windowLastBarMs?: number
   readonly runAtMs: number
   readonly inputs: ParamSetInputs
 }

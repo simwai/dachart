@@ -24,6 +24,10 @@ import {
   saveParamRunRequestSchema,
   type SaveParamRunRequest,
 } from '@dachart/shared/save-param-run-request.js'
+import {
+  updateAccountSettingsRequestSchema,
+  type UpdateAccountSettingsRequest,
+} from '@dachart/shared/update-account-settings-request.js'
 import { SYMBOL_ID_PATTERN, type CandleSource } from '@dachart/shared/candle-schemas.js'
 import { parseCandleSource } from '@dachart/shared/candle-helpers.js'
 import { MAX_PANES } from '@dachart/shared/layout.js'
@@ -226,6 +230,22 @@ export function readSaveDrawingsRequest(body: unknown): Result<SaveDrawingsReque
   if (!parsed.success) {
     return err(
       new HttpProblem(400, 'Invalid Drawings', 'The drawings do not match the drawing contract.'),
+    )
+  }
+  return ok(parsed.data)
+}
+
+export function readUpdateAccountSettingsRequest(
+  body: unknown,
+): Result<UpdateAccountSettingsRequest, HttpProblem> {
+  const parsed = updateAccountSettingsRequestSchema.safeParse(body)
+  if (!parsed.success) {
+    return err(
+      new HttpProblem(
+        400,
+        'Invalid Account Settings',
+        'The settings do not match the account-settings contract.',
+      ),
     )
   }
   return ok(parsed.data)

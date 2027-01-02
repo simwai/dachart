@@ -1,11 +1,17 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
+import { type CommunityBestView } from '@dachart/shared/community-best-view.interface.js'
+import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.interface.js'
 import { type SaveNamedParamSetRequest } from '@dachart/shared/save-named-param-set-request.js'
 import { type SaveParamRunRequest } from '@dachart/shared/save-param-run-request.js'
 
 import { paramSetsClient } from '../api/param-sets-client.js'
 import { type AppliedParamSet } from '../pine/applied-param-set.interface.js'
+import {
+  communityBestKeyString,
+  type CommunityBestKey,
+} from '../pine/community-best-key.interface.js'
 
 import { useAuthStore } from './auth-store.js'
 import { type ScriptParamSets } from './script-param-sets.interface.js'
@@ -24,6 +30,10 @@ export const useParamSetsStore = defineStore('param-sets', () => {
   const auth = useAuthStore()
   const _byScript = ref<Readonly<Record<string, ScriptParamSets>>>({})
   const _applied = ref<Readonly<Record<string, AppliedParamSet>>>({})
+  // Community Best champions by key; a null entry is a key already
+  // asked about with no champion reigning, so a settings sheet
+  // reopening asks the server once per session per key.
+  const _communityBest = ref<Readonly<Record<string, CommunityBestView | null>>>({})
 
   function forScript(scriptKey: string): ScriptParamSets | undefined {
     return _byScript.value[scriptKey]
@@ -66,20 +76,47 @@ export const useParamSetsStore = defineStore('param-sets', () => {
     }
   }
 
+  /** The champion cached for a key, or undefined when none reigns
+   * (or the key was never loaded). */
+  function communityBestFor(key: CommunityBestKey): CommunityBestView | undefined {
+    return _communityBest.value[communityBestKeyString(key)] ?? undefined
+  }
+
+  /** Load the Community Best champion for a key once per session.
+   * The endpoint is public, so guests load too — no account state
+   * is consulted. A miss (404) or a failed request caches as "no
+   * champion" and resolves undefined: the caller falls back to the
+   * script's defaults with no error state, exactly as if the
+   * feature did not exist. */
+  async function loadCommunityBest(key: CommunityBestKey): Promise<CommunityBestView | undefined> {
+    const cacheKey = communityBestKeyString(key)
+    const cached = _communityBest.value[cacheKey]
+    if (cached !== undefined) {
+      return cached ?? undefined
+    }
+    const result = await paramSetsClient.communityBest(key)
+    const champion = result.ok ? result.value : null
+    _communityBest.value = { ..._communityBest.value, [cacheKey]: champion }
+    return champion ?? undefined
+  }
+
   /** Sync one finished run's winner up. The server is
    * idempotent per run, so a re-sync after a remount is harmless;
-   * the local mirror merges by entry id either way. */
-  async function recordRun(request: SaveParamRunRequest): Promise<void> {
+   * the local mirror merges by entry id either way. Resolves the
+   * stored run view — its communityOutcome says what the run's
+   * Community Best challenge did — or undefined when nothing was
+   * uploaded (guest, or the upload failed). */
+  async function recordRun(request: SaveParamRunRequest): Promise<ParamSetRunView | undefined> {
     if (!auth.isAuthenticated || auth.accessToken === undefined) {
-      return
+      return undefined
     }
     const result = await paramSetsClient.recordRun(auth.accessToken, request)
     if (!result.ok) {
-      return
+      return undefined
     }
     const current = _byScript.value[request.scriptKey]
     if (current === undefined) {
-      return
+      return result.value
     }
     const merged = [
       result.value,
@@ -89,6 +126,7 @@ export const useParamSetsStore = defineStore('param-sets', () => {
       ..._byScript.value,
       [request.scriptKey]: { runs: merged, sets: current.sets },
     }
+    return result.value
   }
 
   async function saveNamed(request: SaveNamedParamSetRequest): Promise<boolean> {
@@ -163,6 +201,8 @@ export const useParamSetsStore = defineStore('param-sets', () => {
     markApplied,
     clearApplied,
     load,
+    communityBestFor,
+    loadCommunityBest,
     recordRun,
     saveNamed,
     renameSet,

@@ -120,6 +120,10 @@ interface Props {
    * funding figures stay hidden. */
   symbolId?: string | undefined
   source?: CandleSource | undefined
+  /** The pane's candle source, ungated (see TesterPanelEntry):
+   * the walk-forward panel's market mapping reads it, while
+   * `source` above keeps steering only the funding fetch. */
+  marketSource?: CandleSource | undefined
   /**
    * The measured window, controlled by the owner of the layout entry
    * so it persists with the strategy instance. Absent = this tester
@@ -1786,7 +1790,7 @@ onUnmounted(destroyEquityChart)
       :properties-views="props.result.properties"
       :properties-overrides="props.testerProperties"
       :symbol-id="props.symbolId"
-      :candle-source="props.source"
+      :candle-source="props.marketSource ?? props.source"
       :heading="props.heading ?? props.result.meta?.title"
       :initial-config="props.wfoConfig"
       :stored-summary="props.wfoResultSummary"

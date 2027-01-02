@@ -312,7 +312,8 @@ export default {
     backToTester: 'Back to tester',
     title: 'Walk-forward optimisation',
     titleNeutral: 'Optimisation',
-    historyLoadingNote: 'History is still loading — a start waits and runs on the full history as soon as it lands.',
+    historyLoadingNote:
+      'History is still loading — a start waits and runs on the full history as soon as it lands.',
     deviceNote:
       'Optimisation runs on your device, in this tab. Keep the tab open; if the device sleeps, the run stops and keeps the folds it finished.',
     notAvailable: 'not available',
@@ -388,6 +389,7 @@ export default {
       cancel: 'Cancel',
       saveAsSet: 'Save as set',
       saveFailed: 'The set could not be saved. Please try again.',
+      communityChampion: 'Your run now holds the Community Best value for this symbol.',
     },
     convergenceTitle: 'Search convergence — best train score by evaluation',
     spaceTitle: 'Parameter space',

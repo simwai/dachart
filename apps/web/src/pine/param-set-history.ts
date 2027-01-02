@@ -1,3 +1,4 @@
+import { type CommunityBestView } from '@dachart/shared/community-best-view.interface.js'
 import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineInputView } from '@dachart/shared/pine-input-view.interface.js'
 import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.interface.js'
@@ -9,6 +10,7 @@ import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.inte
 import { type WfoRunRecord } from '@dachart/shared/wfo-run-record.interface.js'
 
 import { type AppliedParamSet } from './applied-param-set.interface.js'
+import { type RunMarketContext } from './run-market-context.interface.js'
 import { applyTargetForRecord } from './wfo-apply.js'
 import { reconstructTrialInputs } from './wfo-trial-retention.js'
 
@@ -63,7 +65,10 @@ export function appTimeframeForPine(pineTimeframe: string): string {
  * fold winner. Score and trade count are the winner's own,
  * read the way the best card reads them.
  */
-export function paramRunFromRecord(record: WfoRunRecord): SaveParamRunRequest | undefined {
+export function paramRunFromRecord(
+  record: WfoRunRecord,
+  market?: RunMarketContext,
+): SaveParamRunRequest | undefined {
   if (record.coverage !== 'complete') {
     return undefined
   }
@@ -80,6 +85,21 @@ export function paramRunFromRecord(record: WfoRunRecord): SaveParamRunRequest | 
   const winnerTrial = fold.trials?.find(
     (trial) => JSON.stringify(trial.varied) === JSON.stringify(fold.winnerVaried),
   )
+  const winnerMetrics = winnerTrial?.metrics
+  // The Community Best fields: the market in the server's
+  // vocabulary (the caller's candle-derived mapping wins; the
+  // record's own source only names funding-served markets, so it
+  // is the fallback, and the record's symbol already is the
+  // prefix-free symbol id), the run identity's data window, and
+  // the winner's display metrics. A walk-forward run also sends
+  // its stitched out-of-sample window STERN — the runner computes
+  // it over the folds' stitched OOS equity (record.stitched), and
+  // it is the only score a walk-forward winner may hold a title
+  // with; the stored `score` above stays the final fold's train
+  // score, exactly as the personal history has always read it.
+  const exchange = market?.exchange ?? (record.dataSource !== '' ? record.dataSource : undefined)
+  const netProfitPct = winnerMetrics?.netProfitPct ?? record.stitched.netProfitPct
+  const maxDrawdownPct = winnerMetrics?.maxDrawdownPct ?? record.stitched.maxDrawdownPct
   return {
     runKey: `${record.configHash}@${record.createdAtMs}`,
     scriptKey: record.scriptSourceHash,
@@ -92,6 +112,16 @@ export function paramRunFromRecord(record: WfoRunRecord): SaveParamRunRequest | 
     closedTrades: winnerTrial?.metrics?.closedTrades ?? record.stitched.closedTrades,
     inputs: target.inputs,
     runAtMs: record.createdAtMs,
+    ...(exchange !== undefined ? { exchange } : {}),
+    symbolId: market?.symbolId ?? record.symbol,
+    ...(record.dataStartMs !== undefined ? { windowFirstBarMs: record.dataStartMs } : {}),
+    ...(record.dataEndMs !== undefined ? { windowLastBarMs: record.dataEndMs } : {}),
+    ...(record.barCount !== undefined ? { barCount: record.barCount } : {}),
+    ...(netProfitPct !== undefined ? { netProfitPct } : {}),
+    ...(maxDrawdownPct !== undefined ? { maxDrawdownPct } : {}),
+    ...(validation === 'walk-forward' && record.stitched.stern !== undefined
+      ? { oosScore: record.stitched.stern }
+      : {}),
   }
 }
 
@@ -133,6 +163,30 @@ export function appliedFromRun(view: ParamSetRunView): AppliedParamSet {
     timeframe: view.timeframe,
     scoreKind: view.scoreKind,
     score: view.score,
+    runAtMs: view.runAtMs,
+    inputs: view.inputs,
+  }
+}
+
+/**
+ * The applied-set stand of a Community Best champion: the same
+ * shape the account's own sets produce, with the community origin
+ * and the extra label facts (trade count, data window end) the
+ * champion's label states. The entry id is the champion's key —
+ * no account entry exists to point at.
+ */
+export function appliedFromCommunityBest(view: CommunityBestView): AppliedParamSet {
+  return {
+    entryId: `community:${view.scriptKey}:${view.exchange}:${view.symbolId}:${view.timeframe}`,
+    kind: 'community',
+    name: undefined,
+    scriptKey: view.scriptKey,
+    symbol: view.symbolId,
+    timeframe: view.timeframe,
+    scoreKind: view.scoreKind,
+    score: view.score,
+    closedTrades: view.closedTrades,
+    windowLastBarMs: view.windowLastBarMs,
     runAtMs: view.runAtMs,
     inputs: view.inputs,
   }

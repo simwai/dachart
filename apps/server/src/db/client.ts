@@ -32,6 +32,9 @@ import { PublicationVersionEntity } from './publication-version-entity.js'
 import { ScriptBoostEntity } from './script-boost-entity.js'
 import { SymbolFollowEntity } from './symbol-follow-entity.js'
 import { ParamSetEntity } from './param-set-entity.js'
+import { CommunityBestEntity } from './community-best-entity.js'
+import { CommunityBestHistoryEntity } from './community-best-history-entity.js'
+import { CommunityBestHolderEntity } from './community-best-holder-entity.js'
 import { InitialSchema1797984000000 } from './migrations/1797984000000-InitialSchema.js'
 import { RefreshSession1798070400000 } from './migrations/1798070400000-RefreshSession.js'
 import { McpIntegration1798156800000 } from './migrations/1798156800000-McpIntegration.js'
@@ -47,11 +50,16 @@ import { DataSourceCredentials1798934400000 } from './migrations/1798934400000-D
 import { Community1799020800000 } from './migrations/1799020800000-Community.js'
 import { PublicationViews1799107200000 } from './migrations/1799107200000-PublicationViews.js'
 import { ParamSets1799193600000 } from './migrations/1799193600000-ParamSets.js'
+import { ForeignKeyRepair1799280000000 } from './migrations/1799280000000-ForeignKeyRepair.js'
+import { CommunityBest1799366400000 } from './migrations/1799366400000-CommunityBest.js'
 import { type Database } from './database.type.js'
 
 // The entities carry columns and indexes only; the foreign key constraints
-// are created by the initial migration, so a migrated database and one
-// described by these entities agree column for column.
+// are created by the migrations (the initial schema, plus the
+// 1799280000000 repair for the community, param-set and credential
+// tables those migrations originally created without constraints), so
+// a migrated database and one described by these entities agree
+// column for column.
 const ENTITIES = [
   UserEntity,
   RefreshSessionEntity,
@@ -83,6 +91,9 @@ const ENTITIES = [
   CommunityReportEntity,
   SymbolFollowEntity,
   ParamSetEntity,
+  CommunityBestEntity,
+  CommunityBestHistoryEntity,
+  CommunityBestHolderEntity,
 ]
 
 const MIGRATIONS = [
@@ -101,7 +112,15 @@ const MIGRATIONS = [
   Community1799020800000,
   PublicationViews1799107200000,
   ParamSets1799193600000,
+  ForeignKeyRepair1799280000000,
+  CommunityBest1799366400000,
 ]
+
+// Re-exported so tests and tooling that need a DataSource with a
+// different migration list (for example a database stopped before a
+// repair migration) build it through this module instead of naming
+// the driver themselves; client.ts is the one place that does.
+export { DataSource } from 'typeorm'
 
 export function createDatabase(dbUrl: string): Database {
   return new DataSource({
@@ -111,6 +130,15 @@ export function createDatabase(dbUrl: string): Database {
     migrations: MIGRATIONS,
     migrationsRun: true,
     synchronize: false,
+    // SQLite keeps foreign-key enforcement OFF per connection by
+    // default: without this pragma the FK constraints the migrations
+    // create are documentation, not enforcement. prepareDatabase runs
+    // for every connection this DataSource opens, before migrations
+    // run, so enforcement covers the server, the TypeORM CLI
+    // (data-source.ts builds through this same factory) and tests.
+    prepareDatabase: (db: { pragma: (source: string) => unknown }) => {
+      db.pragma('foreign_keys = ON')
+    },
   })
 }
 

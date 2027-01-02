@@ -65,6 +65,14 @@ export const ANALYTICS_EVENT = {
   paramSetDeleted: 'param_set_deleted',
   /** A named parameter set was renamed. */
   paramSetRenamed: 'param_set_renamed',
+  /** A preloaded Community Best champion's origin label was shown
+   * in the study settings (payload: the champion's run type). */
+  communityBestShown: 'community_best_shown',
+  /** A preloaded Community Best champion's inputs were actually
+   * taken over as the study's stand (payload: the champion's run
+   * type). No parameter values, no symbol — the counts say whether
+   * the preload is used at all. */
+  communityBestApplied: 'community_best_applied',
   /** Paper trading: the funnel from attention to a running book —
    * an instance created, started, and revisited in its detail view
    * are the paper feature's activation steps. */

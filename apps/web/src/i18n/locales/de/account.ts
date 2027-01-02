@@ -16,4 +16,12 @@ export default {
   guestModalSignUp: 'Kostenloses Konto erstellen',
   guestModalDismiss: 'Nicht jetzt',
   guestModalClose: 'Schliessen',
+  communityBest: {
+    ariaLabel: 'Community Best',
+    title: 'Community Best',
+    label: 'Meine Optimierungs-Gewinner dürfen als Community-Best-Kandidaten antreten',
+    body: 'Wenn einer deiner Optimierungs- oder Walk-Forward-Läufe für ein Skript und einen Markt gewinnt, können seine Einstellungen zum Community Best werden, mit dem andere Nutzer starten. Dein Kontoname wird dabei nie angezeigt.',
+    optOutConfirm:
+      'Von Community Best abmelden? Titel, die deine Läufe aktuell halten, werden zurückgezogen.',
+  },
 }

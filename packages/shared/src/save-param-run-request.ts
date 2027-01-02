@@ -24,6 +24,28 @@ export const saveParamRunRequestSchema = z.object({
   closedTrades: z.number().int().nonnegative().nullable(),
   inputs: paramSetInputsSchema,
   runAtMs: z.number().int().positive(),
+  // Community Best (optional, additive): the market key in the
+  // server vocabulary (candle.source / candle.symbol_id), the data
+  // window the score was computed over, and the display metrics.
+  // Clients that predate the feature send none of these and simply
+  // never challenge; a client that sends some but not all of the key
+  // and window fields is treated the same way. `exchange` is only
+  // format-checked here (a string); which source ids the server
+  // actually serves is a runtime registry question, checked as a
+  // plausibility gate in the CommunityBestService.
+  exchange: z.string().min(1).max(32).optional(),
+  symbolId: z.string().min(1).max(64).optional(),
+  windowFirstBarMs: z.number().int().nonnegative().optional(),
+  windowLastBarMs: z.number().int().nonnegative().optional(),
+  barCount: z.number().int().nonnegative().optional(),
+  netProfitPct: z.number().finite().nullable().optional(),
+  maxDrawdownPct: z.number().finite().nullable().optional(),
+  /** Walk-forward runs only: the stitched out-of-sample score. The
+   * stored fold score is in-sample and never counts for a title. */
+  oosScore: z.number().finite().nullable().optional(),
+  /** The reigning champion re-evaluated on this run's exact window,
+   * when a champion existed and the client could re-evaluate it. */
+  championRescore: z.number().finite().nullable().optional(),
 })
 
 export type SaveParamRunRequest = z.infer<typeof saveParamRunRequestSchema>

@@ -78,7 +78,8 @@ import { sharedWfoPool, wfoPoolSize } from '../pine/wfo-pool'
 import { releaseWfoJob } from '../pine/wfo-active-jobs'
 import { applyTargetForRecord, hasCustomInputValues, hasCustomOverrides } from '../pine/wfo-apply'
 import { type WfoApplyRequest } from '../pine/wfo-apply-request.interface'
-import { attachWfoFunding, runBooleanPair } from '../pine/wfo-runner'
+import { attachWfoFunding, evaluateInputsWindowStern, runBooleanPair } from '../pine/wfo-runner'
+import { withChampionRescore } from '../pine/community-best-upload'
 import { type WfoBoolDraft } from '../pine/wfo-bool-draft.interface.js'
 import { type WfoCatDraft } from '../pine/wfo-cat-draft.interface.js'
 import { type WfoJobEntry } from '../pine/wfo-job-entry.interface.js'
@@ -842,15 +843,70 @@ function buildHooksFor(job: WfoJobRecord): WfoJobSessionHooks {
       ? (_entry, record) => attachFunding(record)
       : (_entry, record) => Promise.resolve(record),
     recordParamRun: (record) => {
-      const request = paramRunFromRecord(record)
-      if (request !== undefined) {
-        void paramSets.recordRun(request)
-      }
+      void uploadFinishedRun(record, ownJob)
     },
     refreshLists: async () => {
       _stored.value = await listWfoResults()
       _jobs.value = await listWfoJobs()
     },
+  }
+}
+
+/** True while the results view should say that the shown run now
+ * holds the Community Best title for its symbol: set by the upload
+ * below when the server answers 'champion', and by nothing else —
+ * a lost or gated challenge stays silent. */
+const _communityChampionNotice = ref(false)
+
+/**
+ * Upload one finished run's winner, with the Community Best step
+ * in front of it: the market mapping comes from this panel's chart
+ * context (the candle source id / symbol id — the server's
+ * vocabulary), and for a job of this panel the reigning champion,
+ * if any, is re-evaluated on the run's exact data window so its
+ * window STERN can ride along as the rescore. The rescore step
+ * only runs for signed-in users (guests upload nothing) and only
+ * against this panel's own context — a foreign job's record would
+ * be priced on the wrong market here, so it uploads without one.
+ * Any failure in the community step leaves the plain upload
+ * standing (withChampionRescore guarantees it).
+ */
+async function uploadFinishedRun(record: WfoRunRecord, ownJob: boolean): Promise<void> {
+  _communityChampionNotice.value = false
+  // The market mapping for this panel's own jobs comes from the
+  // panel's chart context: the candle source id and the symbol id
+  // (both in the server's vocabulary, the symbol without an
+  // exchange prefix). A foreign job uploads from its record alone
+  // — its own panel stored the same mapping in the record when
+  // the job was created.
+  const request = paramRunFromRecord(
+    record,
+    ownJob && props.candleSource !== undefined
+      ? { exchange: props.candleSource, symbolId: props.symbolId ?? record.symbol }
+      : undefined,
+  )
+  if (request === undefined) {
+    return
+  }
+  let upload = request
+  if (ownJob && auth.isAuthenticated) {
+    upload = await withChampionRescore(request, {
+      fetchChampion: (key) => paramSets.loadCommunityBest(key),
+      evaluate: async (inputs) => {
+        const windowCandles = props.candles.filter(
+          (candle) => candle.time >= record.dataStartMs && candle.time <= record.dataEndMs,
+        )
+        if (windowCandles.length === 0) {
+          return undefined
+        }
+        const scope = sharedWfoPool().scoped(`champion-rescore:${record.configHash}`)
+        return evaluateInputsWindowStern(runContext(record.config), scope, windowCandles, inputs)
+      },
+    })
+  }
+  const view = await paramSets.recordRun(upload)
+  if (view?.communityOutcome === 'champion') {
+    _communityChampionNotice.value = true
   }
 }
 
@@ -2430,6 +2486,14 @@ function foldFlags(fold: WfoRunRecord['folds'][number]): string {
     </template>
 
     <template v-else-if="_view === 'results' && _record">
+      <p
+        v-if="_communityChampionNotice && _recordProvenance === 'run'"
+        class="text-[12px] text-fg"
+        data-testid="wfo-community-champion"
+        role="note"
+      >
+        {{ t('tester.wfo.paramSets.communityChampion') }}
+      </p>
       <div
         v-show="settings.optimiserView === 'control'"
         class="flex flex-col gap-2 min-[1100px]:grid min-[1100px]:grid-cols-2"

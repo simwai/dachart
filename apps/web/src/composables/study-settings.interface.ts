@@ -32,6 +32,10 @@ export interface StudySettings {
   /** The origin label of the parameter set standing on the open
    * instance because it was applied, when one stands. */
   readonly appliedParamSetLabel: ComputedRef<string | undefined>
+  /** The warning line under the origin label, for origins that
+   * carry one (a Community Best stand: a backtest result on past
+   * data, not a promise). */
+  readonly appliedParamSetWarning: ComputedRef<string | undefined>
   /** The applied set no longer matches the live values: the
    * user changed a value by hand after applying it. */
   readonly appliedParamSetModified: ComputedRef<boolean>

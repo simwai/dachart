@@ -140,6 +140,11 @@ export default {
     paramSetFromRun: 'From optimisation',
     paramSetNamed: 'Set “{name}”',
     paramSetScore: '{scoreKind} {score}',
+    paramSetCommunityBest: 'Community Best',
+    paramSetTrades: '{count} trades',
+    paramSetDataUntil: 'Data until {date}',
+    paramSetCommunityWarning:
+      'Best known configuration from a community optimisation run — a backtest result on past data, not a promise.',
     paramSetModified: '· modified',
   },
   symbolSearch: {

@@ -315,7 +315,8 @@ export default {
     backToTester: 'Zurück zum Tester',
     title: 'Walk-Forward-Optimierung',
     titleNeutral: 'Optimierung',
-    historyLoadingNote: 'Die Historie lädt noch — ein Start wartet und läuft auf der vollständigen Historie, sobald sie da ist.',
+    historyLoadingNote:
+      'Die Historie lädt noch — ein Start wartet und läuft auf der vollständigen Historie, sobald sie da ist.',
     deviceNote:
       'Die Optimierung läuft auf Ihrem Gerät, in diesem Tab. Lassen Sie den Tab offen; schläft das Gerät ein, stoppt der Lauf und behält die fertigen Folds.',
     notAvailable: 'nicht verfügbar',
@@ -391,6 +392,7 @@ export default {
       cancel: 'Abbrechen',
       saveAsSet: 'Als Set speichern',
       saveFailed: 'Das Set konnte nicht gespeichert werden. Bitte erneut versuchen.',
+      communityChampion: 'Dein Lauf hält jetzt den Community-Best-Wert für dieses Symbol.',
     },
     convergenceTitle: 'Such-Konvergenz — bester Trainings-Score nach Auswertung',
     spaceTitle: 'Parameterraum',

@@ -339,6 +339,7 @@ function onTabKeydown(event: KeyboardEvent): void {
         :timeframe="_activeTester.timeframe"
         :symbol-id="_activeTester.symbolId"
         :source="_activeTester.source"
+        :market-source="_activeTester.marketSource"
         :tester-range="_activeTester.testerRange ?? DEFAULT_TESTER_RANGE"
         :tester-properties="_activeTester.testerProperties"
         :coverage="_activeTester.coverage"

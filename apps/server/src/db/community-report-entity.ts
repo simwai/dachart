@@ -2,7 +2,9 @@ import { Entity, Index, PrimaryGeneratedColumn, Column } from 'typeorm'
 
 /** One user's report against a publication, filed for the admin
  * queue. Reports never change the publication by themselves; hiding
- * is an admin act on the publication row. */
+ * is an admin act on the publication row. Foreign keys:
+ * fk_publication_id -> publication.id, fk_user_id -> user.id
+ * (migration 1799280000000). */
 @Entity('community_report')
 @Index('idx_community_report_fk_publication_id', ['publicationId'])
 export class CommunityReportEntity {

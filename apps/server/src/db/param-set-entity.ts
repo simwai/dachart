@@ -9,6 +9,7 @@ import { Entity, Index, PrimaryGeneratedColumn, Column } from 'typeorm'
  * `name` and the only rows that can be renamed or deleted).
  * The origin columns (symbol, timeframe, score) describe the run
  * the parameters came from; they are a label, not a restriction.
+ * Foreign key: fk_user_id -> user.id (migration 1799280000000).
  */
 @Entity('param_set')
 @Index('idx_param_set_fk_user_id_script_key', ['userId', 'scriptKey'])

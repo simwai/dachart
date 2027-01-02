@@ -6,6 +6,8 @@ import { Entity, Index, PrimaryGeneratedColumn, Column } from 'typeorm'
  * reads and runs is what was published, even after the author's
  * private script moves on (the spec's stored-versus-derived call —
  * publish-time attributes belong to the publication, not the script).
+ * Foreign keys: fk_user_id -> user.id, fk_script_id -> script.id
+ * (constraints created by migration 1799280000000).
  */
 @Entity('publication')
 @Index('idx_publication_fk_user_id', ['userId'])

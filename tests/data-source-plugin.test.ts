@@ -5,6 +5,7 @@ import type { Candle } from '../packages/shared/src/candle.interface.js'
 import type { CandleSource } from '../packages/shared/src/candle-schemas.js'
 import { type SymbolHit } from '../packages/shared/src/symbol-hit.interface.js'
 import { createDatabase, migrateDatabase } from '../apps/server/src/db/client.js'
+import { UserEntity } from '../apps/server/src/db/user-entity.js'
 import { type Database } from '../apps/server/src/db/database.type.js'
 import { CandleStore } from '../apps/server/src/data/candle-store.js'
 import {
@@ -167,13 +168,23 @@ describe('registry routing in the consumers', () => {
 })
 
 describe('DataSourceConnectionService', () => {
-  const userId = 42
+  let userId = 0
   let db: Database
   let service: DataSourceConnectionService
 
   beforeAll(async () => {
     db = createDatabase(':memory:')
     await migrateDatabase(db)
+    // Credentials carry a real FK to user since the 1799280000000
+    // repair, so the account must exist before a credential can.
+    const now = String(Math.floor(Date.now() / 1000))
+    const user = await db.getRepository(UserEntity).save({
+      email: 'datasource@example.com',
+      passwordHash: 'x',
+      createdAt: now,
+      updatedAt: now,
+    })
+    userId = user.id
     const registry = new DataSourceRegistry()
     registry.register(createOandaPlugin())
     registry.register({

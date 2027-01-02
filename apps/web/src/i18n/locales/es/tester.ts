@@ -316,7 +316,8 @@ export default {
     backToTester: 'Volver al probador',
     title: 'Optimización walk-forward',
     titleNeutral: 'Optimización',
-    historyLoadingNote: 'El historial aún está cargando: un inicio espera y se ejecuta con el historial completo en cuanto llega.',
+    historyLoadingNote:
+      'El historial aún está cargando: un inicio espera y se ejecuta con el historial completo en cuanto llega.',
     deviceNote:
       'La optimización se ejecuta en tu dispositivo, en esta pestaña. Mantén la pestaña abierta; si el dispositivo se duerme, la ejecución se detiene y conserva los folds que terminó.',
     notAvailable: 'no disponible',
@@ -392,6 +393,7 @@ export default {
       cancel: 'Cancelar',
       saveAsSet: 'Guardar como conjunto',
       saveFailed: 'El conjunto no pudo guardarse. Inténtalo de nuevo.',
+      communityChampion: 'Tu ejecución ahora tiene el valor Community Best para este símbolo.',
     },
     convergenceTitle:
       'Convergencia de la búsqueda: mejor puntuación de entrenamiento por evaluación',

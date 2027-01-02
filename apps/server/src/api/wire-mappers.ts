@@ -8,6 +8,8 @@ import { type FeedbackView } from '@dachart/shared/feedback-view.interface.js'
 import { type LayoutView } from '@dachart/shared/layout-view.interface.js'
 import { type ParamSetRunView } from '@dachart/shared/param-set-run-view.interface.js'
 import { type ParamSetView } from '@dachart/shared/param-set-view.interface.js'
+import { type CommunityBestView } from '@dachart/shared/community-best-view.interface.js'
+import { type CommunityOutcome } from '@dachart/shared/community-outcome.type.js'
 import { type ScriptAlertTriggerView } from '@dachart/shared/script-alert-trigger-view.interface.js'
 import { type ScriptAlertView } from '@dachart/shared/script-alert-view.interface.js'
 import { type ScriptView } from '@dachart/shared/script-view.interface.js'
@@ -32,6 +34,7 @@ import { type FeedbackRecord } from '../workspace/feedback-record.interface.js'
 import { type LayoutRecord } from '../workspace/layout-record.interface.js'
 import { type ParamSetRecord } from '../workspace/param-set-record.interface.js'
 import { type ParamSetRunRecord } from '../workspace/param-set-run-record.interface.js'
+import { type CommunityBestRecord } from '../workspace/community-best-record.interface.js'
 import { type Page } from '../workspace/page.interface.js'
 import { type ScriptAlertRecord } from '../workspace/script-alert-record.interface.js'
 import { type ScriptAlertTriggerRecord } from '../workspace/script-alert-trigger-record.interface.js'
@@ -47,7 +50,12 @@ import { type SymbolFollowRecord } from '../workspace/symbol-follow-record.inter
 import { type ApiDependencies } from './api-dependencies.interface.js'
 
 export function userToWire(record: UserRecord): UserView {
-  return { id: String(record.id), email: record.email, isAdmin: record.isAdmin }
+  return {
+    id: String(record.id),
+    email: record.email,
+    isAdmin: record.isAdmin,
+    communityBestOptOut: record.communityBestOptOut,
+  }
 }
 
 export function feedbackToWire(record: FeedbackRecord): FeedbackView {
@@ -73,8 +81,19 @@ export function layoutToWire(record: LayoutRecord): LayoutView {
   return { ...record, id: String(record.id) }
 }
 
-export function paramSetRunToWire(record: ParamSetRunRecord): ParamSetRunView {
-  return { ...record, id: String(record.id) }
+export function paramSetRunToWire(
+  record: ParamSetRunRecord,
+  communityOutcome?: CommunityOutcome,
+): ParamSetRunView {
+  return {
+    ...record,
+    id: String(record.id),
+    ...(communityOutcome === undefined ? {} : { communityOutcome }),
+  }
+}
+
+export function communityBestToWire(record: CommunityBestRecord): CommunityBestView {
+  return { ...record }
 }
 
 export function paramSetToWire(record: ParamSetRecord): ParamSetView {

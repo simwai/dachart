@@ -81,8 +81,17 @@ export class AuthService {
     return this._adminEmails.has(email.toLowerCase())
   }
 
-  private _toUserRecord(row: { id: number; email: string }): UserRecord {
-    return { id: row.id, email: row.email, isAdmin: this.isAdminEmail(row.email) }
+  private _toUserRecord(row: {
+    id: number
+    email: string
+    communityBestOptOut?: number
+  }): UserRecord {
+    return {
+      id: row.id,
+      email: row.email,
+      isAdmin: this.isAdminEmail(row.email),
+      communityBestOptOut: row.communityBestOptOut === 1,
+    }
   }
 
   async register(email: string, password: string): Promise<Result<SessionRecord, HttpProblem>> {
@@ -189,11 +198,36 @@ export class AuthService {
   async me(userId: number): Promise<Result<UserRecord, HttpProblem>> {
     const row = await this._users().findOne({
       where: { id: userId },
-      select: { id: true, email: true },
+      select: { id: true, email: true, communityBestOptOut: true },
     })
     if (!row) {
       return err(new HttpProblem(401, 'Unknown User', "The token's account no longer exists."))
     }
+    return ok(this._toUserRecord(row))
+  }
+
+  /**
+   * Set the Community Best opt-out flag and return the fresh record.
+   * Withdrawing the titles the account currently holds is the
+   * caller's next step (the controller calls
+   * CommunityBestService.withdrawForUser when the flag turns on):
+   * this service owns the flag, not the champion tables.
+   */
+  async setCommunityBestOptOut(
+    userId: number,
+    optOut: boolean,
+  ): Promise<Result<UserRecord, HttpProblem>> {
+    const users = this._users()
+    const row = await users.findOne({
+      where: { id: userId },
+      select: { id: true, email: true, communityBestOptOut: true },
+    })
+    if (!row) {
+      return err(new HttpProblem(401, 'Unknown User', "The token's account no longer exists."))
+    }
+    row.communityBestOptOut = optOut ? 1 : 0
+    row.updatedAt = epochSecondsNow()
+    await users.save(row)
     return ok(this._toUserRecord(row))
   }
 

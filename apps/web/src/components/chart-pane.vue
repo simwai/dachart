@@ -559,6 +559,7 @@ const {
   paramSetLoadAvailable: _paramSetLoadAvailable,
   loadLastOptimisation,
   appliedParamSetLabel: _appliedParamSetLabel,
+  appliedParamSetWarning: _appliedParamSetWarning,
   appliedParamSetModified: _appliedParamSetModified,
 } = useStudySettings({
   pane: () => props.pane,
@@ -2046,6 +2047,14 @@ function onIndicatorsOpenEditor(): void {
           }}<span v-if="_appliedParamSetModified" data-testid="study-settings-param-set-modified">{{
             ' ' + t('chart.studySettings.paramSetModified')
           }}</span>
+        </p>
+        <p
+          v-if="_appliedParamSetWarning !== undefined"
+          class="text-caption text-muted"
+          data-testid="study-settings-param-set-warning"
+          role="note"
+        >
+          {{ _appliedParamSetWarning }}
         </p>
         <AppButton
           v-if="_paramSetSignedIn"

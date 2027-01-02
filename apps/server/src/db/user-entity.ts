@@ -18,6 +18,12 @@ export class UserEntity {
   @Column({ type: 'text', name: 'display_name', nullable: true })
   displayName!: string | null
 
+  /** Community Best opt-out: 1 when the account's run winners must
+   * not challenge for Community Best titles (and any title it holds
+   * is withdrawn). 0 = sharing on, the default. */
+  @Column({ type: 'integer', name: 'community_best_opt_out', default: 0 })
+  communityBestOptOut!: number
+
   @Column({ type: 'text', name: 'created_at' })
   createdAt!: string
 

@@ -16,4 +16,12 @@ export default {
   guestModalSignUp: 'Create free account',
   guestModalDismiss: 'Not now',
   guestModalClose: 'Close',
+  communityBest: {
+    ariaLabel: 'Community Best',
+    title: 'Community Best',
+    label: 'My optimisation winners may compete as Community Best candidates',
+    body: 'When one of your optimisation or walk-forward runs wins for a script and market, its settings can become the Community Best that other users start from. No account name is ever shown with it.',
+    optOutConfirm:
+      'Opt out of Community Best? Any title your runs currently hold will be withdrawn.',
+  },
 }

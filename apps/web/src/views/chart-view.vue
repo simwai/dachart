@@ -283,6 +283,7 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
           timeframe: pane.timeframe,
           symbolId: FUNDING_SOURCES.includes(pane.source) ? pane.symbolId : undefined,
           source: FUNDING_SOURCES.includes(pane.source) ? pane.source : undefined,
+          marketSource: pane.source,
           testerRange: study.testerRange,
           testerProperties: study.testerProperties,
           coverage: fullMatches ? testerCoverageOf(full, study) : undefined,

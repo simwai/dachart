@@ -19,6 +19,7 @@ import { useI18n } from 'vue-i18n'
 
 import { copyTextToClipboard } from '../utils/browser/clipboard'
 import AppButton from '../components/app-button.vue'
+import CommunityBestSection from '../components/community-best-section.vue'
 import DataSourcesSection from '../components/data-sources-section.vue'
 import { formatDateTime } from '../i18n'
 import { useApiTokenStore } from '../stores/api-token-store'
@@ -409,6 +410,7 @@ const buildCommands = 'npm install\nnpm run build'
         </ul>
       </section>
       <DataSourcesSection />
+      <CommunityBestSection />
       <section
         class="flex w-full max-w-xl flex-col gap-2 rounded-md border border-border bg-surface p-3"
         data-testid="mcp-guide-examples"

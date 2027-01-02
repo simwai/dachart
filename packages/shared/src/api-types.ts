@@ -11,6 +11,8 @@ import { drawingSchema, drawingSetSchema } from './drawing.js'
 
 import { layoutStateSchema } from './layout.js'
 
+import { communityOutcomeSchema } from './community-outcome.js'
+
 import { paramSetInputsSchema } from './param-set-inputs.js'
 
 import { paramSetRunTypeSchema } from './param-set-run-type.js'
@@ -29,6 +31,7 @@ export const userViewSchema = z.object({
   id: z.string(),
   email: z.string(),
   isAdmin: z.boolean(),
+  communityBestOptOut: z.boolean(),
 })
 
 export const passwordResetRequestSchema = z.object({
@@ -300,6 +303,32 @@ export const paramSetRunViewSchema = z.object({
   score: z.number().nullable(),
   closedTrades: z.number().nullable(),
   inputs: paramSetInputsSchema,
+  runAtMs: z.number(),
+  // The Community Best outcome of this upload, present on the
+  // record-run response only (a listed history entry carries none).
+  communityOutcome: communityOutcomeSchema.optional(),
+})
+
+/** The public Community Best champion for one key, as the read
+ * endpoint serves it (see community-best-view.interface.ts). */
+export const communityBestViewSchema = z.object({
+  scriptKey: z.string(),
+  exchange: z.string(),
+  symbolId: z.string(),
+  timeframe: z.string(),
+  inputs: paramSetInputsSchema,
+  scoreKind: z.literal('stern'),
+  score: z.number(),
+  oosScore: z.number().nullable(),
+  netProfitPct: z.number().nullable(),
+  maxDrawdownPct: z.number().nullable(),
+  closedTrades: z.number(),
+  windowFirstBarMs: z.number(),
+  windowLastBarMs: z.number(),
+  barCount: z.number(),
+  runType: paramSetRunTypeSchema,
+  contributorCount: z.number(),
+  challengeCount: z.number(),
   runAtMs: z.number(),
 })
 

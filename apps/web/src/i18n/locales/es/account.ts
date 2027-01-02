@@ -16,4 +16,12 @@ export default {
   guestModalSignUp: 'Crear cuenta gratuita',
   guestModalDismiss: 'Ahora no',
   guestModalClose: 'Cerrar',
+  communityBest: {
+    ariaLabel: 'Community Best',
+    title: 'Community Best',
+    label: 'Mis ganadores de optimización pueden competir como candidatos a Community Best',
+    body: 'Cuando una de tus ejecuciones de optimización o walk-forward gana para un script y un mercado, sus ajustes pueden convertirse en el Community Best con el que empiezan otros usuarios. Tu nombre de cuenta nunca se muestra con él.',
+    optOutConfirm:
+      '¿Darte de baja de Community Best? Cualquier título que tus ejecuciones tengan ahora será retirado.',
+  },
 }

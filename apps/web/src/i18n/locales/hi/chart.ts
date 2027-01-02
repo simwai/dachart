@@ -139,6 +139,11 @@ export default {
     paramSetFromRun: 'ऑप्टिमाइज़ेशन से',
     paramSetNamed: 'सेट “{name}”',
     paramSetScore: '{scoreKind} {score}',
+    paramSetCommunityBest: 'Community Best',
+    paramSetTrades: '{count} ट्रेड',
+    paramSetDataUntil: '{date} तक का डेटा',
+    paramSetCommunityWarning:
+      'किसी community ऑप्टिमाइज़ेशन रन से मिली सबसे अच्छी ज्ञात कॉन्फ़िगरेशन — पिछले डेटा पर एक backtest परिणाम, कोई वादा नहीं।',
     paramSetModified: '· बदला गया',
   },
   symbolSearch: {

@@ -1156,6 +1156,30 @@ export function attachWfoFunding(
  * run cannot be scored with the run's score (an undefined Calmar is
  * not a number a record may carry).
  */
+/**
+ * One extra evaluation for the Community Best upload: the
+ * reigning champion's inputs over exactly the candles given —
+ * the finished run's own data window — scored with the window
+ * STERN (the title's score kind, whatever the run itself optimised
+ * for). The same evaluation path as any other backtest of the
+ * script: the pool executor runs the request, the metrics come
+ * from the run's own result. Undefined when the evaluation fails
+ * or errors — the caller then uploads without a rescore and the
+ * server falls back to its window-compatibility rule.
+ */
+export async function evaluateInputsWindowStern(
+  ctx: WfoRunContext,
+  executor: WfoExecutor,
+  candles: readonly PineCandle[],
+  inputs: Readonly<Record<string, PineInputValue>>,
+): Promise<number | undefined> {
+  const result = await executor.run(runRequest(ctx, candles, inputs))
+  if (!result.ok || hasError(result.value)) {
+    return undefined
+  }
+  return metricsOf(result.value, ctx, candles).sternScore
+}
+
 export async function runBooleanPair(
   ctx: WfoRunContext,
   executor: WfoExecutor,

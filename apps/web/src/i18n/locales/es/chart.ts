@@ -141,6 +141,11 @@ export default {
     paramSetFromRun: 'De la optimización',
     paramSetNamed: 'Conjunto «{name}»',
     paramSetScore: '{scoreKind} {score}',
+    paramSetCommunityBest: 'Community Best',
+    paramSetTrades: '{count} operaciones',
+    paramSetDataUntil: 'Datos hasta el {date}',
+    paramSetCommunityWarning:
+      'Mejor configuración conocida de una ejecución de optimización de la comunidad: un resultado de backtest sobre datos pasados, no una promesa.',
     paramSetModified: '· modificado',
   },
   symbolSearch: {

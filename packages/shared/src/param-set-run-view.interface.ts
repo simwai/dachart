@@ -1,3 +1,4 @@
+import { type CommunityOutcome } from './community-outcome.type.js'
 import { type ParamSetInputs } from './param-set-inputs.type.js'
 import { type ParamSetRunType } from './param-set-run-type.type.js'
 
@@ -21,4 +22,7 @@ export interface ParamSetRunView {
   readonly inputs: ParamSetInputs
   /** When the run completed (epoch ms, the run record's own time). */
   readonly runAtMs: number
+  /** Present on the upload response only: what the run's Community
+   * Best challenge did. Absent on history listings. */
+  readonly communityOutcome?: CommunityOutcome | undefined
 }

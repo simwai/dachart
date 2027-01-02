@@ -23,7 +23,12 @@ import { formatDate, formatNumber } from '../i18n'
 
 import { strategyEntryKey } from '../pine/active-strategy'
 
-import { appliedFromRun, paramSetApplyValues, paramSetDeviations } from '../pine/param-set-history'
+import {
+  appliedFromCommunityBest,
+  appliedFromRun,
+  paramSetApplyValues,
+  paramSetDeviations,
+} from '../pine/param-set-history'
 
 import { activeWfoJobFor } from '../pine/wfo-active-jobs'
 
@@ -128,13 +133,14 @@ export function useStudySettings(options: {
     }
     settingsStudyId.value = instanceId
     settingsScriptKey.value = undefined
-    void sha256Hex(study.source).then((key) => {
+    const scriptKeyPromise = sha256Hex(study.source).then((key) => {
       // A fast second open must not let the first open's hash land
       // on the wrong script.
       if (settingsStudyId.value === instanceId) {
         settingsScriptKey.value = key
         void paramSets.load(key)
       }
+      return key
     })
     const isCurrent =
       pine.source === study.source &&
@@ -164,7 +170,59 @@ export function useStudySettings(options: {
     pine.setTargetPane(paneIndex)
     pine.markRunInstance(paneIndex, instanceId)
     await pine.run(request)
+    await preloadCommunityBest(study, instanceId, scriptKeyPromise)
     settingsOpen.value = true
+  }
+
+  /**
+   * The Community Best preload: the champion for this script on
+   * the pane's market, loaded at the same point as the account's
+   * own sets (the endpoint is public, so guests load it too). A
+   * hit becomes the instance's stand — through the same apply
+   * path as the load-last button — but only where the instance
+   * carries no stand of its own yet: a study with stored input
+   * overrides, or an already-applied set, is the user's own stand
+   * and is never overwritten by a preload. A miss or a failed load
+   * changes nothing at all: the defaults stand, no banner, no
+   * error.
+   */
+  async function preloadCommunityBest(
+    study: PaneStudyInstance,
+    instanceId: string,
+    scriptKeyPromise: Promise<string>,
+  ): Promise<void> {
+    const scriptKey = await scriptKeyPromise
+    if (settingsStudyId.value !== instanceId) {
+      return
+    }
+    const paneState = pane()
+    const champion = await paramSets.loadCommunityBest({
+      scriptKey,
+      exchange: paneState.source,
+      symbolId: paneState.symbolId,
+      timeframe: paneState.timeframe,
+    })
+    if (champion === undefined || settingsStudyId.value !== instanceId) {
+      return
+    }
+    const entryKey = strategyEntryKey(paneIndex, instanceId)
+    const hasOwnStand =
+      paramSets.appliedFor(entryKey) !== undefined ||
+      (study.inputs !== undefined && Object.keys(study.inputs).length > 0)
+    if (hasOwnStand) {
+      return
+    }
+    const values = paramSetApplyValues(pine.inputs, champion.inputs)
+    for (const [id, value] of Object.entries(values)) {
+      pine.setInputValue(id, value)
+    }
+    paramSets.markApplied(entryKey, appliedFromCommunityBest(champion))
+    trackAnalyticsEvent(ANALYTICS_EVENT.communityBestShown, { run_type: champion.runType })
+    trackAnalyticsEvent(ANALYTICS_EVENT.communityBestApplied, { run_type: champion.runType })
+    if (settingsTimer) {
+      clearTimeout(settingsTimer)
+    }
+    void rerunStudy()
   }
 
   function onEditStudyInEditor(): void {
@@ -339,7 +397,9 @@ export function useStudySettings(options: {
       return undefined
     }
     const parts: string[] = []
-    if (applied.kind === 'named' && applied.name !== undefined) {
+    if (applied.kind === 'community') {
+      parts.push(t('chart.studySettings.paramSetCommunityBest'))
+    } else if (applied.kind === 'named' && applied.name !== undefined) {
       parts.push(t('chart.studySettings.paramSetNamed', { name: applied.name }))
     } else {
       parts.push(t('chart.studySettings.paramSetFromRun'))
@@ -353,9 +413,29 @@ export function useStudySettings(options: {
         }),
       )
     }
+    if (applied.kind === 'community' && applied.closedTrades != null) {
+      parts.push(t('chart.studySettings.paramSetTrades', { count: applied.closedTrades }))
+    }
     parts.push(formatDate(new Date(applied.runAtMs)))
+    if (applied.kind === 'community' && applied.windowLastBarMs !== undefined) {
+      parts.push(
+        t('chart.studySettings.paramSetDataUntil', {
+          date: formatDate(new Date(applied.windowLastBarMs)),
+        }),
+      )
+    }
     return parts.join(' · ')
   })
+
+  /** The overfit warning under a Community Best label: the values
+   * are a backtest result on past data, not a promise — stated
+   * wherever the champion's stand is shown. Other origins carry
+   * no warning. */
+  const appliedParamSetWarning = computed(() =>
+    appliedParamSet.value?.kind === 'community'
+      ? t('chart.studySettings.paramSetCommunityWarning')
+      : undefined,
+  )
 
   const appliedParamSetModified = computed(() => {
     const applied = appliedParamSet.value
@@ -377,6 +457,7 @@ export function useStudySettings(options: {
     paramSetLoadAvailable,
     loadLastOptimisation,
     appliedParamSetLabel,
+    appliedParamSetWarning,
     appliedParamSetModified,
   }
 }
