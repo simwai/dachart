@@ -11,7 +11,6 @@ import {
   type IChartApiBase,
   type ISeriesPrimitive,
   type SeriesAttachedParameter,
-  type Time,
   type ISeriesApi,
 } from 'lightweight-charts'
 
@@ -29,7 +28,7 @@ export class AxisChipsPrimitive implements ISeriesPrimitive {
     this._owner = { store, chart: undefined, series: undefined, requestUpdate: undefined }
   }
 
-  attached(param: SeriesAttachedParameter<Time>): void {
+  attached(param: SeriesAttachedParameter): void {
     this._owner.chart = param.chart
     this._owner.series = param.series as ISeriesApi<'Candlestick'>
     this._owner.requestUpdate = param.requestUpdate
@@ -57,7 +56,7 @@ export class AxisChipsPrimitive implements ISeriesPrimitive {
 
 interface PrimitiveOwner {
   readonly store: AxisChipsStore
-  chart: IChartApiBase<Time> | undefined
+  chart: IChartApiBase | undefined
   series: ISeriesApi<'Candlestick'> | undefined
   requestUpdate: (() => void) | undefined
 }

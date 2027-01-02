@@ -42,7 +42,7 @@ function curveFromDailyReturns(returns: readonly number[]): PineEquityPoint[] {
 
 function dailyReturnsForTrades(
   windowDays: number,
-  exits: readonly { day: number; ret: number }[],
+  exits: ReadonlyArray<{ day: number; ret: number }>,
 ): number[] {
   const daily = Array.from({ length: windowDays }, () => 0)
   for (const exit of exits) {
@@ -64,7 +64,10 @@ function trade(pnl: number, entryMs: number, exitMs: number): PineTradeView {
   }
 }
 
-function runResult(trades: readonly PineTradeView[], equity: readonly PineEquityPoint[]): PineRunResult {
+function runResult(
+  trades: readonly PineTradeView[],
+  equity: readonly PineEquityPoint[],
+): PineRunResult {
   return {
     protocolVersion: 1,
     meta: { kind: 'strategy', title: 'Fixture', overlay: true },
@@ -95,11 +98,7 @@ function runResult(trades: readonly PineTradeView[], equity: readonly PineEquity
 // curve carries the same exits as daily returns (+1.2%/−0.8%),
 // which is the stream the window arm reads.
 const aTrades = Array.from({ length: 60 }, (_, k) =>
-  trade(
-    k % 2 === 0 ? 120 : -80,
-    START + 6 * k * DAY_MS,
-    START + (6 * k + 5) * DAY_MS + HOUR_MS,
-  ),
+  trade(k % 2 === 0 ? 120 : -80, START + 6 * k * DAY_MS, START + (6 * k + 5) * DAY_MS + HOUR_MS),
 )
 const aCurve = curveFromDailyReturns(
   dailyReturnsForTrades(

@@ -144,7 +144,7 @@ describe('registry routing in the consumers', () => {
     const bybit = new FakeAdapter('bybit')
     const yahoo = new FakeAdapter('yahoo')
     const extra = new FakeAdapter('zzzfeed', [
-      { symbolId: 'ZZZ/USD', source: 'zzzfeed', label: 'ZZZ / USD' } as SymbolHit,
+      { symbolId: 'ZZZ/USD', source: 'zzzfeed', label: 'ZZZ / USD' },
     ])
     const extraPlugin: DataSourcePlugin = {
       source: 'zzzfeed',

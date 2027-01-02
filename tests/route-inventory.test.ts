@@ -9,12 +9,13 @@
 // problem responder.
 
 import { Hono } from 'hono'
-import { ok } from 'super-result'
+import { ok, type Result } from 'super-result'
 import { describe, expect, it } from 'vitest'
 
 import { problemFromUnknown } from '../apps/server/src/http/errors.js'
 import { controllers } from '../apps/server/src/api/controllers/index.js'
 import { problemResponse } from '../apps/server/src/api/http-problem.js'
+import { type HttpProblem } from '../apps/server/src/http/http-problem.js'
 import { type RouteContext } from '../apps/server/src/api/route-context.interface.js'
 import { type RouteRequest } from '../apps/server/src/api/route-request.interface.js'
 import { Get } from '../apps/server/src/api/routing/get.js'
@@ -155,7 +156,7 @@ const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'put', path: '/api/v1/scripts/:id', auth: 'user', bodyLimit: 1065536 },
 ]
 
-function inventoryOf(entries: readonly { metadata: RouteMetadata }[]): InventoryEntry[] {
+function inventoryOf(entries: ReadonlyArray<{ metadata: RouteMetadata }>): InventoryEntry[] {
   return entries
     .map((entry) => ({
       method: entry.metadata.method,
@@ -178,26 +179,26 @@ describe('route inventory', () => {
 
 class DuplicateProbeController {
   @Get('/api/v1/health', { auth: 'public' })
-  health() {
+  health(): Result<Response, never> {
     return ok(new Response('ok'))
   }
 }
 
 class OrderProbeController {
   @Get('/probe/:id', { auth: 'public' })
-  byId() {
+  byId(): Result<Response, never> {
     return ok(new Response('by-id'))
   }
 
   @Get('/probe/conditions', { auth: 'public' })
-  conditions() {
+  conditions(): Result<Response, never> {
     return ok(new Response('conditions'))
   }
 }
 
 class GuardProbeController {
   @Get('/guarded', { auth: 'user' })
-  async guarded(_ctx: RouteContext, route: RouteRequest) {
+  async guarded(_ctx: RouteContext, route: RouteRequest): Promise<Result<unknown, HttpProblem>> {
     const userId = await route.userId()
     if (!userId.ok) {
       return userId
@@ -214,16 +215,16 @@ class LazyProbeController {
   }
 
   @Get('/lazy', { auth: 'public' })
-  lazy() {
+  lazy(): Result<Response, never> {
     return ok(new Response('lazy'))
   }
 }
 
 describe('route mounting', () => {
   it('mountRoutes refuses a duplicate (method, path) pair', () => {
-    expect(() =>
-      mountRoutes(new Hono(), {} as never, [DuplicateProbeController, DuplicateProbeController]),
-    ).toThrow('Duplicate route definition')
+    expect(() => {
+      mountRoutes(new Hono(), {} as never, [DuplicateProbeController, DuplicateProbeController])
+    }).toThrow('Duplicate route definition')
   })
 
   it('the mounter mounts a literal segment before a parameter segment', async () => {

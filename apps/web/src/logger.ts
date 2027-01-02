@@ -71,12 +71,24 @@ if (typeof window !== 'undefined') {
 }
 
 export const logger: Logger = {
-  log: (...args: unknown[]) => delegate.log(...args),
-  info: (...args: unknown[]) => delegate.info(...args),
-  warn: (...args: unknown[]) => delegate.warn(...args),
-  error: (...args: unknown[]) => delegate.error(...args),
-  debug: (...args: unknown[]) => delegate.debug(...args),
-  trace: (...args: unknown[]) => delegate.trace(...args),
+  log: (...args: unknown[]) => {
+    delegate.log(...args)
+  },
+  info: (...args: unknown[]) => {
+    delegate.info(...args)
+  },
+  warn: (...args: unknown[]) => {
+    delegate.warn(...args)
+  },
+  error: (...args: unknown[]) => {
+    delegate.error(...args)
+  },
+  debug: (...args: unknown[]) => {
+    delegate.debug(...args)
+  },
+  trace: (...args: unknown[]) => {
+    delegate.trace(...args)
+  },
   setLevel: (level: LogLevel) => {
     currentLevel = level
     delegate.setLevel(level)

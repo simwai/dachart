@@ -28,6 +28,7 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
+    "lint": "eslint . --cache --cache-location ../../node_modules/.cache/eslint/web.eslintcache",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json"
   },
   "type": "module",

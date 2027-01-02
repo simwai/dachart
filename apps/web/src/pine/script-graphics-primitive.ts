@@ -45,7 +45,7 @@ function wrapTextLines(
 
 interface PrimitiveOwner {
   readonly store: GraphicsStore
-  chart: IChartApiBase<Time> | undefined
+  chart: IChartApiBase | undefined
   series: ISeriesApi<'Candlestick'> | undefined
   requestUpdate: (() => void) | undefined
 }
@@ -108,11 +108,11 @@ class GraphicsRenderer {
       // the same way, but place under the locked-glyph rule: the
       // glyph is exempt from placement, only its tag is placed,
       // stepping outward until it finds a slot (placeMarkerParts).
-      const tagJobs: { box: TagBox; paint: (top: number) => void }[] = []
-      const markerJobs: {
+      const tagJobs: Array<{ box: TagBox; paint: (top: number) => void }> = []
+      const markerJobs: Array<{
         parts: MarkerParts
         paint: (glyphOffsetPx: number, tagOffsetPx: number, showTag: boolean) => void
-      }[] = []
+      }> = []
       for (const item of store.items) {
         if (this._layer === 'bottom' && item.kind !== 'band' && item.kind !== 'fill') {
           continue
@@ -141,7 +141,7 @@ class GraphicsRenderer {
           ctx.lineTo(x, y2)
           ctx.stroke()
         } else if (item.kind === 'zoneFill') {
-          const pixels: { x: number; y: number }[] = []
+          const pixels: Array<{ x: number; y: number }> = []
           let resolvable = item.points.length >= 3
           for (const point of item.points) {
             const x = toX(point.time)
@@ -640,7 +640,7 @@ export class ScriptGraphicsPrimitive implements ISeriesPrimitive {
     this._layer = layer
   }
 
-  attached(param: SeriesAttachedParameter<Time>): void {
+  attached(param: SeriesAttachedParameter): void {
     this._owner.chart = param.chart
     this._owner.series = param.series as ISeriesApi<'Candlestick'>
     this._owner.requestUpdate = param.requestUpdate

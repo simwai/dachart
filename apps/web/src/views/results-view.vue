@@ -29,7 +29,7 @@ const _confirmDeleteId = ref<string | undefined>(undefined)
 
 // The known metrics, in display order; each label is the
 // results.metrics message of the same name, resolved per render.
-const METRIC_KEYS: readonly (keyof ResultMetrics)[] = [
+const METRIC_KEYS: ReadonlyArray<keyof ResultMetrics> = [
   'trades',
   'winRatePct',
   'avgR',
@@ -50,7 +50,7 @@ const _metricRows = computed(() => {
   if (!metrics) {
     return []
   }
-  const rows: { key: string; label: string; value: string }[] = []
+  const rows: Array<{ key: string; label: string; value: string }> = []
   const known = new Set<string>()
   for (const key of METRIC_KEYS) {
     const value = metrics[key]
@@ -95,7 +95,7 @@ const _periodLabel = computed(() => {
   return `${formatLocaleTimeMs(span.startMs)} – ${formatLocaleTimeMs(span.endMs)}`
 })
 
-const GATE_VARIANT_KEYS: readonly (keyof GateVariants)[] = [
+const GATE_VARIANT_KEYS: ReadonlyArray<keyof GateVariants> = [
   'ungated',
   'foldGated',
   'pairGated',

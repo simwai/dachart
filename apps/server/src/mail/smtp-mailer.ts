@@ -17,7 +17,7 @@ class SmtpConnection {
   private _socket: Socket | TLSSocket
   private _buffer = ''
   private _lines: string[] = []
-  private _waiters: ((text: string) => void)[] = []
+  private _waiters: Array<(text: string) => void> = []
 
   constructor(socket: Socket | TLSSocket) {
     this._socket = socket

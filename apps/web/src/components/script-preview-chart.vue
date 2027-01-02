@@ -40,13 +40,13 @@ const container = ref<HTMLDivElement | undefined>(undefined)
 const settings = useSettingsStore()
 let _chart: IChartApi | undefined
 let _series: ISeriesApi<'Candlestick'> | undefined
-let _lineApis: ISeriesApi<'Line'>[] = []
+let _lineApis: Array<ISeriesApi<'Line'>> = []
 let _resizeObserver: ResizeObserver | undefined
 
 function lineData(
   series: PineSeriesView,
-): (LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>)[] {
-  const data: (LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>)[] = []
+): Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> {
+  const data: Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = []
   for (const [index, point] of series.data.entries()) {
     const candle = props.candles[index]
     if (candle === undefined) {
@@ -80,14 +80,15 @@ function applyAll(): void {
       close: candle.close,
     })),
   )
+  const chart = _chart
   for (const api of _lineApis) {
-    _chart.removeSeries(api)
+    chart.removeSeries(api)
   }
   _lineApis = []
   const lines = props.series.filter((entry) => entry.pane === 'main' && entry.type === 'line')
   for (const [index, entry] of lines.entries()) {
-    const api = _chart!.addSeries(LineSeries, {
-      color: entry.color ?? FALLBACK_COLORS[index % FALLBACK_COLORS.length]!,
+    const api = chart.addSeries(LineSeries, {
+      color: entry.color ?? FALLBACK_COLORS[index % FALLBACK_COLORS.length] ?? '#9a8ac6',
       lineWidth: 1,
       priceLineVisible: false,
       lastValueVisible: false,

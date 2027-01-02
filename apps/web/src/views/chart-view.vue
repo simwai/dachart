@@ -251,7 +251,7 @@ function testerCoverageOf(
 // produced tables.
 const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
   const testers: TesterPanelEntry[] = []
-  const applied: { key: string; name: string; result: PineRunResult }[] = []
+  const applied: Array<{ key: string; name: string; result: PineRunResult }> = []
   const paneIndexes = _isPhone.value ? [_activePane.value] : layout.panes.map((_, index) => index)
   for (const index of paneIndexes) {
     const pane = layout.panes[index]

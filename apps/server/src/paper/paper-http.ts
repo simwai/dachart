@@ -36,7 +36,7 @@ async function requireUserId(
   c: Context,
 ): Promise<Result<number, HttpProblem>> {
   const header = c.req.header('authorization')
-  if (header === undefined || !header.startsWith('Bearer ')) {
+  if (!header?.startsWith('Bearer ')) {
     return err(new HttpProblem(401, 'Missing Token', 'An Authorization bearer token is required.'))
   }
   const verified = await verifyAccessToken(deps.jwtSecret, header.slice('Bearer '.length))

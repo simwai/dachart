@@ -171,7 +171,7 @@ const {
 // height.
 const _showTabs = computed(() => _sections.value.length > 1)
 
-const _tabButtons = ref<(HTMLButtonElement | undefined)[]>([])
+const _tabButtons = ref<Array<HTMLButtonElement | undefined>>([])
 
 function bindTabButton(index: number, el: unknown): void {
   _tabButtons.value[index] =

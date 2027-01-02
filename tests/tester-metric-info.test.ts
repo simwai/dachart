@@ -22,7 +22,7 @@ describe('tester metric info coverage', () => {
       for (const key of infoKeys) {
         const text = locale.metricInfo[key as keyof typeof locale.metricInfo]
         expect(typeof text, key).toBe('string')
-        expect((text as string).trim().length, key).toBeGreaterThan(0)
+        expect(text.trim().length, key).toBeGreaterThan(0)
       }
       expect(locale.metricInfo.openLabel).toContain('{label}')
       expect(locale.metricInfo.close.trim().length).toBeGreaterThan(0)

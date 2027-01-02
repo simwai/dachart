@@ -16,7 +16,7 @@ function matern52(left: readonly number[], right: readonly number[], lengthScale
  * points can be numerically singular, and a failed factorisation
  * must degrade the surrogate, never fail the search. Returns
  * undefined when even the largest jitter cannot factor it. */
-function cholesky(matrix: readonly (readonly number[])[]): number[][] | undefined {
+function cholesky(matrix: ReadonlyArray<readonly number[]>): number[][] | undefined {
   const n = matrix.length
   for (const jitter of [1e-10, 1e-8, 1e-6, 1e-4]) {
     const factor: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0))
@@ -46,7 +46,10 @@ function cholesky(matrix: readonly (readonly number[])[]): number[][] | undefine
   return undefined
 }
 
-function solveWithFactor(factor: readonly (readonly number[])[], rhs: readonly number[]): number[] {
+function solveWithFactor(
+  factor: ReadonlyArray<readonly number[]>,
+  rhs: readonly number[],
+): number[] {
   const n = factor.length
   const forward: number[] = new Array<number>(n).fill(0)
   for (let i = 0; i < n; i += 1) {
@@ -77,7 +80,7 @@ function solveWithFactor(factor: readonly (readonly number[])[], rhs: readonly n
  * is the honest degradation, not a fabricated surface.
  */
 export function fitGaussianProcess(
-  points: readonly (readonly number[])[],
+  points: ReadonlyArray<readonly number[]>,
   values: readonly number[],
   lengthScale: number,
 ): WfoGpModel {

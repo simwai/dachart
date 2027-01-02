@@ -1,11 +1,22 @@
 import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type WfoDimension } from '@dachart/shared/wfo.js'
 import { type WfoPersistedTrial } from '@dachart/shared/wfo-persisted-trial.interface.js'
-import { type ParameterMapBin } from './parameter-map-bin.type'
-import { type ParameterMapCell } from './parameter-map-cell.type'
-import { type ParameterMapModel } from './parameter-map-model.type'
-import { type ScatterPoint } from './scatter-point.type'
-import { type TrialBatcher } from './trial-batcher.type'
+
+import { type ParameterMapBin } from './parameter-map-bin.interface.js'
+import { type ParameterMapCell } from './parameter-map-cell.interface.js'
+import { type ParameterMapModel } from './parameter-map-model.interface.js'
+import { type ScatterPoint } from './scatter-point.interface.js'
+import { type TrialBatcher } from './trial-batcher.interface.js'
+
+export { type ParameterMapBin } from './parameter-map-bin.interface.js'
+export { type ParameterMapCell } from './parameter-map-cell.interface.js'
+export { type ParameterMapModel } from './parameter-map-model.interface.js'
+export { type ScatterPoint } from './scatter-point.interface.js'
+export { type TrialBatcher } from './trial-batcher.interface.js'
+
+// Pure model for the parameter map: no DOM, no Vue, so the
+// aggregation rules (best per cell, never an average; untested
+// pairs stay empty) are unit-testable on their own.
 
 // A readable map caps the axis length; beyond it adjacent values
 // share a bin and the cell keeps the best trial inside the bin.

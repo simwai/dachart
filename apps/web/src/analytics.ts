@@ -217,7 +217,9 @@ function _flush(): void {
     }
     // A throwing tracker must never surface in the feature that fired
     // the event, so each send is wrapped and its failure dropped.
-    from(() => tracker.track(event.name, event.data))
+    from(() => {
+      tracker.track(event.name, event.data)
+    })
   }
 }
 

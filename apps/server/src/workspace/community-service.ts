@@ -354,7 +354,7 @@ export class CommunityService {
       (row) =>
         row.title.toLowerCase().includes(needle) ||
         row.description.toLowerCase().includes(needle) ||
-        (row.originalAuthor !== null && row.originalAuthor.toLowerCase().includes(needle)) ||
+        row.originalAuthor?.toLowerCase().includes(needle) ||
         (names.get(row.userId) ?? '').toLowerCase().includes(needle),
     )
     const summaries = await this._summaries(matched, callerId)
@@ -379,7 +379,7 @@ export class CommunityService {
    * publication and every author with at least one, so external
    * search engines can land on script and author pages directly. */
   async sitemapEntries(): Promise<{
-    readonly publications: readonly { readonly id: number; readonly updatedAt: string }[]
+    readonly publications: ReadonlyArray<{ readonly id: number; readonly updatedAt: string }>
     readonly authors: readonly number[]
   }> {
     const rows = await this._publications().find({

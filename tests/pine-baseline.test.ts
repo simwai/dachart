@@ -210,7 +210,7 @@ function compareRun(reference: SimResult, app: PineRunResult): number {
   }
   expect(app.drawingsTotal).toBe(reference.drawings.length)
   expect(app.trades.length).toBe(reference.trades.length)
-  const refPnl = (reference.trades as { pnl: number }[]).reduce((sum, t) => sum + t.pnl, 0)
+  const refPnl = (reference.trades as Array<{ pnl: number }>).reduce((sum, t) => sum + t.pnl, 0)
   const appPnl = app.trades.reduce((sum, t) => sum + t.pnl, 0)
   expect(Math.abs(appPnl - refPnl)).toBeLessThanOrEqual(1e-6)
   if (reference.summary) {

@@ -16,7 +16,7 @@ const stub = vi.hoisted(() => {
     // batches watchTrades hands out, one per call.
     hasWatchTrades?: boolean
     watchRows?: number[][]
-    tradeBatches?: Record<string, unknown>[][]
+    tradeBatches?: Array<Array<Record<string, unknown>>>
     // When set, fetchOHLCV serves exactly these rows instead of
     // the generated series (the streaming seed reads them).
     ohlcvRows?: number[][]
@@ -27,12 +27,12 @@ const stub = vi.hoisted(() => {
     pagedFundingFloorMs?: number
   }
   const behaviors = new Map<string, Behavior>()
-  const fundingCalls: {
+  const fundingCalls: Array<{
     id: string
     since: number | undefined
     limit: number | undefined
     pageNo: number | undefined
-  }[] = []
+  }> = []
   return { behaviors, fundingCalls }
 })
 
@@ -88,9 +88,9 @@ vi.mock('ccxt', () => {
     readonly id: string
     markets: Record<string, Record<string, unknown>> = {}
     has: Record<string, boolean> = {}
-    ohlcvCalls: { since: number | undefined; limit: number | undefined }[] = []
+    ohlcvCalls: Array<{ since: number | undefined; limit: number | undefined }> = []
 
-    private readonly _tradeBatches: Record<string, unknown>[][]
+    private readonly _tradeBatches: Array<Array<Record<string, unknown>>>
 
     constructor(id: string) {
       this.id = id
@@ -144,7 +144,7 @@ vi.mock('ccxt', () => {
       since?: number,
       limit?: number,
       params?: Record<string, unknown>,
-    ): Promise<{ timestamp: number; fundingRate: number }[]> {
+    ): Promise<Array<{ timestamp: number; fundingRate: number }>> {
       stub.fundingCalls.push({
         id: this.id,
         since,
@@ -171,7 +171,7 @@ vi.mock('ccxt', () => {
           .map((timestamp) => ({ timestamp, fundingRate: 0.0001 }))
       }
       const start = since ?? 0
-      const rows: { timestamp: number; fundingRate: number }[] = []
+      const rows: Array<{ timestamp: number; fundingRate: number }> = []
       const count = Math.min(limit ?? 100, 100)
       for (let i = 0; i < count; i += 1) {
         rows.push({ timestamp: start + i * 28_800_000, fundingRate: 0.0001 })
@@ -184,7 +184,7 @@ vi.mock('ccxt', () => {
       return behavior?.watchRows ?? []
     }
 
-    async watchTrades(): Promise<Record<string, unknown>[]> {
+    async watchTrades(): Promise<Array<Record<string, unknown>>> {
       return this._tradeBatches.shift() ?? []
     }
 

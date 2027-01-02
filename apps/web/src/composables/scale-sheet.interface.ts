@@ -6,15 +6,15 @@ import { type TimeFormatId } from '../utils/chart/time-format-id.type.js'
 import { type ScaleSettings } from '../components/scale-settings.type'
 
 export interface ScaleSheet {
-  readonly scaleModes: ComputedRef<readonly { id: ScaleSettings['mode']; label: string }[]>
+  readonly scaleModes: ComputedRef<ReadonlyArray<{ id: ScaleSettings['mode']; label: string }>>
   readonly scaleSettings: ComputedRef<ScaleSettings>
   readonly updateScale: (patch: Partial<ScaleSettings>) => void
   readonly scaleSheetOpen: Ref<boolean>
   readonly onOpenScaleSheet: () => void
-  readonly lastValueOptions: ComputedRef<readonly { id: LastValueMode; label: string }[]>
-  readonly highLowOptions: ComputedRef<readonly { id: HighLowMode; label: string }[]>
-  readonly dateFormatOptions: readonly { id: DateFormatId; label: string }[]
-  readonly timeFormatOptions: ComputedRef<readonly { id: TimeFormatId; label: string }[]>
+  readonly lastValueOptions: ComputedRef<ReadonlyArray<{ id: LastValueMode; label: string }>>
+  readonly highLowOptions: ComputedRef<ReadonlyArray<{ id: HighLowMode; label: string }>>
+  readonly dateFormatOptions: ReadonlyArray<{ id: DateFormatId; label: string }>
+  readonly timeFormatOptions: ComputedRef<ReadonlyArray<{ id: TimeFormatId; label: string }>>
   readonly onSheetSide: (event: Event) => void
   readonly onSheetLastValue: (event: Event) => void
   readonly onSheetHighLow: (event: Event) => void

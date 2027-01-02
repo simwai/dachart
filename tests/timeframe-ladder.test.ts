@@ -56,7 +56,7 @@ describe('the timeframe ladder (Items J + K)', () => {
     for (const source of ['bybit', 'yahoo'] as const) {
       const entries = timeframeMenuEntries(source)
       expect(entries.map((entry) => entry.timeframe)).toEqual(LADDER)
-      const index = (timeframe: string) =>
+      const index = (timeframe: string): number =>
         entries.findIndex((entry) => entry.timeframe === timeframe)
       expect(index('4h')).toBeLessThan(index('1d'))
       expect(index('4h')).toBeGreaterThan(index('1h'))

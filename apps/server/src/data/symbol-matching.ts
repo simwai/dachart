@@ -69,9 +69,19 @@ export function damerauLevenshtein(a: string, b: string): number {
   const matrix: number[][] = Array.from({ length: a.length + 2 }, () =>
     Array.from({ length: b.length + 2 }, () => 0),
   )
-  const cell = (row: number, col: number): number => matrix[row]![col]!
+  const cell = (row: number, col: number): number => {
+    const value = matrix[row]?.[col]
+    if (value === undefined) {
+      throw new Error(`damerauLevenshtein: cell ${row}/${col} read before it was set`)
+    }
+    return value
+  }
   const setCell = (row: number, col: number, value: number): void => {
-    matrix[row]![col] = value
+    const targetRow = matrix[row]
+    if (targetRow === undefined) {
+      throw new Error(`damerauLevenshtein: row ${row} written outside the matrix`)
+    }
+    targetRow[col] = value
   }
   setCell(0, 0, maxDistance)
   for (let i = 0; i <= a.length; i += 1) {
@@ -86,7 +96,7 @@ export function damerauLevenshtein(a: string, b: string): number {
   for (let i = 1; i <= a.length; i += 1) {
     let lastMatchCol = 0
     for (let j = 1; j <= b.length; j += 1) {
-      const lastRow = lastRowByChar.get(b[j - 1]!) ?? 0
+      const lastRow = lastRowByChar.get(b.charAt(j - 1)) ?? 0
       const lastCol = lastMatchCol
       let cost = 1
       if (a[i - 1] === b[j - 1]) {
@@ -104,7 +114,7 @@ export function damerauLevenshtein(a: string, b: string): number {
         ),
       )
     }
-    lastRowByChar.set(a[i - 1]!, i)
+    lastRowByChar.set(a.charAt(i - 1), i)
   }
   return cell(a.length + 1, b.length + 1)
 }

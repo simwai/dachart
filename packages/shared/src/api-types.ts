@@ -250,7 +250,9 @@ export function parseStreamClientMessage(value: unknown): StreamClientMessage | 
   return parsed.success ? parsed.data : undefined
 }
 
-export function listResponseSchema<T>(itemSchema: z.ZodType<T>) {
+export function listResponseSchema<T>(
+  itemSchema: z.ZodType<T>,
+): z.ZodType<{ data: T[]; nextCursor: string | null }> {
   return z.object({ data: z.array(itemSchema), nextCursor: z.string().nullable() })
 }
 

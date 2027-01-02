@@ -18,6 +18,7 @@
   "private": true,
   "scripts": {
     "build": "swc src -d dist --strip-leading-paths",
+    "lint": "eslint . --cache --cache-location ../../node_modules/.cache/eslint/shared.eslintcache",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "type": "module",

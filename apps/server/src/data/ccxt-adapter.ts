@@ -43,7 +43,7 @@ function lookupConstructor(
 }
 
 export function ccxtRestConstructor(exchangeId: string): ExchangeConstructor | undefined {
-  return lookupConstructor(ccxt as unknown as Record<string, unknown>, exchangeId)
+  return lookupConstructor(ccxt, exchangeId)
 }
 
 /**
@@ -64,7 +64,7 @@ export function undeclaredTimeframeError(
   if (declared === null || typeof declared !== 'object') {
     return undefined
   }
-  const keys = Object.keys(declared as Record<string, unknown>)
+  const keys = Object.keys(declared)
   if (keys.length === 0 || keys.includes(timeframe)) {
     return undefined
   }
@@ -74,7 +74,7 @@ export function undeclaredTimeframeError(
 }
 
 export function ccxtProConstructor(exchangeId: string): ExchangeConstructor | undefined {
-  return lookupConstructor(ccxt.pro as unknown as Record<string, unknown>, exchangeId)
+  return lookupConstructor(ccxt.pro, exchangeId)
 }
 
 const CALL_TIMEOUT_MS = 30_000
@@ -116,7 +116,7 @@ const BITGET_FUNDING_MAX_PAGES = 12
 
 const DEFAULT_CANDLE_LIMIT = 500
 
-type OhlcvRow = readonly (number | undefined)[]
+type OhlcvRow = ReadonlyArray<number | undefined>
 
 // One aggregated bar in progress for a trade-watched symbol: the
 // running OHLCV of the bar containing the newest folded trade, the
@@ -666,7 +666,7 @@ export class CcxtAdapter implements MarketDataAdapter {
       return state
     }
     const last = fetched.value[fetched.value.length - 1]
-    if (last === undefined || last[0] !== state.barStartMs) {
+    if (last?.[0] !== state.barStartMs) {
       return state
     }
     state.open = last[1] ?? 0

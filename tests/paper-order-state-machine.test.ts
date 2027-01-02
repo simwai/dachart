@@ -7,9 +7,9 @@ import {
 import type { OrderState } from '../apps/server/src/paper/order-state.type.js'
 
 function walk(
-  events: readonly (
+  events: ReadonlyArray<
     'submit' | 'accept' | 'reject' | 'fill_partial' | 'fill' | 'cancel' | 'expire'
-  )[],
+  >,
 ): OrderState {
   let state: OrderState = 'created'
   for (const event of events) {

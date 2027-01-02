@@ -94,9 +94,10 @@ function stubApi(failScriptPosts = 0): RecordedCall[] {
   let scriptAttempts = 0
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
-    const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined
+    const body: unknown =
+      typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined
     calls.push({ method, url, body })
-    const json = (status: number, value: unknown) =>
+    const json = (status: number, value: unknown): Response =>
       new Response(JSON.stringify(value), {
         status,
         headers: { 'content-type': 'application/json' },
@@ -143,7 +144,11 @@ afterEach(() => {
 
 describe('remapLayoutScriptIds', () => {
   it('rewrites study script ids through the import map', () => {
-    const state = guestWorkspace().layouts[0]!.state
+    const layout = guestWorkspace().layouts[0]
+    if (layout === undefined) {
+      throw new Error('fixture workspace has no layout')
+    }
+    const state = layout.state
     const remapped = remapLayoutScriptIds(state, { 'local-script-1': 'srv-script-1' })
     expect(remapped.panes[0]?.studies?.[0]?.scriptId).toBe('srv-script-1')
     expect(state.panes[0]?.studies?.[0]?.scriptId).toBe('local-script-1')

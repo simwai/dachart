@@ -322,7 +322,7 @@ describe('addIndicator', () => {
 
   it('rejects type, range and option violations', async () => {
     const layoutId = await createLayout(userA, 'Invalid overrides')
-    const cases: readonly Record<string, number | string | boolean>[] = [
+    const cases: ReadonlyArray<Record<string, number | string | boolean>> = [
       { input_0: 2.5 },
       { input_0: 51 },
       { input_1: 'fast' },

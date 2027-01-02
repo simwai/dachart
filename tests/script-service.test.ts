@@ -7,11 +7,12 @@ import { createDatabase, epochSecondsNow, migrateDatabase } from '../apps/server
 import { type Database } from '../apps/server/src/db/database.type.js'
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
 import { type PageRequest } from '../apps/server/src/workspace/page-request.interface.js'
+import { type ScriptRecord } from '../apps/server/src/workspace/script-record.interface.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
 
-async function scriptItems(userId: number) {
+async function scriptItems(userId: number): Promise<ScriptRecord[]> {
   return (await scripts.list(userId, FIRST_PAGE)).items
 }
 

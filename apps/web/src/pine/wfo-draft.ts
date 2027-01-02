@@ -84,8 +84,7 @@ export function restoreWfoDraft(
 export function wfoDraftValues(draft: WfoDimDraft): number[] {
   const restored = draft.restored
   if (
-    restored !== undefined &&
-    draft.min === restored.min &&
+    draft.min === restored?.min &&
     draft.max === restored.max &&
     draft.stepMode === restored.stepMode &&
     draft.step === restored.step

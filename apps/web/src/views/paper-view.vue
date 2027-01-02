@@ -114,7 +114,7 @@ function statusLabel(instance: PaperInstanceView): string {
 
 // A sparkline is a polyline over the booked equity points; with fewer
 // than two points there is no shape to show and the card stays clean.
-function sparklinePoints(curve: readonly { equity: number }[]): string | undefined {
+function sparklinePoints(curve: ReadonlyArray<{ equity: number }>): string | undefined {
   if (curve.length < 2) {
     return undefined
   }

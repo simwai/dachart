@@ -41,7 +41,7 @@ export function buildPaperCsv(input: PaperExportInput): string {
   lines.push('')
   lines.push(csvRow(['Summary']))
   lines.push(csvRow(['Metric', 'Value']))
-  const summary: [string, string][] = [
+  const summary: Array<[string, string]> = [
     ['Status', instance.status],
     ['Capital', formatNumber(instance.capital)],
     ['Cash', formatNumber(instance.cash)],
@@ -64,7 +64,7 @@ export function buildPaperCsv(input: PaperExportInput): string {
     lines.push(csvRow(['Effective properties', property.title, String(property.current)]))
   }
   const uncovered = input.funding.filter((line) => line.amount === null).length
-  const disclosure: [string, string][] = [
+  const disclosure: Array<[string, string]> = [
     ['Execution model', "Closed candles only; entries fill at the next bar's open"],
     ['Execution model', 'Exits are evaluated on bar closes (close-cross)'],
     [

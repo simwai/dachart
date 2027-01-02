@@ -92,7 +92,7 @@ function equityRatios(equity: readonly number[], timeframe: string | undefined):
 // span (365-day year): the growth figure inside Calmar, and the
 // tester's CAGR in its own right.
 function equityCagr(
-  equity: readonly { readonly timeMs: number; readonly equity: number }[],
+  equity: ReadonlyArray<{ readonly timeMs: number; readonly equity: number }>,
 ): number | undefined {
   if (equity.length < 2) {
     return undefined
@@ -113,7 +113,7 @@ function equityCagr(
 // the tester instead reports the score as unavailable, like every
 // other figure here that the data cannot carry.
 function equityCalmar(
-  equity: readonly { readonly timeMs: number; readonly equity: number }[],
+  equity: ReadonlyArray<{ readonly timeMs: number; readonly equity: number }>,
   drawdown: Drawdown | undefined,
 ): number | undefined {
   if (drawdown === undefined) {

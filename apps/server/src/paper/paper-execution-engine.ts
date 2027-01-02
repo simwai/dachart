@@ -42,10 +42,10 @@ export class PaperExecutionEngine {
 
   async execute(intents: readonly OrderIntent[]): Promise<Result<readonly Fill[], Error>> {
     const fillsByIntent = new Map<string, Fill>()
-    const pending: { intent: OrderIntent; order: PaperOrderRecord }[] = []
+    const pending: Array<{ intent: OrderIntent; order: PaperOrderRecord }> = []
     for (const intent of intents) {
       const existing = await this._orders.findOrder(intent.instanceId, intent.intentId)
-      if (existing !== undefined && existing.state === 'filled') {
+      if (existing?.state === 'filled') {
         // Idempotent re-delivery: the original fill stands, and the
         // adapter is never asked twice for the same intent.
         fillsByIntent.set(intent.intentId, {

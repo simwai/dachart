@@ -13,6 +13,7 @@ import {
   upsertGuestLayout,
 } from '../apps/web/src/guest/guest-workspace-helpers.js'
 import { type GuestWorkspace } from '../apps/web/src/guest/guest-workspace.interface.js'
+import { type LayoutView } from '../packages/shared/src/layout-view.interface.js'
 
 class FakeStorage {
   private _map = new Map<string, string>()
@@ -32,7 +33,7 @@ class FakeStorage {
 
 const storage = new FakeStorage()
 
-function layoutView(id: string, name: string) {
+function layoutView(id: string, name: string): LayoutView {
   return {
     id,
     name,

@@ -86,7 +86,7 @@ export class PineHostDataService {
 
     const chartIsStock = chart.source === undefined || chart.source === 'yahoo'
     const isChartSymbol = appSymbol === chart.symbolId
-    const attempts: readonly ('crypto' | 'stock')[] = isChartSymbol
+    const attempts: ReadonlyArray<'crypto' | 'stock'> = isChartSymbol
       ? [chartIsStock ? 'stock' : 'crypto']
       : looksLikeCryptoPair(appSymbol)
         ? ['crypto', 'stock']

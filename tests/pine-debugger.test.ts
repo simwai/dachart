@@ -129,7 +129,7 @@ function baselineValue(title: string, bar: number): number {
 }
 
 function haltVar(
-  variables: readonly { readonly name: string; readonly value: unknown }[],
+  variables: ReadonlyArray<{ readonly name: string; readonly value: unknown }>,
   name: string,
 ): unknown {
   return variables.find((variable) => variable.name === name)?.value

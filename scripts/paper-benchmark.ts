@@ -162,7 +162,7 @@ async function main(): Promise<void> {
 
     // Pure engine cost per group over the full warmup window.
     process.stderr.write('== engine run cost (full re-run, warm series)\n')
-    const engineRows: { script: string; timeframe: string; mean: number; p95: number }[] = []
+    const engineRows: Array<{ script: string; timeframe: string; mean: number; p95: number }> = []
     for (const script of SCRIPTS) {
       for (const timeframe of TIMEFRAMES) {
         const series = seriesByTimeframe.get(timeframe) as readonly Candle[]

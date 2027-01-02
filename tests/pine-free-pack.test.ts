@@ -224,7 +224,7 @@ describe('free pack strategies produce complete, deterministic tester runs', () 
 
   for (const script of strategies) {
     it(script.id, { timeout: 240_000 }, () => {
-      const run = () =>
+      const run = (): ReturnType<typeof runPineScript> =>
         runPineScript({
           protocolVersion: PINE_PROTOCOL_VERSION,
           source: script.source,

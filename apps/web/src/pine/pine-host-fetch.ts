@@ -104,7 +104,7 @@ async function fetchOne(
   }
   const appSymbol = appSymbolForRequest(entry.symbol)
   const limit = hostSeriesLimit(chartSpanMs, step)
-  const attempts: readonly ('crypto' | 'stock')[] = looksLikeCryptoPair(appSymbol)
+  const attempts: ReadonlyArray<'crypto' | 'stock'> = looksLikeCryptoPair(appSymbol)
     ? ['crypto', 'stock']
     : ['stock', 'crypto']
   for (const market of attempts) {

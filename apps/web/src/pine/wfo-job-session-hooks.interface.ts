@@ -15,7 +15,7 @@ import { type WfoApplyRequest } from './wfo-apply-request.interface'
  */
 export interface WfoJobSessionHooks {
   /** i18n lookup for the notes an execution leaves behind. */
-  translate(key: string, params?: Record<string, string | number>): string
+  translate: (key: string, params?: Record<string, string | number>) => string
   /** The claim label for a job this execution acquires itself. */
   claimLabel(job: WfoJobRecord): string
   /** A live apply of a scored winner, routed to the job's own

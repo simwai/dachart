@@ -29,7 +29,7 @@ interface InputGroup {
   readonly name: string | undefined
   /** Rows of the group: one input per row, except a run of inputs
    * sharing an `inline` name, which forms a single row. */
-  readonly rows: readonly (readonly PineInputView[])[]
+  readonly rows: ReadonlyArray<readonly PineInputView[]>
 }
 
 const _groups = computed<InputGroup[]>(() => {

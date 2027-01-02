@@ -4,7 +4,6 @@ import { type PineWorkerResponse } from '@dachart/shared/pine-worker-response.ty
 import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
-import { type WfoExecutor } from './wfo-executor.interface.js'
 import { type WfoPoolScope } from './wfo-pool-scope.interface.js'
 
 /**
@@ -126,7 +125,9 @@ export class WfoPool {
   scoped(scope: string): WfoPoolScope {
     return {
       run: (request: PineRunRequest) => this.run(request, scope),
-      cancel: () => this.cancelScope(scope),
+      cancel: () => {
+        this.cancelScope(scope)
+      },
     }
   }
 
@@ -245,9 +246,9 @@ export class WfoPool {
       // the plain copy, a dead worker) fails this run as a Result, so
       // the caller surfaces it like any other failed run instead of
       // dying as an unhandled throw inside the pump.
-      const posted = from(() =>
-        entry.worker.postMessage({ kind: 'run', id, request: queued.request }),
-      )
+      const posted = from(() => {
+        entry.worker.postMessage({ kind: 'run', id, request: queued.request })
+      })
       if (!posted.ok) {
         this._pending.delete(id)
         entry.busy = false

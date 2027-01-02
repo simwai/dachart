@@ -37,7 +37,7 @@ export function tablesSectionLabel(index: number, total: number): string {
  */
 export function buildPanelSections(
   hasTesters: boolean,
-  tables: readonly { readonly key: string; readonly name: string }[],
+  tables: ReadonlyArray<{ readonly key: string; readonly name: string }>,
 ): PanelSection[] {
   const sections: PanelSection[] = []
   if (hasTesters) {

@@ -20,5 +20,5 @@ export interface WfoLiveDetail {
    * winning-parameter labels. */
   readonly inputTitles: Readonly<Record<string, string>>
   /** The record-so-far's first fold score curve, when one exists. */
-  readonly curve: readonly (number | null)[]
+  readonly curve: ReadonlyArray<number | null>
 }

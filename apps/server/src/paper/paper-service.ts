@@ -968,7 +968,10 @@ export class PaperService implements PaperOrderStore {
     let totalEquity = 0
     let totalCapital = 0
     let runningCount = 0
-    const seriesByInstance: { capital: number; points: { timeMs: number; equity: number }[] }[] = []
+    const seriesByInstance: Array<{
+      capital: number
+      points: Array<{ timeMs: number; equity: number }>
+    }> = []
     for (const row of rows) {
       totalCapital += row.capital
       if (row.status === 'running' || row.status === 'stopping') {

@@ -54,7 +54,7 @@ beforeEach(() => {
   storage.clear()
   track.mockClear()
   for (const key of Object.keys(dataset)) {
-    delete dataset[key]
+    Reflect.deleteProperty(dataset, key)
   }
   vi.stubGlobal('window', {
     localStorage: storage,

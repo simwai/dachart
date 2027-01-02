@@ -10,7 +10,7 @@ const manifest = JSON.parse(
   display: string
   theme_color: string
   background_color: string
-  icons: { sizes: string; purpose?: string }[]
+  icons: Array<{ sizes: string; purpose?: string }>
 }
 const serviceWorker = readFileSync(
   new URL('../apps/web/public/service-worker.js', import.meta.url),

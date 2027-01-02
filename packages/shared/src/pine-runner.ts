@@ -278,7 +278,7 @@ function toTableView(drawing: Drawing): PineTableView | undefined {
   // the same data arrives as a plain object. Both carry "column,row"
   // keys, so the projection reads entries either way.
   const rawCells: unknown = drawing.props['cells']
-  const entries: readonly (readonly [string, unknown])[] =
+  const entries: ReadonlyArray<readonly [string, unknown]> =
     rawCells instanceof Map
       ? [...rawCells.entries()]
       : rawCells !== null && typeof rawCells === 'object'

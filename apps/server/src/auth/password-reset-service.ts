@@ -102,7 +102,7 @@ export class PasswordResetService {
   async confirmReset(token: string, newPassword: string): Promise<Result<void, HttpProblem>> {
     const tokens = this._tokens()
     const row = await tokens.findOne({ where: { tokenHash: hashSecretToken(token) } })
-    if (!row || row.usedAt !== null) {
+    if (row?.usedAt !== null) {
       return err(invalidResetProblem())
     }
     if (Number(row.expiresAt) <= Math.floor(Date.now() / 1000)) {

@@ -158,7 +158,7 @@ export function formatCountdown(remainingMs: number): string {
  * out-of-data indices clamp to the loaded bars.
  */
 export function visibleExtremes(
-  bars: readonly { readonly high: number; readonly low: number }[],
+  bars: ReadonlyArray<{ readonly high: number; readonly low: number }>,
   from: number,
   to: number,
 ): PriceExtremes | undefined {

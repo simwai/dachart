@@ -174,7 +174,7 @@ interface FoldEvaluation {
   readonly scored: readonly WfoScoredCandidate[]
   /** Best finite score after each evaluation, in evaluation
    * order (enumeration order for a grid). */
-  readonly curve: readonly (number | null)[]
+  readonly curve: ReadonlyArray<number | null>
   readonly exhaustive: boolean
   readonly aborted: boolean
   /** A pause request landed: the scored set is complete and
@@ -209,11 +209,11 @@ function candidateKey(candidate: WfoCandidate): string {
 function curveFromScored(
   scored: readonly WfoScoredCandidate[],
   enumerationOrder: boolean,
-): (number | null)[] {
+): Array<number | null> {
   const ordered = enumerationOrder
     ? [...scored].sort((a, b) => compareTuples(a.candidate.tuple, b.candidate.tuple))
     : scored
-  const curve: (number | null)[] = []
+  const curve: Array<number | null> = []
   let best: number | undefined
   for (const entry of ordered) {
     if (entry.score !== undefined && (best === undefined || entry.score > best)) {
@@ -270,7 +270,7 @@ async function evaluateFold(
   // path seeds its resumed entries explicitly below. Seeding here
   // as well would count every replayed entry twice.
   const scored: WfoScoredCandidate[] = []
-  const curve: (number | null)[] = []
+  const curve: Array<number | null> = []
   let best: number | undefined
   let bestClosedTrades: number | undefined
   const record = (entry: WfoScoredCandidate): void => {
@@ -982,11 +982,7 @@ export async function runSingleWindow(
     candidateExcluded(config.exclusions, varied),
   )
   let evaluation: FoldEvaluation
-  if (
-    resume !== undefined &&
-    resume.currentFoldStage === 'evaluated' &&
-    resume.currentFoldScored.length > 0
-  ) {
+  if (resume?.currentFoldStage === 'evaluated' && resume.currentFoldScored.length > 0) {
     evaluation = {
       scored: [...resume.currentFoldScored],
       curve: curveFromScored(resume.currentFoldScored, axes.search === 'grid'),

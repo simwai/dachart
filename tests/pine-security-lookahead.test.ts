@@ -48,7 +48,7 @@ function run(source: string): PineRunResult {
 }
 
 /** The plotted values of the run's only series; na reads as null. */
-function values(result: PineRunResult): (number | null)[] {
+function values(result: PineRunResult): Array<number | null> {
   const series = result.series.find((candidate) => candidate.title === 'sec')
   if (!series) throw new Error('the probe series is missing from the run result')
   return series.data.map((point) => (point === null ? null : point.value))

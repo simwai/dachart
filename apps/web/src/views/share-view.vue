@@ -49,7 +49,7 @@ const CANDLES_REFRESH_MS = 30_000
 
 const _view = ref<ShareView | undefined>(undefined)
 const _failed = ref(false)
-const _candles = ref<readonly (readonly Candle[])[]>([])
+const _candles = ref<ReadonlyArray<readonly Candle[]>>([])
 
 let _timer: ReturnType<typeof setInterval> | undefined
 
@@ -84,13 +84,13 @@ interface PaneModel {
   readonly barTimes: readonly number[]
   readonly plotCandles: readonly PineCandle[]
   readonly markers: readonly TradeMarker[]
-  readonly legends: readonly {
+  readonly legends: ReadonlyArray<{
     study: PublishedStudy
     values: readonly StudyLegendValue[]
     testerRangeLabel?: string
-  }[]
+  }>
   readonly panels: readonly PanelModel[]
-  readonly tableSets: readonly { study: PublishedStudy; tables: RenderStudy['tables'] }[]
+  readonly tableSets: ReadonlyArray<{ study: PublishedStudy; tables: RenderStudy['tables'] }>
 }
 
 function mainSeriesOf(render: RenderStudy): readonly PineSeriesView[] {

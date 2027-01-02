@@ -177,7 +177,7 @@ export class AuthService {
   async revokeSession(refreshToken: string): Promise<void> {
     const sessions = this._sessions()
     const row = await sessions.findOne({ where: { tokenHash: hashRefreshToken(refreshToken) } })
-    if (!row || row.revokedAt !== null) {
+    if (row?.revokedAt !== null) {
       return
     }
     const now = epochSecondsNow()

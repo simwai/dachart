@@ -118,7 +118,7 @@ async function start(): Promise<void> {
           target.symbolId,
           target.timeframe,
           2,
-          target.source as CandleSource,
+          target.source,
         )
         if (!history.ok) {
           return null

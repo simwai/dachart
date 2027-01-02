@@ -14,7 +14,6 @@ import {
   computeSternScoreByWindow,
 } from '../packages/shared/src/strategy-metrics-helpers.js'
 import { runSingleWindow } from '../apps/web/src/pine/wfo-runner.js'
-import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.interface.js'
 import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.interface.js'
 import { type WfoProgress } from '../apps/web/src/pine/wfo-progress.interface.js'
 import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.interface.js'
@@ -164,7 +163,7 @@ describe('source input overrides', () => {
     const progress: WfoProgress[] = []
     const outcome = await runSingleWindow(ctx, executor, (entry) => progress.push(entry), {
       cancelled: false,
-    } as WfoCancelFlag)
+    })
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) {
       return
@@ -312,7 +311,7 @@ describe('best-so-far tracking with an all-negative field', () => {
       emaContext({ ...emaBaseConfig, search: 'grid' }),
       new LosingExecutor(),
       () => {},
-      { cancelled: false } as WfoCancelFlag,
+      { cancelled: false },
     )
     expect(outcome.ok).toBe(true)
     if (!outcome.ok) {
@@ -346,7 +345,7 @@ describe('best-so-far tracking with an all-negative field', () => {
       }),
       new LosingExecutor(),
       (entry) => progress.push(entry),
-      { cancelled: false } as WfoCancelFlag,
+      { cancelled: false },
     )
     expect(outcome.ok).toBe(true)
     const trialProgress = progress.filter((entry) => entry.foldTrials !== undefined)

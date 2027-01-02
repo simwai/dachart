@@ -115,8 +115,8 @@ describe('windowed results', () => {
     const attached = withRunMetrics(request('1d'), resultWithTrades())
     expect(attached.metrics).toBeDefined()
     const windowed = filterResultToWindow(attached, {
-      startMs: CANDLES[1]?.time as number,
-      endMs: CANDLES[2]?.time as number,
+      startMs: CANDLES[1]?.time,
+      endMs: CANDLES[2]?.time,
       isFull: false,
     })
     expect(windowed.metrics).toBeUndefined()

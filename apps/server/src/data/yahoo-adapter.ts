@@ -520,7 +520,7 @@ function parseOwnership(
     // A row without a filer or a date cannot be placed honestly --
     // it names nobody and belongs to no point in time -- so it is
     // dropped here rather than rendered with invented neighbours.
-    if (entry === undefined || entry.filerName === undefined || entry.startDate === undefined) {
+    if (entry?.filerName === undefined || entry.startDate === undefined) {
       continue
     }
     transactions.push({
@@ -536,7 +536,7 @@ function parseOwnership(
   transactions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
   const holders: InstitutionalHolder[] = []
   for (const entry of summary.data.institutionOwnership?.ownershipList ?? []) {
-    if (entry === undefined || entry.organization === undefined || entry.reportDate === undefined) {
+    if (entry?.organization === undefined || entry.reportDate === undefined) {
       continue
     }
     holders.push({

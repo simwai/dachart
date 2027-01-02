@@ -37,7 +37,7 @@ describe('SRC through the app graphics layer', () => {
         volume: +volume,
       }
     })
-    const result = await runPineScript(
+    const result = runPineScript(
       {
         protocolVersion: 1,
         source,

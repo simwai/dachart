@@ -8,17 +8,19 @@ import { type LayoutState } from '../packages/shared/src/layout-state.interface.
 import { createDatabase, epochSecondsNow, migrateDatabase } from '../apps/server/src/db/client.js'
 import { type Database } from '../apps/server/src/db/database.type.js'
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
+import { type LayoutRecord } from '../apps/server/src/workspace/layout-record.interface.js'
 import { LayoutService } from '../apps/server/src/workspace/layout-service.js'
+import { type WatchlistItemRecord } from '../apps/server/src/workspace/watchlist-item-record.interface.js'
 import { type PageRequest } from '../apps/server/src/workspace/page-request.interface.js'
 import { WatchlistService } from '../apps/server/src/workspace/watchlist-service.js'
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
 
-async function layoutItems(userId: number) {
+async function layoutItems(userId: number): Promise<LayoutRecord[]> {
   return (await layouts.list(userId, FIRST_PAGE)).items
 }
 
-async function watchlistItems(userId: number) {
+async function watchlistItems(userId: number): Promise<WatchlistItemRecord[]> {
   return (await watchlist.list(userId, FIRST_PAGE)).items
 }
 

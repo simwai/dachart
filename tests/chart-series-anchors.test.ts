@@ -78,7 +78,7 @@ describe('PlotSeriesManager per-view candle alignment', () => {
     const result = manager.setSeries([viewA, viewB, labelB], candlesA, undefined, byView)
 
     const lineData = created.map(
-      (entry) => entry.data as readonly { time: number; value?: number }[],
+      (entry) => entry.data as ReadonlyArray<{ time: number; value?: number }>,
     )
     expect(lineData[0]?.map((point) => point.time)).toEqual([1000, 2000, 3000])
     expect(lineData[1]?.map((point) => point.time)).toEqual([500, 1500, 2500, 3500])

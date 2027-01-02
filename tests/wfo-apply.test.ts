@@ -277,7 +277,7 @@ describe('best-so-far tracking (apply on cancel)', () => {
     // panel runs it: a new best is written to the instance's
     // persisted inputs at the moment it is scored.
     let persisted: WfoScoredCandidate['candidate']['inputs'] | undefined
-    const applyLog: WfoScoredCandidate['candidate']['inputs'][] = []
+    const applyLog: Array<WfoScoredCandidate['candidate']['inputs']> = []
     const hooks: WfoRunHooks = {
       onCandidateScored: (_foldIndex, entry) => {
         const update = liveBestUpdate(best, entry)
@@ -387,7 +387,7 @@ describe('live apply during the run (Simon, 2026-12-31)', () => {
     let best: WfoScoredCandidate | undefined
     let persisted: WfoScoredCandidate['candidate']['inputs'] | undefined
     const scoredSoFar: WfoScoredCandidate[] = []
-    const snapshotsAtTrialStart: (typeof persisted)[] = []
+    const snapshotsAtTrialStart: Array<typeof persisted> = []
     const hooks: WfoRunHooks = {
       onTrialStart: () => {
         snapshotsAtTrialStart.push(persisted)
@@ -428,7 +428,7 @@ describe('live apply during the run (Simon, 2026-12-31)', () => {
   }, 120_000)
 
   it("a walk-forward run applies each fold's winner as that fold completes, before the next fold starts", async () => {
-    const events: { kind: 'trial' | 'winner'; foldIndex: number }[] = []
+    const events: Array<{ kind: 'trial' | 'winner'; foldIndex: number }> = []
     const winnerInputs = new Map<number, WfoScoredCandidate['candidate']['inputs']>()
     const hooks: WfoRunHooks = {
       onTrialStart: (foldIndex) => {

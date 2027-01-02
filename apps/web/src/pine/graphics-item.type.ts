@@ -48,7 +48,7 @@ export type GraphicsItem =
       // Zones' zones are linefills and nothing else — so the polygon
       // is a first-class item, not a by-product of the line pass.
       readonly kind: 'zoneFill'
-      readonly points: readonly { readonly time: number; readonly price: number }[]
+      readonly points: ReadonlyArray<{ readonly time: number; readonly price: number }>
       readonly color: string
       readonly extendRight: boolean
     }

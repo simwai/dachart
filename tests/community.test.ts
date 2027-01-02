@@ -5,6 +5,7 @@ import { type Database } from '../apps/server/src/db/database.type.js'
 import { CommunityService } from '../apps/server/src/workspace/community-service.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
+import { type PublicationRecord } from '../apps/server/src/workspace/publication-record.interface.js'
 
 const INDICATOR = 'study("Community Test")\nplot(close)'
 
@@ -38,7 +39,7 @@ async function publishOk(
   scriptId: number,
   title: string,
   symbols: readonly string[] = ['BINANCE:BTCUSDT'],
-) {
+): Promise<PublicationRecord> {
   const result = await community.publish(userId, {
     scriptId,
     title,

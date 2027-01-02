@@ -34,7 +34,7 @@ import { type SaveState } from './save-state.type.js'
 
 export const SAVE_DEBOUNCE_MS = 700
 
-const RESOLVED_SCALE_KEYS: readonly (keyof ResolvedScaleSettings)[] = [
+const RESOLVED_SCALE_KEYS: ReadonlyArray<keyof ResolvedScaleSettings> = [
   'mode',
   'auto',
   'inverted',
@@ -67,7 +67,7 @@ function _listEquals(
   if (a === b) {
     return true
   }
-  if (a === undefined || b === undefined || a.length !== b.length) {
+  if (a === undefined || a.length !== b?.length) {
     return false
   }
   return a.every((item, index) => item === b[index])

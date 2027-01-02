@@ -3,7 +3,12 @@ import { isReactive, reactive } from 'vue'
 
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
 import { type PineRunRequest } from '../packages/shared/src/pine-run-request.interface.js'
-import { plainWfoRequest, resetSharedWfoPool, sharedWfoPool, WfoPool } from '../apps/web/src/pine/wfo-pool.js'
+import {
+  plainWfoRequest,
+  resetSharedWfoPool,
+  sharedWfoPool,
+  WfoPool,
+} from '../apps/web/src/pine/wfo-pool.js'
 import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 
 function requestWithReactiveCandles(): PineRunRequest {
@@ -97,7 +102,9 @@ describe('WfoPool termination', () => {
       const outcome = await Promise.race([
         late.then((result) => ({ settled: true as const, result })),
         new Promise<{ settled: false }>((resolve) =>
-          setTimeout(() => resolve({ settled: false }), 250),
+          setTimeout(() => {
+            resolve({ settled: false })
+          }, 250),
         ),
       ])
       expect(outcome.settled).toBe(true)
@@ -118,9 +125,9 @@ class ManualWorker {
 
   terminated = false
 
-  readonly posted: { kind: string; id: number }[] = []
+  readonly posted: Array<{ kind: string; id: number }> = []
 
-  private readonly _listeners = new Map<string, ((event: { data: unknown }) => void)[]>()
+  private readonly _listeners = new Map<string, Array<(event: { data: unknown }) => void>>()
 
   constructor() {
     ManualWorker.instances.push(this)

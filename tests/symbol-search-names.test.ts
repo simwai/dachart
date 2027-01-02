@@ -47,7 +47,12 @@ class FakeNameAdapter implements MarketDataAdapter {
   }
 }
 
-function pair(source: CandleSource, symbolId: string, base: string, kind: 'Spot' | 'Perpetual') {
+function pair(
+  source: CandleSource,
+  symbolId: string,
+  base: string,
+  kind: 'Spot' | 'Perpetual',
+): { symbolId: string; source: CandleSource; label: string } {
   return { symbolId, source, label: `${base} / USDT · ${kind}` }
 }
 

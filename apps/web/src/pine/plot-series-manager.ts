@@ -46,6 +46,7 @@ function markerShape(style: string | undefined): SeriesMarker<Time>['shape'] {
     case 'diamond':
     case 'label':
       return 'square'
+    case undefined:
     default:
       return 'circle'
   }
@@ -59,6 +60,7 @@ function markerPosition(location: string | undefined): 'aboveBar' | 'belowBar' |
     case 'belowbar':
     case 'bottom':
       return 'belowBar'
+    case undefined:
     default:
       return 'inBar'
   }
@@ -98,6 +100,7 @@ function markerLabelFor(
       return { ...base, placement: 'top' as const }
     case 'bottom':
       return { ...base, placement: 'bottom' as const }
+    case undefined:
     default:
       if ('value' in point) {
         return { ...base, price: point.value, placement: 'at' as const }
@@ -149,7 +152,8 @@ export class PlotSeriesManager {
   private readonly _hostSeries: () => ISeriesApi<'Candlestick'> | undefined
   private readonly _customAxisChips: boolean
   private _series: SeriesApi[] = []
-  private _assigned: { api: SeriesApi; assignment: SeriesScaleAssignment; scaleId: string }[] = []
+  private _assigned: Array<{ api: SeriesApi; assignment: SeriesScaleAssignment; scaleId: string }> =
+    []
   private _markers: ISeriesMarkersPluginApi<Time> | undefined
   private _anchorSeries: ISeriesApi<'Line'> | undefined
 
@@ -181,7 +185,7 @@ export class PlotSeriesManager {
   ): PlotSeriesResult {
     this._clear()
     const barColors = new Map<number, string>()
-    const markers: SeriesMarker<Time>[] = []
+    const markers: Array<SeriesMarker<Time>> = []
     const markerLabels: GraphicsItem[] = []
     const scaleIds = new Set<string>()
     const axisChips: AxisChipDatum[] = []

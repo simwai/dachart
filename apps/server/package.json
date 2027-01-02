@@ -32,6 +32,7 @@
     "db:migrate": "node --import @swc-node/register/esm-register ./node_modules/typeorm/cli.js -d src/db/data-source.ts migration:run",
     "db:migrations:show": "node --import @swc-node/register/esm-register ./node_modules/typeorm/cli.js -d src/db/data-source.ts migration:show",
     "dev": "node --watch --import @swc-node/register/esm-register src/main.ts",
+    "lint": "eslint . --cache --cache-location ../../node_modules/.cache/eslint/server.eslintcache",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "seed:community": "node --import @swc-node/register/esm-register scripts/seed-community.ts"
   },

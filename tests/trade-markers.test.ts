@@ -218,15 +218,18 @@ describe('buildTradeMarkers', () => {
       return bar((index + 1) * 1_000, close + 4, close - 4, close)
     })
     const lastBar = ramp[ramp.length - 1]
+    if (lastBar === undefined) {
+      throw new Error('ramp fixture is empty')
+    }
     const sma200 = ramp.slice(-200).reduce((sum, candle) => sum + candle.close, 0) / 200
-    expect(lastBar!.low - sma200).toBeGreaterThan(500)
+    expect(lastBar.low - sma200).toBeGreaterThan(500)
     const [entry] = buildTradeMarkers(
-      result([trade({ entryTimeMs: lastBar!.time, exitTimeMs: lastBar!.time })]),
+      result([trade({ entryTimeMs: lastBar.time, exitTimeMs: lastBar.time })]),
       { candles: ramp },
     )
     expect(entry).toMatchObject({
-      timeMs: lastBar!.time,
-      anchorPrice: lastBar!.low,
+      timeMs: lastBar.time,
+      anchorPrice: lastBar.low,
       placement: 'below',
       shape: 'arrowUp',
     })

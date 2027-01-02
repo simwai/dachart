@@ -16,7 +16,7 @@ import { type WfoFitAdjustment } from './wfo-fit-adjustment.interface.js'
  * first binds to that instance; the session factory stores the
  * values as the session's draft refs.
  */
-export type WfoJobSessionDraft = {
+export interface WfoJobSessionDraft {
   readonly cadence: WfoCadence
   readonly minTrainMonths: number
   readonly score: WfoScoreKind

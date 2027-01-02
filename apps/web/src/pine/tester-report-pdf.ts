@@ -435,7 +435,7 @@ class PageBuilder {
     )
   }
 
-  path(points: readonly (readonly [number, number])[], width: number, color: Rgb): void {
+  path(points: ReadonlyArray<readonly [number, number]>, width: number, color: Rgb): void {
     if (points.length < 2) {
       return
     }
@@ -450,7 +450,7 @@ class PageBuilder {
     this.ops.push(`${op} S`)
   }
 
-  filledPath(points: readonly (readonly [number, number])[], color: Rgb): void {
+  filledPath(points: ReadonlyArray<readonly [number, number]>, color: Rgb): void {
     if (points.length < 2) {
       return
     }
@@ -559,7 +559,7 @@ class ReportLayout {
       top + 25,
       { font: FONT_BOLD, size: 16 },
     )
-    const meta: readonly (readonly [string, string])[] = [
+    const meta: ReadonlyArray<readonly [string, string]> = [
       [t('results.export.symbol'), this.context.symbolId ?? notSupplied],
       [t('results.export.source'), this.context.source ?? notSupplied],
       [t('results.export.timeframe'), this.context.timeframe ?? notSupplied],
@@ -586,7 +586,7 @@ class ReportLayout {
     const rows = new Map(
       testerSummaryRows(metrics, this.context).map((row) => [row.label, row.value]),
     )
-    const cells: readonly (readonly [string, string, Rgb])[] = [
+    const cells: ReadonlyArray<readonly [string, string, Rgb]> = [
       [
         t('results.export.summaryLabels.netProfit'),
         rows.get(t('results.export.summaryLabels.netProfit')) ?? '',
@@ -812,7 +812,7 @@ class ReportLayout {
         this.page.rect(MARGIN, this.cursor, CONTENT_WIDTH, rowHeight, ZEBRA)
       }
       const funding = this.context.fundingByTrade?.[index]
-      const cells: readonly (readonly [string, 'left' | 'right', Rgb])[] = [
+      const cells: ReadonlyArray<readonly [string, 'left' | 'right', Rgb]> = [
         [formatIsoMinute(trade.entryTimeMs), 'left', INK],
         [formatIsoMinute(trade.exitTimeMs), 'left', INK],
         [trade.direction === 'long' ? 'Long' : 'Short', 'left', INK],
@@ -938,6 +938,7 @@ export function buildTesterReportPdf(
   let nextId = 6
   const pageIds: number[] = []
   const contentIds: number[] = []
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- page counter: ids are allocated per page here; the pages themselves are read in the entries() loop below
   for (let page = 0; page < layout.pages.length; page += 1) {
     pageIds.push(nextId)
     nextId += 1

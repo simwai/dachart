@@ -79,7 +79,11 @@ describe('guest stores', () => {
     const second = useWatchlistStore()
     await second.load(undefined)
     expect(second.items).toHaveLength(1)
-    await second.remove(undefined, second.items[0]!.id)
+    const firstItem = second.items[0]
+    if (firstItem === undefined) {
+      throw new Error('watchlist reload lost its item')
+    }
+    await second.remove(undefined, firstItem.id)
     expect(second.items).toHaveLength(0)
   })
 

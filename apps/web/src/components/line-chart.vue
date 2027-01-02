@@ -34,7 +34,7 @@ const FALLBACK_COLORS: readonly string[] = ['#9a8ac6', '#5ca89d', '#c58b93', '#7
 const container = ref<HTMLDivElement | undefined>(undefined)
 const settings = useSettingsStore()
 let _chart: IChartApi | undefined
-let _seriesApis: ISeriesApi<'Line'>[] = []
+let _seriesApis: Array<ISeriesApi<'Line'>> = []
 let _resizeObserver: ResizeObserver | undefined
 
 function applyAll(): void {
@@ -57,7 +57,7 @@ function applyAll(): void {
       title: entry.name,
     })
     // A null point is whitespace, not a zero: the gap stays a gap.
-    const data: (LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>)[] = entry.points.map(
+    const data: Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = entry.points.map(
       (point) => {
         const time = Math.floor(point.timeMs / 1000) as UTCTimestamp
         return point.value === null ? { time } : { time, value: point.value }

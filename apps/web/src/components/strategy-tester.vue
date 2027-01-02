@@ -808,19 +808,21 @@ const _hasProperties = computed(
   () => props.result.meta?.kind === 'strategy' && _propertyViews.value.length > 0,
 )
 
-const _propGroups = computed<readonly { id: string; views: readonly PinePropertyView[] }[]>(() => {
-  const groups: { id: string; views: PinePropertyView[] }[] = []
-  for (const view of _propertyViews.value) {
-    const id = view.group ?? ''
-    const group = groups.find((candidate) => candidate.id === id)
-    if (group) {
-      group.views.push(view)
-    } else {
-      groups.push({ id, views: [view] })
+const _propGroups = computed<ReadonlyArray<{ id: string; views: readonly PinePropertyView[] }>>(
+  () => {
+    const groups: Array<{ id: string; views: PinePropertyView[] }> = []
+    for (const view of _propertyViews.value) {
+      const id = view.group ?? ''
+      const group = groups.find((candidate) => candidate.id === id)
+      if (group) {
+        group.views.push(view)
+      } else {
+        groups.push({ id, views: [view] })
+      }
     }
-  }
-  return groups
-})
+    return groups
+  },
+)
 
 function openProperties(event: MouseEvent): void {
   _propertiesOpener.value =

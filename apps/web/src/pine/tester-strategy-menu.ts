@@ -22,7 +22,7 @@ export function buildTesterStrategyMenu(
     items: options.map((option) => ({
       key: option.key,
       name: option.name,
-      isActive: active !== undefined && option.key === active.key,
+      isActive: option.key === active?.key,
     })),
     active,
     showMenu: options.length >= 1,

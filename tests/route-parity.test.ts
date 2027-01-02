@@ -181,7 +181,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await new Promise<void>((resolve) => {
-    server.close(() => resolve())
+    server.close(() => {
+      resolve()
+    })
   })
 })
 
@@ -317,7 +319,7 @@ describe('route wire parity battery', () => {
   it('18 the layouts list now holds the created layout', async () => {
     const result = await call('GET', '/api/v1/layouts', { token: accessToken })
     expect(result.status).toBe(200)
-    const data = (result.body as { data: { id: string }[] }).data
+    const data = (result.body as { data: Array<{ id: string }> }).data
     expect(data.map((entry) => entry.id)).toEqual([layoutId])
   })
 
@@ -378,7 +380,7 @@ describe('route wire parity battery', () => {
       token: accessToken,
     })
     expect(result.status).toBe(200)
-    const data = (result.body as { data: { id: string }[] }).data
+    const data = (result.body as { data: Array<{ id: string }> }).data
     expect(data.map((entry) => entry.id)).toEqual([shareId])
   })
 

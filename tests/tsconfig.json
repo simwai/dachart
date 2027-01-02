@@ -1,5 +1,15 @@
 {
-  "compilerOptions": { "emitDecoratorMetadata": true, "experimentalDecorators": true },
+  "compilerOptions": {
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "incremental": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "paths": { "@dachart/shared/*": ["../packages/shared/src/*"] },
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/tests.tsbuildinfo",
+    "types": ["node"]
+  },
   "extends": "../tsconfig.base.json",
   "include": ["**/*.ts"]
 }

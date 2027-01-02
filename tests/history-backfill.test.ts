@@ -407,7 +407,9 @@ describe('market store series load states', () => {
       status,
       headers: { 'content-type': 'application/json' },
     })
-  const seriesBody = (candles: readonly unknown[]) => ({
+  const seriesBody = (
+    candles: readonly unknown[],
+  ): { symbolId: string; timeframe: string; candles: readonly unknown[] } => ({
     symbolId: 'BTCUSDT',
     timeframe: '1h',
     candles,

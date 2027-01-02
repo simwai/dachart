@@ -43,7 +43,7 @@ interface Fixture {
   readonly check: (result: PineRunResult) => void
 }
 
-function seriesValues(result: PineRunResult, title: string): (number | null)[] {
+function seriesValues(result: PineRunResult, title: string): Array<number | null> {
   const series = result.series.find((candidate) => candidate.title === title)
   if (!series) throw new Error(`series "${title}" missing from the run result`)
   return series.data.map((point) => (point === null ? null : (point.value ?? null)))

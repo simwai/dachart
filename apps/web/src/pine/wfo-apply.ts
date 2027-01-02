@@ -52,7 +52,7 @@ export function betterScoredCandidate(
   if (entry.score === undefined) {
     return current
   }
-  if (current === undefined || current.score === undefined || entry.score > current.score) {
+  if (current?.score === undefined || entry.score > current.score) {
     return entry
   }
   return current

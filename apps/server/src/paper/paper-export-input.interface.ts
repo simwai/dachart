@@ -12,11 +12,11 @@ import type { PaperFundingView, PaperInstanceView, PaperTradeView } from '@dacha
  */
 export interface PaperExportInput {
   readonly instance: PaperInstanceView
-  readonly effectiveProperties: readonly {
+  readonly effectiveProperties: ReadonlyArray<{
     readonly key: string
     readonly title: string
     readonly current: number | string | boolean
-  }[]
+  }>
   readonly trades: readonly PaperTradeView[]
   readonly funding: readonly PaperFundingView[]
   readonly exportedAt: Date

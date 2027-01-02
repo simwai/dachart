@@ -9,7 +9,6 @@ import { FundingStore } from '../apps/server/src/data/funding-store.js'
 import type { ServerConfig } from '../apps/server/src/server-config.interface.js'
 import { type FundingRatePoint } from '../packages/shared/src/api-types.js'
 import { FUNDING_SOURCES } from '../packages/shared/src/candle-helpers.js'
-import type { CandleSource } from '../packages/shared/src/candle-source.type.js'
 
 function testConfig(): ServerConfig {
   return {
@@ -95,7 +94,7 @@ describe('FundingStore source isolation', () => {
     await migrateDatabase(db)
     const store = new FundingStore(db, { bybit: fakeSource([]) })
 
-    const result = await store.history('BTC/USD:USD', 0, 100, 'bitfinex' as CandleSource)
+    const result = await store.history('BTC/USD:USD', 0, 100, 'bitfinex')
 
     expect(result.ok).toBe(false)
   })

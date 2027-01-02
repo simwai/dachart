@@ -58,11 +58,11 @@ export function buildTableGrid(table: PineTableView): TableGridSlot[][] {
  * of table-free scripts leaves the panel exactly as it was.
  */
 export function collectTableTabs(
-  applied: readonly {
+  applied: ReadonlyArray<{
     readonly key: string
     readonly name: string
     readonly result: PineRunResult
-  }[],
+  }>,
 ): TableTabEntry[] {
   const tabs: TableTabEntry[] = []
   for (const entry of applied) {

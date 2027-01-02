@@ -150,7 +150,7 @@ async function driveTo(evaluator: PaperEvaluator, endBarIndex: number): Promise<
   await evaluator.evaluateOnce(FIRST_BAR_MS + (endBarIndex + 1) * STEP_MS)
 }
 
-function testerRun() {
+function testerRun(): ReturnType<typeof runPineScript> {
   return runPineScript({
     protocolVersion: PINE_PROTOCOL_VERSION,
     source: STRATEGY_SOURCE,

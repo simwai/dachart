@@ -70,7 +70,7 @@ export class ApiTokenService {
   /** The owning user's id, or undefined when the token is unknown or revoked. */
   async authenticate(token: string): Promise<number | undefined> {
     const row = await this._tokens().findOne({ where: { tokenHash: hashApiToken(token) } })
-    if (!row || row.revokedAt !== null) {
+    if (row?.revokedAt !== null) {
       return undefined
     }
     const nowSeconds = Math.floor(Date.now() / 1000)

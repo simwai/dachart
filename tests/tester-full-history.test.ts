@@ -204,11 +204,11 @@ function expectIdentical(actual: FullHistoryResult, expected: FullHistoryResult)
 }
 
 describe('fetchFullHistory batching identity (kazewawa fix, 2027-01-01)', () => {
-  const scenarios: readonly {
+  const scenarios: ReadonlyArray<{
     readonly name: string
     readonly series: readonly Candle[]
     readonly options: FullHistoryOptions
-  }[] = [
+  }> = [
     {
       name: 'contiguous series, deep target',
       series: makeSeries(6_500),
@@ -356,8 +356,11 @@ describe('tester determinism across preload depths (Item I)', () => {
     expect(a?.full.candles).toEqual(b?.full.candles)
     expect(a?.result.trades.length).toBeGreaterThan(0)
     expect(b?.result.trades).toEqual(a?.result.trades)
-    const metricsA = computeStrategyMetrics(a!.result, { timeframe: '1h' })
-    const metricsB = computeStrategyMetrics(b!.result, { timeframe: '1h' })
+    if (a === undefined || b === undefined) {
+      throw new Error('expected two recorded runs')
+    }
+    const metricsA = computeStrategyMetrics(a.result, { timeframe: '1h' })
+    const metricsB = computeStrategyMetrics(b.result, { timeframe: '1h' })
     expect(metricsB).toEqual(metricsA)
 
     // And the preload-only run the old tester effectively measured

@@ -22,7 +22,7 @@ function sideIsLocked(state: RiskBookState, side: 'long' | 'short', lockLosses: 
   let newestSideIndex = -1
   for (let index = results.length - 1; index >= 0; index -= 1) {
     const result = results[index]
-    if (result === undefined || result.direction !== side) {
+    if (result?.direction !== side) {
       continue
     }
     if (newestSideIndex < 0) {

@@ -607,7 +607,7 @@ describe('FundingStore against fake funding sources', () => {
     async fetchFundingHistory(
       _symbolId: string,
       sinceMs: number,
-    ): Promise<Result<readonly { timeMs: number; rate: number }[], Error>> {
+    ): Promise<Result<ReadonlyArray<{ timeMs: number; rate: number }>, Error>> {
       this.fetchCount += 1
       return ok([
         { timeMs: sinceMs, rate: 0.0001 },

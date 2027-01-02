@@ -170,7 +170,7 @@ function recordingContext(painted: PaintedPart[]): CanvasRenderingContext2D {
     },
     fillText: () => {},
   }
-  return ctx as unknown as CanvasRenderingContext2D
+  return ctx
 }
 
 function drawMarkers(items: readonly GraphicsItem[]): PaintedPart[] {
@@ -194,7 +194,7 @@ function drawMarkers(items: readonly GraphicsItem[]): PaintedPart[] {
     chart: chart as unknown as IChartApi,
     series: series as unknown as ISeriesApi<'Candlestick'>,
     requestUpdate: () => {},
-  } as SeriesAttachedParameter<Time>)
+  } as SeriesAttachedParameter)
   const view = primitive.paneViews()[0]
   view?.renderer().draw({
     useMediaCoordinateSpace: (

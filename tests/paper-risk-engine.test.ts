@@ -81,8 +81,14 @@ describe('RiskEngine — notional cap', () => {
 
 describe('RiskEngine — streak lock (pooled per side, house standard)', () => {
   const rules: PaperRiskRules = { ...NO_RULES, streakLockLosses: 3 }
-  const loss = (direction: 'long' | 'short') => ({ direction, pnl: -10 })
-  const win = (direction: 'long' | 'short') => ({ direction, pnl: 25 })
+  const loss = (direction: 'long' | 'short'): { direction: 'long' | 'short'; pnl: number } => ({
+    direction,
+    pnl: -10,
+  })
+  const win = (direction: 'long' | 'short'): { direction: 'long' | 'short'; pnl: number } => ({
+    direction,
+    pnl: 25,
+  })
 
   it('blocks the side after N consecutive losses on it', () => {
     const book = state({ closedResults: [loss('long'), loss('long'), loss('long')] })

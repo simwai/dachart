@@ -44,7 +44,7 @@ export function syncVisibleTimeRange(
  */
 export function isNearHistoryEdge(
   range: VisibleTimeRange,
-  candles: readonly { readonly timeMs: number }[],
+  candles: ReadonlyArray<{ readonly timeMs: number }>,
   edgeBars: number,
 ): boolean {
   const first = candles[0]

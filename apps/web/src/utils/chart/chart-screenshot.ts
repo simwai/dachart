@@ -20,7 +20,7 @@ import { type BrandMarkLayout } from './brand-mark-layout.interface.js'
 export function stackScreenshotGeometry(sizes: readonly CanvasSize[]): StackGeometry {
   let width = 0
   let height = 0
-  const offsets: { x: number; y: number }[] = []
+  const offsets: Array<{ x: number; y: number }> = []
   for (const size of sizes) {
     offsets.push({ x: 0, y: height })
     width = Math.max(width, size.width)

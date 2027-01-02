@@ -99,11 +99,7 @@ export function createPineSessionRunner(): PineSessionRunner {
     run(request: PineRunRequest): PineRunResult {
       const startedAt = Date.now()
       const key = sessionKey(request)
-      if (
-        cached !== undefined &&
-        cached.key === key &&
-        sameCandles(cached.candles, request.candles)
-      ) {
+      if (cached?.key === key && sameCandles(cached.candles, request.candles)) {
         return executePineRun(cached.prepared, request, startedAt, true)
       }
       const prepared = preparePineRun(request)

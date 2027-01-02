@@ -5,5 +5,5 @@ export interface DataSourceCredentialFieldView {
   readonly key: string
   readonly label: string
   readonly kind: 'secret' | 'select'
-  readonly options: readonly { readonly id: string; readonly label: string }[]
+  readonly options: ReadonlyArray<{ readonly id: string; readonly label: string }>
 }

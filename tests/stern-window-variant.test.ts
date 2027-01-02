@@ -41,7 +41,7 @@ function curveFromDailyReturns(returns: readonly number[]): PineEquityPoint[] {
  * the trade figures are equity returns, as a curve carries them. */
 function dailyReturnsForTrades(
   windowDays: number,
-  exits: readonly { day: number; ret: number }[],
+  exits: ReadonlyArray<{ day: number; ret: number }>,
 ): number[] {
   const daily = Array.from({ length: windowDays }, () => 0)
   for (const exit of exits) {
@@ -101,11 +101,7 @@ describe('computeSternScoreByWindow', () => {
     // whole window, so the span basis and the window basis read
     // the same stream over the same year fraction.
     const bTrades = Array.from({ length: 360 }, (_, k) =>
-      datedTrade(
-        k % 2 === 0 ? 70 : -50,
-        START + k * DAY_MS,
-        START + k * DAY_MS + HOUR_MS,
-      ),
+      datedTrade(k % 2 === 0 ? 70 : -50, START + k * DAY_MS, START + k * DAY_MS + HOUR_MS),
     )
     // The date arm reads pnls on fixed capital, the window arm
     // compounds on the curve; at these sizes the two bases track

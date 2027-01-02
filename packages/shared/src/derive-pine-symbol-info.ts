@@ -133,5 +133,5 @@ export function mergedPineSymbolInfo(
       merged[key] = value
     }
   }
-  return merged as PineSymbolInfo
+  return merged
 }

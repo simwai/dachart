@@ -46,8 +46,8 @@ import { WatchlistService } from '../apps/server/src/workspace/watchlist-service
 // The yahoo client is constructed at module load inside the adapter, so
 // the stub has to replace the library module itself, before the import.
 const yahooStub = vi.hoisted(() => ({
-  quoteSummaryPayload: {} as Record<string, unknown>,
-  quotePayload: {} as Record<string, unknown>,
+  quoteSummaryPayload: {},
+  quotePayload: {},
 }))
 
 vi.mock('yahoo-finance2', () => ({

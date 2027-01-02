@@ -47,27 +47,27 @@ export function useScaleSheet(options: {
     scaleSheetOpen.value = true
   }
 
-  const lastValueOptions = computed<readonly { id: LastValueMode; label: string }[]>(() => [
+  const lastValueOptions = computed<ReadonlyArray<{ id: LastValueMode; label: string }>>(() => [
     { id: 'value-line', label: t('chart.scaleSheet.valueLine') },
     { id: 'value', label: t('chart.scaleSheet.valueOnly') },
     { id: 'line', label: t('chart.scaleSheet.lineOnly') },
     { id: 'hidden', label: t('chart.scaleSheet.hidden') },
   ])
 
-  const highLowOptions = computed<readonly { id: HighLowMode; label: string }[]>(() => [
+  const highLowOptions = computed<ReadonlyArray<{ id: HighLowMode; label: string }>>(() => [
     { id: 'hidden', label: t('chart.scaleSheet.hidden') },
     { id: 'line', label: t('chart.scaleSheet.line') },
     { id: 'value-line', label: t('chart.scaleSheet.valueLine') },
   ])
 
-  const dateFormatOptions: readonly { id: DateFormatId; label: string }[] = [
+  const dateFormatOptions: ReadonlyArray<{ id: DateFormatId; label: string }> = [
     { id: 'weekday-slash', label: 'Mon 29/09/1997' },
     { id: 'text', label: '29 Sep 1997' },
     { id: 'iso', label: '1997-09-29' },
     { id: 'dot', label: '29.09.1997' },
   ]
 
-  const timeFormatOptions = computed<readonly { id: TimeFormatId; label: string }[]>(() => [
+  const timeFormatOptions = computed<ReadonlyArray<{ id: TimeFormatId; label: string }>>(() => [
     { id: '24h', label: t('chart.scaleSheet.hour24') },
     { id: '12h', label: t('chart.scaleSheet.hour12') },
   ])

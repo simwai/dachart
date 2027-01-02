@@ -210,7 +210,7 @@ export function displayVariableName(generatedName: string): string {
   // frame; it is repeated only when the leaf disagrees with it.
   const parts = parsed.frames.map((frame) => `${frame.fn} (line ${frame.line}:${frame.col + 1})`)
   const innermost = parsed.frames[parsed.frames.length - 1]
-  if (!innermost || innermost.fn !== parsed.fn) {
+  if (innermost?.fn !== parsed.fn) {
     parts.push(parsed.fn)
   }
   parts.push(parsed.local)
@@ -240,8 +240,12 @@ function serializeValue(value: unknown): number | string | boolean | null {
     if (primitive !== value) {
       return serializeValue(primitive)
     }
+    // A plain object without a primitive reading shows the same
+    // placeholder String() produced for it.
+    return '[object Object]'
   }
-  return String(value)
+  // Functions, symbols and bigints keep their own string form.
+  return (value as { toString(): string }).toString()
 }
 
 class HaltSignal extends Error {

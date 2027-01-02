@@ -334,7 +334,7 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
 
   function onResizePointerMove(event: PointerEvent): void {
     const drag = dragState
-    if (!drag || event.pointerId !== drag.pointerId) {
+    if (event.pointerId !== drag?.pointerId) {
       return
     }
     dragHeights.value = transferStackHeight(
@@ -347,7 +347,7 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
 
   function onResizePointerUp(event: PointerEvent): void {
     const drag = dragState
-    if (!drag || event.pointerId !== drag.pointerId) {
+    if (event.pointerId !== drag?.pointerId) {
       return
     }
     const final = dragHeights.value
@@ -364,7 +364,7 @@ export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(o
 
   function onResizePointerCancel(event: PointerEvent): void {
     const drag = dragState
-    if (!drag || event.pointerId !== drag.pointerId) {
+    if (event.pointerId !== drag?.pointerId) {
       return
     }
     const final = dragHeights.value

@@ -307,7 +307,9 @@ export function channelOffsetForPoint(
 export function hexWithAlpha(hex: string, alpha: number): string {
   const match = /^#([0-9a-fA-F]{6})$/.exec(hex)
   if (match === null) return hex
-  const value = Number.parseInt(match[1]!, 16)
+  const group = match[1]
+  if (group === undefined) return hex
+  const value = Number.parseInt(group, 16)
   const r = (value >> 16) & 0xff
   const g = (value >> 8) & 0xff
   const b = value & 0xff

@@ -4,13 +4,15 @@ import { symbolSearchResponseSchema } from '@dachart/shared/api-types.js'
 import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 import { getJson } from '../api/http-client'
 
+import { type UseSymbolSearch } from './use-symbol-search.interface.js'
+
 const DEBOUNCE_MS = 250
 const MIN_QUERY_LENGTH = 1
 
 export function useSymbolSearch(
   token: () => string | undefined,
   preferredSource?: () => string | undefined,
-) {
+): UseSymbolSearch {
   const query = ref('')
   const results = ref<readonly SymbolHit[]>([])
   const loading = ref(false)

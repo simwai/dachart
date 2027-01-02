@@ -81,7 +81,7 @@ export function toUnifiedSymbol(symbolId: string): string {
   return symbolId
 }
 
-type OhlcvRow = readonly (number | undefined)[]
+type OhlcvRow = ReadonlyArray<number | undefined>
 
 function toCandle(row: OhlcvRow, symbolId: string, timeframe: string): Candle {
   return {
@@ -427,7 +427,7 @@ export class BybitAdapter implements MarketDataAdapter {
     }
     // The cast is deliberate: CCXT's public constructor typing cannot express
     // the WS URL override map.
-    const exchange = new ccxt.pro.bybit(options as ConstructorParameters<typeof ccxt.bybit>[0])
+    const exchange = new ccxt.pro.bybit(options)
     const loaded = await from(() => exchange.loadProxyModules())
     if (!loaded.ok) {
       return loaded

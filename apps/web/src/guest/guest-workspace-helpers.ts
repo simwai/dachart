@@ -102,7 +102,7 @@ export function upsertGuestLayout(view: LayoutView): void {
 export function deleteGuestLayout(layoutId: string): void {
   const workspace = loadGuestWorkspace()
   const drawingsByLayout: Record<string, readonly Drawing[]> = { ...workspace.drawingsByLayout }
-  delete drawingsByLayout[layoutId]
+  Reflect.deleteProperty(drawingsByLayout, layoutId)
   saveGuestWorkspace({
     ...workspace,
     layouts: workspace.layouts.filter((entry) => entry.id !== layoutId),

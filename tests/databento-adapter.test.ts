@@ -27,7 +27,7 @@ const MINUTE = 60_000
 const HOUR = 3_600_000
 
 class StubClient implements DatabentoHistoricalClient {
-  readonly rangeRequests: { apiKey: string; request: DatabentoRangeRequest }[] = []
+  readonly rangeRequests: Array<{ apiKey: string; request: DatabentoRangeRequest }> = []
   readonly datasetKeys: string[] = []
   datasets: Result<readonly string[], Error> = ok(['GLBX.MDP3', 'XNAS.ITCH'])
   bars: Result<readonly DatabentoOhlcvBar[], Error> = ok([])
@@ -335,8 +335,7 @@ describe('HttpDatabentoHistoricalClient', () => {
   function stubFetch(
     handler: (url: string, init?: RequestInit) => Promise<Response>,
   ): typeof fetch {
-    return (async (input: unknown, init?: RequestInit) =>
-      handler(String(input), init)) as typeof fetch
+    return async (input: unknown, init?: RequestInit) => handler(String(input), init)
   }
 
   it('lists datasets with the key as basic-auth username', async () => {
@@ -373,7 +372,7 @@ describe('HttpDatabentoHistoricalClient', () => {
     let seenBody = ''
     const client = new HttpDatabentoHistoricalClient(
       stubFetch(async (_url, init) => {
-        seenBody = String(init?.body)
+        seenBody = typeof init?.body === 'string' ? init.body : ''
         const line = JSON.stringify({
           hd: { ts_event: '1767000000000000000' },
           open: '5000000000000',

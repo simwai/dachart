@@ -17,7 +17,7 @@ const END_MS = Date.UTC(2026, 11, 29, 0, 0, 0)
 
 const mockState = vi.hoisted(() => ({
   series: [] as Candle[],
-  requests: [] as (number | undefined)[],
+  requests: [] as Array<number | undefined>,
 }))
 
 vi.mock('../apps/web/src/api/http-client.js', () => ({

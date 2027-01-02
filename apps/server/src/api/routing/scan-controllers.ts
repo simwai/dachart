@@ -8,7 +8,7 @@ import { type ControllerClass } from './controller-class.type.js'
 export function scanControllers(classes: readonly ControllerClass[]): readonly RouteTableEntry[] {
   const entries: RouteTableEntry[] = []
   for (const controllerClass of classes) {
-    for (const metadata of readRouteMetadata(controllerClass.prototype)) {
+    for (const metadata of readRouteMetadata(controllerClass.prototype as object)) {
       entries.push({ metadata, controllerClass })
     }
   }

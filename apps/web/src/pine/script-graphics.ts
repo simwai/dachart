@@ -285,7 +285,7 @@ export function buildGraphicsItems(
       const width = asNumber(props['line_width']) ?? 1
       const style = asString(props['line_style']) ?? 'solid'
       const dashed = style.includes('dashed') || style.includes('dotted')
-      const resolved: { time: number; price: number }[] = []
+      const resolved: Array<{ time: number; price: number }> = []
       for (const raw of points) {
         const parsedPoint = polylinePointSchema.safeParse(raw)
         if (!parsedPoint.success) {

@@ -28,7 +28,7 @@ import { type WfoDimDraft } from './wfo-dim-draft.interface.js'
 import { type WfoDurability } from './wfo-durability.interface.js'
 import { type WfoFitAdjustment } from './wfo-fit-adjustment.interface.js'
 import { type WfoJobSession } from './wfo-job-session.interface.js'
-import { type WfoJobSessionDraft } from './wfo-job-session-draft.type.js'
+import { type WfoJobSessionDraft } from './wfo-job-session-draft.interface.js'
 import { type WfoJobSessionHooks } from './wfo-job-session-hooks.interface.js'
 import { type WfoPauseFlag } from './wfo-pause-flag.interface.js'
 import { sharedWfoPool } from './wfo-pool'
@@ -284,7 +284,9 @@ function flushSessionTrials(session: WfoJobSession): void {
 function noteSessionScored(session: WfoJobSession, entry: WfoScoredCandidate): void {
   session.liveScored.push(entry)
   if (session.liveFlushTimer === undefined) {
-    session.liveFlushTimer = setTimeout(() => flushSessionTrials(session), 250)
+    session.liveFlushTimer = setTimeout(() => {
+      flushSessionTrials(session)
+    }, 250)
   }
 }
 

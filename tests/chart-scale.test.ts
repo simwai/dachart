@@ -125,7 +125,17 @@ describe('visibleExtremes', () => {
 })
 
 describe('pane scale schema', () => {
-  const paneWithScale = (scale: unknown) => ({
+  const paneWithScale = (
+    scale: unknown,
+  ): {
+    panes: Array<{
+      symbolId: string
+      source: string
+      timeframe: string
+      chartType: string
+      scale: unknown
+    }>
+  } => ({
     panes: [
       {
         symbolId: 'BTCUSDT',

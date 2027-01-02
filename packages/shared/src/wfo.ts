@@ -564,10 +564,10 @@ export function enumerateCandidates(
 ): WfoCandidate[] {
   const candidates: WfoCandidate[] = []
   const varied: Record<string, PineInputValue> = {}
-  const tuple: number[] = new Array(dimensions.length).fill(0)
+  const tuple: number[] = new Array<number>(dimensions.length).fill(0)
   const walk = (depth: number): void => {
     if (depth === dimensions.length) {
-      if (exclude !== undefined && exclude({ ...varied })) {
+      if (exclude?.({ ...varied })) {
         return
       }
       candidates.push({
@@ -940,12 +940,12 @@ export function fromStoredScoredCandidate(stored: {
 export function winnerDistribution(
   folds: readonly WfoFoldRecord[],
   dimensions: readonly WfoDimension[],
-): readonly {
+): ReadonlyArray<{
   inputId: string
-  entries: readonly { value: PineInputValue; folds: number }[]
+  entries: ReadonlyArray<{ value: PineInputValue; folds: number }>
   modalShare: number
   measured: number
-}[] {
+}> {
   return dimensions.map((dimension) => {
     const counts = new Map<PineInputValue, number>()
     let measured = 0

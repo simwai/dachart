@@ -94,7 +94,10 @@ export async function readJsonBody(
   const reader = c.req.raw.body?.getReader()
   if (reader !== undefined) {
     for (;;) {
-      const { done, value } = await reader.read()
+      // The fetch stream types lose the chunk type on the way through
+      // Hono's raw request, so the read result is pinned to the byte
+      // shape the body actually carries.
+      const { done, value } = (await reader.read()) as { done: boolean; value: Uint8Array }
       if (done) {
         break
       }

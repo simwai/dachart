@@ -255,7 +255,7 @@ export function resampleCandles(
   for (const candle of candles) {
     const bucketStart = Math.floor(candle.timeMs / targetMs) * targetMs
     const current = out[out.length - 1]
-    if (current === undefined || current.timeMs !== bucketStart) {
+    if (current?.timeMs !== bucketStart) {
       out.push({ ...candle, timeMs: bucketStart, timeframe: targetTimeframe })
       continue
     }

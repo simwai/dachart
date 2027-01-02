@@ -13,7 +13,7 @@ const harness = vi.hoisted(() => ({
   panes: [] as PaneState[],
   runs: [] as PineRunRequest[],
   marked: [] as string[],
-  updates: [] as { index: number; patch: Partial<PaneState> }[],
+  updates: [] as Array<{ index: number; patch: Partial<PaneState> }>,
   runGate: null as Promise<void> | null,
   appliedOverlay: true,
   terminated: 0,

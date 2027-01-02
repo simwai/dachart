@@ -9,7 +9,7 @@ import { formatNumber } from '../i18n'
 interface Props {
   best: WfoScoredCandidate | undefined
   scoreKind: 'stern' | 'calmar'
-  curve: readonly (number | null)[]
+  curve: ReadonlyArray<number | null>
   equity: readonly PineEquityPoint[]
   settled: boolean
   running: boolean

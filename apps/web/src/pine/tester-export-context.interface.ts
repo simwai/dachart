@@ -18,7 +18,7 @@ export interface TesterExportContext {
    * where a trade has no settled funding figure. Absent when the
    * tester tracks no funding for this result at all.
    */
-  readonly fundingByTrade?: readonly (number | null)[] | undefined
+  readonly fundingByTrade?: ReadonlyArray<number | null> | undefined
   /** Total funding over the result; null when not available. */
   readonly fundingTotal?: number | null | undefined
   /**

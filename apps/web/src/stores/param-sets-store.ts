@@ -42,7 +42,7 @@ export const useParamSetsStore = defineStore('param-sets', () => {
       return
     }
     const next = { ..._applied.value }
-    delete next[instanceKey]
+    Reflect.deleteProperty(next, instanceKey)
     _applied.value = next
   }
 

@@ -50,14 +50,14 @@ const container = ref<HTMLDivElement | undefined>(undefined)
 const settings = useSettingsStore()
 let _chart: IChartApi | undefined
 let _series: ISeriesApi<'Candlestick'> | undefined
-let _lineApis: ISeriesApi<'Line'>[] = []
+let _lineApis: Array<ISeriesApi<'Line'>> = []
 let _markersPlugin: ISeriesMarkersPluginApi<Time> | undefined
 let _resizeObserver: ResizeObserver | undefined
 
 function toLineData(
-  points: readonly { readonly timeMs: number; readonly value: number | null }[],
-): (LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>)[] {
-  const data: (LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>)[] = points.map((point) => {
+  points: ReadonlyArray<{ readonly timeMs: number; readonly value: number | null }>,
+): Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> {
+  const data: Array<LineData<UTCTimestamp> | WhitespaceData<UTCTimestamp>> = points.map((point) => {
     const time = Math.floor(point.timeMs / 1000) as UTCTimestamp
     return point.value === null ? { time } : { time, value: point.value }
   })
@@ -119,7 +119,7 @@ function applyAll(): void {
     _markersPlugin.detach()
     _markersPlugin = undefined
   }
-  const markers: SeriesMarker<Time>[] = []
+  const markers: Array<SeriesMarker<Time>> = []
   for (const trade of props.trades) {
     const long = trade.direction === 'long'
     markers.push({

@@ -71,7 +71,7 @@ const FIXTURES: Readonly<Record<string, CapturedPayload>> = {
 // The yahoo client is constructed at module load inside the adapter, so
 // the stub has to replace the library module itself, before the import.
 const yahooStub = vi.hoisted(() => ({
-  payloads: {} as Readonly<Record<string, CapturedPayload>>,
+  payloads: {},
 }))
 
 vi.mock('yahoo-finance2', () => ({

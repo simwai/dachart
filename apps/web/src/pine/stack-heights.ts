@@ -167,6 +167,7 @@ export function scaleStackHeightsToTotal(
   // Every pass pins at least one pane, so the loop ends within
   // keys.length passes.
   const pinned = new Set<string>()
+  // eslint-disable-next-line @typescript-eslint/prefer-for-of -- pass counter: the array length is only the loop bound, no element is read by index
   for (let pass = 0; pass < entries.length; pass += 1) {
     const pinnedTotal = entries.reduce(
       (sum, entry) => sum + (pinned.has(entry.key) ? entry.min : 0),

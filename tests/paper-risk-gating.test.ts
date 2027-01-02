@@ -218,7 +218,7 @@ describe('close-cross exits — the wick does not exit, the close does', () => {
     expect(orders.length).toBeGreaterThanOrEqual(2)
     for (const order of orders) {
       expect(order.state).toBe('filled')
-      const history = JSON.parse(order.historyJson) as { state: string }[]
+      const history = JSON.parse(order.historyJson) as Array<{ state: string }>
       expect(history.map((entry) => entry.state)).toEqual([
         'created',
         'submitted',

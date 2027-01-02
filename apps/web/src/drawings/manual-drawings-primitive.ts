@@ -5,7 +5,6 @@ import type {
   ISeriesApi,
   ISeriesPrimitive,
   SeriesAttachedParameter,
-  Time,
 } from 'lightweight-charts'
 
 import { FONT_FAMILY_BODY } from '../utils/chart/chart-theme'
@@ -32,7 +31,7 @@ const POSITION_LABEL_COLOR = '#e8e6f0'
 
 interface PrimitiveOwner {
   readonly store: ManualDrawingStore
-  chart: IChartApiBase<Time> | undefined
+  chart: IChartApiBase | undefined
   series: ISeriesApi<'Candlestick'> | undefined
   requestUpdate: (() => void) | undefined
 }
@@ -164,7 +163,7 @@ export class ManualDrawingsPrimitive implements ISeriesPrimitive {
     this._owner = { store, chart: undefined, series: undefined, requestUpdate: undefined }
   }
 
-  attached(param: SeriesAttachedParameter<Time>): void {
+  attached(param: SeriesAttachedParameter): void {
     this._owner.chart = param.chart
     this._owner.series = param.series as ISeriesApi<'Candlestick'>
     this._owner.requestUpdate = param.requestUpdate

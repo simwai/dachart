@@ -107,7 +107,7 @@ function eventWhen(createdAt: string): string {
   return Number.isFinite(seconds) ? when(seconds * 1000) : createdAt
 }
 
-function chartPoints(curve: readonly { equity: number }[]): string | undefined {
+function chartPoints(curve: ReadonlyArray<{ equity: number }>): string | undefined {
   if (curve.length < 2) {
     return undefined
   }

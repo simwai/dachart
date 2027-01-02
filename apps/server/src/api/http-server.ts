@@ -67,7 +67,15 @@ async function handleStreamUpgrade(
     streamServer.handleUpgrade(req, socket, head, (ws) => {
       ws.on('message', (data) => {
         try {
-          const message = parseStreamClientMessage(JSON.parse(data.toString()) as unknown)
+          // ws delivers a frame as a Buffer, an ArrayBuffer or a
+          // chunk array depending on its size; concat normalises
+          // all three to one buffer before the text decode.
+          const frame = Array.isArray(data)
+            ? Buffer.concat(data)
+            : Buffer.isBuffer(data)
+              ? data
+              : Buffer.from(new Uint8Array(data))
+          const message = parseStreamClientMessage(JSON.parse(frame.toString('utf8')) as unknown)
           if (!message) {
             return
           }
@@ -88,6 +96,7 @@ async function handleStreamUpgrade(
 
 export function createApiServer(deps: ApiDependencies): Server {
   const app = createApp(deps)
+  // eslint-disable-next-line @typescript-eslint/no-misused-promises -- the @hono/node-server listener is async by design and is the documented createServer argument; its promise is the library's own request pipeline
   const server = createServer(getRequestListener(app.fetch))
 
   const streamServer = new WebSocketServer({ noServer: true })

@@ -71,14 +71,14 @@ describe('STERN formula listing', () => {
       for (const entry of STERN_LEGEND_ENTRIES) {
         const text = locale.sternInfo.legend[entry.id as keyof typeof locale.sternInfo.legend]
         expect(typeof text, entry.id).toBe('string')
-        expect((text as string).trim().length, entry.id).toBeGreaterThan(0)
+        expect(text.trim().length, entry.id).toBeGreaterThan(0)
         const symbolHtml = katex.renderToString(entry.tex, { throwOnError: false })
         expect(symbolHtml, entry.tex).not.toContain('katex-error')
       }
       for (const key of STERN_ZERO_RULE_KEYS) {
         const text = locale.sternInfo.zero[key as keyof typeof locale.sternInfo.zero]
         expect(typeof text, key).toBe('string')
-        expect((text as string).trim().length, key).toBeGreaterThan(0)
+        expect(text.trim().length, key).toBeGreaterThan(0)
       }
     }
   })

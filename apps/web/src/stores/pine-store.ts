@@ -97,7 +97,7 @@ export function editorLoadForStudy(
   scripts: readonly ScriptView[],
 ): PineStudyEditorLoad {
   const script = study.scriptId ? scripts.find((entry) => entry.id === study.scriptId) : undefined
-  if (script && script.name === study.name && script.source === study.source) {
+  if (script?.name === study.name && script.source === study.source) {
     return { kind: 'script', id: script.id }
   }
   return { kind: 'draft', name: study.name, source: study.source }

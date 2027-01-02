@@ -40,7 +40,7 @@ const TRAILING_AUTHOR = /^(.*?)\s*\[([^\[\]]+)\]\s*$/
  */
 export function splitAuthorBracket(name: string): { title: string; author?: string } {
   const match = TRAILING_AUTHOR.exec(name)
-  if (match === null || match[1] === undefined || match[2] === undefined) {
+  if (match?.[1] === undefined || match[2] === undefined) {
     return { title: name }
   }
   return { title: match[1], author: match[2] }
@@ -139,7 +139,6 @@ export function filterScriptCatalogue(
   }
   return entries.filter(
     (entry) =>
-      entry.title.toLowerCase().includes(needle) ||
-      (entry.author !== undefined && entry.author.toLowerCase().includes(needle)),
+      entry.title.toLowerCase().includes(needle) || entry.author?.toLowerCase().includes(needle),
   )
 }

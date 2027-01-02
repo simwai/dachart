@@ -46,7 +46,9 @@ const scriptSource = {
 let dir: string
 let db: PaperDatabase
 
-function makeService(caps?: Partial<{ maxRunningPerUser: number; maxRunningGlobal: number }>) {
+function makeService(
+  caps?: Partial<{ maxRunningPerUser: number; maxRunningGlobal: number }>,
+): PaperService {
   return new PaperService(db, scriptSource, {
     maxRunningPerUser: caps?.maxRunningPerUser ?? 5,
     maxInstancesPerUser: 25,

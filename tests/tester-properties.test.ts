@@ -36,7 +36,7 @@ function candles(count: number): PineCandle[] {
   })
 }
 
-function run(properties?: Record<string, number | string>) {
+function run(properties?: Record<string, number | string>): ReturnType<typeof runPineScript> {
   return runPineScript({
     protocolVersion: PINE_PROTOCOL_VERSION,
     source: SCRIPT,

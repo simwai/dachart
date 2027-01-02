@@ -13,7 +13,11 @@ type TimeScaleLike = Parameters<typeof readVisibleTimeRange>[0]
 
 // A recording stand-in for a chart's time scale: it holds a visible
 // window and remembers every window applied to it.
-function fakeTimeScale(initial: VisibleTimeRange | null) {
+function fakeTimeScale(initial: VisibleTimeRange | null): {
+  scale: TimeScaleLike
+  applied: VisibleTimeRange[]
+  visible: () => VisibleTimeRange | null
+} {
   const applied: VisibleTimeRange[] = []
   let visible = initial
   const scale = {

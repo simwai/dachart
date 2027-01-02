@@ -52,7 +52,7 @@ export function tradeJumpWindowMs(trade: TradeJumpTrade, barMs: number): TradeJu
  */
 export function tradeJumpRange(
   trade: TradeJumpTrade,
-  candles: readonly { readonly timeMs: number }[],
+  candles: ReadonlyArray<{ readonly timeMs: number }>,
   barMs: number,
 ): VisibleTimeRange | null {
   const first = candles[0]

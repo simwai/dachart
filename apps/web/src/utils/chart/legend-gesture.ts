@@ -59,7 +59,7 @@ export class LegendGestureTracker {
   pointerUp(id: string): void {
     const press = this._press
     this._cancelPress()
-    if (!press || press.id !== id) {
+    if (press?.id !== id) {
       return
     }
     if (this._pressConsumed) {
@@ -68,7 +68,7 @@ export class LegendGestureTracker {
     }
     const now = Date.now()
     const last = this._lastTap
-    if (last && last.id === id && now - last.at <= LEGEND_DOUBLE_TAP_MS) {
+    if (last?.id === id && now - last.at <= LEGEND_DOUBLE_TAP_MS) {
       this._lastTap = undefined
       this._onOpen(id)
       return

@@ -83,7 +83,7 @@ import { type WfoBoolDraft } from '../pine/wfo-bool-draft.interface.js'
 import { type WfoCatDraft } from '../pine/wfo-cat-draft.interface.js'
 import { type WfoJobEntry } from '../pine/wfo-job-entry.interface.js'
 import { type WfoJobSession } from '../pine/wfo-job-session.interface.js'
-import { type WfoJobSessionDraft } from '../pine/wfo-job-session-draft.type.js'
+import { type WfoJobSessionDraft } from '../pine/wfo-job-session-draft.interface.js'
 import { type WfoJobSessionHooks } from '../pine/wfo-job-session-hooks.interface.js'
 import { type WfoLiveDetail } from '../pine/wfo-live-detail.interface.js'
 import { waitForHistorySettled } from '../pine/history-settle'
@@ -1380,7 +1380,7 @@ const _isCandidate = computed(() => _recordAxes.value?.validation === 'single-wi
  * to the curve's own range: the shape is the readout (still
  * climbing, flattened, stuck), the axis numbers live in the fold
  * table beside it. */
-function curvePoints(curve: readonly (number | null)[]): string {
+function curvePoints(curve: ReadonlyArray<number | null>): string {
   const finite = curve.filter((value): value is number => value !== null)
   if (finite.length < 2) {
     return ''
@@ -1603,7 +1603,9 @@ const _stability = computed(() =>
     : winnerDistribution(_record.value.folds, _record.value.config.dimensions),
 )
 
-function stabilityEntries(entries: readonly { value: PineInputValue; folds: number }[]): string {
+function stabilityEntries(
+  entries: ReadonlyArray<{ value: PineInputValue; folds: number }>,
+): string {
   return entries.map((entry) => `${formatWfoValue(entry.value)} ×${entry.folds}`).join(', ')
 }
 

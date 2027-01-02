@@ -40,7 +40,6 @@ import {
   lastValueVisibility,
   visibleExtremes,
 } from '../utils/chart/chart-scale'
-import { type ResolvedScaleSettings } from '../utils/chart/resolved-scale-settings.interface.js'
 import { type ScaleSettings } from './scale-settings.type.js'
 import { createDrawingInteraction } from '../drawings/create-drawing-interaction'
 import { i18n, intlLocale } from '../i18n'

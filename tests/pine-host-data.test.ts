@@ -67,7 +67,7 @@ function run(
   })
 }
 
-function values(result: PineRunResult, title: string): (number | null)[] {
+function values(result: PineRunResult, title: string): Array<number | null> {
   const series = result.series.find((candidate) => candidate.title === title)
   if (!series) throw new Error(`series "${title}" missing from the run result`)
   return series.data.map((point) => (point === null ? null : (point.value ?? null)))
@@ -151,9 +151,17 @@ describe('host-data supply through the runner', () => {
 
   it('never lets a supplied forming bar leak into earlier chart bars', () => {
     const poisoned = daily(2)
-    const forming: PineCandle = { ...poisoned[1]!, close: 9999, high: 10000 }
+    const dayOne = poisoned[1]
+    if (dayOne === undefined) {
+      throw new Error('daily fixture is missing its second bar')
+    }
+    const forming: PineCandle = { ...dayOne, close: 9999, high: 10000 }
+    const dayZero = poisoned[0]
+    if (dayZero === undefined) {
+      throw new Error('daily fixture is missing its first bar')
+    }
     const result = run(OTHER_SYMBOL_DAILY, hourly(30), {
-      securities: [{ symbol: 'NASDAQ:AAPL', timeframe: 'D', candles: [poisoned[0]!, forming] }],
+      securities: [{ symbol: 'NASDAQ:AAPL', timeframe: 'D', candles: [dayZero, forming] }],
     })
     const delivered = values(result, 'sec')
     // The chart ends inside day 1, so day 1's close — poisoned or

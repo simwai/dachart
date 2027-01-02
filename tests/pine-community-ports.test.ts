@@ -8,7 +8,7 @@ import { runPineScript } from '../packages/shared/src/pine-runner.js'
 // Deterministic pseudo-random walk with regime shifts so channels form and break.
 function makeCandles(count: number): PineCandle[] {
   let seed = 42
-  const rnd = () => {
+  const rnd = (): number => {
     seed = (seed * 1103515245 + 12345) % 2147483648
     return seed / 2147483648
   }

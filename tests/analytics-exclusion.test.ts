@@ -1,3 +1,4 @@
+import type * as AnalyticsModule from '../apps/web/src/analytics.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The operator's own usage must never reach Umami (he is the app's
@@ -47,7 +48,10 @@ interface Harness {
   storage: FakeStorage
   track: ReturnType<typeof vi.fn>
   appended: FakeScript[]
-  load: () => Promise<typeof import('../apps/web/src/analytics.js')>
+  load: () => Promise<{
+    ANALYTICS_EVENT: AnalyticsModule['ANALYTICS_EVENT']
+    trackAnalyticsEvent: AnalyticsModule['trackAnalyticsEvent']
+  }>
 }
 
 function setup(options: {
@@ -71,8 +75,7 @@ function setup(options: {
     clearInterval: globalThis.clearInterval,
   })
   vi.stubGlobal('document', {
-    querySelector: (selector: string) =>
-      selector === 'script[data-website-id]' ? tag : null,
+    querySelector: (selector: string) => (selector === 'script[data-website-id]' ? tag : null),
     createElement: (): FakeScript => {
       const element: FakeScript = {
         async: false,
@@ -180,9 +183,9 @@ describe('analytics self-exclusion', () => {
     delete win.location
     try {
       const analytics = await h.load()
-      expect(() =>
-        analytics.trackAnalyticsEvent(analytics.ANALYTICS_EVENT.appOpened),
-      ).not.toThrow()
+      expect(() => {
+        analytics.trackAnalyticsEvent(analytics.ANALYTICS_EVENT.appOpened)
+      }).not.toThrow()
       expect(h.track).toHaveBeenCalledTimes(1)
     } finally {
       win.location = saved

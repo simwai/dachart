@@ -32,6 +32,8 @@ const THROW_ALLOWLIST: Readonly<Record<string, string>> = {
     'Startup configuration of the paper service: the same boot rule as the main config.',
   'apps/server/src/api/routing/mount-routes.ts':
     'Boot-time invariant: a duplicate route definition is a programmer error detected once while the app is composed, never a request outcome.',
+  'apps/server/src/data/symbol-matching.ts':
+    'Matrix invariant in the Damerau-Levenshtein core: a cell read before it was set, or a row written outside the matrix, is a programmer error inside a pure function whose indices are bounded by the two input lengths by construction, never a request outcome.',
   'apps/web/src/pine/pine-debugger.ts':
     "HaltSignal is the Pine debugger's internal control-flow signal: raised by its own instrumentation hook and caught by its own run loop in the same module; it never crosses a boundary as an error.",
   'apps/server/src/data/ccxt-adapter.ts':
@@ -168,12 +170,12 @@ function consoleCallLines(source: string): number[] {
 }
 
 /** Script sources with the 0-based line each block starts at in its file, so .vue offenders report true file lines. */
-function scriptSourcesWithLineOffsets(path: string): { source: string; lineOffset: number }[] {
+function scriptSourcesWithLineOffsets(path: string): Array<{ source: string; lineOffset: number }> {
   const text = readFileSync(path, 'utf8')
   if (!path.endsWith('.vue')) {
     return [{ source: text, lineOffset: 0 }]
   }
-  const blocks: { source: string; lineOffset: number }[] = []
+  const blocks: Array<{ source: string; lineOffset: number }> = []
   const pattern = /(<script[^>]*>)([\s\S]*?)<\/script>/g
   for (const match of text.matchAll(pattern)) {
     const start = match.index + (match[1] ?? '').length

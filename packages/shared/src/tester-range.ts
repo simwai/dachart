@@ -40,7 +40,7 @@ export type TesterRangeSelection = z.infer<typeof testerRangeSelectionSchema>
 
 export const DEFAULT_TESTER_RANGE: TesterRangeSelection = { preset: 'all' }
 
-export const TESTER_RANGE_PRESETS: readonly { id: TesterRangePreset; label: string }[] = [
+export const TESTER_RANGE_PRESETS: ReadonlyArray<{ id: TesterRangePreset; label: string }> = [
   { id: 'all', label: 'All' },
   { id: '1y', label: '1Y' },
   { id: '6m', label: '6M' },

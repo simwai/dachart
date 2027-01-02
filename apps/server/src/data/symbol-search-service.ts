@@ -116,11 +116,11 @@ export class SymbolSearchService {
     // first when one is named, then each plugin's declared order --
     // the default source, the pinned venues, the registry's priority
     // order, and Yahoo's name matches last.
-    const contributions: {
+    const contributions: Array<{
       order: number
       source: CandleSource
       hits: readonly SymbolHit[]
-    }[] = []
+    }> = []
     for (const entry of searched) {
       if (entry.result.ok) {
         contributions.push({

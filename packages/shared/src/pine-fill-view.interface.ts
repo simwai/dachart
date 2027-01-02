@@ -3,5 +3,5 @@ export interface PineFillView {
   readonly plotId2: string
   readonly color: string
   readonly title: string
-  readonly colors?: readonly (string | null)[]
+  readonly colors?: ReadonlyArray<string | null>
 }

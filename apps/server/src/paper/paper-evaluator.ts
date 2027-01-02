@@ -4,7 +4,6 @@ import { closedSeries } from '@dachart/shared/alert.js'
 
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
 import { type Candle } from '@dachart/shared/candle.interface.js'
-import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { type PineInputValue } from '@dachart/shared/pine-input-value.type.js'
 import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
@@ -101,7 +100,7 @@ function priceAtOrBefore(candles: readonly Candle[], timeMs: number): number | u
 
 function toPosition(result: PineRunResult): PaperPosition | null {
   const open = result.openPosition
-  if (open === undefined || open.entryTimeMs === undefined) {
+  if (open?.entryTimeMs === undefined) {
     // Without an entry time the position cannot be placed against
     // the booking floor or a funding window, so it is not booked.
     return null
@@ -123,7 +122,7 @@ function ledgerViewOf(
 ): PaperLedgerView {
   return {
     async fillForIntent(intentId: string) {
-      if (booked.position !== null && booked.position.intentId === intentId) {
+      if (booked.position?.intentId === intentId) {
         return {
           intentId,
           filledAtMs: booked.position.entryTimeMs,
@@ -280,7 +279,7 @@ export class PaperEvaluator {
         }
       }
       const queue = [...groups.entries()].map(([key, instances]) => ({ key, instances }))
-      const workers: Promise<void>[] = []
+      const workers: Array<Promise<void>> = []
       for (let index = 0; index < Math.min(MAX_CONCURRENT_GROUPS, queue.length); index += 1) {
         workers.push(
           (async () => {
@@ -310,7 +309,7 @@ export class PaperEvaluator {
     if (step === undefined) {
       return
     }
-    const source = first.source as CandleSource
+    const source = first.source
     const history = await this._candles.cryptoHistory(
       first.symbolId,
       first.timeframe,
@@ -427,14 +426,14 @@ export class PaperEvaluator {
     const riskRules = this._config.riskRulesFor?.(instance) ?? defaultPaperRiskRules(properties)
     const riskEngine = new RiskEngine()
     const riskEvents: BookedEvent[] = []
-    const accepted: {
+    const accepted: Array<{
       entryTimeMs: number
       exitTimeMs: number
       direction: 'long' | 'short'
       qty: number
       entryPrice: number
       pnl: number
-    }[] = []
+    }> = []
     const flushed = new Set<(typeof accepted)[number]>()
     const closedSoFar: RiskClosedResult[] = [...booked.closedResults]
     let balanceSoFar = booked.cash
@@ -447,7 +446,7 @@ export class PaperEvaluator {
           balanceSoFar += trade.pnl
         }
       }
-      const openPositions: RiskBookState['openPositions'][number][] = []
+      const openPositions: Array<RiskBookState['openPositions'][number]> = []
       if (
         booked.position !== null &&
         booked.position.entryTimeMs <= atMs &&
@@ -482,8 +481,7 @@ export class PaperEvaluator {
       }
       if (
         windingDown &&
-        (bookedPosition === null ||
-          trade.entryTimeMs !== bookedPosition.entryTimeMs ||
+        (trade.entryTimeMs !== bookedPosition?.entryTimeMs ||
           trade.direction !== bookedPosition.direction)
       ) {
         continue
@@ -562,8 +560,7 @@ export class PaperEvaluator {
         pnl: trade.pnl,
       })
       if (
-        bookedPosition !== null &&
-        trade.entryTimeMs === bookedPosition.entryTimeMs &&
+        trade.entryTimeMs === bookedPosition?.entryTimeMs &&
         trade.direction === bookedPosition.direction
       ) {
         bookedPositionClosedAtMs = trade.exitTimeMs
@@ -694,12 +691,12 @@ export class PaperEvaluator {
     closed: readonly Candle[],
     latest: Candle,
   ): Promise<{ lines: BookedFunding[]; incomplete: boolean; events: BookedEvent[] }> {
-    const segments: {
+    const segments: Array<{
       direction: 'long' | 'short'
       qty: number
       entryMs: number
       exitMs: number
-    }[] = newTrades.map((trade) => ({
+    }> = newTrades.map((trade) => ({
       direction: trade.direction,
       qty: trade.qty,
       entryMs: trade.entryTimeMs,
@@ -719,7 +716,7 @@ export class PaperEvaluator {
     const lines: BookedFunding[] = []
     const events: BookedEvent[] = []
     let incomplete = false
-    const source = instance.source as CandleSource
+    const source = instance.source
     for (const segment of segments) {
       const history = await this._funding.history(
         instance.symbolId,

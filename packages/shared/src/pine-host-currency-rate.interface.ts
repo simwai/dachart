@@ -2,5 +2,5 @@
 export interface PineHostCurrencyRate {
   readonly from: string
   readonly to: string
-  readonly samples: readonly { readonly time: number; readonly value: number }[]
+  readonly samples: ReadonlyArray<{ readonly time: number; readonly value: number }>
 }

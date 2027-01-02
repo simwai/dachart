@@ -130,7 +130,7 @@ export function tokenizePine(source: string): TokenSegment[] {
       return
     }
     const last = segments[segments.length - 1]
-    if (last && last.kind === kind) {
+    if (last?.kind === kind) {
       segments[segments.length - 1] = { text: last.text + text, kind }
       return
     }

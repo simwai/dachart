@@ -14,7 +14,7 @@
  * run whose first bar is the series' first bar already covers it.
  */
 export function hasPlotCoverageGap(
-  appliedStartMs: readonly (number | undefined)[],
+  appliedStartMs: ReadonlyArray<number | undefined>,
   seriesStartMs: number | undefined,
 ): boolean {
   if (seriesStartMs === undefined) {

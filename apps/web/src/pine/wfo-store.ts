@@ -49,15 +49,23 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(JOB_PROGRESS_STORE_NAME, { keyPath: 'jobId' })
       }
     }
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed.'))
+    request.onsuccess = () => {
+      resolve(request.result)
+    }
+    request.onerror = () => {
+      reject(request.error ?? new Error('IndexedDB open failed.'))
+    }
   })
 }
 
 function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed.'))
+    request.onsuccess = () => {
+      resolve(request.result)
+    }
+    request.onerror = () => {
+      reject(request.error ?? new Error('IndexedDB request failed.'))
+    }
   })
 }
 
@@ -205,7 +213,7 @@ export function activeJobConflict(
 
 function parseJob(raw: unknown): WfoJobRecord | undefined {
   const parsed = wfoJobRecordSchema.safeParse(raw)
-  return parsed.success ? (parsed.data as WfoJobRecord) : undefined
+  return parsed.success ? parsed.data : undefined
 }
 
 function parseJobProgress(raw: unknown): WfoJobProgress | undefined {
