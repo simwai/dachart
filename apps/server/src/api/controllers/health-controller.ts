@@ -1,6 +1,6 @@
 import { ok } from 'super-result'
 import { type Result } from 'super-result'
-import { type HttpProblem } from '../../http-problem.js'
+import { type HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse } from '../http-problem.js'
 import { Get } from '../routing/get.js'
 

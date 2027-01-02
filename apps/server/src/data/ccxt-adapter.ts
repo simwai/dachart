@@ -7,21 +7,23 @@ import ccxt, { type Exchange, type MarketInterface } from 'ccxt'
 import { err, from, ok, type Result } from 'super-result'
 
 import type { FundingRatePoint } from '@dachart/shared/api-types.js'
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 import { CRYPTO_TIMEFRAMES, timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { withRetries } from './async-helpers.js'
 
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 
 import { rankSymbolHits } from './symbol-matching.js'
 
-import { type CcxtCatalogue } from './ccxt-catalogue.js'
+import { walkFundingPages } from './funding-walk.js'
 
-import { type CcxtAdapterConfig } from './ccxt-adapter-config.js'
+import { type CcxtCatalogue } from './ccxt-catalogue.interface.js'
+
+import { type CcxtAdapterConfig } from './ccxt-adapter-config.interface.js'
 
 // Exchange classes are looked up by id on the CCXT module at runtime:
 // the library's own export table is the single source of truth for
@@ -87,7 +89,9 @@ const MAX_PAGES = 24
 
 const FUNDING_PAGE_LIMIT = 100
 
-const FUNDING_MAX_PAGES = 60
+// Same budget as the Bybit walk: the shared walk errors rather
+// than truncating when the budget runs out mid-range.
+const FUNDING_MAX_PAGES = 200
 
 const DEFAULT_CANDLE_LIMIT = 500
 
@@ -390,43 +394,30 @@ export class CcxtAdapter implements MarketDataAdapter {
     if (exchange.value.has?.fetchFundingRateHistory !== true) {
       return err(new Error(`funding history is not supplied by ${this._config.exchangeId}`))
     }
-    const points: FundingRatePoint[] = []
-    let cursor = sinceMs
-    for (let page = 0; page < FUNDING_MAX_PAGES; page += 1) {
-      const fetched = await this._withRetries(() =>
-        exchange.value.fetchFundingRateHistory(symbolId, cursor, FUNDING_PAGE_LIMIT),
-      )
-      if (!fetched.ok) {
-        return fetched
-      }
-      const rows: FundingRatePoint[] = []
-      for (const row of fetched.value) {
-        const { timestamp, fundingRate } = row
-        if (typeof timestamp !== 'number' || typeof fundingRate !== 'number') {
-          continue
+    const rest = exchange.value
+    return walkFundingPages(
+      async (cursor) => {
+        const fetched = await this._withRetries(() =>
+          rest.fetchFundingRateHistory(symbolId, cursor, FUNDING_PAGE_LIMIT),
+        )
+        if (!fetched.ok) {
+          return fetched
         }
-        if (timestamp < sinceMs || timestamp > untilMs) {
-          continue
+        const page: FundingRatePoint[] = []
+        for (const row of fetched.value) {
+          const { timestamp, fundingRate } = row
+          if (typeof timestamp !== 'number' || typeof fundingRate !== 'number') {
+            continue
+          }
+          page.push({ timeMs: timestamp, rate: fundingRate })
         }
-        rows.push({ timeMs: timestamp, rate: fundingRate })
-      }
-      rows.sort((a, b) => a.timeMs - b.timeMs)
-      if (rows.length === 0) {
-        break
-      }
-      for (const row of rows) {
-        const last = points[points.length - 1]
-        if (last === undefined || row.timeMs > last.timeMs) {
-          points.push(row)
-        }
-      }
-      const newest = rows[rows.length - 1] as FundingRatePoint
-      if (newest.timeMs >= untilMs || rows.length < FUNDING_PAGE_LIMIT) {
-        break
-      }
-      cursor = newest.timeMs + 1
-    }
-    return ok(points)
+        return ok(page)
+      },
+      sinceMs,
+      untilMs,
+      FUNDING_PAGE_LIMIT,
+      FUNDING_MAX_PAGES,
+    )
   }
 
   async createProExchange(): Promise<Result<Exchange, Error>> {

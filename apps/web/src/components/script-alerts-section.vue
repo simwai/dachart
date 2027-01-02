@@ -12,13 +12,13 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { MAX_ACTIVE_SCRIPT_ALERTS } from '@dachart/shared/alert.js'
-import { type ScriptAlertView } from '@dachart/shared/script-alert-view.js'
+import { type ScriptAlertView } from '@dachart/shared/script-alert-view.interface.js'
 import { CRYPTO_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
-import { formatAlertLevel, scriptAlertStateLabel } from '../alert-labels'
+import { formatAlertLevel, scriptAlertStateLabel } from '../utils/format/alert-labels'
 import AppButton from '../components/app-button.vue'
 import { useAlertStore } from '../stores/alert-store'
 import { useAuthStore } from '../stores/auth-store'
-import { formatEpochSeconds, formatLocaleTimeMs } from '../time-format'
+import { formatEpochSeconds, formatLocaleTimeMs } from '../utils/format/time-format'
 
 interface Props {
   initialSymbolId?: string | undefined

@@ -1,4 +1,4 @@
-import { CHART_THEME } from '../chart-theme'
+import { activeChartTheme } from '../utils/chart/chart-theme'
 
 // The two candidate inks for text on a coloured tag: the theme's
 // accent ink (the dark tone styles.css sets on its own light accent
@@ -58,7 +58,7 @@ function parseRgbFunction(text: string): Rgb | undefined {
 // A translucent fill paints over the chart's background, so its
 // effective colour for contrast is the composite of the two.
 function overBackground(foreground: Rgb, alpha: number): Rgb {
-  const behind = parseHex(CHART_THEME.background) ?? { r: 0, g: 0, b: 0 }
+  const behind = parseHex(activeChartTheme().background) ?? { r: 0, g: 0, b: 0 }
   const mix = (front: number, back: number): number =>
     Math.round(front * alpha + back * (1 - alpha))
   return {

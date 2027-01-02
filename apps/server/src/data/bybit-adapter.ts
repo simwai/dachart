@@ -8,23 +8,29 @@ import ccxt, { type Exchange } from 'ccxt'
 import { err, from, ok, type Result } from 'super-result'
 
 import type { FundingRatePoint } from '@dachart/shared/api-types.js'
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 import { resampleCandles, timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { withRetries } from './async-helpers.js'
 
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 
 import { rankSymbolHits } from './symbol-matching.js'
 
-import { type BybitAdapterConfig } from './bybit-adapter-config.js'
+import { walkFundingPages } from './funding-walk.js'
+
+import { type BybitAdapterConfig } from './bybit-adapter-config.interface.js'
 
 const FUNDING_PAGE_LIMIT = 200
 
-const FUNDING_MAX_PAGES = 60
+// 200 pages x 200 settlements = 40,000 points: twelve years of
+// 8-hour settlements fit with room to spare, and the walk errors
+// rather than truncating when even that is not enough (see
+// funding-walk.ts).
+const FUNDING_MAX_PAGES = 200
 
 const CALL_TIMEOUT_MS = 30_000
 
@@ -332,50 +338,34 @@ export class BybitAdapter implements MarketDataAdapter {
     if (!created.ok) {
       return created
     }
-    const points: FundingRatePoint[] = []
-    let cursor = sinceMs
-    // Bybit caps one answer at 200 settlements, so the walk advances
-    // page by page until the exchange runs dry or the range ends; the
-    // page cap only guards against a misbehaving upstream looping us.
-    for (let page = 0; page < FUNDING_MAX_PAGES; page += 1) {
-      const fetched = await from(() =>
-        created.value.fetchFundingRateHistory(
-          toUnifiedSymbol(symbolId),
-          cursor,
-          FUNDING_PAGE_LIMIT,
-        ),
-      )
-      if (!fetched.ok) {
-        return fetched
-      }
-      const rows: FundingRatePoint[] = []
-      for (const row of fetched.value) {
-        const { timestamp, fundingRate } = row
-        if (typeof timestamp !== 'number' || typeof fundingRate !== 'number') {
-          continue
+    const exchange = created.value
+    // Bybit caps one answer at 200 settlements, so the shared walk
+    // advances page by page until the exchange runs dry or the range
+    // ends (funding-walk.ts owns the paging and the no-truncation
+    // rule).
+    return walkFundingPages(
+      async (cursor) => {
+        const fetched = await from(() =>
+          exchange.fetchFundingRateHistory(toUnifiedSymbol(symbolId), cursor, FUNDING_PAGE_LIMIT),
+        )
+        if (!fetched.ok) {
+          return fetched
         }
-        if (timestamp < sinceMs || timestamp > untilMs) {
-          continue
+        const page: FundingRatePoint[] = []
+        for (const row of fetched.value) {
+          const { timestamp, fundingRate } = row
+          if (typeof timestamp !== 'number' || typeof fundingRate !== 'number') {
+            continue
+          }
+          page.push({ timeMs: timestamp, rate: fundingRate })
         }
-        rows.push({ timeMs: timestamp, rate: fundingRate })
-      }
-      rows.sort((a, b) => a.timeMs - b.timeMs)
-      if (rows.length === 0) {
-        break
-      }
-      for (const row of rows) {
-        const last = points[points.length - 1]
-        if (last === undefined || row.timeMs > last.timeMs) {
-          points.push(row)
-        }
-      }
-      const newest = rows[rows.length - 1] as FundingRatePoint
-      if (newest.timeMs >= untilMs || rows.length < FUNDING_PAGE_LIMIT) {
-        break
-      }
-      cursor = newest.timeMs + 1
-    }
-    return ok(points)
+        return ok(page)
+      },
+      sinceMs,
+      untilMs,
+      FUNDING_PAGE_LIMIT,
+      FUNDING_MAX_PAGES,
+    )
   }
 
   async searchSymbols(query: string, limit: number): Promise<Result<readonly SymbolHit[], Error>> {

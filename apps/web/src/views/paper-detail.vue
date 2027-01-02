@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { PaperDetailResponse } from '@dachart/shared/paper.js'
 import AppButton from '../components/app-button.vue'
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
 import { formatDateTime, formatNumber } from '../i18n'
 import { useAuthStore } from '../stores/auth-store'
 import { usePaperStore } from '../stores/paper-store'
@@ -148,7 +149,17 @@ async function act(action: 'pause' | 'resume' | 'stop' | 'remove'): Promise<void
   if (action === 'remove') {
     emit('back')
   }
-  await paper[action](token, instance.id)
+  const done = await paper[action](token, instance.id)
+  if (done) {
+    trackAnalyticsEvent(
+      {
+        pause: ANALYTICS_EVENT.paperInstancePaused,
+        resume: ANALYTICS_EVENT.paperInstanceResumed,
+        stop: ANALYTICS_EVENT.paperInstanceStopped,
+        remove: ANALYTICS_EVENT.paperInstanceRemoved,
+      }[action],
+    )
+  }
   if (action !== 'remove') {
     await paper.loadDetail(token, instance.id)
   }
@@ -158,7 +169,14 @@ function startInstance(): void {
   const token = auth.accessToken
   const instance = _instance.value
   if (token && instance) {
-    void paper.start(token, instance.id).then(() => paper.loadDetail(token, instance.id))
+    void paper
+      .start(token, instance.id)
+      .then((done) => {
+        if (done) {
+          trackAnalyticsEvent(ANALYTICS_EVENT.paperInstanceStarted)
+        }
+      })
+      .then(() => paper.loadDetail(token, instance.id))
   }
 }
 
@@ -166,7 +184,11 @@ function exportCsv(): void {
   const token = auth.accessToken
   const instance = _instance.value
   if (token && instance) {
-    void paper.exportCsv(token, instance.id)
+    void paper.exportCsv(token, instance.id).then((done) => {
+      if (done) {
+        trackAnalyticsEvent(ANALYTICS_EVENT.paperExportDownloaded)
+      }
+    })
   }
 }
 

@@ -3,6 +3,7 @@ import {
   PhArrowsLeftRight,
   PhBell,
   PhBookOpen,
+  PhBooks,
   PhChartLine,
   PhChartLineUp,
   PhChatText,
@@ -13,12 +14,14 @@ import {
   PhFolderOpen,
   PhGlobe,
   PhListBullets,
+  PhMoon,
   PhPlugsConnected,
   PhPlus,
   PhSignIn,
   PhSignOut,
   PhSlidersHorizontal,
   PhStack,
+  PhSun,
   PhTrash,
   PhTray,
   PhUserPlus,
@@ -30,9 +33,9 @@ import { useI18n } from 'vue-i18n'
 import { FUNDING_SOURCES, timeframeMs } from '@dachart/shared/candle-helpers.js'
 import { type SymbolRef } from '@dachart/shared/candle-schemas.js'
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from '@dachart/shared/pine.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
-import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.interface.js'
 import {
   resolveTesterWindow,
   testerDataBounds,
@@ -43,6 +46,7 @@ import {
   type TesterProperties,
 } from '@dachart/shared/tester-properties.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
+import { type PineInputValue } from '@dachart/shared/pine.js'
 import {
   gridColumns,
   LEGACY_STUDY_ID,
@@ -53,6 +57,7 @@ import {
 } from '@dachart/shared/layout.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
 import brandMarkUrl from '../assets/dachart-mark.svg'
+import { shouldRestoreStudies } from '../layout-restore-decision'
 import AppButton from '../components/app-button.vue'
 import BottomPanel, {
   type BottomPanelEntry,
@@ -63,6 +68,8 @@ import ChartPane from '../components/chart-pane.vue'
 import FeedbackDialog from '../components/feedback-dialog.vue'
 import LayoutBar from '../components/layout-bar.vue'
 import PineEditor from '../components/pine-editor.vue'
+import GuestSignupModal from '../components/guest-signup-modal.vue'
+import SavePrompt from '../components/save-prompt.vue'
 import TickerRow from '../components/ticker-row.vue'
 import WatchlistPanel from '../components/watchlist-panel.vue'
 import { useFullscreen } from '../composables/use-fullscreen'
@@ -75,30 +82,39 @@ import DocsView from './docs-view.vue'
 import FeedbackInboxView from './feedback-inbox-view.vue'
 import McpView from './mcp-view.vue'
 import ResultsView from './results-view.vue'
+import { applyScriptToPane } from '../pine/apply-study'
 import { closedRunCandles } from '../pine/replay'
-import { runPaneStudies } from '../pine/run-pane-studies'
+import { runPaneStudies, runSinglePaneStudy } from '../pine/run-pane-studies'
+import { type WfoApplyRequest } from '../pine/wfo-apply'
+import { resolveTesterCandidateKey } from '../pine/tester-candidates'
 import { collectTableTabs } from '../pine/table-grid'
 import { testerCoverage, testerLoadTargetMs } from '../pine/tester-full-history'
-import { type FullHistoryResult } from '../pine/full-history-result.js'
-import { type TesterCoverage } from '../pine/tester-coverage.js'
+import { type FullHistoryResult } from '../pine/full-history-result.interface.js'
+import { type TesterCoverage } from '../pine/tester-coverage.interface.js'
+import { useActiveStrategyStore } from '../stores/active-strategy-store'
 import { useAuthStore } from '../stores/auth-store'
 import { useDrawingStore } from '../stores/drawing-store'
 import { useLayoutStore } from '../stores/layout-store'
 import { useMarketStore } from '../stores/market-store'
 import { usePineStore } from '../stores/pine-store'
 import { useReplayStore } from '../stores/replay-store'
+import { useGuestSignupModalStore } from '../stores/guest-signup-modal-store'
+import { useSavePromptStore } from '../stores/save-prompt-store'
 import { useSettingsStore } from '../stores/settings-store'
 import { useWatchlistStore } from '../stores/watchlist-store'
 
 const { t } = useI18n()
 
 const auth = useAuthStore()
+const activeStrategy = useActiveStrategyStore()
 const layout = useLayoutStore()
 const drawing = useDrawingStore()
 const market = useMarketStore()
 const watchlist = useWatchlistStore()
 const pine = usePineStore()
 const replay = useReplayStore()
+const savePrompt = useSavePromptStore()
+const guestSignupModal = useGuestSignupModalStore()
 const settings = useSettingsStore()
 const { mode: _layoutMode, isPhone: _isPhone, isDesktop: _isDesktop } = useLayoutMode()
 
@@ -163,6 +179,32 @@ interface TesterFullRun {
 
 const _testerFullRuns = ref<ReadonlyMap<string, TesterFullRun>>(new Map())
 const _testerRunGenerations = new Map<string, number>()
+
+/**
+ * The generation of the full-history load currently in flight per
+ * tester entry, if any. The panel entry reads it as its loading
+ * state: while a load (or the re-run it feeds) runs, the tester
+ * still shows the previous run, and the header must say a new one
+ * is coming instead of sitting silent. The generation rides along
+ * so a superseded load settling late cannot clear the flag of the
+ * load that replaced it.
+ */
+const _testerLoadingGens = ref<ReadonlyMap<string, number>>(new Map())
+
+function markTesterLoading(key: string, generation: number): void {
+  const next = new Map(_testerLoadingGens.value)
+  next.set(key, generation)
+  _testerLoadingGens.value = next
+}
+
+function clearTesterLoading(key: string, generation: number): void {
+  if (_testerLoadingGens.value.get(key) !== generation) {
+    return
+  }
+  const next = new Map(_testerLoadingGens.value)
+  next.delete(key)
+  _testerLoadingGens.value = next
+}
 
 /** What makes two runs of one instance different runs: the market,
  * the script and its settings. The chart's candle count is NOT part
@@ -244,10 +286,12 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
           testerRange: study.testerRange,
           testerProperties: study.testerProperties,
           coverage: fullMatches ? testerCoverageOf(full, study) : undefined,
+          loading: _testerLoadingGens.value.has(key),
           scriptSource: study.source,
           symbol: pane.symbolId,
           wfoConfig: study.wfoConfig,
           wfoResultSummary: study.wfoResultSummary,
+          instanceInputs: study.inputs,
         })
       }
     }
@@ -262,6 +306,18 @@ const _panelEntries = computed<readonly BottomPanelEntry[]>(() => {
   }))
   const entries: BottomPanelEntry[] = [...testers, ...tables]
   return entries
+})
+
+// The layout's one active strategy, resolved from the same entries
+// and the same stored pick the bottom panel's tester resolves from,
+// so the tester and the chart panes can never name different
+// strategies active. The panes receive the key and answer their
+// label rendering to it (see active-strategy.ts).
+const _activeStrategyKey = computed(() => {
+  const testers = _panelEntries.value.filter(
+    (entry): entry is TesterPanelEntry => entry.kind === 'tester',
+  )
+  return resolveTesterCandidateKey(testers, activeStrategy.pickFor(layout.activeId))
 })
 
 interface TesterTarget {
@@ -318,42 +374,52 @@ async function ensureTesterFullRun(target: TesterTarget): Promise<void> {
   }
   const generation = (_testerRunGenerations.get(key) ?? 0) + 1
   _testerRunGenerations.set(key, generation)
-  const history = await market.loadFullSeries(auth.accessToken, pane, targetStartMs)
-  if (_testerRunGenerations.get(key) !== generation || history === undefined) {
-    return
+  markTesterLoading(key, generation)
+  try {
+    const history = await market.loadFullSeries(auth.accessToken, pane, targetStartMs)
+    if (_testerRunGenerations.get(key) !== generation || history === undefined) {
+      return
+    }
+    const pineTimeframe = toPineTimeframe(pane.timeframe)
+    const barMs = timeframeMs(pane.timeframe)
+    if (pineTimeframe === undefined || barMs === undefined) {
+      return
+    }
+    const candles = closedRunCandles(history.candles, barMs, Date.now(), undefined)
+    if (candles.length === 0) {
+      return
+    }
+    const outcome = await pine.runDetached({
+      protocolVersion: PINE_PROTOCOL_VERSION,
+      source: study.source,
+      symbol: pane.symbolId,
+      timeframe: pineTimeframe,
+      candles,
+      inputs: { ...(study.inputs ?? {}) },
+      ...(study.testerProperties !== undefined
+        ? { properties: toPropertyOverrideRecord(study.testerProperties) }
+        : {}),
+    })
+    if (_testerRunGenerations.get(key) !== generation || !outcome.ok) {
+      return
+    }
+    const next = new Map(_testerFullRuns.value)
+    next.set(key, { signature, result: outcome.value, candles, history })
+    _testerFullRuns.value = next
+    // The tester run has finished and its result is stored: count it
+    // with the trade count bucketed, so the event shows backtests are
+    // producing trades without recording anything about the strategy.
+    trackAnalyticsEvent(ANALYTICS_EVENT.backtestCompleted, {
+      trades: backtestTradesBucket(outcome.value.trades.length),
+    })
+    // The same completion is the guest modal's trigger: a finished run
+    // with a stored result is a real backtest, so the count lives here
+    // and nowhere else (not on the analytics call, which can be blocked
+    // without the run being any less finished).
+    guestSignupModal.noteBacktestCompleted(auth.isAuthenticated)
+  } finally {
+    clearTesterLoading(key, generation)
   }
-  const pineTimeframe = toPineTimeframe(pane.timeframe)
-  const barMs = timeframeMs(pane.timeframe)
-  if (pineTimeframe === undefined || barMs === undefined) {
-    return
-  }
-  const candles = closedRunCandles(history.candles, barMs, Date.now(), undefined)
-  if (candles.length === 0) {
-    return
-  }
-  const outcome = await pine.runDetached({
-    protocolVersion: PINE_PROTOCOL_VERSION,
-    source: study.source,
-    symbol: pane.symbolId,
-    timeframe: pineTimeframe,
-    candles,
-    inputs: { ...(study.inputs ?? {}) },
-    ...(study.testerProperties !== undefined
-      ? { properties: toPropertyOverrideRecord(study.testerProperties) }
-      : {}),
-  })
-  if (_testerRunGenerations.get(key) !== generation || !outcome.ok) {
-    return
-  }
-  const next = new Map(_testerFullRuns.value)
-  next.set(key, { signature, result: outcome.value, candles, history })
-  _testerFullRuns.value = next
-  // The tester run has finished and its result is stored: count it
-  // with the trade count bucketed, so the event shows backtests are
-  // producing trades without recording anything about the strategy.
-  trackAnalyticsEvent(ANALYTICS_EVENT.backtestCompleted, {
-    trades: backtestTradesBucket(outcome.value.trades.length),
-  })
 }
 
 function backtestTradesBucket(trades: number): string {
@@ -453,6 +519,93 @@ function onTesterWfoConfigChange(key: string, config: WfoConfig): void {
 
 function onTesterWfoResultSummaryChange(key: string, summary: WfoResultSummary): void {
   updateTesterInstance(key, (study) => ({ ...study, wfoResultSummary: summary }))
+}
+
+function parseTesterKey(key: string): { paneIndex: number; instanceId: string } | undefined {
+  const separator = key.indexOf(':')
+  if (separator < 0) {
+    return undefined
+  }
+  const paneIndex = Number(key.slice(0, separator))
+  if (!Number.isInteger(paneIndex) || layout.panes[paneIndex] === undefined) {
+    return undefined
+  }
+  return { paneIndex, instanceId: key.slice(separator + 1) }
+}
+
+/**
+ * An optimisation applied a configuration — a new best during
+ * a single-window search, a fold's winner during a walk-forward
+ * run: it becomes the instance's actual settings — written
+ * into the layout entry like any manual settings change (so it
+ * persists and survives reload the same way) and re-run, which
+ * also re-measures the tester entry from the applied values.
+ */
+function onTesterWfoApplyInputs(key: string, request: WfoApplyRequest): void {
+  const parsed = parseTesterKey(key)
+  if (parsed === undefined) {
+    return
+  }
+  updateTesterInstance(key, (study) => ({ ...study, inputs: { ...request.inputs } }))
+  const updated = layout.panes[parsed.paneIndex]
+  if (updated) {
+    void runPaneStudies(parsed.paneIndex, updated, auth.accessToken)
+  }
+}
+
+/**
+ * The live preview of a running single-window search: each trial
+ * the panel reports is run on the affected instance only, on a
+ * transient pane copy — the layout is never written, so nothing
+ * about a preview persists. Trials arrive faster than a run
+ * completes, so the drain keeps only the newest pending trial
+ * per instance: the chart always converges to the trial being
+ * evaluated now, never to a queue of stale ones.
+ */
+const _previewLatest = new Map<string, Readonly<Record<string, PineInputValue>>>()
+const _previewDraining = new Set<string>()
+
+function onTesterWfoPreviewInputs(
+  key: string,
+  inputs: Readonly<Record<string, PineInputValue>>,
+): void {
+  _previewLatest.set(key, inputs)
+  if (_previewDraining.has(key)) {
+    return
+  }
+  _previewDraining.add(key)
+  void drainOptimizerPreview(key)
+}
+
+async function drainOptimizerPreview(key: string): Promise<void> {
+  try {
+    for (;;) {
+      const inputs = _previewLatest.get(key)
+      if (inputs === undefined) {
+        return
+      }
+      _previewLatest.delete(key)
+      const parsed = parseTesterKey(key)
+      if (parsed === undefined) {
+        continue
+      }
+      const pane = layout.panes[parsed.paneIndex]
+      if (pane === undefined) {
+        continue
+      }
+      const transient: PaneState = {
+        ...pane,
+        studies: studiesOfPane(pane).map((study) =>
+          studyInstanceId(study) === parsed.instanceId
+            ? { ...study, id: parsed.instanceId, inputs: { ...inputs } }
+            : { ...study },
+        ),
+      }
+      await runSinglePaneStudy(parsed.paneIndex, transient, parsed.instanceId, auth.accessToken)
+    }
+  } finally {
+    _previewDraining.delete(key)
+  }
 }
 
 /**
@@ -662,28 +815,99 @@ onMounted(async () => {
   market.connectStream(token)
   market.syncStreams(layout.panes)
   await restoreStudies(token)
+  await consumePendingScript()
 })
 
+interface PendingScriptHandOff {
+  readonly mode: 'apply' | 'editor'
+  readonly name: string | undefined
+  readonly source: string
+  readonly scriptId: string | undefined
+}
+
+// A library page hands a script over in local storage, with the mode
+// stated: 'apply' (Add to chart) puts it on the active pane with the
+// editor staying closed, 'editor' is the reader's deliberate fork
+// into the Pine editor. The hand-off is consumed once — a later
+// plain visit must not resurrect it — and only after the boot has
+// restored the layout, so an apply lands on real panes.
+function readPendingScript(): PendingScriptHandOff | undefined {
+  try {
+    const pending = window.localStorage.getItem('dachart.pendingScript')
+    if (pending === null) {
+      return undefined
+    }
+    window.localStorage.removeItem('dachart.pendingScript')
+    const parsed = JSON.parse(pending) as {
+      mode?: unknown
+      name?: unknown
+      source?: unknown
+      scriptId?: unknown
+    }
+    if (typeof parsed.source !== 'string' || parsed.source === '') {
+      return undefined
+    }
+    return {
+      // Hand-offs written before modes existed opened the editor;
+      // anything but an explicit 'apply' keeps that reading.
+      mode: parsed.mode === 'apply' ? 'apply' : 'editor',
+      name: typeof parsed.name === 'string' && parsed.name !== '' ? parsed.name : undefined,
+      source: parsed.source,
+      scriptId:
+        typeof parsed.scriptId === 'string' && parsed.scriptId !== '' ? parsed.scriptId : undefined,
+    }
+  } catch {
+    // A malformed or unavailable hand-off never blocks the chart.
+    return undefined
+  }
+}
+
+async function consumePendingScript(): Promise<void> {
+  const handOff = readPendingScript()
+  if (handOff === undefined) {
+    return
+  }
+  if (handOff.mode === 'apply') {
+    const outcome = await applyScriptToPane(_activePane.value, {
+      name: handOff.name ?? t('pine.editor.untitledScript'),
+      source: handOff.source,
+    })
+    if (outcome.kind === 'applied') {
+      return
+    }
+    // An apply that cannot land (the pane cap, a series that failed
+    // to load) must not swallow the reader's intent: fall back to
+    // the editor draft, where the script is at least on screen.
+  }
+  if (handOff.scriptId !== undefined) {
+    pine.selectScript(handOff.scriptId)
+  } else {
+    pine.newDraft(handOff.source, handOff.name)
+  }
+  _pineOpen.value = true
+}
+
 // Drawings and applied studies follow the active layout: a layout
-// switch (or the first save of a fresh layout) attaches the drawing
-// store to the new layout id and restores that layout's studies. A
+// switch attaches the drawing store to the new layout id and
+// restores that layout's studies. The first save of a fresh layout
+// also attaches the drawings to the id the layout just gained, but
+// it is not a switch — the panes are the same array, so the studies
+// on screen already are this layout's and a restore would only
+// clear and re-run them (the bottom panel visibly remounted). A
 // replay never crosses into the new layout: its cutoff belongs to
 // the bars of the one it started on.
-watch(
-  () => layout.activeId,
-  (id, previousId) => {
-    const token = auth.accessToken
-    if (id !== previousId) {
-      replay.exit()
-    }
-    if (id !== undefined && id !== drawing.layoutId) {
-      void drawing.attachLayout(token, id)
-    }
-    if (id !== previousId) {
-      void restoreStudies(token)
-    }
-  },
-)
+watch([() => layout.activeId, () => layout.panes], ([id, panes], [previousId, previousPanes]) => {
+  const token = auth.accessToken
+  if (id !== previousId) {
+    replay.exit()
+  }
+  if (id !== undefined && id !== drawing.layoutId) {
+    void drawing.attachLayout(token, id)
+  }
+  if (shouldRestoreStudies(id, previousId, panes, previousPanes)) {
+    void restoreStudies(token)
+  }
+})
 
 watch(_activePane, (index) => {
   pine.setTargetPane(index)
@@ -857,6 +1081,8 @@ function onDrawingHistoryKeydown(event: KeyboardEvent): void {
 onMounted(() => {
   window.addEventListener('keydown', onReplayKeydown)
   window.addEventListener('keydown', onDrawingHistoryKeydown)
+  // The library hand-off is consumed by the boot above
+  // (consumePendingScript), once the layout it applies to exists.
 })
 
 onUnmounted(() => {
@@ -878,6 +1104,14 @@ function onLayoutSwitcherSelect(index: number): void {
   _layoutSwitcherOpen.value = false
 }
 
+// The theme toggle names its target, not its state: the sun in the
+// dark theme offers the light one, the moon in the light theme the
+// way back. One handler serves the toolbar button, the compact menu
+// row and the phone sheet row.
+function toggleAppTheme(): void {
+  settings.setAppTheme(settings.appTheme === 'dark' ? 'light' : 'dark')
+}
+
 function openResults(): void {
   _actionsOpen.value = false
   _sheetOpen.value = false
@@ -887,6 +1121,11 @@ function openResults(): void {
   _paperOpen.value = false
   _feedbackInboxOpen.value = false
   _resultsOpen.value = true
+}
+
+function openLibrary(): void {
+  const prefix = window.location.pathname.startsWith('/app/') ? '/app' : ''
+  window.location.href = `${prefix}/library`
 }
 
 function openDocs(): void {
@@ -1048,6 +1287,42 @@ function signOut(): void {
   auth.logout()
 }
 
+// The layout autosave is a save like any other: the first time a
+// guest's layout actually persists (to this browser's workspace),
+// the sign-up prompt belongs to that moment, the same as an
+// explicit script save in the editor. Only the completed save
+// counts — entering 'saved' — so a guest who merely looks at the
+// chart is never prompted.
+watch(
+  () => layout.saveState,
+  (state) => {
+    if (state === 'saved' && !auth.isAuthenticated) {
+      savePrompt.noteGuestSave()
+    }
+  },
+)
+
+// Signed in (here or anywhere else): the prompts' reason is gone.
+watch(
+  () => auth.isAuthenticated,
+  (authenticated) => {
+    if (authenticated) {
+      savePrompt.close()
+      guestSignupModal.close()
+    }
+  },
+)
+
+function onSavePromptSignup(): void {
+  savePrompt.close()
+  openAuth('register')
+}
+
+function onGuestSignupModalSignup(): void {
+  guestSignupModal.signup()
+  openAuth('register')
+}
+
 // The guest's way into an account: the auth screen mounts over the
 // app entry, and dismissing it lands right back in this workspace.
 function openAuth(mode: 'sign-in' | 'register'): void {
@@ -1127,6 +1402,12 @@ function openAuth(mode: 'sign-in' | 'register'): void {
             testid="docs-button-compact"
             @click="openDocs"
           />
+          <AppButton
+            :icon="PhBooks"
+            :label="t('community.title')"
+            testid="library-button-compact"
+            @click="openLibrary"
+          />
           <!-- No settings detour: the language is picked right in
                this menu, and the editor theme lives in the Pine
                editor's own picker. -->
@@ -1142,8 +1423,20 @@ function openAuth(mode: 'sign-in' | 'register'): void {
             >
               <option value="en">English</option>
               <option value="de">Deutsch</option>
+              <option value="es">Español</option>
+              <option value="hi">हिन्दी</option>
             </select>
           </label>
+          <AppButton
+            :icon="settings.appTheme === 'dark' ? PhSun : PhMoon"
+            :label="
+              settings.appTheme === 'dark'
+                ? t('chart.header.themeLight')
+                : t('chart.header.themeDark')
+            "
+            testid="theme-toggle-compact"
+            @click="toggleAppTheme"
+          />
           <AppButton
             :icon="PhChatText"
             :label="t('chart.header.feedback')"
@@ -1189,6 +1482,13 @@ function openAuth(mode: 'sign-in' | 'register'): void {
       />
       <AppButton
         class="shrink-0 max-[1100px]:hidden"
+        :icon="PhBooks"
+        :tooltip="t('community.open')"
+        testid="library-button"
+        @click="openLibrary"
+      />
+      <AppButton
+        class="shrink-0 max-[1100px]:hidden"
         :icon="PhBell"
         :tooltip="t('chart.header.priceAlerts')"
         testid="alerts-button"
@@ -1220,7 +1520,18 @@ function openAuth(mode: 'sign-in' | 'register'): void {
       >
         <option value="en">English</option>
         <option value="de">Deutsch</option>
+        <option value="es">Español</option>
+        <option value="hi">हिन्दी</option>
       </select>
+      <AppButton
+        class="shrink-0 max-[1100px]:hidden"
+        :icon="settings.appTheme === 'dark' ? PhSun : PhMoon"
+        :tooltip="
+          settings.appTheme === 'dark' ? t('chart.header.themeLight') : t('chart.header.themeDark')
+        "
+        testid="theme-toggle"
+        @click="toggleAppTheme"
+      />
       <AppButton
         class="shrink-0 max-[1100px]:hidden"
         :icon="PhChatText"
@@ -1286,6 +1597,7 @@ function openAuth(mode: 'sign-in' | 'register'): void {
           :ref="(el) => bindPaneActions(index, el)"
           :index="index"
           :pane="pane"
+          :active-strategy-key="_activeStrategyKey"
           :removable="layout.panes.length > 1"
           :is-fullscreen="_isChartFullscreen"
           @activate="_activePane = index"
@@ -1346,8 +1658,20 @@ function openAuth(mode: 'sign-in' | 'register'): void {
       @tester-trade-select="onTesterTradeSelect"
       @tester-wfo-config-change="onTesterWfoConfigChange"
       @tester-wfo-result-summary-change="onTesterWfoResultSummaryChange"
+      @tester-wfo-apply-inputs="onTesterWfoApplyInputs"
+      @tester-wfo-preview-inputs="onTesterWfoPreviewInputs"
     />
     <PineEditor v-if="_isDesktop" @applied="onPineRunApplied" />
+    <SavePrompt
+      v-if="savePrompt.visible && !auth.isAuthenticated"
+      @signup="onSavePromptSignup"
+      @dismiss="savePrompt.dismiss()"
+    />
+    <GuestSignupModal
+      v-if="guestSignupModal.visible && !auth.isAuthenticated"
+      @signup="onGuestSignupModalSignup"
+      @dismiss="guestSignupModal.dismiss()"
+    />
     <ResultsView v-if="_resultsOpen" @close="_resultsOpen = false" @open-mcp="openMcp" />
     <AlertsView
       v-if="_alertsOpen"
@@ -1541,8 +1865,24 @@ function openAuth(mode: 'sign-in' | 'register'): void {
           >
             <option value="en">English</option>
             <option value="de">Deutsch</option>
+            <option value="es">Español</option>
+            <option value="hi">हिन्दी</option>
           </select>
         </div>
+        <button
+          type="button"
+          class="sheet-row"
+          data-testid="sheet-theme-toggle"
+          @click="toggleAppTheme"
+        >
+          <PhSun v-if="settings.appTheme === 'dark'" :size="18" aria-hidden="true" />
+          <PhMoon v-else :size="18" aria-hidden="true" />
+          {{
+            settings.appTheme === 'dark'
+              ? t('chart.header.themeLight')
+              : t('chart.header.themeDark')
+          }}
+        </button>
         <button type="button" class="sheet-row" data-testid="sheet-feedback" @click="openFeedback">
           <PhChatText :size="18" aria-hidden="true" />
           {{ t('chart.header.feedback') }}
@@ -1668,7 +2008,16 @@ function openAuth(mode: 'sign-in' | 'register'): void {
      the leftover height dead under the last pane. The grid's rows
      share the area the same way its columns already do. The right
      rail keeps its content height beside the stretched grid and
-     scrolls internally once it outgrows the area. */
+     scrolls internally once it outgrows the area.
+     The pane area keeps a floor of its own, though: the fitted
+     shell budgets the rows it knows, and the strategy tester plus
+     the editor dock together can outgrow a short window (a laptop's
+     900px) -- with a zero floor the flex shrank the pane area to
+     nothing and the tester laid itself over the chart, the phone
+     rule ("its content can never push the chart into a strip")
+     broken on the desktop. Past the floor the column overflows
+     into a page scroll instead, so the chart always keeps its
+     stage and the rows below it stay reachable. */
   .chart-view-main {
     height: 100dvh;
     min-height: 100dvh;
@@ -1676,7 +2025,7 @@ function openAuth(mode: 'sign-in' | 'register'): void {
 
   .pane-area {
     flex: 1 1 auto;
-    min-height: 0;
+    min-height: 40dvh;
     align-items: stretch;
   }
 

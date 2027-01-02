@@ -13,23 +13,23 @@ import {
   scriptListResponseSchema,
 } from '@dachart/shared/api-types.js'
 
-import { type AlertTriggerView } from '@dachart/shared/alert-trigger-view.js'
+import { type AlertTriggerView } from '@dachart/shared/alert-trigger-view.interface.js'
 
-import { type AlertView } from '@dachart/shared/alert-view.js'
+import { type AlertView } from '@dachart/shared/alert-view.interface.js'
 
-import { type ScriptAlertConditionView } from '@dachart/shared/script-alert-condition-view.js'
+import { type ScriptAlertConditionView } from '@dachart/shared/script-alert-condition-view.interface.js'
 
-import { type ScriptAlertTriggerView } from '@dachart/shared/script-alert-trigger-view.js'
+import { type ScriptAlertTriggerView } from '@dachart/shared/script-alert-trigger-view.interface.js'
 
-import { type ScriptAlertView } from '@dachart/shared/script-alert-view.js'
+import { type ScriptAlertView } from '@dachart/shared/script-alert-view.interface.js'
 
 import { deleteJson, getJson, patchJson, postJson } from '../api/http-client'
 
-import { type SavedScriptOption } from './saved-script-option.js'
+import { type SavedScriptOption } from './saved-script-option.interface.js'
 
-import { type NewAlertInput } from './new-alert-input.js'
+import { type NewAlertInput } from './new-alert-input.interface.js'
 
-import { type NewScriptAlertInput } from './new-script-alert-input.js'
+import { type NewScriptAlertInput } from './new-script-alert-input.interface.js'
 
 export const useAlertStore = defineStore('alerts', () => {
   const _alerts = ref<readonly AlertView[]>([])

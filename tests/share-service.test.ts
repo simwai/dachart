@@ -6,7 +6,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import type { LayoutState } from '../packages/shared/src/layout-state.js'
+import type { LayoutState } from '../packages/shared/src/layout-state.interface.js'
 import {
   resolveShareBaseUrl,
   type PublishShareSnapshotRequest,

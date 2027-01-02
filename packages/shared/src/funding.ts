@@ -1,12 +1,12 @@
 import type { FundingRatePoint } from './api-types.js'
 
-import { type FundingPriceBar } from './funding-price-bar.js'
+import { type FundingPriceBar } from './funding-price-bar.interface.js'
 
-import { type FundingTradeInput } from './funding-trade-input.js'
+import { type FundingTradeInput } from './funding-trade-input.interface.js'
 
-import { type FundingRange } from './funding-range.js'
+import { type FundingRange } from './funding-range.interface.js'
 
-import { type FundingReport } from './funding-report.js'
+import { type FundingReport } from './funding-report.interface.js'
 
 function priceAtOrBefore(bars: readonly FundingPriceBar[], timeMs: number): number | undefined {
   let lo = 0

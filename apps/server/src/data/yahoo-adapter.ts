@@ -10,26 +10,26 @@
 // single value is trusted.
 import YahooFinance from 'yahoo-finance2'
 
-import { err, from, ok, type Result } from 'super-result'
+import { err, ok, type Result } from 'super-result'
 
 import { z } from 'zod'
 
-import { type InsiderTransaction } from '@dachart/shared/insider-transaction.js'
-import { type InstitutionalHolder } from '@dachart/shared/institutional-holder.js'
-import { type StockFundamentalsData } from '@dachart/shared/stock-fundamentals-data.js'
-import { type StockOwnershipData } from '@dachart/shared/stock-ownership-data.js'
-import { type StockScoreInputs } from '@dachart/shared/stock-score-inputs.js'
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type InsiderTransaction } from '@dachart/shared/insider-transaction.interface.js'
+import { type InstitutionalHolder } from '@dachart/shared/institutional-holder.interface.js'
+import { type StockFundamentalsData } from '@dachart/shared/stock-fundamentals-data.interface.js'
+import { type StockOwnershipData } from '@dachart/shared/stock-ownership-data.interface.js'
+import { type StockScoreInputs } from '@dachart/shared/stock-score-inputs.interface.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 import { resampleCandles, STOCK_TIMEFRAMES, timeframeMs } from '@dachart/shared/candle-helpers.js'
 import { SYMBOL_ID_PATTERN, type CandleSource } from '@dachart/shared/candle-schemas.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 
 import { withRetries } from './async-helpers.js'
 
 import { YahooPayloadError } from './yahoo-payload-error.js'
 
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
 
 // v4's published types declare the default export as the instance type, but
 // at runtime it is the class and the library requires instantiation (its own
@@ -133,12 +133,44 @@ const searchPayloadSchema = z.object({ quotes: z.array(z.unknown()) })
 
 const searchEntrySchema = z.object({
   symbol: z.string().regex(SYMBOL_ID_PATTERN),
-  quoteType: z.enum(['EQUITY', 'ETF']),
+  quoteType: z.enum(['EQUITY', 'ETF', 'FUTURE']),
   // The label falls back longname -> shortname -> symbol; an unusable
   // name is an empty string here, never a skipped hit.
   longname: z.string().min(1).catch(''),
   shortname: z.string().min(1).catch(''),
 })
+
+// Yahoo's "=F" symbols are continuous front-month series: the series
+// rolls from contract to contract and is never one contract month.
+// Yahoo's own shortname names the CURRENT front month ("E-Mini
+// S&P 500 Mar 27"), so using it as the label would present the series
+// as that single contract. The verified symbols carry a curated
+// continuous label; any other future falls back to its Yahoo name
+// with the contract-month suffix stripped and the continuous nature
+// stated instead.
+const FUTURES_LABELS: Readonly<Record<string, string>> = {
+  'ES=F': 'S&P 500 E-mini Futures (continuous)',
+  'NQ=F': 'Nasdaq-100 E-mini Futures (continuous)',
+  'GC=F': 'Gold Futures (continuous)',
+  'SI=F': 'Silver Futures (continuous)',
+  'CL=F': 'Crude Oil Futures (continuous)',
+  'YM=F': 'Dow Jones E-mini Futures (continuous)',
+  'RTY=F': 'Russell 2000 E-mini Futures (continuous)',
+  'ZB=F': 'U.S. Treasury Bond Futures (continuous)',
+}
+
+const CONTRACT_MONTH_SUFFIX =
+  /\s*,?\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[-\s]*\d{0,2}$/
+
+function futuresLabel(symbol: string, name: string): string {
+  const curated = FUTURES_LABELS[symbol]
+  if (curated !== undefined) {
+    return curated
+  }
+  const base = name.replace(CONTRACT_MONTH_SUFFIX, '').trim()
+  const named = base === '' ? symbol : base.endsWith('Futures') ? base : `${base} Futures`
+  return `${named} (continuous)`
+}
 
 function parseSearchResult(raw: unknown): Result<SymbolHit[], YahooPayloadError> {
   const payload = searchPayloadSchema.safeParse(raw)
@@ -152,10 +184,11 @@ function parseSearchResult(raw: unknown): Result<SymbolHit[], YahooPayloadError>
       continue
     }
     const hit = parsed.data
+    const name = hit.longname || hit.shortname || hit.symbol
     hits.push({
       symbolId: hit.symbol,
       source: 'yahoo',
-      label: hit.longname || hit.shortname || hit.symbol,
+      label: hit.quoteType === 'FUTURE' ? futuresLabel(hit.symbol, name) : name,
     })
   }
   return ok(hits)
@@ -525,6 +558,18 @@ function parseOwnership(
   })
 }
 
+// Yahoo serves no 1-minute bars for its futures symbols (verified
+// live 2026-12-31: every "=F" symbol answers zero 1m quotes while 5m
+// and up are full, where equities answer thousands). The 1m timeframe
+// and the 3m aggregation built on it are therefore refused for
+// futures: an empty series would read as a market with no data, which
+// is a different claim than a feed that does not carry the interval.
+const FUTURES_UNSERVED_TIMEFRAMES: ReadonlySet<string> = new Set(['1m', '3m'])
+
+function isFuturesSymbol(symbolId: string): boolean {
+  return symbolId.endsWith('=F')
+}
+
 export class YahooAdapter implements MarketDataAdapter {
   readonly source: CandleSource = 'yahoo'
 
@@ -540,6 +585,10 @@ export class YahooAdapter implements MarketDataAdapter {
           `yahoo adapter does not serve timeframe ${timeframe} (serves ${STOCK_TIMEFRAMES.join(', ')})`,
         ),
       )
+    }
+    const unserved = this._futuresTimeframeError(symbolId, timeframe)
+    if (unserved !== undefined) {
+      return err(unserved)
     }
     const period2 = new Date()
     const period1 = new Date(period2.getTime() - spec.windowMs)
@@ -573,6 +622,10 @@ export class YahooAdapter implements MarketDataAdapter {
         ),
       )
     }
+    const unserved = this._futuresTimeframeError(symbolId, timeframe)
+    if (unserved !== undefined) {
+      return err(unserved)
+    }
     const period2 = new Date(endMs)
     const period1 = new Date(endMs - spec.windowMs)
     const attempted = await this._fetchTimeframe(symbolId, timeframe, period1, period2)
@@ -581,6 +634,17 @@ export class YahooAdapter implements MarketDataAdapter {
     }
     const ended = attempted.value.filter((candle) => candle.timeMs + step <= endMs)
     return ok(ended.slice(Math.max(0, ended.length - limit)))
+  }
+
+  /** The refusal for a futures timeframe Yahoo does not carry, or
+   * undefined when the pair is served. */
+  private _futuresTimeframeError(symbolId: string, timeframe: string): Error | undefined {
+    if (!isFuturesSymbol(symbolId) || !FUTURES_UNSERVED_TIMEFRAMES.has(timeframe)) {
+      return undefined
+    }
+    return new Error(
+      `yahoo serves no ${timeframe} bars for futures symbol ${symbolId} (5m and up are available)`,
+    )
   }
 
   /** The window spec a timeframe fetches with: its own for a native

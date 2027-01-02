@@ -14,13 +14,13 @@ import type {
   StockScoreDimensionKey,
   StockScoreValueFormat,
 } from './api-types.js'
-import { type AnalystConsensusResult } from './analyst-consensus-result.js'
-import { type ModelValueResult } from './model-value-result.js'
-import { type StockScoreCheckResult } from './stock-score-check-result.js'
-import { type StockScoreDimensionResult } from './stock-score-dimension-result.js'
-import { type StockScoreInputs } from './stock-score-inputs.js'
-import { type StockScoreResult } from './stock-score-result.js'
-import { type StockScoreComputation } from './stock-score-computation.js'
+import { type AnalystConsensusResult } from './analyst-consensus-result.interface.js'
+import { type ModelValueResult } from './model-value-result.interface.js'
+import { type StockScoreCheckResult } from './stock-score-check-result.interface.js'
+import { type StockScoreDimensionResult } from './stock-score-dimension-result.interface.js'
+import { type StockScoreInputs } from './stock-score-inputs.interface.js'
+import { type StockScoreResult } from './stock-score-result.interface.js'
+import { type StockScoreComputation } from './stock-score-computation.interface.js'
 
 /** The opinion count below which the consensus is too thin to show. */
 export const ANALYST_MIN_OPINIONS = 5

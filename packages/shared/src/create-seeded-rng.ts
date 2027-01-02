@@ -1,4 +1,4 @@
-import { type WfoRng } from './wfo-rng.js'
+import { type WfoRng } from './wfo-rng.interface.js'
 
 /**
  * Mulberry32: a small seedable generator, because a sampled search

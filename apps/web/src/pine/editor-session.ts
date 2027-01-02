@@ -2,7 +2,7 @@ import { from } from 'super-result'
 
 import { z } from 'zod'
 
-import { type PineEditorSession } from './pine-editor-session.js'
+import { type PineEditorSession } from './pine-editor-session.interface.js'
 
 export const EDITOR_SESSION_STORAGE_KEY = 'dachart.pine.editorSession.v1'
 

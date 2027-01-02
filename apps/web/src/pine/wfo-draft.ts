@@ -1,4 +1,4 @@
-import { type PineInputView } from '@dachart/shared/pine-input-view.js'
+import { type PineInputView } from '@dachart/shared/pine-input-view.interface.js'
 
 import {
   auditSpace,
@@ -8,9 +8,9 @@ import {
   type WfoDimension,
 } from '@dachart/shared/wfo.js'
 
-import { type WfoDimDraft } from './wfo-dim-draft.js'
+import { type WfoDimDraft } from './wfo-dim-draft.interface.js'
 
-import { type WfoFitAdjustment } from './wfo-fit-adjustment.js'
+import { type WfoFitAdjustment } from './wfo-fit-adjustment.interface.js'
 
 export function numericInputDefault(input: PineInputView): number {
   return typeof input.defaultValue === 'number' ? input.defaultValue : 0

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { EMA_CROSS_EXAMPLE } from '../apps/web/src/pine/sample-scripts.js'
 import { parseEditorSession, serializeEditorSession } from '../apps/web/src/pine/editor-session.js'
-import { type PineEditorSession } from '../apps/web/src/pine/pine-editor-session.js'
+import { type PineEditorSession } from '../apps/web/src/pine/pine-editor-session.interface.js'
 import {
   editorLoadForStudy,
   startingEditorSession,

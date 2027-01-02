@@ -3,6 +3,7 @@ import {
   BYBIT_ADAPTER,
   CANDLE_ADAPTER_RESOLVER,
   CCXT_ADAPTERS,
+  DATA_SOURCE_PLUGINS,
   DATABASE,
   YAHOO_ADAPTER,
 } from '../composition-tokens.js'
@@ -11,14 +12,17 @@ import { err, ok, type Result } from 'super-result'
 import { LessThanOrEqual, type Repository } from 'typeorm'
 
 import { parseCandleSource, STOCK_TIMEFRAMES, timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { epochSecondsNow, type Database } from '../db/client.js'
 
 import { CandleEntity } from '../db/candle-entity.js'
 
-import type { MarketDataAdapter } from './market-data-adapter.js'
+import { DataSourceRegistry } from './data-source-registry.js'
+import type { DataSourcePlugin } from './data-source-plugin.interface.js'
+import type { MarketDataAdapter } from './market-data-adapter.interface.js'
+import { bybitPlugin, ccxtPlugin, yahooPlugin } from './wired-data-source-plugins.js'
 
 const STOCK_FRESH_MS = 24 * 60 * 60 * 1000
 
@@ -56,6 +60,7 @@ function rowToCandle(row: CandleEntity): Candle {
 export class CandleStore {
   private readonly _db: Database
   private readonly _crypto: ReadonlyMap<CandleSource, MarketDataAdapter>
+  private readonly _credentialGated: ReadonlySet<CandleSource>
   private readonly _yahoo: MarketDataAdapter
   private readonly _adapterResolver:
     ((source: CandleSource) => MarketDataAdapter | undefined) | undefined
@@ -69,16 +74,39 @@ export class CandleStore {
     // exchange registry's on-demand adapters for the CCXT long tail.
     @inject(CANDLE_ADAPTER_RESOLVER)
     adapterResolver?: (source: CandleSource) => MarketDataAdapter | undefined,
+    // The datasource plugin list is the registry this store routes
+    // through: the wired adapters above are registered into it as
+    // their plugins, and any further plugin with an adapter joins the
+    // candle map without a wiring change here.
+    @inject(DATA_SOURCE_PLUGINS) plugins: readonly DataSourcePlugin[] = [],
   ) {
     this._db = db
-    this._crypto = new Map<CandleSource, MarketDataAdapter>([
-      ['bybit', bybit],
-      ...ccxtAdapters.map((adapter): [CandleSource, MarketDataAdapter] => [
-        adapter.source,
-        adapter,
-      ]),
-    ])
-    this._yahoo = yahoo
+    const registry = new DataSourceRegistry()
+    registry.register(bybitPlugin(bybit))
+    for (const adapter of ccxtAdapters) {
+      registry.register(ccxtPlugin(adapter))
+    }
+    registry.register(yahooPlugin(yahoo))
+    for (const plugin of plugins) {
+      registry.register(plugin)
+    }
+    this._crypto = new Map<CandleSource, MarketDataAdapter>(
+      registry
+        .plugins()
+        .filter((plugin) => plugin.serves === 'candles' && plugin.adapter !== undefined)
+        .map((plugin): [CandleSource, MarketDataAdapter] => [
+          plugin.source,
+          plugin.adapter as MarketDataAdapter,
+        ]),
+    )
+    this._credentialGated = new Set<CandleSource>(
+      registry
+        .plugins()
+        .filter((plugin) => plugin.credential !== undefined)
+        .map((plugin) => plugin.source),
+    )
+    const stocks = registry.plugins().find((plugin) => plugin.serves === 'stocks')
+    this._yahoo = stocks?.adapter ?? yahoo
     this._adapterResolver = adapterResolver
   }
 
@@ -87,12 +115,27 @@ export class CandleStore {
     timeframe: string,
     limit: number,
     source: CandleSource = 'bybit',
+    userId?: number,
   ): Promise<Result<readonly Candle[], Error>> {
     const adapter = this._crypto.get(source) ?? this._adapterResolver?.(source)
     if (adapter === undefined) {
       return err(new Error(`no crypto adapter serves source ${source}`))
     }
     const key: SeriesKey = { symbolId, timeframe, source }
+    // A credential-gated source is licensed to the requesting user's
+    // own account, so the shared cache must never answer for it: the
+    // adapter is asked first, with the user id, and its refusal (no
+    // credential, rejected token) is the answer -- serving bars an
+    // earlier user fetched would hand one account's licensed feed to
+    // everyone.
+    if (this._credentialGated.has(source)) {
+      const fetched = await adapter.fetchCandles(symbolId, timeframe, limit, userId)
+      if (!fetched.ok) {
+        return fetched
+      }
+      await this._upsertSeries(key, fetched.value)
+      return ok(await this._readSeries(key, limit))
+    }
     const cached = await this._readSeries(key, limit)
     const step = timeframeMs(timeframe) ?? 0
     const newest = cached[cached.length - 1]
@@ -104,7 +147,7 @@ export class CandleStore {
     if (cached.length >= limit && fresh) {
       return ok(cached)
     }
-    const fetched = await adapter.fetchCandles(symbolId, timeframe, limit)
+    const fetched = await adapter.fetchCandles(symbolId, timeframe, limit, userId)
     if (!fetched.ok) {
       // A stale cache is better than no chart; only fail when we have nothing.
       return cached.length > 0 ? ok(cached) : fetched
@@ -123,6 +166,7 @@ export class CandleStore {
     limit: number,
     endMs: number,
     source: CandleSource = 'bybit',
+    userId?: number,
   ): Promise<Result<readonly Candle[], Error>> {
     const adapter = this._crypto.get(source) ?? this._adapterResolver?.(source)
     if (adapter === undefined) {
@@ -133,11 +177,21 @@ export class CandleStore {
     }
     const step = timeframeMs(timeframe) ?? 0
     const key: SeriesKey = { symbolId, timeframe, source }
+    // Credential-gated sources follow the cryptoHistory rule: the
+    // adapter authorizes first, the cache never answers alone.
+    if (this._credentialGated.has(source)) {
+      const fetched = await adapter.fetchCandlesBefore(symbolId, timeframe, endMs, limit, userId)
+      if (!fetched.ok) {
+        return fetched
+      }
+      await this._upsertSeries(key, fetched.value)
+      return ok(await this._readSeriesBefore(key, limit, endMs, step))
+    }
     const cached = await this._readSeriesBefore(key, limit, endMs, step)
     if (cached.length >= limit) {
       return ok(cached)
     }
-    const fetched = await adapter.fetchCandlesBefore(symbolId, timeframe, endMs, limit)
+    const fetched = await adapter.fetchCandlesBefore(symbolId, timeframe, endMs, limit, userId)
     if (!fetched.ok) {
       return cached.length > 0 ? ok(cached) : fetched
     }

@@ -5,7 +5,7 @@
 
 import type { TokenKind } from './editor-themes'
 
-import { type TokenSegment } from './token-segment'
+import { type TokenSegment } from './token-segment.interface'
 
 const KEYWORDS: ReadonlySet<string> = new Set([
   'and',

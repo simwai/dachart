@@ -2,17 +2,17 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { Candle } from '@dachart/shared/candle.js'
+import type { Candle } from '@dachart/shared/candle.interface.js'
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
 import type { Drawing } from '@dachart/shared/drawing.js'
 import { gridColumns } from '@dachart/shared/layout.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 import type { PublishedPane, PublishedStudy } from '@dachart/shared/share.js'
-import { type ShareView } from '@dachart/shared/share-view.js'
+import { type ShareView } from '@dachart/shared/share-view.interface.js'
 import { fetchShareCandles, fetchShareView } from '../api/share-client'
 import brandMarkUrl from '../assets/dachart-mark.svg'
-import { resolveScaleSettings } from '../chart-scale'
+import { resolveScaleSettings } from '../utils/chart/chart-scale'
 import CandleChart from '../components/candle-chart.vue'
 import PineTables from '../components/pine-tables.vue'
 import SubPaneChart from '../components/sub-pane-chart.vue'
@@ -20,13 +20,13 @@ import { formatDateTime } from '../i18n'
 import { testerRangeLabelText } from '../i18n/tester-range-label'
 import { buildGraphicsItems, type GraphicsItem } from '../pine/script-graphics'
 import { assignMainPaneScales, assignSubPaneScales } from '../pine/series-scale'
-import { type SeriesScaleAssignment } from '../pine/series-scale-assignment'
+import { type SeriesScaleAssignment } from '../pine/series-scale-assignment.interface'
 import { toRenderStudy } from '../pine/share-render'
-import { type RenderStudy } from '../pine/render-study'
+import { type RenderStudy } from '../pine/render-study.interface'
 import { buildLegendValues } from '../pine/study-legend'
-import { type StudyLegendValue } from '../pine/study-legend-value'
+import { type StudyLegendValue } from '../pine/study-legend-value.interface'
 import { buildTradeMarkersFromParts } from '../pine/trade-markers'
-import { type TradeMarker } from '../pine/trade-marker.js'
+import { type TradeMarker } from '../pine/trade-marker.interface.js'
 import {
   filterTradesToWindow,
   formatTesterRangeLabel,
@@ -34,7 +34,7 @@ import {
   resolveTesterWindow,
   testerDataBounds,
 } from '@dachart/shared/tester-range.js'
-import { type TesterRangeWindow } from '@dachart/shared/tester-range-window.js'
+import { type TesterRangeWindow } from '@dachart/shared/tester-range-window.interface.js'
 
 interface Props {
   token: string

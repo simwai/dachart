@@ -5,7 +5,7 @@ import {
   tradeJumpRange,
   tradeJumpWindowMs,
 } from '../apps/web/src/pine/trade-jump'
-import { type TradeJumpTrade } from '../apps/web/src/pine/trade-jump-trade.js'
+import { type TradeJumpTrade } from '../apps/web/src/pine/trade-jump-trade.interface.js'
 
 // 1h bars over 400 bars: the set a jump clamps into.
 const BAR_MS = 3_600_000

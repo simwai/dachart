@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Candle } from '../packages/shared/src/candle.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import { buildRenkoBricks, defaultRenkoBoxSize } from '../packages/shared/src/renko.js'
 
 function bar(index: number, close: number): Candle {

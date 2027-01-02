@@ -2,16 +2,16 @@ import { ok, type Result } from 'super-result'
 import { describe, expect, it } from 'vitest'
 
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import { runWalkForward } from '../apps/web/src/pine/wfo-runner.js'
-import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.js'
-import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.js'
-import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.js'
+import { type WfoCancelFlag } from '../apps/web/src/pine/wfo-cancel-flag.interface.js'
+import { type WfoExecutor } from '../apps/web/src/pine/wfo-executor.interface.js'
+import { type WfoRunContext } from '../apps/web/src/pine/wfo-run-context.interface.js'
 import { wfoConfigHash, type WfoConfig } from '../packages/shared/src/wfo.js'
-import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.js'
+import { type WfoRunRecord } from '../packages/shared/src/wfo-run-record.interface.js'
 
 // WFO-FIX-1 (spec §10): 400 daily bars from 2024-01-01 UTC, the EMA
 // cross sample with defaults fast 9 / slow 21 and direction fixed to

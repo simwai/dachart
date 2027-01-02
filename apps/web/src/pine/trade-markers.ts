@@ -1,16 +1,16 @@
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 
-import { type PineDrawingView } from '@dachart/shared/pine-drawing-view.js'
+import { type PineDrawingView } from '@dachart/shared/pine-drawing-view.interface.js'
 
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
-import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.interface.js'
 
 import { formatNumber, i18n } from '../i18n'
 
-import { type TradeMarker } from './trade-marker.js'
+import { type TradeMarker } from './trade-marker.interface.js'
 
-import { type TradeMarkerOptions } from './trade-marker-options.js'
+import { type TradeMarkerOptions } from './trade-marker-options.interface.js'
 
 // The marker palette of Simon's Pine strategy template (Octopus),
 // in these colours.
@@ -195,7 +195,7 @@ function entryMarker(trade: PineTradeView, named: boolean, bars: BarLookup): Tra
 // side -- the next entry of a reversal -- is the marker unit placer's
 // problem: it stacks whole units outward, so a stacked entry and exit
 // stay legible.
-function exitMarker(trade: PineTradeView, bars: BarLookup): TradeMarker {
+function exitMarker(trade: PineTradeView, bars: BarLookup, showExitLabel: boolean): TradeMarker {
   const label = compactExitLabel(trade.exitId, trade.direction)
   const long = trade.direction === 'long'
   const placement = long ? 'above' : 'below'
@@ -205,7 +205,14 @@ function exitMarker(trade: PineTradeView, bars: BarLookup): TradeMarker {
     placement,
     shape: 'circle',
     color: long ? LONG_EXIT_COLOR : SHORT_EXIT_COLOR,
-    text: `${label} (${formatPnl(trade.pnl)})`,
+    // Exit tags are one family for both directions: the glyph stays,
+    // the tag shows only when the instance opts the family in. They
+    // sit in a row over the bars and bury the plots on a busy chart
+    // (Simon's call, 2026-12-31) — and a toggle that cleared only
+    // the long side left the short tags behind as orphans (Simon's
+    // report, 2027-01-02). The trade's entry tag still names the
+    // trade, so no point a tester jump can land on is left unnamed.
+    text: showExitLabel ? `${label} (${formatPnl(trade.pnl)})` : '',
   }
 }
 
@@ -216,13 +223,14 @@ function exitMarker(trade: PineTradeView, bars: BarLookup): TradeMarker {
  * (an up arrow under the bar's low for a long entry, a down arrow
  * over its high for a short entry) and exits on the opposite side (a
  * circle over the bar's high for the long exit, under its low for
- * the short exit). Non-strategy runs have no fills to mark. Every
- * marker carries its text unconditionally: a tester jump lands on a
- * trade's bar, and that bar must never be nameless — the only way a
- * strategy's points lose their labels is the per-instance toggle
- * that removes the markers wholesale. An entry the script names
- * with its own label keeps its arrow but not its tag: one entry,
- * one name.
+ * the short exit). Non-strategy runs have no fills to mark. Entry
+ * markers carry their text unconditionally:
+ * a tester jump lands on a trade's bar, and that bar must never be
+ * nameless. The one exception is the exit tags, off for BOTH
+ * directions unless the instance opts the family in (see
+ * exitMarker) — and the per-instance toggle that removes the
+ * markers wholesale. An entry the script names with its own label
+ * keeps its arrow but not its tag: one entry, one name.
  */
 export function buildTradeMarkers(
   result: PineRunResult,
@@ -259,7 +267,7 @@ export function buildTradeMarkersFromParts(
       trade.direction,
     )
     markers.push(entryMarker(trade, named, bars))
-    markers.push(exitMarker(trade, bars))
+    markers.push(exitMarker(trade, bars, options?.showAllExitLabels === true))
   }
   const open = openPosition
   if (open?.entryTimeMs !== undefined) {

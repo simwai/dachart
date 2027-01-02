@@ -1,12 +1,12 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
-import { type AddDrawingRequest } from '@dachart/shared/add-drawing-request.js'
+import { type AddDrawingRequest } from '@dachart/shared/add-drawing-request.interface.js'
 import { addWatchlistItemRequestSchema } from '@dachart/shared/api-types.js'
 import { MAX_DRAWINGS_PER_LAYOUT } from '@dachart/shared/drawing.js'
-import { type DrawingsResponse } from '@dachart/shared/drawings-response.js'
-import { type McpLayoutDetailView } from '@dachart/shared/mcp-layout-detail-view.js'
-import { type McpLayoutSummaryView } from '@dachart/shared/mcp-layout-summary-view.js'
-import { type PendingViewView } from '@dachart/shared/pending-view-view.js'
+import { type DrawingsResponse } from '@dachart/shared/drawings-response.interface.js'
+import { type McpLayoutDetailView } from '@dachart/shared/mcp-layout-detail-view.interface.js'
+import { type McpLayoutSummaryView } from '@dachart/shared/mcp-layout-summary-view.interface.js'
+import { type PendingViewView } from '@dachart/shared/pending-view-view.interface.js'
 import {
   addDrawingRequestSchema,
   addIndicatorRequestSchema,
@@ -15,15 +15,15 @@ import {
   removeIndicatorRequestSchema,
   setPaneSymbolRequestSchema,
 } from '@dachart/shared/results.js'
-import { HttpProblem } from '../../http-problem.js'
+import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse, notFoundProblem } from '../http-problem.js'
 import {
   MAX_DRAWINGS_BODY_BYTES,
   MAX_SCRIPT_BODY_BYTES,
   readSaveScriptRequest,
 } from '../request-readers.js'
-import { type RouteContext } from '../route-context.js'
-import { type RouteRequest } from '../route-request.js'
+import { type RouteContext } from '../route-context.interface.js'
+import { type RouteRequest } from '../route-request.interface.js'
 import { Delete } from '../routing/delete.js'
 import { Get } from '../routing/get.js'
 import { Post } from '../routing/post.js'

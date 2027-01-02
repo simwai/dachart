@@ -10,19 +10,19 @@ import {
   type SaveScriptRequest,
 } from '@dachart/shared/api-types.js'
 
-import { type ScriptView } from '@dachart/shared/script-view.js'
+import { type ScriptView } from '@dachart/shared/script-view.interface.js'
 
 import type { PineInputValue } from '@dachart/shared/pine.js'
 
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
 
-import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.js'
+import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.interface.js'
 
-import { type PineInputView } from '@dachart/shared/pine-input-view.js'
+import { type PineInputView } from '@dachart/shared/pine-input-view.interface.js'
 
-import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
 
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
 import type { TesterProperties } from '@dachart/shared/tester-properties.js'
 
@@ -44,9 +44,9 @@ import {
   serializeEditorSession,
 } from '../pine/editor-session'
 
-import { type PineEditorCursor } from '../pine/pine-editor-cursor.js'
+import { type PineEditorCursor } from '../pine/pine-editor-cursor.interface.js'
 
-import { type PineEditorSession } from '../pine/pine-editor-session.js'
+import { type PineEditorSession } from '../pine/pine-editor-session.interface.js'
 
 import { PineClient } from '../pine/pine-client'
 
@@ -58,9 +58,9 @@ import { EMA_CROSS_EXAMPLE } from '../pine/sample-scripts'
 
 import { useAuthStore } from './auth-store'
 
-import { type PineStudyEditorSource } from './pine-study-editor-source.js'
+import { type PineStudyEditorSource } from './pine-study-editor-source.interface.js'
 
-import { type AppliedStudy } from './applied-study.js'
+import { type AppliedStudy } from './applied-study.interface.js'
 
 export type PineRunStatus = 'idle' | 'running' | 'done' | 'failed'
 
@@ -134,6 +134,17 @@ export const usePineStore = defineStore('pine', () => {
   const _editorCursor = ref<PineEditorCursor>(_restoredSession.cursor)
   const _editorLoadRevision = ref(0)
   const _status = ref<PineRunStatus>('idle')
+  /**
+   * The EDITOR's own run state, kept apart from the global run
+   * status above: every chart pane pass (a symbol switch, an
+   * optimiser live-apply or preview re-running an instance) runs
+   * through run() and flips the global status, so a button bound
+   * to it strobes between Run and Running… for as long as any
+   * background re-run stream lasts (Simon's demo-video report,
+   * 2027-01-01). The editor's Run button binds to this status
+   * instead: it moves only when the editor itself runs.
+   */
+  const _editorStatus = ref<PineRunStatus>('idle')
   const _result = ref<PineRunResult | undefined>(undefined)
   const _inputValues = ref<Readonly<Record<string, PineInputValue>>>({})
   // Tester property overrides for the editor's own runs, held for
@@ -192,6 +203,7 @@ export const usePineStore = defineStore('pine', () => {
   const name = computed(() => _name.value)
   const source = computed(() => _source.value)
   const status = computed(() => _status.value)
+  const editorStatus = computed(() => _editorStatus.value)
   const result = computed(() => _result.value)
   const inputValues = computed(() => _inputValues.value)
   const sessionTesterProperties = computed(() => _sessionTesterProperties.value)
@@ -601,6 +613,19 @@ export const usePineStore = defineStore('pine', () => {
     return runWithHostData(request)
   }
 
+  /**
+   * The editor's own run: the same execution as run(), with the
+   * outcome mirrored into the editor status the Run button reads.
+   * Pane passes never come through here, so the button holds one
+   * stable state while any background re-run stream (an
+   * optimiser's live applies, a symbol switch's pane pass) runs.
+   */
+  async function runEditor(request: PineRunRequest): Promise<void> {
+    _editorStatus.value = 'running'
+    await run(request)
+    _editorStatus.value = _status.value
+  }
+
   function toggleBreakpoint(line: number): void {
     _debug.toggleBreakpoint(line, _scriptKey())
   }
@@ -629,6 +654,7 @@ export const usePineStore = defineStore('pine', () => {
 
   function _resetRun(): void {
     _status.value = 'idle'
+    _editorStatus.value = 'idle'
     _result.value = undefined
     _inputValues.value = {}
     _error.value = undefined
@@ -644,6 +670,7 @@ export const usePineStore = defineStore('pine', () => {
     name,
     source,
     status,
+    editorStatus,
     result,
     inputValues,
     sessionTesterProperties,
@@ -686,6 +713,7 @@ export const usePineStore = defineStore('pine', () => {
     capRefusedPane,
     overridesFor,
     run,
+    runEditor,
     runDetached,
     terminateWorker,
     toggleBreakpoint,

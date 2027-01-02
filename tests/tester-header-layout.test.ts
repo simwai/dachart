@@ -37,3 +37,30 @@ describe('tester header name layout (Item H)', () => {
     }
   })
 })
+
+// Kazewawa (r/microsaas, 2027-01-01): a longer range pick left the
+// tester silently showing the old run for ~9 s. The contract now:
+// the entry carries a loading flag from the in-flight full-history
+// load, and the header renders a loading line while it is set.
+describe('tester header states an in-flight range load (kazewawa fix, 2027-01-01)', () => {
+  const CHART_VIEW = readFileSync(join(process.cwd(), 'apps/web/src/views/chart-view.vue'), 'utf8')
+  const BOTTOM_PANEL = readFileSync(
+    join(process.cwd(), 'apps/web/src/components/bottom-panel.vue'),
+    'utf8',
+  )
+
+  it('renders the loading line in the header while the entry loads', () => {
+    expect(TESTER).toContain('data-testid="tester-loading"')
+    expect(TESTER).toContain("t('tester.loadingHistory')")
+    expect(TESTER).toContain('v-if="props.loading"')
+  })
+
+  it('threads the flag from the chart view through the bottom panel', () => {
+    expect(CHART_VIEW).toContain('loading: _testerLoadingGens.value.has(key)')
+    expect(BOTTOM_PANEL).toContain(':loading="_activeTester.loading"')
+  })
+
+  it('clears the flag only for the generation that set it', () => {
+    expect(CHART_VIEW).toContain('_testerLoadingGens.value.get(key) !== generation')
+  })
+})

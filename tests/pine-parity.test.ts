@@ -17,8 +17,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 
 const HOUR_MS = 3_600_000

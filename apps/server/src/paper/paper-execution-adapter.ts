@@ -1,9 +1,9 @@
-import { type AdapterBalance } from './adapter-balance.js'
-import { type AdapterPosition } from './adapter-position.js'
-import { type ExecutionAdapter } from './execution-adapter.js'
-import { type Fill } from './fill.js'
-import { type OrderIntent } from './order-intent.js'
-import { type PaperLedgerView } from './paper-ledger-view.js'
+import { type AdapterBalance } from './adapter-balance.interface.js'
+import { type AdapterPosition } from './adapter-position.interface.js'
+import { type ExecutionAdapter } from './execution-adapter.interface.js'
+import { type Fill } from './fill.interface.js'
+import { type OrderIntent } from './order-intent.interface.js'
+import { type PaperLedgerView } from './paper-ledger-view.interface.js'
 import { type Result, ok } from 'super-result'
 
 /**

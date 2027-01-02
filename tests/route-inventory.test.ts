@@ -12,11 +12,11 @@ import { Hono } from 'hono'
 import { ok } from 'super-result'
 import { describe, expect, it } from 'vitest'
 
-import { problemFromUnknown } from '../apps/server/src/errors.js'
+import { problemFromUnknown } from '../apps/server/src/http/errors.js'
 import { controllers } from '../apps/server/src/api/controllers/index.js'
 import { problemResponse } from '../apps/server/src/api/http-problem.js'
-import { type RouteContext } from '../apps/server/src/api/route-context.js'
-import { type RouteRequest } from '../apps/server/src/api/route-request.js'
+import { type RouteContext } from '../apps/server/src/api/route-context.interface.js'
+import { type RouteRequest } from '../apps/server/src/api/route-request.interface.js'
 import { Get } from '../apps/server/src/api/routing/get.js'
 import { mountRoutes } from '../apps/server/src/api/routing/mount-routes.js'
 import {
@@ -35,9 +35,13 @@ interface InventoryEntry {
 const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'delete', path: '/api/v1/alerts/:id', auth: 'user' },
   { method: 'delete', path: '/api/v1/api-tokens/:id', auth: 'user' },
+  { method: 'delete', path: '/api/v1/community/follows/:id', auth: 'user' },
+  { method: 'delete', path: '/api/v1/community/publications/:id', auth: 'user' },
+  { method: 'delete', path: '/api/v1/data-sources/:source/credential', auth: 'user' },
   { method: 'delete', path: '/api/v1/layouts/:id', auth: 'user' },
   { method: 'delete', path: '/api/v1/layouts/:id/shares/:shareId', auth: 'user' },
   { method: 'delete', path: '/api/v1/mcp/scripts/:id', auth: 'caller' },
+  { method: 'delete', path: '/api/v1/param-sets/sets/:id', auth: 'user' },
   { method: 'delete', path: '/api/v1/results/:id', auth: 'user' },
   { method: 'delete', path: '/api/v1/script-alerts/:id', auth: 'user' },
   { method: 'delete', path: '/api/v1/scripts/:id', auth: 'user' },
@@ -49,6 +53,17 @@ const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'get', path: '/api/v1/auth/me', auth: 'user' },
   { method: 'get', path: '/api/v1/candles/crypto', auth: 'public' },
   { method: 'get', path: '/api/v1/candles/stock', auth: 'public' },
+  { method: 'get', path: '/api/v1/community/authors/:id', auth: 'public' },
+  { method: 'get', path: '/api/v1/community/feed', auth: 'public' },
+  { method: 'get', path: '/api/v1/community/follows', auth: 'user' },
+  { method: 'get', path: '/api/v1/community/picks', auth: 'public' },
+  { method: 'get', path: '/api/v1/community/publications/:id', auth: 'public' },
+  { method: 'get', path: '/api/v1/community/publications/:id/comments', auth: 'public' },
+  { method: 'get', path: '/api/v1/community/publications/by-script/:scriptId', auth: 'user' },
+  { method: 'get', path: '/api/v1/community/reports', auth: 'user' },
+  { method: 'get', path: '/api/v1/community/search', auth: 'public' },
+  { method: 'get', path: '/api/v1/community/sitemap.xml', auth: 'public' },
+  { method: 'get', path: '/api/v1/data-sources', auth: 'user' },
   { method: 'get', path: '/api/v1/feedback', auth: 'user' },
   { method: 'get', path: '/api/v1/fundamentals/stock', auth: 'public' },
   { method: 'get', path: '/api/v1/fundamentals/stock-ownership', auth: 'public' },
@@ -60,6 +75,7 @@ const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'get', path: '/api/v1/layouts/:id/shares', auth: 'user' },
   { method: 'get', path: '/api/v1/mcp/layouts', auth: 'caller' },
   { method: 'get', path: '/api/v1/mcp/layouts/:id', auth: 'caller' },
+  { method: 'get', path: '/api/v1/param-sets', auth: 'user' },
   { method: 'get', path: '/api/v1/pending-view', auth: 'user' },
   { method: 'get', path: '/api/v1/results', auth: 'caller' },
   { method: 'get', path: '/api/v1/results/:id', auth: 'caller' },
@@ -68,6 +84,7 @@ const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'get', path: '/api/v1/script-alerts/:id/triggers', auth: 'caller' },
   { method: 'get', path: '/api/v1/script-alerts/conditions', auth: 'user' },
   { method: 'get', path: '/api/v1/scripts', auth: 'caller' },
+  { method: 'get', path: '/api/v1/scripts/:id', auth: 'user' },
   { method: 'get', path: '/api/v1/scripts/:id/access', auth: 'caller' },
   { method: 'get', path: '/api/v1/scripts/:id/grants', auth: 'user' },
   { method: 'get', path: '/api/v1/series-plots', auth: 'caller' },
@@ -77,6 +94,8 @@ const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'get', path: '/api/v1/symbols/search', auth: 'public' },
   { method: 'get', path: '/api/v1/watchlist', auth: 'caller' },
   { method: 'patch', path: '/api/v1/alerts/:id', auth: 'user' },
+  { method: 'patch', path: '/api/v1/community/publications/:id', auth: 'user', bodyLimit: 65536 },
+  { method: 'patch', path: '/api/v1/param-sets/sets/:id', auth: 'user', bodyLimit: 262144 },
   { method: 'patch', path: '/api/v1/script-alerts/:id', auth: 'user' },
   { method: 'post', path: '/api/v1/alerts', auth: 'user' },
   { method: 'post', path: '/api/v1/api-tokens', auth: 'user' },
@@ -86,6 +105,30 @@ const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'post', path: '/api/v1/auth/password-reset/request', auth: 'public' },
   { method: 'post', path: '/api/v1/auth/refresh', auth: 'public' },
   { method: 'post', path: '/api/v1/auth/register', auth: 'public' },
+  { method: 'post', path: '/api/v1/community/follows', auth: 'user', bodyLimit: 4096 },
+  { method: 'post', path: '/api/v1/community/publications', auth: 'user', bodyLimit: 65536 },
+  { method: 'post', path: '/api/v1/community/publications/:id/boost', auth: 'user' },
+  {
+    method: 'post',
+    path: '/api/v1/community/publications/:id/comments',
+    auth: 'user',
+    bodyLimit: 16384,
+  },
+  { method: 'post', path: '/api/v1/community/publications/:id/hide', auth: 'user' },
+  {
+    method: 'post',
+    path: '/api/v1/community/publications/:id/reports',
+    auth: 'user',
+    bodyLimit: 4096,
+  },
+  { method: 'post', path: '/api/v1/community/publications/:id/unhide', auth: 'user' },
+  {
+    method: 'post',
+    path: '/api/v1/community/publications/:id/updates',
+    auth: 'user',
+    bodyLimit: 1100000,
+  },
+  { method: 'post', path: '/api/v1/data-sources/:source/test', auth: 'user' },
   { method: 'post', path: '/api/v1/feedback', auth: 'public' },
   { method: 'post', path: '/api/v1/layouts', auth: 'user', bodyLimit: 4327680 },
   { method: 'post', path: '/api/v1/layouts/:id/shares', auth: 'user' },
@@ -97,6 +140,8 @@ const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'post', path: '/api/v1/mcp/open-chart', auth: 'caller' },
   { method: 'post', path: '/api/v1/mcp/scripts', auth: 'caller', bodyLimit: 1065536 },
   { method: 'post', path: '/api/v1/mcp/watchlist', auth: 'caller' },
+  { method: 'post', path: '/api/v1/param-sets/runs', auth: 'user', bodyLimit: 262144 },
+  { method: 'post', path: '/api/v1/param-sets/sets', auth: 'user', bodyLimit: 262144 },
   { method: 'post', path: '/api/v1/pending-view/consume', auth: 'user' },
   { method: 'post', path: '/api/v1/results', auth: 'caller', bodyLimit: 8388608 },
   { method: 'post', path: '/api/v1/roadmap/votes', auth: 'public' },
@@ -105,6 +150,7 @@ const BASELINE_INVENTORY: readonly InventoryEntry[] = [
   { method: 'post', path: '/api/v1/scripts/:id/grants', auth: 'user' },
   { method: 'post', path: '/api/v1/series-plots', auth: 'caller', bodyLimit: 8388608 },
   { method: 'post', path: '/api/v1/watchlist', auth: 'user' },
+  { method: 'put', path: '/api/v1/data-sources/:source/credential', auth: 'user' },
   { method: 'put', path: '/api/v1/layouts/:id', auth: 'user', bodyLimit: 4327680 },
   { method: 'put', path: '/api/v1/layouts/:id/drawings', auth: 'user', bodyLimit: 524288 },
   { method: 'put', path: '/api/v1/layouts/:id/share-snapshot', auth: 'user', bodyLimit: 16777216 },

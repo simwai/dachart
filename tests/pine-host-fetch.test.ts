@@ -6,11 +6,11 @@
 import { err, ok, type Result } from 'super-result'
 import { describe, expect, it } from 'vitest'
 
-import { type CandleSeriesResponse } from '../packages/shared/src/candle-series-response.js'
-import type { Candle } from '../packages/shared/src/candle.js'
+import { type CandleSeriesResponse } from '../packages/shared/src/candle-series-response.interface.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineRunRequest } from '../packages/shared/src/pine-run-request.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineRunRequest } from '../packages/shared/src/pine-run-request.interface.js'
 import { fetchPineHostData, hostSeriesPath } from '../apps/web/src/pine/pine-host-fetch'
 
 const HOUR_MS = 3_600_000

@@ -25,34 +25,44 @@ describe('roadmap votes', () => {
     expect(features.every((feature) => feature.votes === 0)).toBe(true)
   })
 
+  it('serves a Spanish and Hindi title and description for every entry', async () => {
+    const features = await roadmap.listFeatures()
+    for (const feature of features) {
+      expect(feature.titleEs.length).toBeGreaterThan(0)
+      expect(feature.titleHi.length).toBeGreaterThan(0)
+      expect(feature.descriptionEs.length).toBeGreaterThan(0)
+      expect(feature.descriptionHi.length).toBeGreaterThan(0)
+    }
+  })
+
   it('counts a first vote and reports it as counted', async () => {
-    const result = await roadmap.castVote('walk-forward-analysis', 'browser-alpha-1234')
+    const result = await roadmap.castVote('panel-api', 'browser-alpha-1234')
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.value).toEqual({ featureId: 'walk-forward-analysis', votes: 1, counted: true })
+      expect(result.value).toEqual({ featureId: 'panel-api', votes: 1, counted: true })
     }
   })
 
   it('answers a repeat vote from the same browser without moving the count', async () => {
-    const result = await roadmap.castVote('walk-forward-analysis', 'browser-alpha-1234')
+    const result = await roadmap.castVote('panel-api', 'browser-alpha-1234')
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.value).toEqual({ featureId: 'walk-forward-analysis', votes: 1, counted: false })
+      expect(result.value).toEqual({ featureId: 'panel-api', votes: 1, counted: false })
     }
   })
 
   it('counts a second browser separately, per feature', async () => {
-    const other = await roadmap.castVote('walk-forward-analysis', 'browser-beta-5678')
+    const other = await roadmap.castVote('panel-api', 'browser-beta-5678')
     expect(other.ok && other.value.votes).toBe(2)
-    const otherFeature = await roadmap.castVote('monte-carlo-simulation', 'browser-alpha-1234')
+    const otherFeature = await roadmap.castVote('chart-events', 'browser-alpha-1234')
     expect(otherFeature.ok && otherFeature.value).toEqual({
-      featureId: 'monte-carlo-simulation',
+      featureId: 'chart-events',
       votes: 1,
       counted: true,
     })
     const features = await roadmap.listFeatures()
-    expect(features.find((feature) => feature.id === 'walk-forward-analysis')?.votes).toBe(2)
-    expect(features.find((feature) => feature.id === 'monte-carlo-simulation')?.votes).toBe(1)
+    expect(features.find((feature) => feature.id === 'panel-api')?.votes).toBe(2)
+    expect(features.find((feature) => feature.id === 'chart-events')?.votes).toBe(1)
   })
 
   it('rejects an unknown feature and a vote for a shipped one', async () => {

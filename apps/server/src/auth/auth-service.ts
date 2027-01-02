@@ -10,7 +10,7 @@ import { RefreshSessionEntity } from '../db/refresh-session-entity.js'
 
 import { UserEntity } from '../db/user-entity.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 import { hashPassword, verifyPassword } from './password.js'
 
@@ -22,9 +22,9 @@ import {
 
 import { ACCESS_TOKEN_TTL_SECONDS, issueAccessToken } from './token.js'
 
-import { type UserRecord } from './user-record.js'
+import { type UserRecord } from './user-record.interface.js'
 
-import { type SessionRecord } from './session-record.js'
+import { type SessionRecord } from './session-record.interface.js'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 

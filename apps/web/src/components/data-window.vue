@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { formatNumber } from '../i18n'
-import { formatIsoMinute } from '../time-format'
+import { formatIsoMinute } from '../utils/format/time-format'
 import type { HoverBar } from './candle-chart.vue'
 
 interface Props {
@@ -81,11 +81,13 @@ function formatPrice(value: number): string {
 
 <style scoped>
 /* One line, always: the readout shares the legends' blend-out
-   model, so on a narrow pane the box clips what does not fit
-   instead of wrapping into the chart or sliding under the axis. */
+   model, so on a narrow pane what does not fit fades at the box's
+   right edge instead of ending mid-digit against the axis, and
+   the box never wraps into the chart or slides under the axis. */
 .data-window {
   white-space: nowrap;
   overflow: hidden;
+  mask-image: linear-gradient(to right, black calc(100% - 12px), transparent);
 }
 
 .data-window-spinner {

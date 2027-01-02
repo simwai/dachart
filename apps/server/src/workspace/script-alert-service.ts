@@ -20,29 +20,29 @@ import { ScriptAlertTriggerEntity } from '../db/script-alert-trigger-entity.js'
 
 import { ScriptEntity } from '../db/script-entity.js'
 
-import { type AlertCandleSource } from '../data/alert-candle-source.js'
+import { type AlertCandleSource } from '../data/alert-candle-source.interface.js'
 
 import { CandleStore } from '../data/candle-store.js'
 import { ScriptAlertRunner } from '../data/script-alert-runner.js'
-import { type ScriptAlertCondition } from '../data/script-alert-condition.js'
+import { type ScriptAlertCondition } from '../data/script-alert-condition.interface.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
-import { type Page } from './page.js'
-import { type PageRequest } from './page-request.js'
+import { type Page } from './page.interface.js'
+import { type PageRequest } from './page-request.interface.js'
 
 import { ScriptService } from './script-service.js'
 
-import { type ScriptAlertTriggerRecord } from './script-alert-trigger-record.js'
+import { type ScriptAlertTriggerRecord } from './script-alert-trigger-record.interface.js'
 
-import { type ScriptAlertRecord } from './script-alert-record.js'
+import { type ScriptAlertRecord } from './script-alert-record.interface.js'
 
-import { type NewScriptAlert } from './new-script-alert.js'
+import { type NewScriptAlert } from './new-script-alert.interface.js'
 
-import { type ActiveScriptAlert } from './active-script-alert.js'
+import { type ActiveScriptAlert } from './active-script-alert.interface.js'
 
-import { type ScriptAlertFiring } from './script-alert-firing.js'
+import { type ScriptAlertFiring } from './script-alert-firing.interface.js'
 
 function limitProblem(): HttpProblem {
   return new HttpProblem(

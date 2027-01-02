@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import type { PineInputValue } from './pine.js'
-import { type PinePropertyView } from './pine-property-view.js'
+import { type PinePropertyView } from './pine-property-view.interface.js'
 
 /**
  * The Strategy Tester's property overrides: the `strategy()`

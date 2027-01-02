@@ -5,13 +5,13 @@
 // the paper evaluator and the alert evaluator all read the same
 // signals the same way; the fetching halves live with each surface's
 // data layer.
-import { type PineCandle } from './pine-candle.js'
+import { type PineCandle } from './pine-candle.interface.js'
 
-import { type PineErrorView } from './pine-error-view.js'
+import { type PineErrorView } from './pine-error-view.interface.js'
 
-import { type MissingSecurityRequest } from './missing-security-request.js'
+import { type MissingSecurityRequest } from './missing-security-request.interface.js'
 
-import { type MaxBarsBackViolation } from './max-bars-back-violation.js'
+import { type MaxBarsBackViolation } from './max-bars-back-violation.interface.js'
 
 // The engine's own wording for an unsupplied security (Session
 // .runHistoryOnce assembles it); the two-pass hosts parse exactly

@@ -5,40 +5,41 @@ import {
   candleSourceSchema,
   SYMBOL_ID_PATTERN,
   symbolRefSchema,
-  type CandleSource,
 } from './candle-schemas.js'
-import { type Candle } from './candle.js'
 
-import { drawingSchema, drawingSetSchema, type Drawing } from './drawing.js'
+import { drawingSchema, drawingSetSchema } from './drawing.js'
 
 import { layoutStateSchema } from './layout.js'
-import { type LayoutState } from './layout-state.js'
 
-import { type ListResponse } from './list-response.js'
+import { type ListResponse } from './list-response.interface.js'
 
-import { type FeedbackView } from './feedback-view.js'
+import { type FeedbackView } from './feedback-view.interface.js'
 
-import { type StreamSubscribeMessage } from './stream-subscribe-message.js'
+import { type StreamSubscribeMessage } from './stream-subscribe-message.interface.js'
 
-import { type StreamUnsubscribeMessage } from './stream-unsubscribe-message.js'
+import { type StreamUnsubscribeMessage } from './stream-unsubscribe-message.interface.js'
 
-import { type LayoutView } from './layout-view.js'
+import { type LayoutView } from './layout-view.interface.js'
 
-import { type WatchlistItemView } from './watchlist-item-view.js'
+import { type WatchlistItemView } from './watchlist-item-view.interface.js'
 
-import { type ScriptView } from './script-view.js'
+import { paramSetInputsSchema } from './param-set-inputs.js'
 
-import { type StreamCandleMessage } from './stream-candle-message.js'
+import { paramSetRunTypeSchema } from './param-set-run-type.js'
 
-import { type StreamErrorMessage } from './stream-error-message.js'
+import { type ScriptView } from './script-view.interface.js'
 
-import { type AlertView } from './alert-view.js'
+import { type StreamCandleMessage } from './stream-candle-message.interface.js'
 
-import { type AlertTriggerView } from './alert-trigger-view.js'
+import { type StreamErrorMessage } from './stream-error-message.interface.js'
 
-import { type ScriptAlertView } from './script-alert-view.js'
+import { type AlertView } from './alert-view.interface.js'
 
-import { type ScriptAlertTriggerView } from './script-alert-trigger-view.js'
+import { type AlertTriggerView } from './alert-trigger-view.interface.js'
+
+import { type ScriptAlertView } from './script-alert-view.interface.js'
+
+import { type ScriptAlertTriggerView } from './script-alert-trigger-view.interface.js'
 
 export const authRequestSchema = z.object({
   email: z.string(),
@@ -327,6 +328,39 @@ export type WatchlistResponse = ListResponse<WatchlistItemView>
 
 export const watchlistResponseSchema = listResponseSchema(watchlistItemViewSchema)
 
+export const paramSetRunViewSchema = z.object({
+  id: z.string(),
+  scriptKey: z.string(),
+  scriptTitle: z.string(),
+  runType: paramSetRunTypeSchema,
+  symbol: z.string(),
+  timeframe: z.string(),
+  scoreKind: z.enum(['stern', 'calmar']),
+  score: z.number().nullable(),
+  closedTrades: z.number().nullable(),
+  inputs: paramSetInputsSchema,
+  runAtMs: z.number(),
+})
+
+export const paramSetViewSchema = z.object({
+  id: z.string(),
+  scriptKey: z.string(),
+  scriptTitle: z.string(),
+  name: z.string(),
+  symbol: z.string(),
+  timeframe: z.string(),
+  scoreKind: z.enum(['stern', 'calmar']),
+  score: z.number().nullable(),
+  closedTrades: z.number().nullable(),
+  inputs: paramSetInputsSchema,
+  runAtMs: z.number(),
+})
+
+export const paramSetsResponseSchema = z.object({
+  runs: z.array(paramSetRunViewSchema),
+  sets: z.array(paramSetViewSchema),
+})
+
 export const addWatchlistItemRequestSchema = symbolRefSchema
 
 export type AddWatchlistItemRequest = z.infer<typeof addWatchlistItemRequestSchema>
@@ -345,6 +379,7 @@ export const symbolSearchResponseSchema = z.object({
 export const scriptViewSchema = z.object({
   id: z.string(),
   name: z.string(),
+  kind: z.enum(['indicator', 'strategy']).optional(),
   source: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),

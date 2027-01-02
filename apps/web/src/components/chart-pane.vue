@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  PhArrowCounterClockwise,
   PhArrowDown,
   PhArrowUp,
   PhArrowsIn,
@@ -10,23 +11,25 @@ import {
   PhCheck,
   PhClockCounterClockwise,
   PhCode,
+  PhDownloadSimple,
   PhDotsThreeVertical,
   PhEye,
   PhEyeSlash,
   PhMagnifyingGlass,
   PhPencilSimple,
+  PhSignOut,
   PhSlidersHorizontal,
   PhTag,
   PhWarning,
   PhX,
 } from '@phosphor-icons/vue'
 
-import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 import { sourceDisplayName, timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { isDelayedFeed } from '@dachart/shared/delayed-feed.js'
 import {
   LEGACY_STUDY_ID,
   studiesOfPane,
@@ -35,11 +38,11 @@ import {
   type PaneState,
   type PaneStudyInstance,
 } from '@dachart/shared/layout.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 import { useLayoutMode } from '../composables/use-layout-mode'
-import { LegendGestureTracker } from '../legend-gesture'
+import { LegendGestureTracker } from '../utils/chart/legend-gesture'
 import type { AxisMenuRequest } from './candle-chart.vue'
 import { useScaleSheet } from '../composables/use-scale-sheet'
 import { usePaneScreenshot } from '../composables/use-pane-screenshot'
@@ -50,13 +53,19 @@ import { usePaneMenus } from '../composables/use-pane-menus'
 import { runPaneStudies } from '../pine/run-pane-studies'
 import { stackMovesRightOffsetPx } from '../pine/legend-layout'
 import { isNearHistoryEdge } from '../pine/pane-range'
-import { type VisibleTimeRange } from '../pine/visible-time-range.js'
-import { buildGraphicsItems } from '../pine/script-graphics'
+import { hasPlotCoverageGap } from '../pine/plot-coverage-gap'
+import { type VisibleTimeRange } from '../pine/visible-time-range.interface.js'
+import {
+  strategyEntryKey,
+  strategyLabelsSuppressed,
+  withoutStrategyLabels,
+} from '../pine/active-strategy'
+import { buildGraphicsItems, type GraphicsItem } from '../pine/script-graphics'
 import { useStackLayout } from '../composables/use-stack-layout'
 import { buildLegendValues, firstStudyError } from '../pine/study-legend'
-import { type StudyLegendValue } from '../pine/study-legend-value'
+import { type StudyLegendValue } from '../pine/study-legend-value.interface'
 import { assignMainPaneScales, assignSubPaneScales, parseDeclaredScale } from '../pine/series-scale'
-import { type SeriesScaleAssignment } from '../pine/series-scale-assignment'
+import { type SeriesScaleAssignment } from '../pine/series-scale-assignment.interface'
 import { MAX_INDICATOR_PANES } from '../pine/build-sub-pane-stack'
 import { tradeJumpRange, tradeJumpWindowMs } from '../pine/trade-jump'
 import { buildTradeMarkers } from '../pine/trade-markers'
@@ -86,6 +95,12 @@ interface Props {
   index: number
   pane: PaneState
   removable: boolean
+  /** The layout's one active strategy (its tester entry key), as
+   * resolved by the view from the same pick the Strategy Tester
+   * follows: label-class rendering on this pane answers to it.
+   * Absent in renders that never resolved a pick — nothing is
+   * suppressed there. */
+  activeStrategyKey?: string | undefined
   /** Whether the view's pane grid is fullscreen; the header's
    * fullscreen button (beside the screenshot button) shows the
    * state, the view owns the toggle itself. */
@@ -138,11 +153,13 @@ const {
   overflowMenuAnchor: _overflowMenuAnchor,
   onOverflowToggle,
   onOverflowChartType,
+  onOverflowReplay,
   onOverflowFullscreen,
   onOverflowScreenshot,
 } = usePaneMenus({
   pane: () => props.pane,
   onChartType,
+  onReplayToggle,
   onScreenshot,
   onToggleFullscreen: () => emit('toggleFullscreen'),
 })
@@ -175,7 +192,6 @@ function bindSubChart(id: string, el: unknown): void {
 
 const {
   raw: _raw,
-  renkoBox: _renkoBox,
   renkoBoxDraft: _renkoBoxDraft,
   renkoBoxFocused: _renkoBoxFocused,
   display: _display,
@@ -214,13 +230,30 @@ const _instances = computed<readonly RenderedStudy[]>(() =>
  * The legend eye is the one visibility control (Simon's model,
  * 2026-12-30): an eye-hidden instance stays applied — its run,
  * settings and layout entry all survive — but it draws nothing:
- * no plots, no drawings, no markers, no sub-pane. Until then the
- * Strategy Tester's pick blended the unpicked strategies out of
- * the chart; that coupling is gone, so the tester selection now
- * hides nothing here and only the eye decides.
+ * no plots, no drawings, no markers, no sub-pane.
  */
 function isEyeHidden(inst: RenderedStudy): boolean {
   return inst.study.hidden === true
+}
+
+/**
+ * Label suppression is the second, narrower gate (Simon,
+ * 2026-12-31): one strategy is active — the Strategy Tester's
+ * pick, resolved by the view into the key this pane receives —
+ * and a strategy that is not the active one keeps its plots but
+ * draws no labels: no trade markers, no script labels, no legend
+ * values, no last-value tags on the axis. Its legend row stays —
+ * the row is the study's handle, not a label (Simon, 2027-01-02).
+ * The eye still decides whether anything of an instance draws at
+ * all; this gate only ever takes the labels off a strategy the
+ * eye left visible.
+ */
+function labelsSuppressed(inst: RenderedStudy): boolean {
+  return strategyLabelsSuppressed(
+    strategyEntryKey(props.index, instanceKey(inst.study)),
+    inst.result.meta?.kind,
+    props.activeStrategyKey,
+  )
 }
 
 const _visibleInstances = computed<readonly RenderedStudy[]>(() =>
@@ -266,6 +299,40 @@ function onToggleStudyMarkers(instanceId: string): void {
         ? { ...entry, id: instanceId, hideMarkers: entry.hideMarkers !== true }
         : { ...entry },
     ),
+  })
+}
+
+function isExitLabelsShown(inst: RenderedStudy): boolean {
+  // The family flag governs; the legacy per-side flag is the
+  // fallback for layouts written before the family existed.
+  return (inst.study.showAllExitLabels ?? inst.study.showLongExitLabels) === true
+}
+
+// The exit tags are the one tag family that starts off (Simon's
+// call, 2026-12-31): they sit in a row along the bars and bury
+// the plots on a busy chart. The toggle beside the markers
+// toggle writes the opt-in straight into the layout entry, like
+// its neighbours: the choice persists with the instance, needs
+// no re-run, and brings the tags back exactly as they were. It
+// governs the family — long and short alike — because a toggle
+// that cleared only the long tags left the short ones standing
+// as orphans (Simon, 2027-01-02).
+function onToggleExitLabels(instanceId: string): void {
+  layout.updatePane(props.index, {
+    studies: _studies.value.map((entry) => {
+      if (instanceKey(entry) !== instanceId) {
+        return { ...entry }
+      }
+      // One write, one flag: the legacy per-side flag comes off
+      // the entry, so the family flag is the single source the
+      // next load reads.
+      const { showLongExitLabels: _legacy, ...rest } = entry
+      return {
+        ...rest,
+        id: instanceId,
+        showAllExitLabels: !isExitLabelsShown({ study: entry } as RenderedStudy),
+      }
+    }),
   })
 }
 
@@ -318,7 +385,6 @@ const {
   admittedPanelInstances: _admittedPanelInstances,
   mainLegendInstances: _mainLegendInstances,
   hasSubPane: _hasSubPane,
-  mainStackOrder: _mainStackOrder,
   mainStackIndex: _mainStackIndex,
   fixedOrder: _fixedOrder,
   legendRight: _legendRight,
@@ -347,6 +413,17 @@ const {
   priceAxisWidth: _priceAxisWidth,
 })
 
+// The main legend the user sees: every instance the stack layout
+// seats there, each with its own row. A label-suppressed strategy
+// keeps its row too — the row is the study's only handle on the
+// chart (eye, settings, remove live on it), so filtering it out
+// made switching the active strategy in the tester read as the
+// strategy disappearing from the chart altogether (Simon,
+// 2027-01-02). Suppression still applies inside the row and on
+// the chart: no legend values, no markers, no script labels, no
+// last-value tags — the same rule the sub-pane chrome follows.
+const _legendInstances = computed(() => _mainLegendInstances.value)
+
 const { onScreenshot: _exportScreenshot } = usePaneScreenshot({
   pane: () => props.pane,
   renderedStackKeys: _renderedStackKeys,
@@ -361,7 +438,17 @@ async function onScreenshot(): Promise<void> {
   return _exportScreenshot()
 }
 
-const _mainSeriesAll = computed(() => _visibleInstances.value.flatMap((inst) => mainSeriesOf(inst)))
+const _mainSeriesAll = computed(() =>
+  _visibleInstances.value.flatMap((inst) => {
+    const views = mainSeriesOf(inst)
+    // A label-suppressed strategy keeps its line plots and loses
+    // its marker shapes: a plotshape glyph and its text tag are
+    // labels, not plots.
+    return labelsSuppressed(inst)
+      ? views.filter((view) => view.type !== 'marker' && view.type !== 'arrow')
+      : views
+  }),
+)
 
 // Scale assignments for the merged main chart, per study: the
 // script's declared scale plus the magnitudes its plots take next to
@@ -379,7 +466,12 @@ const _mainScaleAssignments = computed<ReadonlyMap<PineSeriesView, SeriesScaleAs
     for (const view of views) {
       const assignment = byId.get(view.id)
       if (assignment) {
-        merged.set(view, assignment)
+        // A label-suppressed strategy's plots draw without their
+        // last-value tags: the tags are labels on the price axis.
+        merged.set(
+          view,
+          labelsSuppressed(inst) ? { ...assignment, lastValueVisible: false } : assignment,
+        )
       }
     }
   }
@@ -392,17 +484,21 @@ function subScaleAssignmentsOf(
   const views = subSeriesOf(inst)
   const byId = assignSubPaneScales(views)
   const byView = new Map<PineSeriesView, SeriesScaleAssignment>()
+  const suppressed = labelsSuppressed(inst)
   for (const view of views) {
     const assignment = byId.get(view.id)
     if (assignment) {
-      byView.set(view, assignment)
+      byView.set(view, suppressed ? { ...assignment, lastValueVisible: false } : assignment)
     }
   }
   return byView
 }
 
 const _mainGraphicsItems = computed(() =>
-  _visibleInstances.value.flatMap((inst) => mainGraphicsOf(inst).items),
+  _visibleInstances.value.flatMap((inst) => {
+    const items = mainGraphicsOf(inst).items
+    return labelsSuppressed(inst) ? withoutStrategyLabels(items) : items
+  }),
 )
 
 // All instances ran on this pane's candles, so the first instance's
@@ -456,6 +552,13 @@ const {
   openStudySettings,
   onEditStudyInEditor,
   onStudyInputChange,
+  resetStudyInputsToDefaults,
+  optimiserActive: _settingsOptimiserActive,
+  paramSetSignedIn: _paramSetSignedIn,
+  paramSetLoadAvailable: _paramSetLoadAvailable,
+  loadLastOptimisation,
+  appliedParamSetLabel: _appliedParamSetLabel,
+  appliedParamSetModified: _appliedParamSetModified,
 } = useStudySettings({
   pane: () => props.pane,
   paneIndex: props.index,
@@ -573,6 +676,9 @@ const _tradeMarkers = computed(() =>
     if (isMarkersHidden(inst)) {
       return []
     }
+    if (labelsSuppressed(inst)) {
+      return []
+    }
     const resolution = resolveTesterWindow(inst.study.testerRange, testerDataBounds(inst.candles))
     const ranged =
       resolution.status === 'ok'
@@ -580,6 +686,7 @@ const _tradeMarkers = computed(() =>
         : inst.result
     return buildTradeMarkers(ranged, {
       candles: inst.candles,
+      showAllExitLabels: isExitLabelsShown(inst),
     })
   }),
 )
@@ -590,6 +697,35 @@ const _tradeMarkers = computed(() =>
 // the main chart because they have no sub-pane to sit in.
 function legendValuesOf(inst: RenderedStudy): readonly StudyLegendValue[] {
   return buildLegendValues(inst.result.meta?.overlay ? mainSeriesOf(inst) : subSeriesOf(inst))
+}
+
+// A label-suppressed strategy's main-pane legend row stays (it is
+// the study's handle: eye, settings, remove) but shows no legend
+// values — the main-pane twin of the sub-pane rule below.
+function mainLegendValuesOf(inst: RenderedStudy): readonly StudyLegendValue[] {
+  return labelsSuppressed(inst) ? [] : legendValuesOf(inst)
+}
+
+// A label-suppressed strategy's sub-pane keeps its pane chrome
+// (the title carries its settings and remove controls) but shows
+// no legend values and no script labels inside the pane.
+function subLegendValuesOf(inst: RenderedStudy): readonly StudyLegendValue[] {
+  return labelsSuppressed(inst) ? [] : legendValuesOf(inst)
+}
+
+function subGraphicsItemsOf(inst: RenderedStudy): readonly GraphicsItem[] {
+  const items = subGraphicsOf(inst).items
+  return labelsSuppressed(inst) ? withoutStrategyLabels(items) : items
+}
+
+// The sub-pane's series follow the main chart's rule: a
+// label-suppressed strategy keeps its line plots there and loses
+// its marker shapes.
+function subSeriesViewsOf(inst: RenderedStudy): readonly PineSeriesView[] {
+  const views = subSeriesOf(inst)
+  return labelsSuppressed(inst)
+    ? views.filter((view) => view.type !== 'marker' && view.type !== 'arrow')
+    : views
 }
 
 function errorOf(inst: RenderedStudy): string | undefined {
@@ -753,6 +889,38 @@ watch(_seriesIdentity, () => {
   }
 })
 
+let _backfillRerunTimer: ReturnType<typeof setTimeout> | undefined
+
+// A backfill page extends the series at its head, but an applied
+// study's run was computed over the series as it stood when the run
+// happened: its plots stop at its run's first bar while the candles
+// run on, so the older history the user just paged in shows bare
+// candles. When the loaded start moves back past an applied run's
+// first bar, re-run the pane's studies over the deeper series.
+// Pages land in bursts while the user scrolls, so the re-run is
+// debounced like the replay re-runs; the runner's generation guard
+// collapses any pass this overtakes. Replay stays out of it — its
+// runs end at the cutoff and its own machinery re-runs them.
+watch(
+  () => _raw.value[0]?.timeMs,
+  (firstMs) => {
+    if (firstMs === undefined || replay.active || _studies.value.length === 0) {
+      return
+    }
+    const starts = _instances.value.map((inst) => inst.candles[0]?.time)
+    if (!hasPlotCoverageGap(starts, firstMs)) {
+      return
+    }
+    if (_backfillRerunTimer) {
+      clearTimeout(_backfillRerunTimer)
+    }
+    _backfillRerunTimer = setTimeout(() => {
+      _backfillRerunTimer = undefined
+      void runPaneStudies(props.index, props.pane, auth.accessToken, undefined)
+    }, 150)
+  },
+)
+
 function onTimeframeSelect(timeframe: string): void {
   _timeframeMenuOpen.value = false
   _timeframeNotice.value = undefined
@@ -800,10 +968,10 @@ function onSelectSymbol(hit: SymbolHit): void {
   layout.updatePane(props.index, { symbolId: hit.symbolId, source: hit.source })
 }
 
-// One button walks the replay states for this pane: from off it arms
-// the pick here, a second press while picking here cancels, and
-// while a replay runs it is the exit — the control bar carries the
-// same exit, this one is for the hand already on the pane.
+// The overflow menu's replay row walks the replay states for this
+// pane: from off it arms the pick here, a second pick while picking
+// here cancels, and while a replay runs it is the exit — the control
+// bar carries the same exit, this one is for the hand in the menu.
 function onReplayToggle(): void {
   if (replay.active) {
     replay.exit()
@@ -842,6 +1010,9 @@ function onIndicatorsOpenEditor(): void {
   >
     <header
       class="pane-header flex min-w-0 items-center gap-1 px-1.5"
+      :class="{
+        'max-[768px]:flex-wrap': isDelayedFeed(props.pane.source, props.pane.symbolId),
+      }"
       :style="{ order: _fixedOrder.header }"
     >
       <slot name="header-lead" />
@@ -880,6 +1051,15 @@ function onIndicatorsOpenEditor(): void {
           @close="_searchOpen = false"
         />
       </div>
+      <!-- A delayed feed must say so where the symbol is named: the
+           last bar of a delayed future otherwise reads as live. -->
+      <span
+        v-if="isDelayedFeed(props.pane.source, props.pane.symbolId)"
+        class="shrink-0 rounded border border-border bg-surface-muted px-1.5 py-0.5 text-caption whitespace-nowrap text-muted max-[768px]:order-last"
+        data-testid="pane-delayed-badge"
+      >
+        {{ t('chart.pane.delayedBadge') }}
+      </span>
       <button
         type="button"
         class="flex h-9 shrink-0 items-center gap-1 rounded-md border border-border bg-surface-muted px-2 text-body whitespace-nowrap text-fg min-[769px]:h-11 min-[1101px]:h-7"
@@ -913,16 +1093,6 @@ function onIndicatorsOpenEditor(): void {
         testid="pane-indicators-desktop"
         @click="_indicatorsOpen = true"
       />
-      <AppButton
-        class="max-[768px]:hidden"
-        :icon="PhClockCounterClockwise"
-        :tooltip="t('chart.pane.barReplay')"
-        :active="_replayArmedHere"
-        :aria-pressed="_replayArmedHere"
-        variant="ghost"
-        testid="replay-toggle"
-        @click="onReplayToggle"
-      />
       <span class="flex-1" />
       <!-- The indicators button is the phone strip's accent control:
            it opens the Indicators modal, where scripts are picked
@@ -947,22 +1117,6 @@ function onIndicatorsOpenEditor(): void {
         testid="draw-group-toggle"
         @click="_drawRowOpen = !_drawRowOpen"
       />
-      <!-- Replay is a mode with an on/off state, not a menu action: the
-           phone strip carries it as a toggle so the state stays visible
-           without opening the overflow menu. -->
-      <button
-        v-if="_isPhone"
-        type="button"
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-surface-muted"
-        :class="_replayArmedHere ? 'text-accent' : 'text-fg'"
-        data-testid="replay-toggle-phone"
-        :aria-label="t('chart.pane.barReplay')"
-        :title="t('chart.pane.barReplay')"
-        :aria-pressed="_replayArmedHere"
-        @click="onReplayToggle"
-      >
-        <PhClockCounterClockwise :size="18" aria-hidden="true" />
-      </button>
       <AppButton
         class="max-[768px]:hidden"
         :icon="PhCamera"
@@ -979,6 +1133,23 @@ function onIndicatorsOpenEditor(): void {
         testid="pane-fullscreen"
         @click="emit('toggleFullscreen')"
       />
+      <!-- The desktop header opens the same overflow menu as the
+           phone strip: bar replay lives in that menu on both, so the
+           desktop strip needs its own trigger for it. A plain button
+           because the menu anchors to the click's target rect, which
+           AppButton's payload-free click emit cannot carry. -->
+      <button
+        type="button"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-muted hover:text-fg max-[768px]:hidden min-[769px]:h-11 min-[1101px]:h-7 min-[1101px]:w-7"
+        data-testid="pane-overflow-desktop"
+        :aria-label="t('chart.pane.moreActions')"
+        :title="t('chart.pane.moreActions')"
+        aria-haspopup="menu"
+        :aria-expanded="_overflowMenuOpen"
+        @click="onOverflowToggle"
+      >
+        <PhDotsThreeVertical :size="16" aria-hidden="true" />
+      </button>
       <button
         v-if="_isPhone"
         type="button"
@@ -1031,14 +1202,15 @@ function onIndicatorsOpenEditor(): void {
                 :load-state="_seriesLoadState"
               />
               <div
-                v-for="inst in _mainLegendInstances"
+                v-for="inst in _legendInstances"
                 :key="instanceKey(inst.study)"
-                class="study-legend-row flex w-full items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
+                class="study-legend-row flex w-full flex-wrap items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
                 :class="{ 'opacity-60': isEyeHidden(inst) }"
                 data-testid="study-legend-main"
               >
                 <span
-                  class="pointer-events-auto max-w-[45%] min-w-0 shrink-0 cursor-pointer truncate"
+                  class="pointer-events-auto min-w-0 shrink cursor-pointer truncate"
+                  :title="inst.result.meta?.title ?? inst.study.name"
                   :data-testid="`study-legend-name-${instanceKey(inst.study)}`"
                   @pointerdown="onLegendPressDown($event, instanceKey(inst.study))"
                   @pointermove="onLegendPressMove"
@@ -1051,7 +1223,7 @@ function onIndicatorsOpenEditor(): void {
                   class="study-legend-values flex min-w-0 flex-1 items-center gap-1 overflow-hidden"
                 >
                   <span
-                    v-for="value in legendValuesOf(inst)"
+                    v-for="value in mainLegendValuesOf(inst)"
                     :key="value.title"
                     class="numeric shrink-0"
                     :style="value.color ? { color: value.color } : undefined"
@@ -1106,6 +1278,30 @@ function onIndicatorsOpenEditor(): void {
                     :size="14"
                     aria-hidden="true"
                     :class="{ 'opacity-40': isMarkersHidden(inst) }"
+                  />
+                </button>
+                <button
+                  v-if="hasTradeMarkers(inst)"
+                  type="button"
+                  class="study-long-exit-labels-btn pointer-events-auto shrink-0"
+                  :data-testid="`study-long-exit-labels-main-${instanceKey(inst.study)}`"
+                  :aria-label="
+                    isExitLabelsShown(inst)
+                      ? t('chart.pane.hideAllExitLabels')
+                      : t('chart.pane.showAllExitLabels')
+                  "
+                  :aria-pressed="isExitLabelsShown(inst)"
+                  :title="
+                    isExitLabelsShown(inst)
+                      ? t('chart.pane.hideAllExitLabels')
+                      : t('chart.pane.showAllExitLabels')
+                  "
+                  @click="onToggleExitLabels(instanceKey(inst.study))"
+                >
+                  <PhSignOut
+                    :size="14"
+                    aria-hidden="true"
+                    :class="{ 'opacity-40': !isExitLabelsShown(inst) }"
                   />
                 </button>
                 <button
@@ -1180,6 +1376,7 @@ function onIndicatorsOpenEditor(): void {
               :selected-drawing-id="drawing.selectedId"
               :pane-index="props.index"
               :pick-mode="replay.picking && replay.paneIndex === props.index"
+              :replay-active="replay.active"
               @bar-pick="onBarPick"
               @crosshair="_hover = $event"
               @axis-width="_priceAxisWidth = $event"
@@ -1253,19 +1450,22 @@ function onIndicatorsOpenEditor(): void {
           :instance-id="instanceKey(inst.study)"
           :move-up-enabled="stackIndexOf(instanceKey(inst.study)) > 0"
           :move-down-enabled="stackIndexOf(instanceKey(inst.study)) < _stackKeys.length - 1"
-          :series="subSeriesOf(inst)"
+          :series="subSeriesViewsOf(inst)"
           :scale-assignments="subScaleAssignmentsOf(inst)"
           :candles="inst.candles"
-          :graphics-items="subGraphicsOf(inst).items"
+          :graphics-items="subGraphicsItemsOf(inst)"
           :graphics-bar-times="barTimesOf(inst)"
           :title="inst.result.meta?.title ?? inst.study.name"
-          :legend-values="legendValuesOf(inst)"
+          :legend-values="subLegendValuesOf(inst)"
           :error="errorOf(inst)"
           :hidden="isEyeHidden(inst)"
           :markers-hidden="isMarkersHidden(inst)"
           :show-markers-toggle="hasTradeMarkers(inst)"
+          :exit-labels-shown="isExitLabelsShown(inst)"
+          :show-exit-labels-toggle="hasTradeMarkers(inst)"
           @toggle-hidden="onToggleStudyHidden(instanceKey(inst.study))"
           @toggle-markers="onToggleStudyMarkers(instanceKey(inst.study))"
+          @toggle-exit-labels="onToggleExitLabels(instanceKey(inst.study))"
           @range-change="onSubRange(instanceKey(inst.study), $event)"
           @move-up="moveStackKey(instanceKey(inst.study), -1)"
           @move-down="moveStackKey(instanceKey(inst.study), 1)"
@@ -1422,9 +1622,9 @@ function onIndicatorsOpenEditor(): void {
             step="any"
             class="h-7 w-20 rounded border border-border bg-surface-muted px-1.5 text-body text-fg"
             :value="_renkoBoxDraft"
+            data-testid="pane-renko-box-input"
             @focus="_renkoBoxFocused = true"
             @blur="_renkoBoxFocused = false"
-            data-testid="pane-renko-box-input"
             @change="onRenkoBoxChange"
             @input="onRenkoBoxInput"
           />
@@ -1488,14 +1688,26 @@ function onIndicatorsOpenEditor(): void {
               step="any"
               class="h-7 w-20 rounded border border-border bg-surface-muted px-1.5 text-body text-fg"
               :value="_renkoBoxDraft"
+              data-testid="overflow-renko-box-input"
               @focus="_renkoBoxFocused = true"
               @blur="_renkoBoxFocused = false"
-              data-testid="overflow-renko-box-input"
               @change="onRenkoBoxChange"
               @input="onRenkoBoxInput"
             />
           </div>
         </div>
+        <button
+          type="button"
+          class="timeframe-menu-row"
+          role="menuitemcheckbox"
+          :aria-checked="_replayArmedHere"
+          data-testid="overflow-replay"
+          @click="onOverflowReplay"
+        >
+          <PhClockCounterClockwise :size="14" aria-hidden="true" />
+          <span class="flex-1">{{ t('chart.pane.barReplay') }}</span>
+          <PhCheck v-if="_replayArmedHere" :size="14" aria-hidden="true" />
+        </button>
         <button
           type="button"
           class="timeframe-menu-row"
@@ -1797,15 +2009,56 @@ function onIndicatorsOpenEditor(): void {
             @click="_settingsOpen = false"
           />
         </div>
+        <!-- The sheet's two primary actions share one row at every
+             width: stacked, each cost a line of inputs and read as
+             its own unrelated group. -->
+        <div class="flex items-stretch gap-2">
+          <AppButton
+            class="min-w-0 flex-1"
+            :icon="PhCode"
+            :label="t('chart.studySettings.editInEditor')"
+            testid="study-edit-in-editor"
+            @click="onEditStudyInEditor"
+          />
+          <AppButton
+            class="min-w-0 flex-1"
+            :icon="PhArrowCounterClockwise"
+            :label="t('chart.studySettings.resetDefaults')"
+            :disabled="_settingsOptimiserActive"
+            testid="study-settings-reset-defaults"
+            @click="resetStudyInputsToDefaults"
+          />
+        </div>
+        <p
+          v-if="_settingsOptimiserActive"
+          class="text-body text-short"
+          data-testid="study-settings-optimiser-active"
+        >
+          {{ t('chart.studySettings.optimiserActive') }}
+        </p>
+        <p
+          v-if="_appliedParamSetLabel !== undefined"
+          class="text-body text-short"
+          data-testid="study-settings-param-set-label"
+        >
+          {{ _appliedParamSetLabel
+          }}<span v-if="_appliedParamSetModified" data-testid="study-settings-param-set-modified">{{
+            ' ' + t('chart.studySettings.paramSetModified')
+          }}</span>
+        </p>
         <AppButton
-          :icon="PhCode"
-          :label="t('chart.studySettings.editInEditor')"
-          testid="study-edit-in-editor"
-          @click="onEditStudyInEditor"
+          v-if="_paramSetSignedIn"
+          class="self-start"
+          :icon="PhDownloadSimple"
+          :label="t('chart.studySettings.loadLastOptimisation')"
+          :disabled="!_paramSetLoadAvailable"
+          testid="study-settings-load-last-optimisation"
+          @click="loadLastOptimisation"
         />
         <ScriptInputs
           :inputs="pine.inputs"
           :values="pine.inputValues"
+          :disabled="_settingsOptimiserActive"
           @change="onStudyInputChange"
         />
       </section>
@@ -1953,10 +2206,16 @@ function onIndicatorsOpenEditor(): void {
   -webkit-touch-callout: none;
 }
 
-/* A legend's excess values blend out at the row's right edge, so a
-   value the row cannot fit fades where the buttons begin instead of
-   ending mid-digit against them -- the sub-pane legend's model. */
+/* A legend value is a number, and a number cut mid-digit still
+   reads as data, so the values wrap inside their one-line box: a
+   value the row cannot fit whole drops to the clipped second line
+   and leaves the row, instead of ending part-shown where the
+   buttons begin. A single value wider than the box itself keeps
+   the blend-out fade as its fallback. */
 .study-legend-values {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  max-height: 1lh;
   mask-image: linear-gradient(to right, black calc(100% - 12px), transparent);
 }
 

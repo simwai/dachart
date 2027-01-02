@@ -6,7 +6,9 @@ import { useAuthStore } from '../stores/auth-store'
 
 import { usePineStore } from '../stores/pine-store'
 
-import { type ScriptFileOps } from './script-file-ops'
+import { useSavePromptStore } from '../stores/save-prompt-store'
+
+import { type ScriptFileOps } from './script-file-ops.interface'
 
 /**
  * The editor's file operations: opening a script from disk (picker
@@ -16,6 +18,7 @@ import { type ScriptFileOps } from './script-file-ops'
 export function useScriptFileOps(): ScriptFileOps {
   const auth = useAuthStore()
   const pine = usePineStore()
+  const savePrompt = useSavePromptStore()
 
   const fileInput = ref<HTMLInputElement | undefined>(undefined)
   const openError = ref<string | undefined>(undefined)
@@ -69,10 +72,21 @@ export function useScriptFileOps(): ScriptFileOps {
 
   async function save(): Promise<void> {
     await pine.save(auth.accessToken)
+    noteSaveIfGuest()
   }
 
   async function saveAs(): Promise<void> {
     await pine.saveAs(auth.accessToken)
+    noteSaveIfGuest()
+  }
+
+  // A guest's save just landed in this browser's workspace: that is
+  // the moment the sign-up prompt belongs to. An account's save went
+  // to the server already and needs no prompt.
+  function noteSaveIfGuest(): void {
+    if (!auth.isAuthenticated) {
+      savePrompt.noteGuestSave()
+    }
   }
 
   async function removeScript(): Promise<void> {

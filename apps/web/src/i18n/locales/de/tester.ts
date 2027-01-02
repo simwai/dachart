@@ -17,9 +17,20 @@ export default {
   closedCandlesAbout: 'Über das Ausführungsmodell',
   closedCandlesClose: 'Schließen',
   openPosition: 'Offene Position',
+  openPnl: 'Offener P&L',
   long: 'Long',
   short: 'Short',
   exportLabel: 'Tester-Ergebnis exportieren',
+  density: {
+    label: 'Tabellendichte',
+    comfortable: 'Bequem',
+    compact: 'Kompakt',
+  },
+  optimiserView: {
+    label: 'Optimierer-Ansicht',
+    control: 'Control Center',
+    map: 'Parameter-Map',
+  },
   exportClose: 'Exportmenü schließen',
   exportCsvLabel: 'Tester-Ergebnis als CSV exportieren',
   exportPdfLabel: 'Tester-Ergebnis als PDF exportieren',
@@ -38,6 +49,7 @@ export default {
     shortfall:
       'Die Quelle hat keine früheren Bars: Dieser Lauf startet am {from}, nach dem Beginn des gewählten Zeitraums.',
   },
+  loadingHistory: 'Historie wird geladen…',
   range: {
     help: 'Gezählt werden Trades nach ihrer Einstiegszeit. Die Strategie rechnet vorher trotzdem über die ganze Historie, damit die Indikatoren ihren Anlauf haben. Eine Position, die vor dem Zeitraum eröffnet wurde, zählt nicht mit.',
     menuLabel: 'Zeitraum',
@@ -117,9 +129,14 @@ export default {
     avgTrade: 'Ø Trade',
     avgWinningTrade: 'Ø Gewinntrade',
     avgLosingTrade: 'Ø Verlusttrade',
+    avgWinLossRatio: 'Ø Gewinn/Verlust-Verhältnis',
     largestWinningTrade: 'Größter Gewinntrade',
     largestLosingTrade: 'Größter Verlusttrade',
     avgBarsInTrade: 'Ø Bars im Trade',
+    avgBarsInWinningTrades: 'Ø Bars in Gewinnern',
+    avgBarsInLosingTrades: 'Ø Bars in Verlierern',
+    cagr: 'CAGR',
+    outperformance: 'Outperformance vs. Buy & Hold',
     sharpeRatio: 'Sharpe Ratio',
     sortinoRatio: 'Sortino Ratio',
     calmarRatio: 'Calmar Ratio',
@@ -158,11 +175,18 @@ export default {
       'Nettogewinn geteilt durch die Zahl der geschlossenen Trades: das durchschnittliche Ergebnis eines Trades in diesem Lauf.',
     avgWinningTrade: 'Der durchschnittliche Gewinn der Gewinntrades.',
     avgLosingTrade: 'Der durchschnittliche Verlust der Verlusttrades, als negative Zahl.',
+    avgWinLossRatio:
+      'Der durchschnittliche Gewinntrade geteilt durch den durchschnittlichen Verlusttrade. Über 1 ist der durchschnittliche Gewinn größer als der durchschnittliche Verlust.',
     largestWinningTrade:
       'Der einzelne größte Gewinntrade. Liegt er nahe am ganzen Nettogewinn, hängt das Ergebnis an einem Trade.',
     largestLosingTrade: 'Der einzelne größte Verlusttrade.',
     avgBarsInTrade:
       'Wie viele Kerzen ein Trade im Schnitt offen war, von der Einstiegs- bis zur Ausstiegskerze.',
+    avgBarsInWinningTrades: 'Wie viele Kerzen ein Gewinntrade im Schnitt offen war.',
+    avgBarsInLosingTrades: 'Wie viele Kerzen ein Verlusttrade im Schnitt offen war.',
+    cagr: 'Die zusammengesetzte jährliche Wachstumsrate der Equity-Kurve über ihren Zeitraum: das stetige Wachstum pro Jahr, das auf denselben Endwert führt.',
+    outperformance:
+      'Wie weit die Strategie vor einfachem Kaufen und Halten lag, in Prozentpunkten und in Geld. Negativ heißt: Halten wäre besser gewesen.',
     sharpeRatio:
       'Rendite pro Einheit Schwankung der Equity-Kurve, aus den Renditen pro Kerze. Höher heißt: Die Kurve stieg gleichmäßiger. Schwankungen in beide Richtungen zählen dagegen.',
     sortinoRatio:
@@ -221,17 +245,63 @@ export default {
     },
   },
   trades: {
+    number: '#',
     entry: 'Einstieg',
     side: 'Seite',
+    signal: 'Signal',
     entryPrice: 'Einstiegspreis',
     exit: 'Ausstieg',
     exitPrice: 'Ausstiegspreis',
     qty: 'Menge',
     pnl: 'P&L',
+    returnPct: 'Rendite',
+    cumulativePnl: 'Kum. P&L',
+    duration: 'Dauer',
+    mae: 'MAE',
+    mfe: 'MFE',
+    excursionNote:
+      'MAE und MFE werden aus den Kerzen zwischen Einstiegs- und Ausstiegs-Bar eines Trades gelesen: MAE ist, wie weit er im schlechtesten Moment gegen dich lief, MFE, wie weit er im besten Moment für dich lief, jeweils in Geld und als Prozent des beim Einstieg gebundenen Kapitals. Sie zeigen die Extreme dieser Bars, keine Tick-Preise.',
     funding: 'Funding',
     showingLast: 'Anzeige der letzten {max} von {total} Trades.',
     noTrades: 'Keine geschlossenen Trades auf diesen Kerzen.',
     showOnChart: 'Diesen Trade im Chart anzeigen',
+  },
+  split: {
+    title: 'Long/Short-Aufteilung',
+    metric: 'Kennzahl',
+    all: 'Alle',
+  },
+  monteCarlo: {
+    title: 'Monte-Carlo-Simulation',
+    methodLabel: 'Methode',
+    method: {
+      permutation: 'Nur neu ordnen',
+      bootstrap: 'Neu ziehen (Bootstrap)',
+    },
+    methodHelp:
+      'Nur neu ordnen behält exakt die Trades, die passiert sind, und ändert nur ihre Reihenfolge: das reine Reihenfolge-Risiko. Neu ziehen zieht die Reihenfolge mit Zurücklegen: Dabei kann der schlimmste Trade doppelt kommen und der beste ganz fehlen, das breitere Bild.',
+    pathsLabel: 'Simulationen',
+    ruinLabel: 'Ruin-Linie',
+    ruinOption: '−{pct} % des Startkapitals',
+    runButton: 'Simulation starten',
+    reshuffleButton: 'Neu mischen',
+    tooFewTrades:
+      'Monte Carlo braucht mindestens {min} geschlossene Trades, um etwas auszusagen; dieses Ergebnis hat {count}.',
+    blockedNote:
+      'Für diesen Lauf nicht verfügbar: Sein aufgezeichnetes Kapital erreicht null oder weniger, damit lassen sich die Trade-Grössen im Verhältnis zum Konto nicht ehrlich lesen.',
+    medianFinal: 'Endkapital, Median',
+    badCaseFinal: 'Endkapital, schlechter Fall (5. Perzentil)',
+    bestCaseFinal: 'Endkapital, guter Fall (95. Perzentil)',
+    recordedFinal: 'Endkapital, tatsächlich erreicht',
+    maxDrawdownMedian: 'Max. Drawdown, Median',
+    maxDrawdownP90: 'Max. Drawdown, schlechter Fall (p90)',
+    ruinProbability: 'Ruin-Wahrscheinlichkeit',
+    ruinDefinition:
+      'Ruin heisst: Das Kapital berührt an irgendeinem Punkt −{pct} % des Startkapitals. Die Linie ist statisch auf das Startkapital bezogen, so wie Prop-Verlustlimits geschrieben sind, und im Chart gestrichelt eingezeichnet.',
+    note: 'Die Simulation mischt nur die Trades neu, die tatsächlich passiert sind. Sie zeigt Reihenfolge-Effekte: keine neuen Marktdaten und keine Vorhersage. Jeder Trade behält die Grösse, die er im Verhältnis zum Konto hatte, als er geschlossen wurde.',
+    fanLabel: 'Fächer-Chart der simulierten Kapitalverläufe',
+    ruinLineLabel: 'Ruin-Linie',
+    seedLine: '{paths} Simulationen · Seed {seed}',
   },
   chart: {
     entry: 'Einstieg',
@@ -239,15 +309,34 @@ export default {
     exit: 'Ausstieg',
   },
   wfo: {
-    openButton: 'Walk-Forward',
+    openButton: 'Optimierer',
     backToTester: 'Zurück zum Tester',
     title: 'Walk-Forward-Optimierung',
+    titleNeutral: 'Optimierung',
+    historyLoadingNote: 'Die Historie lädt noch — ein Start wartet und läuft auf der vollständigen Historie, sobald sie da ist.',
     deviceNote:
-      'Walk-Forward läuft auf Ihrem Gerät, in diesem Tab. Lassen Sie den Tab offen; schläft das Gerät ein, stoppt der Lauf und behält die fertigen Folds.',
+      'Die Optimierung läuft auf Ihrem Gerät, in diesem Tab. Lassen Sie den Tab offen; schläft das Gerät ein, stoppt der Lauf und behält die fertigen Folds.',
     notAvailable: 'nicht verfügbar',
     on: 'an',
     off: 'aus',
     settingsTitle: 'Lauf-Einstellungen',
+    helpButtonLabel: 'Erklärung anzeigen: {label}',
+    help: {
+      cadence:
+        'So oft werden die Parameter neu gewählt: Die Historie wird in Abschnitte geteilt, die besten Einstellungen werden auf den bisherigen Daten gesucht und dann im nächsten, noch ungesehenen Abschnitt ehrlich getestet. Ein kürzerer Takt wählt öfter neu, braucht aber mehr Rechenzeit.',
+      minTrain:
+        'So viele Monate Historie müssen mindestens vorliegen, bevor der erste Testabschnitt starten darf. Mit zu wenig Trainingsdaten wäre die Auswahl der besten Parameter eher Zufall als Erkenntnis.',
+      score:
+        'Nach dieser Kennzahl werden die Parameter im Training gerankt: Gewinner eines Abschnitts ist die Einstellung mit dem besten Score. STERN bestraft wenige Trades, Calmar setzt den Gewinn ins Verhältnis zum grössten Rücksetzer.',
+      validation:
+        'Walk-Forward testet jede Einstellung auf Daten, die bei ihrer Auswahl noch nicht bekannt waren. Das ist der ehrliche Test. Ein Einzelfenster optimiert und bewertet auf denselben Daten; sein Ergebnis sieht fast immer besser aus, als es ist.',
+      search:
+        'So sucht der Optimierer im Parameterraum: Bayes probiert gezielt dort, wo gute Werte wahrscheinlich sind. Raster testet jede Kombination durch, Zufall zieht Stichproben.',
+      budget:
+        'So viele Parameter-Kombinationen darf die Suche pro Abschnitt (Fold) ausprobieren. Mehr Auswertungen finden eher bessere Werte, dauern aber länger.',
+      seed: 'Startwert für die Zufallsteile der Suche. Mit demselben Seed zieht die Suche dieselben Stichproben, der Lauf ist also wiederholbar; ein anderer Seed ergibt eine andere Stichprobe.',
+      step: 'In diesen Schritten probiert der Optimierer die Werte zwischen Min und Max. Fibonacci-Schritte werden zu den grossen Werten hin gröber; das spart Auswertungen bei langen Zeiträumen.',
+    },
     cadenceLabel: 'Neuwahl-Takt',
     cadence: { week: '1 Woche', month: '1 Monat', quarter: '3 Monate' },
     minTrainLabel: 'Mindest-Training (Monate)',
@@ -259,6 +348,8 @@ export default {
     presetQuick: 'Schnelle Optimierung',
     presetWalkForward: 'Walk-Forward-Validierung',
     presetCustom: 'Benutzerdefiniert',
+    presetCaption: 'Voreinstellung',
+    presetApplied: 'Voreinstellung übernommen: {preset} ({validation} · {search})',
     validationLabel: 'Validierung',
     validationWalkForward: 'Walk-Forward',
     validationSingle: 'Einzelfenster',
@@ -274,7 +365,9 @@ export default {
     hardStopBudget:
       'Zu viele Auswertungen: {evaluations} (Limit {limit}). Senken Sie vor dem Start das Budget pro Fold.',
     startButtonSingle: 'Optimierung starten',
-    progressBest: 'Aktueller Fold: {trials} Versuche · bester Score {best}',
+    trialOfTotal: 'Trial {done} von {total}',
+    trialOnly: 'Trial {done}',
+    progressBestTrades: 'aus {count} geschlossenen Trades',
     candidateLabel: 'Kandidat — gesucht, nicht validiert',
     candidateNote:
       'Ein Fenster, kein Out-of-Sample-Abschnitt: Das zeigt, was die Suche gefunden hat, nicht, was die Parameter auf Daten verdienen, auf denen sie nicht ausgewählt wurden.',
@@ -282,6 +375,21 @@ export default {
     searchRecordTitle: 'Such-Protokoll',
     validateButton: 'Mit Walk-Forward validieren',
     exhaustiveTag: 'vollständiges Raster',
+    paramSets: {
+      historyTitle: 'Lauf-Historie',
+      namedTitle: 'Meine Sets',
+      apply: 'Anwenden',
+      runTypeOptimisation: 'Optimierung',
+      runTypeWalkForward: 'Walk-Forward',
+      tradesSuffix: '{count} Trades',
+      rename: 'Umbenennen',
+      delete: 'Löschen',
+      saveNamePlaceholder: 'Name des Sets',
+      save: 'Speichern',
+      cancel: 'Abbrechen',
+      saveAsSet: 'Als Set speichern',
+      saveFailed: 'Das Set konnte nicht gespeichert werden. Bitte erneut versuchen.',
+    },
     convergenceTitle: 'Such-Konvergenz — bester Trainings-Score nach Auswertung',
     spaceTitle: 'Parameterraum',
     inSpace: 'Im Raum',
@@ -326,7 +434,41 @@ export default {
     elapsed: 'Verstrichen {time}',
     remaining: 'noch etwa {time}',
     cancelButton: 'Abbrechen',
+    closeKeepsJob:
+      'Diese Ansicht zu schließen verliert den Lauf nicht: Sein Fortschritt bleibt auf diesem Gerät gespeichert und er wird beim Zurückkehren fortgesetzt.',
+    jobsTitle: 'Läufe auf diesem Gerät',
+    jobRunning: 'läuft',
+    jobPaused: 'pausiert',
+    jobCancelling: 'abgebrochen, wird abgeschlossen',
+    jobBest: 'bester {best}',
+    jobBestSoFar: 'bisher bester {best}',
+    jobBestFold: 'bester im Fold {best}',
+    rateLine: '{rate} Auswertungen/Min. · noch {remaining} Auswertungen',
+    jobResumeButton: 'Fortsetzen',
+    jobPauseButton: 'Pausieren',
+    jobInstanceBusy: 'Für diese Strategie ist bereits ein Lauf aktiv. Er steht unter „Läufe".',
     closeCancelsRun: 'Diese Ansicht zu schließen bricht den Lauf ab.',
+    applyNote:
+      'Während dieses Laufs wird jede neue beste Konfiguration in dem Moment in die Einstellungen dieses Skripts übernommen, in dem sie gefunden wird — die Einstellungen tragen immer die beste bis dahin gefundene Konfiguration, auch bei einem Abbruch.',
+    applyOverwriteWarning:
+      'Die Einstellungen dieses Skripts weichen von seinen Standardwerten ab. Während dieses Laufs überschreibt jede neue beste Konfiguration deine aktuellen Werte in dem Moment, in dem sie gefunden wird — „Auf Standardwerte zurücksetzen“ in den Einstellungen stellt die deklarierten Werte des Skripts wieder her.',
+    jobBlockedNote:
+      'Für dieses Skript läuft bereits ein Optimierungs-Job: {job}. Ein Job pro Skript — du findest ihn unter dem Tab „Läufe“ und kannst ihn dort abbrechen.',
+    jobLabel: '{title} · {validation} · {search}',
+    appliedSearchBest:
+      'In die Einstellungen dieses Skripts übernommen: die beste Konfiguration der Suche.',
+    appliedSearchBestCancelled:
+      'Abgebrochen — in die Einstellungen dieses Skripts übernommen: die beste bis dahin gefundene Konfiguration.',
+    appliedFinalFold:
+      'In die Einstellungen dieses Skripts übernommen: die Gewinn-Konfiguration des letzten Folds (Fold {fold}), der Gewinner des aktuellen Regimes.',
+    appliedFinalFoldCancelled:
+      'Abgebrochen — in die Einstellungen dieses Skripts übernommen: die Gewinn-Konfiguration des letzten abgeschlossenen Folds (Fold {fold}).',
+    appliedEarlierFold:
+      'In die Einstellungen dieses Skripts übernommen: die Gewinn-Konfiguration von Fold {fold} — der letzte Fold hat keinen Gewinner ergeben, also bleibt diese Konfiguration bestehen.',
+    appliedNone:
+      'Keine Konfiguration übernommen: Der letzte Fold hat keinen Gewinner ergeben, die Einstellungen bleiben unverändert.',
+    cancelledNoBest:
+      'Abgebrochen, bevor eine Konfiguration bewertet werden konnte — die Einstellungen bleiben unverändert.',
     headlineNote:
       'Schlagzeile: nur die zusammengesetzte Out-of-Sample-Bilanz. Trainings-Scores wählen die Parameter; sie sind nicht das Ergebnis.',
     stitchedTitle: 'Walk-Forward (zusammengesetzt, Out-of-Sample)',
@@ -334,6 +476,7 @@ export default {
     foldTableTitle: 'Folds — das Neuwahl-Protokoll',
     stabilityTitle: 'Parameter-Stabilität',
     stabilityLine: '{title}: {entries} · häufigster Wert gewinnt {share} der Folds',
+    stabilityNoData: '{title}: keine gemessenen Folds',
     disclosureTitle: 'Offenlegung',
     exportCsv: 'CSV exportieren',
     newRunButton: 'Raum bearbeiten / neuer Lauf',
@@ -414,6 +557,51 @@ export default {
         'Der Gewinner wechselte in {changed} von {measured} Folds; das Verfahren wählt neu, statt sich zu setzen.',
       device:
         'Gerät: Pool mit {pool} Workern · Probe {probe} ms · Laufzeit {wall} s · Engine {engine} · Config-Hash {hash}',
+    },
+    optimiser: {
+      bestTitle: 'Bestes Ergebnis bisher',
+      noBestYet: 'Noch keine bewertete Konfiguration.',
+      scoreCurveLabel: 'Score-Verlauf',
+      equityLabel: 'Equity — bestes Set',
+      applied: 'Angewendet ✓',
+      applyButton: 'Bestes Set übernehmen',
+      newJobButton: 'Neue Optimierung starten',
+      winningParams: 'Gewinnende Parameter',
+      jobsTitle: 'Jobs',
+      thisInstanceJob: 'Diese Strategie',
+      mapTitle: 'Parameter-Map',
+      axisX: 'X-Achse',
+      axisY: 'Y-Achse',
+      swapAxes: 'Achsen tauschen',
+      cellDetail: 'Bestes Ergebnis aus {count} Kombinationen — die übrigen Parameter variieren.',
+      legend: 'Zellwert = {metric}, bester Score je Zelle',
+      observedRange: 'Beobachtet {min} – {max}',
+      bestTag: 'BEST',
+      cellLabel: '{x} = {xValue}, {y} = {yValue}: {metric} {score}',
+      stripLabel: '{x} = {xValue}: {metric} {score}',
+      topSetsTitle: 'Top-Sets',
+      allSets: 'Alle Trials ansehen',
+      hideSets: 'Weniger anzeigen',
+      scatterTitle: 'Score nach Parameterwert',
+      showScatter: 'Scatter anzeigen',
+      testedLine: '{done} von {total} getestet',
+      truncatedNote:
+        'Dieser Lauf hat mehr als 2.500 Trials bewertet; die gespeicherte Map behält die Top 100 nach Score.',
+      emptyPreTrials:
+        'Dieser Lauf wurde vor der Trial-Speicherung aufgezeichnet, daher kann aus ihm keine Parameter-Map gebaut werden.',
+      emptyNoTrials:
+        'Noch keine Trials für die Map. Starte eine Schnelle Suche, um die Map zu füllen.',
+      emptyNoDimensions: 'Dieser Lauf hat keine Parameter variiert, daher gibt es keine Map.',
+      wfoEmpty:
+        'Die Parameter-Map gibt es nur für die Schnelle Suche. Ein Walk-Forward-Lauf sucht pro Fold auf anderen Daten — es gibt keine einzige Karte. Die Fold-Gewinner stehen im Control Center.',
+      guideNote:
+        'Die Parameter-Map ist eine Ansicht der Schnellen Suche: Sie zeichnet die Trials einer Suche über ein Datenfenster. Walk-Forward-Läufe suchen pro Fold auf anderen Daten, daher gibt es für sie keine einzige ehrliche Karte.',
+      selectedTrial: 'Ausgewählt: {params} · {metric} {score}',
+      applyTrial: 'Dieses Set übernehmen',
+      colParams: 'Parameter',
+      colScore: 'Score',
+      colTrades: 'Geschlossene Trades',
+      colProfitFactor: 'Profitfaktor',
     },
   },
 }

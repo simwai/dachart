@@ -24,16 +24,15 @@ import {
   scaleStackHeightsToTotal,
   transferStackHeight,
 } from '../pine/stack-heights.js'
-import { type StackHeightDefaults } from '../pine/stack-height-defaults.js'
+import { type StackHeightDefaults } from '../pine/stack-height-defaults.interface.js'
 
 import { buildSubPaneStack } from '../pine/build-sub-pane-stack.js'
-import { type SubPaneStack } from '../pine/sub-pane-stack.js'
 
 import { useLayoutStore } from '../stores/layout-store.js'
 
-import { type StackLayout } from './stack-layout.js'
+import { type StackLayout } from './stack-layout.interface.js'
 
-import { type StackResizePair } from './stack-resize-pair.js'
+import { type StackResizePair } from './stack-resize-pair.interface.js'
 
 export function useStackLayout<TInstance extends { study: PaneStudyInstance }>(options: {
   pane: () => PaneState

@@ -13,6 +13,8 @@
 
 import {
   PhArrowLeft,
+  PhBell,
+  PhBellRinging,
   PhCaretRight,
   PhChartLine,
   PhCurrencyBtc,
@@ -22,12 +24,13 @@ import {
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 import { sourceDisplayName } from '@dachart/shared/candle-helpers.js'
 import { type CandleSource, type SymbolRef } from '@dachart/shared/candle-schemas.js'
-import { fundamentalsApplies } from '../fundamentals'
+import { fundamentalsApplies } from '../utils/stocks/fundamentals'
 import { useAuthStore } from '../stores/auth-store'
 import { useStockScoreStore } from '../stores/stock-score-store'
+import { useCommunityStore } from '../stores/community-store'
 import { useWatchlistStore } from '../stores/watchlist-store'
 import AppButton from './app-button.vue'
 import FundamentalsPanel from './fundamentals-panel.vue'
@@ -49,6 +52,7 @@ const { t } = useI18n()
 
 const auth = useAuthStore()
 const watchlist = useWatchlistStore()
+const community = useCommunityStore()
 const stockScore = useStockScoreStore()
 
 const _searchOpen = ref(false)
@@ -73,6 +77,18 @@ watch(
   (symbolId) => {
     if (fundamentalsApplies(props.source) && symbolId !== undefined) {
       void stockScore.load(auth.accessToken, symbolId)
+    }
+  },
+  { immediate: true },
+)
+
+// Symbol follows (the watchlist's community extension) load with the
+// panel: the bell on each row reads its state from the follow list.
+watch(
+  () => auth.isAuthenticated,
+  (signedIn) => {
+    if (signedIn) {
+      void community.loadFollows()
     }
   },
   { immediate: true },
@@ -202,6 +218,19 @@ function onRemove(itemId: string): void {
               {{ sourceDisplayName(item.source) }}
             </span>
           </button>
+          <AppButton
+            v-if="auth.isAuthenticated"
+            :icon="community.isFollowing(item.symbolId) ? PhBellRinging : PhBell"
+            :tooltip="
+              community.isFollowing(item.symbolId)
+                ? t('community.unfollowSymbol', { symbol: item.symbolId })
+                : t('community.followSymbol', { symbol: item.symbolId })
+            "
+            :active="community.isFollowing(item.symbolId)"
+            variant="ghost"
+            :testid="`watchlist-follow-${item.symbolId}`"
+            @click="community.toggleFollow(item.symbolId)"
+          />
           <AppButton
             :icon="PhX"
             :tooltip="t('watchlist.remove')"

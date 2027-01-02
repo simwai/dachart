@@ -1,32 +1,32 @@
 import { z } from 'zod'
 
-import { pineTradeViewSchema, type PineInputValue } from './pine.js'
+import { pineCandleSchema, pineTradeViewSchema, type PineInputValue } from './pine.js'
 
-import { type PineCandle } from './pine-candle.js'
+import { type PineCandle } from './pine-candle.interface.js'
 
-import { type PineEquityPoint } from './pine-equity-point.js'
+import { type PineEquityPoint } from './pine-equity-point.interface.js'
 
-import { type PineInputView } from './pine-input-view.js'
+import { type PineInputView } from './pine-input-view.interface.js'
 
-import type { StrategyMetrics } from './strategy-metrics.js'
+import type { StrategyMetrics } from './strategy-metrics.interface.js'
 
-import { type WfoFold } from './wfo-fold.js'
+import { type WfoFold } from './wfo-fold.interface.js'
 
-import { type LinearValues } from './linear-values.js'
+import { type LinearValues } from './linear-values.interface.js'
 
-import { type WfoSpaceAudit } from './wfo-space-audit.js'
+import { type WfoSpaceAudit } from './wfo-space-audit.interface.js'
 
-import { type WfoCandidate } from './wfo-candidate.js'
+import { type WfoCandidate } from './wfo-candidate.interface.js'
 
-import { type WfoScoredCandidate } from './wfo-scored-candidate.js'
+import { type WfoScoredCandidate } from './wfo-scored-candidate.interface.js'
 
-import { type WfoSelection } from './wfo-selection.js'
+import { type WfoSelection } from './wfo-selection.interface.js'
 
-import { type WfoMetricsSummary } from './wfo-metrics-summary.js'
+import { type WfoMetricsSummary } from './wfo-metrics-summary.interface.js'
 
-import { type WfoFoldRecord } from './wfo-fold-record.js'
+import { type WfoFoldRecord } from './wfo-fold-record.interface.js'
 
-import { type WfoRunIdentity } from './wfo-run-identity.js'
+import { type WfoRunIdentity } from './wfo-run-identity.interface.js'
 
 // Walk-forward optimisation, Phase 1 (expanding only). This module is
 // the methodology core: fold construction, space audit, deterministic
@@ -325,6 +325,29 @@ export function buildFolds(
   for (let b = firstBoundary; b <= w1; b = nextCadenceBoundary(b, cadence)) {
     boundaries.push(b)
   }
+  // Fold membership is index math, not per-fold scans. The series is
+  // ascending in time (the window logic above already reads it that
+  // way), so a boundary's bar count is the distance between two
+  // lower-bound searches. The scan version this replaces filtered the
+  // whole series twice per fold — O(folds x candles) visits, and in
+  // the app every visit crosses Vue's reactive proxy traps on the
+  // candle array, which froze the optimiser panel for seconds on a
+  // phone over the full-history window (2027-01-01). The folds only
+  // ever carried counts and the last OOS bar's time, never the bars
+  // themselves, so the counts are all that is computed here.
+  const firstIndexAtOrAfter = (ms: number): number => {
+    let lo = 0
+    let hi = candles.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if ((candles[mid] as PineCandle).time < ms) {
+        lo = mid + 1
+      } else {
+        hi = mid
+      }
+    }
+    return lo
+  }
   const folds: WfoFold[] = []
   let droppedTail = false
   let effectiveEndMs = w1
@@ -338,11 +361,10 @@ export function buildFolds(
       effectiveEndMs = boundary - 1
       continue
     }
-    const trainBars = candles.filter((candle) => candle.time >= w0 && candle.time < boundary)
-    const oosBars = candles.filter(
-      (candle) => candle.time >= boundary && candle.time < oosEndExclusive,
-    )
-    if (oosBars.length === 0) {
+    const trainEnd = firstIndexAtOrAfter(boundary)
+    const oosEnd = firstIndexAtOrAfter(oosEndExclusive)
+    const oosBarCount = oosEnd - trainEnd
+    if (oosBarCount === 0) {
       continue
     }
     const nominalEnd = nextCadenceBoundary(boundary, cadence)
@@ -352,9 +374,9 @@ export function buildFolds(
       trainStartMs: w0,
       boundaryMs: boundary,
       oosEndExclusiveMs: oosEndExclusive,
-      oosLastBarMs: oosBars[oosBars.length - 1]?.time ?? boundary,
-      trainBarCount: trainBars.length,
-      oosBarCount: oosBars.length,
+      oosLastBarMs: candles[oosEnd - 1]?.time ?? boundary,
+      trainBarCount: trainEnd,
+      oosBarCount,
       partial,
     })
   }
@@ -732,6 +754,13 @@ const wfoMetricsSummarySchema = z.object({
   calmar: z.number().nullable(),
 })
 
+const wfoPersistedTrialSchema = z.object({
+  varied: z.record(z.string(), pineInputValueSchema),
+  tuple: z.array(z.number()),
+  score: z.number().nullable(),
+  metrics: wfoMetricsSummarySchema.nullable(),
+})
+
 const wfoFoldRecordSchema = z.object({
   index: z.number(),
   trainStartMs: z.number(),
@@ -752,6 +781,8 @@ const wfoFoldRecordSchema = z.object({
   funding: z.number().nullable(),
   trades: z.array(pineTradeViewSchema),
   partial: z.boolean(),
+  trials: z.array(wfoPersistedTrialSchema).optional(),
+  trialsTruncated: z.boolean().optional(),
 })
 
 const pineEquityPointSchema = z.object({ timeMs: z.number(), equity: z.number() })
@@ -770,6 +801,7 @@ export const wfoRunRecordSchema = z.object({
   dataEndMs: z.number(),
   barCount: z.number(),
   config: wfoConfigSchema,
+  baseInputs: z.record(z.string(), pineInputValueSchema).optional(),
   coverage: z.enum(['complete', 'cancelled']),
   foldsTotal: z.number(),
   folds: z.array(wfoFoldRecordSchema),
@@ -791,7 +823,148 @@ export const wfoRunRecordSchema = z.object({
   exhaustive: z.boolean().optional(),
 })
 
-/** Per-dimension winner distribution across the measured folds. */
+const wfoCandidateSchema = z.object({
+  varied: z.record(z.string(), pineInputValueSchema),
+  inputs: z.record(z.string(), pineInputValueSchema),
+  tuple: z.array(z.number()),
+})
+
+const wfoScoredCandidateSchema = z.object({
+  candidate: wfoCandidateSchema,
+  // An unscored candidate (undefined Calmar, errored run) is null in
+  // storage; the runner maps it back to undefined on resume.
+  score: z.number().nullable(),
+  closedTrades: z.number(),
+  errored: z.boolean(),
+  metrics: wfoMetricsSummarySchema.nullable().optional(),
+})
+
+const wfoStitchSegmentSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('measured'),
+    equity: z.array(pineEquityPointSchema),
+    startMs: z.number(),
+    endExclusiveMs: z.number(),
+    barTimes: z.array(z.number()),
+  }),
+  z.object({ kind: z.literal('flat'), barTimes: z.array(z.number()) }),
+])
+
+/** The checkpoint schema: a job's resumable state comes back out of
+ * IndexedDB, where an interrupted write may have left a partial
+ * shape, so reads validate and drop what does not parse. */
+export const wfoJobCheckpointSchema = z.object({
+  probeMs: z.number().nullable(),
+  staticResult: wfoMetricsSummarySchema.nullable(),
+  staticTrades: z.number(),
+  evaluationsDone: z.number(),
+  folds: z.array(wfoFoldRecordSchema),
+  segments: z.array(wfoStitchSegmentSchema),
+  currentFoldIndex: z.number(),
+  currentFoldStage: z.enum(['evaluating', 'evaluated']),
+  currentFoldScored: z.array(wfoScoredCandidateSchema),
+  currentFoldExhaustive: z.boolean(),
+  runExhaustive: z.boolean(),
+})
+
+export const wfoJobContextSchema = z.object({
+  instanceKey: z.string(),
+  source: z.string(),
+  symbol: z.string(),
+  timeframe: z.string(),
+  appTimeframe: z.string(),
+  baseInputs: z.record(z.string(), pineInputValueSchema),
+  properties: z.record(z.string(), pineInputValueSchema),
+  config: wfoConfigSchema,
+  initialCapital: z.number(),
+  strategyTitle: z.string(),
+  dataSource: z.string(),
+  poolSize: z.number(),
+  dataStartMs: z.number(),
+  dataEndMs: z.number(),
+  barCount: z.number(),
+})
+
+/** The stored-job schema, validated on read like the run record's:
+ * a job that does not parse is dropped, never resumed. */
+export const wfoJobRecordSchema = z.object({
+  jobId: z.string(),
+  configHash: z.string(),
+  status: z.enum(['running', 'paused', 'cancelled']),
+  createdAtMs: z.number(),
+  updatedAtMs: z.number(),
+  context: wfoJobContextSchema,
+  candles: z.array(pineCandleSchema),
+})
+
+export const wfoJobProgressSchema = z.object({
+  jobId: z.string(),
+  updatedAtMs: z.number(),
+  elapsedMs: z.number(),
+  foldsCompleted: z.number(),
+  foldsTotal: z.number(),
+  candidatesCompleted: z.number(),
+  candidatesTotal: z.number(),
+  bestScore: z.number().nullable(),
+  foldTrials: z.number().nullable().optional(),
+  foldTrialsTotal: z.number().nullable().optional(),
+  checkpoint: wfoJobCheckpointSchema,
+})
+
+/**
+ * The scored candidate as storage carries it: `score: undefined`
+ * (an unscored or errored candidate) is null in the checkpoint,
+ * because undefined does not survive a storage round trip. These
+ * two mappers are the only place that translation happens.
+ */
+export function toStoredScoredCandidate(entry: WfoScoredCandidate): {
+  candidate: WfoCandidate
+  score: number | null
+  closedTrades: number
+  errored: boolean
+  metrics?: WfoMetricsSummary | null
+} {
+  return {
+    candidate: entry.candidate,
+    score: entry.score ?? null,
+    closedTrades: entry.closedTrades,
+    errored: entry.errored,
+    // Only candidates scored since metrics retention carry the key;
+    // adding it to older in-memory candidates would change their
+    // shape on a storage round trip.
+    ...(entry.metrics === undefined ? {} : { metrics: entry.metrics }),
+  }
+}
+
+export function fromStoredScoredCandidate(stored: {
+  candidate: WfoCandidate
+  score: number | null
+  closedTrades: number
+  errored: boolean
+  metrics?: WfoMetricsSummary | null | undefined
+}): WfoScoredCandidate {
+  return {
+    candidate: stored.candidate,
+    score: stored.score ?? undefined,
+    closedTrades: stored.closedTrades,
+    errored: stored.errored,
+    // A checkpoint written before metrics were retained has no
+    // metrics key at all; inventing null for it would change the
+    // candidate's shape on resume.
+    ...(stored.metrics === undefined ? {} : { metrics: stored.metrics }),
+  }
+}
+
+/**
+ * Per-dimension winner distribution across the measured folds.
+ * A fold counts only once it carries an OOS measurement: a
+ * gate-blocked, failed or too-short fold selected a winner on its
+ * train window but was never measured, so it says nothing about
+ * stability. `measured` reports how many folds did count, because
+ * a dimension with zero measured folds has no distribution at
+ * all — its empty entries and 0 share mean "no data", and a
+ * caller must be able to tell that apart from a measured zero.
+ */
 export function winnerDistribution(
   folds: readonly WfoFoldRecord[],
   dimensions: readonly WfoDimension[],
@@ -799,6 +972,7 @@ export function winnerDistribution(
   inputId: string
   entries: readonly { value: PineInputValue; folds: number }[]
   modalShare: number
+  measured: number
 }[] {
   return dimensions.map((dimension) => {
     const counts = new Map<PineInputValue, number>()
@@ -823,6 +997,7 @@ export function winnerDistribution(
       inputId: dimension.inputId,
       entries,
       modalShare: measured > 0 ? modal / measured : 0,
+      measured,
     }
   })
 }

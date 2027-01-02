@@ -6,10 +6,12 @@ import type { Database } from './db/client.js'
 import type { BybitAdapter } from './data/bybit-adapter.js'
 import type { CcxtAdapter } from './data/ccxt-adapter.js'
 import type { CcxtExchangeRegistry } from './data/ccxt-exchange-registry.js'
-import type { FundingDataSource } from './data/funding-data-source.js'
-import type { MarketDataAdapter } from './data/market-data-adapter.js'
+import type { DataSourcePlugin } from './data/data-source-plugin.interface.js'
+import type { DataSourceRegistry } from './data/data-source-registry.js'
+import type { FundingDataSource } from './data/funding-data-source.interface.js'
+import type { MarketDataAdapter } from './data/market-data-adapter.interface.js'
 import type { YahooAdapter } from './data/yahoo-adapter.js'
-import type { Mailer } from './mail/mailer.js'
+import type { Mailer } from './mail/mailer.interface.js'
 
 // Injection tokens for everything in the composition graph that is not
 // a service class: values and infrastructure the composition root
@@ -36,4 +38,6 @@ export const STREAMING_ADAPTER_RESOLVER: InjectionToken<
 export const FUNDING_SOURCES: InjectionToken<
   Readonly<Partial<Record<CandleSource, FundingDataSource>>>
 > = 'FundingSources'
+export const DATA_SOURCE_PLUGINS: InjectionToken<readonly DataSourcePlugin[]> = 'DataSourcePlugins'
+export const DATA_SOURCE_REGISTRY: InjectionToken<DataSourceRegistry> = 'DataSourceRegistry'
 export const NOW_MS: InjectionToken<() => number> = 'NowMs'

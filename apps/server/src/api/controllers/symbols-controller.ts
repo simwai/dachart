@@ -1,11 +1,11 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
 import { parseCandleSource } from '@dachart/shared/candle-helpers.js'
-import { type SymbolSearchResponse } from '@dachart/shared/symbol-search-response.js'
-import { HttpProblem } from '../../http-problem.js'
+import { type SymbolSearchResponse } from '@dachart/shared/symbol-search-response.interface.js'
+import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse } from '../http-problem.js'
-import { type RouteContext } from '../route-context.js'
-import { type RouteRequest } from '../route-request.js'
+import { type RouteContext } from '../route-context.interface.js'
+import { type RouteRequest } from '../route-request.interface.js'
 import { Get } from '../routing/get.js'
 
 export class SymbolsController {
@@ -26,7 +26,11 @@ export class SymbolsController {
     // their match tier), so an unparseable value is ignored rather
     // than failing a search that would otherwise work.
     const preferred = parseCandleSource(c.req.query('source'))
-    const result = await ctx.deps.symbolSearchService.search(query, preferred)
+    const result = await ctx.deps.symbolSearchService.search(
+      query,
+      preferred,
+      optionalUserIdResult.value,
+    )
     if (!result.ok) {
       return err(new HttpProblem(502, 'Upstream Unavailable', 'No symbol source answered.'))
     }

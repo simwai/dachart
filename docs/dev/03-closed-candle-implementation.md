@@ -21,7 +21,7 @@ intra-bar touches. Nothing repaints.
   completed bars: the currently forming bar is not part of a run's
   input, so no code path in a script can read it.
 - Higher-timeframe requests are served by the host's security
-  implementation (`packages/shared/src/pine-host-security.ts`) from
+  implementation (`packages/shared/src/pine-host-security.interface.ts`) from
   completed higher-timeframe candles only.
 - The tester counts trades over the selected range by entry time but
   calculates over the full history before it, so warm-up never

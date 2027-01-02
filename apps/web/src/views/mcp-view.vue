@@ -17,8 +17,9 @@ import {
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { copyTextToClipboard } from '../clipboard'
+import { copyTextToClipboard } from '../utils/browser/clipboard'
 import AppButton from '../components/app-button.vue'
+import DataSourcesSection from '../components/data-sources-section.vue'
 import { formatDateTime } from '../i18n'
 import { useApiTokenStore } from '../stores/api-token-store'
 import { useAuthStore } from '../stores/auth-store'
@@ -407,6 +408,7 @@ const buildCommands = 'npm install\nnpm run build'
           </li>
         </ul>
       </section>
+      <DataSourcesSection />
       <section
         class="flex w-full max-w-xl flex-col gap-2 rounded-md border border-border bg-surface p-3"
         data-testid="mcp-guide-examples"

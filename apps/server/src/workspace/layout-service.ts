@@ -5,7 +5,7 @@ import { err, ok, type Result } from 'super-result'
 import { LessThan, Not, type FindOptionsWhere, type Repository } from 'typeorm'
 
 import { parseLayoutState } from '@dachart/shared/layout.js'
-import { type LayoutState } from '@dachart/shared/layout-state.js'
+import { type LayoutState } from '@dachart/shared/layout-state.interface.js'
 
 import { epochSecondsNow, type Database } from '../db/client.js'
 
@@ -15,13 +15,13 @@ import { LayoutShareEntity } from '../db/layout-share-entity.js'
 
 import { ShareSnapshotEntity } from '../db/share-snapshot-entity.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 import { cutPage } from './pagination.js'
-import { type Page } from './page.js'
-import { type PageRequest } from './page-request.js'
+import { type Page } from './page.interface.js'
+import { type PageRequest } from './page-request.interface.js'
 
-import { type LayoutRecord } from './layout-record.js'
+import { type LayoutRecord } from './layout-record.interface.js'
 
 const MAX_NAME_LENGTH = 60
 

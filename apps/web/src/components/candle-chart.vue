@@ -20,12 +20,18 @@ import {
 } from 'lightweight-charts'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
-import type { Candle } from '@dachart/shared/candle.js'
+import type { Candle } from '@dachart/shared/candle.interface.js'
 import type { Drawing } from '@dachart/shared/drawing.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 import brandMarkUrl from '../assets/dachart-mark.svg'
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../chart-theme'
+import {
+  applyCandleSeriesTheme,
+  applyChartTheme,
+  CHART_FONT_FAMILY,
+  CHART_FONT_SIZE_PX,
+  chartThemeFor,
+} from '../utils/chart/chart-theme'
 import {
   formatCountdown,
   formatDayTick,
@@ -33,27 +39,29 @@ import {
   formatTimeLabel,
   lastValueVisibility,
   visibleExtremes,
-} from '../chart-scale'
-import { type ResolvedScaleSettings } from '../resolved-scale-settings.js'
+} from '../utils/chart/chart-scale'
+import { type ResolvedScaleSettings } from '../utils/chart/resolved-scale-settings.interface.js'
 import { createDrawingInteraction } from '../drawings/create-drawing-interaction'
 import { i18n, intlLocale } from '../i18n'
 import { PlotSeriesManager } from '../pine/plot-series-manager.js'
 import { readableTextOn } from '../pine/label-contrast'
 import { applyVisibleTimeRange, readVisibleTimeRange } from '../pine/pane-range'
-import { type VisibleTimeRange } from '../pine/visible-time-range.js'
+import { type VisibleTimeRange } from '../pine/visible-time-range.interface.js'
 import { pineTextSizePx, type GraphicsItem } from '../pine/script-graphics'
-import { type GraphicsStore } from '../pine/graphics-store.js'
+import { type GraphicsStore } from '../pine/graphics-store.interface.js'
 import { ScriptGraphicsPrimitive } from '../pine/script-graphics-primitive'
-import type { SeriesScaleAssignment } from '../pine/series-scale-assignment'
-import { type TradeMarker } from '../pine/trade-marker.js'
+import type { SeriesScaleAssignment } from '../pine/series-scale-assignment.interface'
+import { type TradeMarker } from '../pine/trade-marker.interface.js'
 import { WATERMARK_TIME_AXIS_PX, watermarkInsets } from '../pine/watermark-insets-helpers'
 import type { DrawingTool } from '../stores/drawing-store'
+import { useSettingsStore } from '../stores/settings-store'
+import { useTimePlacementStore } from '../stores/time-placement-store'
 
-export type { TradeMarker } from '../pine/trade-marker'
-export type { HoverBar } from './hover-bar'
-export type { AxisMenuRequest } from './axis-menu-request'
-import type { AxisMenuRequest } from './axis-menu-request.js'
-import type { HoverBar } from './hover-bar.js'
+export type { TradeMarker } from '../pine/trade-marker.interface'
+export type { HoverBar } from './hover-bar.interface'
+export type { AxisMenuRequest } from './axis-menu-request.interface'
+import type { AxisMenuRequest } from './axis-menu-request.interface.js'
+import type { HoverBar } from './hover-bar.interface.js'
 
 /** Resolved axis settings for one pane (defaults applied by the parent). */
 export type ScaleSettings = ResolvedScaleSettings
@@ -113,6 +121,16 @@ interface Props {
   /** Replay pick mode: the next plot click names its bar instead of
    * touching drawings, so arming a replay start cannot draw or drag. */
   pickMode?: boolean | undefined
+  /**
+   * A bar replay is running: the series ends at the replay cutoff,
+   * so the bar countdown — which counts down the live forming bar —
+   * has no present bar to belong to and stays hidden. Parked on the
+   * price axis under the last-value label, it otherwise lands on top
+   * of the axis tick labels for a bar the replay may not even have
+   * reached; the replay bar's readout already names the current
+   * replay bar's time.
+   */
+  replayActive?: boolean | undefined
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 320 })
@@ -138,6 +156,7 @@ const emit = defineEmits<{
 }>()
 
 const container = ref<HTMLDivElement | undefined>(undefined)
+const settings = useSettingsStore()
 let _chart: IChartApi | undefined
 let _series: ISeriesApi<'Candlestick'> | undefined
 let _resizeObserver: ResizeObserver | undefined
@@ -413,7 +432,14 @@ function currentBar(): Candle | undefined {
 function updateCountdown(): void {
   const settings = props.scaleSettings
   const bar = currentBar()
-  if (!settings?.countdown || !props.barDurationMs || !bar || !_series || !_chart) {
+  if (
+    !settings?.countdown ||
+    !props.barDurationMs ||
+    !bar ||
+    !_series ||
+    !_chart ||
+    props.replayActive
+  ) {
     _countdownText.value = ''
     return
   }
@@ -477,7 +503,7 @@ function applyExtremeLines(): void {
     return
   }
   const options = {
-    color: CHART_THEME.text,
+    color: chartThemeFor(settings.appTheme).text,
     lineWidth: EXTREME_LINE_WIDTH,
     lineStyle: LineStyle.Dashed,
     lineVisible: true,
@@ -801,6 +827,7 @@ onMounted(() => {
   if (!container.value) {
     return
   }
+  const chartTheme = chartThemeFor(settings.appTheme)
   _chart = createChart(container.value, {
     width: container.value.clientWidth,
     // In fill and grow mode the flex column has already sized the
@@ -811,19 +838,19 @@ onMounted(() => {
         ? container.value.clientHeight || props.height
         : props.height,
     layout: {
-      background: { color: CHART_THEME.background },
-      textColor: CHART_THEME.text,
+      background: { color: chartTheme.background },
+      textColor: chartTheme.text,
       fontFamily: CHART_FONT_FAMILY,
       fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
-      vertLines: { color: CHART_THEME.grid },
-      horzLines: { color: CHART_THEME.grid },
+      vertLines: { color: chartTheme.grid },
+      horzLines: { color: chartTheme.grid },
     },
     crosshair: {
-      vertLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
-      horzLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
+      vertLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
+      horzLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
     },
     timeScale: { timeVisible: true, secondsVisible: false },
   })
@@ -833,10 +860,10 @@ onMounted(() => {
       ? container.value.clientHeight || props.height
       : props.height
   _series = _chart.addSeries(CandlestickSeries, {
-    upColor: CHART_THEME.up,
-    downColor: CHART_THEME.down,
-    wickUpColor: CHART_THEME.up,
-    wickDownColor: CHART_THEME.down,
+    upColor: chartTheme.up,
+    downColor: chartTheme.down,
+    wickUpColor: chartTheme.up,
+    wickDownColor: chartTheme.down,
     borderVisible: false,
   })
   _manager = new PlotSeriesManager(_chart, () => _series)
@@ -847,6 +874,15 @@ onMounted(() => {
   _series.attachPrimitive(_topPrimitive)
   _series.attachPrimitive(_markerLabelPrimitive)
   _series.attachPrimitive(_drawings.primitive)
+  _chart.subscribeClick((param) => {
+    // A click while a time placement is armed belongs to the
+    // placement (input.time click-to-place), not to the drawings:
+    // the clicked bar's open time is the value the input asked for.
+    if (param.time === undefined) {
+      return
+    }
+    useTimePlacementStore().resolveWith((param.time as number) * 1000)
+  })
   _chart.subscribeCrosshairMove((param) => {
     if (!_series) {
       emit('crosshair', undefined)
@@ -926,6 +962,10 @@ watch(
   },
 )
 
+// Entering or leaving a replay shows or clears the countdown at
+// once, not on the next one-second tick.
+watch(() => props.replayActive, updateCountdown)
+
 watch(() => props.scaleSettings, applyScaleSettings, { deep: true })
 
 watch(
@@ -943,6 +983,24 @@ watch(
 watch(() => [props.graphicsItems, props.graphicsBarTimes], applyGraphics, { deep: false })
 watch(() => [props.tradeMarkers, props.focusedTrade], applyTradeMarkers, { deep: false })
 watch(() => props.debugBarTimeMs, applyDebugMarker, { deep: false })
+
+// The chart widget is an external system the theme state syncs into:
+// a switch repaints the live chart (chrome, candles, extreme lines)
+// in place instead of remounting it and losing the user's window.
+watch(
+  () => settings.appTheme,
+  (theme) => {
+    if (!_chart) {
+      return
+    }
+    const chartTheme = chartThemeFor(theme)
+    applyChartTheme(_chart, chartTheme)
+    if (_series) {
+      applyCandleSeriesTheme(_series, chartTheme)
+    }
+    applyExtremeLines()
+  },
+)
 
 onUnmounted(() => {
   cancelPress()

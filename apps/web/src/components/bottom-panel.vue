@@ -4,13 +4,11 @@ import { from } from 'super-result'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { CandleSource } from '@dachart/shared/candle-schemas.js'
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
-import { type PineTableView } from '@dachart/shared/pine-table-view.js'
-import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import { type PineInputValue } from '@dachart/shared/pine.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.interface.js'
 import type { TesterProperties } from '@dachart/shared/tester-properties.js'
 import type { WfoConfig, WfoResultSummary } from '@dachart/shared/wfo.js'
+import { type WfoApplyRequest } from '../pine/wfo-apply'
 import { DEFAULT_TESTER_RANGE, type TesterRangeSelection } from '@dachart/shared/tester-range.js'
 import {
   buildPanelSections,
@@ -20,16 +18,16 @@ import {
   resolveSelectedKey,
   serializePanelSelection,
 } from '../pine/bottom-panel-sections.js'
-import { type PanelSelection } from '../pine/panel-selection.js'
+import { type PanelSelection } from '../pine/panel-selection.interface.js'
+import { useActiveStrategyStore } from '../stores/active-strategy-store'
 import { useLayoutMode } from '../composables/use-layout-mode.js'
 import { usePanelResize } from '../composables/use-panel-resize.js'
-import { type TesterCoverage } from '../pine/tester-coverage.js'
 import { allTestersEyeHidden, resolveTesterCandidateKey } from '../pine/tester-candidates.js'
-import type { TablesPanelEntry } from './tables-panel-entry.js'
-import type { TesterPanelEntry } from './tester-panel-entry.js'
+import type { TablesPanelEntry } from './tables-panel-entry.interface.js'
+import type { TesterPanelEntry } from './tester-panel-entry.interface.js'
 import PineTables from './pine-tables.vue'
-export type { TablesPanelEntry } from './tables-panel-entry'
-export type { TesterPanelEntry } from './tester-panel-entry'
+export type { TablesPanelEntry } from './tables-panel-entry.interface'
+export type { TesterPanelEntry } from './tester-panel-entry.interface'
 import StrategyTester from './strategy-tester.vue'
 
 export type BottomPanelEntry = TesterPanelEntry | TablesPanelEntry
@@ -51,6 +49,8 @@ const emit = defineEmits<{
   testerTradeSelect: [key: string, trade: PineTradeView]
   testerWfoConfigChange: [key: string, config: WfoConfig]
   testerWfoResultSummaryChange: [key: string, summary: WfoResultSummary]
+  testerWfoApplyInputs: [key: string, request: WfoApplyRequest]
+  testerWfoPreviewInputs: [key: string, inputs: Readonly<Record<string, PineInputValue>>]
 }>()
 
 function loadSelection(layoutId: string | undefined): PanelSelection {
@@ -63,6 +63,12 @@ function loadSelection(layoutId: string | undefined): PanelSelection {
 }
 
 const _selection = ref<PanelSelection>(loadSelection(props.layoutId))
+
+// The strategy pick is the layout's active strategy and lives in
+// its own store (the chart panes read it too); this panel's record
+// keeps only the open section, plus a mirror of the pick in its
+// legacy field so the record the pick used to live in stays whole.
+const activeStrategy = useActiveStrategyStore()
 
 watch(
   () => props.layoutId,
@@ -78,7 +84,13 @@ function persistSelection(next: PanelSelection): void {
     return
   }
   void from(() => {
-    window.localStorage.setItem(panelSelectionStorageKey(layoutId), serializePanelSelection(next))
+    window.localStorage.setItem(
+      panelSelectionStorageKey(layoutId),
+      serializePanelSelection({
+        sectionKey: next.sectionKey,
+        strategyKey: activeStrategy.pickFor(layoutId),
+      }),
+    )
   })
 }
 
@@ -88,8 +100,10 @@ const _testers = computed(() =>
 
 // The tester's candidates are the strategies the legend eye left
 // visible (see tester-candidates.ts): eye-hiding is the only way a
-// strategy leaves the tester, and the pick inside the tester never
-// hides anything anywhere.
+// strategy leaves the tester. The pick among them is the chart's
+// one active strategy — it also decides whose labels the chart
+// draws (see active-strategy.ts), but candidacy itself still
+// answers to the eye alone.
 const _visibleTesters = computed(() => _testers.value.filter((tester) => tester.hidden !== true))
 
 // The heading menu's choices are the candidate entries themselves:
@@ -124,7 +138,7 @@ const _activeSection = computed(() =>
 // on the next render, and with none visible there is no active
 // tester and the section renders its empty state.
 const _activeTester = computed(() => {
-  const key = resolveTesterCandidateKey(_testers.value, _selection.value.strategyKey)
+  const key = resolveTesterCandidateKey(_testers.value, activeStrategy.pickFor(props.layoutId))
   return _visibleTesters.value.find((tester) => tester.key === key)
 })
 
@@ -169,11 +183,12 @@ function selectSection(key: string): void {
   persistSelection({ ..._selection.value, sectionKey: key })
 }
 
-// A heading pick is the same stored selection the chart already
-// follows; the panel re-renders from the picked entry's stored
-// run, so switching strategies never re-runs one.
+// A heading pick writes the layout's active strategy in its
+// store; the panel re-renders from the picked entry's stored run
+// and the chart panes re-render whose labels draw, so switching
+// strategies never re-runs one.
 function selectStrategy(key: string): void {
-  persistSelection({ ..._selection.value, strategyKey: key })
+  activeStrategy.setPick(props.layoutId, key)
 }
 
 // The WFO workspace is a long form with its own run state; at the
@@ -185,6 +200,34 @@ function selectStrategy(key: string): void {
 function onTesterWfoOpenChange(open: boolean): void {
   if (open && isPhone.value) {
     _snap.value = 'expanded'
+  }
+}
+
+// The WFO routing seam: an optimiser event names the tester
+// entry it belongs to (a background job's own entry), and only
+// an event without a key — a standalone tester's own action —
+// falls back to the entry this panel currently shows.
+function onWfoResultSummaryChange(key: string | undefined, summary: WfoResultSummary): void {
+  const active = _activeTester.value
+  if (active !== undefined) {
+    emit('testerWfoResultSummaryChange', key ?? active.key, summary)
+  }
+}
+
+function onWfoApplyInputs(key: string | undefined, request: WfoApplyRequest): void {
+  const active = _activeTester.value
+  if (active !== undefined) {
+    emit('testerWfoApplyInputs', key ?? active.key, request)
+  }
+}
+
+function onWfoPreviewInputs(
+  key: string | undefined,
+  inputs: Readonly<Record<string, PineInputValue>>,
+): void {
+  const active = _activeTester.value
+  if (active !== undefined) {
+    emit('testerWfoPreviewInputs', key ?? active.key, inputs)
   }
 }
 
@@ -300,16 +343,21 @@ function onTabKeydown(event: KeyboardEvent): void {
         :tester-range="_activeTester.testerRange ?? DEFAULT_TESTER_RANGE"
         :tester-properties="_activeTester.testerProperties"
         :coverage="_activeTester.coverage"
+        :loading="_activeTester.loading"
         :script-source="_activeTester.scriptSource"
         :symbol="_activeTester.symbol"
         :wfo-config="_activeTester.standalone ? undefined : _activeTester.wfoConfig"
         :wfo-result-summary="_activeTester.standalone ? undefined : _activeTester.wfoResultSummary"
+        :instance-key="_activeTester.standalone ? undefined : _activeTester.key"
+        :instance-inputs="_activeTester.instanceInputs"
         @range-change="emit('testerRangeChange', _activeTester.key, $event)"
         @properties-change="emit('testerPropertiesChange', _activeTester.key, $event)"
         @trade-select="emit('testerTradeSelect', _activeTester.key, $event)"
         @strategy-change="selectStrategy"
         @wfo-config-change="emit('testerWfoConfigChange', _activeTester.key, $event)"
-        @wfo-result-summary-change="emit('testerWfoResultSummaryChange', _activeTester.key, $event)"
+        @wfo-result-summary-change="onWfoResultSummaryChange"
+        @wfo-apply-inputs="onWfoApplyInputs"
+        @wfo-preview-inputs="onWfoPreviewInputs"
         @wfo-open-change="onTesterWfoOpenChange"
       />
       <!-- Every strategy on the chart is eye-hidden: the tester

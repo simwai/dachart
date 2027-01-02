@@ -6,7 +6,7 @@ import type {
   Time,
 } from 'lightweight-charts'
 
-import { FONT_FAMILY_BODY } from '../chart-theme'
+import { FONT_FAMILY_BODY } from '../utils/chart/chart-theme'
 import {
   GLYPH_CIRCLE_RADIUS_PX,
   GLYPH_GAP_PX,
@@ -15,10 +15,33 @@ import {
   TAG_GAP_PX,
   labelTopAtAnchor,
 } from './script-graphics.js'
-import { type GraphicsStore } from './graphics-store.js'
+import { type GraphicsStore } from './graphics-store.interface.js'
 import { placeMarkerParts, placeTags } from './tag-collision.js'
-import { type MarkerParts } from './marker-parts.js'
-import { type TagBox } from './tag-box.js'
+import { type MarkerParts } from './marker-parts.interface.js'
+import { type TagBox } from './tag-box.interface.js'
+
+/** Greedy word wrap for box text the script marked wrappable. */
+function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  lines: readonly string[],
+  maxWidth: number,
+): string[] {
+  const wrapped: string[] = []
+  for (const line of lines) {
+    let current = ''
+    for (const word of line.split(' ')) {
+      const candidate = current === '' ? word : `${current} ${word}`
+      if (current !== '' && ctx.measureText(candidate).width > maxWidth) {
+        wrapped.push(current)
+        current = word
+      } else {
+        current = candidate
+      }
+    }
+    wrapped.push(current)
+  }
+  return wrapped
+}
 
 interface PrimitiveOwner {
   readonly store: GraphicsStore
@@ -117,6 +140,62 @@ class GraphicsRenderer {
           ctx.moveTo(x, y1)
           ctx.lineTo(x, y2)
           ctx.stroke()
+        } else if (item.kind === 'zoneFill') {
+          const pixels: { x: number; y: number }[] = []
+          let resolvable = item.points.length >= 3
+          for (const point of item.points) {
+            const x = toX(point.time)
+            const y = toY(point.price)
+            if (x === null || y === null) {
+              resolvable = false
+              break
+            }
+            pixels.push({ x, y })
+          }
+          if (!resolvable) {
+            continue
+          }
+          if (pixels.every((point) => point.x < -50 || point.x > mediaSize.width + 50)) {
+            continue
+          }
+          // An extended fill runs to the plot's right edge: the two
+          // end anchors (polygon points 1 and 2) travel along their
+          // own edges' slopes, exactly as an extended line does.
+          if (item.extendRight && pixels.length === 4) {
+            const extendEnd = (
+              from: { x: number; y: number },
+              to: { x: number; y: number },
+            ): { x: number; y: number } =>
+              to.x !== from.x
+                ? {
+                    x: mediaSize.width,
+                    y: to.y + ((to.y - from.y) / (to.x - from.x)) * (mediaSize.width - to.x),
+                  }
+                : to
+            pixels[1] = extendEnd(
+              pixels[0] as { x: number; y: number },
+              pixels[1] as {
+                x: number
+                y: number
+              },
+            )
+            pixels[2] = extendEnd(
+              pixels[3] as { x: number; y: number },
+              pixels[2] as {
+                x: number
+                y: number
+              },
+            )
+          }
+          ctx.fillStyle = item.color
+          ctx.beginPath()
+          const first = pixels[0] as { x: number; y: number }
+          ctx.moveTo(first.x, first.y)
+          for (const point of pixels.slice(1)) {
+            ctx.lineTo(point.x, point.y)
+          }
+          ctx.closePath()
+          ctx.fill()
         } else if (item.kind === 'line') {
           const x1 = toX(item.time1)
           const y1 = toY(item.price1)
@@ -174,11 +253,62 @@ class GraphicsRenderer {
           }
           const top = Math.min(y1, y2)
           const height = Math.abs(y2 - y1)
+          const width = right - left
           ctx.fillStyle = item.background
-          ctx.fillRect(left, top, right - left, height)
-          ctx.strokeStyle = item.border
-          ctx.lineWidth = 1
-          ctx.strokeRect(left, top, right - left, height)
+          ctx.fillRect(left, top, width, height)
+          if (item.borderWidth > 0) {
+            ctx.strokeStyle = item.border
+            ctx.lineWidth = item.borderWidth
+            ctx.setLineDash(
+              item.borderStyle.includes('dashed')
+                ? [5, 4]
+                : item.borderStyle.includes('dotted')
+                  ? [2, 3]
+                  : [],
+            )
+            ctx.strokeRect(left, top, width, height)
+            ctx.setLineDash([])
+          }
+          if (item.text.length > 0 && width > 2 && height > 2) {
+            // The box's text is the payload of footprint and
+            // order-block scripts; without it the box is an empty
+            // coloured rectangle. Text clips to the box, aligns as
+            // declared, and wraps only when the script asked for it.
+            const sizePx = item.textSizePx ?? Math.min(14, Math.max(7, Math.floor(height * 0.5)))
+            ctx.save()
+            ctx.beginPath()
+            ctx.rect(left, top, width, height)
+            ctx.clip()
+            ctx.font = `${sizePx}px ${FONT_FAMILY_BODY}`
+            ctx.fillStyle = item.textColor
+            let lines = item.text.split('\n')
+            if (item.textWrap) {
+              lines = wrapTextLines(ctx, lines, Math.max(width - 6, 1))
+            }
+            const lineHeight = sizePx + 2
+            const blockHeight = lines.length * lineHeight
+            const blockTop =
+              item.textVAlign === 'top'
+                ? top + 1
+                : item.textVAlign === 'bottom'
+                  ? top + height - blockHeight - 1
+                  : top + (height - blockHeight) / 2
+            ctx.textBaseline = 'middle'
+            for (const [index, line] of lines.entries()) {
+              let x = left + width / 2
+              if (item.textHAlign === 'left') {
+                ctx.textAlign = 'left'
+                x = left + 4
+              } else if (item.textHAlign === 'right') {
+                ctx.textAlign = 'right'
+                x = left + width - 4
+              } else {
+                ctx.textAlign = 'center'
+              }
+              ctx.fillText(line, x, blockTop + index * lineHeight + lineHeight / 2)
+            }
+            ctx.restore()
+          }
         } else if (item.kind === 'label') {
           if (item.text.length === 0) {
             continue
@@ -189,8 +319,14 @@ class GraphicsRenderer {
             continue
           }
           ctx.font = `${item.sizePx}px ${FONT_FAMILY_BODY}`
-          const width = ctx.measureText(item.text).width + 8
-          const height = item.sizePx + 6
+          // Multi-line text (dashboard totals, zone tags) stacks its
+          // lines inside the one box; a single measureText over the
+          // raw string would size the box for a line that is never
+          // drawn and paint the newline as a glyph gap.
+          const lines = item.text.split('\n')
+          const lineHeight = item.sizePx + 2
+          const width = Math.max(...lines.map((line) => ctx.measureText(line).width)) + 8
+          const height = lines.length * lineHeight + 4
           const offsetY = item.style.includes('up')
             ? height / 2 + 4
             : item.style.includes('down')
@@ -214,7 +350,9 @@ class GraphicsRenderer {
           ctx.fillStyle = item.textColor
           ctx.textAlign = 'center'
           ctx.textBaseline = 'middle'
-          ctx.fillText(item.text, left + width / 2, top + height / 2 + 0.5)
+          for (const [index, line] of lines.entries()) {
+            ctx.fillText(line, left + width / 2, top + 2 + index * lineHeight + lineHeight / 2)
+          }
         } else if (item.kind === 'markerLabel') {
           if (item.text.length === 0) {
             continue

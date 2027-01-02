@@ -1,10 +1,10 @@
 import { ok, type Result } from 'super-result'
 import { describe, expect, it } from 'vitest'
 
-import { type SymbolHit } from '../packages/shared/src/symbol-hit.js'
-import type { Candle } from '../packages/shared/src/candle.js'
+import { type SymbolHit } from '../packages/shared/src/symbol-hit.interface.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import type { CandleSource } from '../packages/shared/src/candle-schemas.js'
-import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.js'
+import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.interface.js'
 import { rankSymbolHits } from '../apps/server/src/data/symbol-matching.js'
 import { SymbolSearchService } from '../apps/server/src/data/symbol-search-service.js'
 

@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
-import { type SmtpConfig } from './smtp-config.js'
+import { type SmtpConfig } from './smtp-config.interface.js'
 
-import { type ServerConfig } from './server-config.js'
+import { type ServerConfig } from './server-config.interface.js'
 
 const MIN_JWT_SECRET_LENGTH = 32
 

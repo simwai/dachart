@@ -9,9 +9,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineHostData } from '../packages/shared/src/pine-host-data-interface.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineHostData } from '../packages/shared/src/pine-host-data-interface.interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
 import {
   appSymbolForRequest,
   appTimeframeForPine,

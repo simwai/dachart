@@ -12,6 +12,12 @@ export class UserEntity {
   @Column({ type: 'text', name: 'password_hash' })
   passwordHash!: string
 
+  /** The public author name profiles and bylines show; null for
+   * accounts that predate profiles, whose reads fall back to the
+   * email's local part. */
+  @Column({ type: 'text', name: 'display_name', nullable: true })
+  displayName!: string | null
+
   @Column({ type: 'text', name: 'created_at' })
   createdAt!: string
 

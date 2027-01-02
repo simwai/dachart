@@ -13,7 +13,7 @@
  * on a desktop.
  */
 
-import { type StackHeightDefaults } from './stack-height-defaults'
+import { type StackHeightDefaults } from './stack-height-defaults.interface'
 
 export const MAIN_PANE_KEY = 'main'
 export const MAIN_PANE_MIN_HEIGHT = 120

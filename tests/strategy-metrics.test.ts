@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
-import { type PineSummaryView } from '../packages/shared/src/pine-summary-view.js'
-import { type PineTradeView } from '../packages/shared/src/pine-trade-view.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
+import { type PineSummaryView } from '../packages/shared/src/pine-summary-view.interface.js'
+import { type PineTradeView } from '../packages/shared/src/pine-trade-view.interface.js'
 import {
   computeSternScore,
   computeStrategyMetrics,
@@ -252,6 +252,88 @@ describe('computeStrategyMetrics', () => {
   it('averages bars only over trades that carry both bar indices', () => {
     const metrics = computeStrategyMetrics(result([trade(5, 2, 8), trade(-5), trade(5, 10, 12)]))
     expect(metrics.avgBarsInTrade).toBeCloseTo((6 + 2) / 2)
+  })
+
+  it('splits the bar average and the win/loss ratio by outcome', () => {
+    const metrics = computeStrategyMetrics(result(MIXED))
+    // Winners span 10 and 6 bars, losers 4 and 10; the flat trade
+    // counts on neither side.
+    expect(metrics.avgBarsInWinningTrades).toBeCloseTo(8)
+    expect(metrics.avgBarsInLosingTrades).toBeCloseTo(7)
+    // Average win 75 over average loss 25.
+    expect(metrics.avgWinLossRatio).toBeCloseTo(3)
+  })
+
+  it('splits the trade-based metrics by side', () => {
+    const shortWin: PineTradeView = { ...trade(40, 0, 5), id: 's-1', direction: 'short' }
+    const shortLoss: PineTradeView = { ...trade(-10, 10, 12), id: 's-2', direction: 'short' }
+    const metrics = computeStrategyMetrics(result([...MIXED, shortWin, shortLoss]))
+    expect(metrics.long.netProfit).toBe(100)
+    expect(metrics.long.totalTrades).toBe(5)
+    expect(metrics.long.profitFactor).toBeCloseTo(3)
+    expect(metrics.long.avgBarsInTrade).toBeCloseTo(33 / 5)
+    expect(metrics.short.netProfit).toBe(30)
+    expect(metrics.short.grossProfit).toBe(40)
+    expect(metrics.short.grossLoss).toBe(-10)
+    expect(metrics.short.profitFactor).toBeCloseTo(4)
+    expect(metrics.short.totalTrades).toBe(2)
+    expect(metrics.short.percentProfitable).toBeCloseTo(50)
+    expect(metrics.short.avgTrade).toBeCloseTo(15)
+    expect(metrics.short.avgBarsInTrade).toBeCloseTo(7 / 2)
+  })
+
+  it('reports an empty side as zero trades with absent averages', () => {
+    const metrics = computeStrategyMetrics(result(MIXED))
+    expect(metrics.short.totalTrades).toBe(0)
+    expect(metrics.short.netProfit).toBe(0)
+    expect(metrics.short.percentProfitable).toBeUndefined()
+    expect(metrics.short.avgTrade).toBeUndefined()
+    expect(metrics.short.profitFactor).toBeUndefined()
+  })
+
+  it('exposes the equity CAGR the Calmar ratio is built from', () => {
+    const base = result([], [])
+    const spanned: PineRunResult = {
+      ...base,
+      equity: [
+        { timeMs: 0, equity: 1000 },
+        { timeMs: 182.5 * 86_400_000, equity: 900 },
+        { timeMs: 365 * 86_400_000, equity: 1200 },
+      ],
+    }
+    expect(computeStrategyMetrics(spanned).cagrPct).toBeCloseTo(20)
+    // CAGR needs no drawdown: a straight rise over one year is +20%.
+    const rising: PineRunResult = {
+      ...base,
+      equity: [
+        { timeMs: 0, equity: 1000 },
+        { timeMs: 365 * 86_400_000, equity: 1200 },
+      ],
+    }
+    expect(computeStrategyMetrics(rising).cagrPct).toBeCloseTo(20)
+    expect(computeStrategyMetrics(result([])).cagrPct).toBeUndefined()
+  })
+
+  it('expresses Buy & Hold in money and nets it against the strategy', () => {
+    const metrics = computeStrategyMetrics(result(MIXED, [1000, 1100, 990, 1089]), {
+      candles: [candle(100), candle(110), candle(125)],
+    })
+    expect(metrics.buyAndHoldReturnPct).toBeCloseTo(25)
+    // 25% on the 1,000 starting equity.
+    expect(metrics.buyAndHoldProfit).toBeCloseTo(250)
+    // The strategy made 10% where holding made 25%: -15 points, -150.
+    expect(metrics.outperformancePct).toBeCloseTo(-15)
+    expect(metrics.outperformanceProfit).toBeCloseTo(-150)
+  })
+
+  it('keeps Buy & Hold money absent without a starting equity', () => {
+    const metrics = computeStrategyMetrics(result(MIXED), {
+      candles: [candle(100), candle(125)],
+    })
+    expect(metrics.buyAndHoldReturnPct).toBeCloseTo(25)
+    expect(metrics.buyAndHoldProfit).toBeUndefined()
+    expect(metrics.outperformancePct).toBeUndefined()
+    expect(metrics.outperformanceProfit).toBeUndefined()
   })
 })
 

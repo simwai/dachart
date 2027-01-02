@@ -1,12 +1,12 @@
 import { type PineInputValue } from './pine.js'
 
-import { type WfoCandidate } from './wfo-candidate.js'
+import { type WfoCandidate } from './wfo-candidate.interface.js'
 
 import { candidateExcluded, enumerateCandidates } from './wfo.js'
 
-import { type WfoRng } from './wfo-rng.js'
+import { type WfoRng } from './wfo-rng.interface.js'
 
-import { type WfoSearchSpace } from './wfo-search-space.js'
+import { type WfoSearchSpace } from './wfo-search-space.interface.js'
 
 /** The identity of a candidate inside one space: its value indices.
  * Two proposals with the same key are the same measurement, so the

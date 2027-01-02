@@ -4,15 +4,15 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { candleSeriesResponseSchema, listResponseSchema } from '@dachart/shared/api-types.js'
-import type { Candle } from '@dachart/shared/candle.js'
+import type { Candle } from '@dachart/shared/candle.interface.js'
 import {
   resultDetailViewSchema,
   resultSummaryViewSchema,
   seriesPlotViewSchema,
 } from '@dachart/shared/results.js'
-import { type ResultDetailView } from '@dachart/shared/result-detail-view.js'
-import { type ResultSummaryView } from '@dachart/shared/result-summary-view.js'
-import { type SeriesPlotView } from '@dachart/shared/series-plot-view.js'
+import { type ResultDetailView } from '@dachart/shared/result-detail-view.interface.js'
+import { type ResultSummaryView } from '@dachart/shared/result-summary-view.interface.js'
+import { type SeriesPlotView } from '@dachart/shared/series-plot-view.interface.js'
 import { deleteJson, getJson } from '../api/http-client'
 
 const resultListSchema = listResponseSchema(resultSummaryViewSchema)

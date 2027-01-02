@@ -12,11 +12,11 @@ import {
   scriptViewSchema,
   watchlistItemViewSchema,
 } from '@dachart/shared/api-types.js'
-import { type LayoutView } from '@dachart/shared/layout-view.js'
-import { type ScriptView } from '@dachart/shared/script-view.js'
-import { type WatchlistItemView } from '@dachart/shared/watchlist-item-view.js'
+import { type LayoutView } from '@dachart/shared/layout-view.interface.js'
+import { type ScriptView } from '@dachart/shared/script-view.interface.js'
+import { type WatchlistItemView } from '@dachart/shared/watchlist-item-view.interface.js'
 import { drawingSchema, type Drawing } from '@dachart/shared/drawing.js'
-import { type GuestWorkspace } from './guest-workspace'
+import { type GuestWorkspace } from './guest-workspace.interface'
 
 const STORAGE_KEY = 'dachart.guest.workspace.v1'
 
@@ -140,6 +140,14 @@ export function deleteGuestScript(scriptId: string): void {
 
 export function addGuestWatchlistItem(item: WatchlistItemView): void {
   const workspace = loadGuestWorkspace()
+  // One row per symbol identity (symbol + source): a re-add keeps the
+  // existing row instead of landing as a duplicate.
+  const alreadyThere = workspace.watchlist.some(
+    (entry) => entry.symbolId === item.symbolId && entry.source === item.source,
+  )
+  if (alreadyThere) {
+    return
+  }
   saveGuestWorkspace({ ...workspace, watchlist: [...workspace.watchlist, item] })
 }
 

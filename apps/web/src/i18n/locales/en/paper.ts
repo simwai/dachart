@@ -112,6 +112,8 @@ export default {
     replayed: 'Bars replayed after an interruption',
     gap: 'Data gap in the candle history',
     'funding-uncovered': 'A funding settlement could not be covered',
+    'intent-rejected': 'An entry was refused by the book risk rules',
+    reconciled: 'Ledger and execution view diverged; the difference is logged',
     error: 'Error',
   },
   empty: {

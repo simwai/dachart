@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { StrategyMetrics } from '../packages/shared/src/strategy-metrics.js'
+import type { StrategyMetrics } from '../packages/shared/src/strategy-metrics.interface.js'
 import { stitchFolds, toMetricsSummary } from '../packages/shared/src/wfo.js'
 
 describe('stitchFolds', () => {

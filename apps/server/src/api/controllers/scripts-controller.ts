@@ -1,14 +1,14 @@
 import { err, ok } from 'super-result'
 import { type Result } from 'super-result'
 import { type ScriptListResponse } from '@dachart/shared/api-types.js'
-import { type ScriptAccessResponse } from '@dachart/shared/script-access-response.js'
-import { type ScriptGrantView } from '@dachart/shared/script-grant-view.js'
+import { type ScriptAccessResponse } from '@dachart/shared/script-access-response.interface.js'
+import { type ScriptGrantView } from '@dachart/shared/script-grant-view.interface.js'
 import { createScriptGrantRequestSchema } from '@dachart/shared/share.js'
-import { HttpProblem } from '../../http-problem.js'
+import { HttpProblem } from '../../http/http-problem.js'
 import { jsonResponse, notFoundProblem } from '../http-problem.js'
 import { MAX_SCRIPT_BODY_BYTES, readSaveScriptRequest } from '../request-readers.js'
-import { type RouteContext } from '../route-context.js'
-import { type RouteRequest } from '../route-request.js'
+import { type RouteContext } from '../route-context.interface.js'
+import { type RouteRequest } from '../route-request.interface.js'
 import { Delete } from '../routing/delete.js'
 import { Get } from '../routing/get.js'
 import { Post } from '../routing/post.js'
@@ -115,6 +115,24 @@ export class ScriptsController {
     }
     const view: ScriptGrantView = result.value
     return ok(jsonResponse(201, view))
+  }
+
+  @Get('/api/v1/scripts/:id', { auth: 'user' })
+  async scriptGet(ctx: RouteContext, route: RouteRequest): Promise<Result<Response, HttpProblem>> {
+    const scriptId = route.pathId('id')
+    if (scriptId === undefined) {
+      return err(notFoundProblem(route.context))
+    }
+    const userIdResult = await route.userId()
+    if (!userIdResult.ok) {
+      return userIdResult
+    }
+    const userId = userIdResult.value
+    const result = await ctx.deps.scriptService.getById(userId, scriptId)
+    if (!result.ok) {
+      return result
+    }
+    return ok(jsonResponse(200, scriptToWire(result.value)))
   }
 
   @Delete('/api/v1/scripts/:id', { auth: 'user' })

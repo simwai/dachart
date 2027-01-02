@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { tokenizePine } from '../apps/web/src/pine/pine-highlight.js'
-import { type TokenSegment } from '../apps/web/src/pine/token-segment.js'
+import { type TokenSegment } from '../apps/web/src/pine/token-segment.interface.js'
 
 function kindsOf(source: string): [string, string][] {
   return tokenizePine(source).map((segment) => [segment.text, segment.kind])

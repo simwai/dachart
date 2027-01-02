@@ -1,10 +1,10 @@
 import type { PinePoint } from '@dachart/shared/pine.js'
-import { type PineFillView } from '@dachart/shared/pine-fill-view.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
-import { type PineTableView } from '@dachart/shared/pine-table-view.js'
-import { type PineTradeView } from '@dachart/shared/pine-trade-view.js'
+import { type PineFillView } from '@dachart/shared/pine-fill-view.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
+import { type PineTableView } from '@dachart/shared/pine-table-view.interface.js'
+import { type PineTradeView } from '@dachart/shared/pine-trade-view.interface.js'
 import type { PublishedStudy } from '@dachart/shared/share.js'
-import { type RenderStudy } from './render-study'
+import { type RenderStudy } from './render-study.interface'
 
 type WirePoint = PublishedStudy['series'][number]['data'][number]
 type WireSeries = PublishedStudy['series'][number]

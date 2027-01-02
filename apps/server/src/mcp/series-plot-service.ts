@@ -10,16 +10,16 @@ import {
   seriesPlacementSchema,
   type PushSeriesRequest,
 } from '@dachart/shared/results.js'
-import { type SeriesPlotView } from '@dachart/shared/series-plot-view.js'
+import { type SeriesPlotView } from '@dachart/shared/series-plot-view.interface.js'
 import { z } from 'zod'
 
 import { epochSecondsNow, type Database } from '../db/client.js'
 import { ResultPackageEntity } from '../db/result-package-entity.js'
 import { SeriesPlotEntity } from '../db/series-plot-entity.js'
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 import { cutPage } from '../workspace/pagination.js'
-import { type Page } from '../workspace/page.js'
-import { type PageRequest } from '../workspace/page-request.js'
+import { type Page } from '../workspace/page.interface.js'
+import { type PageRequest } from '../workspace/page-request.interface.js'
 
 const payloadSchema = z.object({
   lines: z.array(seriesLineSchema),

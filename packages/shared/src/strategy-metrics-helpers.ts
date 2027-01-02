@@ -1,14 +1,16 @@
 import { timeframeMs } from './candle-helpers.js'
 
-import { type PineRunResult } from './pine-run-result.js'
+import { type PineRunResult } from './pine-run-result.interface.js'
 
-import { type PineTradeView } from './pine-trade-view.js'
+import { type PineTradeView } from './pine-trade-view.interface.js'
 
 import { mean, sum } from './stats.js'
 
-import { type StrategyMetricsInput } from './strategy-metrics-input.js'
+import { type StrategyMetricsInput } from './strategy-metrics-input.interface.js'
 
-import { type StrategyMetrics } from './strategy-metrics.js'
+import { type StrategyMetrics } from './strategy-metrics.interface.js'
+
+import { type StrategySideMetrics } from './strategy-side-metrics.interface.js'
 
 import { sternTradeFactor } from './stern-trade-factor.js'
 
@@ -84,6 +86,24 @@ function equityRatios(equity: readonly number[], timeframe: string | undefined):
   return { sharpe, sortino, annualised: barMs !== undefined }
 }
 
+// The compound annual growth of the equity curve over its own time
+// span (365-day year): the growth figure inside Calmar, and the
+// tester's CAGR in its own right.
+function equityCagr(
+  equity: readonly { readonly timeMs: number; readonly equity: number }[],
+): number | undefined {
+  if (equity.length < 2) {
+    return undefined
+  }
+  const first = equity[0] as { readonly timeMs: number; readonly equity: number }
+  const last = equity[equity.length - 1] as { readonly timeMs: number; readonly equity: number }
+  const days = (last.timeMs - first.timeMs) / 86_400_000
+  if (days <= 0 || first.equity <= 0 || last.equity <= 0) {
+    return undefined
+  }
+  return (last.equity / first.equity) ** (365 / days) - 1
+}
+
 // Calmar as the research programme computes it: the compound annual
 // growth of the equity curve over its own time span (365-day year),
 // divided by the maximum drawdown as a fraction of the peak. The
@@ -94,21 +114,15 @@ function equityCalmar(
   equity: readonly { readonly timeMs: number; readonly equity: number }[],
   drawdown: Drawdown | undefined,
 ): number | undefined {
-  if (equity.length < 2 || drawdown === undefined) {
-    return undefined
-  }
-  const first = equity[0] as { readonly timeMs: number; readonly equity: number }
-  const last = equity[equity.length - 1] as { readonly timeMs: number; readonly equity: number }
-  const days = (last.timeMs - first.timeMs) / 86_400_000
-  if (days <= 0 || first.equity <= 0 || last.equity <= 0) {
+  if (drawdown === undefined) {
     return undefined
   }
   const drawdownFraction = (drawdown.pct ?? 0) / 100
   if (drawdownFraction <= 0) {
     return undefined
   }
-  const annualised = (last.equity / first.equity) ** (365 / days) - 1
-  return annualised / drawdownFraction
+  const cagr = equityCagr(equity)
+  return cagr === undefined ? undefined : cagr / drawdownFraction
 }
 
 // STERN, ported from the canonical signed definition in Simon's
@@ -225,6 +239,34 @@ function profitFactor(
   return grossLoss < 0 ? grossProfit / Math.abs(grossLoss) : undefined
 }
 
+// One side's trade-based figures, from its own closed trades only.
+// The engine summary is an aggregate over both sides, so no summary
+// figure can win here the way it does for the combined metrics.
+function sideStats(trades: readonly PineTradeView[]): StrategySideMetrics {
+  const pnls = trades.map((trade) => trade.pnl)
+  const winners = pnls.filter((pnl) => pnl > 0)
+  const losers = pnls.filter((pnl) => pnl < 0)
+  const grossProfit = sum(winners)
+  const grossLoss = sum(losers)
+  const netProfit = sum(pnls)
+  return {
+    netProfit,
+    grossProfit,
+    grossLoss,
+    profitFactor: profitFactor(undefined, grossProfit, grossLoss),
+    totalTrades: trades.length,
+    percentProfitable: trades.length > 0 ? (winners.length / trades.length) * 100 : undefined,
+    winningTrades: winners.length,
+    losingTrades: losers.length,
+    avgTrade: trades.length > 0 ? netProfit / trades.length : undefined,
+    avgWinningTrade: mean(winners),
+    avgLosingTrade: mean(losers),
+    largestWinningTrade: winners.length > 0 ? Math.max(...winners) : undefined,
+    largestLosingTrade: losers.length > 0 ? Math.min(...losers) : undefined,
+    avgBarsInTrade: avgBars(trades),
+  }
+}
+
 // The engine's summary is the run's own audited headline, so its figures
 // win where it carries them; the trade list and equity curve only fill
 // the fields the summary leaves out.
@@ -246,12 +288,24 @@ export function computeStrategyMetrics(
   const ratios = equityRatios(equityValues, input.timeframe)
   const firstClose = input.candles?.[0]?.close
   const lastClose = input.candles?.[input.candles.length - 1]?.close
+  const netProfitPct =
+    startingEquity !== undefined && startingEquity !== 0
+      ? (netProfit / startingEquity) * 100
+      : undefined
+  const avgWinningTrade = mean(winners)
+  const avgLosingTrade = mean(losers)
+  const cagr = equityCagr(result.equity)
+  const buyAndHoldReturnPct =
+    firstClose !== undefined && lastClose !== undefined && firstClose !== 0
+      ? (lastClose / firstClose - 1) * 100
+      : undefined
+  const buyAndHoldProfit =
+    startingEquity !== undefined && buyAndHoldReturnPct !== undefined
+      ? (startingEquity * buyAndHoldReturnPct) / 100
+      : undefined
   return {
     netProfit,
-    netProfitPct:
-      startingEquity !== undefined && startingEquity !== 0
-        ? (netProfit / startingEquity) * 100
-        : undefined,
+    netProfitPct,
     grossProfit,
     grossLoss,
     profitFactor: profitFactor(summary?.profitFactor, grossProfit, grossLoss),
@@ -265,19 +319,31 @@ export function computeStrategyMetrics(
     winningTrades: winners.length,
     losingTrades: losers.length,
     avgTrade: totalTrades > 0 ? netProfit / totalTrades : undefined,
-    avgWinningTrade: mean(winners),
-    avgLosingTrade: mean(losers),
+    avgWinningTrade,
+    avgLosingTrade,
+    avgWinLossRatio:
+      avgWinningTrade !== undefined && avgLosingTrade !== undefined && avgLosingTrade !== 0
+        ? avgWinningTrade / Math.abs(avgLosingTrade)
+        : undefined,
     largestWinningTrade: winners.length > 0 ? Math.max(...winners) : undefined,
     largestLosingTrade: losers.length > 0 ? Math.min(...losers) : undefined,
     avgBarsInTrade: avgBars(trades),
+    avgBarsInWinningTrades: avgBars(trades.filter((trade) => trade.pnl > 0)),
+    avgBarsInLosingTrades: avgBars(trades.filter((trade) => trade.pnl < 0)),
+    long: sideStats(trades.filter((trade) => trade.direction === 'long')),
+    short: sideStats(trades.filter((trade) => trade.direction === 'short')),
     sharpeRatio: ratios.sharpe,
     sortinoRatio: ratios.sortino,
     ratiosAnnualised: ratios.annualised,
     calmarRatio: equityCalmar(result.equity, drawdown),
     sternScore: computeSternScore(pnls, startingEquity),
-    buyAndHoldReturnPct:
-      firstClose !== undefined && lastClose !== undefined && firstClose !== 0
-        ? (lastClose / firstClose - 1) * 100
+    cagrPct: cagr === undefined ? undefined : cagr * 100,
+    buyAndHoldReturnPct,
+    buyAndHoldProfit,
+    outperformancePct:
+      netProfitPct !== undefined && buyAndHoldReturnPct !== undefined
+        ? netProfitPct - buyAndHoldReturnPct
         : undefined,
+    outperformanceProfit: buyAndHoldProfit === undefined ? undefined : netProfit - buyAndHoldProfit,
   }
 }

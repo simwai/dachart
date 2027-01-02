@@ -1,4 +1,4 @@
-import { type EditorTheme } from './editor-theme.js'
+import { type EditorTheme } from './editor-theme.interface.js'
 
 // Each theme is its real published palette, mapped onto the tokenizer's
 // token kinds -- do not hand-tweak individual values. A theme restyles
@@ -152,12 +152,40 @@ export const SHADES_OF_PURPLE: EditorTheme = {
   },
 }
 
+export const CATPPUCCIN_LATTE: EditorTheme = {
+  id: 'catppuccin-latte',
+  label: 'Catppuccin Latte',
+  background: '#eff1f5',
+  gutterBackground: '#e6e9ef',
+  foreground: '#4c4f69',
+  lineNumber: '#9ca0b0',
+  activeLine: '#ccd0da66',
+  selection: '#acb0beaa',
+  caret: '#dc8a78',
+  error: '#d20f39',
+  tokens: {
+    keyword: { color: '#8839ef' },
+    string: { color: '#40a02b' },
+    number: { color: '#fe640b' },
+    function: { color: '#1e66f5' },
+    builtin: { color: '#1e66f5' },
+    type: { color: '#df8e1d' },
+    constant: { color: '#fe640b' },
+    comment: { color: '#9ca0b0', italic: true },
+    operator: { color: '#04a5e5' },
+    punctuation: { color: '#5c5f77' },
+    variable: { color: '#4c4f69' },
+    plain: { color: '#4c4f69' },
+  },
+}
+
 export const EDITOR_THEMES: readonly EditorTheme[] = [
   CATPPUCCIN_MOCHA,
   MONOKAI,
   GITHUB_DARK,
   ONE_DARK,
   SHADES_OF_PURPLE,
+  CATPPUCCIN_LATTE,
 ]
 
 export const DEFAULT_EDITOR_THEME_ID = CATPPUCCIN_MOCHA.id

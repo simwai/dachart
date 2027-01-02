@@ -52,11 +52,13 @@ describe('markers toggle (chart pane)', () => {
     expect(settings).toContain('hideMarkers: entry.hideMarkers')
   })
 
-  it('keeps no label gate: every entry and exit tag prints unconditionally', () => {
+  it('keeps no blanket label gate: the old all-labels opt-in stays out', () => {
     // The order-labels opt-in used to blank every exit tag unless a
     // study setting was switched on, so a tester jump could land on
-    // an unnamed point. Labels are unconditional now; the string
-    // must not come back in the pane or the marker builder.
+    // an unnamed point. That blanket gate must not come back; the
+    // only label gate is the exit-labels family one below
+    // (showAllExitLabels), which leaves entries unconditional and
+    // keeps the jumped-to trade's entry tag as its name.
     expect(CHART_PANE).not.toContain('showOrderLabels')
     expect(CHART_PANE).not.toContain('showExitLabels')
   })
@@ -85,5 +87,68 @@ describe('markers toggle (sub-pane)', () => {
 describe('markers toggle (layout entry)', () => {
   it('stores the choice as an optional flag that defaults to visible', () => {
     expect(LAYOUT).toContain('hideMarkers: z.boolean().optional()')
+  })
+})
+
+// Simon's exit-labels default (2026-12-31, made symmetric
+// 2027-01-02): the "Close Long (…)" / "Close Short (…)" tags
+// along the bars are the chart's busiest text, so they start off
+// and the legend carries an opt-in toggle beside the markers
+// toggle. The toggle governs the family — the old per-side gate
+// cleared only the long tags and left the short ones standing
+// as orphans after a "remove labels" press (Simon's report,
+// 2027-01-02). The glyphs stay, and so do the entry tags; the
+// choice persists in the layout entry like its neighbours.
+
+describe('exit labels toggle (chart pane)', () => {
+  it('renders an exit toggle beside the markers toggle, strategies only', () => {
+    expect(CHART_PANE).toContain('study-long-exit-labels-main-')
+    expect(CHART_PANE).toContain(':aria-pressed="isExitLabelsShown(inst)"')
+    expect(CHART_PANE).toContain(
+      '(inst.study.showAllExitLabels ?? inst.study.showLongExitLabels) === true',
+    )
+  })
+
+  it('writes the family flag into the layout entry, so it persists with the instance', () => {
+    expect(CHART_PANE).toContain('showAllExitLabels: !isExitLabelsShown(')
+    expect(CHART_PANE).toContain('onToggleExitLabels(instanceKey(inst.study))')
+    // The write retires the legacy per-side flag from the entry.
+    expect(CHART_PANE).toContain('showLongExitLabels: _legacy')
+  })
+
+  it('hands the family flag to the marker builder for every instance', () => {
+    expect(CHART_PANE).toContain('showAllExitLabels: isExitLabelsShown(inst)')
+  })
+
+  it("carries the flag over a settings re-run's rebuilt entry", () => {
+    const settings = readFileSync(
+      join(process.cwd(), 'apps/web/src/composables/use-study-settings.ts'),
+      'utf8',
+    )
+    expect(settings).toContain('entry.showAllExitLabels !== undefined')
+    expect(settings).toContain('showAllExitLabels: entry.showAllExitLabels')
+  })
+})
+
+describe('exit labels toggle (sub-pane)', () => {
+  it('renders the exit toggle beside the markers toggle and emits the flip', () => {
+    expect(SUB_PANE).toContain('study-long-exit-labels-sub-')
+    expect(SUB_PANE).toContain('toggleExitLabels')
+    expect(SUB_PANE).toContain('@click="emit(\'toggleExitLabels\')"')
+    expect(SUB_PANE).toContain('props.showAllExitLabelsToggle')
+  })
+
+  it('is wired to the same layout write in the chart pane', () => {
+    expect(CHART_PANE).toContain(
+      '@toggle-exit-labels="onToggleExitLabels(instanceKey(inst.study))"',
+    )
+    expect(CHART_PANE).toContain(':exit-labels-shown="isExitLabelsShown(inst)"')
+    expect(CHART_PANE).toContain(':show-exit-labels-toggle="hasTradeMarkers(inst)"')
+  })
+})
+
+describe('exit labels toggle (layout entry)', () => {
+  it('stores the family opt-in as an optional flag on the instance', () => {
+    expect(LAYOUT).toContain('showAllExitLabels: z.boolean().optional()')
   })
 })

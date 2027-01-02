@@ -1,6 +1,6 @@
-import { type PinePropertyView } from '@dachart/shared/pine-property-view.js'
+import { type PinePropertyView } from '@dachart/shared/pine-property-view.interface.js'
 
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
 
 import { propertyByKey } from '@dachart/shared/tester-properties.js'
 
@@ -13,17 +13,17 @@ import {
 
 import type { ResultTrade } from '@dachart/shared/results.js'
 
-import type { StrategyMetrics } from '@dachart/shared/strategy-metrics.js'
+import type { StrategyMetrics } from '@dachart/shared/strategy-metrics.interface.js'
 
 import { formatNumber as formatLocaleNumber, i18n } from '../i18n'
 
-import { formatIsoMinute, pad2 } from '../time-format'
+import { formatIsoMinute, pad2 } from '../utils/format/time-format'
 
-import { type TesterExportContext } from './tester-export-context.js'
+import { type TesterExportContext } from './tester-export-context.interface.js'
 
-import { type TesterExportRow } from './tester-export-row.js'
+import { type TesterExportRow } from './tester-export-row.interface.js'
 
-import { type TesterDisclosureRow } from './tester-disclosure-row.js'
+import { type TesterDisclosureRow } from './tester-disclosure-row.interface.js'
 
 // Resolved at call time, never cached: an export follows the locale
 // active when it is generated, not the one at module load.

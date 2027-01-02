@@ -1,6 +1,9 @@
 import { computed, ref, type ComputedRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
+
+import { sha256Hex } from '@dachart/shared/wfo.js'
 
 import type { PaneState, PaneStudyInstance } from '@dachart/shared/layout.js'
 
@@ -10,12 +13,24 @@ import {
   type PineInputValue,
 } from '@dachart/shared/pine.js'
 
-import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
 
 import {
   toPropertyOverrideRecord,
   type TesterProperties,
 } from '@dachart/shared/tester-properties.js'
+
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+
+import { formatDate, formatNumber } from '../i18n'
+
+import { strategyEntryKey } from '../pine/active-strategy'
+
+import { appliedFromRun, paramSetApplyValues, paramSetDeviations } from '../pine/param-set-history'
+
+import { activeWfoJobFor } from '../pine/wfo-active-jobs'
+
+import { defaultInputsRecord } from '../pine/wfo-apply'
 
 import { closedRunCandles } from '../pine/replay.js'
 
@@ -25,11 +40,13 @@ import { useLayoutStore } from '../stores/layout-store.js'
 
 import { useMarketStore } from '../stores/market-store.js'
 
+import { useParamSetsStore } from '../stores/param-sets-store.js'
+
 import { usePineStore } from '../stores/pine-store.js'
 
 import { useReplayStore } from '../stores/replay-store.js'
 
-import { type StudySettings } from './study-settings'
+import { type StudySettings } from './study-settings.interface'
 
 export function useStudySettings(options: {
   pane: () => PaneState
@@ -38,9 +55,11 @@ export function useStudySettings(options: {
   instanceKey: (study: PaneStudyInstance) => string
   onEditStudy: () => void
 }): StudySettings {
+  const { t } = useI18n()
   const auth = useAuthStore()
   const layout = useLayoutStore()
   const market = useMarketStore()
+  const paramSets = useParamSetsStore()
   const pine = usePineStore()
   const replay = useReplayStore()
   const pane = options.pane
@@ -91,6 +110,12 @@ export function useStudySettings(options: {
     studies.value.find((study) => instanceKey(study) === settingsStudyId.value),
   )
 
+  // The open script's identity for the parameter-set history: the
+  // same source hash the optimiser keys its runs by, so a set
+  // stored from a run finds the sheet of the same script. The hash
+  // is async, so it resolves into a ref when the sheet opens.
+  const settingsScriptKey = ref<string | undefined>(undefined)
+
   /**
    * Long-press entry into a study instance's settings (TradingView's
    * model): the settings sheet edits the editor's run state, so the
@@ -105,6 +130,15 @@ export function useStudySettings(options: {
       return
     }
     settingsStudyId.value = instanceId
+    settingsScriptKey.value = undefined
+    void sha256Hex(study.source).then((key) => {
+      // A fast second open must not let the first open's hash land
+      // on the wrong script.
+      if (settingsStudyId.value === instanceId) {
+        settingsScriptKey.value = key
+        void paramSets.load(key)
+      }
+    })
     const isCurrent =
       pine.source === study.source &&
       (study.scriptId === undefined || pine.activeId === study.scriptId)
@@ -146,7 +180,21 @@ export function useStudySettings(options: {
     onEditStudy()
   }
 
+  // While an optimisation job runs on this instance its live
+  // preview owns the settings: a manual edit would be overwritten
+  // by the next trial anyway, so edits (and the reset) are
+  // suspended until the job ends and its apply lands as a normal,
+  // editable settings state.
+  const optimiserActive = computed(
+    () =>
+      settingsStudyId.value !== undefined &&
+      activeWfoJobFor(strategyEntryKey(paneIndex, settingsStudyId.value)) !== undefined,
+  )
+
   function onStudyInputChange(id: string, value: PineInputValue): void {
+    if (optimiserActive.value) {
+      return
+    }
     pine.setInputValue(id, value)
     if (settingsTimer) {
       clearTimeout(settingsTimer)
@@ -154,6 +202,32 @@ export function useStudySettings(options: {
     settingsTimer = setTimeout(() => {
       void rerunStudy()
     }, 450)
+  }
+
+  /**
+   * Reset to the script's declared defaults (TradingView parity):
+   * every input goes back to its declared default value, then the
+   * instance re-runs and writes the defaults into its layout
+   * entry through the same path as a manual edit. The usage event
+   * rides with the button — a control nobody presses is a control
+   * to remove, and this one is counted from day one.
+   */
+  function resetStudyInputsToDefaults(): void {
+    if (optimiserActive.value || settingsStudyId.value === undefined) {
+      return
+    }
+    const defaults = defaultInputsRecord(pine.inputs)
+    for (const [id, value] of Object.entries(defaults)) {
+      pine.setInputValue(id, value)
+    }
+    // The defaults are not the applied set: the origin label goes
+    // with the stand it described.
+    paramSets.clearApplied(strategyEntryKey(paneIndex, settingsStudyId.value))
+    if (settingsTimer) {
+      clearTimeout(settingsTimer)
+    }
+    trackAnalyticsEvent(ANALYTICS_EVENT.settingsResetDefaults)
+    void rerunStudy()
   }
 
   // A settings change re-runs the instance live and writes the
@@ -192,6 +266,17 @@ export function useStudySettings(options: {
                 // The markers choice is the same kind of chrome
                 // state, so it carries over on the same terms.
                 ...(entry.hideMarkers !== undefined ? { hideMarkers: entry.hideMarkers } : {}),
+                // The long-exit-labels opt-in is chrome state of
+                // the same kind: a re-run must not silently drop a
+                // reader's choice to show the tags.
+                ...(entry.showLongExitLabels !== undefined
+                  ? { showLongExitLabels: entry.showLongExitLabels }
+                  : {}),
+                // The family exit-labels flag rides along on the
+                // same terms (Simon, 2027-01-02).
+                ...(entry.showAllExitLabels !== undefined
+                  ? { showAllExitLabels: entry.showAllExitLabels }
+                  : {}),
                 ...(entry.testerRange !== undefined ? { testerRange: entry.testerRange } : {}),
                 ...(entry.testerProperties !== undefined
                   ? { testerProperties: entry.testerProperties }
@@ -202,11 +287,99 @@ export function useStudySettings(options: {
       })
     }
   }
+  const paramSetSignedIn = computed(() => auth.isAuthenticated)
+
+  const newestStoredRun = computed(() => {
+    const key = settingsScriptKey.value
+    return key === undefined ? undefined : paramSets.forScript(key)?.runs[0]
+  })
+
+  const paramSetLoadAvailable = computed(
+    () => !optimiserActive.value && newestStoredRun.value !== undefined,
+  )
+
+  /**
+   * Load the last optimisation: the newest stored winner for this
+   * script lands in the sheet in one tap, the instance re-runs
+   * with it, and the set is marked as the instance's stand so the
+   * sheet can show where the values came from — and notice when
+   * the user later changes one by hand.
+   */
+  function loadLastOptimisation(): void {
+    if (optimiserActive.value || settingsStudyId.value === undefined) {
+      return
+    }
+    const newest = newestStoredRun.value
+    if (newest === undefined) {
+      return
+    }
+    const values = paramSetApplyValues(pine.inputs, newest.inputs)
+    for (const [id, value] of Object.entries(values)) {
+      pine.setInputValue(id, value)
+    }
+    paramSets.markApplied(
+      strategyEntryKey(paneIndex, settingsStudyId.value),
+      appliedFromRun(newest),
+    )
+    if (settingsTimer) {
+      clearTimeout(settingsTimer)
+    }
+    trackAnalyticsEvent(ANALYTICS_EVENT.paramLastOptLoaded, {
+      run_type: newest.runType,
+    })
+    void rerunStudy()
+  }
+
+  const appliedParamSet = computed(() =>
+    settingsStudyId.value === undefined
+      ? undefined
+      : paramSets.appliedFor(strategyEntryKey(paneIndex, settingsStudyId.value)),
+  )
+
+  const appliedParamSetLabel = computed(() => {
+    const applied = appliedParamSet.value
+    if (applied === undefined) {
+      return undefined
+    }
+    const parts: string[] = []
+    if (applied.kind === 'named' && applied.name !== undefined) {
+      parts.push(t('chart.studySettings.paramSetNamed', { name: applied.name }))
+    } else {
+      parts.push(t('chart.studySettings.paramSetFromRun'))
+    }
+    parts.push(applied.symbol, applied.timeframe)
+    if (applied.score !== null) {
+      parts.push(
+        t('chart.studySettings.paramSetScore', {
+          scoreKind: applied.scoreKind.toUpperCase(),
+          score: formatNumber(applied.score, { maximumFractionDigits: 1 }),
+        }),
+      )
+    }
+    parts.push(formatDate(new Date(applied.runAtMs)))
+    return parts.join(' · ')
+  })
+
+  const appliedParamSetModified = computed(() => {
+    const applied = appliedParamSet.value
+    if (applied === undefined) {
+      return false
+    }
+    return paramSetDeviations(applied.inputs, pine.inputValues, pine.inputs).length > 0
+  })
+
   return {
     settingsOpen,
     settingsStudy,
     openStudySettings,
     onEditStudyInEditor,
     onStudyInputChange,
+    resetStudyInputsToDefaults,
+    optimiserActive,
+    paramSetSignedIn,
+    paramSetLoadAvailable,
+    loadLastOptimisation,
+    appliedParamSetLabel,
+    appliedParamSetModified,
   }
 }

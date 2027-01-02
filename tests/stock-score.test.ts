@@ -4,8 +4,8 @@ import type { Server } from 'node:http'
 import { err, ok, type Result } from 'super-result'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type StockScoreInputs } from '../packages/shared/src/stock-score-inputs.js'
-import { type StockScoreResponse } from '../packages/shared/src/stock-score-response.js'
+import { type StockScoreInputs } from '../packages/shared/src/stock-score-inputs.interface.js'
+import { type StockScoreResponse } from '../packages/shared/src/stock-score-response.interface.js'
 import { computeStockScore, MODEL_VALUE_ASSUMPTIONS } from '../packages/shared/src/stock-score.js'
 import { createApiServer } from '../apps/server/src/api/http-server.js'
 import { AuthService } from '../apps/server/src/auth/auth-service.js'
@@ -15,12 +15,12 @@ import { BybitAdapter } from '../apps/server/src/data/bybit-adapter.js'
 import { CandleStore } from '../apps/server/src/data/candle-store.js'
 import { FundingStore } from '../apps/server/src/data/funding-store.js'
 import { LiveStream } from '../apps/server/src/data/live-stream.js'
-import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.js'
+import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.interface.js'
 import { ScriptAlertRunner } from '../apps/server/src/data/script-alert-runner.js'
 import { StockFundamentalsService } from '../apps/server/src/data/stock-fundamentals-service.js'
 import { StockOwnershipService } from '../apps/server/src/data/stock-ownership-service.js'
 import { StockScoreService } from '../apps/server/src/data/stock-score-service.js'
-import { type StockScoreSource } from '../apps/server/src/data/stock-score-source.js'
+import { type StockScoreSource } from '../apps/server/src/data/stock-score-source.interface.js'
 import { SymbolSearchService } from '../apps/server/src/data/symbol-search-service.js'
 import { YahooAdapter } from '../apps/server/src/data/yahoo-adapter.js'
 import { LogMailer } from '../apps/server/src/mail/log-mailer.js'
@@ -34,6 +34,8 @@ import { DrawingService } from '../apps/server/src/workspace/drawing-service.js'
 import { FeedbackService } from '../apps/server/src/workspace/feedback-service.js'
 import { LayoutService } from '../apps/server/src/workspace/layout-service.js'
 import { RoadmapService } from '../apps/server/src/workspace/roadmap-service.js'
+import { DataSourceRegistry } from '../apps/server/src/data/data-source-registry.js'
+import { DataSourceConnectionService } from '../apps/server/src/workspace/data-source-connection-service.js'
 import { ScriptAlertService } from '../apps/server/src/workspace/script-alert-service.js'
 import { ScriptGrantService } from '../apps/server/src/workspace/script-grant-service.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'
@@ -44,7 +46,7 @@ import {
   formatScoreValue,
   snowflakeAxes,
   snowflakePolygonPoints,
-} from '../apps/web/src/stock-score.js'
+} from '../apps/web/src/utils/stocks/stock-score.js'
 
 // Captured live from Yahoo on 2026-12-30 through the app's own
 // yahoo-finance2 client (public market data), pruned to the modules
@@ -470,6 +472,11 @@ describe('GET /api/v1/fundamentals/stock-score', () => {
       passwordResetService: new PasswordResetService(db, authService, new LogMailer()),
       feedbackService: new FeedbackService(db),
       roadmapService: new RoadmapService(db),
+      dataSourceConnectionService: new DataSourceConnectionService(
+        db,
+        new DataSourceRegistry(),
+        'test-secret',
+      ),
       publicBaseUrl: undefined,
       jwtSecret: 'test-secret',
     })

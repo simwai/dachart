@@ -25,7 +25,7 @@ import {
   type DrawingRenderItem,
 } from '@dachart/shared/drawing.js'
 
-import { type DrawingView } from '@dachart/shared/drawing-view.js'
+import { type DrawingView } from '@dachart/shared/drawing-view.interface.js'
 
 import { i18n } from '../i18n'
 
@@ -33,11 +33,11 @@ import type { DrawingTool } from '../stores/drawing-store'
 
 import { ManualDrawingsPrimitive } from './manual-drawings-primitive.js'
 
-import { type ManualDrawingStore } from './manual-drawing-store.js'
+import { type ManualDrawingStore } from './manual-drawing-store.interface.js'
 
-import { type DrawingInteractionHost } from './drawing-interaction-host.js'
+import { type DrawingInteractionHost } from './drawing-interaction-host.interface.js'
 
-import { type DrawingInteraction } from './drawing-interaction.js'
+import { type DrawingInteraction } from './drawing-interaction.interface.js'
 
 // CSS has no eraser cursor; a small outline glyph stands in for one.
 const ERASER_CURSOR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M5 16 L14 7 L20 13 L15 19 L10 19 L5 16 Z' fill='none' stroke='%23e8e6f0' stroke-width='1.5'/%3E%3C/svg%3E") 5 19, crosshair`

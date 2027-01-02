@@ -5,7 +5,7 @@ import {
   type WfoConfig,
 } from './wfo.js'
 
-import { type WfoSpaceAudit } from './wfo-space-audit.js'
+import { type WfoSpaceAudit } from './wfo-space-audit.interface.js'
 
 import { resolveWfoAxes } from './wfo-axes-helpers.js'
 

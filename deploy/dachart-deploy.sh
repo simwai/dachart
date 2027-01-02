@@ -148,6 +148,27 @@ cmd_build() {
 }
 
 # ------------------------------------------------------------- activate ----
+# Umami keeps one website entry per property, and staging has its own
+# (its pageviews stay visible, apart from production). The release is
+# built once with the production website id and promoted unchanged, so
+# the staging webroot copy -- never the release directory itself -- gets
+# the staging id rewritten into its shell after every sync. The app's
+# analytics wrapper drops staging events as a second line of defence if
+# this rewrite is ever missed.
+UMAMI_PROD_WEBSITE_ID="7c897215-dc37-4a11-a384-149e29865b21"
+UMAMI_STAGING_WEBSITE_ID="f69dd7bf-eb30-4138-a8c2-5af887ce9f9f"
+
+apply_staging_umami_id() {
+  # $1 = target, $2 = target root
+  [ "$1" = "staging" ] || return 0
+  local shell="$2/webroot/app/index.html"
+  [ -f "$shell" ] || die "staging shell missing for Umami id rewrite: $shell"
+  sed -i "s/$UMAMI_PROD_WEBSITE_ID/$UMAMI_STAGING_WEBSITE_ID/g" "$shell"
+  grep -q "$UMAMI_STAGING_WEBSITE_ID" "$shell" \
+    || die "Umami id rewrite failed on $shell (staging id not present after sed)"
+  info "staging shell now reports to the staging Umami website"
+}
+
 sync_webroot() {
   # $1 = target root, $2 = release dir, $3 = release id (backup naming)
   local root="$1" rel="$2" id="$3"
@@ -162,8 +183,7 @@ sync_webroot() {
   find "$root/webroot/app" -type f -exec chmod 664 {} +
 }
 
-current_release() {
-  # echoes the currently active release id for a target root
+current_release() {  # echoes the currently active release id for a target root
   local root="$1"
   if [ -L "$root/current" ]; then
     basename "$(readlink "$root/current")"
@@ -197,6 +217,7 @@ cmd_activate() {
   prev=$(current_release "$ROOT" || true)
   info "activating $release_id on $target (previous: ${prev:-none})"
   sync_webroot "$ROOT" "$rel" "$release_id" || die "webroot sync failed"
+  apply_staging_umami_id "$target" "$ROOT"
   set_active_release "$target" "$ROOT" "$SERVICE" "$release_id"
   sudo -n systemctl restart "$SERVICE"
 
@@ -206,6 +227,7 @@ cmd_activate() {
     echo "smoke failed for $release_id on $target — rolling back" >&2
     if [ -n "${prev:-}" ] && [ "$prev" != "$release_id" ] && [ -d "$ROOT/releases/$prev" ]; then
       sync_webroot "$ROOT" "$ROOT/releases/$prev" "$release_id-rollback"
+      apply_staging_umami_id "$target" "$ROOT"
       set_active_release "$target" "$ROOT" "$SERVICE" "$prev"
       sudo -n systemctl restart "$SERVICE"
       echo "rolled back to $prev" >&2

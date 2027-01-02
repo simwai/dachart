@@ -1,6 +1,6 @@
 import type { ITimeScaleApi, Time, UTCTimestamp } from 'lightweight-charts'
 
-import { type VisibleTimeRange } from './visible-time-range.js'
+import { type VisibleTimeRange } from './visible-time-range.interface.js'
 
 type TimeScaleLike = Pick<ITimeScaleApi<Time>, 'getVisibleRange' | 'setVisibleRange'>
 

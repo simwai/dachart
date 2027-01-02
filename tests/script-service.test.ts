@@ -10,7 +10,7 @@ import {
   type Database,
 } from '../apps/server/src/db/client.js'
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
-import { type PageRequest } from '../apps/server/src/workspace/page-request.js'
+import { type PageRequest } from '../apps/server/src/workspace/page-request.interface.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'
 
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }
@@ -26,6 +26,8 @@ let userB = 0
 
 const SOURCE_A = '//@version=5\nindicator("A")\nplot(close)\n'
 const SOURCE_B = '//@version=5\nindicator("B")\nplot(open)\n'
+const SOURCE_STRATEGY = '//@version=5\nstrategy("S")\nstrategy.entry("L", strategy.long)\n'
+const SOURCE_UNDECLARED = '//@version=5\nplot(close)\n'
 
 beforeAll(async () => {
   db = createDatabase(':memory:')
@@ -86,6 +88,79 @@ describe('ScriptService', () => {
     expect(await scriptItems(userA)).toHaveLength(0)
     const again = await scripts.remove(userA, id)
     expect(again.ok).toBe(false)
+  })
+
+  it('reads a single script for its owner and 404s for anyone else', async () => {
+    const created = await scripts.create(userA, 'Solo Read', SOURCE_A)
+    expect(created.ok).toBe(true)
+    if (!created.ok) {
+      return
+    }
+    const id = created.value.id
+
+    const own = await scripts.getById(userA, id)
+    expect(own.ok).toBe(true)
+    if (own.ok) {
+      expect(own.value.name).toBe('Solo Read')
+      expect(own.value.source).toBe(SOURCE_A)
+    }
+
+    const foreign = await scripts.getById(userB, id)
+    expect(foreign.ok).toBe(false)
+    if (!foreign.ok) {
+      expect(foreign.error.status).toBe(404)
+    }
+
+    const missing = await scripts.getById(userA, id + 100_000)
+    expect(missing.ok).toBe(false)
+    if (!missing.ok) {
+      expect(missing.error.status).toBe(404)
+    }
+
+    await scripts.remove(userA, id)
+  })
+
+  it('derives the kind from the source declaration and keeps it in step', async () => {
+    const indicator = await scripts.create(userA, 'Kind Indicator', SOURCE_A)
+    expect(indicator.ok).toBe(true)
+    if (indicator.ok) {
+      expect(indicator.value.kind).toBe('indicator')
+    }
+
+    const strategy = await scripts.create(userA, 'Kind Strategy', SOURCE_STRATEGY)
+    expect(strategy.ok).toBe(true)
+    if (!strategy.ok) {
+      return
+    }
+    expect(strategy.value.kind).toBe('strategy')
+
+    // No declaration, no guessed kind.
+    const undeclared = await scripts.create(userA, 'Kind Undeclared', SOURCE_UNDECLARED)
+    expect(undeclared.ok).toBe(true)
+    if (undeclared.ok) {
+      expect(undeclared.value.kind).toBeUndefined()
+      await scripts.remove(userA, undeclared.value.id)
+    }
+
+    // The kind follows the source across an update, in both directions.
+    const id = strategy.value.id
+    const demoted = await scripts.update(userA, id, 'Kind Strategy', SOURCE_B)
+    expect(demoted.ok).toBe(true)
+    if (demoted.ok) {
+      expect(demoted.value.kind).toBe('indicator')
+    }
+    const listed = (await scriptItems(userA)).find((entry) => entry.id === id)
+    expect(listed?.kind).toBe('indicator')
+    const promoted = await scripts.update(userA, id, 'Kind Strategy', SOURCE_STRATEGY)
+    expect(promoted.ok).toBe(true)
+    if (promoted.ok) {
+      expect(promoted.value.kind).toBe('strategy')
+    }
+
+    if (indicator.ok) {
+      await scripts.remove(userA, indicator.value.id)
+    }
+    await scripts.remove(userA, id)
   })
 
   it('rejects empty names and empty sources with 400', async () => {

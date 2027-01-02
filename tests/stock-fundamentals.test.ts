@@ -3,8 +3,8 @@ import type { Server } from 'node:http'
 import { err, ok, type Result } from 'super-result'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type StockFundamentalsData } from '../packages/shared/src/stock-fundamentals-data.js'
-import { type StockFundamentalsResponse } from '../packages/shared/src/stock-fundamentals-response.js'
+import { type StockFundamentalsData } from '../packages/shared/src/stock-fundamentals-data.interface.js'
+import { type StockFundamentalsResponse } from '../packages/shared/src/stock-fundamentals-response.interface.js'
 import { createApiServer } from '../apps/server/src/api/http-server.js'
 import { AuthService } from '../apps/server/src/auth/auth-service.js'
 import { PasswordResetService } from '../apps/server/src/auth/password-reset-service.js'
@@ -13,10 +13,10 @@ import { BybitAdapter } from '../apps/server/src/data/bybit-adapter.js'
 import { CandleStore } from '../apps/server/src/data/candle-store.js'
 import { FundingStore } from '../apps/server/src/data/funding-store.js'
 import { LiveStream } from '../apps/server/src/data/live-stream.js'
-import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.js'
+import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.interface.js'
 import { ScriptAlertRunner } from '../apps/server/src/data/script-alert-runner.js'
 import { StockFundamentalsService } from '../apps/server/src/data/stock-fundamentals-service.js'
-import { type StockFundamentalsSource } from '../apps/server/src/data/stock-fundamentals-source.js'
+import { type StockFundamentalsSource } from '../apps/server/src/data/stock-fundamentals-source.interface.js'
 import { StockOwnershipService } from '../apps/server/src/data/stock-ownership-service.js'
 import { StockScoreService } from '../apps/server/src/data/stock-score-service.js'
 import { SymbolSearchService } from '../apps/server/src/data/symbol-search-service.js'
@@ -32,6 +32,8 @@ import { DrawingService } from '../apps/server/src/workspace/drawing-service.js'
 import { FeedbackService } from '../apps/server/src/workspace/feedback-service.js'
 import { LayoutService } from '../apps/server/src/workspace/layout-service.js'
 import { RoadmapService } from '../apps/server/src/workspace/roadmap-service.js'
+import { DataSourceRegistry } from '../apps/server/src/data/data-source-registry.js'
+import { DataSourceConnectionService } from '../apps/server/src/workspace/data-source-connection-service.js'
 import { ScriptAlertService } from '../apps/server/src/workspace/script-alert-service.js'
 import { ScriptGrantService } from '../apps/server/src/workspace/script-grant-service.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'
@@ -41,7 +43,7 @@ import {
   buildFundamentalsRows,
   fundamentalsApplies,
   rangePosition,
-} from '../apps/web/src/fundamentals.js'
+} from '../apps/web/src/utils/stocks/fundamentals.js'
 
 // The yahoo client is constructed at module load inside the adapter, so
 // the stub has to replace the library module itself, before the import.
@@ -283,6 +285,11 @@ describe('GET /api/v1/fundamentals/stock', () => {
       passwordResetService: new PasswordResetService(db, authService, new LogMailer()),
       feedbackService: new FeedbackService(db),
       roadmapService: new RoadmapService(db),
+      dataSourceConnectionService: new DataSourceConnectionService(
+        db,
+        new DataSourceRegistry(),
+        'test-secret',
+      ),
       publicBaseUrl: undefined,
       jwtSecret: 'test-secret',
     })

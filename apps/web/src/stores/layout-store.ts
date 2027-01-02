@@ -2,11 +2,12 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { layoutListResponseSchema, layoutViewSchema } from '@dachart/shared/api-types.js'
-import { type LayoutView } from '@dachart/shared/layout-view.js'
-import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.js'
+import { type LayoutView } from '@dachart/shared/layout-view.interface.js'
+import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.interface.js'
 import { STOCK_TIMEFRAME, STOCK_TIMEFRAMES } from '@dachart/shared/candle-helpers.js'
 import { type SymbolRef } from '@dachart/shared/candle-schemas.js'
 import {
+  dedupeStudies,
   defaultLayoutState,
   defaultPaneState,
   MAX_PANES,
@@ -14,12 +15,14 @@ import {
   type PaneScale,
   type PaneState,
 } from '@dachart/shared/layout.js'
-import { type LayoutState } from '@dachart/shared/layout-state.js'
+import { type LayoutState } from '@dachart/shared/layout-state.interface.js'
 import { deleteJson, getJson, postJson, putJson } from '../api/http-client'
-import { resolveScaleSettings } from '../chart-scale'
-import { type ResolvedScaleSettings } from '../resolved-scale-settings.js'
+import { resolveScaleSettings } from '../utils/chart/chart-scale'
+import { type ResolvedScaleSettings } from '../utils/chart/resolved-scale-settings.interface.js'
+import { EXAMPLE_LAYOUTS } from '../utils/examples/example-layouts'
+import { isFirstRun, markFirstRunSeen } from '../first-run'
 import { i18n } from '../i18n'
-import type { ExampleLayout } from '../example-layout'
+import type { ExampleLayout } from '../utils/examples/example-layout.interface'
 import {
   deleteGuestLayout,
   guestTimestamp,
@@ -135,12 +138,25 @@ export const useLayoutStore = defineStore('layout', () => {
    * works with the instance list (ids resolved), so the next save of
    * the layout writes the list shape and the singular field is gone
    * for good. Lossless -- the one legacy study becomes one instance.
+   *
+   * The same pass reconciles exact duplicates: a pane that carries
+   * one configuration twice (the apply flows stacked it before they
+   * learned to refuse) keeps the first instance and drops the later
+   * twins, so the list the layout holds is the set the chart can
+   * actually show -- the dropped twins drew the survivor's output
+   * and nothing of their own. The next save writes the reconciled
+   * list back, so the stored layout converges too.
    */
   function _normalizePane(pane: PaneState): PaneState {
-    if (pane.study === undefined && pane.studies !== undefined) {
+    const resolved = studiesOfPane(pane)
+    const studies = dedupeStudies(resolved)
+    if (
+      pane.study === undefined &&
+      pane.studies !== undefined &&
+      studies.length === resolved.length
+    ) {
       return pane
     }
-    const studies = studiesOfPane(pane)
     return { ...pane, study: undefined, studies: [...studies] }
   }
 
@@ -156,6 +172,28 @@ export const useLayoutStore = defineStore('layout', () => {
     _panes.value = defaultLayoutState().panes
   }
 
+  /**
+   * The first screen of a first visit in this browser: the built-in
+   * example layout, with its strategy already applied, so the chart
+   * opens showing what the product does — plots, entry markers and
+   * the strategy tester's results below — instead of two bare price
+   * charts. It lands exactly like a manually loaded example: the
+   * active, unsaved layout, and the first edit saves it as the
+   * visitor's own copy. Only a browser that has never been seeded
+   * (and an account or guest workspace with no saved layout) earns
+   * it; after that the plain default is the seed, so the example
+   * never resurrects itself over a workspace the user emptied.
+   */
+  function _seedFirstRunOrDefault(): void {
+    const example = EXAMPLE_LAYOUTS[0]
+    if (example === undefined || !isFirstRun()) {
+      _seedDefault()
+      return
+    }
+    markFirstRunSeen()
+    loadExample(example)
+  }
+
   async function load(token: string | undefined): Promise<void> {
     _token = token
     _local = token === undefined
@@ -165,8 +203,8 @@ export const useLayoutStore = defineStore('layout', () => {
       if (first) {
         _activate(first)
       } else {
-        // A new guest starts on the default layout; the first edit saves it.
-        _seedDefault()
+        // A new guest starts on the first screen; the first edit saves it.
+        _seedFirstRunOrDefault()
       }
       return
     }
@@ -181,8 +219,8 @@ export const useLayoutStore = defineStore('layout', () => {
     if (first) {
       _activate(first)
     } else {
-      // A new account starts on the default layout; the first edit saves it.
-      _seedDefault()
+      // A new account starts on the first screen; the first edit saves it.
+      _seedFirstRunOrDefault()
     }
   }
 

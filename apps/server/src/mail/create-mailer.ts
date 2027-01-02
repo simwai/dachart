@@ -1,10 +1,10 @@
-import { type ServerConfig } from '../server-config.js'
+import { type ServerConfig } from '../server-config.interface.js'
 
 import { SmtpMailer } from './smtp-mailer.js'
 
 import { LogMailer } from './log-mailer.js'
 
-import { type Mailer } from './mailer.js'
+import { type Mailer } from './mailer.interface.js'
 
 /**
  * SMTP when a host and a sender address are configured, the log mailer

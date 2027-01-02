@@ -1,9 +1,9 @@
 import { err, from, ok, type Result } from 'super-result'
 
 import { candleSeriesResponseSchema } from '@dachart/shared/api-types.js'
-import { type CandleSeriesResponse } from '@dachart/shared/candle-series-response.js'
+import { type CandleSeriesResponse } from '@dachart/shared/candle-series-response.interface.js'
 import { shareViewSchema } from '@dachart/shared/share.js'
-import { type ShareView } from '@dachart/shared/share-view.js'
+import { type ShareView } from '@dachart/shared/share-view.interface.js'
 import { apiUrl } from './http-client'
 
 // The share surface is the one part of the API a browser calls with

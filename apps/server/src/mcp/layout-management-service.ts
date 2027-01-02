@@ -25,7 +25,7 @@ import {
   type PaneState,
   type PaneStudyInstance,
 } from '@dachart/shared/layout.js'
-import { type LayoutState } from '@dachart/shared/layout-state.js'
+import { type LayoutState } from '@dachart/shared/layout-state.interface.js'
 import type {
   AddIndicatorRequest,
   CreateMcpLayoutRequest,
@@ -33,19 +33,19 @@ import type {
   RemoveIndicatorRequest,
   SetPaneSymbolRequest,
 } from '@dachart/shared/results.js'
-import { type McpLayoutDetailView } from '@dachart/shared/mcp-layout-detail-view.js'
-import { type McpLayoutSummaryView } from '@dachart/shared/mcp-layout-summary-view.js'
-import { type McpPaneView } from '@dachart/shared/mcp-pane-view.js'
-import { type McpStudyView } from '@dachart/shared/mcp-study-view.js'
-import { HttpProblem } from '../http-problem.js'
+import { type McpLayoutDetailView } from '@dachart/shared/mcp-layout-detail-view.interface.js'
+import { type McpLayoutSummaryView } from '@dachart/shared/mcp-layout-summary-view.interface.js'
+import { type McpPaneView } from '@dachart/shared/mcp-pane-view.interface.js'
+import { type McpStudyView } from '@dachart/shared/mcp-study-view.interface.js'
+import { HttpProblem } from '../http/http-problem.js'
 import { LayoutService } from '../workspace/layout-service.js'
-import { type LayoutRecord } from '../workspace/layout-record.js'
-import { type Page } from '../workspace/page.js'
-import { type PageRequest } from '../workspace/page-request.js'
+import { type LayoutRecord } from '../workspace/layout-record.interface.js'
+import { type Page } from '../workspace/page.interface.js'
+import { type PageRequest } from '../workspace/page-request.interface.js'
 import { ScriptService } from '../workspace/script-service.js'
-import { type ScriptRecord } from '../workspace/script-record.js'
+import { type ScriptRecord } from '../workspace/script-record.interface.js'
 import { analyzeScript } from './analyze-script.js'
-import { type ScriptAnalysis } from './script-analysis.js'
+import { type ScriptAnalysis } from './script-analysis.interface.js'
 
 @injectable()
 export class LayoutManagementService {

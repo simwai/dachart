@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { layoutStateSchema } from '../packages/shared/src/layout.js'
 import { PINE_PROTOCOL_VERSION } from '../packages/shared/src/pine.js'
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
 import { shareViewSchema } from '../packages/shared/src/share.js'
 import {
   effectivePropertyViews,

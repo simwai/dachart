@@ -3,7 +3,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { type DrawingSet } from '../packages/shared/src/drawing-set.js'
+import { type DrawingSet } from '../packages/shared/src/drawing-set.interface.js'
 import { defaultLayoutState } from '../packages/shared/src/layout.js'
 import {
   createDatabase,

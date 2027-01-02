@@ -4,13 +4,13 @@ import { computed, ref } from 'vue'
 
 import { candleSeriesResponseSchema, parseStreamServerMessage } from '@dachart/shared/api-types.js'
 import { parseCandleSource, streamKey, timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { type Candle } from '@dachart/shared/candle.js'
+import { type Candle } from '@dachart/shared/candle.interface.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 import type { PaneState } from '@dachart/shared/layout.js'
 import { apiUrl, getJson } from '../api/http-client'
 import { fetchFullHistory } from '../pine/tester-full-history'
-import { type FullHistoryResult } from '../pine/full-history-result.js'
-import { recordTickAt } from '../stream-freshness'
+import { type FullHistoryResult } from '../pine/full-history-result.interface.js'
+import { recordTickAt } from '../utils/market/stream-freshness'
 
 export type StreamState = 'idle' | 'connecting' | 'live' | 'closed'
 
@@ -86,6 +86,7 @@ export const useMarketStore = defineStore('market', () => {
   const _olderLoading = new Set<string>()
   const _olderExhausted = new Set<string>()
   const _seriesLoading = new Map<string, Promise<void>>()
+  const _fullSeriesLoading = new Map<string, Promise<FullHistoryResult | undefined>>()
 
   const streamState = computed(() => _streamState.value)
   const error = computed(() => _error.value)
@@ -237,49 +238,74 @@ export const useMarketStore = defineStore('market', () => {
     targetStartMs: number | undefined,
   ): Promise<FullHistoryResult | undefined> {
     const key = seriesKey(pane)
-    const cached = _fullSeries.value.get(key)
-    if (
-      cached !== undefined &&
-      (cached.exhausted ||
-        cached.hitCap ||
-        targetStartMs === undefined ||
-        (cached.candles[0] !== undefined && cached.candles[0].timeMs <= targetStartMs))
-    ) {
-      return cached
-    }
-    const step = timeframeMs(pane.timeframe)
-    if (step === undefined) {
-      return undefined
-    }
-    const fetchPage = async (endMs: number | undefined): Promise<readonly Candle[]> => {
-      const base =
-        pane.source !== 'yahoo'
-          ? `/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
-          : `/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
-      const result = await getJson(
-        endMs === undefined ? base : `${base}&end=${endMs}`,
-        candleSeriesResponseSchema,
-        token,
-      )
-      if (!result.ok) {
-        _error.value = result.error.message
-        return []
+    // A caller whose target the cache already covers never waits.
+    // A caller who arrives while a walk for this series is running
+    // shares that walk instead of starting a second, overlapping
+    // one from the newest page: when the shared walk lands and
+    // still falls short of this caller's deeper target, the loop
+    // starts one more walk seeded with the bars already loaded, so
+    // only the missing prefix is fetched. The loop therefore runs
+    // at most one walk per caller, and walks for one series never
+    // overlap.
+    while (true) {
+      const cached = _fullSeries.value.get(key)
+      if (
+        cached !== undefined &&
+        (cached.exhausted ||
+          cached.hitCap ||
+          targetStartMs === undefined ||
+          (cached.candles[0] !== undefined && cached.candles[0].timeMs <= targetStartMs))
+      ) {
+        return cached
       }
-      return result.value.candles
+      const inFlight = _fullSeriesLoading.get(key)
+      if (inFlight !== undefined) {
+        await inFlight
+        continue
+      }
+      const step = timeframeMs(pane.timeframe)
+      if (step === undefined) {
+        return undefined
+      }
+      const fetchPage = async (endMs: number | undefined): Promise<readonly Candle[]> => {
+        const base =
+          pane.source !== 'yahoo'
+            ? `/candles/crypto?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}&source=${pane.source}`
+            : `/candles/stock?symbolId=${encodeURIComponent(pane.symbolId)}&timeframe=${pane.timeframe}&limit=${HISTORY_LIMIT}`
+        const result = await getJson(
+          endMs === undefined ? base : `${base}&end=${endMs}`,
+          candleSeriesResponseSchema,
+          token,
+        )
+        if (!result.ok) {
+          _error.value = result.error.message
+          return []
+        }
+        return result.value.candles
+      }
+      const task = (async (): Promise<FullHistoryResult | undefined> => {
+        const loaded = await fetchFullHistory(fetchPage, {
+          pageSize: HISTORY_LIMIT,
+          stepMs: step,
+          targetStartMs,
+          maxBars: MAX_SERIES_BARS,
+          seedCandles: cached?.candles,
+        })
+        if (loaded.candles.length === 0) {
+          return cached
+        }
+        const next = new Map(_fullSeries.value)
+        next.set(key, loaded)
+        _fullSeries.value = next
+        return loaded
+      })()
+      _fullSeriesLoading.set(key, task)
+      try {
+        return await task
+      } finally {
+        _fullSeriesLoading.delete(key)
+      }
     }
-    const loaded = await fetchFullHistory(fetchPage, {
-      pageSize: HISTORY_LIMIT,
-      stepMs: step,
-      targetStartMs,
-      maxBars: MAX_SERIES_BARS,
-    })
-    if (loaded.candles.length === 0) {
-      return cached
-    }
-    const next = new Map(_fullSeries.value)
-    next.set(key, loaded)
-    _fullSeries.value = next
-    return loaded
   }
 
   function connectStream(token: string | undefined): void {

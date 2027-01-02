@@ -7,7 +7,7 @@ import { z } from 'zod'
 
 import { candleSourceSchema, SYMBOL_ID_PATTERN } from './candle-schemas.js'
 
-import { drawingSchema, type Drawing } from './drawing.js'
+import { drawingSchema } from './drawing.js'
 
 import { chartTypeSchema, MAX_PANES } from './layout.js'
 
@@ -265,6 +265,39 @@ export const apiTokenViewSchema = z.object({
 export const createApiTokenResponseSchema = apiTokenViewSchema.extend({
   token: z.string(),
 })
+
+export const dataSourceCredentialFieldViewSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  kind: z.enum(['secret', 'select']),
+  options: z.array(z.object({ id: z.string(), label: z.string() })),
+})
+
+export const dataSourceViewSchema = z.object({
+  source: candleSourceSchema,
+  displayName: z.string(),
+  requiresCredential: z.boolean(),
+  credentialFields: z.array(dataSourceCredentialFieldViewSchema),
+  connected: z.boolean(),
+  environment: z.string().nullable(),
+  credentialHint: z.string().nullable(),
+})
+
+export const dataSourceTestResultViewSchema = z.object({
+  ok: z.boolean(),
+  message: z.string(),
+})
+
+// A credential save carries the secret exactly once, on this request;
+// every later read returns the masked view above. The environment id
+// must be one of the ids the source's own field declaration offers --
+// the server checks it against the plugin, this schema only bounds
+// the shape.
+export const saveDataSourceCredentialRequestSchema = z.object({
+  values: z.record(z.string(), z.string().min(1).max(512)),
+})
+
+export type SaveDataSourceCredentialRequest = z.infer<typeof saveDataSourceCredentialRequestSchema>
 
 // Layout management is the one place the MCP surface writes the user's
 // own workspace structure. It writes through the same layout state the

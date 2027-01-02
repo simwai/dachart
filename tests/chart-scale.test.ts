@@ -9,7 +9,7 @@ import {
   lastValueVisibility,
   resolveScaleSettings,
   visibleExtremes,
-} from '../apps/web/src/chart-scale.js'
+} from '../apps/web/src/utils/chart/chart-scale.js'
 
 // 1997-09-29 was a Monday; mid-day UTC keeps every zone on that date.
 const MONDAY = new Date(Date.UTC(1997, 8, 29, 12, 0, 0))

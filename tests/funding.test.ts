@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import type { FundingRatePoint } from '../packages/shared/src/api-types.js'
 import { computeFundingReport } from '../packages/shared/src/funding.js'
-import { type FundingPriceBar } from '../packages/shared/src/funding-price-bar.js'
-import { type FundingRange } from '../packages/shared/src/funding-range.js'
-import { type FundingTradeInput } from '../packages/shared/src/funding-trade-input.js'
+import { type FundingPriceBar } from '../packages/shared/src/funding-price-bar.interface.js'
+import { type FundingRange } from '../packages/shared/src/funding-range.interface.js'
+import { type FundingTradeInput } from '../packages/shared/src/funding-trade-input.interface.js'
 
 const H = 3_600_000
 

@@ -1,6 +1,8 @@
-import { type ControllerClass } from '../routing/route-table-entry.js'
+import { type ControllerClass } from '../routing/route-table-entry.interface.js'
 import { AlertsController } from './alerts-controller.js'
+import { CommunityController } from './community-controller.js'
 import { ApiTokensController } from './api-tokens-controller.js'
+import { DataSourcesController } from './data-sources-controller.js'
 import { AuthController } from './auth-controller.js'
 import { FeedbackController } from './feedback-controller.js'
 import { FundamentalsController } from './fundamentals-controller.js'
@@ -8,6 +10,7 @@ import { HealthController } from './health-controller.js'
 import { LayoutsController } from './layouts-controller.js'
 import { MarketDataController } from './market-data-controller.js'
 import { McpController } from './mcp-controller.js'
+import { ParamSetsController } from './param-sets-controller.js'
 import { PendingViewController } from './pending-view-controller.js'
 import { ResultsController } from './results-controller.js'
 import { RoadmapController } from './roadmap-controller.js'
@@ -26,10 +29,12 @@ export const controllers: readonly ControllerClass[] = [
   AuthController,
   AlertsController,
   ApiTokensController,
+  DataSourcesController,
   MarketDataController,
   FundamentalsController,
   FeedbackController,
   LayoutsController,
+  ParamSetsController,
   McpController,
   PendingViewController,
   ResultsController,
@@ -40,4 +45,5 @@ export const controllers: readonly ControllerClass[] = [
   SharesController,
   SymbolsController,
   WatchlistController,
+  CommunityController,
 ]

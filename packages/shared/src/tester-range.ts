@@ -1,20 +1,20 @@
 import { z } from 'zod'
 
-import { type PineCandle } from './pine-candle.js'
+import { type PineCandle } from './pine-candle.interface.js'
 
-import { type PineOpenPositionView } from './pine-open-position-view.js'
+import { type PineOpenPositionView } from './pine-open-position-view.interface.js'
 
-import { type PineRunResult } from './pine-run-result.js'
+import { type PineRunResult } from './pine-run-result.interface.js'
 
-import { type PineTradeView } from './pine-trade-view.js'
+import { type PineTradeView } from './pine-trade-view.interface.js'
 
-import { type TesterRangeWindow } from './tester-range-window.js'
+import { type TesterRangeWindow } from './tester-range-window.interface.js'
 
-import { type TesterDataBounds } from './tester-data-bounds.js'
+import { type TesterDataBounds } from './tester-data-bounds.interface.js'
 
-import { type TesterRangeMessages } from './tester-range-messages.js'
+import { type TesterRangeMessages } from './tester-range-messages.interface.js'
 
-import { type TesterRangeLabelText } from './tester-range-label-text.js'
+import { type TesterRangeLabelText } from './tester-range-label-text.interface.js'
 
 /**
  * The Strategy Tester's time-range selection, persisted per strategy
@@ -183,8 +183,12 @@ export function filterResultToWindow(
   if (window.isFull) {
     return result
   }
+  // Worker-attached metrics describe the unwindowed run; the
+  // window's figures are computed from the windowed result, so
+  // the attachment is destructured away rather than carried.
+  const { metrics: _droppedMetrics, ...unwindowed } = result
   return {
-    ...result,
+    ...unwindowed,
     trades: filterTradesToWindow(result.trades, window),
     equity: result.equity.filter(
       (point) =>

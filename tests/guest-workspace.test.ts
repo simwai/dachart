@@ -12,7 +12,7 @@ import {
   setGuestDrawings,
   upsertGuestLayout,
 } from '../apps/web/src/guest/guest-workspace-helpers.js'
-import { type GuestWorkspace } from '../apps/web/src/guest/guest-workspace.js'
+import { type GuestWorkspace } from '../apps/web/src/guest/guest-workspace.interface.js'
 
 class FakeStorage {
   private _map = new Map<string, string>()

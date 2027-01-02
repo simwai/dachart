@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { type ScriptView } from '../packages/shared/src/script-view.js'
+import { type ScriptView } from '../packages/shared/src/script-view.interface.js'
 import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from '../apps/web/src/pine/sample-scripts.js'
 import {
   buildScriptCatalogue,
@@ -97,9 +97,7 @@ describe('buildScriptCatalogue', () => {
 
   it('resolves kinds from the declarations, strategies included', () => {
     const entries = buildScriptCatalogue([])
-    const strategy = entries.find(
-      (entry) => entry.key === 'free-pack:pack-pivot-point-supertrend-strategy',
-    )
+    const strategy = entries.find((entry) => entry.key === 'free-pack:pack-macd-zero-cross-state')
     expect(strategy?.kind).toBe('strategy')
     const indicator = entries.find((entry) => entry.key === 'free-pack:pack-supertrend')
     expect(indicator?.kind).toBe('indicator')

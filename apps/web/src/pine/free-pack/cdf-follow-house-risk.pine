@@ -1,0 +1,209 @@
+// CDF Follow — House Risk Edition. DaChart's own strategy edition of
+// the programme's follow reading of Kocurekc's "Cumulative
+// Distribution Function" (Mozilla Public License 2.0; the author's
+// study is a display-only statistical transform with no signals,
+// entries or exits). The entry reading is the programme's, tested as
+// job 348 (2026-12-27): state-follow on the author's t-CDF series
+// F_c of the 5-bar SMA of 1-bar close changes (measurement type
+// 'Change', as coded) — long while F_c sits in the upper significance
+// zone (F_c >= 1 - range), short while it sits in the lower zone
+// (F_c <= range), flat in the neutral band between, re-entering on
+// the next confirmed bar after an exit while the zone persists (the
+// house state convention). The mirror fade of the same zones was
+// tested and is decisively negative (pooled -0.0667R, t -3.20); the
+// polarity shipped here is the coded one. Only the filed reading is
+// implemented: the author's z-CDF variant measured uniformly weaker
+// (+0.1019R vs +0.1288R) and his other measurement types are untested
+// readings, so neither is offered here.
+//
+// Backtest evidence (job 348, not a promise): the follow reading at
+// the author's defaults, pooled PIT-50 over 4h+1h, close-cross fills,
+// full costs with real Bybit funding, measured +0.1288R average per
+// trade (t 6.43, Calmar 5.40); walk-forward reselection confirmed as
+// a procedure (+0.1084R, 4/4 seeds). Reservations, stated in the
+// filing: the book is short-led (longs +0.0201R, t 0.73, vs shorts
+// +0.2416R, t 8.38; the 1h long leg is negative), and it belongs to
+// the programme's MA-state cluster (daily-PnL rho 0.854 against the
+// AJMA state reading, 0.814 against the Coral state reading) — one
+// evidence unit together with those readings, never independent
+// diversification. The research book ran the programme's GEOM_B39
+// exits; this edition runs the pack's house geometry below, so its
+// trade paths differ from the measured book. A single-chart run is
+// not the pooled portfolio result, and Pine cannot book funding
+// payments.
+//
+// Exits: the programme's house geometry. The stop distance D is the
+// Hann-window ATR(14) x 2.0 of the signal bar; when an entry fills at
+// the next bar's open, the stop starts at fill -/+ D and the target
+// at fill +/- D x 1.25. From the fill on, the stop trails
+// monotonically behind the most favourable close at the same initial
+// distance D (no separate arming trigger, the target never moves),
+// and an exit fires when a bar closes through its level (close-cross)
+// — DaChart's closed-candle model. The position size is computed from
+// the risk: qty = equity x risk% / D, capped at the notional the
+// equity covers (no leverage) — a wider stop therefore risks the same
+// share of equity as a narrow one, until the stop is so tight that
+// the cap binds and the trade risks less than the set percentage.
+// Neither this edition's paths nor the research book's are a
+// performance claim.
+//@version=5
+strategy("CDF Follow — House Risk Edition", overlay=false,
+     initial_capital=10000, default_qty_type=strategy.fixed,
+     default_qty_value=1, pyramiding=0, process_orders_on_close=false)
+
+// ---------- signal: Kocurekc CDF (t variant, 'Change' measurement) ----------
+// The author's t-CDF, transcribed as coded: sigma is built from
+// pointwise deviations of the measured series around its own SMA
+// series (not the std around the window mean), t is scaled by
+// sigma / sqrt(len), and the closed form is the author's rational
+// approximation of the t CDF, not the true t CDF.
+f_tCdf(float x, int lenS, int avgL) =>
+    float mu = ta.sma(x, avgL)
+    float sigma = math.sqrt(math.sum(math.pow(x - mu, 2), avgL) / avgL)
+    float xbar = ta.sma(x, lenS)
+    float t = (xbar - mu) / (sigma / math.sqrt(lenS))
+    lenS < 5 ? 0.5 + t / (2 * math.sqrt(2) * math.sqrt(1 + 0.5 * math.pow(t, 2))) : 0.5 + t * (math.pow(t, 2) + 6) / (2 * math.pow(math.pow(t, 2) + 4, 1.5))
+
+lblIn = input.int(5, "Look back period (lbl)", minval=1, group="CDF (vendor defaults; type fixed at 'Change' — the measured reading)")
+lenIn = input.int(5, "Short Sample Period (len)", minval=1, group="CDF (vendor defaults; type fixed at 'Change' — the measured reading)")
+avgIn = input.int(88, "Long Sample Period (avg)", minval=3, group="CDF (vendor defaults; type fixed at 'Change' — the measured reading)")
+rangeIn = input.float(0.20, "Significance Level (range)", minval=0.01, maxval=0.49, step=0.05, group="CDF (vendor defaults; type fixed at 'Change' — the measured reading)")
+
+measured = ta.sma(ta.change(close), lblIn)
+fC = f_tCdf(measured, lenIn, avgIn)
+
+int cdfState = (not na(fC) and fC >= 1 - rangeIn) ? 1 : (not na(fC) and fC <= rangeIn) ? -1 : 0
+longSignal = cdfState == 1
+shortSignal = cdfState == -1
+plot(fC, "CDF F_c", color=cdfState == 1 ? color.new(#00e5ff, 0) : cdfState == -1 ? color.new(#ff00e5, 0) : color.gray)
+hline(1 - rangeIn, "Upper zone edge", color=color.new(#00e5ff, 50))
+hline(rangeIn, "Lower zone edge", color=color.new(#ff00e5, 50))
+
+// ---------- risk management: house geometry ----------
+grpR = "Risk management — house geometry"
+atrLengthInput = input.int(14, "ATR length (Hann window)", minval=1, group=grpR)
+atrMultiplierInput = input.float(2.0, "Stop distance (x ATR)", minval=0.1, step=0.1, group=grpR)
+riskRewardRatioInput = input.float(1.25, "Target (x stop distance)", minval=1.0, step=0.05, group=grpR)
+riskPercentInput = input.float(1.0, "Risk per trade (% of equity)", minval=0.1, maxval=10.0, step=0.1, group=grpR)
+
+// The bounds are declared on the inputs and enforced again here, so a
+// value that reaches the script by any route is clamped to the same
+// bounds: the target never drops below 1R and the risk stays inside
+// its band.
+atrLength = math.max(atrLengthInput, 1)
+atrMultiplier = math.max(atrMultiplierInput, 0.1)
+riskRewardRatio = math.max(riskRewardRatioInput, 1.0)
+riskPercent = math.min(math.max(riskPercentInput, 0.1), 10.0)
+
+// The Hann-window ATR is the SlTp library's ATR (simwai, Stop Loss &
+// Take Profit Algorithms, CC BY-NC-SA 4.0), inlined as in the shipped
+// editions: a DaChart script is self-contained, so the library cannot
+// be imported.
+calculateHannWindow(float _series, float _hannWindowLength) =>
+    sum = 0.0, coef = 0.0
+    for i = 1 to _hannWindowLength
+        cosine = 1 - math.cos(2 * math.pi * i / (_hannWindowLength + 1))
+        sum := sum + (cosine * nz(_series[i - 1]))
+        coef := coef + cosine
+    coef != 0 ? sum / coef : 0
+
+calculateAtr(float length, float _close, float _high, float _low) =>
+    float tr = math.max(math.max(_high - _low, math.abs(_high - nz(_close[1]))), math.abs(_low - nz(_close[1])))
+    calculateHannWindow(tr, length)
+
+// Wilder ATR only as the warmup guard, as in the shipped versions:
+// no entry is captured until an ATR(14) exists.
+warmAtr = ta.atr(atrLength)
+
+// The stop distance is computed at global scope on every bar, the
+// same way the shipped editions call their library unconditionally:
+// a windowed series function has to run on every bar or its history
+// window misaligns. The capture block reads this bar's value, which
+// is the signal bar's distance by construction.
+signalDist = atrMultiplier * calculateAtr(atrLength, close, high, low)
+
+var int tDir = 0
+var int pendDir = 0
+var int pendBar = na
+var float pendDist = na
+var float tradeDist = na
+var float stopLevel = na
+var float targetLevel = na
+var float extremeClose = na
+
+// The pending entry filled at this bar's open: anchor the levels on
+// the actual fill price (strategy.position_avg_price is the fill
+// under the next-bar-open model), not on the signal bar's close.
+if pendDir != 0 and bar_index == pendBar + 1
+    tDir := pendDir
+    pendDir := 0
+    tradeDist := pendDist
+    float fillPrice = strategy.position_avg_price
+    extremeClose := close
+    if tDir == 1
+        stopLevel := fillPrice - tradeDist
+        targetLevel := fillPrice + tradeDist * riskRewardRatio
+    else if tDir == -1
+        stopLevel := fillPrice + tradeDist
+        targetLevel := fillPrice - tradeDist * riskRewardRatio
+
+// Signal capture on the confirmed bar only. The entry order is issued
+// here with its risk-sized quantity and fills at the next bar's open;
+// signals arriving while a trade is open (or an entry is pending) are
+// ignored, exactly as in the shipped editions. For a state reading
+// the state itself is the signal, so a position that was stopped out
+// while the zone persists is re-entered on the next confirmed bar —
+// the state convention the programme measured.
+if tDir == 0 and pendDir == 0 and barstate.isconfirmed and not na(warmAtr) and (longSignal or shortSignal)
+    float dist = signalDist
+    float qty = dist > 0 ? (strategy.equity * riskPercent / 100.0) / dist : 0.0
+    qty := math.min(qty, strategy.equity / close)
+    qty := math.floor(qty * 1000000) / 1000000
+    if qty > 0
+        pendDir := longSignal ? 1 : -1
+        pendBar := bar_index
+        pendDist := dist
+        if pendDir == 1
+            strategy.entry("Long", strategy.long, qty=qty)
+        if pendDir == -1
+            strategy.entry("Short", strategy.short, qty=qty)
+
+// Trailing ratchet: the stop follows the most favourable close since
+// the fill at the trade's initial distance, in the trade's favour
+// only. It runs before the exit check, and because the ratcheted stop
+// always sits a full distance behind the best close, the ratchet
+// itself can never trigger the exit on the bar it moves.
+if barstate.isconfirmed and tDir != 0 and not na(stopLevel)
+    if tDir == 1
+        extremeClose := math.max(extremeClose, close)
+        stopLevel := math.max(stopLevel, extremeClose - tradeDist)
+    else if tDir == -1
+        extremeClose := math.min(extremeClose, close)
+        stopLevel := math.min(stopLevel, extremeClose + tradeDist)
+
+plot(tDir != 0 ? stopLevel : na, "House stop", color=color.new(color.red, 0), style=plot.style_linebr)
+plot(tDir != 0 ? targetLevel : na, "House target", color=color.new(color.green, 0), style=plot.style_linebr)
+
+// Close-cross exits: a level counts as hit when a bar closes through
+// it. The comparison is direct (not a cross of the level series)
+// because the stop itself moves; the first close beyond the level is
+// the hit either way.
+string exitReason = ""
+if barstate.isconfirmed and tDir != 0 and not na(stopLevel)
+    if tDir == 1 and close < stopLevel
+        exitReason := "SL"
+    else if tDir == 1 and close > targetLevel
+        exitReason := "TP"
+    else if tDir == -1 and close > stopLevel
+        exitReason := "SL"
+    else if tDir == -1 and close < targetLevel
+        exitReason := "TP"
+    if exitReason != ""
+        if tDir == 1
+            strategy.close("Long", comment="House Risk " + exitReason, immediately=true)
+        if tDir == -1
+            strategy.close("Short", comment="House Risk " + exitReason, immediately=true)
+        tDir := 0
+        stopLevel := na
+        targetLevel := na
+        extremeClose := na

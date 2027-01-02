@@ -1,5 +1,5 @@
-import { type AxisChipsStore } from './axis-chips-store.js'
-import { type AxisChipDatum } from './axis-chip-datum.js'
+import { type AxisChipsStore } from './axis-chips-store.interface.js'
+import { type AxisChipDatum } from './axis-chip-datum.interface.js'
 import {
   CHIP_FONT_PX,
   CHIP_HEIGHT_PX,

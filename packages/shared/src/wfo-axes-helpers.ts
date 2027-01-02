@@ -6,7 +6,7 @@ import {
   type WfoSearch,
   type WfoValidation,
 } from './wfo.js'
-import { type WfoAxes } from './wfo-axes.js'
+import { type WfoAxes } from './wfo-axes.interface.js'
 
 /** The preset an axis pairing carries: the two named pairings are
  * the common cases, every other pairing is custom by definition. */

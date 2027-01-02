@@ -8,9 +8,9 @@
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type InsiderTransaction } from '@dachart/shared/insider-transaction.js'
+import { type InsiderTransaction } from '@dachart/shared/insider-transaction.interface.js'
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
-import { fundamentalsApplies } from '../fundamentals'
+import { fundamentalsApplies } from '../utils/stocks/fundamentals'
 import {
   formatFullShareCount,
   formatMoneyAmount,
@@ -19,7 +19,7 @@ import {
   formatPositionChange,
   formatShareCount,
   formatStake,
-} from '../stock-ownership'
+} from '../utils/stocks/stock-ownership'
 import { formatNumber } from '../i18n'
 import { useAuthStore } from '../stores/auth-store'
 import { useStockOwnershipStore } from '../stores/stock-ownership-store'

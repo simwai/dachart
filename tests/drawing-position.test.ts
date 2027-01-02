@@ -7,7 +7,7 @@ import {
   positionLabelText,
   type Drawing,
 } from '../packages/shared/src/drawing.js'
-import { type DrawingView } from '../packages/shared/src/drawing-view.js'
+import { type DrawingView } from '../packages/shared/src/drawing-view.interface.js'
 
 const T0 = 1_699_996_400
 const A1_MS = 1_699_996_760_000

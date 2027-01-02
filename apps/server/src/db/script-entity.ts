@@ -13,6 +13,9 @@ export class ScriptEntity {
   @Column({ type: 'text', name: 'name' })
   name!: string
 
+  @Column({ type: 'text', name: 'kind', nullable: true })
+  kind!: string | null
+
   @Column({ type: 'text', name: 'source' })
   source!: string
 

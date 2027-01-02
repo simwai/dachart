@@ -4,7 +4,11 @@ import { useI18n } from 'vue-i18n'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 
-import { STERN_FORMULA_STEPS, STERN_LEGEND_ENTRIES, STERN_ZERO_RULE_KEYS } from '../stern-formula'
+import {
+  STERN_FORMULA_STEPS,
+  STERN_LEGEND_ENTRIES,
+  STERN_ZERO_RULE_KEYS,
+} from '../utils/stern/stern-formula'
 
 const { t } = useI18n()
 

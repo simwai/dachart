@@ -6,7 +6,7 @@ import {
   feedbackViewSchema,
   type FeedbackCategory,
 } from '@dachart/shared/api-types.js'
-import { type FeedbackView } from '@dachart/shared/feedback-view.js'
+import { type FeedbackView } from '@dachart/shared/feedback-view.interface.js'
 import { getJson, postJson } from '../api/http-client'
 import { i18n } from '../i18n'
 import { useAuthStore } from './auth-store'

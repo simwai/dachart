@@ -9,7 +9,7 @@ import { testerRangeSelectionSchema } from './tester-range.js'
 
 import { wfoConfigSchema, wfoResultSummarySchema } from './wfo.js'
 
-import { type LayoutState } from './layout-state.js'
+import { type LayoutState } from './layout-state.interface.js'
 
 export const MAX_PANES = 4
 
@@ -71,6 +71,23 @@ export const paneStudyInstanceSchema = paneStudySchema.extend({
   // explicit true hides, so layouts written before the toggle
   // existed load with their markers showing.
   hideMarkers: z.boolean().optional(),
+  // The long-exit tags on this strategy instance's markers ("Close
+  // Long (…)" above the bars). They are the chart's busiest text, so
+  // they are off unless the reader turns them on (Simon's call,
+  // 2026-12-31) — the opposite default of hideMarkers above: absence
+  // means OFF, and only an explicit true shows them. The long-exit
+  // glyphs themselves, the entry tags and the short-exit tags are
+  // unaffected; this flag governs the one tag family only.
+  showLongExitLabels: z.boolean().optional(),
+  // The exit tags as a family, both directions (Simon, 2027-01-02):
+  // the legend's exit-labels toggle writes THIS flag, and it governs
+  // the long and the short close tags alike. The per-side flag above
+  // could only ever clear the long tags — the short ones stayed on
+  // the chart as orphans after a "remove labels" press. Absence
+  // means OFF (the 2026-12-31 default: exit tags are opt-in), and
+  // the effective state falls back to the legacy per-side flag for
+  // layouts written before this one existed.
+  showAllExitLabels: z.boolean().optional(),
   // The Strategy Tester window this instance is measured over. It
   // lives on the instance because it is a property of how this
   // strategy is read, not of the pane; absent means the full range.
@@ -161,6 +178,77 @@ export function studiesWithoutInstance(
   return resolveStudyIds(studies)
     .filter((study) => study.id !== instanceId)
     .map((study) => ({ ...study }))
+}
+
+/**
+ * A canonical rendering of one JSON-shaped value: object keys
+ * sorted, undefined fields dropped. Two configurations that differ
+ * only in key order or in fields left unset render the same key.
+ */
+function stableValueKey(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'undefined'
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => stableValueKey(entry)).join(',')}]`
+  }
+  const entries = Object.entries(value)
+    .filter(([, entryValue]) => entryValue !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return `{${entries
+    .map(([key, entryValue]) => `${JSON.stringify(key)}:${stableValueKey(entryValue)}`)
+    .join(',')}}`
+}
+
+/**
+ * The configuration identity of one instance: what it runs, not
+ * what it is called or how it is displayed. Two instances with the
+ * same identity are the same study applied twice -- same script
+ * source, same input overrides, same tester properties -- and draw
+ * exactly the same output, so the later one is invisible on the
+ * chart: its plots land on the first one's, and (for strategies)
+ * the active-strategy rule gives only one of them a legend row.
+ * The name and the library link are not part of the identity: the
+ * source is the ground truth, and a renamed copy of the same
+ * script at the same settings is still the same configuration.
+ */
+export function studyIdentityKey(study: PaneStudyInstance): string {
+  return stableValueKey([study.source, study.inputs ?? {}, study.testerProperties ?? null])
+}
+
+/**
+ * The first instance in the list that is the candidate's identical
+ * twin (same configuration identity), or undefined when the pane
+ * carries nothing like it yet.
+ */
+export function findIdenticalStudy(
+  studies: readonly PaneStudyInstance[],
+  candidate: PaneStudyInstance,
+): PaneStudyInstance | undefined {
+  const key = studyIdentityKey(candidate)
+  return studies.find((study) => studyIdentityKey(study) === key)
+}
+
+/**
+ * The instance list with exact duplicates removed, first
+ * occurrence kept: an instance whose configuration identity an
+ * earlier entry already carries goes away, while a twin at
+ * different inputs (or different tester properties) is a different
+ * configuration and stays. The input list is returned unchanged
+ * (same reference) when nothing was dropped.
+ */
+export function dedupeStudies(studies: readonly PaneStudyInstance[]): readonly PaneStudyInstance[] {
+  const seen = new Set<string>()
+  const kept: PaneStudyInstance[] = []
+  for (const study of studies) {
+    const key = studyIdentityKey(study)
+    if (seen.has(key)) {
+      continue
+    }
+    seen.add(key)
+    kept.push(study)
+  }
+  return kept.length === studies.length ? studies : kept
 }
 
 // Axis settings from the price/time axis menus and the scale-and-

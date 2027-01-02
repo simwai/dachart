@@ -14,7 +14,7 @@
  * another copy of the editor's script onto each pane.
  */
 
-import { type EditorTargetSnapshot } from './editor-target-snapshot'
+import { type EditorTargetSnapshot } from './editor-target-snapshot.interface'
 
 export function editorTargetSnapshot(
   paneIndex: number,

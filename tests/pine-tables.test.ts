@@ -5,9 +5,9 @@ import {
   pineTableCellViewSchema,
   pineTableViewSchema,
 } from '../packages/shared/src/pine.js'
-import { type PineCandle } from '../packages/shared/src/pine-candle.js'
-import { type PineRunResult } from '../packages/shared/src/pine-run-result.js'
-import { type PineTableView } from '../packages/shared/src/pine-table-view.js'
+import { type PineCandle } from '../packages/shared/src/pine-candle.interface.js'
+import { type PineRunResult } from '../packages/shared/src/pine-run-result.interface.js'
+import { type PineTableView } from '../packages/shared/src/pine-table-view.interface.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
 import { buildTableGrid, collectTableTabs } from '../apps/web/src/pine/table-grid.js'
 

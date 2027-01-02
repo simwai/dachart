@@ -13,11 +13,11 @@ import { PhPlus, PhX } from '@phosphor-icons/vue'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 import { sourceDisplayName } from '@dachart/shared/candle-helpers.js'
 import { MAX_PANES } from '@dachart/shared/layout.js'
 import { useLayoutStore } from '../stores/layout-store'
-import { activeIndexAfterRemove } from '../ticker-row'
+import { activeIndexAfterRemove } from '../utils/market/ticker-row'
 import AppButton from './app-button.vue'
 import SymbolSearch from './symbol-search.vue'
 

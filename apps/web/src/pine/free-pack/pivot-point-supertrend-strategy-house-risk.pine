@@ -1,0 +1,246 @@
+// Pivot Point SuperTrend Strategy — House Risk Edition. DaChart's own
+// edition of LonesomeTheBlue's Pivot Point SuperTrend strategy
+// (Mozilla Public License 2.0; the author's version ships next to this
+// file as pivot-point-supertrend-strategy-ltb.pine, byte-identical).
+// The construction and the entry signals are the author's, unchanged:
+// pivot-point centre line, ATR bands ratcheted into the trend, entries
+// on the trend flips. What changes in this edition is everything the
+// author's version does not have: a hard stop loss, a fixed take
+// profit, a trailing stop and a risk-based position size.
+//
+// Exits: the programme's house geometry. The stop distance D is the
+// Hann-window ATR(14) x 2.0 of the signal bar; when an entry fills at
+// the next bar's open, the stop starts at fill -/+ D and the target
+// at fill +/- D x 1.25. From the fill on, the stop trails
+// monotonically behind the most favourable close at the same initial
+// distance D (no separate arming trigger, the target never moves),
+// and an exit fires when a bar closes through its level (close-cross)
+// — DaChart's closed-candle model. A trend flip while a position is
+// open still closes it and reverses, as in the author's version. A
+// hard stop or target exit is different: the edition then stays flat
+// and takes no position until the next independent trend change
+// produces a new signal — it never re-enters the same trend it was
+// just stopped out of. The position size is computed from the risk:
+// qty = equity x risk% / D, capped at the notional the equity covers
+// (no leverage) — a wider stop therefore risks the same share of
+// equity as a narrow one, until the stop is so tight that the cap
+// binds and the trade risks less than the set percentage.
+// Trade paths differ from the author's version for all of these
+// reasons; neither version's paths are a performance claim.
+//@version=5
+strategy("Pivot Point SuperTrend Strategy — House Risk Edition", overlay=true,
+     initial_capital=10000, default_qty_type=strategy.fixed,
+     default_qty_value=1, pyramiding=0, process_orders_on_close=false)
+
+prd = input.int(2, "Pivot Point Period", minval=1, maxval=50)
+factor = input.float(3, "ATR Factor", minval=1, step=0.1)
+pd = input.int(10, "ATR Period", minval=1)
+showpivot = input.bool(false, "Show Pivot Points")
+showlabel = input.bool(true, "Show Buy/Sell Labels")
+showcl = input.bool(false, "Show PP Center Line")
+showsr = input.bool(false, "Show Support/Resistance")
+
+// get Pivot High/Low
+ph = ta.pivothigh(prd, prd)
+pl = ta.pivotlow(prd, prd)
+
+// draw Pivot Points if "showpivot" is enabled
+plotshape(ph and showpivot, text="H", style=shape.labeldown, color=na, textcolor=color.new(color.red, 0), location=location.abovebar, offset=-prd)
+plotshape(pl and showpivot, text="L", style=shape.labeldown, color=na, textcolor=color.new(color.lime, 0), location=location.belowbar, offset=-prd)
+
+// calculate the Center line using pivot points
+var float center = na
+float lastpp = ph ? ph : pl ? pl : na
+if lastpp
+    if na(center)
+        center := lastpp
+    else
+        //weighted calculation
+        center := (center * 2 + lastpp) / 3
+
+// upper/lower bands calculation
+up = center - (factor * ta.atr(pd))
+dn = center + (factor * ta.atr(pd))
+
+// get the trend
+var float tUp = na
+var float tDown = na
+tUp := close[1] > tUp[1] ? math.max(up, tUp[1]) : up
+tDown := close[1] < tDown[1] ? math.min(dn, tDown[1]) : dn
+var int trend = 0
+trend := close > tDown[1] ? 1 : close < tUp[1] ? -1 : nz(trend[1], 1)
+trailingsl = trend == 1 ? tUp : tDown
+
+// plot the trend
+linecolor = trend == 1 and nz(trend[1]) == 1 ? color.lime : trend == -1 and nz(trend[1]) == -1 ? color.red : na
+plot(trailingsl, color=linecolor, linewidth=2, title="PP SuperTrend")
+
+plot(showcl ? center : na, color=showcl ? center < hl2 ? color.blue : color.red : na)
+
+// check and plot the signals
+bsignal = trend == 1 and trend[1] == -1
+ssignal = trend == -1 and trend[1] == 1
+plotshape(bsignal and showlabel ? trailingsl : na, title="Buy", text="Buy", location=location.absolute, style=shape.labelup, size=size.tiny, color=color.new(color.lime, 0), textcolor=color.new(color.black, 0))
+plotshape(ssignal and showlabel ? trailingsl : na, title="Sell", text="Sell", location=location.absolute, style=shape.labeldown, size=size.tiny, color=color.new(color.red, 0), textcolor=color.new(color.white, 0))
+
+//get S/R levels using Pivot Points
+var float resistance = na
+var float support = na
+support := pl ? pl : support[1]
+resistance := ph ? ph : resistance[1]
+
+// if enabled then show S/R levels
+plot(showsr and support ? support : na, color=showsr and support ? color.lime : na, style=plot.style_circles, offset=-prd)
+plot(showsr and resistance ? resistance : na, color=showsr and resistance ? color.red : na, style=plot.style_circles, offset=-prd)
+
+// alerts
+alertcondition(trend == 1 and trend[1] == -1, title="Buy Signal", message="Buy Signal")
+alertcondition(trend == -1 and trend[1] == 1, title="Sell Signal", message="Sell Signal")
+alertcondition(ta.change(trend), title="Trend Changed", message="Trend Changed")
+
+// ---------- risk management: house geometry ----------
+grpR = "Risk management — house geometry"
+atrLengthInput = input.int(14, "ATR length (Hann window)", minval=1, group=grpR)
+atrMultiplierInput = input.float(2.0, "Stop distance (x ATR)", minval=0.1, step=0.1, group=grpR)
+riskRewardRatioInput = input.float(1.25, "Target (x stop distance)", minval=1.0, step=0.05, group=grpR)
+riskPercentInput = input.float(1.0, "Risk per trade (% of equity)", minval=0.1, maxval=10.0, step=0.1, group=grpR)
+
+// The bounds are declared on the inputs and enforced again here, so a
+// value that reaches the script by any route is clamped to the same
+// bounds: the target never drops below 1R and the risk stays inside
+// its band.
+atrLength = math.max(atrLengthInput, 1)
+atrMultiplier = math.max(atrMultiplierInput, 0.1)
+riskRewardRatio = math.max(riskRewardRatioInput, 1.0)
+riskPercent = math.min(math.max(riskPercentInput, 0.1), 10.0)
+
+// The Hann-window ATR is the SlTp library's ATR (simwai, Stop Loss &
+// Take Profit Algorithms, CC BY-NC-SA 4.0), inlined as in the shipped
+// editions: a DaChart script is self-contained, so the library cannot
+// be imported.
+calculateHannWindow(float _series, float _hannWindowLength) =>
+    sum = 0.0, coef = 0.0
+    for i = 1 to _hannWindowLength
+        cosine = 1 - math.cos(2 * math.pi * i / (_hannWindowLength + 1))
+        sum := sum + (cosine * nz(_series[i - 1]))
+        coef := coef + cosine
+    coef != 0 ? sum / coef : 0
+
+calculateAtr(float length, float _close, float _high, float _low) =>
+    float tr = math.max(math.max(_high - _low, math.abs(_high - nz(_close[1]))), math.abs(_low - nz(_close[1])))
+    calculateHannWindow(tr, length)
+
+// Wilder ATR only as the warmup guard, as in the shipped versions:
+// no entry is captured until an ATR(14) exists.
+warmAtr = ta.atr(atrLength)
+
+// The stop distance is computed at global scope on every bar, the
+// same way the shipped editions call their library unconditionally:
+// a windowed series function has to run on every bar or its history
+// window misaligns. The capture block reads this bar's value, which
+// is the signal bar's distance by construction.
+signalDist = atrMultiplier * calculateAtr(atrLength, close, high, low)
+
+var int tDir = 0
+var int pendDir = 0
+var int pendBar = na
+var float pendDist = na
+var float tradeDist = na
+var float stopLevel = na
+var float targetLevel = na
+var float extremeClose = na
+// Set by a hard stop/target exit: the edition stays flat until the
+// next trend change. The only signals this construction produces are
+// trend changes, so the next flip is by construction the new,
+// independent signal that re-arms it — and that flip is the entry.
+var bool blocked = false
+
+// The pending entry filled at this bar's open: anchor the levels on
+// the actual fill price (strategy.position_avg_price is the fill
+// under the next-bar-open model), not on the signal bar's close.
+if pendDir != 0 and bar_index == pendBar + 1
+    tDir := pendDir
+    pendDir := 0
+    tradeDist := pendDist
+    float fillPrice = strategy.position_avg_price
+    extremeClose := close
+    if tDir == 1
+        stopLevel := fillPrice - tradeDist
+        targetLevel := fillPrice + tradeDist * riskRewardRatio
+    else if tDir == -1
+        stopLevel := fillPrice + tradeDist
+        targetLevel := fillPrice - tradeDist * riskRewardRatio
+
+// Trend flips, on the confirmed bar only. Flat: the flip is an entry
+// (a flip seen while blocked is the new trend change that ends the
+// block, and it is itself the entry). In a position: the flip closes
+// the trade and reverses at the same next open, as the author's
+// version does; the reversed trade is anchored fresh at its fill.
+if barstate.isconfirmed and pendDir == 0 and not na(warmAtr) and (bsignal or ssignal)
+    int flipDir = bsignal ? 1 : -1
+    float dist = signalDist
+    float qty = dist > 0 ? (strategy.equity * riskPercent / 100.0) / dist : 0.0
+    qty := math.min(qty, strategy.equity / close)
+    qty := math.floor(qty * 1000000) / 1000000
+    if qty > 0
+        if tDir == 1 and flipDir == -1
+            strategy.close("Long", comment="House Risk Trend")
+            stopLevel := na
+            targetLevel := na
+            extremeClose := na
+        else if tDir == -1 and flipDir == 1
+            strategy.close("Short", comment="House Risk Trend")
+            stopLevel := na
+            targetLevel := na
+            extremeClose := na
+        if tDir == 0 or flipDir != tDir
+            blocked := false
+            pendDir := flipDir
+            pendBar := bar_index
+            pendDist := dist
+            if flipDir == 1
+                strategy.entry("Long", strategy.long, qty=qty)
+            else
+                strategy.entry("Short", strategy.short, qty=qty)
+
+// Trailing ratchet: the stop follows the most favourable close since
+// the fill at the trade's initial distance, in the trade's favour
+// only. It runs before the exit check, and because the ratcheted stop
+// always sits a full distance behind the best close, the ratchet
+// itself can never trigger the exit on the bar it moves.
+if barstate.isconfirmed and tDir != 0 and pendDir == 0 and not na(stopLevel)
+    if tDir == 1
+        extremeClose := math.max(extremeClose, close)
+        stopLevel := math.max(stopLevel, extremeClose - tradeDist)
+    else if tDir == -1
+        extremeClose := math.min(extremeClose, close)
+        stopLevel := math.min(stopLevel, extremeClose + tradeDist)
+
+plot(tDir != 0 ? stopLevel : na, "House stop", color=color.new(color.red, 0), style=plot.style_linebr)
+plot(tDir != 0 ? targetLevel : na, "House target", color=color.new(color.green, 0), style=plot.style_linebr)
+
+// Close-cross exits: a level counts as hit when a bar closes through
+// it. The comparison is direct (not a cross of the level series)
+// because the stop itself moves; the first close beyond the level is
+// the hit either way. A hard exit blocks re-entry until the next
+// trend change (see the blocked flag above).
+string exitReason = ""
+if barstate.isconfirmed and tDir != 0 and pendDir == 0 and not na(stopLevel)
+    if tDir == 1 and close < stopLevel
+        exitReason := "SL"
+    else if tDir == 1 and close > targetLevel
+        exitReason := "TP"
+    else if tDir == -1 and close > stopLevel
+        exitReason := "SL"
+    else if tDir == -1 and close < targetLevel
+        exitReason := "TP"
+    if exitReason != ""
+        if tDir == 1
+            strategy.close("Long", comment="House Risk " + exitReason, immediately=true)
+        if tDir == -1
+            strategy.close("Short", comment="House Risk " + exitReason, immediately=true)
+        tDir := 0
+        blocked := true
+        stopLevel := na
+        targetLevel := na
+        extremeClose := na

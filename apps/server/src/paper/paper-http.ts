@@ -9,13 +9,13 @@ import { err, ok, type Result } from 'super-result'
 
 import { verifyAccessToken } from '../auth/token.js'
 
-import { problemFromUnknown } from '../errors.js'
+import { problemFromUnknown } from '../http/errors.js'
 
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
-import { type ProblemDetails } from '../problem-details.js'
+import { type ProblemDetails } from '../http/problem-details.interface.js'
 
-import { type PaperHttpDependencies } from './paper-http-dependencies.js'
+import { type PaperHttpDependencies } from './paper-http-dependencies.interface.js'
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {

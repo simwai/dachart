@@ -10,13 +10,25 @@ import {
   type AuthRequest,
   type SaveScriptRequest,
 } from '@dachart/shared/api-types.js'
-import { type SaveDrawingsRequest } from '@dachart/shared/save-drawings-request.js'
-import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.js'
+import { type SaveDrawingsRequest } from '@dachart/shared/save-drawings-request.interface.js'
+import { type SaveLayoutRequest } from '@dachart/shared/save-layout-request.interface.js'
+import {
+  saveNamedParamSetRequestSchema,
+  type SaveNamedParamSetRequest,
+} from '@dachart/shared/save-named-param-set-request.js'
+import {
+  renameParamSetRequestSchema,
+  type RenameParamSetRequest,
+} from '@dachart/shared/rename-param-set-request.js'
+import {
+  saveParamRunRequestSchema,
+  type SaveParamRunRequest,
+} from '@dachart/shared/save-param-run-request.js'
 import { SYMBOL_ID_PATTERN, type CandleSource } from '@dachart/shared/candle-schemas.js'
 import { parseCandleSource } from '@dachart/shared/candle-helpers.js'
 import { MAX_PANES } from '@dachart/shared/layout.js'
-import { HttpProblem } from '../http-problem.js'
-import { type PageRequest } from '../workspace/page-request.js'
+import { HttpProblem } from '../http/http-problem.js'
+import { type PageRequest } from '../workspace/page-request.interface.js'
 import { MAX_SCRIPT_SOURCE_LENGTH } from '../workspace/script-service.js'
 
 export const MAX_BODY_BYTES = 16_384
@@ -27,6 +39,10 @@ export const MAX_SCRIPT_BODY_BYTES = MAX_SCRIPT_SOURCE_LENGTH + 65_536
 // per-route headroom pattern as the script route.
 export const MAX_LAYOUT_BODY_BYTES = MAX_PANES * MAX_SCRIPT_BODY_BYTES + 65_536
 export const MAX_DRAWINGS_BODY_BYTES = 512 * 1024
+// A parameter set carries one script's full input record plus its
+// origin label; the cap sits far above that payload and far below
+// anything that could starve the event loop while buffering.
+export const MAX_PARAM_SET_BODY_BYTES = 256 * 1024
 // A full package carries up to 5,000 trades and 20,000 equity points;
 // the cap sits well above that payload and well below anything that
 // could starve the event loop while buffering.
@@ -140,7 +156,15 @@ export function readCryptoSource(c: Context): Result<CandleSource, HttpProblem> 
   return ok(source)
 }
 
-const MAX_FUNDING_RANGE_MS = 5 * 365.25 * 86_400_000
+// The tester asks for the span of its own trades, and the oldest
+// Bybit perpetuals have been settling funding since 2020 — a span
+// cap below the full listed history makes the tester report real
+// Bybit funding as unavailable on exactly the long backtests it
+// exists for (Simon's report, 2027-01-02). Twelve years covers
+// every listed history with headroom; the fetch walk underneath
+// stays page-budgeted, so the cap is a sanity bound, not the cost
+// control.
+const MAX_FUNDING_RANGE_MS = 12 * 365.25 * 86_400_000
 
 export function readFundingRange(
   c: Context,
@@ -164,7 +188,7 @@ export function readFundingRange(
       new HttpProblem(
         400,
         'Invalid Range',
-        'untilMs must be after sinceMs, over a span of at most five years.',
+        'untilMs must be after sinceMs, over a span of at most twelve years.',
       ),
     )
   }
@@ -199,6 +223,52 @@ export function readSaveDrawingsRequest(body: unknown): Result<SaveDrawingsReque
   if (!parsed.success) {
     return err(
       new HttpProblem(400, 'Invalid Drawings', 'The drawings do not match the drawing contract.'),
+    )
+  }
+  return ok(parsed.data)
+}
+
+export function readSaveParamRunRequest(body: unknown): Result<SaveParamRunRequest, HttpProblem> {
+  const parsed = saveParamRunRequestSchema.safeParse(body)
+  if (!parsed.success) {
+    return err(
+      new HttpProblem(
+        400,
+        'Invalid Parameter Run',
+        'The run does not match the parameter-run contract.',
+      ),
+    )
+  }
+  return ok(parsed.data)
+}
+
+export function readSaveNamedParamSetRequest(
+  body: unknown,
+): Result<SaveNamedParamSetRequest, HttpProblem> {
+  const parsed = saveNamedParamSetRequestSchema.safeParse(body)
+  if (!parsed.success) {
+    return err(
+      new HttpProblem(
+        400,
+        'Invalid Parameter Set',
+        'The set does not match the parameter-set contract.',
+      ),
+    )
+  }
+  return ok(parsed.data)
+}
+
+export function readRenameParamSetRequest(
+  body: unknown,
+): Result<RenameParamSetRequest, HttpProblem> {
+  const parsed = renameParamSetRequestSchema.safeParse(body)
+  if (!parsed.success) {
+    return err(
+      new HttpProblem(
+        400,
+        'Invalid Set Name',
+        'Field name must be a string of 1 to 60 characters.',
+      ),
     )
   }
   return ok(parsed.data)

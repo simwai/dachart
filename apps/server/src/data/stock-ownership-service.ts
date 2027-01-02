@@ -9,12 +9,11 @@ import { inject, injectable } from 'tsyringe'
 import { NOW_MS, YAHOO_ADAPTER } from '../composition-tokens.js'
 import { ok, type Result } from 'super-result'
 
-import { type StockOwnershipData } from '@dachart/shared/stock-ownership-data.js'
-import { type StockOwnershipResponse } from '@dachart/shared/stock-ownership-response.js'
+import { type StockOwnershipResponse } from '@dachart/shared/stock-ownership-response.interface.js'
 
 import { summariseInsiderNet } from '@dachart/shared/stock-ownership.js'
 
-import { type StockOwnershipSource } from './stock-ownership-source.js'
+import { type StockOwnershipSource } from './stock-ownership-source.interface.js'
 
 const CACHE_TTL_MS = 15 * 60 * 1000
 

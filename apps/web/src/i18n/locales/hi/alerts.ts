@@ -1,0 +1,75 @@
+// hi messages for the alerts area. Keys are camelCase; the parity test
+// (tests/i18n.test.ts) requires every locale to carry identical keys.
+export default {
+  title: 'अलर्ट',
+  subtitle: 'सर्वर-साइड, बंद कैंडल पर जांचे जाते हैं',
+  closeTooltip: 'अलर्ट बंद करें',
+  guest: {
+    ariaLabel: 'अलर्ट के लिए खाता चाहिए',
+    heading: 'अलर्ट के लिए मुफ़्त खाता चाहिए',
+    body: 'अलर्ट सर्वर पर हर मिनट देखा जाता है और DaChart बंद होने पर भी आप तक पहुँचना चाहिए, इसलिए यह इस ब्राउज़र में नहीं रह सकता जैसे आपके चार्ट और लेआउट रहते हैं। मुफ़्त खाता वह जगह है जहाँ सर्वर उसे रखता है।',
+    scriptNote:
+      'इसमें स्क्रिप्ट अलर्ट भी शामिल हैं, जो आपकी अपनी सहेजी हुई Pine स्क्रिप्ट सर्वर पर चलाते हैं: वे भी केवल खाते के लिए हैं, कभी अतिथि सुविधा नहीं।',
+    createAccount: 'मुफ़्त खाता बनाएं',
+    logIn: 'लॉग इन करें',
+  },
+  create: {
+    ariaLabel: 'कीमत अलर्ट बनाएं',
+    heading: 'नया अलर्ट',
+    note: 'अलर्ट हर मिनट केवल बंद कैंडल के मुकाबले जांचे जाते हैं, और हर अलर्ट एक बार चलता है: ट्रिगर होने के बाद वह खुद बंद हो जाता है और ट्रिगर नीचे दर्ज हो जाता है।',
+    symbol: 'सिंबल',
+    timeframe: 'टाइमफ़्रेम',
+    condition: 'शर्त',
+    level: 'स्तर',
+    levelAriaLabel: 'कीमत स्तर',
+    submit: 'अलर्ट बनाएं',
+  },
+  condition: {
+    crossesAbove: 'ऊपर क्रॉस करता है',
+    crossesBelow: 'नीचे क्रॉस करता है',
+    crossesAboveInline: 'ऊपर क्रॉस करता है',
+    crossesBelowInline: 'नीचे क्रॉस करता है',
+  },
+  state: {
+    active: 'सक्रिय',
+    triggered: 'ट्रिगर हुआ',
+    paused: 'रुका हुआ',
+  },
+  list: {
+    ariaLabel: 'आपके कीमत अलर्ट',
+    heading: 'आपके अलर्ट',
+    refreshTooltip: 'अलर्ट रिफ़्रेश करें',
+    empty: 'अभी कोई अलर्ट नहीं है। ऊपर एक बनाएं और वह सर्वर पर देखा जाएगा, DaChart बंद होने पर भी।',
+    created: '{date} को बनाया गया',
+    triggered: '{date} को ट्रिगर हुआ',
+    noTriggers: 'अभी कोई ट्रिगर दर्ज नहीं है।',
+    triggeredAtPrefix: '{date} को ट्रिगर हुआ, समय',
+  },
+  actions: {
+    pause: 'रोकें',
+    resume: 'फिर शुरू करें',
+    deleteTooltip: 'अलर्ट हटाएं',
+    historyTooltip: 'ट्रिगर इतिहास',
+  },
+  script: {
+    createAriaLabel: 'स्क्रिप्ट अलर्ट बनाएं',
+    heading: 'स्क्रिप्ट अलर्ट',
+    note: 'सर्वर आपकी सहेजी हुई स्क्रिप्ट हर मिनट केवल बंद कैंडल पर चलाता है, और जब भी चुना हुआ alertcondition() सबसे ताज़ा बंद बार पर चलता है, एक ट्रिगर दर्ज करता है। स्क्रिप्ट अलर्ट चलने के बाद भी चलते रहते हैं, और एक समय में अधिकतम {max} सक्रिय हो सकते हैं।',
+    script: 'स्क्रिप्ट',
+    noScripts:
+      'अभी कोई स्क्रिप्ट सहेजी नहीं गई है। पहले Pine एडिटर में एक स्क्रिप्ट सहेजें; अलर्ट के लिए उसमें alertcondition() होना चाहिए।',
+    symbol: 'सिंबल',
+    timeframe: 'टाइमफ़्रेम',
+    condition: 'अलर्ट शर्त',
+    loadConditions: 'अलर्ट शर्तें लोड करें',
+    noConditions:
+      'यह स्क्रिप्ट कोई alertcondition() घोषित नहीं करती, इसलिए अलर्ट के लिए कोई सिग्नल नहीं है।',
+    submit: 'स्क्रिप्ट अलर्ट बनाएं',
+    listAriaLabel: 'आपके स्क्रिप्ट अलर्ट',
+    listHeading: 'आपके स्क्रिप्ट अलर्ट',
+    empty: 'अभी कोई स्क्रिप्ट अलर्ट नहीं है।',
+    activeCount: '{max} में से {active} सक्रिय',
+    lastTriggered: 'आखिरी ट्रिगर {date}',
+    triggerMeta: 'बार {date} · क्लोज़ {price}',
+  },
+}

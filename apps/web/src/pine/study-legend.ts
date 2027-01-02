@@ -1,8 +1,8 @@
 import type { PinePoint } from '@dachart/shared/pine.js'
-import { type PineRunResult } from '@dachart/shared/pine-run-result.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
+import { type PineRunResult } from '@dachart/shared/pine-run-result.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
 import { formatNumber } from '../i18n'
-import { type StudyLegendValue } from './study-legend-value'
+import { type StudyLegendValue } from './study-legend-value.interface'
 
 /**
  * The first hard error a run reported, as the legend shows it. A run

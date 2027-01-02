@@ -6,8 +6,8 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type PineErrorView } from '@dachart/shared/pine-error-view.js'
-import { type EditorTheme } from '../pine/editor-theme.js'
+import { type PineErrorView } from '@dachart/shared/pine-error-view.interface.js'
+import { type EditorTheme } from '../pine/editor-theme.interface.js'
 import { tokenizePine } from '../pine/pine-highlight'
 
 interface Props {

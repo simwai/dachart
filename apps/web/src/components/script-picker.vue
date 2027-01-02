@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { PhCaretDown, PhChartLine, PhCheck, PhCrosshair } from '@phosphor-icons/vue'
+import {
+  PhCaretDown,
+  PhChartLine,
+  PhCheck,
+  PhCrosshair,
+  PhInfo,
+  PhShieldCheck,
+  PhWarning,
+} from '@phosphor-icons/vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { FREE_PACK_SCRIPTS, SAMPLE_SCRIPTS } from '../pine/sample-scripts'
-import { type FreePackScript } from '../pine/free-pack-script.js'
+import { type FreePackScript } from '../pine/free-pack-script.interface.js'
+import { type PackRiskNote } from '../pine/pack-risk-note.type.js'
 import { scriptKindOf, type ScriptKind } from '../pine/script-kind'
 import { usePineStore } from '../stores/pine-store'
 
@@ -92,6 +101,29 @@ function packDetail(entry: FreePackScript): string {
     parts.push(`${t('pine.editor.recParameters')}: ${rec.parameters}`)
   }
   return parts.length > 0 ? parts.join(' · ') : t('pine.editor.noRecommendation')
+}
+
+// The risk line under a pack entry: what the entry does with risk,
+// stated on the row itself so nobody has to open the source to learn
+// that an indicator places no orders or that a strategy has no stop.
+function riskNoteText(note: PackRiskNote): string {
+  if (note === 'indicator') {
+    return t('pine.editor.riskNoteIndicator')
+  }
+  if (note === 'signal-indicator') {
+    return t('pine.editor.riskNoteSignalIndicator')
+  }
+  if (note === 'no-hard-risk') {
+    return t('pine.editor.riskNoteNoHardRisk')
+  }
+  if (note === 'example-risk') {
+    return t('pine.editor.riskNoteExampleRisk')
+  }
+  return t('pine.editor.riskNoteHouseRisk')
+}
+
+function riskNoteWarns(note: PackRiskNote): boolean {
+  return note === 'no-hard-risk' || note === 'example-risk'
 }
 </script>
 
@@ -230,6 +262,26 @@ function packDetail(entry: FreePackScript): string {
             </span>
           </span>
           <span class="script-picker-detail">{{ packDetail(packScript) }}</span>
+          <span
+            class="script-picker-risk"
+            :class="riskNoteWarns(packScript.riskNote) ? 'script-picker-risk--warn' : ''"
+            :data-testid="`script-picker-risk-${packScript.id}`"
+          >
+            <PhWarning
+              v-if="riskNoteWarns(packScript.riskNote)"
+              :size="13"
+              class="shrink-0"
+              aria-hidden="true"
+            />
+            <PhShieldCheck
+              v-else-if="packScript.riskNote === 'house-risk'"
+              :size="13"
+              class="shrink-0"
+              aria-hidden="true"
+            />
+            <PhInfo v-else :size="13" class="shrink-0" aria-hidden="true" />
+            <span>{{ riskNoteText(packScript.riskNote) }}</span>
+          </span>
         </button>
       </div>
     </template>
@@ -277,6 +329,21 @@ function packDetail(entry: FreePackScript): string {
   line-height: 1.4;
   color: var(--color-muted);
   white-space: normal;
+}
+
+.script-picker-risk {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  color: var(--color-muted);
+  white-space: normal;
+  text-align: left;
+}
+
+.script-picker-risk--warn {
+  color: var(--color-warning);
 }
 
 @media (max-width: 1100px) {

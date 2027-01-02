@@ -13,15 +13,15 @@ import {
   runKindSchema,
   type PushResultRequest,
 } from '@dachart/shared/results.js'
-import { type ResultDetailView } from '@dachart/shared/result-detail-view.js'
-import { type ResultSummaryView } from '@dachart/shared/result-summary-view.js'
+import { type ResultDetailView } from '@dachart/shared/result-detail-view.interface.js'
+import { type ResultSummaryView } from '@dachart/shared/result-summary-view.interface.js'
 import { epochSecondsNow, type Database } from '../db/client.js'
 import { ResultPackageEntity } from '../db/result-package-entity.js'
 import { SeriesPlotEntity } from '../db/series-plot-entity.js'
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 import { cutPage } from '../workspace/pagination.js'
-import { type Page } from '../workspace/page.js'
-import { type PageRequest } from '../workspace/page-request.js'
+import { type Page } from '../workspace/page.interface.js'
+import { type PageRequest } from '../workspace/page-request.interface.js'
 
 // The JSON columns are written only from schema-validated requests, so a
 // decode failure means the row was damaged outside the API; the parse

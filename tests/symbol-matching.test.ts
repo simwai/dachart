@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { type SymbolHit } from '../packages/shared/src/symbol-hit.js'
+import { type SymbolHit } from '../packages/shared/src/symbol-hit.interface.js'
 import {
   damerauLevenshtein,
   nameMatchTier,

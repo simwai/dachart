@@ -132,6 +132,8 @@ export const paperEventViewSchema = z.object({
     'replayed',
     'gap',
     'funding-uncovered',
+    'intent-rejected',
+    'reconciled',
     'error',
   ]),
   detail: z.record(z.string(), z.unknown()),

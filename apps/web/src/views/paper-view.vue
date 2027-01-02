@@ -19,6 +19,7 @@ import { FUNDING_SOURCES } from '@dachart/shared/candle-helpers.js'
 import { type CandleSource } from '@dachart/shared/candle-schemas.js'
 import { PAPER_TIMEFRAMES, type PaperInstanceView } from '@dachart/shared/paper.js'
 import AppButton from '../components/app-button.vue'
+import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
 import { formatDateTime, formatNumber } from '../i18n'
 import { useAuthStore } from '../stores/auth-store'
 import { usePaperStore } from '../stores/paper-store'
@@ -161,7 +162,9 @@ async function createInstance(): Promise<void> {
     },
   })
   if (created) {
+    trackAnalyticsEvent(ANALYTICS_EVENT.paperInstanceCreated)
     await paper.start(token, created.id)
+    trackAnalyticsEvent(ANALYTICS_EVENT.paperInstanceStarted)
   }
 }
 
@@ -173,19 +176,30 @@ function act(action: 'pause' | 'resume' | 'stop' | 'remove', instance: PaperInst
   if (action === 'stop' && !window.confirm(t('paper.card.stopConfirm'))) {
     return
   }
-  void paper[action](token, instance.id)
+  const lifecycleEvent = {
+    pause: ANALYTICS_EVENT.paperInstancePaused,
+    resume: ANALYTICS_EVENT.paperInstanceResumed,
+    stop: ANALYTICS_EVENT.paperInstanceStopped,
+    remove: ANALYTICS_EVENT.paperInstanceRemoved,
+  }[action]
+  void paper[action](token, instance.id).then(() => {
+    trackAnalyticsEvent(lifecycleEvent)
+  })
 }
 
 function startInstance(instance: PaperInstanceView): void {
   const token = auth.accessToken
   if (token) {
-    void paper.start(token, instance.id)
+    void paper.start(token, instance.id).then(() => {
+      trackAnalyticsEvent(ANALYTICS_EVENT.paperInstanceStarted)
+    })
   }
 }
 
 function openDetail(instance: PaperInstanceView): void {
   const token = auth.accessToken
   if (token) {
+    trackAnalyticsEvent(ANALYTICS_EVENT.paperDetailOpened)
     void paper.loadDetail(token, instance.id)
   }
 }

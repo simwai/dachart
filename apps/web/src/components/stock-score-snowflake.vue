@@ -2,13 +2,13 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type StockScoreResult } from '@dachart/shared/stock-score-result.js'
+import { type StockScoreResult } from '@dachart/shared/stock-score-result.interface.js'
 import {
   SNOWFLAKE_CENTER,
   snowflakeAxes,
   snowflakeGridPoints,
   snowflakePolygonPoints,
-} from '../stock-score'
+} from '../utils/stocks/stock-score'
 
 interface Props {
   score: StockScoreResult
@@ -146,21 +146,21 @@ const _ariaLabel = computed(() => {
 }
 
 .snowflake-shape {
-  fill: #a78bfa;
+  fill: var(--color-snowflake);
   fill-opacity: 0.3;
-  stroke: #a78bfa;
+  stroke: var(--color-snowflake);
   stroke-linejoin: round;
   stroke-width: 2;
 }
 
 .snowflake-spoke {
-  stroke: #a78bfa;
+  stroke: var(--color-snowflake);
   stroke-width: 2;
 }
 
 .snowflake-point {
   fill: var(--color-surface);
-  stroke: #a78bfa;
+  stroke: var(--color-snowflake);
   stroke-width: 2;
 }
 

@@ -1,4 +1,4 @@
-import type { Candle } from './candle.js'
+import type { Candle } from './candle.interface.js'
 
 export function toHeikinAshi(candles: readonly Candle[]): Candle[] {
   const result: Candle[] = []

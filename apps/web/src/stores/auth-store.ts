@@ -10,9 +10,9 @@ import {
   passwordResetAcceptedSchema,
   passwordResetConfirmedSchema,
 } from '@dachart/shared/api-types.js'
-import { type AuthResponse } from '@dachart/shared/auth-response.js'
-import { type UserView } from '@dachart/shared/user-view.js'
-import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+import { type AuthResponse } from '@dachart/shared/auth-response.interface.js'
+import { type UserView } from '@dachart/shared/user-view.interface.js'
+import { ANALYTICS_EVENT, setAnalyticsExcluded, trackAnalyticsEvent } from '../analytics'
 import { postJson, postNoContent, setUnauthorizedHandler } from '../api/http-client'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -54,6 +54,11 @@ export const useAuthStore = defineStore('auth', () => {
     _accessToken.value = session.accessToken
     _user.value = session.user
     _authScreenRequested.value = false
+    // The operator's own usage stays out of the analytics: his admin
+    // flag is what marks the session as his, and the exclusion
+    // persists on the device so his guest-mode testing after a
+    // sign-out stays uncounted too (see analytics.ts).
+    setAnalyticsExcluded(session.user.isAdmin)
   }
 
   function _clearSession(): void {

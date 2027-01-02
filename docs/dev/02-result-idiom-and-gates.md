@@ -25,12 +25,12 @@ review comment.
 - `throw` survives only where it is not an error flow. The complete
   allowlist, with the reason each entry carries in the gate:
 
-| File                                     | Reason (as recorded in the gate)                                                                                                                                                              |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/server/src/config.ts`              | Startup configuration: an invalid environment is unrecoverable at boot, so the process refuses to start.                                                                                      |
-| `apps/server/src/paper/paper-config.ts`  | Startup configuration of the paper service: the same boot rule as the main config.                                                                                                            |
-| `apps/server/src/api/register-routes.ts` | Boot-time invariant: a duplicate route definition is a programmer error detected once while the app is composed, never a request outcome.                                                     |
-| `apps/web/src/pine/pine-debugger.ts`     | HaltSignal is the debugger's internal control-flow signal: raised by its own instrumentation hook and caught by its own run loop in the same module; it never crosses a boundary as an error. |
+| File                                              | Reason (as recorded in the gate)                                                                                                                                                              |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/server/src/config.ts`                       | Startup configuration: an invalid environment is unrecoverable at boot, so the process refuses to start.                                                                                      |
+| `apps/server/src/paper/paper-config.interface.ts` | Startup configuration of the paper service: the same boot rule as the main config.                                                                                                            |
+| `apps/server/src/api/register-routes.ts`          | Boot-time invariant: a duplicate route definition is a programmer error detected once while the app is composed, never a request outcome.                                                     |
+| `apps/web/src/pine/pine-debugger.ts`              | HaltSignal is the debugger's internal control-flow signal: raised by its own instrumentation hook and caught by its own run loop in the same module; it never crosses a boundary as an error. |
 
 A new exception is argued in the gate, in the open, by adding an
 entry with its reason. Slipping one in is not possible: the gate

@@ -16,20 +16,22 @@ import ccxt from 'ccxt'
 
 import type { Result } from 'super-result'
 
-import { type SymbolHit } from '@dachart/shared/symbol-hit.js'
+import { logger } from '../logger.js'
+
+import { type SymbolHit } from '@dachart/shared/symbol-hit.interface.js'
 
 import type { CandleSource } from '@dachart/shared/candle-schemas.js'
 
 import { CcxtAdapter, ccxtProConstructor, loadCcxtCatalogue } from './ccxt-adapter.js'
-import { type CcxtCatalogue } from './ccxt-catalogue.js'
+import { type CcxtCatalogue } from './ccxt-catalogue.interface.js'
 
 import { rankSymbolHits } from './symbol-matching.js'
 
-import { type CcxtExchangeRegistryConfig } from './ccxt-exchange-registry-config.js'
+import { type CcxtExchangeRegistryConfig } from './ccxt-exchange-registry-config.interface.js'
 
-import { type ExchangeCatalogueGroup } from './exchange-catalogue-group.js'
+import { type ExchangeCatalogueGroup } from './exchange-catalogue-group.interface.js'
 
-import { type ExchangeCatalogueStats } from './exchange-catalogue-stats.js'
+import { type ExchangeCatalogueStats } from './exchange-catalogue-stats.interface.js'
 
 // Warm-up and search order for the venues users ask for first; every
 // other exchange follows in CCXT's own enumeration order.
@@ -223,9 +225,9 @@ export class CcxtExchangeRegistry {
     })
     await Promise.all(workers)
     const stats = this.stats()
-    process.stderr.write(
+    logger.info(
       `dachart exchange catalogues: ${stats.loadedCatalogues}/${stats.knownExchanges} loaded, ` +
-        `${stats.catalogueHits} symbols, ${stats.failedCatalogues} failed\n`,
+        `${stats.catalogueHits} symbols, ${stats.failedCatalogues} failed`,
     )
   }
 
@@ -233,9 +235,7 @@ export class CcxtExchangeRegistry {
     const result = await this._loadCatalogue(exchangeId)
     if (!result.ok) {
       this._failed.add(exchangeId)
-      process.stderr.write(
-        `dachart exchange catalogue failed for ${exchangeId}: ${result.error.message}\n`,
-      )
+      logger.error(`dachart exchange catalogue failed for ${exchangeId}: ${result.error.message}`)
       return
     }
     this._failed.delete(exchangeId)

@@ -4,7 +4,7 @@ import {
   editorTargetSnapshot,
   shouldRerunForTargetChange,
 } from '../apps/web/src/pine/editor-rerun.js'
-import { type EditorTargetSnapshot } from '../apps/web/src/pine/editor-target-snapshot.js'
+import { type EditorTargetSnapshot } from '../apps/web/src/pine/editor-target-snapshot.interface.js'
 
 const ETH = { source: 'bybit', symbolId: 'ETHUSDT', timeframe: '1m' }
 const AAPL = { source: 'yahoo', symbolId: 'AAPL', timeframe: '1d' }

@@ -58,6 +58,40 @@ export async function runPaneStudies(
   }
 }
 
+/**
+ * Run ONE instance of a pane — the optimiser's live preview: a
+ * trial applies to the affected instance only, and re-running
+ * the pane's other studies for every trial would tax the chart
+ * for a preview they are not part of. The pane handed in is the
+ * caller's transient copy carrying the trial's inputs; this pass
+ * writes nothing to the layout beyond the placement learning a
+ * normal pass does, so a preview never persists — persistence
+ * is the apply path's job, on finish or cancel.
+ */
+export async function runSinglePaneStudy(
+  index: number,
+  pane: PaneState,
+  instanceId: string,
+  token: string | undefined,
+  cutoffMs?: number,
+): Promise<void> {
+  const pine = usePineStore()
+  const generation = nextGeneration(index)
+  const study = studiesOfPane(pane).find((entry) => entry.id === instanceId)
+  if (study === undefined) {
+    return
+  }
+  if (inFlightPanes.has(index)) {
+    pine.terminateWorker()
+  }
+  inFlightPanes.add(index)
+  try {
+    await runPass(index, pane, token, cutoffMs, generation, [study])
+  } finally {
+    inFlightPanes.delete(index)
+  }
+}
+
 async function runPass(
   index: number,
   pane: PaneState,

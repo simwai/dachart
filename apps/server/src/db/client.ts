@@ -16,6 +16,7 @@ import { PriceAlertEntity } from './price-alert-entity.js'
 import { RefreshSessionEntity } from './refresh-session-entity.js'
 import { ResultPackageEntity } from './result-package-entity.js'
 import { RoadmapVoteEntity } from './roadmap-vote-entity.js'
+import { DataSourceCredentialEntity } from './data-source-credential-entity.js'
 import { ScriptEntity } from './script-entity.js'
 import { ScriptAlertEntity } from './script-alert-entity.js'
 import { ScriptAlertTriggerEntity } from './script-alert-trigger-entity.js'
@@ -24,6 +25,13 @@ import { SeriesPlotEntity } from './series-plot-entity.js'
 import { ShareSnapshotEntity } from './share-snapshot-entity.js'
 import { UserEntity } from './user-entity.js'
 import { WatchlistItemEntity } from './watchlist-item-entity.js'
+import { CommunityReportEntity } from './community-report-entity.js'
+import { PublicationCommentEntity } from './publication-comment-entity.js'
+import { PublicationEntity } from './publication-entity.js'
+import { PublicationVersionEntity } from './publication-version-entity.js'
+import { ScriptBoostEntity } from './script-boost-entity.js'
+import { SymbolFollowEntity } from './symbol-follow-entity.js'
+import { ParamSetEntity } from './param-set-entity.js'
 import { InitialSchema1797984000000 } from './migrations/1797984000000-InitialSchema.js'
 import { RefreshSession1798070400000 } from './migrations/1798070400000-RefreshSession.js'
 import { McpIntegration1798156800000 } from './migrations/1798156800000-McpIntegration.js'
@@ -34,6 +42,11 @@ import { LayoutShares1798502400000 } from './migrations/1798502400000-LayoutShar
 import { AuthFeedback1798588800000 } from './migrations/1798588800000-AuthFeedback.js'
 import { ScriptAlerts1798675200000 } from './migrations/1798675200000-ScriptAlerts.js'
 import { RoadmapVotes1798761600000 } from './migrations/1798761600000-RoadmapVotes.js'
+import { ScriptKind1798848000000 } from './migrations/1798848000000-ScriptKind.js'
+import { DataSourceCredentials1798934400000 } from './migrations/1798934400000-DataSourceCredentials.js'
+import { Community1799020800000 } from './migrations/1799020800000-Community.js'
+import { PublicationViews1799107200000 } from './migrations/1799107200000-PublicationViews.js'
+import { ParamSets1799193600000 } from './migrations/1799193600000-ParamSets.js'
 
 export type Database = DataSource
 
@@ -63,6 +76,14 @@ const ENTITIES = [
   PasswordResetTokenEntity,
   FeedbackEntity,
   RoadmapVoteEntity,
+  DataSourceCredentialEntity,
+  PublicationEntity,
+  PublicationVersionEntity,
+  ScriptBoostEntity,
+  PublicationCommentEntity,
+  CommunityReportEntity,
+  SymbolFollowEntity,
+  ParamSetEntity,
 ]
 
 const MIGRATIONS = [
@@ -76,6 +97,11 @@ const MIGRATIONS = [
   AuthFeedback1798588800000,
   ScriptAlerts1798675200000,
   RoadmapVotes1798761600000,
+  ScriptKind1798848000000,
+  DataSourceCredentials1798934400000,
+  Community1799020800000,
+  PublicationViews1799107200000,
+  ParamSets1799193600000,
 ]
 
 export function createDatabase(dbUrl: string): Database {

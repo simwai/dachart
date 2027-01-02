@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 import { createApiContainer, resolveApiDependencies } from '../apps/server/src/composition-root.js'
 import { createDatabase, migrateDatabase } from '../apps/server/src/db/client.js'
-import type { ServerConfig } from '../apps/server/src/server-config.js'
+import type { ServerConfig } from '../apps/server/src/server-config.interface.js'
 import { AuthService } from '../apps/server/src/auth/auth-service.js'
 import { PasswordResetService } from '../apps/server/src/auth/password-reset-service.js'
 import { CandleStore } from '../apps/server/src/data/candle-store.js'

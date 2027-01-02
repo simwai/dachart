@@ -3,9 +3,9 @@ import { from } from 'super-result'
 import { computed, ref } from 'vue'
 import { z } from 'zod'
 
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.js'
-import { type PineDebugResult } from '@dachart/shared/pine-debug-result.js'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineDebugHaltView } from '@dachart/shared/pine-debug-halt-view.interface.js'
+import { type PineDebugResult } from '@dachart/shared/pine-debug-result.interface.js'
 
 export type PineDebugStatus = 'idle' | 'running' | 'halted' | 'done' | 'failed'
 

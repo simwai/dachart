@@ -2,15 +2,24 @@
 // The Indicators modal: TradingView's "Indicators, metrics, and
 // strategies" dialog, carrying the content DaChart actually has —
 // the user's own scripts (the personal section), the built-in
-// technicals, and the free pack. There is no community catalogue, no
-// favorites store and no popularity data behind it, so the dialog
-// shows none of those; a category with no scripts never appears.
+// technicals, the free pack, and the community library (publications
+// with their real authors and boost counts, loaded from the community
+// API when the dialog opens). There is no favorites store behind it,
+// so the dialog shows none; a category with no scripts never appears.
 // Picking a row adds the script to this pane at once (guests
 // included — TradingView's signup wall on add is their gate, not a
 // pattern to copy), and the dialog stays open so several scripts can
 // be added in one visit.
 
-import { PhFileText, PhMagnifyingGlass, PhSparkle, PhX } from '@phosphor-icons/vue'
+import {
+  PhFileText,
+  PhInfo,
+  PhMagnifyingGlass,
+  PhShieldCheck,
+  PhSparkle,
+  PhWarning,
+  PhX,
+} from '@phosphor-icons/vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -22,8 +31,12 @@ import {
   filterScriptCatalogue,
   type ScriptCatalogueCategory,
 } from '../pine/script-catalogue'
-import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.js'
-import { type ScriptCatalogueGroup } from '../pine/script-catalogue-group.js'
+import { type PackRiskNote } from '../pine/pack-risk-note.type.js'
+import { type ScriptCatalogueEntry } from '../pine/script-catalogue-entry.interface.js'
+import { type ScriptCatalogueGroup } from '../pine/script-catalogue-group.interface.js'
+import { type PublicationSummaryView } from '@dachart/shared/publication-summary-view.interface.js'
+import { communityClient, libraryHref } from '../api/community-client'
+import { useAuthStore } from '../stores/auth-store'
 import { useLayoutStore } from '../stores/layout-store'
 import { usePineStore } from '../stores/pine-store'
 import AppButton from './app-button.vue'
@@ -42,6 +55,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const layout = useLayoutStore()
 const pine = usePineStore()
+const auth = useAuthStore()
 
 const _query = ref('')
 const _category = ref<ScriptCatalogueCategory | undefined>(undefined)
@@ -49,7 +63,8 @@ const _addingKey = ref<string | undefined>(undefined)
 const _error = ref<string | undefined>(undefined)
 const _searchInput = ref<HTMLInputElement | undefined>(undefined)
 
-const _entries = computed(() => buildScriptCatalogue(pine.scripts))
+const _community = ref<readonly PublicationSummaryView[]>([])
+const _entries = computed(() => buildScriptCatalogue(pine.scripts, _community.value))
 const _groups = computed(() => catalogueGroups(_entries.value))
 const _searching = computed(() => _query.value.trim() !== '')
 
@@ -124,6 +139,9 @@ function groupHeading(category: ScriptCatalogueCategory): string {
   if (category === 'builtin') {
     return t('chart.indicatorsModal.groupBuiltIn')
   }
+  if (category === 'community') {
+    return t('chart.indicatorsModal.groupCommunity')
+  }
   return t('chart.indicatorsModal.groupFreePack')
 }
 
@@ -133,6 +151,9 @@ function categoryLabel(category: ScriptCatalogueCategory): string {
   }
   if (category === 'builtin') {
     return t('chart.indicatorsModal.categoryTechnicals')
+  }
+  if (category === 'community') {
+    return t('chart.indicatorsModal.categoryCommunity')
   }
   return t('chart.indicatorsModal.categoryFreePackAll')
 }
@@ -158,15 +179,54 @@ function packDetail(entry: ScriptCatalogueEntry): string {
   return parts.length > 0 ? parts.join(' · ') : t('pine.editor.noRecommendation')
 }
 
+// The risk line under a pack entry, same rule as the editor's picker:
+// what the entry does with risk, stated on the row itself.
+function riskNoteText(note: PackRiskNote): string {
+  if (note === 'indicator') {
+    return t('pine.editor.riskNoteIndicator')
+  }
+  if (note === 'signal-indicator') {
+    return t('pine.editor.riskNoteSignalIndicator')
+  }
+  if (note === 'no-hard-risk') {
+    return t('pine.editor.riskNoteNoHardRisk')
+  }
+  if (note === 'example-risk') {
+    return t('pine.editor.riskNoteExampleRisk')
+  }
+  return t('pine.editor.riskNoteHouseRisk')
+}
+
+function riskNoteWarns(note: PackRiskNote): boolean {
+  return note === 'no-hard-risk' || note === 'example-risk'
+}
+
+async function communitySource(entry: ScriptCatalogueEntry): Promise<string | undefined> {
+  if (entry.publicationId === undefined) {
+    return entry.source
+  }
+  const result = await communityClient.detail(auth.accessToken ?? undefined, entry.publicationId)
+  if (!result.ok) {
+    _error.value = result.error.message
+    return undefined
+  }
+  return result.value.source
+}
+
 async function onAdd(entry: ScriptCatalogueEntry): Promise<void> {
   if (_addingKey.value !== undefined) {
     return
   }
   _addingKey.value = entry.key
   _error.value = undefined
+  const source = await communitySource(entry)
+  if (source === undefined) {
+    _addingKey.value = undefined
+    return
+  }
   const outcome = await applyScriptToPane(props.paneIndex, {
     name: entry.name,
-    source: entry.source,
+    source,
     ...(entry.scriptId !== undefined ? { scriptId: entry.scriptId } : {}),
   })
   _addingKey.value = undefined
@@ -177,13 +237,25 @@ async function onAdd(entry: ScriptCatalogueEntry): Promise<void> {
   }
 }
 
-// The row's read-more action: the script opens in the Pine editor,
-// where its source is the full description DaChart can honestly show.
-function onOpenInEditor(entry: ScriptCatalogueEntry): void {
+// The row's read-more action. A community entry's full record is
+// its publication page — description, author, source and discussion
+// live there, not in the editor — so it navigates to the page. Every
+// other entry (own scripts, built-ins, the free pack) opens in the
+// Pine editor, where its source is the full description DaChart can
+// honestly show.
+async function onOpenEntry(entry: ScriptCatalogueEntry): Promise<void> {
+  if (entry.publicationId !== undefined) {
+    window.location.href = libraryHref(`/script/${entry.publicationId}`)
+    return
+  }
   if (entry.scriptId !== undefined) {
     pine.selectScript(entry.scriptId)
   } else {
-    pine.newDraft(entry.source, entry.name)
+    const source = await communitySource(entry)
+    if (source === undefined) {
+      return
+    }
+    pine.newDraft(source, entry.name)
   }
   emit('openEditor')
   emit('close')
@@ -206,7 +278,33 @@ function onKeydown(event: KeyboardEvent): void {
 onMounted(() => {
   window.addEventListener('keydown', onKeydown)
   _searchInput.value?.focus()
+  void loadCommunity()
 })
+
+// The community section: the picks shelf first, then the most
+// boosted publications, deduplicated — the modal is a picker, so it
+// leads with what other readers already found worth boosting.
+async function loadCommunity(): Promise<void> {
+  const token = auth.accessToken ?? undefined
+  const [picksResult, feedResult] = await Promise.all([
+    communityClient.picks(token),
+    communityClient.feed(token, { sort: 'top', limit: 50 }),
+  ])
+  const merged = new Map<string, PublicationSummaryView>()
+  if (picksResult.ok) {
+    for (const publication of picksResult.value) {
+      merged.set(publication.id, publication)
+    }
+  }
+  if (feedResult.ok) {
+    for (const publication of feedResult.value.data) {
+      if (!merged.has(publication.id)) {
+        merged.set(publication.id, publication)
+      }
+    }
+  }
+  _community.value = [...merged.values()]
+}
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
@@ -349,18 +447,50 @@ onBeforeUnmount(() => {
                   </span>
                   <span v-if="entry.author" class="block truncate text-caption text-muted">
                     {{ entry.author }}
+                    <template v-if="entry.boosts !== undefined">
+                      · {{ entry.boosts }} {{ t('community.boosts') }}
+                    </template>
                   </span>
                   <span v-if="entry.recommendation" class="block truncate text-caption text-muted">
                     {{ packDetail(entry) }}
+                  </span>
+                  <span
+                    v-if="entry.riskNote"
+                    class="flex items-start gap-1.5 text-caption"
+                    :class="riskNoteWarns(entry.riskNote) ? 'text-warning' : 'text-muted'"
+                    :data-testid="`indicators-modal-risk-${entry.key}`"
+                  >
+                    <PhWarning
+                      v-if="riskNoteWarns(entry.riskNote)"
+                      :size="13"
+                      class="mt-0.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <PhShieldCheck
+                      v-else-if="entry.riskNote === 'house-risk'"
+                      :size="13"
+                      class="mt-0.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <PhInfo v-else :size="13" class="mt-0.5 shrink-0" aria-hidden="true" />
+                    <span>{{ riskNoteText(entry.riskNote) }}</span>
                   </span>
                 </button>
                 <button
                   type="button"
                   class="shrink-0 rounded p-1.5 text-muted hover:bg-surface hover:text-fg"
-                  :title="t('chart.indicatorsModal.openInEditor')"
-                  :aria-label="t('chart.indicatorsModal.openInEditor')"
+                  :title="
+                    entry.publicationId !== undefined
+                      ? t('community.openScript')
+                      : t('chart.indicatorsModal.openInEditor')
+                  "
+                  :aria-label="
+                    entry.publicationId !== undefined
+                      ? t('community.openScript')
+                      : t('chart.indicatorsModal.openInEditor')
+                  "
                   :data-testid="`indicators-modal-open-editor-${entry.key}`"
-                  @click="onOpenInEditor(entry)"
+                  @click="onOpenEntry(entry)"
                 >
                   <PhFileText :size="16" aria-hidden="true" />
                 </button>

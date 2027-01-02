@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { activeIndexAfterRemove } from '../apps/web/src/ticker-row.js'
+import { activeIndexAfterRemove } from '../apps/web/src/utils/market/ticker-row.js'
 
 describe('activeIndexAfterRemove', () => {
   it('shifts the active index down when an earlier chip is removed', () => {

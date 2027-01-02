@@ -4,9 +4,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { ok, type Result } from 'super-result'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { type SymbolHit } from '../packages/shared/src/symbol-hit.js'
+import { type SymbolHit } from '../packages/shared/src/symbol-hit.interface.js'
 import { timeframeMs } from '../packages/shared/src/candle-helpers.js'
-import { type Candle } from '../packages/shared/src/candle.js'
+import { type Candle } from '../packages/shared/src/candle.interface.js'
 import { type CandleSource } from '../packages/shared/src/candle-schemas.js'
 import type { PaneState } from '../packages/shared/src/layout.js'
 import { createApiServer } from '../apps/server/src/api/http-server.js'
@@ -16,7 +16,7 @@ import { BybitAdapter } from '../apps/server/src/data/bybit-adapter.js'
 import { CandleStore } from '../apps/server/src/data/candle-store.js'
 import { FundingStore } from '../apps/server/src/data/funding-store.js'
 import { LiveStream } from '../apps/server/src/data/live-stream.js'
-import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.js'
+import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.interface.js'
 import { ScriptAlertRunner } from '../apps/server/src/data/script-alert-runner.js'
 import { StockFundamentalsService } from '../apps/server/src/data/stock-fundamentals-service.js'
 import { StockOwnershipService } from '../apps/server/src/data/stock-ownership-service.js'
@@ -34,6 +34,8 @@ import { AlertService } from '../apps/server/src/workspace/alert-service.js'
 import { DrawingService } from '../apps/server/src/workspace/drawing-service.js'
 import { FeedbackService } from '../apps/server/src/workspace/feedback-service.js'
 import { RoadmapService } from '../apps/server/src/workspace/roadmap-service.js'
+import { DataSourceRegistry } from '../apps/server/src/data/data-source-registry.js'
+import { DataSourceConnectionService } from '../apps/server/src/workspace/data-source-connection-service.js'
 import { LayoutService } from '../apps/server/src/workspace/layout-service.js'
 import { ScriptAlertService } from '../apps/server/src/workspace/script-alert-service.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'
@@ -295,6 +297,11 @@ describe('candles endpoint end parameter', () => {
       passwordResetService: new PasswordResetService(db, authService, new LogMailer()),
       feedbackService: new FeedbackService(db),
       roadmapService: new RoadmapService(db),
+      dataSourceConnectionService: new DataSourceConnectionService(
+        db,
+        new DataSourceRegistry(),
+        'test-secret',
+      ),
       stockFundamentalsService: new StockFundamentalsService(new YahooAdapter()),
       stockScoreService: new StockScoreService(new YahooAdapter()),
       stockOwnershipService: new StockOwnershipService(new YahooAdapter()),

@@ -5,11 +5,11 @@ import {
   type SymbolRef,
 } from './candle-schemas.js'
 
-import { type Candle } from './candle.js'
+import { type Candle } from './candle.interface.js'
 
-import { type SanityReport } from './sanity-report.js'
+import { type SanityReport } from './sanity-report.interface.js'
 
-import { type TimeframeMenuEntry } from './timeframe-menu-entry.js'
+import { type TimeframeMenuEntry } from './timeframe-menu-entry.interface.js'
 
 // Yahoo is the only non-crypto source: every other source serves the
 // crypto timeframes and routes through the crypto candle endpoint.
@@ -43,6 +43,7 @@ export const FUNDING_SOURCES: readonly CandleSource[] = [
 const SOURCE_DISPLAY_NAMES: Readonly<Partial<Record<CandleSource, string>>> = {
   bybit: 'Bybit',
   yahoo: 'Yahoo',
+  oanda: 'OANDA',
   binance: 'Binance',
   bitget: 'Bitget',
   gate: 'Gate.io',
@@ -84,6 +85,7 @@ const SOURCE_DISPLAY_NAMES: Readonly<Partial<Record<CandleSource, string>>> = {
   mercado: 'Mercado Bitcoin',
   cex: 'CEX.IO',
   bitbns: 'Bitbns',
+  databento: 'Databento',
 }
 
 export function sourceDisplayName(source: CandleSource): string {

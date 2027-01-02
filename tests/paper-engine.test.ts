@@ -6,11 +6,11 @@ import { err, ok, type Result } from 'super-result'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { FundingRatePoint } from '../packages/shared/src/api-types.js'
-import type { Candle } from '../packages/shared/src/candle.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import { computeFundingReport } from '../packages/shared/src/funding.js'
 import { PINE_PROTOCOL_VERSION, toPineTimeframe } from '../packages/shared/src/pine.js'
 import { runPineScript } from '../packages/shared/src/pine-runner.js'
-import { HttpProblem } from '../apps/server/src/http-problem.js'
+import { HttpProblem } from '../apps/server/src/http/http-problem.js'
 import { nextCloseDelayMs, PaperEvaluator } from '../apps/server/src/paper/paper-evaluator.js'
 import { PaperInstanceEntity } from '../apps/server/src/paper/paper-instance-entity.js'
 import {

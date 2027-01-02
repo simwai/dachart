@@ -1,5 +1,5 @@
-import type { Candle } from './candle.js'
-import { type ClosedPair } from './closed-pair.js'
+import type { Candle } from './candle.interface.js'
+import { type ClosedPair } from './closed-pair.interface.js'
 
 export type AlertCondition = 'crosses_above' | 'crosses_below'
 

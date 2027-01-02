@@ -3,9 +3,9 @@ import { PhCaretDown, PhCaretUp, PhEraser, PhTerminalWindow } from '@phosphor-ic
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type PineConsoleEntry } from '../pine/pine-console-entry.js'
-import { type PineConsoleModel } from '../pine/pine-console-model.js'
-import { formatIsoMinute } from '../time-format'
+import { type PineConsoleEntry } from '../pine/pine-console-entry.interface.js'
+import { type PineConsoleModel } from '../pine/pine-console-model.interface.js'
+import { formatIsoMinute } from '../utils/format/time-format'
 
 interface Props {
   model: PineConsoleModel
@@ -199,10 +199,11 @@ function levelClass(entry: PineConsoleEntry): string {
 </template>
 
 <style scoped>
-/* Catppuccin Mocha yellow: the palette carries no warning token, and
-   amber is the one console colour beside the danger token -- errors
-   red, warnings amber, everything else in the normal text colours. */
+/* Amber is the one console colour beside the danger token -- errors
+   red, warnings amber, everything else in the normal text colours.
+   The warning token carries the theme split (Mocha yellow on dark,
+   a darkened amber on light), so the rule just names the token. */
 .console-warning {
-  color: #f9e2af;
+  color: var(--color-warning);
 }
 </style>

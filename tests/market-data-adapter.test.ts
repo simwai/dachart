@@ -1,14 +1,14 @@
 import { err, ok, type Result } from 'super-result'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type SymbolHit } from '../packages/shared/src/symbol-hit.js'
-import type { Candle } from '../packages/shared/src/candle.js'
+import { type SymbolHit } from '../packages/shared/src/symbol-hit.interface.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import type { CandleSource } from '../packages/shared/src/candle-schemas.js'
 import { createDatabase, migrateDatabase, type Database } from '../apps/server/src/db/client.js'
 import { CandleStore } from '../apps/server/src/data/candle-store.js'
 import { FundingStore } from '../apps/server/src/data/funding-store.js'
-import { type FundingDataSource } from '../apps/server/src/data/funding-data-source.js'
-import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.js'
+import { type FundingDataSource } from '../apps/server/src/data/funding-data-source.interface.js'
+import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.interface.js'
 import { SymbolSearchService } from '../apps/server/src/data/symbol-search-service.js'
 import { YahooAdapter } from '../apps/server/src/data/yahoo-adapter.js'
 
@@ -271,6 +271,108 @@ describe('YahooAdapter against the MarketDataAdapter contract', () => {
     if (result.ok) {
       expect(result.value).toEqual([{ symbolId: 'AAPL', source: 'yahoo', label: 'Apple Inc.' }])
     }
+  })
+
+  it('surfaces a FUTURE search hit with its continuous label, not the front contract month', async () => {
+    const adapter = new YahooAdapter()
+    yahooStub.searchPayload = {
+      quotes: [
+        {
+          symbol: 'ES=F',
+          quoteType: 'FUTURE',
+          longname: '',
+          shortname: 'E-Mini S&P 500 Mar 27',
+        },
+      ],
+    }
+
+    const result = await adapter.searchSymbols('ES=F', 6)
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value).toEqual([
+        { symbolId: 'ES=F', source: 'yahoo', label: 'S&P 500 E-mini Futures (continuous)' },
+      ])
+    }
+  })
+
+  it('labels an unmapped future from its Yahoo name with the contract month stripped', async () => {
+    const adapter = new YahooAdapter()
+    yahooStub.searchPayload = {
+      quotes: [{ symbol: 'ZC=F', quoteType: 'FUTURE', longname: '', shortname: 'Corn Mar 27' }],
+    }
+
+    const result = await adapter.searchSymbols('ZC=F', 6)
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value).toEqual([
+        { symbolId: 'ZC=F', source: 'yahoo', label: 'Corn Futures (continuous)' },
+      ])
+    }
+  })
+
+  it('keeps ETF hits on the plain name label (regression)', async () => {
+    const adapter = new YahooAdapter()
+    yahooStub.searchPayload = {
+      quotes: [
+        {
+          symbol: 'SPY',
+          quoteType: 'ETF',
+          longname: 'State Street SPDR S&P 500 ETF Trust',
+          shortname: 'SPDR S&P 500 ETF Trust',
+        },
+      ],
+    }
+
+    const result = await adapter.searchSymbols('SPY', 6)
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value).toEqual([
+        { symbolId: 'SPY', source: 'yahoo', label: 'State Street SPDR S&P 500 ETF Trust' },
+      ])
+    }
+  })
+
+  it('maps chart quotes for a futures symbol onto candles under its own id', async () => {
+    const adapter = new YahooAdapter()
+    yahooStub.chartPayload = { quotes: [chartQuote(1, 7357), chartQuote(2, 7360)] }
+
+    const result = await adapter.fetchCandles('ES=F', '1d')
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value).toHaveLength(2)
+      expect(result.value[0]).toMatchObject({
+        symbolId: 'ES=F',
+        timeframe: '1d',
+        source: 'yahoo',
+        close: 7357,
+      })
+    }
+  })
+
+  it('refuses 1m and 3m for a futures symbol without calling Yahoo, but serves 5m', async () => {
+    const adapter = new YahooAdapter()
+    yahooStub.chartPayload = { quotes: [chartQuote(1, 7357)] }
+    yahooStub.chartCalls = 0
+
+    const oneMinute = await adapter.fetchCandles('ES=F', '1m')
+    const threeMinute = await adapter.fetchCandles('ES=F', '3m')
+    const backfill = await adapter.fetchCandlesBefore('ES=F', '1m', Date.UTC(2026, 0, 3), 10)
+
+    expect(oneMinute.ok).toBe(false)
+    expect(threeMinute.ok).toBe(false)
+    expect(backfill.ok).toBe(false)
+    if (!oneMinute.ok) {
+      expect(oneMinute.error.message).toContain('ES=F')
+    }
+    expect(yahooStub.chartCalls).toBe(0)
+
+    const fiveMinute = await adapter.fetchCandles('ES=F', '5m')
+    expect(fiveMinute.ok).toBe(true)
+    expect(yahooStub.chartCalls).toBe(1)
   })
 })
 

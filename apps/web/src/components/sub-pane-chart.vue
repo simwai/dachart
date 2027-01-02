@@ -4,6 +4,7 @@ import {
   PhArrowUp,
   PhEye,
   PhEyeSlash,
+  PhSignOut,
   PhSlidersHorizontal,
   PhTag,
   PhWarning,
@@ -13,12 +14,18 @@ import { createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
-import { CHART_FONT_FAMILY, CHART_FONT_SIZE_PX, CHART_THEME } from '../chart-theme'
-import { LegendGestureTracker } from '../legend-gesture'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
+import { useSettingsStore } from '../stores/settings-store'
+import {
+  applyChartTheme,
+  CHART_FONT_FAMILY,
+  CHART_FONT_SIZE_PX,
+  chartThemeFor,
+} from '../utils/chart/chart-theme'
+import { LegendGestureTracker } from '../utils/chart/legend-gesture'
 import { AxisChipsPrimitive } from '../pine/axis-chips-primitive.js'
-import { type AxisChipsStore } from '../pine/axis-chips-store.js'
+import { type AxisChipsStore } from '../pine/axis-chips-store.interface.js'
 import { PlotSeriesManager } from '../pine/plot-series-manager.js'
 import { legendRightOffsetPx, stackMovesRightOffsetPx } from '../pine/legend-layout'
 import {
@@ -27,12 +34,12 @@ import {
   readVisibleTimeRange,
 } from '../pine/pane-range'
 import { SettledPaneRange } from '../pine/settled-pane-range.js'
-import { type VisibleTimeRange } from '../pine/visible-time-range.js'
+import { type VisibleTimeRange } from '../pine/visible-time-range.interface.js'
 import { type GraphicsItem } from '../pine/script-graphics'
-import { type GraphicsStore } from '../pine/graphics-store.js'
+import { type GraphicsStore } from '../pine/graphics-store.interface.js'
 import { ScriptGraphicsPrimitive } from '../pine/script-graphics-primitive'
-import type { SeriesScaleAssignment } from '../pine/series-scale-assignment'
-import type { StudyLegendValue } from '../pine/study-legend-value'
+import type { SeriesScaleAssignment } from '../pine/series-scale-assignment.interface'
+import type { StudyLegendValue } from '../pine/study-legend-value.interface'
 
 interface Props {
   series: readonly PineSeriesView[]
@@ -69,11 +76,19 @@ interface Props {
   /** The instance's markers state from its layout entry; the pane
    * does the suppressing, this button only reports the flip. */
   markersHidden?: boolean | undefined
+  /** Whether the exit-labels toggle renders at all: the same
+   * strategy-only condition as the markers toggle beside it. */
+  showAllExitLabelsToggle?: boolean | undefined
+  /** The instance's exit-labels state from its layout entry;
+   * the pane owns the default (off) and the write, this button only
+   * reports the flip. */
+  exitLabelsShown?: boolean | undefined
 }
 
 const props = withDefaults(defineProps<Props>(), { height: 150 })
 
 const { t } = useI18n()
+const settings = useSettingsStore()
 
 const emit = defineEmits<{
   rangeChange: [range: VisibleTimeRange | null]
@@ -83,6 +98,7 @@ const emit = defineEmits<{
   settings: []
   toggleHidden: []
   toggleMarkers: []
+  toggleExitLabels: []
 }>()
 
 // The legend gesture model: a double tap or a long press on the
@@ -259,23 +275,24 @@ onMounted(() => {
   if (!container.value) {
     return
   }
+  const chartTheme = chartThemeFor(settings.appTheme)
   _chart = createChart(container.value, {
     width: container.value.clientWidth,
     height: props.height,
     layout: {
-      background: { color: CHART_THEME.background },
-      textColor: CHART_THEME.text,
+      background: { color: chartTheme.background },
+      textColor: chartTheme.text,
       fontFamily: CHART_FONT_FAMILY,
       fontSize: CHART_FONT_SIZE_PX,
       attributionLogo: false,
     },
     grid: {
-      vertLines: { color: CHART_THEME.grid },
-      horzLines: { color: CHART_THEME.grid },
+      vertLines: { color: chartTheme.grid },
+      horzLines: { color: chartTheme.grid },
     },
     crosshair: {
-      vertLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
-      horzLine: { color: CHART_THEME.crosshair, labelBackgroundColor: CHART_THEME.crosshair },
+      vertLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
+      horzLine: { color: chartTheme.crosshair, labelBackgroundColor: chartTheme.crosshair },
     },
     // One shared time axis per stack: with the axis hidden, the main
     // chart's axis governs and the range sync keeps the panel aligned.
@@ -324,6 +341,17 @@ watch(() => [props.series, props.candles, props.graphicsItems, props.scaleAssign
   deep: false,
 })
 
+// The chart widget is an external system the theme state syncs into;
+// the studies' own plot colours come from their scripts and stay.
+watch(
+  () => settings.appTheme,
+  (theme) => {
+    if (_chart) {
+      applyChartTheme(_chart, chartThemeFor(theme))
+    }
+  },
+)
+
 onUnmounted(() => {
   _gesture.dispose()
   _resizeObserver?.disconnect()
@@ -353,7 +381,7 @@ onUnmounted(() => {
     <div ref="container" class="sub-pane-chart" />
     <div
       v-if="props.title !== undefined"
-      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
+      class="sub-pane-legend pointer-events-none absolute top-1 z-10 flex flex-wrap items-center gap-1 rounded bg-surface/85 px-1 py-0.5 text-caption text-muted select-none"
       :class="{ 'opacity-60': props.hidden }"
       :style="{
         right: `${legendRightOffsetPx(_axisWidth, _arrowsVisible)}px`,
@@ -361,7 +389,7 @@ onUnmounted(() => {
       }"
       data-testid="study-legend-sub"
     >
-      <span class="max-w-[45%] min-w-0 shrink-0 truncate">{{ props.title }}</span>
+      <span class="min-w-0 shrink truncate" :title="props.title">{{ props.title }}</span>
       <span class="sub-pane-legend-values">
         <span
           v-for="value in props.legendValues ?? []"
@@ -407,6 +435,30 @@ onUnmounted(() => {
         @click="emit('toggleMarkers')"
       >
         <PhTag :size="14" aria-hidden="true" :class="{ 'opacity-40': props.markersHidden }" />
+      </button>
+      <button
+        v-if="props.showAllExitLabelsToggle"
+        type="button"
+        class="legend-btn pointer-events-auto"
+        :data-testid="`study-long-exit-labels-sub-${props.instanceId ?? 'sub'}`"
+        :aria-label="
+          props.exitLabelsShown
+            ? t('chart.pane.hideAllExitLabels')
+            : t('chart.pane.showAllExitLabels')
+        "
+        :aria-pressed="props.exitLabelsShown === true"
+        :title="
+          props.exitLabelsShown
+            ? t('chart.pane.hideAllExitLabels')
+            : t('chart.pane.showAllExitLabels')
+        "
+        @click="emit('toggleExitLabels')"
+      >
+        <PhSignOut
+          :size="14"
+          aria-hidden="true"
+          :class="{ 'opacity-40': !props.exitLabelsShown }"
+        />
       </button>
       <button
         type="button"
@@ -490,7 +542,7 @@ onUnmounted(() => {
    buttons begin instead of ending mid-digit against them. */
 .sub-pane-legend-values {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-width: 0;
   align-items: center;
   gap: 4px;

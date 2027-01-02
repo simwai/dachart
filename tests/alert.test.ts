@@ -2,7 +2,7 @@ import { err, ok, type Result } from 'super-result'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { crossedLevel, lastClosedPair } from '../packages/shared/src/alert.js'
-import type { Candle } from '../packages/shared/src/candle.js'
+import type { Candle } from '../packages/shared/src/candle.interface.js'
 import { AlertEvaluator } from '../apps/server/src/data/alert-evaluator.js'
 import {
   createDatabase,
@@ -12,7 +12,7 @@ import {
 } from '../apps/server/src/db/client.js'
 import { UserEntity } from '../apps/server/src/db/user-entity.js'
 import { AlertService } from '../apps/server/src/workspace/alert-service.js'
-import { type PageRequest } from '../apps/server/src/workspace/page-request.js'
+import { type PageRequest } from '../apps/server/src/workspace/page-request.interface.js'
 
 const HOUR_MS = 3_600_000
 const FIRST_PAGE: PageRequest = { cursor: undefined, limit: 50 }

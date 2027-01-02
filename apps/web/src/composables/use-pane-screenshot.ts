@@ -10,15 +10,15 @@ import {
   compositePaneCanvases,
   downloadCanvasPng,
   screenshotFilename,
-} from '../chart-screenshot.js'
+} from '../utils/chart/chart-screenshot.js'
 
-import { type BrandMarkOptions } from '../brand-mark-options.js'
+import { type BrandMarkOptions } from '../utils/chart/brand-mark-options.interface.js'
 
-import { CHART_THEME } from '../chart-theme.js'
+import { activeChartTheme } from '../utils/chart/chart-theme.js'
 
-import { type ScreenshotChartHandle } from './screenshot-chart-handle.js'
+import { type ScreenshotChartHandle } from './screenshot-chart-handle.interface.js'
 
-import { type PaneScreenshot } from './pane-screenshot.js'
+import { type PaneScreenshot } from './pane-screenshot.interface.js'
 
 export function usePaneScreenshot(options: {
   pane: () => PaneState
@@ -78,12 +78,12 @@ export function usePaneScreenshot(options: {
         brand = {
           mainIndex,
           pixelRatio: window.devicePixelRatio || 1,
-          textColor: CHART_THEME.text,
+          textColor: activeChartTheme().text,
           markImage: mark.value,
         }
       }
     }
-    const composite = compositePaneCanvases(canvases, CHART_THEME.background, brand)
+    const composite = compositePaneCanvases(canvases, activeChartTheme().background, brand)
     if (!composite) {
       return
     }

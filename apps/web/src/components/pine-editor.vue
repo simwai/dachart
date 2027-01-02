@@ -10,13 +10,19 @@ import {
   PhPlay,
   PhSlidersHorizontal,
   PhTrash,
+  PhUploadSimple,
   PhX,
 } from '@phosphor-icons/vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { timeframeMs } from '@dachart/shared/candle-helpers.js'
-import { panelStudyCount, studiesOfPane } from '@dachart/shared/layout.js'
+import {
+  findIdenticalStudy,
+  LEGACY_STUDY_ID,
+  panelStudyCount,
+  studiesOfPane,
+} from '@dachart/shared/layout.js'
 import { toPropertyOverrideRecord } from '@dachart/shared/tester-properties.js'
 import {
   MAX_PINE_LOG_ENTRIES,
@@ -25,9 +31,11 @@ import {
   toPineTimeframe,
   type PineInputValue,
 } from '@dachart/shared/pine.js'
-import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.js'
-import { type PineRunRequest } from '@dachart/shared/pine-run-request.js'
+import { type PineDebugRequest } from '@dachart/shared/pine-debug-request.interface.js'
+import { type PineRunRequest } from '@dachart/shared/pine-run-request.interface.js'
+import { type PublicationView } from '@dachart/shared/publication-view.interface.js'
 import { ANALYTICS_EVENT, trackAnalyticsEvent } from '../analytics'
+import { libraryHref } from '../api/community-client'
 import { useLayoutMode } from '../composables/use-layout-mode'
 import { useScriptFileOps } from '../composables/use-script-file-ops'
 import {
@@ -40,8 +48,13 @@ import { editorTargetSnapshot, shouldRerunForTargetChange } from '../pine/editor
 import { MAX_INDICATOR_PANES } from '../pine/build-sub-pane-stack'
 import { PINE_FILE_ACCEPT } from '../pine/open-file'
 import { buildConsoleModel } from '../pine/pine-console'
-import { type PineConsoleModel } from '../pine/pine-console-model.js'
+import { buildGraphicsItems } from '../pine/script-graphics'
+import { type PineConsoleModel } from '../pine/pine-console-model.interface.js'
+import { strategyEntryKey } from '../pine/active-strategy'
 import { closedRunCandles } from '../pine/replay'
+import { useActiveStrategyStore } from '../stores/active-strategy-store'
+import { useAuthStore } from '../stores/auth-store'
+import { useCommunityStore } from '../stores/community-store'
 import { useLayoutStore } from '../stores/layout-store'
 import { useMarketStore } from '../stores/market-store'
 import { usePineStore } from '../stores/pine-store'
@@ -52,6 +65,7 @@ import CodeEditor from './code-editor.vue'
 import EditorThemePicker from './editor-theme-picker.vue'
 import PineConsole from './pine-console.vue'
 import PineDebugger from './pine-debugger.vue'
+import PublishDialog from './publish-dialog.vue'
 import ScriptInputs from './script-inputs.vue'
 import ScriptPicker from './script-picker.vue'
 
@@ -70,6 +84,8 @@ const market = useMarketStore()
 const pine = usePineStore()
 const replay = useReplayStore()
 const settings = useSettingsStore()
+const auth = useAuthStore()
+const community = useCommunityStore()
 
 const _editor = ref<InstanceType<typeof CodeEditor> | undefined>(undefined)
 const {
@@ -89,6 +105,15 @@ const _cursorLine = ref(pine.editorCursor.line)
 const _cursorCol = ref(pine.editorCursor.col)
 const _inputsOpen = ref(false)
 const _moreOpen = ref(false)
+
+// Publishing from the editor: the dialog binds to the script on
+// screen, captured when it opens — the script id it publishes under
+// and the publication it already has, if any (which switches the
+// dialog to its update mode).
+const _publishOpen = ref(false)
+const _publishScriptId = ref<string | undefined>(undefined)
+const _publishScriptName = ref('')
+const _publishPublication = ref<PublicationView | undefined>(undefined)
 
 // The execution-model disclosure lives behind this dialog; the editor
 // only carries its one-line form, so the full prose cannot eat editor
@@ -126,6 +151,23 @@ const _debugOpen = ref(false)
 let _rerunTimer: ReturnType<typeof setTimeout> | undefined
 
 const _result = computed(() => pine.result)
+
+// Drawing kinds the chart renderer cannot paint, computed with the
+// chart's own projection over the run's candles: a kind that cannot
+// render is disclosed here, never silently dropped (the linefill
+// drop was invisible until the 2026-12-31 sweep found it).
+const _unrenderedKinds = computed<readonly string[]>(() => {
+  const result = _result.value
+  if (!result || result.drawings.length === 0) {
+    return []
+  }
+  const built = buildRequest()
+  if (!built) {
+    return []
+  }
+  return buildGraphicsItems(result.drawings, result.fills, result.series, built.request.candles)
+    .unrenderedKinds
+})
 const _errors = computed(() => _result.value?.errors ?? [])
 
 const EMPTY_CONSOLE_MODEL: PineConsoleModel = {
@@ -286,6 +328,62 @@ function onMenuDebug(): void {
   _debugOpen.value = !_debugOpen.value
 }
 
+function onMenuPublish(): void {
+  _moreOpen.value = false
+  void onPublish()
+}
+
+// Publishing binds to a saved script, so an unsaved draft — or
+// unsaved changes to a saved one — is saved first: what publishes is
+// exactly what the author sees, under the id the server knows. A
+// save that fails keeps the dialog shut (the editor's own error
+// line says why) instead of publishing a stale stored version.
+async function onPublish(): Promise<void> {
+  if (!auth.isAuthenticated) {
+    return
+  }
+  if (pine.activeId === undefined || pine.dirty) {
+    await pine.save(auth.accessToken)
+  }
+  const scriptId = pine.activeId
+  if (scriptId === undefined || pine.dirty) {
+    return
+  }
+  _publishPublication.value = await community.publicationForScript(scriptId)
+  _publishScriptId.value = scriptId
+  _publishScriptName.value = pine.name
+  _publishOpen.value = true
+}
+
+async function onPublishSubmit(body: {
+  scriptId: string
+  title: string
+  description: string
+  symbols: string[]
+  licenceNote: string
+  originalAuthor?: string
+}): Promise<void> {
+  const created = await community.publish(body)
+  if (created !== undefined) {
+    _publishOpen.value = false
+    window.location.href = libraryHref(`/script/${created.id}`)
+  }
+}
+
+async function onPublishUpdate(body: {
+  publicationId: string
+  releaseNote: string
+}): Promise<void> {
+  const done = await community.updatePublication(body.publicationId, {
+    source: pine.source,
+    releaseNote: body.releaseNote,
+  })
+  if (done) {
+    _publishOpen.value = false
+    window.location.href = libraryHref(`/script/${body.publicationId}`)
+  }
+}
+
 function scheduleRun(): void {
   if (_rerunTimer) {
     clearTimeout(_rerunTimer)
@@ -343,15 +441,29 @@ async function runNow(switchToChart = false): Promise<void> {
   if (!pane) {
     return
   }
-  // Every run applies as a NEW study instance on the pane (TradingView
-  // stacks studies; nothing is replaced). The instance id is minted
-  // before the run so the result lands under it directly.
-  const instanceId = crypto.randomUUID()
+  // A run applies as a new study instance on the pane -- unless the
+  // pane already carries this exact configuration (same source, same
+  // inputs, same tester properties): then the run refreshes that
+  // instance instead of stacking a twin the chart cannot show (its
+  // plots would land on the first one's, and a strategy twin earns
+  // no legend row of its own). Editing the script or changing an
+  // input makes the configuration differ, and the run stacks as a
+  // genuinely new instance again. The instance id is settled before
+  // the run so the result lands under it directly.
+  const identical = findIdenticalStudy(studiesOfPane(pane), {
+    name: pine.name,
+    source: built.request.source,
+    inputs: { ...built.request.inputs },
+    ...(pine.sessionTesterProperties !== undefined
+      ? { testerProperties: { ...pine.sessionTesterProperties } }
+      : {}),
+  })
+  const instanceId = identical?.id ?? crypto.randomUUID()
   pine.clearCapRefusal()
   pine.setTargetPane(built.paneIndex)
   pine.markRunInstance(built.paneIndex, instanceId)
-  await pine.run(built.request)
-  if (pine.status !== 'done') {
+  await pine.runEditor(built.request)
+  if (pine.editorStatus !== 'done') {
     return
   }
   // A finished editor run counts even when the panel cap below refuses
@@ -361,6 +473,18 @@ async function runNow(switchToChart = false): Promise<void> {
     kind: pine.result?.meta?.kind === 'strategy' ? 'strategy' : 'indicator',
   })
   const overlay = pine.result?.meta?.overlay === true
+  if (identical !== undefined) {
+    if (pine.result?.meta?.kind === 'strategy') {
+      useActiveStrategyStore().setPick(
+        layout.activeId,
+        strategyEntryKey(built.paneIndex, identical.id ?? LEGACY_STUDY_ID),
+      )
+    }
+    if (switchToChart) {
+      emit('applied')
+    }
+    return
+  }
   const existing = studiesOfPane(pane)
   if (!overlay && panelStudyCount(existing) >= MAX_INDICATOR_PANES) {
     // The panel cap refuses the study: it is not applied and not
@@ -388,6 +512,12 @@ async function runNow(switchToChart = false): Promise<void> {
       },
     ],
   })
+  // A freshly applied strategy becomes the layout's active one:
+  // its labels are the ones the chart draws and the tester opens
+  // on it, instead of every strategy labelling the chart at once.
+  if (pine.result?.meta?.kind === 'strategy') {
+    useActiveStrategyStore().setPick(layout.activeId, strategyEntryKey(built.paneIndex, instanceId))
+  }
   if (switchToChart) {
     emit('applied')
   }
@@ -464,7 +594,7 @@ watch(
 
 function onInputChange(id: string, value: PineInputValue): void {
   pine.setInputValue(id, value)
-  if (pine.status === 'done' || pine.status === 'failed') {
+  if (pine.editorStatus === 'done' || pine.editorStatus === 'failed') {
     scheduleRun()
   }
 }
@@ -505,7 +635,7 @@ watch(_targetSnapshot, (next, previous) => {
   if (!shouldRerunForTargetChange(previous, next)) {
     return
   }
-  if (pine.status === 'done' || pine.status === 'failed') {
+  if (pine.editorStatus === 'done' || pine.editorStatus === 'failed') {
     scheduleRun()
   }
 })
@@ -568,9 +698,9 @@ onUnmounted(() => {
       />
       <AppButton
         :icon="PhPlay"
-        :label="pine.status === 'running' ? t('pine.editor.running') : t('pine.editor.run')"
+        :label="pine.editorStatus === 'running' ? t('pine.editor.running') : t('pine.editor.run')"
         variant="primary"
-        :disabled="pine.status === 'running' || pine.source.trim().length === 0"
+        :disabled="pine.editorStatus === 'running' || pine.source.trim().length === 0"
         testid="script-run"
         @click="onRunClick"
       />
@@ -634,6 +764,15 @@ onUnmounted(() => {
             :label="t('pine.editor.saveAsCopy')"
             testid="script-save-as"
             @click="onMenuSaveAs"
+          />
+          <AppButton
+            v-if="auth.isAuthenticated"
+            class="w-full justify-start"
+            :icon="PhUploadSimple"
+            :label="t('community.publishAction')"
+            :disabled="pine.source.trim().length === 0"
+            testid="script-publish"
+            @click="onMenuPublish"
           />
           <AppButton
             class="w-full justify-start"
@@ -719,6 +858,14 @@ onUnmounted(() => {
         @click="onSaveAs"
       />
       <AppButton
+        v-if="auth.isAuthenticated"
+        :icon="PhUploadSimple"
+        :label="t('community.publishAction')"
+        :disabled="pine.source.trim().length === 0"
+        testid="script-publish"
+        @click="onPublish"
+      />
+      <AppButton
         v-if="pine.activeId !== undefined"
         :icon="PhTrash"
         :tooltip="t('pine.editor.deleteScript')"
@@ -755,9 +902,9 @@ onUnmounted(() => {
       />
       <AppButton
         :icon="PhPlay"
-        :label="pine.status === 'running' ? t('pine.editor.running') : t('pine.editor.run')"
+        :label="pine.editorStatus === 'running' ? t('pine.editor.running') : t('pine.editor.run')"
         variant="primary"
-        :disabled="pine.status === 'running' || pine.source.trim().length === 0"
+        :disabled="pine.editorStatus === 'running' || pine.source.trim().length === 0"
         testid="script-run"
         @click="onRunClick"
       />
@@ -770,6 +917,13 @@ onUnmounted(() => {
         @click="emit('close')"
       />
     </header>
+
+    <!-- The one-line invitation the first screen was missing: the
+         editor runs Pine, and this says so where a visitor who
+         opened the editor to look cannot miss it. -->
+    <p class="text-body text-muted" data-testid="paste-own-script-hint">
+      {{ t('pine.editor.pasteOwnScript') }}
+    </p>
 
     <div class="flex items-center gap-1 text-label text-muted" data-testid="closed-candles-note">
       <span>{{ t('pine.editor.closedCandlesShort') }}</span>
@@ -870,6 +1024,13 @@ onUnmounted(() => {
         t('pine.editor.drawingsCapped', { max: MAX_SCRIPT_DRAWINGS, total: _result.drawingsTotal })
       }}
     </p>
+    <p
+      v-if="_unrenderedKinds.length > 0"
+      class="text-label text-muted"
+      data-testid="unrendered-kinds"
+    >
+      {{ t('pine.editor.unrenderedKinds', { kinds: _unrenderedKinds.join(', ') }) }}
+    </p>
     <footer
       class="flex items-center gap-x-3 gap-y-1 text-caption text-muted max-[1100px]:flex-wrap"
     >
@@ -926,6 +1087,16 @@ onUnmounted(() => {
         </p>
       </div>
     </section>
+
+    <PublishDialog
+      v-if="_publishOpen && _publishScriptId !== undefined"
+      :script-id="_publishScriptId"
+      :script-name="_publishScriptName"
+      :publication="_publishPublication"
+      @close="_publishOpen = false"
+      @publish="onPublishSubmit"
+      @update="onPublishUpdate"
+    />
   </section>
 </template>
 

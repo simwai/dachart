@@ -64,7 +64,7 @@ function pick(id: string): void {
         :key="theme.id"
         type="button"
         class="flex min-h-9 w-full items-center gap-2 rounded px-1.5 py-1.5 text-left text-body hover:bg-surface-muted max-[1100px]:min-h-11"
-        :class="theme.id === settings.editorThemeId ? 'text-accent' : 'text-fg'"
+        :class="theme.id === settings.editorTheme.id ? 'text-accent' : 'text-fg'"
         :data-testid="`theme-option-${theme.id}`"
         @click="pick(theme.id)"
       >

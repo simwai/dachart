@@ -16,6 +16,13 @@ export default {
     recTimeframes: 'Zeitrahmen',
     recParameters: 'Standardwerte',
     noRecommendation: 'Keine Angabe im Original',
+    riskNoteIndicator: 'Indikator: keine Orders, kein Risikomanagement',
+    riskNoteSignalIndicator: 'Signal-Indikator: keine Orders, kein Risikomanagement',
+    riskNoteNoHardRisk: 'Kein Stop Loss, kein Take Profit, kein Trailing Stop',
+    riskNoteExampleRisk:
+      'Beispiel-Exits: fester Stop und festes Ziel, kein Trailing Stop, volle Equity-Größe',
+    riskNoteHouseRisk:
+      'Haus-Risiko: Stop und Ziel am Fill verankert, Trailing Stop, Größe nach Risiko',
     openFileInput: 'Eine Pine-Skriptdatei öffnen',
     running: 'Wird ausgeführt…',
     run: 'Ausführen',
@@ -33,8 +40,10 @@ export default {
     debug: 'Debugger',
     lineLabel: 'Zeile {line}',
     dropHint: 'Zieh eine .pine- oder .txt-Datei hierher, um sie als neues Skript zu öffnen.',
+    pasteOwnScript: 'Füge dein eigenes Pine-Skript ein',
     capNotice: 'Maximal {max} Indikator-Panes erreicht',
     drawingsCapped: 'Zeichnungen auf {max} von {total} Objekten begrenzt.',
+    unrenderedKinds: 'Wird auf dem Chart nicht gezeichnet: {kinds}.',
     runsOn: 'Läuft auf',
     runsOnNote: '(aktives Panel, nur geschlossene Kerzen)',
     closedCandlesNote:
@@ -71,6 +80,10 @@ export default {
       'Inputs vom Typ source laufen in dieser Engine-Version mit dem Wert, der im Skript als Standard steht.',
     asScripted: 'Wie im Skript',
     noInputs: 'Dieses Skript hat keine Inputs.',
+    symbolPlaceholder: 'Symbol…',
+    placeOnChart: 'Auf dem Chart wählen',
+    placingOnChart: 'Jetzt einen Bar auf dem Chart anklicken…',
+    cancelPlacement: 'Auswahl abbrechen',
   },
   debugger: {
     title: 'Debugger',

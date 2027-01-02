@@ -6,7 +6,7 @@ import { computed, ref } from 'vue'
 import { z } from 'zod'
 
 import { apiTokenViewSchema, createApiTokenResponseSchema } from '@dachart/shared/results.js'
-import { type ApiTokenView } from '@dachart/shared/api-token-view.js'
+import { type ApiTokenView } from '@dachart/shared/api-token-view.interface.js'
 import { deleteJson, getJson, postJson } from '../api/http-client'
 
 const tokenListSchema = z.array(apiTokenViewSchema)

@@ -1,6 +1,6 @@
-import { type PineCandle } from '@dachart/shared/pine-candle.js'
-import { type PineSeriesView } from '@dachart/shared/pine-series-view.js'
-import { type SeriesScaleAssignment } from './series-scale-assignment'
+import { type PineCandle } from '@dachart/shared/pine-candle.interface.js'
+import { type PineSeriesView } from '@dachart/shared/pine-series-view.interface.js'
+import { type SeriesScaleAssignment } from './series-scale-assignment.interface'
 
 /**
  * Scale assignment for one pane surface: which price scale each of a

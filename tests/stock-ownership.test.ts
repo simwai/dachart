@@ -3,9 +3,9 @@ import type { Server } from 'node:http'
 import { err, ok, type Result } from 'super-result'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { type InsiderTransaction } from '../packages/shared/src/insider-transaction.js'
-import { type StockOwnershipData } from '../packages/shared/src/stock-ownership-data.js'
-import { type StockOwnershipResponse } from '../packages/shared/src/stock-ownership-response.js'
+import { type InsiderTransaction } from '../packages/shared/src/insider-transaction.interface.js'
+import { type StockOwnershipData } from '../packages/shared/src/stock-ownership-data.interface.js'
+import { type StockOwnershipResponse } from '../packages/shared/src/stock-ownership-response.interface.js'
 import { summariseInsiderNet } from '../packages/shared/src/stock-ownership.js'
 import { createApiServer } from '../apps/server/src/api/http-server.js'
 import { AuthService } from '../apps/server/src/auth/auth-service.js'
@@ -15,11 +15,11 @@ import { BybitAdapter } from '../apps/server/src/data/bybit-adapter.js'
 import { CandleStore } from '../apps/server/src/data/candle-store.js'
 import { FundingStore } from '../apps/server/src/data/funding-store.js'
 import { LiveStream } from '../apps/server/src/data/live-stream.js'
-import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.js'
+import type { MarketDataAdapter } from '../apps/server/src/data/market-data-adapter.interface.js'
 import { ScriptAlertRunner } from '../apps/server/src/data/script-alert-runner.js'
 import { StockFundamentalsService } from '../apps/server/src/data/stock-fundamentals-service.js'
 import { StockOwnershipService } from '../apps/server/src/data/stock-ownership-service.js'
-import { type StockOwnershipSource } from '../apps/server/src/data/stock-ownership-source.js'
+import { type StockOwnershipSource } from '../apps/server/src/data/stock-ownership-source.interface.js'
 import { StockScoreService } from '../apps/server/src/data/stock-score-service.js'
 import { SymbolSearchService } from '../apps/server/src/data/symbol-search-service.js'
 import { YahooAdapter } from '../apps/server/src/data/yahoo-adapter.js'
@@ -34,6 +34,8 @@ import { DrawingService } from '../apps/server/src/workspace/drawing-service.js'
 import { FeedbackService } from '../apps/server/src/workspace/feedback-service.js'
 import { LayoutService } from '../apps/server/src/workspace/layout-service.js'
 import { RoadmapService } from '../apps/server/src/workspace/roadmap-service.js'
+import { DataSourceRegistry } from '../apps/server/src/data/data-source-registry.js'
+import { DataSourceConnectionService } from '../apps/server/src/workspace/data-source-connection-service.js'
 import { ScriptAlertService } from '../apps/server/src/workspace/script-alert-service.js'
 import { ScriptGrantService } from '../apps/server/src/workspace/script-grant-service.js'
 import { ScriptService } from '../apps/server/src/workspace/script-service.js'
@@ -323,14 +325,15 @@ describe('StockOwnershipService', () => {
 
 describe('ownership view model', () => {
   it('signs the net share balance and leaves zero unsigned', async () => {
-    const { formatNetShares } = await import('../apps/web/src/stock-ownership.js')
+    const { formatNetShares } = await import('../apps/web/src/utils/stocks/stock-ownership.js')
     expect(formatNetShares(1480)).toBe('+1,480')
     expect(formatNetShares(-1480)).toBe('−1,480')
     expect(formatNetShares(0)).toBe('0')
   })
 
   it('formats stakes as percents and position changes as signed percents', async () => {
-    const { formatPositionChange, formatStake } = await import('../apps/web/src/stock-ownership.js')
+    const { formatPositionChange, formatStake } =
+      await import('../apps/web/src/utils/stocks/stock-ownership.js')
     expect(formatStake(0.0796)).toBe('7.96%')
     expect(formatStake(null)).toBeUndefined()
     expect(formatPositionChange(0.1372)).toBe('+13.72%')
@@ -340,7 +343,7 @@ describe('ownership view model', () => {
 
   it('dashes the fields the source did not carry', async () => {
     const { formatFullShareCount, formatMoneyAmount, formatShareCount } =
-      await import('../apps/web/src/stock-ownership.js')
+      await import('../apps/web/src/utils/stocks/stock-ownership.js')
     expect(formatFullShareCount(null)).toBeUndefined()
     expect(formatMoneyAmount(null)).toBeUndefined()
     expect(formatShareCount(null)).toBeUndefined()
@@ -409,6 +412,11 @@ describe('GET /api/v1/fundamentals/stock-ownership', () => {
       passwordResetService: new PasswordResetService(db, authService, new LogMailer()),
       feedbackService: new FeedbackService(db),
       roadmapService: new RoadmapService(db),
+      dataSourceConnectionService: new DataSourceConnectionService(
+        db,
+        new DataSourceRegistry(),
+        'test-secret',
+      ),
       publicBaseUrl: undefined,
       jwtSecret: 'test-secret',
     })

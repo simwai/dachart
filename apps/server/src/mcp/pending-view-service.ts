@@ -4,10 +4,10 @@ import { err, ok, type Result } from 'super-result'
 import { IsNull, type Repository } from 'typeorm'
 
 import type { OpenChartRequest } from '@dachart/shared/results.js'
-import { type PendingViewView } from '@dachart/shared/pending-view-view.js'
+import { type PendingViewView } from '@dachart/shared/pending-view-view.interface.js'
 import { epochSecondsNow, type Database } from '../db/client.js'
 import { PendingViewEntity } from '../db/pending-view-entity.js'
-import { HttpProblem } from '../http-problem.js'
+import { HttpProblem } from '../http/http-problem.js'
 
 // An open-chart intent is a queue of one: only the newest unconsumed
 // intent matters, because opening a chart is about where the user should
