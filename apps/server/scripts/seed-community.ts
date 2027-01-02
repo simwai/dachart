@@ -1,10 +1,13 @@
 /**
  * Seed the community library with the curated catalogue: the 16
  * licence-clean free-pack scripts, the two improved MPL ports and
- * the six House Risk Editions, published under the official DaChart
- * curation account with the real authors credited and the licence
- * noted on every page. Every description carries the entry's risk
- * note, the same label the pack shows in the app.
+ * the seven near-miss strategy editions (research jobs 335/346/
+ * 348/345 and, after the 2027-01-02 licence ruling, 340/334/338)
+ * and the six House Risk Editions of the programme readings,
+ * published under the official DaChart curation account with
+ * the real authors credited and the licence noted on every
+ * page. Every description carries the entry's risk note, the
+ * same label the pack shows in the app.
  *
  * STAGING ONLY. This writes real rows into the database named by
  * DACHART_DB_URL; run it against the staging database to verify the
@@ -190,6 +193,90 @@ const ENTRIES: readonly SeedEntry[] = [
     'Parabolic SAR State',
     "A DaChart programme reading of the Parabolic SAR: its dots reduced to a long/short state series. One of the research programme's own readings, shipped as a free teaser next to the author ports. Risk note: the exits are an example risk setup — a fixed ATR stop and a fixed target, no trailing stop, full-equity sizing. The House Risk Edition published next to it carries the full house geometry.",
   ),
+  {
+    file: 'ajma-state-house-risk.pine',
+    title: 'AJMA State — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'Loxx',
+    licenceNote: MPL,
+    description:
+      "A DaChart strategy edition of the research programme's state reading of Loxx's ATR-Adaptive JMA: long while the filter's coded trend latch is up, short while it is down. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 335) with stated reservations: the measured book is short-led and belongs to the MA-state cluster. A research result is not a promise of future performance. Original indicator by Loxx, published open source under MPL 2.0. Risk note: this is the full house risk setup.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'coral-state-house-risk.pine',
+    title: 'Coral Trend State — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'LazyBear',
+    licenceNote: MPL,
+    description:
+      "A DaChart strategy edition of the research programme's state reading of LazyBear's Coral Trend: long while the Coral line rises, short while it falls. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 346) with stated reservations: the measured book is short-led and correlates with the MA-state cluster. A research result is not a promise of future performance. Original indicator by LazyBear, published open source under MPL 2.0. Risk note: this is the full house risk setup.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'cdf-follow-house-risk.pine',
+    title: 'CDF Follow — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'Kocurekc',
+    licenceNote: MPL,
+    description:
+      "A DaChart strategy edition of the research programme's follow reading of Kocurekc's Cumulative Distribution Function: long in the upper significance zone of the t-CDF series, short in the lower zone, flat between. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 348) with stated reservations: the measured book is short-led and belongs to the MA-state cluster. A research result is not a promise of future performance. Original study by Kocurekc, published open source under MPL 2.0. Risk note: this is the full house risk setup.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'wvf-up-follow-house-risk.pine',
+    title: 'VIX Fix Up-Follow (Short) — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'Capissimo',
+    licenceNote: MPL_DEFAULT,
+    description:
+      "A DaChart strategy edition of the research programme's follow reading of Capissimo's Combo Williams VIX Fix: short-only, opening a short on the UP leg's capitulation signals (formula variant 1) — the continuation reading, against the author's bottom-fishing intent, whose own reading the programme measured as dead. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 345) with stated reservations: short-only, and the most recent measured year is negative. A research result is not a promise of future performance. Original indicator by Capissimo, published open source under MPL 2.0. Risk note: this is the full house risk setup.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'blackman-state-house-risk.pine',
+    title: 'Blackman Filter State — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: undefined,
+    licenceNote: MPL_DEFAULT,
+    description:
+      "A DaChart strategy edition of the research programme's state reading of the anonymous Blackman Filter study: long while the close sits above the Blackman-window FIR line, short while below. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 340) with stated reservations: every traded reading is the programme's translation of a display-only series (no vendor strategy exists), the measured years are 2025-led, and the book belongs to the crowded single-MA family. A research result is not a promise of future performance. Original study by an anonymous author, published open source on TradingView without a licence header; used under MPL 2.0, TradingView's default for such publications. Risk note: this is the full house risk setup.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'asc-state-lag3-house-risk.pine',
+    title: 'Slow Candlestick RSI State (Lag 3) — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: 'Apirine',
+    licenceNote: MPL_DEFAULT,
+    description:
+      "A DaChart strategy edition of the research programme's lagged state reading of Apirine's Slow Candlestick RSI (ChuckBanger modification), built into the pack on an explicit decision with its construction caveat stated openly: the study's two RSI curves are mathematically one and the same series, so the filed lead reading compares the RSI against its own value 3 bars earlier (a self-comparison), and its measured +0.1601R average per trade (t 8.09, job 334) carries exactly that caveat. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. A research result is not a promise of future performance. Original study by Apirine in ChuckBanger's modification, published open source on TradingView without a licence header; used under MPL 2.0, TradingView's default for such publications. Risk note: this is the full house risk setup.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
+  {
+    file: 'alac-break2-house-risk.pine',
+    title: 'ALAC Break 2 — House Risk Edition',
+    author: 'DaChart',
+    originalAuthor: undefined,
+    licenceNote: MPL_DEFAULT,
+    description:
+      "A DaChart strategy edition of the research programme's break reading of the Auto-Length Adaptive Channels: a close crossing over the x1.5 averaged band opens a long, a close crossing under it opens a short, at the SMMA base reading only (the source's other moving-average types are untested and not offered). The source's imported library (gotbeatz26107/ma_) is itself a TradingView open-source publication; the two functions this reading needs are inlined. House risk geometry: a fixed target and a trailing stop anchored on the fill, position size computed from the risk. Filed Tier 2 in the programme (job 338) with stated reservations: the auto-length leg carries nothing measurable, and the measured book has a short tilt. A research result is not a promise of future performance. Original indicator published open source on TradingView without a licence header (author not named in the source); used under MPL 2.0, TradingView's default for such publications. Risk note: this is the full house risk setup.",
+    symbols: BTC_ETH,
+    pick: false,
+    dir: FREE_PACK_DIR,
+  },
   {
     file: 'volume-profile-pivot-levels-chartprime-fixed.pine',
     title: 'Volume Profile — Pivot Levels (improved edition)',

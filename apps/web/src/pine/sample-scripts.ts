@@ -3,13 +3,25 @@
 
 import adxAndDiSource from './free-pack/adx-and-di-beikabuoyaji.pine?raw'
 
+import ajmaStateHouseRiskSource from './free-pack/ajma-state-house-risk.pine?raw'
+
+import alacBreak2HouseRiskSource from './free-pack/alac-break2-house-risk.pine?raw'
+
 import alphaTrendSource from './free-pack/alphatrend-kivancozbilgic.pine?raw'
+
+import ascStateLag3HouseRiskSource from './free-pack/asc-state-lag3-house-risk.pine?raw'
+
+import blackmanStateHouseRiskSource from './free-pack/blackman-state-house-risk.pine?raw'
 
 import candlestickTrendConfirmedSource from './free-pack/candlestick-trend-confirmed.pine?raw'
 
 import candlestickTrendConfirmedHouseRiskSource from './free-pack/candlestick-trend-confirmed-house-risk.pine?raw'
 
+import cdfFollowHouseRiskSource from './free-pack/cdf-follow-house-risk.pine?raw'
+
 import cmPivotFilteredBreakSource from './free-pack/cm-pivot-filtered-break.pine?raw'
+
+import coralStateHouseRiskSource from './free-pack/coral-state-house-risk.pine?raw'
 
 import pivotFilteredBreakHouseRiskSource from './free-pack/pivot-filtered-break-house-risk.pine?raw'
 
@@ -44,6 +56,8 @@ import supportResistanceChannelsSource from './free-pack/support-resistance-chan
 import utBotAlertsSource from './free-pack/ut-bot-alerts-quantnomad.pine?raw'
 
 import volumeProfileFixedRangeSource from './free-pack/volume-profile-fixed-range-ltb.pine?raw'
+
+import wvfUpFollowHouseRiskSource from './free-pack/wvf-up-follow-house-risk.pine?raw'
 
 import { type SampleScript } from './sample-script.interface.js'
 
@@ -427,6 +441,127 @@ export const FREE_PACK_SCRIPTS: readonly FreePackScript[] = [
     recommendation: {
       parameters:
         'SAR Start 0.02 · Increment 0.02 · Max 0.20 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Trailing Stop · Risk 1% per Trade',
+    },
+  },
+  {
+    id: 'pack-ajma-state-house-risk',
+    riskNote: 'house-risk',
+    name: 'AJMA State — House Risk Edition',
+    source: ajmaStateHouseRiskSource,
+    // Programme near-miss edition (research job 335, filed Tier 2):
+    // state-follow on the contSwitch latch of Loxx's ATR-Adaptive
+    // JMA at the author's defaults, with the house risk geometry
+    // (fill-anchored stop/target, trailing stop, risk sizing). The
+    // file's header carries the evidence and its reservations
+    // (short-led, MA-state cluster). No symbol/timeframe
+    // recommendation recorded.
+    recommendation: {
+      parameters: 'Period 14 · Jurik Phase 0 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-coral-state-house-risk',
+    riskNote: 'house-risk',
+    name: 'Coral Trend State — House Risk Edition',
+    source: coralStateHouseRiskSource,
+    // Programme near-miss edition (research job 346, filed Tier 2):
+    // slope-sign state-follow on LazyBear's Coral Trend line at the
+    // author's defaults, with the house risk geometry. The file's
+    // header carries the evidence and its reservations (short-led,
+    // MA-state cluster). No symbol/timeframe recommendation
+    // recorded.
+    recommendation: {
+      parameters:
+        'Smoothing Period 21 · Constant D 0.4 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-cdf-follow-house-risk',
+    riskNote: 'house-risk',
+    name: 'CDF Follow — House Risk Edition',
+    source: cdfFollowHouseRiskSource,
+    // Programme near-miss edition (research job 348, filed Tier 2):
+    // zone state-follow on Kocurekc's t-CDF series at the author's
+    // defaults, with the house risk geometry. The file's header
+    // carries the evidence and its reservations (short-led,
+    // MA-state cluster). No symbol/timeframe recommendation
+    // recorded.
+    recommendation: {
+      parameters:
+        'Look Back 5 · Sample 5/88 · Range 0.20 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-wvf-up-follow-house-risk',
+    riskNote: 'house-risk',
+    name: 'VIX Fix Up-Follow (Short) — House Risk Edition',
+    source: wvfUpFollowHouseRiskSource,
+    // Programme near-miss edition (research job 345, filed Tier 2):
+    // short-only follow of Capissimo's Williams VIX Fix UP-leg
+    // capitulation signals (variant 1) at the author's defaults,
+    // with the house risk geometry. The file's header carries the
+    // evidence and its reservations (short-only counter-author
+    // reading, most recent year negative). No symbol/timeframe
+    // recommendation recorded.
+    recommendation: {
+      parameters:
+        'Period 22 · Bands 20 · Mult 2.0 · Percentile 0.85 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-blackman-state-house-risk',
+    riskNote: 'house-risk',
+    name: 'Blackman Filter State — House Risk Edition',
+    source: blackmanStateHouseRiskSource,
+    // Programme near-miss edition (research job 340, filed Tier 2),
+    // added 2027-01-02 after Simon's licence ruling of the same day
+    // (no licence marker on a TradingView open-source publication
+    // means MPL-2.0 by default): state-follow on the anonymous
+    // author's Blackman-window FIR line at the vendor default
+    // length, with the house risk geometry. The file's header
+    // carries the evidence and its reservations (our translation of
+    // a display-only series, 2025-led years, crowded MA family). No
+    // symbol/timeframe recommendation recorded.
+    recommendation: {
+      parameters: 'Length 100 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-asc-state-lag3-house-risk',
+    riskNote: 'house-risk',
+    name: 'Slow Candlestick RSI State (Lag 3) — House Risk Edition',
+    source: ascStateLag3HouseRiskSource,
+    // Programme near-miss edition (research job 334, filed Tier 2),
+    // added 2027-01-02 on Simon's explicit decision, with the
+    // degenerate-construction caveat carried in the file's header
+    // and the seed description: the study's two RSI curves are one
+    // and the same series, so the filed lead reading is a lag-3
+    // self-comparison, not a two-curve cross. Licence MPL-2.0 by
+    // the TradingView default for header-less publications (Simon's
+    // ruling, 2027-01-02). No symbol/timeframe recommendation
+    // recorded.
+    recommendation: {
+      parameters:
+        'Smoothing 6 · RSI Length 14 · Lag 3 · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
+    },
+  },
+  {
+    id: 'pack-alac-break2-house-risk',
+    riskNote: 'house-risk',
+    name: 'ALAC Break 2 — House Risk Edition',
+    source: alacBreak2HouseRiskSource,
+    // Programme near-miss edition (research job 338, filed Tier 2),
+    // added 2027-01-02 after Simon's licence ruling of the same
+    // day: close-break follow of the x1.5 averaged band of the
+    // Auto-Length Adaptive Channels, SMMA reading only, with the
+    // imported ma_ library's two used functions inlined (the
+    // library is itself a TradingView open-source publication,
+    // MPL-2.0). The file's header carries the evidence and its
+    // reservations (auto-length leg carries nothing measurable,
+    // short tilt). No symbol/timeframe recommendation recorded.
+    recommendation: {
+      parameters:
+        'Auto Length · Mult 1.0 · Step 1.5 · SMMA · House Stop 2.0×ATR(14) · Target 1.25×Stop · Risk 1.0%',
     },
   },
 ]
