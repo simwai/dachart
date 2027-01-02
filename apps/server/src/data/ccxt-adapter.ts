@@ -2,7 +2,7 @@
 // caches the loaded market list on the instance, and those lists are
 // the heavy payload the search path depends on, so recreating the
 // instance per call would refetch them every time.
-import ccxt, { type Exchange, type MarketInterface } from 'ccxt'
+import ccxt, { type Exchange, type MarketInterface, type Trade } from 'ccxt'
 
 import { err, from, ok, type Result } from 'super-result'
 
@@ -117,6 +117,35 @@ const BITGET_FUNDING_MAX_PAGES = 12
 const DEFAULT_CANDLE_LIMIT = 500
 
 type OhlcvRow = readonly (number | undefined)[]
+
+// One aggregated bar in progress for a trade-watched symbol: the
+// running OHLCV of the bar containing the newest folded trade, the
+// venue trade keys already folded into it (a reconnect replays the
+// venue's recent trades, and a trade folded twice would double its
+// volume), and the moment the REST seed snapshot was taken (trades
+// timestamped at or before it are already inside the seed candle,
+// so only their prices fold, never their volume).
+interface TradeBarState {
+  barStartMs: number
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+  hasValues: boolean
+  volumeCutoffMs: number
+  readonly seenTradeKeys: Set<string>
+}
+
+// Bounds the dedupe set of an endless stream: past the cap the set
+// restarts, and a replayed trade from before the restart can fold
+// its volume a second time — a bounded, rare inaccuracy on the live
+// edge, against unbounded memory on a stream that runs for weeks.
+const MAX_SEEN_TRADE_KEYS = 8_192
+
+function tradeBarRow(state: TradeBarState): OhlcvRow {
+  return [state.barStartMs, state.open, state.high, state.low, state.close, state.volume]
+}
 
 function toCandle(
   row: OhlcvRow,
@@ -245,7 +274,14 @@ export class CcxtAdapter implements MarketDataAdapter {
   // cannot see. Created lazily, only when a symbol misses the
   // primary catalogue.
   private _swapExchange: Promise<Result<Exchange, Error>> | undefined
-  private _swapMarkets: Promise<Result<Readonly<Record<string, MarketInterface>>, Error>> | undefined
+  private _swapMarkets:
+    Promise<Result<Readonly<Record<string, MarketInterface>>, Error>> | undefined
+  // Aggregation state for trade-watched streams, keyed by
+  // symbol|timeframe. It lives on the adapter, not on the streaming
+  // exchange instance, because the stream layer recreates that
+  // instance on every reconnect while the bar in progress must
+  // survive it.
+  private readonly _tradeBars = new Map<string, TradeBarState>()
 
   constructor(config: CcxtAdapterConfig) {
     this._config = config
@@ -546,7 +582,158 @@ export class CcxtAdapter implements MarketDataAdapter {
   }
 
   supportsWatch(exchange: Exchange): boolean {
-    return exchange.has?.watchOHLCV === true
+    return exchange.has?.watchOHLCV === true || exchange.has?.watchTrades === true
+  }
+
+  // The next candle rows for a streaming exchange: the venue's own
+  // watchOHLCV where CCXT offers it, otherwise candles aggregated
+  // from the venue's trade stream. Kraken Futures is the venue that
+  // needs the second path — CCXT streams its trades, tickers and
+  // order books but builds no candles (has.watchOHLCV is false), so
+  // before this fallback its panes got the honest "not available"
+  // while every other pinned venue streamed. The rows carry the
+  // completed bar first when a trade opens a new one, then the
+  // forming bar; the stream layer broadcasts the last row, exactly
+  // as it does for a native watch.
+  async watchCandleUpdates(
+    exchange: Exchange,
+    symbolId: string,
+    timeframe: string,
+  ): Promise<readonly OhlcvRow[]> {
+    if (exchange.has?.watchOHLCV === true) {
+      return exchange.watchOHLCV(symbolId, timeframe)
+    }
+    return this._watchAggregatedTrades(exchange, symbolId, timeframe)
+  }
+
+  private async _watchAggregatedTrades(
+    exchange: Exchange,
+    symbolId: string,
+    timeframe: string,
+  ): Promise<readonly OhlcvRow[]> {
+    const step = timeframeMs(timeframe)
+    if (step === undefined) {
+      throw new Error(`unknown timeframe ${timeframe}`)
+    }
+    const key = `${symbolId}|${timeframe}`
+    let state = this._tradeBars.get(key)
+    if (state === undefined) {
+      state = await this._seedTradeBar(exchange, symbolId, timeframe, step)
+      this._tradeBars.set(key, state)
+    }
+    const trades = await exchange.watchTrades(symbolId)
+    const rows: OhlcvRow[] = []
+    for (const trade of trades) {
+      const completed = this._foldTrade(state, trade, step)
+      if (completed !== undefined) {
+        rows.push(completed)
+      }
+    }
+    if (state.hasValues) {
+      rows.push(tradeBarRow(state))
+    }
+    return rows
+  }
+
+  // The forming bar a trade aggregation starts from: the venue's
+  // own latest REST candle when it is the bar currently forming, so
+  // the stream's first broadcast carries the bar's real open and
+  // range instead of rebuilding them from the first trade seen. A
+  // venue that cannot serve the timeframe over REST (Kraken Futures
+  // declares no 3h) or an illiquid symbol whose last candle is an
+  // older bar seeds an empty state instead: the first trade opens
+  // the bar, and the completed bars stay the REST pages' business.
+  private async _seedTradeBar(
+    exchange: Exchange,
+    symbolId: string,
+    timeframe: string,
+    step: number,
+  ): Promise<TradeBarState> {
+    const now = Date.now()
+    const state: TradeBarState = {
+      barStartMs: Math.floor(now / step) * step,
+      open: 0,
+      high: 0,
+      low: 0,
+      close: 0,
+      volume: 0,
+      hasValues: false,
+      volumeCutoffMs: 0,
+      seenTradeKeys: new Set<string>(),
+    }
+    const fetched = await from(() => exchange.fetchOHLCV(symbolId, timeframe, undefined, 2))
+    if (!fetched.ok) {
+      return state
+    }
+    const last = fetched.value[fetched.value.length - 1]
+    if (last === undefined || last[0] !== state.barStartMs) {
+      return state
+    }
+    state.open = last[1] ?? 0
+    state.high = last[2] ?? 0
+    state.low = last[3] ?? 0
+    state.close = last[4] ?? 0
+    state.volume = last[5] ?? 0
+    state.hasValues = true
+    // The snapshot was taken at the fetch start: trades timestamped
+    // up to it are already inside the seed candle.
+    state.volumeCutoffMs = now
+    return state
+  }
+
+  // Folds one trade into the bar in progress and returns the
+  // completed bar's row when the trade opens a new bar. A trade
+  // from a bar the stream has already moved past (the venue's
+  // subscribe backlog reaches back) is skipped: its bar is history
+  // the REST pages own, never the live edge. When a trade jumps
+  // several bars ahead, only the one bar in progress completes —
+  // the empty bars in between are history too.
+  private _foldTrade(state: TradeBarState, trade: Trade, step: number): OhlcvRow | undefined {
+    const { timestamp, price, amount } = trade
+    if (typeof timestamp !== 'number' || typeof price !== 'number') {
+      return undefined
+    }
+    const tradeKey =
+      typeof trade.id === 'string' && trade.id.length > 0
+        ? trade.id
+        : `${timestamp}|${price}|${amount ?? 0}|${trade.side ?? ''}`
+    if (state.seenTradeKeys.has(tradeKey)) {
+      return undefined
+    }
+    if (state.seenTradeKeys.size >= MAX_SEEN_TRADE_KEYS) {
+      state.seenTradeKeys.clear()
+    }
+    state.seenTradeKeys.add(tradeKey)
+    const barStartMs = Math.floor(timestamp / step) * step
+    if (barStartMs < state.barStartMs) {
+      return undefined
+    }
+    let completed: OhlcvRow | undefined
+    if (barStartMs > state.barStartMs) {
+      if (state.hasValues) {
+        completed = tradeBarRow(state)
+      }
+      state.barStartMs = barStartMs
+      state.hasValues = false
+      state.volume = 0
+    }
+    const volume = typeof amount === 'number' ? amount : 0
+    if (!state.hasValues) {
+      state.open = price
+      state.high = price
+      state.low = price
+      state.close = price
+      state.volume = timestamp > state.volumeCutoffMs ? volume : 0
+      state.hasValues = true
+      return completed
+    }
+    state.high = Math.max(state.high, price)
+    state.low = Math.min(state.low, price)
+    state.close = price
+    if (timestamp > state.volumeCutoffMs) {
+      state.volume += volume
+    }
+    return completed
   }
 
   // The market a symbol resolves to, plus the exchange instance

@@ -207,9 +207,11 @@ export class LiveStream {
         continue
       }
       const exchange = created.value
-      // watchOHLCV is an optional CCXT capability: an exchange without
-      // it gets one honest error instead of an endless reconnect loop,
-      // and its panes keep refreshing through REST history.
+      // Streaming is an optional CCXT capability: an exchange with
+      // neither a native candle watch nor a trade watch to aggregate
+      // candles from gets one honest error instead of an endless
+      // reconnect loop, and its panes keep refreshing through REST
+      // history.
       if (!adapter.supportsWatch(exchange)) {
         this._broadcast(stream, {
           type: 'error',
@@ -220,7 +222,7 @@ export class LiveStream {
       }
       try {
         while (stream.sockets.size > 0) {
-          const raw = await exchange.watchOHLCV(symbolId, timeframe)
+          const raw = await adapter.watchCandleUpdates(exchange, symbolId, timeframe)
           const last = raw[raw.length - 1]
           if (last) {
             this._broadcast(stream, {

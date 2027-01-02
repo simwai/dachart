@@ -34,6 +34,8 @@ const THROW_ALLOWLIST: Readonly<Record<string, string>> = {
     'Boot-time invariant: a duplicate route definition is a programmer error detected once while the app is composed, never a request outcome.',
   'apps/web/src/pine/pine-debugger.ts':
     "HaltSignal is the Pine debugger's internal control-flow signal: raised by its own instrumentation hook and caught by its own run loop in the same module; it never crosses a boundary as an error.",
+  'apps/server/src/data/ccxt-adapter.ts':
+    'The CCXT watch seam is throw-based end to end (the venue watch methods throw; the stream loop catch is the boundary that turns a throw into the reconnect path). The one throw guards a programmer-error invariant — a timeframe outside the shared ladder, which the stream layer has already validated — never a request outcome.',
 }
 
 function sourceFiles(dir: string): string[] {

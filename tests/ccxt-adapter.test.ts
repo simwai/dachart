@@ -11,6 +11,15 @@ const stub = vi.hoisted(() => {
     pageCap: number
     hasFunding: boolean
     hasWatch: boolean
+    // Streaming fixtures: a trade-watched venue (Kraken Futures)
+    // sets hasWatch false and hasWatchTrades true and queues the
+    // batches watchTrades hands out, one per call.
+    hasWatchTrades?: boolean
+    watchRows?: number[][]
+    tradeBatches?: Record<string, unknown>[][]
+    // When set, fetchOHLCV serves exactly these rows instead of
+    // the generated series (the streaming seed reads them).
+    ohlcvRows?: number[][]
     markets: Record<string, Record<string, unknown>>
     // When set, fetchFundingRateHistory emulates Bitget's venue:
     // pages of 100 settlements newest first, addressed by page
@@ -81,6 +90,8 @@ vi.mock('ccxt', () => {
     has: Record<string, boolean> = {}
     ohlcvCalls: { since: number | undefined; limit: number | undefined }[] = []
 
+    private readonly _tradeBatches: Record<string, unknown>[][]
+
     constructor(id: string) {
       this.id = id
       const behavior = stub.behaviors.get(id)
@@ -89,7 +100,9 @@ vi.mock('ccxt', () => {
         fetchOHLCV: true,
         fetchFundingRateHistory: behavior?.hasFunding ?? true,
         watchOHLCV: behavior?.hasWatch ?? true,
+        watchTrades: behavior?.hasWatchTrades ?? false,
       }
+      this._tradeBatches = [...(behavior?.tradeBatches ?? [])]
     }
 
     async loadProxyModules(): Promise<void> {}
@@ -106,6 +119,10 @@ vi.mock('ccxt', () => {
     ): Promise<number[][]> {
       this.ohlcvCalls.push({ since, limit })
       const behavior = stub.behaviors.get(this.id)
+      if (behavior?.ohlcvRows !== undefined) {
+        const rows = behavior.ohlcvRows.filter((row) => since === undefined || row[0] >= since)
+        return limit === undefined ? rows : rows.slice(-limit)
+      }
       const step = timeframe === '1h' ? 3_600_000 : 86_400_000
       const start = since ?? 0
       const cap = behavior?.pageCap ?? 1_000
@@ -160,6 +177,15 @@ vi.mock('ccxt', () => {
         rows.push({ timestamp: start + i * 28_800_000, fundingRate: 0.0001 })
       }
       return rows
+    }
+
+    async watchOHLCV(): Promise<number[][]> {
+      const behavior = stub.behaviors.get(this.id)
+      return behavior?.watchRows ?? []
+    }
+
+    async watchTrades(): Promise<Record<string, unknown>[]> {
+      return this._tradeBatches.shift() ?? []
     }
 
     async close(): Promise<void> {}
@@ -426,6 +452,197 @@ describe('CcxtAdapter for Kraken Futures', () => {
   })
 })
 
+describe('CcxtAdapter streaming candle updates', () => {
+  const MINUTE = 60_000
+  const DAY = 86_400_000
+
+  function trade(
+    id: string,
+    timestamp: number,
+    price: number,
+    amount: number,
+  ): Record<string, unknown> {
+    return { id, timestamp, price, amount, side: 'buy' }
+  }
+
+  it('reports watch support for a native candle watch and for a trade watch only', async () => {
+    stub.behaviors.set('krakenfutures', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: false,
+      hasWatchTrades: true,
+      markets: krakenFuturesMarkets(),
+    })
+    const krakenAdapter = adapter('krakenfutures')
+    const krakenPro = await krakenAdapter.createProExchange()
+    expect(krakenPro.ok).toBe(true)
+    if (krakenPro.ok) {
+      expect(krakenAdapter.supportsWatch(krakenPro.value)).toBe(true)
+    }
+    stub.behaviors.delete('krakenfutures')
+
+    stub.behaviors.set('bitget', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: false,
+      hasWatchTrades: false,
+      markets: defaultMarkets(),
+    })
+    const bitgetAdapter = adapter('bitget')
+    const bitgetPro = await bitgetAdapter.createProExchange()
+    expect(bitgetPro.ok).toBe(true)
+    if (bitgetPro.ok) {
+      expect(bitgetAdapter.supportsWatch(bitgetPro.value)).toBe(false)
+    }
+    stub.behaviors.delete('bitget')
+  })
+
+  it('delegates to the venue watchOHLCV where the venue offers one', async () => {
+    const rows = [[1_700_000_000_000, 100, 101, 99, 100.5, 12]]
+    stub.behaviors.set('gate', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: true,
+      watchRows: rows,
+      markets: defaultMarkets(),
+    })
+    const gateAdapter = adapter('gate')
+    const pro = await gateAdapter.createProExchange()
+    expect(pro.ok).toBe(true)
+    if (pro.ok) {
+      const updates = await gateAdapter.watchCandleUpdates(pro.value, 'BTC/USDT', '1m')
+      expect(updates).toEqual(rows)
+    }
+    stub.behaviors.delete('gate')
+  })
+
+  it('aggregates Kraken Futures trades into the forming bar', async () => {
+    const barStart = Math.floor(Date.now() / MINUTE) * MINUTE
+    stub.behaviors.set('krakenfutures', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: false,
+      hasWatchTrades: true,
+      markets: krakenFuturesMarkets(),
+      ohlcvRows: [],
+      tradeBatches: [
+        [trade('t1', barStart + 5_000, 100, 2), trade('t2', barStart + 20_000, 104, 3)],
+        [trade('t3', barStart + 40_000, 98, 1)],
+      ],
+    })
+    const krakenAdapter = adapter('krakenfutures')
+    const pro = await krakenAdapter.createProExchange()
+    expect(pro.ok).toBe(true)
+    if (pro.ok) {
+      const first = await krakenAdapter.watchCandleUpdates(pro.value, 'BTC/USD:USD', '1m')
+      expect(first).toEqual([[barStart, 100, 104, 100, 104, 5]])
+      const second = await krakenAdapter.watchCandleUpdates(pro.value, 'BTC/USD:USD', '1m')
+      expect(second).toEqual([[barStart, 100, 104, 98, 98, 6]])
+    }
+    stub.behaviors.delete('krakenfutures')
+  })
+
+  it('counts a replayed trade once after a reconnect', async () => {
+    const barStart = Math.floor(Date.now() / MINUTE) * MINUTE
+    const replayed = trade('t1', barStart + 5_000, 100, 2)
+    stub.behaviors.set('krakenfutures', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: false,
+      hasWatchTrades: true,
+      markets: krakenFuturesMarkets(),
+      ohlcvRows: [],
+      tradeBatches: [[replayed], [replayed, trade('t2', barStart + 9_000, 102, 1)]],
+    })
+    const krakenAdapter = adapter('krakenfutures')
+    const pro = await krakenAdapter.createProExchange()
+    expect(pro.ok).toBe(true)
+    if (pro.ok) {
+      await krakenAdapter.watchCandleUpdates(pro.value, 'BTC/USD:USD', '1m')
+      const updates = await krakenAdapter.watchCandleUpdates(pro.value, 'BTC/USD:USD', '1m')
+      expect(updates).toEqual([[barStart, 100, 102, 100, 102, 3]])
+    }
+    stub.behaviors.delete('krakenfutures')
+  })
+
+  it('emits the completed bar before the new forming bar on rollover', async () => {
+    const barStart = Math.floor(Date.now() / MINUTE) * MINUTE
+    stub.behaviors.set('krakenfutures', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: false,
+      hasWatchTrades: true,
+      markets: krakenFuturesMarkets(),
+      ohlcvRows: [],
+      tradeBatches: [
+        [trade('t1', barStart + 5_000, 100, 2)],
+        [trade('t2', barStart + MINUTE + 2_000, 103, 4)],
+      ],
+    })
+    const krakenAdapter = adapter('krakenfutures')
+    const pro = await krakenAdapter.createProExchange()
+    expect(pro.ok).toBe(true)
+    if (pro.ok) {
+      await krakenAdapter.watchCandleUpdates(pro.value, 'BTC/USD:USD', '1m')
+      const updates = await krakenAdapter.watchCandleUpdates(pro.value, 'BTC/USD:USD', '1m')
+      expect(updates).toEqual([
+        [barStart, 100, 100, 100, 100, 2],
+        [barStart + MINUTE, 103, 103, 103, 103, 4],
+      ])
+    }
+    stub.behaviors.delete('krakenfutures')
+  })
+
+  it('seeds the forming bar from the venue REST candle and folds backlog prices without their volume', async () => {
+    const dayStart = Math.floor(Date.now() / DAY) * DAY
+    stub.behaviors.set('krakenfutures', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: false,
+      hasWatchTrades: true,
+      markets: krakenFuturesMarkets(),
+      ohlcvRows: [[dayStart, 100, 110, 90, 105, 7]],
+      tradeBatches: [
+        [trade('old-bar', dayStart - 5_000, 500, 9), trade('backlog', dayStart + 1_000, 112, 3)],
+      ],
+    })
+    const krakenAdapter = adapter('krakenfutures')
+    const pro = await krakenAdapter.createProExchange()
+    expect(pro.ok).toBe(true)
+    if (pro.ok) {
+      const updates = await krakenAdapter.watchCandleUpdates(pro.value, 'BTC/USD:USD', '1d')
+      // The stale trade from the previous bar never touches the
+      // seeded bar; the backlog trade widens its range and moves
+      // its close, but its volume is already inside the seed
+      // candle, so the volume stays the seed's 7.
+      expect(updates).toEqual([[dayStart, 100, 112, 90, 112, 7]])
+    }
+    stub.behaviors.delete('krakenfutures')
+  })
+
+  it('adds volume again for trades that arrive after the seed snapshot', async () => {
+    const dayStart = Math.floor(Date.now() / DAY) * DAY
+    const fresh = trade('fresh', Date.now() + MINUTE, 108, 2)
+    stub.behaviors.set('krakenfutures', {
+      pageCap: 1_000,
+      hasFunding: true,
+      hasWatch: false,
+      hasWatchTrades: true,
+      markets: krakenFuturesMarkets(),
+      ohlcvRows: [[dayStart, 100, 110, 90, 105, 7]],
+      tradeBatches: [[fresh]],
+    })
+    const krakenAdapter = adapter('krakenfutures')
+    const pro = await krakenAdapter.createProExchange()
+    expect(pro.ok).toBe(true)
+    if (pro.ok) {
+      const updates = await krakenAdapter.watchCandleUpdates(pro.value, 'BTC/USD:USD', '1d')
+      expect(updates).toEqual([[dayStart, 100, 110, 90, 108, 9]])
+    }
+    stub.behaviors.delete('krakenfutures')
+  })
+})
+
 describe('CcxtAdapter funding venue quirks', () => {
   const DAY = 86_400_000
 
@@ -556,12 +773,7 @@ describe('spot-confined Binance candle routing (job 13)', () => {
   })
 
   it('serves perpetual history backfill through the same route', async () => {
-    const result = await binanceAdapter().fetchCandlesBefore(
-      'BTC/USDT:USDT',
-      '1h',
-      Date.now(),
-      24,
-    )
+    const result = await binanceAdapter().fetchCandlesBefore('BTC/USDT:USDT', '1h', Date.now(), 24)
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.value.length).toBeGreaterThan(0)
